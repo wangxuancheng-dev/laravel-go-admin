@@ -12,11 +12,13 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/profile"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -104,13 +106,14 @@ func scopedJobs() []any {
 func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
-		"name":    config.From(r).App.Name,
-		"status":  r.Session().Get("status"),
-		"console": scope,
-		"base":    tenancy.Path(r, ""),
-		"demo":    config.From(r).App.Env == config.Local,
-		"menus":   []module.MenuItem{},
-		"auth":    map[string]any{"user": nil, "permissions": []string{}},
+		"name":                 config.From(r).App.Name,
+		"status":               r.Session().Get("status"),
+		"console":              scope,
+		"base":                 tenancy.Path(r, ""),
+		"demo":                 config.From(r).App.Env == config.Local,
+		"menus":                []module.MenuItem{},
+		"unread_notifications": 0,
+		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
 	}
 
 	user := authz.User(r)
@@ -125,8 +128,15 @@ func share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	props["menus"] = menus
+	unread, _ := actions.UnreadNotificationCount(r, user.ID)
+	props["unread_notifications"] = unread
 	props["auth"] = map[string]any{
-		"user":        map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
+		"user": map[string]any{
+			"id":         user.ID,
+			"name":       user.Name,
+			"email":      user.Email,
+			"avatar_url": profile.AvatarURL(r, user.Avatar),
+		},
 		"is_admin":    user.IsAdmin(),
 		"permissions": user.PermissionSlugs(),
 	}

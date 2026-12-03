@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/queuetest"
 
 	"app/actions"
+	"app/internal/safeurl"
 	"app/jobs"
 	"app/models"
 )
@@ -34,6 +37,14 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 		AssertRedirect("/webhooks")
 }
 
+func TestWebhookRejectsPrivateURLs(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Post("/webhooks", url.Values{
+		"url":    {"http://127.0.0.1/hooks"},
+		"events": {"*"},
+	}).AssertInvalid("url")
+}
+
 func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	queue := queuetest.New(client)
@@ -50,6 +61,33 @@ func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
 	queue.AssertPushed[jobs.DeliverWebhook]()
 }
 
+func TestWebhookDeliveryIsRecorded(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	safeurl.TestingAllow = func(raw string) bool { return raw == srv.URL }
+	t.Cleanup(func() { safeurl.TestingAllow = nil })
+
+	endpoint, _, err := actions.CreateWebhook(client.Context(), srv.URL, "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	queuetest.Attempt(t, client.Context(), jobs.DeliverWebhook{
+		EndpointID: endpoint.ID,
+		Event:      "task.created",
+		Payload:    map[string]any{"id": 1},
+		Attempt:    1,
+	}).AssertSucceeded()
+	client.AssertDatabaseHas("webhook_deliveries", db.Values{
+		"webhook_endpoint_id": endpoint.ID,
+		"event":               "task.created",
+		"status":              "success",
+	})
+}
+
 func TestProfileUpdateAndNotifications(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
@@ -63,6 +101,9 @@ func TestProfileUpdateAndNotifications(t *testing.T) {
 	if err := actions.NotifyUser(client.Context(), admin.ID, "test", "Hello", "Body"); err != nil {
 		t.Fatal(err)
 	}
+	client.ActingAs(&admin).Get("/dashboard").
+		AssertOK().
+		AssertProp("unread_notifications", 1)
 	client.ActingAs(&admin).Get("/notifications").AssertOK().AssertInertia("admin/notifications/Index")
 	client.AssertDatabaseHas("notifications", db.Values{"title": "Hello", "user_id": admin.ID})
 }

@@ -42,6 +42,13 @@ func ListNotifications(ctx context.Context, userID int64) ([]models.Notification
 		Get(ctx)
 }
 
+func UnreadNotificationCount(ctx context.Context, userID int64) (int, error) {
+	return model.Query[models.Notification]().
+		Where("user_id", "=", userID).
+		WhereNull("read_at").
+		Count(ctx)
+}
+
 func MarkNotificationRead(ctx context.Context, userID, id int64) error {
 	n, err := model.Query[models.Notification]().
 		Where("user_id", "=", userID).

@@ -11,3 +11,17 @@ type WebhookEndpoint struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+type WebhookDelivery struct {
+	ID                int64            `json:"id"`
+	WebhookEndpointID int64            `json:"webhook_endpoint_id"`
+	Event             string           `json:"event"`
+	Payload           string           `json:"payload"`
+	Status            string           `json:"status"` // success | failed
+	Attempt           int              `json:"attempt"`
+	ResponseStatus    *int             `json:"response_status"`
+	Error             *string          `json:"error"`
+	CreatedAt         time.Time        `json:"created_at"`
+	UpdatedAt         time.Time        `json:"updated_at"`
+	Endpoint          *WebhookEndpoint `json:"endpoint,omitzero" model:"belongs_to"`
+}

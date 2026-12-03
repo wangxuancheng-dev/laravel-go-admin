@@ -6,16 +6,20 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
+	"app/internal/safeurl"
 	"app/models"
 )
 
-func CreateWebhook(ctx context.Context, url, events string) (models.WebhookEndpoint, string, error) {
+func CreateWebhook(ctx context.Context, rawURL, events string) (models.WebhookEndpoint, string, error) {
+	if err := safeurl.CheckHTTP(rawURL); err != nil {
+		return models.WebhookEndpoint{}, "", err
+	}
 	if events == "" {
 		events = "*"
 	}
 	secret := "whsec_" + str.Random(32)
 	endpoint := models.WebhookEndpoint{
-		URL:    url,
+		URL:    rawURL,
 		Secret: secret,
 		Events: events,
 		Active: true,
@@ -36,4 +40,19 @@ func DeleteWebhook(ctx context.Context, id int64) error {
 		return err
 	}
 	return model.Delete(ctx, &endpoint)
+}
+
+func ListWebhookDeliveries(ctx context.Context, limit int) ([]models.WebhookDelivery, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	return model.Query[models.WebhookDelivery]().
+		With("endpoint").
+		OrderByDesc("id").
+		Limit(limit).
+		Get(ctx)
+}
+
+func FindWebhookDelivery(ctx context.Context, id int64) (models.WebhookDelivery, error) {
+	return model.Query[models.WebhookDelivery]().Find(ctx, id)
 }

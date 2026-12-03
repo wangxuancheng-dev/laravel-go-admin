@@ -20,6 +20,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_130000_create_webhook_endpoints_table", Run: createWebhookEndpointsTable},
 	{Name: "2026_12_04_130001_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_04_140000_add_avatar_to_users_table", Run: addAvatarToUsersTable},
+	{Name: "2026_12_04_160000_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
 }
 
 var platform = []db.Migration{

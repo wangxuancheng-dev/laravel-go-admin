@@ -1,6 +1,8 @@
 package webhooks
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -8,7 +10,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/internal/safeurl"
 	"app/internal/tenancy"
+	"app/jobs"
 )
 
 type Form struct {
@@ -18,7 +22,12 @@ type Form struct {
 
 func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.URL, rule.Required, rule.URLSchemes("https", "http"), rule.Max(500)),
+		rule.Field(&f.URL, rule.Required, rule.URLSchemes("https", "http"), rule.Max(500), rule.Func(func(_ context.Context, field validation.Field) error {
+			if err := safeurl.CheckHTTP(field.String()); err != nil {
+				return field.Fail(err.Error())
+			}
+			return nil
+		})),
 		rule.Field(&f.Events, rule.Max(255)),
 	)
 }
@@ -28,12 +37,17 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	deliveries, err := actions.ListWebhookDeliveries(r, 40)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if r.ExpectsJSON() {
-		return web.JSON(map[string]any{"data": items})
+		return web.JSON(map[string]any{"data": items, "deliveries": deliveries})
 	}
 	return inertia.Render("admin/webhooks/Index", inertia.Props{
-		"webhooks": items,
-		"secret":   r.Session().Get("webhook_secret"),
+		"webhooks":   items,
+		"deliveries": deliveries,
+		"secret":     r.Session().Get("webhook_secret"),
 	})
 }
 
@@ -68,5 +82,24 @@ func Destroy(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	r.Session().Flash("status", "Webhook deleted.")
+	return web.Redirect(tenancy.Path(r, "/webhooks"))
+}
+
+func RetryDelivery(r *web.Request) *web.Response {
+	id, err := r.PathInt("delivery")
+	if err != nil {
+		return web.Fail(auth.Deny("Delivery not found."))
+	}
+	delivery, err := actions.FindWebhookDelivery(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := jobs.RetryDelivery(r, delivery); err != nil {
+		return web.Fail(err)
+	}
+	if r.ExpectsJSON() {
+		return web.NoContent()
+	}
+	r.Session().Flash("status", "Webhook delivery queued for retry.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }

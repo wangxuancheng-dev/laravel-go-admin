@@ -3,6 +3,7 @@ export type AuthUser = {
     name: string;
     email: string;
     avatar?: string | null;
+    avatar_url?: string | null;
 };
 
 export type SharedAuth = {
@@ -25,6 +26,7 @@ export type SharedProps = {
     base: string;
     demo: boolean;
     menus: MenuItem[];
+    unread_notifications?: number;
     auth: SharedAuth;
 };
 

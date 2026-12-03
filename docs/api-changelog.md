@@ -13,7 +13,7 @@ Responses under `/api/v1` include:
 
 - **Scopes contract**: API client keys accept public scopes (`articles:read`, `tasks:write`, …) mapped to permissions; raw permission slugs and `*` still work.
 - **Service accounts**: `POST /api/v1/clients` with `service: true` creates a key with no user; authorization is scopes-only.
-- **Webhooks**: `GET/POST/DELETE /api/v1/webhooks` (`webhooks.manage`). Deliveries are HMAC-SHA256 signed (`X-Webhook-Signature: sha256=…`).
+- **Webhooks**: `GET/POST/DELETE /api/v1/webhooks` (`webhooks.manage`). Deliveries are HMAC-SHA256 signed (`X-Webhook-Signature: sha256=…`), logged with retry UI, and blocked from private/metadata URLs.
 - **Quotas**: Authenticated `/api/v1` traffic is rate-limited per tenant plan (free 60/min + 5k/day, pro 120/min + 50k/day, enterprise 600/min).
 - **Tasks**: CRUD under `/api/v1/tasks` (tenant only).
 - **Notifications**: `GET /api/v1/notifications`, mark read endpoints.

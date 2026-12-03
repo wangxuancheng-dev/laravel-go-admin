@@ -85,6 +85,8 @@ Outbound POSTs send JSON `{ event, payload, delivered }` with headers:
 
 Events include `article.*`, `task.*`, and `user.created`.
 
+Endpoint URLs must be `http`/`https` and must not resolve to loopback, RFC1918, link-local, or cloud metadata addresses (checked on create and again on delivery). Recent deliveries (status, attempt, HTTP code, error) appear on the Webhooks admin page; failed rows can be retried.
+
 ## Design rules
 
 - Domain work in `actions/`; handlers validate, authorize, return JSON

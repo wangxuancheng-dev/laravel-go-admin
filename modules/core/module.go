@@ -130,5 +130,6 @@ func webhookRoutes(route *routing.Router) {
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
 		route.Post("/webhooks", webhooks.Store).Name("webhooks.store")
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Name("webhooks.destroy")
+		route.Post("/webhooks/deliveries/{delivery}/retry", webhooks.RetryDelivery).Name("webhooks.deliveries.retry")
 	})
 }

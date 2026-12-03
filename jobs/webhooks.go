@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
+	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -24,6 +26,7 @@ type DeliverWebhook struct {
 	EndpointID int64          `json:"endpoint_id"`
 	Event      string         `json:"event"`
 	Payload    map[string]any `json:"payload"`
+	Attempt    int            `json:"attempt"`
 }
 
 func (j DeliverWebhook) Handle(ctx context.Context) error {
@@ -34,6 +37,20 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	if !endpoint.Active {
 		return nil
 	}
+	attempt := j.Attempt
+	if attempt < 1 {
+		attempt = 1
+	}
+	payloadJSON, _ := json.Marshal(j.Payload)
+	if len(payloadJSON) > 8000 {
+		payloadJSON = payloadJSON[:8000]
+	}
+
+	if err := safeurl.CheckHTTP(endpoint.URL); err != nil {
+		_ = recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "failed", attempt, nil, err.Error())
+		return err
+	}
+
 	body := map[string]any{
 		"event":     j.Event,
 		"payload":   j.Payload,
@@ -47,18 +64,42 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	_, _ = mac.Write(raw)
 	sig := hex.EncodeToString(mac.Sum(nil))
 
-	_, err = httpclient.
+	res, err := httpclient.
 		Body(raw, "application/json").
 		Header("X-Webhook-Event", j.Event).
 		Header("X-Webhook-Signature", "sha256="+sig).
 		Timeout(15*time.Second).
 		Retry(2, 500*time.Millisecond).
-		EnsureSuccessful().
 		Post(ctx, endpoint.URL)
-	if err != nil {
-		return fmt.Errorf("webhook %d: %w", endpoint.ID, err)
+
+	status := 0
+	if res != nil {
+		status = res.Status
 	}
-	return nil
+	var statusErr *httpclient.StatusError
+	if errors.As(err, &statusErr) && statusErr.Response != nil {
+		status = statusErr.Response.Status
+	}
+
+	if err != nil || res == nil || !res.Successful() {
+		msg := "request failed"
+		if err != nil {
+			msg = err.Error()
+		} else if res != nil {
+			msg = fmt.Sprintf("unexpected status %d", res.Status)
+		}
+		var code *int
+		if status > 0 {
+			code = &status
+		}
+		_ = recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "failed", attempt, code, msg)
+		if err != nil {
+			return fmt.Errorf("webhook %d: %w", endpoint.ID, err)
+		}
+		return fmt.Errorf("webhook %d: %s", endpoint.ID, msg)
+	}
+
+	return recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "success", attempt, &status, "")
 }
 
 // DispatchWebhooks queues delivery jobs for every active endpoint matching event.
@@ -75,11 +116,45 @@ func DispatchWebhooks(ctx context.Context, event string, payload map[string]any)
 			EndpointID: endpoint.ID,
 			Event:      event,
 			Payload:    payload,
+			Attempt:    1,
 		}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// RetryDelivery re-queues a stored delivery.
+func RetryDelivery(ctx context.Context, delivery models.WebhookDelivery) error {
+	var payload map[string]any
+	if delivery.Payload != "" {
+		_ = json.Unmarshal([]byte(delivery.Payload), &payload)
+	}
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	_, err := queue.Dispatch(ctx, DeliverWebhook{
+		EndpointID: delivery.WebhookEndpointID,
+		Event:      delivery.Event,
+		Payload:    payload,
+		Attempt:    delivery.Attempt + 1,
+	})
+	return err
+}
+
+func recordDelivery(ctx context.Context, endpointID int64, event, payload, status string, attempt int, responseStatus *int, errMsg string) error {
+	d := models.WebhookDelivery{
+		WebhookEndpointID: endpointID,
+		Event:             event,
+		Payload:           payload,
+		Status:            status,
+		Attempt:           attempt,
+		ResponseStatus:    responseStatus,
+	}
+	if errMsg != "" {
+		d.Error = &errMsg
+	}
+	return model.Create(ctx, &d)
 }
 
 func webhookMatches(events, event string) bool {

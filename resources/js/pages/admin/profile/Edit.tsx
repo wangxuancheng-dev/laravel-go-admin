@@ -15,7 +15,7 @@ type ProfileUser = {
     avatar?: string | null;
 };
 
-export default function ProfileEdit({ user }: { user: ProfileUser }) {
+export default function ProfileEdit({ user, avatar_url }: { user: ProfileUser; avatar_url?: string | null }) {
     const t = useT();
     const base = useBase();
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -85,6 +85,13 @@ export default function ProfileEdit({ user }: { user: ProfileUser }) {
                                 <label htmlFor="avatar" className="text-sm font-medium">
                                     {t('Avatar')}
                                 </label>
+                                {avatar_url ? (
+                                    <img
+                                        src={avatar_url}
+                                        alt=""
+                                        className="h-16 w-16 rounded-full object-cover ring-1 ring-zinc-200"
+                                    />
+                                ) : null}
                                 <input
                                     id="avatar"
                                     type="file"
@@ -94,11 +101,6 @@ export default function ProfileEdit({ user }: { user: ProfileUser }) {
                                 {form.errors.avatar ? (
                                     <p role="alert" className="text-sm text-red-600">
                                         {t(form.errors.avatar)}
-                                    </p>
-                                ) : null}
-                                {user.avatar ? (
-                                    <p className="text-xs text-zinc-500">
-                                        {t('Current')}: {user.avatar}
                                     </p>
                                 ) : null}
                             </div>

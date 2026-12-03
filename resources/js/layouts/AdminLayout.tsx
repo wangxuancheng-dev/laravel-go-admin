@@ -20,6 +20,7 @@ import type { PropsWithChildren } from 'react';
 
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { NotificationBell } from '@/components/notification-bell';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -65,6 +66,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             <div className="font-semibold">{props.name}</div>
                         </div>
                         <div className="flex items-center gap-1">
+                            <NotificationBell />
                             <TimezoneSwitcher />
                             <LocaleSwitcher />
                             <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
@@ -119,14 +121,26 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             })}
                         </nav>
                         <div className="mt-4 border-t border-zinc-100 pt-4">
-                            <div className="px-2 text-sm font-medium">{props.auth.user?.name}</div>
-                            <div className="truncate px-2 text-xs text-zinc-500">{props.auth.user?.email}</div>
+                            <div className="flex items-center gap-2 px-2">
+                                {props.auth.user?.avatar_url ? (
+                                    <img
+                                        src={props.auth.user.avatar_url}
+                                        alt=""
+                                        className="h-8 w-8 rounded-full object-cover ring-1 ring-zinc-200"
+                                    />
+                                ) : null}
+                                <div className="min-w-0">
+                                    <div className="truncate text-sm font-medium">{props.auth.user?.name}</div>
+                                    <div className="truncate text-xs text-zinc-500">{props.auth.user?.email}</div>
+                                </div>
+                            </div>
                             <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
                                 <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
                                     <LogOut className="h-4 w-4" />
                                     {t('Log out')}
                                 </Button>
                                 <div className="flex items-center">
+                                    <NotificationBell />
                                     <TimezoneSwitcher />
                                     <LocaleSwitcher />
                                 </div>

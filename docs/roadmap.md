@@ -26,8 +26,9 @@
 - Impersonation: API token or one-time session login link
 - Optional app-level backup encryption; security headers (CSP/HSTS in production); login honeypot
 - Day+timezone operation-log filters; metering counters + usage page
-- Outbound webhooks with HMAC delivery job; per-tenant API quotas by plan; `X-API-Version` / changelog headers
-- In-app notifications (with mail hook); profile / email / password / avatar uploads / sign-out other sessions
+- Outbound webhooks with HMAC delivery job, delivery log + retry UI, and SSRF URL guards
+- Per-tenant API quotas by plan; `X-API-Version` / changelog headers
+- In-app notifications with header bell unread badge; profile / email / password / avatar (public URL) / sessions
 - Tasks sample module (web + `/api/v1`)
 
 ## Next
@@ -41,4 +42,5 @@
 - Dedicated `slow` queue for backups, migrations, and other long-running work
 - Async data export (CSV/XLSX) with progress, expiry, and tenant-scoped files
 - Large file upload sample with progress (chunked or XHR progress; tenant-scoped storage)
-- Notification UX: header bell with unread badge; optional realtime (SSE/WebSocket); per-event preferences
+- Tenant media library: browse / delete / preview uploads with permissions; shared storage with large-file upload
+- Optional realtime notifications (SSE/WebSocket); per-event notification preferences

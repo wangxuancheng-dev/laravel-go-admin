@@ -46,6 +46,7 @@ func Me(r *web.Request) *web.Response {
 		"name":        user.Name,
 		"email":       user.Email,
 		"avatar":      user.Avatar,
+		"avatar_url":  AvatarURL(r, user.Avatar),
 		"is_admin":    user.IsAdmin() && len(authz.Scopes(r)) == 0,
 		"permissions": perms,
 		"scopes":      authz.Scopes(r),
@@ -54,7 +55,10 @@ func Me(r *web.Request) *web.Response {
 
 func Edit(r *web.Request) *web.Response {
 	user := authz.User(r)
-	return inertia.Render("admin/profile/Edit", inertia.Props{"user": user})
+	return inertia.Render("admin/profile/Edit", inertia.Props{
+		"user":       user,
+		"avatar_url": AvatarURL(r, user.Avatar),
+	})
 }
 
 type UpdateForm struct {
@@ -97,8 +101,12 @@ func Update(r *web.Request) *web.Response {
 		}
 		values["password"] = hashed
 	}
+	oldAvatar := ""
+	if user.Avatar != nil {
+		oldAvatar = *user.Avatar
+	}
 	if form.Avatar != nil {
-		path, err := form.Avatar.Store(r, storage.Use("local"), tenancy.FilePath(r, "avatars"))
+		path, err := form.Avatar.Store(r, storage.Use("public"), tenancy.FilePath(r, "avatars"))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -106,6 +114,9 @@ func Update(r *web.Request) *web.Response {
 	}
 	if err := model.Update(r, user, values); err != nil {
 		return web.Fail(err)
+	}
+	if form.Avatar != nil && oldAvatar != "" && oldAvatar != values["avatar"] {
+		_ = tenancy.DeletePublic(r, oldAvatar)
 	}
 	if emailChanged {
 		_ = auth.SendVerificationLink(r, user)
@@ -125,4 +136,12 @@ func DestroyOtherSessions(r *web.Request) *web.Response {
 	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	r.Session().Flash("status", "Other sessions have been signed out.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+// AvatarURL returns a browser-usable URL for a stored avatar path.
+func AvatarURL(r *web.Request, path *string) string {
+	if path == nil {
+		return ""
+	}
+	return tenancy.PublicURL(r, *path)
 }
