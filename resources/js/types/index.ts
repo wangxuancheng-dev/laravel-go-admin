@@ -160,6 +160,7 @@ export type OperationLog = {
     ip?: string | null;
     user_agent?: string | null;
     status: number;
+    changes?: string | null;
     created_at: string;
     user?: AuthUser | null;
 };

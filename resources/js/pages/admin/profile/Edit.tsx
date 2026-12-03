@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
@@ -15,7 +15,15 @@ type ProfileUser = {
     avatar?: string | null;
 };
 
-export default function ProfileEdit({ user, avatar_url }: { user: ProfileUser; avatar_url?: string | null }) {
+export default function ProfileEdit({
+    user,
+    avatar_url,
+    two_factor_enabled,
+}: {
+    user: ProfileUser;
+    avatar_url?: string | null;
+    two_factor_enabled?: boolean;
+}) {
     const t = useT();
     const base = useBase();
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -27,6 +35,7 @@ export default function ProfileEdit({ user, avatar_url }: { user: ProfileUser; a
         avatar: null as File | null,
     });
     const sessions = useForm({});
+    const disable2fa = useForm({ code: '' });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -106,6 +115,46 @@ export default function ProfileEdit({ user, avatar_url }: { user: ProfileUser; a
                             </div>
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                         </form>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Two-factor authentication')}</CardTitle>
+                        <CardDescription>
+                            {two_factor_enabled
+                                ? t('Two-factor authentication is enabled on your account.')
+                                : t('Add an authenticator app for stronger sign-in security.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        {!two_factor_enabled ? (
+                            <Button asChild>
+                                <Link href={`${base}/profile/two-factor`}>{t('Enable two-factor')}</Link>
+                            </Button>
+                        ) : (
+                            <form
+                                className="flex max-w-sm flex-col gap-2"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    disable2fa.delete(`${base}/profile/two-factor`);
+                                }}
+                            >
+                                <TextField
+                                    id="disable_code"
+                                    label={t('Authentication code')}
+                                    value={disable2fa.data.code}
+                                    onChange={(e) => disable2fa.setData('code', e.target.value)}
+                                    error={disable2fa.errors.code}
+                                />
+                                <Button variant="outline" disabled={disable2fa.processing}>
+                                    {t('Disable two-factor')}
+                                </Button>
+                            </form>
+                        )}
+                        <Button asChild variant="ghost" size="sm">
+                            <Link href={`${base}/notifications/preferences`}>{t('Notification preferences')}</Link>
+                        </Button>
                     </CardContent>
                 </Card>
 

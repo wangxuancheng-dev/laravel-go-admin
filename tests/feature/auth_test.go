@@ -54,5 +54,7 @@ func TestMenusOnlyListPagesTheUserMayOpen(t *testing.T) {
 		AssertProp("menus.3.href", "/settings").
 		AssertProp("menus.4.href", "/articles").
 		AssertProp("menus.5.href", "/tasks").
-		AssertPropMissing("menus.6")
+		AssertProp("menus.6.href", "/media").
+		AssertProp("menus.7.href", "/billing").
+		AssertPropMissing("menus.8")
 }

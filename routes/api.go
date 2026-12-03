@@ -25,6 +25,7 @@ import (
 	"app/internal/tenancy"
 	appmw "app/middleware"
 	"app/modules/articles"
+	"app/modules/media"
 	"app/modules/settings"
 	"app/modules/tasks"
 )
@@ -105,6 +106,13 @@ func API(route *routing.Router, cfg *config.Config) {
 					Put("/tasks/{task}", tasks.APIUpdate)
 				route.Middleware(authz.Permission{Slug: "tasks.delete"}).
 					Delete("/tasks/{task}", tasks.APIDestroy)
+
+				route.Middleware(authz.Permission{Slug: "media.view"}).
+					Get("/media", media.APIIndex)
+				route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
+					route.Post("/media", media.APIStore)
+					route.Delete("/media/{mediaFile}", media.APIDestroy)
+				})
 			})
 		})
 	})

@@ -10,7 +10,8 @@ This document describes what the admin ships with out of the box. It is not a pe
 | CSRF | Framework session CSRF on mutating form routes |
 | RBAC | `authz.Permission` middleware; menus filtered server-side |
 | Cross-tenant sessions | Session bound to console/tenant; cookies do not cross hosts |
-| Login | Rate limited; honeypot field (`website`) on login/register |
+| Login | Rate limited; honeypot field (`website`); optional Turnstile/hCaptcha (`CAPTCHA_*`); TOTP 2FA with recovery codes |
+| API tokens | Password (+ `otp` when 2FA enabled) |
 | Passwords | Strength rules on create/update; hashed at rest |
 | Production headers | `SecurityHeaders` middleware: `nosniff`, `SAMEORIGIN`, Referrer-Policy, Permissions-Policy; **HSTS + CSP** when `APP_ENV=production` |
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |

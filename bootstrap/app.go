@@ -26,7 +26,9 @@ import (
 	appmw "app/middleware"
 	"app/models"
 	"app/modules/articles"
+	"app/modules/billing"
 	"app/modules/core"
+	"app/modules/media"
 	"app/modules/platform"
 	"app/modules/settings"
 	"app/modules/tasks"
@@ -44,6 +46,8 @@ func init() {
 		settings.Module,
 		articles.Module,
 		tasks.Module,
+		media.Module,
+		billing.Module,
 	)
 }
 

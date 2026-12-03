@@ -9,10 +9,12 @@ import (
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
 	"app/handlers/dashboard"
+	"app/handlers/exports"
 	"app/handlers/notifications"
 	"app/handlers/operationlogs"
 	"app/handlers/profile"
 	"app/handlers/roles"
+	"app/handlers/twofactor"
 	"app/handlers/usage"
 	"app/handlers/users"
 	"app/handlers/webhooks"
@@ -41,6 +43,7 @@ var Module = module.Module{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view"},
 			{Title: "Notifications", Href: "/notifications", Icon: "Bell"},
 			{Title: "Profile", Href: "/profile", Icon: "UserRound"},
+			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view"},
 		}, append(accountMenus(""), []module.MenuItem{
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage"},
 		}...)...),
@@ -58,6 +61,7 @@ var Module = module.Module{
 		Menus: append([]module.MenuItem{
 			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
 			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
+			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view"},
 		}, accountMenus("/platform")...),
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
@@ -115,6 +119,9 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 	route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
 		route.Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
 		route.Get(prefix+"/operation-logs/export", operationlogs.Export).Name(name + "logs.export")
+		route.Post(prefix+"/operation-logs/exports", exports.StoreOperationLogs).Name(name + "logs.exports.store")
+		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
+		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
 	})
 }
 
@@ -122,7 +129,13 @@ func profileRoutes(route *routing.Router, prefix, name string) {
 	route.Get(prefix+"/profile", profile.Edit).Name(name + "profile.edit")
 	route.Post(prefix+"/profile", profile.Update).Name(name + "profile.update")
 	route.Post(prefix+"/profile/sessions/logout-others", profile.DestroyOtherSessions).Name(name + "profile.sessions.destroy-others")
+	route.Get(prefix+"/profile/two-factor", twofactor.Setup).Name(name + "profile.two-factor.setup")
+	route.Post(prefix+"/profile/two-factor", twofactor.Confirm).Name(name + "profile.two-factor.confirm")
+	route.Delete(prefix+"/profile/two-factor", twofactor.Disable).Name(name + "profile.two-factor.destroy")
 	route.Get(prefix+"/notifications", notifications.Index).Name(name + "notifications.index")
+	route.Get(prefix+"/notifications/stream", notifications.Stream).Name(name + "notifications.stream")
+	route.Get(prefix+"/notifications/preferences", notifications.Preferences).Name(name + "notifications.preferences")
+	route.Put(prefix+"/notifications/preferences", notifications.UpdatePreferences).Name(name + "notifications.preferences.update")
 	route.Post(prefix+"/notifications/{notification}/read", notifications.Update).Name(name + "notifications.read")
 	route.Post(prefix+"/notifications/read-all", notifications.MarkAll).Name(name + "notifications.read-all")
 }

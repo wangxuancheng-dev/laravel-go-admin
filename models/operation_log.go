@@ -10,6 +10,7 @@ type OperationLog struct {
 	IP        *string   `json:"ip"`
 	UserAgent *string   `json:"user_agent"`
 	Status    int64     `json:"status"`
+	Changes   *string   `json:"changes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	User      *User     `json:"user,omitzero" model:"belongs_to"`

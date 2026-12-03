@@ -97,7 +97,7 @@ type RunTenantOperation struct {
 }
 
 func (RunTenantOperation) JobOptions() queue.Options {
-	return queue.Options{Timeout: 30 * time.Minute}
+	return queue.Options{Queue: "slow", Timeout: 30 * time.Minute, Tries: 2}
 }
 
 func (j RunTenantOperation) Handle(ctx context.Context) error {

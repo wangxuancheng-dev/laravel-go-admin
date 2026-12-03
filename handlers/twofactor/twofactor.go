@@ -1,0 +1,164 @@
+package twofactor
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/authz"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+const (
+	sessionUserID   = "two_factor:id"
+	sessionRemember = "two_factor:remember"
+)
+
+func Challenge(r *web.Request) *web.Response {
+	if _, ok := pendingID(r); !ok {
+		return web.RedirectRoute("login")
+	}
+	return inertia.Render("auth/TwoFactorChallenge", nil)
+}
+
+type ChallengeForm struct {
+	Code string `json:"code"`
+}
+
+func (f *ChallengeForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Code, rule.Required, rule.Max(64)))
+}
+
+func Verify(r *web.Request) *web.Response {
+	form, err := r.Validate[ChallengeForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	id, ok := pendingID(r)
+	if !ok {
+		return web.RedirectRoute("login")
+	}
+	user, err := model.Query[models.User]().Find(r, id)
+	if err != nil {
+		clearPending(r)
+		return web.RedirectRoute("login")
+	}
+	ok, err = actions.VerifyTwoFactor(r, &user, form.Code)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !ok {
+		return web.Invalid("code", "The authentication code is invalid.")
+	}
+	remember, _ := r.Session().Get(sessionRemember).(bool)
+	clearPending(r)
+	if err := auth.Login(r, &user, remember); err != nil {
+		return web.Fail(err)
+	}
+	tenancy.BindSession(r)
+	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+}
+
+func Setup(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(401)
+	}
+	if user.HasTwoFactor() {
+		r.Session().Flash("status", "Two-factor authentication is already enabled.")
+		return web.Redirect(tenancy.Path(r, "/profile"))
+	}
+	issuer := config.From(r).App.Name
+	secret, uri, recovery, err := actions.BeginTwoFactor(r, user, issuer)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/profile/TwoFactorSetup", inertia.Props{
+		"secret":   secret,
+		"uri":      uri,
+		"recovery": recovery,
+	})
+}
+
+type ConfirmForm struct {
+	Code string `json:"code"`
+}
+
+func (f *ConfirmForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Code, rule.Required, rule.Max(12)))
+}
+
+func Confirm(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(401)
+	}
+	form, err := r.Validate[ConfirmForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.ConfirmTwoFactor(r, user, form.Code); err != nil {
+		if actions.IsInvalidOTP(err) {
+			return web.Invalid("code", err.Error())
+		}
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Two-factor authentication enabled.")
+	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+type DisableForm struct {
+	Code string `json:"code"`
+}
+
+func (f *DisableForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Code, rule.Required, rule.Max(64)))
+}
+
+func Disable(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(401)
+	}
+	form, err := r.Validate[DisableForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.DisableTwoFactor(r, user, form.Code); err != nil {
+		if actions.IsInvalidOTP(err) {
+			return web.Invalid("code", err.Error())
+		}
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Two-factor authentication disabled.")
+	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+func pendingID(r *web.Request) (int64, bool) {
+	switch v := r.Session().Get(sessionUserID).(type) {
+	case int64:
+		return v, true
+	case float64:
+		return int64(v), true
+	case int:
+		return int64(v), true
+	default:
+		return 0, false
+	}
+}
+
+func clearPending(r *web.Request) {
+	r.Session().Forget(sessionUserID, sessionRemember)
+}
+
+// StartChallenge stores pending login after password succeeded.
+func StartChallenge(r *web.Request, userID int64, remember bool) {
+	r.Session().Put(sessionUserID, userID)
+	r.Session().Put(sessionRemember, remember)
+}

@@ -102,8 +102,18 @@ See [docs/modules.md](docs/modules.md). Add a package under `modules/` that expo
 - [Security defaults](docs/security.md)
 - [Directory layout](docs/directory-layout.md)
 - [Roadmap](docs/roadmap.md)
+- [Upgrading](UPGRADING.md)
+- [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - Laravel Go: https://laravel.com/go/docs
+
+## Docker
+
+```powershell
+docker compose up --build
+```
+
+Runs `app` + `queue` (queues `slow,default`) + Postgres + Redis. Copy `.env.example` to `.env`, set `APP_KEY`, then migrate/seed against the Compose Postgres URL.
 
 ## Postgres demo
 

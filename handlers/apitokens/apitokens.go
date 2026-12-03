@@ -21,6 +21,7 @@ type Issue struct {
 	Password  string `json:"password"`
 	Name      string `json:"name"`
 	ExpiresIn int    `json:"expires_in"`
+	OTP       string `json:"otp"`
 }
 
 func (f *Issue) Rules() validation.Rules {
@@ -29,6 +30,7 @@ func (f *Issue) Rules() validation.Rules {
 		rule.Field(&f.Password, rule.Required),
 		rule.Field(&f.Name, rule.Max(100)),
 		rule.Field(&f.ExpiresIn, rule.Min(0), rule.Max(365*24*3600)),
+		rule.Field(&f.OTP, rule.Max(64)),
 	)
 }
 
@@ -61,12 +63,15 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	plain, token, err := actions.IssueToken(r, actions.IssueTokenInput{
-		Email: form.Email, Password: form.Password, Name: form.Name, ExpiresIn: form.ExpiresIn,
+		Email: form.Email, Password: form.Password, Name: form.Name, ExpiresIn: form.ExpiresIn, OTP: form.OTP,
 	})
 	if err != nil {
 		if actions.IsBadCredentials(err) {
 			_ = rate.Hit(r, key, limit)
 			return web.Invalid("email", "These credentials do not match our records.")
+		}
+		if actions.IsInvalidOTP(err) {
+			return web.Invalid("otp", err.Error())
 		}
 		return web.Fail(err)
 	}

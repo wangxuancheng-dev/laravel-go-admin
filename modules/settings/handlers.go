@@ -5,6 +5,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/oplog"
 )
 
 type Form struct {
@@ -34,6 +36,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	before, _ := Map(r)
 	if err := PutMany(r, map[string]string{
 		KeySiteName:     form.SiteName,
 		KeySupportEmail: form.SupportEmail,
@@ -41,6 +44,14 @@ func Update(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
+	after := map[string]any{
+		KeySiteName: form.SiteName, KeySupportEmail: form.SupportEmail, KeyDefaultTz: form.DefaultTimezone,
+	}
+	beforeAny := map[string]any{}
+	for k, v := range before {
+		beforeAny[k] = v
+	}
+	oplog.SetChanges(r, beforeAny, after)
 	r.Session().Flash("status", "Settings saved.")
 	return web.RedirectRoute("settings.edit")
 }

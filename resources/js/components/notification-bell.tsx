@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -9,7 +10,30 @@ import type { SharedProps } from '@/types';
 export function NotificationBell() {
     const t = useT();
     const base = useBase();
-    const unread = usePage<SharedProps>().props.unread_notifications ?? 0;
+    const initial = usePage<SharedProps>().props.unread_notifications ?? 0;
+    const [unread, setUnread] = useState(initial);
+
+    useEffect(() => {
+        setUnread(initial);
+    }, [initial]);
+
+    useEffect(() => {
+        if (typeof EventSource === 'undefined') return;
+        const source = new EventSource(`${base}/notifications/stream`);
+        const onUnread = (event: MessageEvent) => {
+            try {
+                const data = JSON.parse(event.data) as { count?: number };
+                if (typeof data.count === 'number') setUnread(data.count);
+            } catch {
+                /* ignore */
+            }
+        };
+        source.addEventListener('unread', onUnread as EventListener);
+        return () => {
+            source.removeEventListener('unread', onUnread as EventListener);
+            source.close();
+        };
+    }, [base]);
 
     return (
         <Button asChild variant="ghost" size="sm" className="relative">

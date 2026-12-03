@@ -32,6 +32,7 @@ func record(r *web.Request, res *web.Response) error {
 		Path:      r.URL.Path,
 		IP:        new(r.IP()),
 		UserAgent: new(r.Header.Get("User-Agent")),
+		Changes:   changesFrom(r),
 	}
 	if user := models.CurrentUser(r); user != nil {
 		entry.UserID = &user.ID

@@ -3,7 +3,7 @@
 ## Done
 
 - RBAC tenant console: users, roles, operation logs, server-filtered menus
-- Declarative in-process modules (`internal/module`), self-contained `articles` and `tasks` samples
+- Declarative in-process modules (`internal/module`), self-contained `articles`, `tasks`, `settings`, `media`, `billing` samples
 - Dual console + database-per-tenant: resolution, provisioning with first admin, suspend/resume
 - Session guard against cross-tenant cookies; encrypted tenant database URLs
 - Tenant-aware queue: jobs declare `tenancy.Job` / `tenancy.PlatformJob`, checked at boot
@@ -29,20 +29,19 @@
 - Outbound webhooks with HMAC delivery job, delivery log + retry UI, and SSRF URL guards
 - Per-tenant API quotas by plan; `X-API-Version` / changelog headers
 - In-app notifications with header bell unread badge; profile / email / password / avatar (public URL) / sessions
-- Tasks sample module (web + `/api/v1`)
-- Settings sample module (KV workspace settings, web + `/api/v1`)
-- Operation-logs CSV export (web + API); CONTRIBUTING, security defaults, module/API docs polish
+- Settings sample module; operation-logs CSV export; CONTRIBUTING / security docs
+- TOTP 2FA + recovery codes; Turnstile/hCaptcha hooks; Stripe checkout/portal/webhooks
+- Async CSV exports; media library + chunked upload; `slow` queue; SSE unread stream + notification preferences
+- Audit change diffs on roles/settings; dashboard onboarding; Docker Compose full stack
 
 ## Next
 
-- Full billing provider integration (Stripe etc.)
-- CAPTCHA provider (Turnstile/hCaptcha) beyond honeypot
-- 2FA / WebAuthn
+- WebAuthn / passkeys alongside TOTP
+- Stronger CAPTCHA UX (invisible widgets, failed-challenge analytics)
+- Richer Stripe catalog (add-ons, invoices UI, tax)
 
 ## Later
 
-- Dedicated `slow` queue for backups, migrations, and other long-running work
-- Async data export (CSV/XLSX) with progress, expiry, and tenant-scoped files (beyond sync CSV)
-- Large file upload sample with progress (chunked or XHR progress; tenant-scoped storage)
-- Tenant media library: browse / delete / preview uploads with permissions; shared storage with large-file upload
-- Optional realtime notifications (SSE/WebSocket); per-event notification preferences
+- OpenAPI / SDK generation for `/api/v1`
+- SSO / OIDC for platform and tenant consoles
+- Optional realtime channel fan-out via Reverb for notifications beyond SSE

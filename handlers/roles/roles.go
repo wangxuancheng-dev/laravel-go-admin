@@ -13,6 +13,7 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
+	"app/oplog"
 )
 
 type RoleForm struct {
@@ -94,10 +95,19 @@ func Update(r *web.Request) *web.Response {
 		return res
 	}
 
+	beforePerms := make([]int64, 0, len(role.Permissions))
+	for _, p := range role.Permissions {
+		beforePerms = append(beforePerms, p.ID)
+	}
+	before := map[string]any{"name": role.Name, "slug": role.Slug, "permission_ids": beforePerms}
+
 	if err := actions.UpdateRole(r, &role, form.input()); err != nil {
 		return web.Fail(err)
 	}
 
+	oplog.SetChanges(r, before, map[string]any{
+		"name": form.Name, "slug": form.Slug, "permission_ids": form.PermissionIDs,
+	})
 	r.Session().Flash("status", "Role updated.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }

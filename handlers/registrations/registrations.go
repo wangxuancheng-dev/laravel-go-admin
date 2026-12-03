@@ -14,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/captcha"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
@@ -26,6 +27,7 @@ type SignUp struct {
 	PasswordConfirmation string `json:"password_confirmation"`
 	Website              string `json:"website"` // honeypot
 	Invite               string `json:"invite"`
+	CaptchaToken         string `json:"captcha_token"`
 }
 
 func (f *SignUp) Rules() validation.Rules {
@@ -34,6 +36,7 @@ func (f *SignUp) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), model.Unique[models.User]()),
 		rule.Field(&f.Password, rule.Required, rule.Password, hash.Password, rule.Confirmed),
 		rule.Field(&f.Website, rule.Max(0)),
+		rule.Field(&f.CaptchaToken, rule.Max(2048)),
 	)
 }
 
@@ -41,8 +44,12 @@ func Create(r *web.Request) *web.Response {
 	if !registrationOpen(r) {
 		return web.Abort(404)
 	}
+	cfg := captcha.FromEnv()
 	return inertia.Render("auth/Register", inertia.Props{
-		"invite": r.URL.Query().Get("invite"),
+		"invite":           r.URL.Query().Get("invite"),
+		"captcha_driver":   cfg.Driver,
+		"captcha_site_key": cfg.SiteKey,
+		"captcha_enabled":  cfg.Enabled(),
 	})
 }
 
@@ -56,6 +63,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	if form.Website != "" {
 		return web.RedirectRoute("login")
+	}
+	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
+		return web.Invalid("captcha_token", err.Error())
 	}
 	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Tenant {
 		if ok, err := consumeInvite(r, form.Invite); err != nil {

@@ -46,6 +46,19 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
                 header: t('Time'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
+            columnHelper.accessor((row) => row.changes ?? '', {
+                id: 'changes',
+                header: t('Changes'),
+                cell: (info) => {
+                    const value = info.getValue();
+                    if (!value) return '-';
+                    return (
+                        <span className="block max-w-xs truncate font-mono text-[11px] text-zinc-500" title={value}>
+                            {value}
+                        </span>
+                    );
+                },
+            }),
         ],
         [t, formatDateTime],
     );
@@ -72,9 +85,19 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
         <Page
             title={t('Operation logs')}
             actions={
-                <Button asChild variant="outline">
-                    <a href={exportHref}>{t('Export CSV')}</a>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline">
+                        <a href={exportHref}>{t('Export CSV')}</a>
+                    </Button>
+                    <Button
+                        variant="outline"
+                        onClick={() =>
+                            router.post(`${base}/operation-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`)
+                        }
+                    >
+                        {t('Queue export')}
+                    </Button>
+                </div>
             }
         >
             <div className="space-y-4">

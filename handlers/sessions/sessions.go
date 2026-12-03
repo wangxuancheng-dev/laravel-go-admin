@@ -12,18 +12,27 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/twofactor"
+	"app/internal/captcha"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("auth/Login", nil)
+	cfg := captcha.FromEnv()
+	return inertia.Render("auth/Login", inertia.Props{
+		"captcha_driver":   cfg.Driver,
+		"captcha_site_key": cfg.SiteKey,
+		"captcha_enabled":  cfg.Enabled(),
+	})
 }
 
 type Login struct {
-	Email    string `json:"email" transform:"lowercase"`
-	Password string `json:"password"`
-	Remember bool   `json:"remember"`
-	Website  string `json:"website"` // honeypot for bots
+	Email        string `json:"email" transform:"lowercase"`
+	Password     string `json:"password"`
+	Remember     bool   `json:"remember"`
+	Website      string `json:"website"` // honeypot for bots
+	CaptchaToken string `json:"captcha_token"`
 }
 
 func (f *Login) Rules() validation.Rules {
@@ -31,6 +40,7 @@ func (f *Login) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email),
 		rule.Field(&f.Password, rule.Required),
 		rule.Field(&f.Website, rule.Max(0)),
+		rule.Field(&f.CaptchaToken, rule.Max(2048)),
 	)
 }
 
@@ -41,6 +51,9 @@ func Store(r *web.Request) *web.Response {
 	}
 	if form.Website != "" {
 		return web.RedirectRoute(authz.HomeRoute(r))
+	}
+	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
+		return web.Invalid("captcha_token", err.Error())
 	}
 
 	limit := rate.PerMinute(5)
@@ -59,8 +72,16 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	_ = rate.Clear(r, key)
-	tenancy.BindSession(r)
 
+	if user := models.CurrentUser(r); user != nil && user.HasTwoFactor() {
+		id := user.ID
+		remember := form.Remember
+		_ = auth.Logout(r)
+		twofactor.StartChallenge(r, id, remember)
+		return web.RedirectRoute("two-factor.challenge")
+	}
+
+	tenancy.BindSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
 

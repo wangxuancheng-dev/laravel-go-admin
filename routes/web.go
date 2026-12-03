@@ -14,6 +14,8 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/stripewebhook"
+	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/welcome"
 	"app/internal/module"
@@ -28,6 +30,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 
+		route.Get("/two-factor/challenge", twofactor.Challenge).Name("two-factor.challenge")
+		route.Post("/two-factor/challenge", twofactor.Verify)
+
 		route.Get("/register", registrations.Create).Name("register")
 		route.Post("/register", registrations.Store)
 
@@ -38,6 +43,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 
 	route.Get("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume")
+	route.Post("/stripe/webhook", stripewebhook.Handle).Name("stripe.webhook")
 
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")

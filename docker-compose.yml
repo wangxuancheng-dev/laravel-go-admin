@@ -1,4 +1,40 @@
 services:
+    app:
+        build: .
+        ports:
+            - '8000:8000'
+        env_file:
+            - .env
+        environment:
+            DATABASE_URL: postgres://postgres:postgres@postgres:5432/laravel_go_admin?sslmode=disable
+            REDIS_URL: redis://redis:6379
+            CACHE_STORE: redis
+            QUEUE_CONNECTION: redis
+            SESSION_DRIVER: database
+        depends_on:
+            postgres:
+                condition: service_healthy
+            redis:
+                condition: service_started
+        volumes:
+            - app_storage:/app/storage
+
+    queue:
+        build: .
+        command: ['/app/laravel-go-admin', 'queue:work', '--queue=slow,default']
+        env_file:
+            - .env
+        environment:
+            DATABASE_URL: postgres://postgres:postgres@postgres:5432/laravel_go_admin?sslmode=disable
+            REDIS_URL: redis://redis:6379
+            CACHE_STORE: redis
+            QUEUE_CONNECTION: redis
+        depends_on:
+            - app
+            - redis
+        volumes:
+            - app_storage:/app/storage
+
     postgres:
         image: postgres:16-alpine
         environment:
@@ -23,3 +59,4 @@ services:
 
 volumes:
     pgdata:
+    app_storage:

@@ -23,9 +23,10 @@ type IssueTokenInput struct {
 	Password  string
 	Name      string
 	ExpiresIn int // seconds; 0 means no expiry
+	OTP       string
 }
 
-// IssueToken verifies email/password and creates a personal access token.
+// IssueToken verifies email/password (and TOTP when enabled) and creates a personal access token.
 // The plain token is returned only once.
 func IssueToken(ctx context.Context, in IssueTokenInput) (plain string, token models.PersonalAccessToken, err error) {
 	user, err := model.Query[models.User]().Where("email", "=", in.Email).First(ctx)
@@ -37,6 +38,15 @@ func IssueToken(ctx context.Context, in IssueTokenInput) (plain string, token mo
 	}
 	if !hash.Check(in.Password, user.Password) {
 		return "", models.PersonalAccessToken{}, errBadCredentials
+	}
+	if user.HasTwoFactor() {
+		ok, vErr := VerifyTwoFactor(ctx, &user, in.OTP)
+		if vErr != nil {
+			return "", models.PersonalAccessToken{}, vErr
+		}
+		if !ok {
+			return "", models.PersonalAccessToken{}, errInvalidOTP
+		}
 	}
 
 	name := in.Name

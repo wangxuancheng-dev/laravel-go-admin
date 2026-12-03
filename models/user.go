@@ -9,16 +9,24 @@ import (
 )
 
 type User struct {
-	ID              int64      `json:"id"`
-	Name            string     `json:"name"`
-	Email           string     `json:"email"`
-	Avatar          *string    `json:"avatar"`
-	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	Password        string     `json:"-"`
-	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	Roles           []Role     `json:"roles,omitzero" model:"belongs_to_many"`
+	ID                     int64      `json:"id"`
+	Name                   string     `json:"name"`
+	Email                  string     `json:"email"`
+	Avatar                 *string    `json:"avatar"`
+	EmailVerifiedAt        *time.Time `json:"email_verified_at"`
+	Password               string     `json:"-"`
+	RememberToken          *string    `json:"-"`
+	TwoFactorSecret        *string    `json:"-"`
+	TwoFactorRecoveryCodes *string    `json:"-"`
+	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
+	CreatedAt              time.Time  `json:"created_at"`
+	UpdatedAt              time.Time  `json:"updated_at"`
+	Roles                  []Role     `json:"roles,omitzero" model:"belongs_to_many"`
+}
+
+// HasTwoFactor reports whether the user finished enabling TOTP.
+func (u *User) HasTwoFactor() bool {
+	return u != nil && u.TwoFactorConfirmedAt != nil && u.TwoFactorSecret != nil && *u.TwoFactorSecret != ""
 }
 
 func CurrentUser(ctx context.Context) *User {

@@ -15,6 +15,7 @@ var All = []any{
 	PruneOperationLogs{},
 	RunTenantOperation{},
 	DeliverWebhook{},
+	ExportOperationLogs{},
 }
 
 // PruneOperationLogs deletes a tenant's operation logs older than Days.

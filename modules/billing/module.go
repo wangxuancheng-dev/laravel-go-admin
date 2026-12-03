@@ -1,0 +1,32 @@
+// Package billing is the tenant Stripe checkout and customer portal UI.
+package billing
+
+import (
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/module"
+)
+
+var Module = module.Module{
+	Name: "billing",
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "billing.view", Name: "View billing", Group: "Billing", Roles: []string{"editor"}},
+			{Slug: "billing.manage", Name: "Manage billing", Group: "Billing"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Billing", Href: "/billing", Icon: "CreditCard", Permission: "billing.view"},
+		},
+		Routes: routes,
+	},
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "billing.view"}).
+		Get("/billing", Show).Name("billing.show")
+	route.Middleware(authz.Permission{Slug: "billing.manage"}).Group(func(route *routing.Router) {
+		route.Post("/billing/checkout", Checkout).Name("billing.checkout")
+		route.Post("/billing/portal", Portal).Name("billing.portal")
+	})
+}

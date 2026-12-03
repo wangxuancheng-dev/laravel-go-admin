@@ -45,6 +45,8 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 | `settings:write` | `settings.view`, `settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
 
+When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`.
+
 ## Quotas
 
 Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):

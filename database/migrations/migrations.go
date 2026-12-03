@@ -21,6 +21,10 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_130001_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_04_140000_add_avatar_to_users_table", Run: addAvatarToUsersTable},
 	{Name: "2026_12_04_160000_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
+	{Name: "2026_12_04_180000_add_two_factor_to_users_table", Run: addTwoFactorToUsersTable},
+	{Name: "2026_12_04_180100_add_changes_to_operation_logs_table", Run: addChangesToOperationLogsTable},
+	{Name: "2026_12_04_180200_create_exports_table", Run: createExportsTable},
+	{Name: "2026_12_04_180300_create_notification_preferences_table", Run: createNotificationPreferencesTable},
 }
 
 var platform = []db.Migration{
@@ -29,6 +33,7 @@ var platform = []db.Migration{
 	{Name: "2026_12_04_090000_create_tenant_operations_table", Run: createTenantOperationsTable},
 	{Name: "2026_12_04_100000_add_plan_to_tenants_table", Run: addPlanToTenantsTable},
 	{Name: "2026_12_04_120000_add_plan_lifecycle_to_tenants_table", Run: addPlanLifecycleToTenantsTable},
+	{Name: "2026_12_04_180400_add_stripe_to_tenants_table", Run: addStripeToTenantsTable},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

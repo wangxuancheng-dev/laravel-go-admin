@@ -19,6 +19,8 @@ Responses under `/api/v1` include:
 - **Notifications**: `GET /api/v1/notifications`, mark read endpoints.
 - **Settings**: `GET`/`PUT /api/v1/settings` with scopes `settings:read` / `settings:write`.
 - **Logs export**: `GET /api/v1/operation-logs/export` (and web `/operation-logs/export`) returns CSV (capped).
+- **2FA**: Token issuance accepts `otp` when the user has TOTP enabled.
+- **Media**: `GET/POST/DELETE /api/v1/media` (`media.view` / `media.manage`).
 
 ### Earlier
 

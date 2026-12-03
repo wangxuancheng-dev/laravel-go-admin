@@ -5,7 +5,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/authz"
 	"app/models"
+	"app/modules/settings"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -18,7 +20,32 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	siteName, _ := settings.Get(r, settings.KeySiteName, "")
+	checklist := []map[string]any{
+		{"key": "invite", "done": users > 1, "href": "/users", "label": "Invite a teammate"},
+		{"key": "roles", "done": roles > 2, "href": "/roles", "label": "Review roles and permissions"},
+		{"key": "settings", "done": siteName != "" && siteName != "Laravel Go Admin", "href": "/settings", "label": "Set workspace name"},
+		{"key": "api", "done": false, "href": "/api-tokens", "label": "Create an API token", "optional": true},
+	}
+	if authz.Can(r, "api.manage") {
+		tokens, _ := model.Query[models.PersonalAccessToken]().Count(r)
+		checklist[3]["done"] = tokens > 0
+	}
+
+	showOnboarding := false
+	for _, item := range checklist {
+		if optional, _ := item["optional"].(bool); optional {
+			continue
+		}
+		if done, _ := item["done"].(bool); !done {
+			showOnboarding = true
+			break
+		}
+	}
+
 	return inertia.Render("admin/Dashboard", inertia.Props{
-		"stats": map[string]int{"users": users, "roles": roles},
+		"stats":           map[string]int{"users": users, "roles": roles},
+		"onboarding":      checklist,
+		"show_onboarding": showOnboarding,
 	})
 }
