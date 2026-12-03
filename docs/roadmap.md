@@ -26,6 +26,8 @@
 
 ## Next
 
+- Platform UI (and/or command) to update a tenant's encrypted `database_url`: rotate DB password or point at a new database after a connectivity check; clear host cache (`tenancy.Forget`) on success
+- Per-tenant object storage (S3/R2/MinIO credentials or disk config), so uploads and backups can use a tenant's own bucket instead of only shared disks + `tenancy.FilePath` prefixes
 - Optional token / client scopes beyond role permissions
 - CAPTCHA or step-up on public auth endpoints
 - CSP / HSTS tuned for production hosts
