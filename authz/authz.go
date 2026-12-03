@@ -4,6 +4,8 @@ package authz
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
@@ -15,6 +17,7 @@ import (
 )
 
 type contextKey struct{}
+type scopesKey struct{}
 
 // LoadUser runs in the web group after the session guard, before Inertia shares props.
 type LoadUser struct{}
@@ -39,9 +42,30 @@ func User(ctx context.Context) *models.User {
 	return user
 }
 
+// WithScopes restricts Can checks to the listed permission slugs (or "*" for none).
+func WithScopes(ctx context.Context, scopes string) context.Context {
+	parts := parseScopes(scopes)
+	if len(parts) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, scopesKey{}, parts)
+}
+
+func Scopes(ctx context.Context) []string {
+	scopes, _ := ctx.Value(scopesKey{}).([]string)
+	return scopes
+}
+
 func Can(ctx context.Context, slug string) bool {
 	user := User(ctx)
-	return user != nil && user.HasPermission(slug)
+	if user == nil || !user.HasPermission(slug) {
+		return false
+	}
+	scopes := Scopes(ctx)
+	if len(scopes) == 0 || slices.Contains(scopes, "*") {
+		return true
+	}
+	return slices.Contains(scopes, slug)
 }
 
 // Permission forbids users who lack Slug.
@@ -65,4 +89,15 @@ func HomeRoute(ctx context.Context) string {
 		return "platform.dashboard"
 	}
 	return "dashboard"
+}
+
+func parseScopes(scopes string) []string {
+	var out []string
+	for _, part := range strings.Split(scopes, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }

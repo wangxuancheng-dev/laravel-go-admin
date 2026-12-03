@@ -17,6 +17,8 @@ type UserInput struct {
 	Email    string
 	Password string
 	RoleIDs  []int64
+	// SkipVerify leaves email_verified_at null (self-registration).
+	SkipVerify bool
 }
 
 func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
@@ -26,10 +28,13 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 	}
 
 	user := models.User{
-		Name:            in.Name,
-		Email:           in.Email,
-		Password:        hashed,
-		EmailVerifiedAt: new(date.Now(ctx)),
+		Name:     in.Name,
+		Email:    in.Email,
+		Password: hashed,
+	}
+	if !in.SkipVerify {
+		now := date.Now(ctx)
+		user.EmailVerifiedAt = &now
 	}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, &user); err != nil {

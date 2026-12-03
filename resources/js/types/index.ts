@@ -88,8 +88,10 @@ export type Tenant = {
 };
 
 export type ImpersonationToken = {
-    token: string;
-    token_type: string;
+    mode?: 'token' | 'session';
+    token?: string;
+    token_type?: string;
+    url?: string;
     expires_at?: string | null;
     tenant: string;
     email: string;

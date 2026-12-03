@@ -23,6 +23,32 @@ func Hit(ctx context.Context, key string) {
 	_, _ = tenancy.Cache(ctx).IncrementOrAdd(ctx, cacheKey, 1, 48*time.Hour)
 }
 
+// Count returns the stored counter for day (UTC YYYY-MM-DD) and key.
+func Count(ctx context.Context, day, key string) int64 {
+	val, ok, err := tenancy.Cache(ctx).Get[int64](ctx, fmt.Sprintf("meter:%s:%s", day, key))
+	if err != nil || !ok {
+		return 0
+	}
+	return val
+}
+
+// LastDays returns api hit counts for the last n UTC days (oldest first).
+func LastDays(ctx context.Context, n int) []map[string]any {
+	if n < 1 {
+		n = 1
+	}
+	out := make([]map[string]any, 0, n)
+	now := time.Now().UTC()
+	for i := n - 1; i >= 0; i-- {
+		day := now.AddDate(0, 0, -i).Format("2006-01-02")
+		out = append(out, map[string]any{
+			"day": day,
+			"api": Count(ctx, day, "api"),
+		})
+	}
+	return out
+}
+
 // Middleware records authenticated API hits under meter:api.
 type Middleware struct{}
 

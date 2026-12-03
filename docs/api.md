@@ -9,59 +9,43 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 | `GET /api/version` | Framework version probe (unversioned) |
 | `/api/v1/*` | Versioned application API |
 
-Keep new endpoints under `/api/v1`. Bump the prefix when you need a breaking change.
+## Authentication
 
-## Tenancy
+### Personal access tokens
 
-API requests use the same host resolution as the web UI (`tenancy.Resolve`):
+1. `POST /api/v1/tokens` with `{ "email", "password", "name?", "expires_in?" }`
+2. Call with `Authorization: Bearer <token>`
+3. Manage: `GET /api/v1/tokens`, `DELETE /api/v1/tokens/current`, `DELETE /api/v1/tokens/{id}`
 
-- Platform host → platform database (operators)
-- Tenant subdomain / custom domain → that tenant’s database
+### API client keys (server-to-server)
 
-Issue and store tokens **in the console (database) the host selects**. A token from tenant A does not work on tenant B’s host.
-
-## Authentication (personal access tokens)
-
-1. `POST /api/v1/tokens` with JSON `{ "email", "password", "name?", "expires_in?" }`  
-   - `expires_in` is seconds (0 / omitted = no expiry, max one year)  
-   - Rate-limited (5/min per email+IP, tenant-scoped key)  
-   - Returns `{ "token", "token_type": "Bearer", "name", "expires_at", "created_at" }` — the plain `token` is shown **once**
-2. Call protected routes with `Authorization: Bearer <token>`
-3. Token management (authenticated):
-   - `GET /api/v1/tokens` — list the caller’s tokens (hashes omitted)
-   - `DELETE /api/v1/tokens/current` — revoke the bearer in use
-   - `DELETE /api/v1/tokens/{id}` — revoke one owned token
-
-Tokens are stored as SHA-256 hashes in `personal_access_tokens` (many per user). Permissions follow the user’s roles (`authz`); there is no separate API scope model yet.
+1. Authenticated user with `api.manage` creates a client: `POST /api/v1/clients` `{ "name", "scopes?" }`
+2. Plain key (`ck_…`) is returned **once**
+3. Call with `Authorization: Bearer ck_…` or `X-API-Key: ck_…`
+4. The client acts as its owning user; `scopes` is a comma-separated list of permission slugs (or `*` for all of the owner’s permissions)
+5. `DELETE /api/v1/clients/{id}` revokes the key
 
 ## Password reset
 
-| Method | Path | Notes |
-|--------|------|-------|
-| `POST` | `/api/v1/forgot-password` | `{ "email" }` — same opaque success message as the web form |
-| `POST` | `/api/v1/reset-password` | `{ "token", "email", "password", "password_confirmation" }` |
-
-Both are rate-limited (5/min per email+IP).
+| Method | Path |
+|--------|------|
+| `POST` | `/api/v1/forgot-password` |
+| `POST` | `/api/v1/reset-password` |
 
 ## Protected resources
 
 | Method | Path | Permission |
 |--------|------|------------|
 | `GET` | `/api/v1/me` | authenticated |
-| `GET` | `/api/v1/users`, `/api/v1/users/{id}` | `users.view` |
+| `GET` | `/api/v1/users`, `/users/{id}` | `users.view` |
+| `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
+| `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
+| `GET` | `/api/v1/usage` | `usage.view` (enterprise metering) |
 | `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
-| `GET`/`POST` | `/api/v1/clients` | `users.manage` (server-to-server API keys sketch) |
-| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/articles…` | `articles.*` (tenant console only) |
-
-Authenticated `/api/v1` hits also increment a daily metering counter when the tenant plan includes `metering`.
-
-## Errors
-
-API errors are JSON: validation → `422`, missing/invalid/expired bearer → `401`. Match the framework’s usual envelopes.
+| CRUD | `/api/v1/articles…` | `articles.*` (tenant only) |
 
 ## Design rules
 
-- Put domain work in `actions/`; API handlers only validate, authorize, and return `web.JSON`
-- Web (Inertia) and API share the same actions and models
-- Timestamps in responses are UTC; clients apply display timezones
-- Prefer personal access tokens for user clients; use `api_clients` keys for machine-to-machine sketches
+- Domain work in `actions/`; handlers validate, authorize, return JSON
+- Timestamps are UTC
+- Web UI for tokens/clients/usage lives under `/api-tokens`, `/api-clients`, `/usage`

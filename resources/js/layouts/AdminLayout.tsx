@@ -1,5 +1,17 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Building2, FileText, LayoutDashboard, LogOut, ScrollText, Shield, Users, type LucideIcon } from 'lucide-react';
+import {
+    Building2,
+    Cable,
+    ChartColumn,
+    FileText,
+    KeyRound,
+    LayoutDashboard,
+    LogOut,
+    ScrollText,
+    Shield,
+    Users,
+    type LucideIcon,
+} from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 
 import { ConfirmProvider } from '@/components/confirm-dialog';
@@ -10,7 +22,17 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
-const icons: Record<string, LucideIcon> = { Building2, FileText, LayoutDashboard, ScrollText, Shield, Users };
+const icons: Record<string, LucideIcon> = {
+    Building2,
+    Cable,
+    ChartColumn,
+    FileText,
+    KeyRound,
+    LayoutDashboard,
+    ScrollText,
+    Shield,
+    Users,
+};
 
 /**
  * Shell for both consoles, kept mounted across visits (see app.tsx); the

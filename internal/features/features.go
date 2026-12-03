@@ -3,7 +3,9 @@ package features
 import (
 	"context"
 	"slices"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -21,7 +23,7 @@ var plans = map[string][]string{
 
 // Enabled reports whether the current tenant (or single-DB install) has flag.
 // Platform console always allows every flag for its own tools; check a tenant's
-// plan with PlanHas when gating actions against that tenant.
+// plan with TenantHas when gating actions against that tenant.
 func Enabled(ctx context.Context, flag string) bool {
 	if !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform {
 		return true
@@ -30,7 +32,15 @@ func Enabled(ctx context.Context, flag string) bool {
 	if tenant == nil {
 		return false
 	}
-	return PlanHas(tenant.Plan, flag)
+	return TenantHas(tenant, flag, date.Now(ctx))
+}
+
+// TenantHas reports whether tenant currently has flag (honours plan expiry / trial).
+func TenantHas(tenant *models.Tenant, flag string, now time.Time) bool {
+	if tenant == nil {
+		return false
+	}
+	return PlanHas(tenant.EffectivePlan(now), flag)
 }
 
 // PlanHas reports whether plan includes flag.
@@ -41,12 +51,16 @@ func PlanHas(plan, flag string) bool {
 	return slices.Contains(plans[plan], flag)
 }
 
-// SetPlan updates a tenant's plan on the platform database.
-func SetPlan(ctx context.Context, tenant *models.Tenant, plan string) error {
+// SetPlan updates a tenant's plan and optional lifecycle dates on the platform database.
+func SetPlan(ctx context.Context, tenant *models.Tenant, plan string, trialEnds, expires *time.Time) error {
 	if _, ok := plans[plan]; !ok {
 		plan = "free"
 	}
-	return model.Update(tenancy.Platform(ctx), tenant, db.Values{"plan": plan})
+	return model.Update(tenancy.Platform(ctx), tenant, db.Values{
+		"plan":            plan,
+		"trial_ends_at":   trialEnds,
+		"plan_expires_at": expires,
+	})
 }
 
 // Plans lists known plan names.

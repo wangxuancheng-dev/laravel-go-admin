@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -27,6 +28,18 @@ func (f *Issue) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email),
 		rule.Field(&f.Password, rule.Required),
 		rule.Field(&f.Name, rule.Max(100)),
+		rule.Field(&f.ExpiresIn, rule.Min(0), rule.Max(365*24*3600)),
+	)
+}
+
+type SessionIssue struct {
+	Name      string `json:"name"`
+	ExpiresIn int    `json:"expires_in"`
+}
+
+func (f *SessionIssue) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.ExpiresIn, rule.Min(0), rule.Max(365*24*3600)),
 	)
 }
@@ -70,14 +83,45 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Index(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
 	tokens, err := actions.ListTokensForUser(r, authz.User(r).ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]any{"data": tokens})
+	if r.ExpectsJSON() {
+		return web.JSON(map[string]any{"data": tokens})
+	}
+	return inertia.Render("admin/api-tokens/Index", inertia.Props{
+		"tokens": tokens,
+		"plain":  r.Session().Get("api_token_plain"),
+	})
+}
+
+func StoreForSession(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
+	form, err := r.Validate[SessionIssue]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	user := authz.User(r)
+	plain, token, err := actions.IssueTokenForUser(r, user.ID, form.Name, form.ExpiresIn)
+	if err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("api_token_plain", plain)
+	r.Session().Flash("status", "Personal access token created. Copy it now; it is shown once.")
+	_ = token
+	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
 
 func Destroy(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
 	if err := actions.RevokeTokenByPlain(r, r.BearerToken()); err != nil {
 		return web.Fail(err)
 	}
@@ -85,6 +129,9 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func DestroyOne(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
 	id, err := r.PathInt("token")
 	if err != nil {
 		return web.Fail(auth.Deny("Token not found."))
@@ -92,5 +139,20 @@ func DestroyOne(r *web.Request) *web.Response {
 	if err := actions.RevokeTokenForUser(r, authz.User(r).ID, id); err != nil {
 		return web.Fail(err)
 	}
-	return web.NoContent()
+	if r.ExpectsJSON() {
+		return web.NoContent()
+	}
+	r.Session().Flash("status", "Token revoked.")
+	return web.Redirect(tenancy.Path(r, "/api-tokens"))
+}
+
+func denyScopedClient(r *web.Request) *web.Response {
+	scopes := authz.Scopes(r)
+	if len(scopes) == 0 {
+		return nil
+	}
+	if len(scopes) == 1 && scopes[0] == "*" {
+		return nil
+	}
+	return web.Fail(auth.Deny("API client keys cannot manage personal access tokens."))
 }

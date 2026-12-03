@@ -1,6 +1,8 @@
 package tenantplans
 
 import (
+	"time"
+
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -11,7 +13,9 @@ import (
 )
 
 type Form struct {
-	Plan string `json:"plan" transform:"lowercase"`
+	Plan          string     `json:"plan" transform:"lowercase"`
+	TrialEndsAt   *time.Time `json:"trial_ends_at"`
+	PlanExpiresAt *time.Time `json:"plan_expires_at"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -27,10 +31,9 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := features.SetPlan(r, &tenant, form.Plan); err != nil {
+	if err := features.SetPlan(r, &tenant, form.Plan, form.TrialEndsAt, form.PlanExpiresAt); err != nil {
 		return web.Fail(err)
 	}
-	tenant.Plan = form.Plan
 	r.Session().Flash("status", "Tenant plan updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

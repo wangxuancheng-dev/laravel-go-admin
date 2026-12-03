@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/schedule"
@@ -61,7 +62,7 @@ func BackupTenants(ctx context.Context) error {
 
 	var errs []error
 	for _, tenant := range ready {
-		if !features.PlanHas(tenant.Plan, "backups") {
+		if !features.TenantHas(&tenant, "backups", date.Now(ctx)) {
 			continue
 		}
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)

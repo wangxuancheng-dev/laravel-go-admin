@@ -13,6 +13,7 @@ type Form = {
     email: string;
     password: string;
     remember: boolean;
+    website: string;
 };
 
 export default function Login() {
@@ -22,6 +23,7 @@ export default function Login() {
         email: '',
         password: '',
         remember: true,
+        website: '',
     });
 
     function submit(event: FormEvent) {
@@ -73,6 +75,14 @@ export default function Login() {
                                 />
                                 {t('Remember me')}
                             </label>
+                            <input
+                                tabIndex={-1}
+                                autoComplete="off"
+                                className="hidden"
+                                value={form.data.website}
+                                onChange={(event) => form.setData('website', event.target.value)}
+                                aria-hidden
+                            />
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Signing in...') : t('Sign in')}
                             </Button>

@@ -79,7 +79,8 @@ Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000
 - Chinese / English UI (`resources/js/lib/i18n.ts`, switch in the sidebar), confirm dialogs, mobile navigation
 - UTC / UTC+8 display preference; password strength on create/update; forgot/reset password (web + API)
 - Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry), users/articles/logs, API client keys sketch (see [docs/api.md](docs/api.md))
-- Tenant plans (`free` / `pro` / `enterprise`), optional backup encryption, platform impersonation tokens
+- Tenant plans (`free` / `pro` / `enterprise`), optional backup encryption, platform impersonation (token or session link)
+- API client keys with scopes; admin UI for tokens/clients/usage; email verification; optional `AUTH_REGISTER` + invites
 - Frontend tests with `npm test` (Vitest via `vp test`, jsdom)
 
 ## Tenancy

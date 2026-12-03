@@ -5,12 +5,16 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/impersonation"
 	"app/handlers/passwords"
+	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/verification"
 	"app/handlers/welcome"
 	"app/internal/module"
 	"app/internal/tenancy"
@@ -24,14 +28,25 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 
+		route.Get("/register", registrations.Create).Name("register")
+		route.Post("/register", registrations.Store)
+
 		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
 		route.Post("/forgot-password", passwords.SendResetLink)
 		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
 		route.Post("/reset-password", passwords.ResetPassword)
 	})
 
+	route.Get("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume")
+
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
+
+		route.Get("/email/verify", verification.Notice).Name("verification.notice")
+		route.Post("/email/verification-notification", verification.Resend).
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
+			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 
 		for _, scope := range []module.Scope{module.Tenant, module.Platform} {
 			route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {

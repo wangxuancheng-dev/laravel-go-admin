@@ -9,21 +9,47 @@ const (
 )
 
 type Tenant struct {
-	ID          int64          `json:"id"`
-	Code        string         `json:"code"`
-	Name        string         `json:"name"`
-	Status      string         `json:"status"`
-	Plan        string         `json:"plan" db:",default"`
-	DBDriver    string         `json:"db_driver"`
-	DatabaseURL string         `json:"-"`
-	MigratedAt  *time.Time     `json:"migrated_at"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	Domains     []TenantDomain `json:"domains,omitzero" model:"has_many"`
+	ID            int64          `json:"id"`
+	Code          string         `json:"code"`
+	Name          string         `json:"name"`
+	Status        string         `json:"status"`
+	Plan          string         `json:"plan" db:",default"`
+	TrialEndsAt   *time.Time     `json:"trial_ends_at"`
+	PlanExpiresAt *time.Time     `json:"plan_expires_at"`
+	DBDriver      string         `json:"db_driver"`
+	DatabaseURL   string         `json:"-"`
+	MigratedAt    *time.Time     `json:"migrated_at"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	Domains       []TenantDomain `json:"domains,omitzero" model:"has_many"`
 }
 
 func (t Tenant) IsServing() bool {
 	return t.Status == TenantReady
+}
+
+// PlanActive reports whether the tenant's paid/trial window has not expired.
+func (t Tenant) PlanActive(now time.Time) bool {
+	if t.PlanExpiresAt != nil && !t.PlanExpiresAt.After(now) {
+		return false
+	}
+	// Trial-only window (no paid expiry set): drop to free after trial_ends_at.
+	if t.PlanExpiresAt == nil && t.TrialEndsAt != nil && !t.TrialEndsAt.After(now) {
+		return false
+	}
+	return true
+}
+
+// EffectivePlan is the plan used for feature checks after expiry/trial rules.
+func (t Tenant) EffectivePlan(now time.Time) string {
+	plan := t.Plan
+	if plan == "" {
+		plan = "free"
+	}
+	if plan != "free" && !t.PlanActive(now) {
+		return "free"
+	}
+	return plan
 }
 
 type TenantDomain struct {

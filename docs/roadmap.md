@@ -1,4 +1,4 @@
-# Roadmap
+﻿# Roadmap
 
 ## Done
 
@@ -17,19 +17,20 @@
 - Tenant-scoped cache keys, rate limits and file paths (`tenancy.Cache`, `Key`, `FilePath`)
 - Tenant connection pools that close when idle; atomic Postgres restore; locked `tenants:migrate` with `--queue`
 - Chinese / English UI with translated validation messages, confirm dialogs, mobile navigation, frontend tests
-- Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry); `/me`, users, articles, operation logs
-- Forgot / reset password (web + `/api/v1`)
-- Tenant plans + feature flags (`free` / `pro` / `enterprise`); platform plan editor
-- Optional app-level backup encryption (`TENANT_BACKUP_ENCRYPT`, `.enc` via `APP_KEY`)
-- Platform impersonation: short-lived tenant API token (pro+)
-- API client keys sketch (`api_clients`); security headers; day+timezone operation-log filters; metering sketch
+- Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry); `/me`, users, roles, articles, logs
+- API client keys with bearer/`X-API-Key` auth and permission scopes
+- Admin UI for API tokens, API clients, and usage (metering)
+- Forgot / reset password (web + `/api/v1`); email verification notice/resend/verify
+- Optional self-registration (`AUTH_REGISTER`) and platform invite links
+- Tenant plans + feature flags; trial / plan expiry fields; plan-gated backups and impersonation
+- Impersonation: API token or one-time session login link
+- Optional app-level backup encryption; security headers (CSP/HSTS in production); login honeypot
+- Day+timezone operation-log filters; metering counters + usage page
 
 ## Next
 
-- Platform UI (and/or command) to update a tenant's encrypted `database_url`: rotate DB password or point at a new database after a connectivity check; clear host cache (`tenancy.Forget`) on success
-- Per-tenant object storage (S3/R2/MinIO credentials or disk config), so uploads and backups can use a tenant's own bucket instead of only shared disks + `tenancy.FilePath` prefixes
-- Optional token / client scopes beyond role permissions
-- CAPTCHA or step-up on public auth endpoints
-- CSP / HSTS tuned for production hosts
-- Admin UI for listing personal access tokens and API clients
-- Usage dashboards on top of metering counters
+- Full billing provider integration (Stripe etc.)
+- CAPTCHA provider (Turnstile/hCaptcha) beyond honeypot
+- 2FA / WebAuthn
+- Webhooks and outbound events
+- Per-tenant API rate quotas beyond plan flags

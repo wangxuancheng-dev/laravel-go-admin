@@ -1,6 +1,9 @@
 package middleware
 
-import "go.laravel.com/web"
+import (
+	"go.laravel.com/config"
+	"go.laravel.com/web"
+)
 
 // SecurityHeaders adds conservative defaults for API and admin responses.
 type SecurityHeaders struct{}
@@ -21,6 +24,17 @@ func (SecurityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	if res.Header.Get("Permissions-Policy") == "" {
 		res.Header.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+	}
+
+	cfg := config.From(r)
+	if cfg != nil && cfg.App.Env == config.Production {
+		if res.Header.Get("Strict-Transport-Security") == "" {
+			res.Header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		if res.Header.Get("Content-Security-Policy") == "" {
+			res.Header.Set("Content-Security-Policy",
+				"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'")
+		}
 	}
 	return res
 }

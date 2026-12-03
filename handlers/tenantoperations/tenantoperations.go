@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -40,7 +41,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if (form.Kind == models.OperationBackup || form.Kind == models.OperationRestore) &&
-		!features.PlanHas(tenant.Plan, "backups") {
+		!features.TenantHas(&tenant, "backups", date.Now(r)) {
 		return web.Fail(auth.Deny("Backups are not enabled for this plan."))
 	}
 

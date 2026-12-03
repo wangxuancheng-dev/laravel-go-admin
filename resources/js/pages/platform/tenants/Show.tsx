@@ -154,8 +154,12 @@ export default function TenantShow({
         router.put(`${path}/plan`, { plan }, options);
     }
 
-    function issueImpersonation() {
-        router.post(`${path}/impersonation`, { email: impersonateEmail }, options);
+    function issueImpersonation(mode: 'token' | 'session' = 'token') {
+        router.post(`${path}/impersonation`, { email: impersonateEmail, mode }, options);
+    }
+
+    function createInvite() {
+        router.post(`${path}/invites`, {}, options);
     }
 
     return (
@@ -316,10 +320,16 @@ export default function TenantShow({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3">
-                                {impersonation?.token ? (
+                                {impersonation?.token || impersonation?.url ? (
                                     <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
-                                        <p className="font-medium">{t('Copy this token now')}</p>
-                                        <p className="break-all font-mono text-xs">{impersonation.token}</p>
+                                        <p className="font-medium">
+                                            {impersonation.url
+                                                ? t('Open this link within 5 minutes')
+                                                : t('Copy this token now')}
+                                        </p>
+                                        <p className="break-all font-mono text-xs">
+                                            {impersonation.url || impersonation.token}
+                                        </p>
                                         <p className="text-zinc-600">
                                             {impersonation.email} @ {impersonation.host_hint}
                                         </p>
@@ -335,13 +345,25 @@ export default function TenantShow({
                                         placeholder="owner@acme.test"
                                     />
                                 </div>
-                                <Button
-                                    variant="outline"
-                                    disabled={busy || !impersonateEmail}
-                                    onClick={issueImpersonation}
-                                >
-                                    {t('Issue token')}
-                                </Button>
+                                <div className="flex flex-col gap-2">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy || !impersonateEmail}
+                                        onClick={() => issueImpersonation('token')}
+                                    >
+                                        {t('Issue token')}
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy || !impersonateEmail}
+                                        onClick={() => issueImpersonation('session')}
+                                    >
+                                        {t('Open session link')}
+                                    </Button>
+                                    <Button variant="outline" disabled={busy} onClick={createInvite}>
+                                        {t('Create invite link')}
+                                    </Button>
+                                </div>
                             </CardContent>
                         </Card>
 

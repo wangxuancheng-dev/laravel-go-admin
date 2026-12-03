@@ -14,6 +14,8 @@ import (
 	"app/handlers/operationlogs"
 	"app/handlers/passwords"
 	"app/handlers/profile"
+	"app/handlers/roles"
+	"app/handlers/usage"
 	"app/handlers/users"
 	"app/internal/metering"
 	"app/internal/module"
@@ -41,13 +43,22 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/users/{user}", users.APIShow)
 			})
 
-			route.Middleware(authz.Permission{Slug: "users.manage"}).Group(func(route *routing.Router) {
+			route.Middleware(authz.Permission{Slug: "roles.view"}).Group(func(route *routing.Router) {
+				route.Get("/roles", roles.APIIndex)
+				route.Get("/roles/{role}", roles.APIShow)
+			})
+
+			route.Middleware(authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
 				route.Get("/clients", apiclients.Index)
 				route.Post("/clients", apiclients.Store)
+				route.Delete("/clients/{client}", apiclients.Destroy)
 			})
 
 			route.Middleware(authz.Permission{Slug: "logs.view"}).
 				Get("/operation-logs", operationlogs.APIIndex)
+
+			route.Middleware(authz.Permission{Slug: "usage.view"}).
+				Get("/usage", usage.Show)
 
 			route.Middleware(tenancy.RequireScope{Scope: module.Tenant}).Group(func(route *routing.Router) {
 				route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {

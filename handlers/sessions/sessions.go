@@ -23,12 +23,14 @@ type Login struct {
 	Email    string `json:"email" transform:"lowercase"`
 	Password string `json:"password"`
 	Remember bool   `json:"remember"`
+	Website  string `json:"website"` // honeypot for bots
 }
 
 func (f *Login) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Email, rule.Required, rule.Email),
 		rule.Field(&f.Password, rule.Required),
+		rule.Field(&f.Website, rule.Max(0)),
 	)
 }
 
@@ -36,6 +38,9 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.Website != "" {
+		return web.RedirectRoute(authz.HomeRoute(r))
 	}
 
 	limit := rate.PerMinute(5)
