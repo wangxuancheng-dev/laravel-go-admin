@@ -1,0 +1,134 @@
+# Tenancy (database per tenant)
+
+Two consoles: **platform** operators manage tenants; **tenant** admins use RBAC and business modules.
+
+With tenancy off (the default) the default database is the only tenant and only the tenant console answers. With tenancy on, the default database becomes the platform database: it holds `tenants`, `tenant_domains`, `tenant_operations`, the queue tables and the platform operators.
+
+Platform operators are the `users` of the platform database. The same user, role and operation-log pages are mounted under `/platform` with platform-scoped permissions and roles (`admin`, `viewer`), so operators and tenant users never share a table. Create the first operator with:
+
+```powershell
+laravel admin:create --name Ops --email ops@example.com   # asks for the password
+```
+
+## Enable
+
+```ini
+TENANCY_ENABLED=true
+PLATFORM_HOST=admin.example.com
+TENANCY_BASE_DOMAIN=example.com
+DATABASE_URL=postgres://...   # platform database
+TENANCY_STORAGE=              # optional; tenant SQLite files and local backups, default storage/
+TENANCY_DB_MAX_CONNECTIONS=5  # connection cap per tenant database
+TENANT_BACKUP_DISK=s3         # optional; where backups go, default storage/backups
+TENANT_BACKUP_KEEP=14         # backups kept per tenant, 0 = all
+TENANT_BACKUP_DAILY=true      # queue a backup of every ready tenant at 03:00
+```
+
+Locally, `PLATFORM_HOST=platform.localhost` and `TENANCY_BASE_DOMAIN=localhost` work without DNS changes: browsers resolve `*.localhost` to 127.0.0.1.
+
+## Request flow (web and api groups)
+
+1. `tenancy.Resolve` reads the host:
+   - `PLATFORM_HOST` → platform scope on the default database;
+   - a `tenant_domains.host`, or `{code}.TENANCY_BASE_DOMAIN` → tenant scope on that tenant's database (only when status is `ready`; `pending`/`suspended` answer 503);
+   - anything else → 404.
+
+   Lookups are cached for a minute under `tenancy:host:{host}` (unknown hosts aren't), so a request costs no platform query. `tenants.SetStatus`, `Restore` and `Delete` (in `actions/tenants`) clear the tenant's hosts with `tenancy.Forget`; anything else that changes a tenant's status, database URL or domains must call it too. Use a cache store that all processes share (`CACHE_STORE=database` or `redis`) so a change made by a queue worker reaches the web servers at once; with `memory` each process may serve the old value for up to a minute.
+2. `auth.Session` loads the user from the bound database.
+3. `tenancy.GuardSession` logs out a session that signed in on another tenant or console (`tenancy.BindSession` records the console at login), so a cookie shared through `SESSION_DOMAIN` never crosses tenants.
+4. `authz.LoadUser` loads roles and permissions once; `authz.Permission` guards routes.
+5. `tenancy.RequireScope` returns 404 for routes of the other console.
+
+## Rules for code
+
+- Tenant data: query with the request or job `ctx`; it is already bound to the tenant database.
+- Platform tables from tenant code: `tenancy.Platform(ctx)`.
+- The cache, rate limiter and storage disks are shared by every tenant. Scope what tenant code writes:
+  - cache: `tenancy.Cache(ctx).Put(ctx, "plan", v, ttl)` instead of `cache.Put`;
+  - rate limits and other raw keys: `tenancy.Key(ctx, "login:"+email)`;
+  - files: `storage.Put(ctx, tenancy.FilePath(ctx, "avatars/1.png"), b)` writes `tenants/{id}/avatars/1.png`.
+- Background goroutines started from a request must keep the bound context (`context.WithoutCancel(ctx)`).
+
+### Guarding against unscoped shared stores
+
+`go test ./tests/lint` (also in CI and optional `.githooks/pre-commit`) scans every package and fails when code:
+
+- imports `go.laravel.com/cache` (allowed only in `internal/tenancy` and cache migrations);
+- passes `rate.Check` / `Hit` / `Clear` / `Attempt` a key that isn't `tenancy.Key(…)` or a variable assigned from it in the same function;
+- passes a `storage` function or disk method a path that isn't `tenancy.FilePath(…)` or a variable assigned from it (`actions/tenants` stores backups under `tenants/{code}` itself; mark a path every tenant shares with `// tenancy:shared`);
+- registers a queued job that does not embed `tenancy.Job` or `tenancy.PlatformJob`.
+
+The check reads syntax, not types: it can't follow a key built in another function, so build scoped keys next to the call.
+
+Enable the git hook once: `git config core.hooksPath .githooks`.
+
+## Queued jobs
+
+Every job declares which database it works on by embedding one of:
+
+```go
+type SendInvoice struct {
+    tenancy.Job          // tenant data
+    InvoiceID int64
+}
+
+type RunTenantOperation struct {
+    tenancy.PlatformJob  // platform data
+    OperationID int64
+}
+```
+
+`tenancy.Enter` puts the tenant id in the context as a hidden log value, and the queue carries hidden values into the job. On the worker, `tenancy.BindTenant` reads it back and binds the job to that tenant's database:
+
+| Situation | Outcome |
+|-----------|---------|
+| Tenancy off | Runs on the default database |
+| No tenant id (dispatched from platform code or a command) | Fails with `tenancy.ErrNoTenant` |
+| Tenant deleted | Job deleted |
+| Tenant pending or suspended | Released for 5 minutes |
+
+Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)` to dispatch per tenant (see `commands/schedule.go`). The queue tables live in the platform database, so one `laravel queue:work` serves every tenant.
+
+`bootstrap` refuses to start if a job in `jobs.All` embeds neither type, or overrides `Middleware()` without listing `BindTenant` / `BindPlatform` first; an unbound job would silently touch whichever database the worker started with.
+
+## Lifecycle (platform console)
+
+| Step | What happens |
+|------|--------------|
+| Create (`POST /platform/tenants`) | Validates code (slug, unique), domains and DB URL; stores the URL encrypted with `APP_KEY`; creates the database (default `storage/tenants/{code}.sqlite`), runs `migrations.Tenant()`, syncs permissions and creates the first administrator from the form. On failure the tenant row is removed; the form shows a generic message and the cause goes to the server log. |
+| Suspend / resume (`POST` / `DELETE …/{tenant}/suspension`) | `ready` ⇄ `suspended`. |
+| Operations (`POST …/{tenant}/operations`, `kind=…`) | Queued as `RunTenantOperation`, recorded in `tenant_operations` and shown on the tenant page. One operation per tenant at a time (a lost one frees the tenant after an hour). |
+
+| Operation | Requires | Does |
+|-----------|----------|------|
+| `migrate` | — | Pending migrations + new module permissions. `laravel tenants:migrate` does the same for every tenant after a deploy, recording an operation per tenant so it never overlaps a backup or restore; a busy tenant fails the command. `--queue` hands them to the workers to run in parallel. |
+| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql` on the backup disk; older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
+| `restore` | suspended | SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql`. |
+| `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres database is left for you to drop. |
+
+Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`.
+
+### Backups on S3 / R2
+
+Backups use Laravel's filesystem disks, so any S3-compatible store works. Setting `AWS_BUCKET` adds the `s3` disk:
+
+```ini
+TENANT_BACKUP_DISK=s3
+AWS_BUCKET=acme-backups
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_DEFAULT_REGION=auto                                   # R2
+AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
+```
+
+For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure` and name it in `TENANT_BACKUP_DISK`. Keep the bucket private: backups hold every tenant's data. Retention runs after each backup of that tenant, so a deleted tenant's backups (including its final one) stay until you remove them; use a bucket lifecycle rule to expire them.
+
+## Production notes
+
+- Laravel's `middleware.TrustHosts` only answers `APP_URL` and its subdomains. With tenancy on, `bootstrap` swaps it for `tenancy.TrustHosts`, because `tenancy.Resolve` already answers 404 for any host that isn't the platform host, a tenant subdomain or a registered tenant domain. With tenancy off, the framework's check stays.
+- Run a queue worker (`laravel queue:work`) for tenant operations; with `QUEUE_CONNECTION=sync` they run inside the request.
+- Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres `max_connections` for (active tenants × that cap × processes).
+- SQLite tenants only suit a single server; use Postgres once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
+- Keep `SESSION_DOMAIN` empty unless consoles must share cookies; `GuardSession` protects you either way.
+- Rotating `APP_KEY` makes stored tenant URLs undecryptable; re-encrypt them first.
+- Point `TENANT_BACKUP_DISK` at object storage in production; backups on the server's disk don't survive losing it.

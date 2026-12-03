@@ -1,0 +1,46 @@
+// Package platform registers the platform console's tenant management.
+package platform
+
+import (
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/handlers/platformdashboard"
+	"app/handlers/tenantoperations"
+	"app/handlers/tenants"
+	"app/handlers/tenantsuspensions"
+	"app/internal/module"
+)
+
+var Module = module.Module{
+	Name: "platform",
+	Platform: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "platform.tenants.view", Name: "View tenants", Group: "Tenants", Roles: []string{"viewer"}},
+			{Slug: "platform.tenants.manage", Name: "Manage tenants", Group: "Tenants"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view"},
+			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view"},
+		},
+		Routes: routes,
+	},
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).Group(func(route *routing.Router) {
+		route.Get("/platform/dashboard", platformdashboard.Show).Name("platform.dashboard")
+		route.Get("/platform/tenants", tenants.Index).Name("platform.tenants.index")
+	})
+
+	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
+		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
+		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
+		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
+		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
+		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
+	})
+
+	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).
+		Get("/platform/tenants/{tenant}", tenants.Show).Name("platform.tenants.show")
+}

@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+
+# Blocks commits that introduce unscoped cache/storage/rate usage in business packages.
+# Enable once: git config core.hooksPath .githooks
+
+export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.27.1}"
+go test ./tests/lint -count=1

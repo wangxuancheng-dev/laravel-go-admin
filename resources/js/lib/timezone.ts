@@ -1,0 +1,80 @@
+import { useSyncExternalStore } from 'react';
+
+/** Supported display/filter zones. Values are IANA names; Asia/Shanghai is fixed UTC+8. */
+export type Timezone = 'UTC' | 'Asia/Shanghai';
+
+export const timezoneOptions: { id: Timezone; label: string }[] = [
+    { id: 'UTC', label: 'UTC' },
+    { id: 'Asia/Shanghai', label: 'UTC+8' },
+];
+
+const storageKey = 'timezone';
+const listeners = new Set<() => void>();
+let current: Timezone = detect();
+
+function detect(): Timezone {
+    if (typeof window === 'undefined') return 'Asia/Shanghai';
+    const saved = window.localStorage.getItem(storageKey);
+    if (saved === 'UTC' || saved === 'Asia/Shanghai') return saved;
+    return window.navigator.language.toLowerCase().startsWith('zh') ? 'Asia/Shanghai' : 'UTC';
+}
+
+export function getTimezone(): Timezone {
+    return current;
+}
+
+export function setTimezone(timezone: Timezone) {
+    current = timezone;
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem(storageKey, timezone);
+    }
+    listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+export function useTimezone(): Timezone {
+    return useSyncExternalStore(subscribe, getTimezone, getTimezone);
+}
+
+export function timezoneLabel(timezone: Timezone): string {
+    return timezoneOptions.find((option) => option.id === timezone)?.label ?? timezone;
+}
+
+/** Fixed offset suffix for the two supported zones (Shanghai has no DST). */
+function offsetSuffix(timezone: Timezone): string {
+    return timezone === 'UTC' ? 'Z' : '+08:00';
+}
+
+/**
+ * Interprets a local wall time (`YYYY-MM-DD` or `YYYY-MM-DDTHH:mm[:ss]`) in the
+ * selected zone and returns the UTC ISO instant for DB queries.
+ */
+export function localInputToUTC(timezone: Timezone, local: string): string {
+    const normalized = local.includes('T') ? local : `${local}T00:00:00`;
+    const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized) ? `${normalized}:00` : normalized;
+    return new Date(`${withSeconds}${offsetSuffix(timezone)}`).toISOString();
+}
+
+function addCalendarDay(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1, date + 1));
+    const y = next.getUTCFullYear();
+    const m = String(next.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(next.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+/**
+ * Inclusive local calendar day → half-open `[from, to)` UTC ISO bounds for
+ * filtering `created_at` (and similar) columns stored in UTC.
+ */
+export function dayRangeUTC(timezone: Timezone, day: string): { from: string; to: string } {
+    return {
+        from: localInputToUTC(timezone, `${day}T00:00:00`),
+        to: localInputToUTC(timezone, `${addCalendarDay(day)}T00:00:00`),
+    };
+}

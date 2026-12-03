@@ -1,0 +1,45 @@
+# Directory layout
+
+Laravel Go keeps packages at the repo root (not under `app/`); the Go module is named `app`.
+
+## Backend
+
+| Path | Role |
+|------|------|
+| `main.go` | `laravel.Run(bootstrap.Options())` |
+| `bootstrap/app.go` | Wiring: module registration (menu order), middleware order, migrations, seeders, services, Inertia shared props |
+| `routes/web.go` | Login, logout, and each console's module routes behind auth + operation log + scope |
+| `routes/api.go` | Stateless `/api/*` routes (tenancy-resolved too) |
+| `internal/module/` | Plugin registry: `Module`, `Console`, `Permission`, `MenuItem` |
+| `internal/tenancy/` | Host resolution, tenant connection pool, session guard, platform connection |
+| `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; `articles` is self-contained) |
+| `handlers/<resource>/` | Core resource handlers, CRUD verbs only; extra operations are sub-resources (`tenantoperations`, `tenantsuspensions`) |
+| `actions/` | Multi-step domain operations shared by handlers and seeders (users, roles, permissions) |
+| `actions/tenants/` | Tenant lifecycle: `Create`, `Migrate`, `SetStatus`, `Backup`, `Restore`, `Delete`, orphan database pruning |
+| `authz/` | Per-request user + permissions, `Permission` middleware, console home route |
+| `oplog/` | Operation-log middleware |
+| `models/` | Core models with their policies (`DeleteUser`, `DeleteRole`) and enums (tenant status) |
+| `services/` | Process-wide services: tenancy config and the tenant connection pool |
+| `database/migrations/` | Core migrations; `Tenant()` / `All()` add module migrations |
+| `database/seeders/` | `database` seeder: permissions, demo accounts, module demo data |
+| `database/factories/` | Test factories (`User`, `Article`) |
+| `resources/js/lib/` | `i18n.ts` + `locales/zh.ts` (UI strings are English keys), `timezone.ts` (UTC / UTC+8 display + filter bounds), `utils.ts` (`useCan`, `useBase`) |
+| `commands/` | `admin:create`, `tenants:migrate`, and the schedule (daily log pruning per tenant) |
+| `jobs/` | Queued jobs, each embedding `tenancy.Job` or `tenancy.PlatformJob`; `RunTenantOperation` performs platform operations on a tenant |
+| `listeners/` | `listeners.All`, empty until the app has events; add `events/` alongside the first one |
+
+## Frontend
+
+| Path | Role |
+|------|------|
+| `resources/js/app.tsx` | Inertia entry; applies `AdminLayout` as the persistent layout of `admin/*` and `platform/*` pages |
+| `resources/js/layouts/AdminLayout.tsx` | Shell for both consoles, mounted once across visits; menu comes from the server |
+| `resources/js/components/page.tsx` | `Page`: a page's `<Head>` title, header actions and flash message |
+| `resources/js/pages/` | `auth/`, `admin/` (tenant console), `platform/` |
+| `resources/js/components/` | Data table, pagination, form fields (which translate server errors), record actions; `ui/` holds shadcn-style primitives |
+| `resources/js/lib/utils.ts` | `cn`, `useCan` (hides UI only; routes enforce access) |
+| `resources/js/types/` | Shared prop and model types |
+
+## Runtime (ignored)
+
+`storage/database.sqlite`, `storage/tenants/`, `public/build/`, `node_modules/`, `app.exe`.

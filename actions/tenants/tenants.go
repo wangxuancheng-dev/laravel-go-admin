@@ -1,0 +1,225 @@
+package tenants
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/actions"
+	"app/database/migrations"
+	"app/internal/module"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+type Input struct {
+	Code    string
+	Name    string
+	Domains []string
+	// DatabaseURL defaults to a SQLite file under tenant storage.
+	DatabaseURL string
+	Admin       actions.UserInput
+}
+
+// Create registers the tenant on the platform database, then provisions
+// its own database with the schema, permissions and first administrator. If
+// provisioning fails the registration is removed, so the operator can retry.
+func Create(ctx context.Context, in Input) (models.Tenant, error) {
+	platform := tenancy.Platform(ctx)
+
+	dsn := in.DatabaseURL
+	if dsn == "" {
+		var err error
+		if dsn, err = newSQLiteDatabase(ctx, in.Code, ""); err != nil {
+			return models.Tenant{}, err
+		}
+	}
+	encrypted, err := crypt.EncryptString(ctx, dsn)
+	if err != nil {
+		return models.Tenant{}, err
+	}
+
+	tenant := models.Tenant{
+		Code:        in.Code,
+		Name:        in.Name,
+		Status:      models.TenantPending,
+		DBDriver:    driverOf(dsn),
+		DatabaseURL: encrypted,
+	}
+	err = db.Transaction(platform, func(ctx context.Context) error {
+		if err := model.Create(ctx, &tenant); err != nil {
+			return err
+		}
+		for i, host := range in.Domains {
+			domain := models.TenantDomain{TenantID: tenant.ID, Host: host, IsPrimary: i == 0}
+			if err := model.Create(ctx, &domain); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return models.Tenant{}, err
+	}
+
+	if err := provision(ctx, &tenant, dsn, in.Admin); err != nil {
+		err = fmt.Errorf("provision tenant %s: %w", tenant.Code, err)
+		return models.Tenant{}, errors.Join(err, model.Delete(platform, &tenant))
+	}
+	return tenant, nil
+}
+
+// Migrate runs pending migrations on the tenant's database and adds the
+// permissions of newly installed modules. It doesn't change the tenant's status.
+func Migrate(ctx context.Context, tenant *models.Tenant) error {
+	conn, err := tenancy.PoolFrom(ctx).OpenTenant(ctx, *tenant)
+	if err != nil {
+		return err
+	}
+	if err := migrateDatabase(conn.Context(ctx), conn); err != nil {
+		return err
+	}
+	return model.Update(tenancy.Platform(ctx), tenant, db.Values{"migrated_at": date.Now(ctx)})
+}
+
+func SetStatus(ctx context.Context, tenant *models.Tenant, status string) error {
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"status": status}); err != nil {
+		return err
+	}
+	forgetTenant(ctx, *tenant)
+	return nil
+}
+
+// forgetTenant drops the tenant's cached host lookups. If the cache is down
+// the change still stands, and other processes see it once the entry expires.
+func forgetTenant(ctx context.Context, tenant models.Tenant) {
+	if err := tenancy.Forget(ctx, tenant); err != nil {
+		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", tenant.Code, "error", err)
+	}
+}
+
+// Delete removes the tenant's registration and, for SQLite, its database
+// file. A Postgres database is left for the operator to drop, since the
+// application's database user shouldn't be able to drop databases.
+func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
+	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
+	if err != nil {
+		return "", err
+	}
+	if err := tenancy.PoolFrom(ctx).Close(dsn); err != nil {
+		return "", err
+	}
+	hosts, err := tenancy.Hosts(ctx, *tenant)
+	if err != nil {
+		return "", err
+	}
+
+	err = db.Transaction(tenancy.Platform(ctx), func(ctx context.Context) error {
+		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(ctx); err != nil {
+			return err
+		}
+		return model.Delete(ctx, tenant)
+	})
+	if err != nil {
+		return "", err
+	}
+	if err := tenancy.ForgetHosts(ctx, hosts...); err != nil {
+		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", tenant.Code, "error", err)
+	}
+
+	path, ok := sqlitePath(dsn)
+	if !ok {
+		return "Registration removed. Drop the Postgres database yourself: " + tenancy.MaskURL(dsn), nil
+	}
+	if err := removeSQLite(path); err != nil {
+		return "", err
+	}
+	return "Registration and database file removed.", nil
+}
+
+func provision(ctx context.Context, tenant *models.Tenant, dsn string, admin actions.UserInput) error {
+	conn, err := tenancy.PoolFrom(ctx).Open(dsn)
+	if err != nil {
+		return err
+	}
+	tenantCtx := conn.Context(ctx)
+	if err := migrateDatabase(tenantCtx, conn); err != nil {
+		return err
+	}
+
+	err = db.Transaction(tenantCtx, func(ctx context.Context) error {
+		role, err := model.Query[models.Role]().Where("slug", "=", models.AdminRole).First(ctx)
+		if err != nil {
+			return err
+		}
+		admin.RoleIDs = []int64{role.ID}
+		_, err = actions.CreateUser(ctx, admin)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+
+	return model.Update(tenancy.Platform(ctx), tenant, db.Values{
+		"status":      models.TenantReady,
+		"migrated_at": date.Now(ctx),
+	})
+}
+
+func migrateDatabase(ctx context.Context, conn *db.DB) error {
+	if _, err := (db.Migrator{DB: conn, Migrations: migrations.Tenant()}).Migrate(ctx); err != nil {
+		return err
+	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		return actions.SyncPermissions(ctx, module.Tenant)
+	})
+}
+
+// newSQLiteDatabase returns the URL of a new SQLite file for the tenant; a
+// suffix tells restored copies apart from the original.
+func newSQLiteDatabase(ctx context.Context, code, suffix string) (string, error) {
+	dir := tenancy.StoragePath(ctx, "tenants")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	name := code
+	if suffix != "" {
+		name += "-" + suffix
+	}
+	return "sqlite:" + filepath.ToSlash(filepath.Join(dir, name+".sqlite")), nil
+}
+
+func sqlitePath(dsn string) (string, bool) {
+	path, ok := strings.CutPrefix(dsn, "sqlite:")
+	if !ok {
+		return "", false
+	}
+	path, _, _ = strings.Cut(path, "?")
+	return filepath.FromSlash(path), true
+}
+
+func removeSQLite(path string) error {
+	var errs []error
+	for _, file := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func driverOf(dsn string) string {
+	if strings.HasPrefix(dsn, "postgres://") {
+		return "postgres"
+	}
+	return "sqlite"
+}

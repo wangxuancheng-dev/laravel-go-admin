@@ -1,0 +1,162 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
+
+	"app/actions/tenants"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+var (
+	ErrTenantBusy         = errors.New("another operation on this tenant hasn't finished yet")
+	ErrTenantNotSuspended = errors.New("suspend the tenant first")
+)
+
+// staleAfter frees a tenant whose operation was lost, such as to a crashed worker.
+const staleAfter = time.Hour
+
+// StartTenantOperation records an operation on tenant and queues it. Restoring
+// and deleting require a suspended tenant, and a tenant runs one operation at a time.
+func StartTenantOperation(ctx context.Context, tenant models.Tenant, kind, backup string, operator *models.User) (models.TenantOperation, error) {
+	return claim(ctx, tenant, kind, backup, operator, func(ctx context.Context, op models.TenantOperation) error {
+		_, err := queue.Dispatch(ctx, RunTenantOperation{OperationID: op.ID})
+		return err
+	})
+}
+
+// RunTenantOperationNow records an operation on tenant and performs it in this
+// process, under the same one-at-a-time rule, returning the finished record.
+func RunTenantOperationNow(ctx context.Context, tenant models.Tenant, kind string, operator *models.User) (models.TenantOperation, error) {
+	op, err := claim(ctx, tenant, kind, "", operator, nil)
+	if err != nil {
+		return op, err
+	}
+	if err := (RunTenantOperation{OperationID: op.ID}).Handle(tenancy.Platform(ctx)); err != nil {
+		return op, err
+	}
+	return model.Query[models.TenantOperation]().Find(tenancy.Platform(ctx), op.ID)
+}
+
+// claim creates the operation unless the tenant is busy, and calls then, if
+// any, in the same transaction.
+func claim(ctx context.Context, tenant models.Tenant, kind, backup string, operator *models.User, then func(context.Context, models.TenantOperation) error) (models.TenantOperation, error) {
+	if (kind == models.OperationRestore || kind == models.OperationDelete) && tenant.Status != models.TenantSuspended {
+		return models.TenantOperation{}, ErrTenantNotSuspended
+	}
+
+	op := models.TenantOperation{
+		TenantID:   tenant.ID,
+		TenantCode: tenant.Code,
+		Kind:       kind,
+		Status:     models.OperationQueued,
+	}
+	if backup != "" {
+		op.Backup = &backup
+	}
+	if operator != nil {
+		op.OperatorID = &operator.ID
+		op.OperatorName = operator.Name
+	}
+
+	err := db.Transaction(tenancy.Platform(ctx), func(ctx context.Context) error {
+		busy, err := model.Query[models.TenantOperation]().
+			Where("tenant_id", "=", tenant.ID).
+			WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
+			Where("updated_at", ">", date.Now(ctx).Add(-staleAfter)).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return ErrTenantBusy
+		}
+		if err := model.Create(ctx, &op); err != nil {
+			return err
+		}
+		if then == nil {
+			return nil
+		}
+		return then(ctx, op)
+	})
+	return op, err
+}
+
+// RunTenantOperation performs a queued TenantOperation and records its outcome.
+type RunTenantOperation struct {
+	tenancy.PlatformJob
+	OperationID int64 `json:"operation_id"`
+}
+
+func (RunTenantOperation) JobOptions() queue.Options {
+	return queue.Options{Timeout: 30 * time.Minute}
+}
+
+func (j RunTenantOperation) Handle(ctx context.Context) error {
+	op, err := model.Query[models.TenantOperation]().Find(ctx, j.OperationID)
+	if db.IsNotFound(err) {
+		return queue.Delete()
+	}
+	if err != nil {
+		return err
+	}
+	if !op.IsActive() {
+		return nil
+	}
+
+	if err := model.Update(ctx, &op, db.Values{"status": models.OperationRunning, "started_at": date.Now(ctx)}); err != nil {
+		return err
+	}
+
+	message, runErr := run(ctx, &op)
+	values := db.Values{"status": models.OperationSucceeded, "finished_at": date.Now(ctx), "message": message}
+	if runErr != nil {
+		values["status"] = models.OperationFailed
+		values["message"] = runErr.Error()
+	}
+	if op.Backup != nil {
+		values["backup"] = *op.Backup
+	}
+	return model.Update(ctx, &op, values)
+}
+
+func run(ctx context.Context, op *models.TenantOperation) (string, error) {
+	tenant, err := model.Query[models.Tenant]().Find(ctx, op.TenantID)
+	if err != nil {
+		return "", err
+	}
+
+	switch op.Kind {
+	case models.OperationMigrate:
+		return "Migrations are up to date.", tenants.Migrate(ctx, &tenant)
+
+	case models.OperationBackup:
+		name, err := tenants.Backup(ctx, &tenant)
+		op.Backup = &name
+		return "Backup " + name + " written.", err
+
+	case models.OperationRestore:
+		if op.Backup == nil {
+			return "", errors.New("no backup to restore")
+		}
+		return "Restored " + *op.Backup + ".", tenants.Restore(ctx, &tenant, *op.Backup)
+
+	case models.OperationDelete:
+		name, err := tenants.Backup(ctx, &tenant)
+		if err != nil {
+			return "", fmt.Errorf("final backup: %w", err)
+		}
+		op.Backup = &name
+		message, err := tenants.Delete(ctx, &tenant)
+		return message + " Final backup: " + name + ".", err
+	}
+	return "", fmt.Errorf("unknown operation %q", op.Kind)
+}

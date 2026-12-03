@@ -1,0 +1,97 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+)
+
+type User struct {
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Email           string     `json:"email"`
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	Password        string     `json:"-"`
+	RememberToken   *string    `json:"-"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	Roles           []Role     `json:"roles,omitzero" model:"belongs_to_many"`
+}
+
+func CurrentUser(ctx context.Context) *User {
+	return auth.User[User](ctx)
+}
+
+// IsAdmin and HasPermission read the user's loaded roles.permissions.
+func (u *User) IsAdmin() bool {
+	for _, role := range u.Roles {
+		if role.IsAdmin() {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *User) HasPermission(slug string) bool {
+	if u.IsAdmin() {
+		return true
+	}
+	for _, role := range u.Roles {
+		for _, permission := range role.Permissions {
+			if permission.Slug == slug {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (u *User) PermissionSlugs() []string {
+	seen := map[string]bool{}
+	slugs := []string{}
+	for _, role := range u.Roles {
+		for _, permission := range role.Permissions {
+			if !seen[permission.Slug] {
+				seen[permission.Slug] = true
+				slugs = append(slugs, permission.Slug)
+			}
+		}
+	}
+	return slugs
+}
+
+// The checks below take the acting user with roles.permissions loaded
+// (authz.User), so a user can never hand out more than they hold.
+
+// CanManage reports whether u may edit or delete target: only an admin may
+// touch another admin.
+func (u *User) CanManage(target *User) bool {
+	return u.IsAdmin() || !target.IsAdmin()
+}
+
+// CanGrantRole reports whether u may give role to someone: an admin may grant
+// any role; others only roles whose permissions they hold, never admin.
+func (u *User) CanGrantRole(role Role) bool {
+	if u.IsAdmin() {
+		return true
+	}
+	if role.IsAdmin() {
+		return false
+	}
+	for _, permission := range role.Permissions {
+		if !u.HasPermission(permission.Slug) {
+			return false
+		}
+	}
+	return true
+}
+
+func DeleteUser(target *User) auth.Ability[User] {
+	return func(user *User) error {
+		if user.ID == target.ID {
+			return auth.Deny("You can't delete your own account.")
+		}
+		return nil
+	}
+}

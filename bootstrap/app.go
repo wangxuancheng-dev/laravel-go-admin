@@ -1,0 +1,127 @@
+package bootstrap
+
+import (
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/db/sqlite"
+	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/commands"
+	"app/database/migrations"
+	"app/database/schema"
+	"app/database/seeders"
+	"app/internal/module"
+	"app/internal/tenancy"
+	"app/jobs"
+	"app/listeners"
+	"app/models"
+	"app/modules/articles"
+	"app/modules/core"
+	"app/modules/platform"
+	"app/resources"
+	"app/routes"
+	"app/services"
+)
+
+// Modules are registered in the order their menus appear: platform first, so
+// its dashboard leads the platform console as core's leads the tenant console.
+func init() {
+	module.Register(
+		platform.Module,
+		core.Module,
+		articles.Module,
+	)
+}
+
+func Options() laravel.Options {
+	return laravel.Options{
+		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
+		Routes: laravel.Routes{
+			Web:      routes.Web,
+			API:      routes.API,
+			Channels: routes.Channels,
+			Health:   "/up",
+		},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			for i, mw := range m.Global {
+				if _, ok := mw.(middleware.TrustHosts); ok {
+					m.Global[i] = tenancy.TrustHosts{}
+				}
+			}
+			m.Web.Append(
+				tenancy.Resolve{},
+				auth.Session[models.User]{},
+				tenancy.GuardSession{},
+				authz.LoadUser{},
+				inertia.Middleware{
+					Share:          share,
+					ErrorPage:      "Error",
+					EncryptHistory: true,
+				},
+			)
+			m.API.Append(tenancy.Resolve{})
+		},
+		Views: resources.Views,
+
+		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Migrations: migrations.All(),
+		Schema:     schema.Dumps,
+		Seeders:    seeders.All,
+
+		Commands:  commands.All,
+		Schedule:  commands.Schedule,
+		Listeners: listeners.All,
+		Jobs:      scopedJobs(),
+
+		Services: laravel.BuildServices(services.New),
+	}
+}
+
+// scopedJobs refuses to boot with a job that doesn't bind a tenant or the
+// platform first: an unbound job would run against whichever database the
+// worker happened to start with.
+func scopedJobs() []any {
+	if err := tenancy.CheckJobs(jobs.All); err != nil {
+		panic(err)
+	}
+	return jobs.All
+}
+
+func share(r *web.Request) (inertia.Props, error) {
+	scope := tenancy.ScopeOf(r)
+	props := inertia.Props{
+		"name":    config.From(r).App.Name,
+		"status":  r.Session().Get("status"),
+		"console": scope,
+		"base":    tenancy.Path(r, ""),
+		"demo":    config.From(r).App.Env == config.Local,
+		"menus":   []module.MenuItem{},
+		"auth":    map[string]any{"user": nil, "permissions": []string{}},
+	}
+
+	user := authz.User(r)
+	if user == nil {
+		return props, nil
+	}
+
+	var menus []module.MenuItem
+	for _, item := range module.Menus(scope) {
+		if item.Permission == "" || user.HasPermission(item.Permission) {
+			menus = append(menus, item)
+		}
+	}
+	props["menus"] = menus
+	props["auth"] = map[string]any{
+		"user":        map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
+		"is_admin":    user.IsAdmin(),
+		"permissions": user.PermissionSlugs(),
+	}
+	return props, nil
+}

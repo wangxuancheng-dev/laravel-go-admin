@@ -1,0 +1,180 @@
+package users
+
+import (
+	"slices"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/authz"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+type UserForm struct {
+	Name     string  `json:"name"`
+	Email    string  `json:"email" transform:"lowercase"`
+	Password string  `json:"password"`
+	RoleIDs  []int64 `json:"role_ids"`
+	userID   int64
+}
+
+func (f *UserForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), model.Unique[models.User]().Ignore(f.userID)),
+		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, hash.Password),
+		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(model.Exists[models.Role]())),
+	)
+}
+
+func (f *UserForm) input() actions.UserInput {
+	return actions.UserInput{Name: f.Name, Email: f.Email, Password: f.Password, RoleIDs: f.RoleIDs}
+}
+
+func Index(r *web.Request) *web.Response {
+	users, err := model.Query[models.User]().With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("admin/users/Index", inertia.Props{"users": users})
+}
+
+func Create(r *web.Request) *web.Response {
+	return form(r, nil)
+}
+
+func Store(r *web.Request) *web.Response {
+	var form UserForm
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	if res := checkRoles(r, nil, form.RoleIDs); res != nil {
+		return res
+	}
+
+	if _, err := actions.CreateUser(r, form.input()); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "User created.")
+	return web.Redirect(tenancy.Path(r, "/users"))
+}
+
+func Edit(r *web.Request) *web.Response {
+	user, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return form(r, &user)
+}
+
+func Update(r *web.Request) *web.Response {
+	user, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form := UserForm{userID: user.ID}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	if res := checkRoles(r, &user, form.RoleIDs); res != nil {
+		return res
+	}
+
+	if err := actions.UpdateUser(r, &user, form.input()); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "User updated.")
+	return web.Redirect(tenancy.Path(r, "/users"))
+}
+
+func Destroy(r *web.Request) *web.Response {
+	user, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.DeleteUser(&user)); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &user); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "User deleted.")
+	return web.Redirect(tenancy.Path(r, "/users"))
+}
+
+// manageable loads the route's user with roles, refusing an admin to a non-admin.
+func manageable(r *web.Request) (models.User, error) {
+	user, err := model.FromRoute[models.User](r, "user")
+	if err != nil {
+		return user, err
+	}
+	user, err = model.Query[models.User]().With("roles").Find(r, user.ID)
+	if err != nil {
+		return user, err
+	}
+	if !authz.User(r).CanManage(&user) {
+		return user, auth.Deny("Only an administrator can manage another administrator.")
+	}
+	return user, nil
+}
+
+// checkRoles refuses roles the acting user may not grant. Roles target already
+// has don't count, so a non-admin can edit a user without dropping their roles.
+func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Response {
+	actor := authz.User(r)
+	held := map[int64]bool{}
+	if target != nil {
+		for _, role := range target.Roles {
+			held[role.ID] = true
+		}
+	}
+	var added []int64
+	for _, id := range roleIDs {
+		if !held[id] {
+			added = append(added, id)
+		}
+	}
+
+	if len(added) > 0 {
+		roles, err := model.Query[models.Role]().With("permissions").WhereIn("id", added).Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, role := range roles {
+			if !actor.CanGrantRole(role) {
+				return web.Invalid("role_ids", "You can't grant the "+role.Name+" role.")
+			}
+		}
+	}
+
+	if target != nil && target.ID == actor.ID {
+		for _, role := range target.Roles {
+			if role.IsAdmin() && !slices.Contains(roleIDs, role.ID) {
+				return web.Invalid("role_ids", "You can't remove your own administrator role.")
+			}
+		}
+	}
+	return nil
+}
+
+func form(r *web.Request, user *models.User) *web.Response {
+	roles, err := model.Query[models.Role]().OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("admin/users/Form", inertia.Props{"user": user, "roles": roles})
+}

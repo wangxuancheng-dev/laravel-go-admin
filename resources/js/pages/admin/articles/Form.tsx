@@ -1,0 +1,88 @@
+import { Link, useForm } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
+
+import { TextareaField, TextField } from '@/components/form-fields';
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { useT } from '@/lib/i18n';
+import { slugify } from '@/lib/utils';
+import type { Article } from '@/types';
+
+export default function ArticleForm({ article }: { article: Article | null }) {
+    const t = useT();
+    const title = article ? t('Edit article') : t('New article');
+    const form = useForm({
+        title: article?.title ?? '',
+        slug: article?.slug ?? '',
+        body: article?.body ?? '',
+        published: article?.published ?? false,
+    });
+    // A new article's slug follows its title until the user edits the slug.
+    const [slugTouched, setSlugTouched] = useState(Boolean(article));
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (article) form.put(`/articles/${article.id}`);
+        else form.post('/articles');
+    }
+
+    return (
+        <Page title={title}>
+            <Card>
+                <CardContent className="p-6">
+                    <form className="max-w-2xl space-y-4" onSubmit={submit}>
+                        <TextField
+                            id="title"
+                            label={t('Title')}
+                            required
+                            value={form.data.title}
+                            onChange={(e) =>
+                                form.setData((data) => ({
+                                    ...data,
+                                    title: e.target.value,
+                                    slug: slugTouched ? data.slug : slugify(e.target.value),
+                                }))
+                            }
+                            error={form.errors.title}
+                        />
+                        <TextField
+                            id="slug"
+                            label={t('Slug')}
+                            required
+                            placeholder="my-first-article"
+                            value={form.data.slug}
+                            onChange={(e) => {
+                                setSlugTouched(true);
+                                form.setData('slug', e.target.value);
+                            }}
+                            error={form.errors.slug}
+                        />
+                        <TextareaField
+                            id="body"
+                            label={t('Body')}
+                            rows={10}
+                            value={form.data.body}
+                            onChange={(e) => form.setData('body', e.target.value)}
+                            error={form.errors.body}
+                        />
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={form.data.published}
+                                onChange={(e) => form.setData('published', e.target.checked)}
+                            />
+                            {t('Published')}
+                        </label>
+                        <div className="flex gap-2">
+                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                            <Button asChild variant="outline">
+                                <Link href="/articles">{t('Cancel')}</Link>
+                            </Button>
+                        </div>
+                    </form>
+                </CardContent>
+            </Card>
+        </Page>
+    );
+}

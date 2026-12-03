@@ -1,0 +1,234 @@
+package tenants
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"go.laravel.com/config"
+	"go.laravel.com/crypt"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+
+	"app/internal/tenancy"
+	"app/models"
+)
+
+type BackupFile struct {
+	Name      string    `json:"name"`
+	Size      int64     `json:"size"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// backupDisk is the disk named by TENANT_BACKUP_DISK, or backups/ in tenant
+// storage. Backups live at tenants/{code}/{name} on it.
+func backupDisk(ctx context.Context) (*storage.Disk, error) {
+	if name := tenancy.ConfigFrom(ctx).BackupDisk; name != "" {
+		return storage.From(ctx).Disk(name), nil
+	}
+	return storage.From(ctx).Build(config.LocalDisk{Root: tenancy.StoragePath(ctx, "backups")})
+}
+
+func backupPath(code, name string) string {
+	return path.Join("tenants", code, name)
+}
+
+// ListBackups returns the tenant's backups, newest first.
+func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
+	disk, err := backupDisk(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	backups := []BackupFile{}
+	for file, err := range disk.Files(ctx, path.Join("tenants", code)) {
+		if err != nil {
+			return nil, err
+		}
+		if ext := path.Ext(file); ext != ".sqlite" && ext != ".sql" {
+			continue
+		}
+		meta, err := disk.Metadata(ctx, file)
+		if err != nil {
+			return nil, err
+		}
+		backups = append(backups, BackupFile{Name: path.Base(file), Size: meta.Size, CreatedAt: meta.LastModified})
+	}
+	slices.SortFunc(backups, func(a, b BackupFile) int { return strings.Compare(b.Name, a.Name) })
+	return backups, nil
+}
+
+// Backup writes a consistent copy of the tenant's database to the backup
+// disk, then drops backups beyond TENANT_BACKUP_KEEP. SQLite uses VACUUM INTO;
+// Postgres needs pg_dump on the PATH. The copy is made in a local temporary
+// directory first because neither tool can write to object storage.
+func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
+	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
+	if err != nil {
+		return "", err
+	}
+	disk, err := backupDisk(ctx)
+	if err != nil {
+		return "", err
+	}
+	tmp, err := os.MkdirTemp("", "tenant-backup-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+
+	name := date.Now(ctx).UTC().Format("20060102-150405.000")
+	if _, ok := sqlitePath(dsn); ok {
+		name += ".sqlite"
+		conn, err := tenancy.PoolFrom(ctx).Open(dsn)
+		if err != nil {
+			return "", err
+		}
+		if _, err := db.Exec(conn.Context(ctx), "VACUUM INTO ?", filepath.Join(tmp, name)); err != nil {
+			return "", err
+		}
+	} else {
+		name += ".sql"
+		if err := postgresTool(ctx, "pg_dump", dsn,
+			"--clean", "--if-exists", "--no-owner", "--no-privileges", "--file", filepath.Join(tmp, name)); err != nil {
+			return "", err
+		}
+	}
+
+	file, err := os.Open(filepath.Join(tmp, name))
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	if err := disk.WriteStream(ctx, backupPath(tenant.Code, name), file); err != nil {
+		return "", err
+	}
+
+	return name, pruneBackups(ctx, disk, tenant.Code)
+}
+
+func pruneBackups(ctx context.Context, disk *storage.Disk, code string) error {
+	keep := tenancy.ConfigFrom(ctx).BackupKeep
+	if keep <= 0 {
+		return nil
+	}
+	backups, err := ListBackups(ctx, code)
+	if err != nil || len(backups) <= keep {
+		return err
+	}
+	var errs []error
+	for _, old := range backups[keep:] {
+		errs = append(errs, disk.Delete(ctx, backupPath(code, old.Name)))
+	}
+	return errors.Join(errs...)
+}
+
+// Restore replaces the tenant's data with a backup. A SQLite backup is
+// copied to a new file that the tenant then points at, so every process
+// switches to it on its next request instead of reading a file replaced under
+// it. A Postgres dump is replayed in place with psql, in one transaction so a
+// failed restore leaves the data as it was.
+func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
+	backups, err := ListBackups(ctx, tenant.Code)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(backups, func(b BackupFile) bool { return b.Name == name }) {
+		return fmt.Errorf("actions: tenant %s has no backup %q", tenant.Code, name)
+	}
+	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	_, isSQLite := sqlitePath(dsn)
+	if isSQLite != (path.Ext(name) == ".sqlite") {
+		return fmt.Errorf("actions: %s doesn't match the tenant's database driver", name)
+	}
+
+	disk, err := backupDisk(ctx)
+	if err != nil {
+		return err
+	}
+	if !isSQLite {
+		tmp, err := os.MkdirTemp("", "tenant-restore-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		source := filepath.Join(tmp, name)
+		if err := download(ctx, disk, backupPath(tenant.Code, name), source); err != nil {
+			return err
+		}
+		return postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source)
+	}
+
+	restored, err := newSQLiteDatabase(ctx, tenant.Code, date.Now(ctx).UTC().Format("20060102150405"))
+	if err != nil {
+		return err
+	}
+	target, _ := sqlitePath(restored)
+	if err := download(ctx, disk, backupPath(tenant.Code, name), target); err != nil {
+		_ = removeSQLite(target)
+		return err
+	}
+	encrypted, err := crypt.EncryptString(ctx, restored)
+	if err != nil {
+		return err
+	}
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"database_url": encrypted}); err != nil {
+		return err
+	}
+	forgetTenant(ctx, *tenant)
+
+	// The old file stays until PruneOrphanDatabases removes it a day
+	// later: a process that read the tenant before the change may still open
+	// it, and SQLite would recreate a deleted file empty.
+	return tenancy.PoolFrom(ctx).Close(dsn)
+}
+
+func download(ctx context.Context, disk *storage.Disk, from, to string) error {
+	in, err := disk.ReadStream(ctx, from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// postgresTool runs pg_dump or psql against dsn, passing the password through
+// the environment so it never shows in the process list.
+func postgresTool(ctx context.Context, tool, dsn string, args ...string) error {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return err
+	}
+	password, _ := u.User.Password()
+	u.User = url.User(u.User.Username())
+
+	cmd := exec.CommandContext(ctx, tool, append([]string{"--dbname", u.String()}, args...)...)
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: %w: %s", tool, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}

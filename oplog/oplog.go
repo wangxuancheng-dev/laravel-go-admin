@@ -1,0 +1,44 @@
+// Package oplog records mutating requests of signed-in users in the console's own database.
+package oplog
+
+import (
+	"log/slog"
+	"net/http"
+
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+type Middleware struct{}
+
+func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
+	res := next(r)
+
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		if err := record(r, res); err != nil {
+			slog.ErrorContext(r, "Operation log couldn't be written.", "error", err)
+		}
+	}
+
+	return res
+}
+
+func record(r *web.Request, res *web.Response) error {
+	entry := models.OperationLog{
+		Method:    r.Method,
+		Path:      r.URL.Path,
+		IP:        new(r.IP()),
+		UserAgent: new(r.Header.Get("User-Agent")),
+	}
+	if user := models.CurrentUser(r); user != nil {
+		entry.UserID = &user.ID
+	}
+	if res != nil {
+		entry.Status = int64(res.Status)
+	}
+
+	return model.Create(r, &entry)
+}

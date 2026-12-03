@@ -1,0 +1,112 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import { Building2, FileText, LayoutDashboard, LogOut, ScrollText, Shield, Users, type LucideIcon } from 'lucide-react';
+import type { PropsWithChildren } from 'react';
+
+import { ConfirmProvider } from '@/components/confirm-dialog';
+import { LocaleSwitcher } from '@/components/locale-switcher';
+import { TimezoneSwitcher } from '@/components/timezone-switcher';
+import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import type { MenuItem, SharedProps } from '@/types';
+
+const icons: Record<string, LucideIcon> = { Building2, FileText, LayoutDashboard, ScrollText, Shield, Users };
+
+/**
+ * Shell for both consoles, kept mounted across visits (see app.tsx); the
+ * server sends only the menu items the user may open.
+ */
+export default function AdminLayout({ children }: PropsWithChildren) {
+    const { props, url } = usePage<SharedProps>();
+    const t = useT();
+    const path = url.split('?')[0];
+    const isActive = (item: MenuItem) => path === item.href || path.startsWith(`${item.href}/`);
+    const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
+
+    return (
+        <ConfirmProvider>
+            <div className="min-h-screen bg-zinc-50 text-zinc-900">
+                <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white lg:hidden">
+                    <div className="flex items-center justify-between px-4 py-3">
+                        <div>
+                            <div className="text-[10px] font-medium tracking-[0.2em] text-zinc-400 uppercase">
+                                {consoleName}
+                            </div>
+                            <div className="font-semibold">{props.name}</div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <TimezoneSwitcher />
+                            <LocaleSwitcher />
+                            <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
+                                <LogOut className="h-4 w-4" />
+                                <span className="sr-only">{t('Log out')}</span>
+                            </Button>
+                        </div>
+                    </div>
+                    <nav className="flex gap-1 overflow-x-auto px-4 pb-3">
+                        {props.menus.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className={cn(
+                                    'shrink-0 rounded-full px-3 py-1.5 text-sm',
+                                    isActive(item) ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600',
+                                )}
+                            >
+                                {t(item.title)}
+                            </Link>
+                        ))}
+                    </nav>
+                </header>
+
+                <div className="mx-auto flex min-h-screen max-w-7xl gap-6 px-4 py-6 lg:px-8">
+                    <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-4 lg:flex">
+                        <div className="mb-6 px-2">
+                            <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
+                                {consoleName}
+                            </div>
+                            <div className="mt-1 text-lg font-semibold">{props.name}</div>
+                        </div>
+                        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+                            {props.menus.map((item) => {
+                                const Icon = icons[item.icon];
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        aria-current={isActive(item) ? 'page' : undefined}
+                                        className={cn(
+                                            'flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
+                                            isActive(item)
+                                                ? 'bg-zinc-900 text-white'
+                                                : 'text-zinc-600 hover:bg-zinc-100',
+                                        )}
+                                    >
+                                        {Icon && <Icon aria-hidden="true" className="h-4 w-4" />}
+                                        {t(item.title)}
+                                    </Link>
+                                );
+                            })}
+                        </nav>
+                        <div className="mt-4 border-t border-zinc-100 pt-4">
+                            <div className="px-2 text-sm font-medium">{props.auth.user?.name}</div>
+                            <div className="truncate px-2 text-xs text-zinc-500">{props.auth.user?.email}</div>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+                                <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
+                                    <LogOut className="h-4 w-4" />
+                                    {t('Log out')}
+                                </Button>
+                                <div className="flex items-center">
+                                    <TimezoneSwitcher />
+                                    <LocaleSwitcher />
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <main className="flex min-w-0 flex-1 flex-col gap-6">{children}</main>
+                </div>
+            </div>
+        </ConfirmProvider>
+    );
+}

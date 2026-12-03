@@ -1,0 +1,34 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/auth"
+)
+
+// AdminRole is granted every permission and can't be renamed or deleted.
+const AdminRole = "admin"
+
+type Role struct {
+	ID          int64        `json:"id"`
+	Name        string       `json:"name"`
+	Slug        string       `json:"slug"`
+	Description *string      `json:"description"`
+	CreatedAt   time.Time    `json:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+	Users       []User       `json:"users,omitzero" model:"belongs_to_many"`
+	Permissions []Permission `json:"permissions,omitzero" model:"belongs_to_many"`
+}
+
+func (r Role) IsAdmin() bool {
+	return r.Slug == AdminRole
+}
+
+func DeleteRole(role *Role) auth.Ability[User] {
+	return func(*User) error {
+		if role.IsAdmin() {
+			return auth.Deny("The administrator role can't be deleted.")
+		}
+		return nil
+	}
+}

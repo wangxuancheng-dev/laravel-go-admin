@@ -1,0 +1,53 @@
+# Modules
+
+Feature packages plug into the consoles through an in-process registry (`internal/module`). Modules are compiled into the binary; there is no out-of-process plugin runtime.
+
+## Layout
+
+```text
+internal/module/        Module type + registry
+modules/
+  core/                 tenant dashboard; users, roles, operation logs in both consoles (handlers stay in handlers/)
+  articles/             sample business module, fully self-contained
+  platform/             platform console: tenants
+```
+
+## Declaring a module
+
+A module is a value, not an interface. It declares what it adds to each console:
+
+```go
+var Module = module.Module{
+	Name: "articles",
+	Tenant: module.Console{
+		Permissions: []module.Permission{{Slug: "articles.view", Name: "View articles", Group: "Articles", Roles: []string{"editor"}}},
+		Menus:       []module.MenuItem{{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view"}},
+		Migrations:  []db.Migration{{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable}},
+		Routes:      routes,
+	},
+	Demo: demo, // sample data for `db:seed` only
+}
+```
+
+| Field | Used by |
+|-------|---------|
+| `Permissions` | `actions.SyncPermissions`: creates missing permissions on `db:seed` and on every tenant migration. A new permission goes to `admin` and the roles in `Roles`; existing grants are never touched again. |
+| `Roles` | Default roles (besides `admin`) created by `SyncPermissions` for the console, such as `editor` or the platform `viewer`. A permission's `Roles` must name one of them. |
+| `Menus` | Shared Inertia prop `menus`, filtered on the server by `Permission`. |
+| `Migrations` | Merged into `migrations.Tenant()` / `migrations.All()`; `migrate` runs everything in name order. |
+| `Routes` | Mounted inside the authenticated, operation-logged group of the console, behind `tenancy.RequireScope`. Guard each route with `authz.Permission`; for record-level rules, load the record through a check like `articles.owned` (authors change their own articles, `articles.manage` changes anyone's). Handlers shared by both consoles redirect with `tenancy.Path(r, "/users")` and pages link with `useBase()`. |
+| `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
+
+## Adding a module
+
+1. Create `modules/<name>/` with the model, migration, handlers and `module.go` (see `modules/articles`).
+2. Add the page components under `resources/js/pages/` (Inertia resolves pages from there).
+3. Register it in `bootstrap/app.go` — the list order is the menu order:
+
+   ```go
+   module.Register(platform.Module, core.Module, articles.Module)
+   ```
+
+4. Run `laravel migrate` locally; existing tenants pick up the table and permissions with **Run migrations** on the platform console.
+
+A module depends on core (`models`, `authz`, `actions`), never the reverse: core pages must not query a module's tables.

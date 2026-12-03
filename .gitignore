@@ -1,0 +1,13 @@
+/app
+/node_modules
+/.vite
+/public/build
+/public/hot
+/bootstrap/ssr
+.env
+/storage/framework/air
+/storage/framework/air-queue
+/app.exe
+/storage/*.sqlite*
+/storage/tenants
+/storage/backups

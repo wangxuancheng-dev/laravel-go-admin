@@ -1,0 +1,76 @@
+// Package articles is a sample business module: it owns its model, table,
+// handlers, permissions and menu, and plugs into the tenant console.
+package articles
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/module"
+	"app/models"
+)
+
+// ManageAll lets a user change articles written by others; without it, the
+// update and delete permissions cover only the user's own articles.
+const ManageAll = "articles.manage"
+
+var Module = module.Module{
+	Name: "articles",
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "articles.view", Name: "View articles", Group: "Articles", Roles: []string{"editor"}},
+			{Slug: "articles.create", Name: "Create articles", Group: "Articles", Roles: []string{"editor"}},
+			{Slug: "articles.update", Name: "Update articles", Group: "Articles", Roles: []string{"editor"}},
+			{Slug: "articles.delete", Name: "Delete articles", Group: "Articles"},
+			{Slug: ManageAll, Name: "Manage everyone's articles", Group: "Articles"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view"},
+		},
+		Migrations: []db.Migration{
+			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
+		},
+		Routes: routes,
+	},
+	Demo: demo,
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "articles.view"}).
+		Get("/articles", Index).Name("articles.index")
+	route.Middleware(authz.Permission{Slug: "articles.create"}).Group(func(route *routing.Router) {
+		route.Get("/articles/create", Create).Name("articles.create")
+		route.Post("/articles", Store).Name("articles.store")
+	})
+	route.Middleware(authz.Permission{Slug: "articles.update"}).Group(func(route *routing.Router) {
+		route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
+		route.Put("/articles/{article}", Update).Name("articles.update")
+	})
+	route.Middleware(authz.Permission{Slug: "articles.delete"}).
+		Delete("/articles/{article}", Destroy).Name("articles.destroy")
+}
+
+func demo(ctx context.Context) error {
+	exists, err := model.Query[Article]().Exists(ctx)
+	if err != nil || exists {
+		return err
+	}
+
+	author, err := model.Query[models.User]().OrderBy("id").First(ctx)
+	if err != nil {
+		return err
+	}
+
+	body := "Welcome to Laravel Go Admin. This is a sample article."
+	return model.Create(ctx, &Article{
+		UserID:    author.ID,
+		Title:     "Hello Laravel Go Admin",
+		Slug:      "hello-laravel-go-admin",
+		Body:      &body,
+		Published: true,
+	})
+}

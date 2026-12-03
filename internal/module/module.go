@@ -1,0 +1,130 @@
+// Package module is the in-process plugin registry. A module declares what it
+// contributes to each console; bootstrap registers modules in menu order.
+package module
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"go.laravel.com/db"
+	"go.laravel.com/routing"
+)
+
+type Scope string
+
+const (
+	Tenant   Scope = "tenant"
+	Platform Scope = "platform"
+)
+
+type Permission struct {
+	Slug  string
+	Name  string
+	Group string
+	// Roles lists the default roles (besides admin, which has every permission) that receive it.
+	Roles []string
+}
+
+type MenuItem struct {
+	Title      string `json:"title"`
+	Href       string `json:"href"`
+	Icon       string `json:"icon"`
+	Permission string `json:"permission,omitempty"`
+}
+
+// Role is a default role a module seeds in a console.
+type Role struct {
+	Slug        string
+	Name        string
+	Description string
+}
+
+// Console is everything a module adds to one console.
+type Console struct {
+	Roles       []Role
+	Permissions []Permission
+	Menus       []MenuItem
+	Migrations  []db.Migration
+	Routes      func(route *routing.Router)
+}
+
+type Module struct {
+	Name     string
+	Tenant   Console
+	Platform Console
+	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
+	Demo func(ctx context.Context) error
+}
+
+func (m Module) console(scope Scope) Console {
+	if scope == Platform {
+		return m.Platform
+	}
+	return m.Tenant
+}
+
+var registered []Module
+
+// Register adds modules in the order their menus should appear.
+func Register(modules ...Module) {
+	for _, m := range modules {
+		if slices.ContainsFunc(registered, func(r Module) bool { return r.Name == m.Name }) {
+			panic(fmt.Sprintf("module: %q registered twice", m.Name))
+		}
+		registered = append(registered, m)
+	}
+}
+
+func All() []Module {
+	return slices.Clone(registered)
+}
+
+func Permissions(scope Scope) []Permission {
+	var all []Permission
+	for _, m := range registered {
+		all = append(all, m.console(scope).Permissions...)
+	}
+	return all
+}
+
+func PermissionSlugs(scope Scope) []string {
+	var slugs []string
+	for _, p := range Permissions(scope) {
+		slugs = append(slugs, p.Slug)
+	}
+	return slugs
+}
+
+func Roles(scope Scope) []Role {
+	var all []Role
+	for _, m := range registered {
+		all = append(all, m.console(scope).Roles...)
+	}
+	return all
+}
+
+func Menus(scope Scope) []MenuItem {
+	var all []MenuItem
+	for _, m := range registered {
+		all = append(all, m.console(scope).Menus...)
+	}
+	return all
+}
+
+func Migrations(scope Scope) []db.Migration {
+	var all []db.Migration
+	for _, m := range registered {
+		all = append(all, m.console(scope).Migrations...)
+	}
+	return all
+}
+
+// Mount registers every module's routes for scope on route.
+func Mount(route *routing.Router, scope Scope) {
+	for _, m := range registered {
+		if routes := m.console(scope).Routes; routes != nil {
+			routes(route)
+		}
+	}
+}

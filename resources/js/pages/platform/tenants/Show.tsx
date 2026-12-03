@@ -1,0 +1,303 @@
+import { Link, router, usePoll } from '@inertiajs/react';
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { useConfirm } from '@/components/confirm-dialog';
+import { TenantStatusBadge } from '@/components/tenant-status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Page } from '@/components/page';
+import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
+import { useCan } from '@/lib/utils';
+import type { BackupPolicy, Tenant, TenantBackup, TenantOperation, TenantOperationKind } from '@/types';
+
+type Props = {
+    tenant: Tenant;
+    database_url: string;
+    operations: TenantOperation[];
+    backups: TenantBackup[];
+    backup_policy: BackupPolicy;
+};
+
+const kindLabels: Record<TenantOperationKind, string> = {
+    migrate: 'Migrate',
+    backup: 'Back up',
+    restore: 'Restore',
+    delete: 'Delete',
+};
+
+function OperationStatus({ status }: { status: TenantOperation['status'] }) {
+    const t = useT();
+    if (status === 'succeeded') return <Badge variant="success">{t('Succeeded')}</Badge>;
+    if (status === 'failed') return <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>;
+    return (
+        <Badge variant="secondary" className="gap-1">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500" />
+            {status === 'queued' ? t('Queued') : t('Running')}
+        </Badge>
+    );
+}
+
+export default function TenantShow({ tenant, database_url, operations, backups, backup_policy }: Props) {
+    const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const confirm = useConfirm();
+    const manage = useCan()('platform.tenants.manage');
+    const [busy, setBusy] = useState(false);
+    const path = `/platform/tenants/${tenant.id}`;
+    const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
+    const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
+    const suspended = tenant.status === 'suspended';
+    const locked = busy || active;
+
+    // Operations run on a queue worker; refresh while one is unfinished.
+    const poll = usePoll(3000, { only: ['tenant', 'operations', 'backups', 'database_url'] }, { autoStart: false });
+    useEffect(() => {
+        if (active) poll.start();
+        else poll.stop();
+        return poll.stop;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active]);
+
+    const operate = (kind: TenantOperationKind, backup = '') =>
+        router.post(`${path}/operations`, { kind, backup }, options);
+
+    async function suspend() {
+        if (
+            await confirm({
+                title: t('Suspend "{name}"?', { name: tenant.name }),
+                description: t('Its users lose access until you resume it. Queued jobs wait.'),
+                confirmLabel: t('Suspend'),
+                destructive: true,
+            })
+        ) {
+            router.post(`${path}/suspension`, {}, options);
+        }
+    }
+
+    async function restore(backup: TenantBackup) {
+        if (
+            await confirm({
+                title: t('Restore {backup}?', { backup: backup.name }),
+                description: t("All of {name}'s current data is replaced by this backup.", { name: tenant.name }),
+                confirmLabel: t('Restore'),
+                destructive: true,
+            })
+        ) {
+            operate('restore', backup.name);
+        }
+    }
+
+    async function destroy() {
+        if (
+            await confirm({
+                title: t('Delete "{name}"?', { name: tenant.name }),
+                description: t('The tenant, its domains and its database are removed. A final backup is kept.'),
+                confirmLabel: t('Delete tenant'),
+                destructive: true,
+                requireText: tenant.code,
+            })
+        ) {
+            operate('delete');
+        }
+    }
+
+    const details: [string, ReactNode][] = [
+        [t('Code'), <span className="font-mono">{tenant.code}</span>],
+        [t('Name'), tenant.name],
+        [t('Status'), <TenantStatusBadge status={tenant.status} />],
+        [t('Domains'), tenant.domains?.map((d) => d.host).join(', ') || '-'],
+        [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
+        [t('Last migrated'), formatDateTime(tenant.migrated_at)],
+        [t('Created'), formatDateTime(tenant.created_at)],
+    ];
+
+    const policy = [
+        t('Stored on the {disk} disk', { disk: backup_policy.disk }),
+        backup_policy.keep > 0 ? t('keeping the newest {count}', { count: backup_policy.keep }) : t('keeping all'),
+        backup_policy.daily ? t('backed up daily') : t('no daily backup'),
+    ].join(t(', '));
+
+    return (
+        <Page
+            title={tenant.name}
+            actions={
+                <Button asChild variant="outline">
+                    <Link href="/platform/tenants">{t('All tenants')}</Link>
+                </Button>
+            }
+        >
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Tenant details')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <dl className="space-y-3 text-sm">
+                                {details.map(([label, value]) => (
+                                    <div key={label} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
+                                        <dt className="font-medium text-zinc-500">{label}</dt>
+                                        <dd className="break-all">{value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Backups')}</CardTitle>
+                            <CardDescription>{policy}</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {backups.length === 0 ? (
+                                <p className="text-sm text-zinc-500">{t('No backups yet.')}</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>{t('Name')}</TableHead>
+                                                <TableHead>{t('Size')}</TableHead>
+                                                <TableHead>{t('Written')}</TableHead>
+                                                {manage && <TableHead />}
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {backups.map((backup) => (
+                                                <TableRow key={backup.name}>
+                                                    <TableCell className="font-mono text-xs">{backup.name}</TableCell>
+                                                    <TableCell>{formatBytes(backup.size)}</TableCell>
+                                                    <TableCell>{formatDateTime(backup.created_at)}</TableCell>
+                                                    {manage && (
+                                                        <TableCell className="text-right">
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                disabled={locked || !suspended}
+                                                                title={
+                                                                    suspended
+                                                                        ? undefined
+                                                                        : t('Suspend the tenant first.')
+                                                                }
+                                                                onClick={() => restore(backup)}
+                                                            >
+                                                                {t('Restore')}
+                                                            </Button>
+                                                        </TableCell>
+                                                    )}
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Operations')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {operations.length === 0 ? (
+                                <p className="text-sm text-zinc-500">{t('No operations yet.')}</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>{t('Operation')}</TableHead>
+                                                <TableHead>{t('Status')}</TableHead>
+                                                <TableHead>{t('By')}</TableHead>
+                                                <TableHead>{t('Queued')}</TableHead>
+                                                <TableHead>{t('Finished')}</TableHead>
+                                                <TableHead>{t('Result')}</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {operations.map((op) => (
+                                                <TableRow key={op.id}>
+                                                    <TableCell>{t(kindLabels[op.kind])}</TableCell>
+                                                    <TableCell>
+                                                        <OperationStatus status={op.status} />
+                                                    </TableCell>
+                                                    <TableCell>{op.operator_name || t('System')}</TableCell>
+                                                    <TableCell>{formatDateTime(op.created_at)}</TableCell>
+                                                    <TableCell>{formatDateTime(op.finished_at)}</TableCell>
+                                                    <TableCell className="max-w-md text-xs break-words">
+                                                        {op.message || '-'}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {manage && (
+                    <div className="space-y-6">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>{t('Maintenance')}</CardTitle>
+                                <CardDescription>
+                                    {active
+                                        ? t('An operation is running; actions unlock when it finishes.')
+                                        : t('Operations run on the queue, one at a time.')}
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-2">
+                                <Button disabled={locked} onClick={() => operate('migrate')}>
+                                    {t('Run migrations')}
+                                </Button>
+                                <Button variant="outline" disabled={locked} onClick={() => operate('backup')}>
+                                    {t('Back up now')}
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        <Card className="border-red-200">
+                            <CardHeader>
+                                <CardTitle>{t('Danger zone')}</CardTitle>
+                                <CardDescription>
+                                    {suspended
+                                        ? t('Restore a backup from the list, resume, or delete the tenant.')
+                                        : t('Suspend the tenant to restore a backup or delete it.')}
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-2">
+                                {suspended ? (
+                                    <>
+                                        <Button
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => router.delete(`${path}/suspension`, options)}
+                                        >
+                                            {t('Resume')}
+                                        </Button>
+                                        <Button variant="destructive" disabled={locked} onClick={destroy}>
+                                            {t('Delete tenant')}
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <Button
+                                        variant="destructive"
+                                        disabled={busy || tenant.status !== 'ready'}
+                                        onClick={suspend}
+                                    >
+                                        {t('Suspend')}
+                                    </Button>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                )}
+            </div>
+        </Page>
+    );
+}

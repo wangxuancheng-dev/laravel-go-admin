@@ -1,0 +1,108 @@
+import { useCallback, useSyncExternalStore } from 'react';
+
+import { zh, zhFields, zhPatterns } from '@/lib/locales/zh';
+import { type Timezone, useTimezone } from '@/lib/timezone';
+
+export type Locale = 'en' | 'zh';
+export type Vars = Record<string, string | number>;
+export type Translate = (text: string, vars?: Vars) => string;
+
+/** English source strings are the keys; a missing translation falls back to the English text. */
+const dictionaries: Record<Locale, Record<string, string>> = { en: {}, zh };
+const storageKey = 'locale';
+const listeners = new Set<() => void>();
+let current: Locale = detect();
+if (typeof document !== 'undefined') document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
+
+function detect(): Locale {
+    if (typeof window === 'undefined') return 'zh';
+    const saved = window.localStorage.getItem(storageKey);
+    if (saved === 'en' || saved === 'zh') return saved;
+    return window.navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+export function getLocale(): Locale {
+    return current;
+}
+
+export function setLocale(locale: Locale) {
+    current = locale;
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem(storageKey, locale);
+        document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    }
+    listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+function fill(template: string, vars?: Vars) {
+    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+        vars?.[name] !== undefined ? String(vars[name]) : match,
+    );
+}
+
+/**
+ * Translates an English UI string, or a message from the server: flash
+ * messages match exactly, the framework's validation messages by pattern.
+ */
+export function translate(locale: Locale, text: string, vars?: Vars): string {
+    if (locale === 'en') return fill(text, vars);
+
+    const exact = dictionaries[locale][text];
+    if (exact !== undefined) return fill(exact, vars);
+
+    for (const [pattern, template] of zhPatterns) {
+        const match = pattern.exec(text);
+        if (match) {
+            return template.replace(/\$(\d)/g, (_, index: string) => {
+                const value = match[Number(index)] ?? '';
+                return zhFields[value] ?? value;
+            });
+        }
+    }
+    return fill(text, vars);
+}
+
+export function useLocale(): Locale {
+    return useSyncExternalStore(subscribe, getLocale, getLocale);
+}
+
+export function useT(): Translate {
+    const locale = useLocale();
+    return useCallback((text: string, vars?: Vars) => translate(locale, text, vars), [locale]);
+}
+
+export function formatDateTime(locale: Locale, timezone: Timezone, value: string | null | undefined): string {
+    if (!value) return '-';
+    return new Date(value).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+        timeZone: timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+    });
+}
+
+/** Locale + selected timezone formatter for list/detail timestamps. */
+export function useFormatDateTime() {
+    const locale = useLocale();
+    const timezone = useTimezone();
+    return useCallback(
+        (value: string | null | undefined) => formatDateTime(locale, timezone, value),
+        [locale, timezone],
+    );
+}
+
+export function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
+}

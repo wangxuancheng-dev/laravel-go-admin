@@ -1,0 +1,62 @@
+// Package actions holds multi-step domain operations shared by handlers, seeders and commands.
+package actions
+
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+type UserInput struct {
+	Name     string
+	Email    string
+	Password string
+	RoleIDs  []int64
+}
+
+func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
+	hashed, err := hash.Make(ctx, in.Password)
+	if err != nil {
+		return models.User{}, err
+	}
+
+	user := models.User{
+		Name:            in.Name,
+		Email:           in.Email,
+		Password:        hashed,
+		EmailVerifiedAt: new(date.Now(ctx)),
+	}
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &user); err != nil {
+			return err
+		}
+		_, err := model.Sync(ctx, &user, "roles", in.RoleIDs)
+		return err
+	})
+	return user, err
+}
+
+// UpdateUser keeps the current password when in.Password is empty.
+func UpdateUser(ctx context.Context, user *models.User, in UserInput) error {
+	values := db.Values{"name": in.Name, "email": in.Email}
+	if in.Password != "" {
+		hashed, err := hash.Make(ctx, in.Password)
+		if err != nil {
+			return err
+		}
+		values["password"] = hashed
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Update(ctx, user, values); err != nil {
+			return err
+		}
+		_, err := model.Sync(ctx, user, "roles", in.RoleIDs)
+		return err
+	})
+}

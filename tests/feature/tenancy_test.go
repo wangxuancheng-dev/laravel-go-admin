@@ -1,0 +1,236 @@
+package feature_test
+
+import (
+	"context"
+	"net/url"
+	"strconv"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
+
+	"app/actions"
+	"app/actions/tenants"
+	"app/database/factories"
+	"app/internal/tenancy"
+	"app/jobs"
+	"app/models"
+	"app/tests"
+)
+
+const (
+	platformURL = "http://platform.test"
+	acmeURL     = "http://acme.tenants.test"
+)
+
+func TestUnknownHostReturnsNotFoundWhenTenancyEnabled(t *testing.T) {
+	client := tests.New(t, tenancyOn)
+
+	client.Get("http://unknown.tenants.test/login").AssertNotFound()
+	client.Get(platformURL + "/login").AssertOK()
+}
+
+func TestPlatformConsoleRequiresTenantPermission(t *testing.T) {
+	client := tests.New(t, tenancyOn)
+	user := client.Create(factories.User)
+
+	client.ActingAs(&user).Get(platformURL + "/platform/tenants").AssertForbidden()
+}
+
+func TestTenantRoutesAreHiddenOnPlatformHost(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	platform := client.ActingAs(&admin)
+
+	platform.Get(platformURL + "/platform/tenants").AssertOK().AssertInertia("platform/tenants/Index")
+	platform.Get(platformURL + "/articles").AssertNotFound()
+}
+
+func TestTenantCodeMustBeASlug(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+
+	client.ActingAs(&admin).
+		Post(platformURL+"/platform/tenants", url.Values{"code": {"../evil"}, "name": {"Evil"}}).
+		AssertInvalid("code")
+}
+
+func TestTenantLifecycle(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	platform := client.ActingAs(&admin)
+
+	platform.PostJSON(platformURL+"/platform/tenants", map[string]any{
+		"code":           "acme",
+		"name":           "Acme",
+		"domains":        []string{"acme.example.org"},
+		"admin_name":     "Acme Admin",
+		"admin_email":    "owner@acme.test",
+		"admin_password": "AcmeSecret1",
+	}).AssertRedirect(platformURL + "/platform/tenants/1")
+
+	tenant := findTenant(t, client, "acme")
+	if tenant.Status != models.TenantReady {
+		t.Fatalf("status = %q, want ready", tenant.Status)
+	}
+	client.AssertDatabaseHas("tenant_domains", db.Values{"tenant_id": tenant.ID, "host": "acme.example.org"})
+	client.Get("http://acme.example.org/login").AssertOK()
+
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	acme.Get(acmeURL + "/dashboard").AssertOK()
+
+	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+	operate := func(kind, backup string) {
+		t.Helper()
+		platform.Post(tenantPath+"/operations", url.Values{"kind": {kind}, "backup": {backup}}).AssertRedirect(tenantPath)
+	}
+
+	operate(models.OperationMigrate, "")
+	operate(models.OperationBackup, "")
+	client.AssertDatabaseHas("tenant_operations", db.Values{"kind": models.OperationMigrate, "status": models.OperationSucceeded})
+	client.AssertDatabaseHas("tenant_operations", db.Values{"kind": models.OperationBackup, "status": models.OperationSucceeded})
+
+	backups, err := tenants.ListBackups(client.Context(), "acme")
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("backups = %v, %v; want one", backups, err)
+	}
+
+	operate(models.OperationRestore, backups[0].Name)
+	client.AssertDatabaseMissing("tenant_operations", db.Values{"kind": models.OperationRestore})
+
+	platform.Post(tenantPath+"/suspension", nil).AssertRedirect(tenantPath)
+	client.Get(acmeURL + "/login").AssertServiceUnavailable()
+
+	operate(models.OperationRestore, backups[0].Name)
+	client.AssertDatabaseHas("tenant_operations", db.Values{"kind": models.OperationRestore, "status": models.OperationSucceeded})
+	if restored := findTenant(t, client, "acme"); restored.DatabaseURL == tenant.DatabaseURL {
+		t.Fatal("restore kept the old database file")
+	}
+
+	platform.Delete(tenantPath + "/suspension").AssertRedirect(tenantPath)
+	client.NewBrowser().Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+
+	platform.Post(tenantPath+"/suspension", nil).AssertRedirect(tenantPath)
+	platform.Post(tenantPath+"/operations", url.Values{"kind": {models.OperationDelete}}).
+		AssertRedirect(platformURL + "/platform/tenants")
+	client.AssertDatabaseMissing("tenants", db.Values{"code": "acme"})
+	client.AssertDatabaseMissing("tenant_domains", db.Values{"host": "acme.example.org"})
+	client.Get(acmeURL + "/login").AssertNotFound()
+
+	if backups, _ := tenants.ListBackups(client.Context(), "acme"); len(backups) != 2 {
+		t.Fatalf("got %d backups, want the final backup kept as well", len(backups))
+	}
+}
+
+func TestTenantRunsOneOperationAtATime(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	tenant := models.Tenant{Code: "acme", Name: "Acme", Status: models.TenantReady, DatabaseURL: "unused"}
+	if err := model.Create(client.Context(), &tenant); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationBackup, Status: models.OperationRunning,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+	client.ActingAs(&admin).
+		Post(tenantPath+"/operations", url.Values{"kind": {models.OperationMigrate}}).
+		AssertRedirect(tenantPath)
+	client.AssertDatabaseMissing("tenant_operations", db.Values{"kind": models.OperationMigrate})
+}
+
+func TestTenantJobsRunInTheirTenantsDatabase(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	tenant, err := tenants.Create(client.Context(), tenants.Input{
+		Code:  "acme",
+		Name:  "Acme",
+		Admin: actions.UserInput{Name: "Owner", Email: "owner@acme.test", Password: "AcmeSecret1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	job := jobs.PruneOperationLogs{Days: 90}
+	client.Attempt(job).AssertFailedWith(tenancy.ErrNoTenant)
+
+	acme, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldLog(t, acme)
+	oldLog(t, client.Context())
+
+	if _, err := queue.Dispatch(acme, job); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := model.Query[models.OperationLog]().Count(acme); n != 0 {
+		t.Fatalf("tenant still has %d old logs", n)
+	}
+	if n, _ := model.Query[models.OperationLog]().Count(client.Context()); n != 1 {
+		t.Fatalf("platform has %d logs, want its own log left alone", n)
+	}
+}
+
+func oldLog(t *testing.T, ctx context.Context) {
+	t.Helper()
+	if err := model.Create(ctx, &models.OperationLog{Method: "POST", Path: "/old", Status: 200}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ?", time.Now().AddDate(-1, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestJobsMustBindATenantOrThePlatform(t *testing.T) {
+	if err := tenancy.CheckJobs(jobs.All); err != nil {
+		t.Fatal(err)
+	}
+	if err := tenancy.CheckJobs([]any{unscopedJob{}}); err == nil {
+		t.Fatal("an unscoped job passed the check")
+	}
+}
+
+type unscopedJob struct{}
+
+func (unscopedJob) Handle(context.Context) error { return nil }
+
+func findTenant(t *testing.T, client *laraveltest.Client, code string) models.Tenant {
+	t.Helper()
+	tenant, err := model.Query[models.Tenant]().Where("code", "=", code).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tenant
+}
+
+func tenantStorage(t *testing.T) laraveltest.Option {
+	return laraveltest.Env(map[string]string{"TENANCY_STORAGE": t.TempDir()})
+}
+func TestSessionFromAnotherTenantIsLoggedOut(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+
+	client.WithSession(map[string]any{"tenancy.console": "tenant:99"}).ActingAs(&admin).
+		Get(platformURL + "/platform/dashboard").
+		AssertRedirect(platformURL + "/login")
+}
+
+func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+
+	client.ActingAs(&admin).PostJSON(platformURL+"/platform/tenants", map[string]any{
+		"code":           "broken",
+		"name":           "Broken",
+		"database_url":   "postgres://nobody:wrong@127.0.0.1:1/missing",
+		"admin_name":     "Owner",
+		"admin_email":    "owner@broken.test",
+		"admin_password": "Password123",
+	}).AssertInvalid("database_url")
+
+	client.AssertDatabaseMissing("tenants", db.Values{"code": "broken"})
+}

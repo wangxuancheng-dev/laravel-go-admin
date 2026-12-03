@@ -1,0 +1,78 @@
+name: ci
+
+on:
+    push:
+    pull_request:
+
+jobs:
+    go:
+        runs-on: ubuntu-24.04
+        services:
+            # Matches the PostgreSQL 16 client tools preinstalled on ubuntu-24.04;
+            # pg_dump refuses a server newer than itself.
+            postgres:
+                image: postgres:16
+                env:
+                    POSTGRES_PASSWORD: postgres
+                    POSTGRES_DB: tenant_ci
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            TEST_TENANT_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/tenant_ci?sslmode=disable
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-go@v5
+              with:
+                  # go.mod requires 1.27.1: 1.27.0's database/sql can deadlock closing rows (golang/go#81151).
+                  go-version-file: go.mod
+
+            - name: Gofmt
+              run: |
+                  unformatted="$(gofmt -l .)"
+                  if [ -n "$unformatted" ]; then
+                    echo "Run gofmt -w on:"
+                    echo "$unformatted"
+                    exit 1
+                  fi
+
+            - name: Go vet
+              run: go vet ./...
+
+            - name: Tenancy scope guard
+              run: go test ./tests/lint -count=1
+
+            - name: PostgreSQL client
+              run: pg_dump --version && psql --version
+
+            - name: Go tests
+              run: go test ./... -count=1 -timeout 10m
+
+    frontend:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Lint and format
+              run: npm run check
+
+            - name: Types
+              run: npm run types:check
+
+            - name: Tests
+              run: npm test
+
+            - name: Build
+              run: npm run build

@@ -1,0 +1,172 @@
+package roles
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/authz"
+	"app/internal/module"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+type RoleForm struct {
+	Name          string  `json:"name"`
+	Slug          string  `json:"slug" transform:"lowercase"`
+	Description   *string `json:"description"`
+	PermissionIDs []int64 `json:"permission_ids"`
+	role          models.Role
+}
+
+func (f *RoleForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Slug,
+			rule.Required,
+			rule.Max(100),
+			rule.Regex(`^[a-z0-9]+([-_][a-z0-9]+)*$`),
+			rule.When(f.role.IsAdmin(), rule.In(models.AdminRole)),
+			model.Unique[models.Role]().Ignore(f.role.ID),
+		),
+		rule.Field(&f.Description, rule.Max(255)),
+		rule.Field(&f.PermissionIDs, rule.Max(200), rule.Each(model.Exists[models.Permission]())),
+	)
+}
+
+func (f *RoleForm) input() actions.RoleInput {
+	return actions.RoleInput{Name: f.Name, Slug: f.Slug, Description: f.Description, PermissionIDs: f.PermissionIDs}
+}
+
+func Index(r *web.Request) *web.Response {
+	roles, err := model.Query[models.Role]().With("permissions").OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("admin/roles/Index", inertia.Props{"roles": roles})
+}
+
+func Create(r *web.Request) *web.Response {
+	return form(r, nil)
+}
+
+func Store(r *web.Request) *web.Response {
+	var form RoleForm
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	if res := checkPermissions(r, nil, form.PermissionIDs); res != nil {
+		return res
+	}
+
+	if _, err := actions.CreateRole(r, form.input()); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "Role created.")
+	return web.Redirect(tenancy.Path(r, "/roles"))
+}
+
+func Edit(r *web.Request) *web.Response {
+	role, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return form(r, &role)
+}
+
+func Update(r *web.Request) *web.Response {
+	role, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form := RoleForm{role: role}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	if res := checkPermissions(r, &role, form.PermissionIDs); res != nil {
+		return res
+	}
+
+	if err := actions.UpdateRole(r, &role, form.input()); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "Role updated.")
+	return web.Redirect(tenancy.Path(r, "/roles"))
+}
+
+func Destroy(r *web.Request) *web.Response {
+	role, err := manageable(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.DeleteRole(&role)); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &role); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Flash("status", "Role deleted.")
+	return web.Redirect(tenancy.Path(r, "/roles"))
+}
+
+// manageable loads the route's role with permissions. Only an admin may edit
+// the admin role or a role with permissions they don't hold themselves.
+func manageable(r *web.Request) (models.Role, error) {
+	role, err := model.FromRoute[models.Role](r, "role")
+	if err != nil {
+		return role, err
+	}
+	role, err = model.Query[models.Role]().With("permissions").Find(r, role.ID)
+	if err != nil {
+		return role, err
+	}
+	if !authz.User(r).CanGrantRole(role) {
+		return role, auth.Deny("You can only manage roles whose permissions you hold.")
+	}
+	return role, nil
+}
+
+// checkPermissions refuses permissions the acting user doesn't hold; ones the
+// role already has don't count.
+func checkPermissions(r *web.Request, role *models.Role, ids []int64) *web.Response {
+	actor := authz.User(r)
+	if actor.IsAdmin() || len(ids) == 0 {
+		return nil
+	}
+	held := map[int64]bool{}
+	if role != nil {
+		for _, permission := range role.Permissions {
+			held[permission.ID] = true
+		}
+	}
+
+	permissions, err := model.Query[models.Permission]().WhereIn("id", ids).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for _, permission := range permissions {
+		if !held[permission.ID] && !actor.HasPermission(permission.Slug) {
+			return web.Invalid("permission_ids", "You can't grant a permission you don't have: "+permission.Name+".")
+		}
+	}
+	return nil
+}
+
+func form(r *web.Request, role *models.Role) *web.Response {
+	permissions, err := model.Query[models.Permission]().WhereIn("slug", module.PermissionSlugs(tenancy.ScopeOf(r))).OrderBy("group").OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("admin/roles/Form", inertia.Props{"role": role, "permissions": permissions})
+}

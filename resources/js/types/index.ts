@@ -1,0 +1,137 @@
+export type AuthUser = {
+    id: number;
+    name: string;
+    email: string;
+};
+
+export type SharedAuth = {
+    user: AuthUser | null;
+    is_admin?: boolean;
+    permissions: string[];
+};
+
+export type MenuItem = {
+    title: string;
+    href: string;
+    icon: string;
+    permission?: string;
+};
+
+export type SharedProps = {
+    name: string;
+    status?: string | null;
+    console: 'platform' | 'tenant';
+    base: string;
+    demo: boolean;
+    menus: MenuItem[];
+    auth: SharedAuth;
+};
+
+export type PaginatorLink = {
+    url: string | null;
+    label: string;
+    active: boolean;
+};
+
+export type Paginator<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    links: PaginatorLink[];
+    next_page_url: string | null;
+    prev_page_url: string | null;
+};
+
+export type Permission = {
+    id: number;
+    name: string;
+    slug: string;
+    group?: string | null;
+};
+
+export type Role = {
+    id: number;
+    name: string;
+    slug: string;
+    description?: string | null;
+    permissions?: Permission[];
+};
+
+export type User = {
+    id: number;
+    name: string;
+    email: string;
+    created_at: string;
+    roles?: Role[];
+};
+
+export type TenantStatus = 'pending' | 'ready' | 'suspended';
+
+export type TenantDomain = {
+    id: number;
+    host: string;
+    is_primary: boolean;
+};
+
+export type Tenant = {
+    id: number;
+    code: string;
+    name: string;
+    status: TenantStatus;
+    db_driver: string;
+    migrated_at: string | null;
+    created_at: string;
+    domains?: TenantDomain[];
+};
+
+export type TenantOperationKind = 'migrate' | 'backup' | 'restore' | 'delete';
+
+export type TenantOperation = {
+    id: number;
+    kind: TenantOperationKind;
+    status: 'queued' | 'running' | 'succeeded' | 'failed';
+    backup: string | null;
+    message: string | null;
+    operator_name: string;
+    started_at: string | null;
+    finished_at: string | null;
+    created_at: string;
+};
+
+export type TenantBackup = {
+    name: string;
+    size: number;
+    created_at: string;
+};
+
+export type BackupPolicy = {
+    disk: string;
+    keep: number;
+    daily: boolean;
+};
+
+export type Article = {
+    id: number;
+    user_id: number;
+    title: string;
+    slug: string;
+    body?: string | null;
+    published: boolean;
+    created_at: string;
+    updated_at: string;
+    user?: AuthUser | null;
+};
+
+export type OperationLog = {
+    id: number;
+    user_id?: number | null;
+    method: string;
+    path: string;
+    ip?: string | null;
+    user_agent?: string | null;
+    status: number;
+    created_at: string;
+    user?: AuthUser | null;
+};

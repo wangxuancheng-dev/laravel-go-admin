@@ -1,0 +1,69 @@
+package commands
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
+	"go.laravel.com/schedule"
+
+	"app/actions/tenants"
+	"app/internal/tenancy"
+	"app/jobs"
+	"app/models"
+	"app/oplog"
+)
+
+const keepOperationLogs = 90
+
+func Schedule(ctx context.Context, s *schedule.Schedule) {
+	s.Call("prune-operation-logs", pruneOperationLogs).Daily()
+	s.Call("backup-tenants", BackupTenants).DailyAt("03:00")
+	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily()
+}
+
+// pruneOperationLogs prunes the default database's logs here and queues one
+// job per tenant, each bound to its tenant's database.
+func pruneOperationLogs(ctx context.Context) error {
+	if tenancy.Enabled(ctx) {
+		if _, err := oplog.Prune(ctx, keepOperationLogs*24*time.Hour); err != nil {
+			return err
+		}
+	}
+	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: keepOperationLogs})
+		return err
+	})
+}
+
+func pruneOrphanTenantDatabases(ctx context.Context) error {
+	if !tenancy.Enabled(ctx) {
+		return nil
+	}
+	_, err := tenants.PruneOrphanDatabases(ctx)
+	return err
+}
+
+// BackupTenants queues a backup of every ready tenant when TENANT_BACKUP_DAILY
+// is on. A tenant busy with another operation is skipped until the next run.
+func BackupTenants(ctx context.Context) error {
+	if !tenancy.Enabled(ctx) || !tenancy.ConfigFrom(ctx).BackupDaily {
+		return nil
+	}
+	ready, err := model.Query[models.Tenant]().Where("status", "=", models.TenantReady).OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	var errs []error
+	for _, tenant := range ready {
+		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)
+		if err != nil && !errors.Is(err, jobs.ErrTenantBusy) {
+			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
+		}
+	}
+	return errors.Join(errs...)
+}
