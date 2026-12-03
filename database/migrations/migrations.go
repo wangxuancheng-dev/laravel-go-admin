@@ -15,12 +15,15 @@ var tenant = []db.Migration{
 	{Name: "2026_12_03_093007_create_role_user_table", Run: createRoleUserTable},
 	{Name: "2026_12_03_093012_create_permission_role_table", Run: createPermissionRoleTable},
 	{Name: "2026_12_03_093019_create_operation_logs_table", Run: createOperationLogsTable},
+	{Name: "2026_12_03_110000_create_personal_access_tokens_table", Run: createPersonalAccessTokensTable},
+	{Name: "2026_12_04_110000_create_api_clients_table", Run: createAPIClientsTable},
 }
 
 var platform = []db.Migration{
 	{Name: "2026_12_03_100000_create_tenants_table", Run: createTenantsTable},
 	{Name: "2026_12_03_100001_create_tenant_domains_table", Run: createTenantDomainsTable},
 	{Name: "2026_12_04_090000_create_tenant_operations_table", Run: createTenantOperationsTable},
+	{Name: "2026_12_04_100000_add_plan_to_tenants_table", Run: addPlanToTenantsTable},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

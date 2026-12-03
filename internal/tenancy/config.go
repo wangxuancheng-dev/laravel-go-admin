@@ -26,6 +26,8 @@ type Config struct {
 	BackupKeep int
 	// BackupDaily queues a backup of every ready tenant once a day.
 	BackupDaily bool
+	// BackupEncrypt stores backup payloads with the app crypt key (.enc suffix).
+	BackupEncrypt bool
 }
 
 // ConfigFromEnv reads TENANCY_* and PLATFORM_HOST. Tenancy stays off unless
@@ -40,6 +42,7 @@ func ConfigFromEnv(env *config.Env) Config {
 		BackupDisk:     env.String("TENANT_BACKUP_DISK", ""),
 		BackupKeep:     env.Int("TENANT_BACKUP_KEEP", 14),
 		BackupDaily:    env.Bool("TENANT_BACKUP_DAILY", false),
+		BackupEncrypt:  env.Bool("TENANT_BACKUP_ENCRYPT", false),
 	}
 }
 

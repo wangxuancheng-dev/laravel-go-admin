@@ -79,5 +79,9 @@ func provisionAcme(t *testing.T, client *laraveltest.Client) models.Tenant {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := model.Update(client.Context(), &tenant, db.Values{"plan": "pro"}); err != nil {
+		t.Fatal(err)
+	}
+	tenant.Plan = "pro"
 	return tenant
 }

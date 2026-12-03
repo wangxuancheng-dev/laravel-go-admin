@@ -80,10 +80,20 @@ export type Tenant = {
     code: string;
     name: string;
     status: TenantStatus;
+    plan: string;
     db_driver: string;
     migrated_at: string | null;
     created_at: string;
     domains?: TenantDomain[];
+};
+
+export type ImpersonationToken = {
+    token: string;
+    token_type: string;
+    expires_at?: string | null;
+    tenant: string;
+    email: string;
+    host_hint: string;
 };
 
 export type TenantOperationKind = 'migrate' | 'backup' | 'restore' | 'delete';
@@ -110,6 +120,7 @@ export type BackupPolicy = {
     disk: string;
     keep: number;
     daily: boolean;
+    encrypt?: boolean;
 };
 
 export type Article = {

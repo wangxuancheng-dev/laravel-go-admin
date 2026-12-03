@@ -1,0 +1,18 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createAPIClientsTable(ctx context.Context) error {
+	return schema.Create(ctx, "api_clients", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("key_hash").Unique()
+		table.String("scopes").Default("*")
+		table.Timestamp("last_used_at").Nullable()
+		table.Timestamps()
+	})
+}

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/schedule"
 
 	"app/actions/tenants"
+	"app/internal/features"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -60,6 +61,9 @@ func BackupTenants(ctx context.Context) error {
 
 	var errs []error
 	for _, tenant := range ready {
+		if !features.PlanHas(tenant.Plan, "backups") {
+			continue
+		}
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)
 		if err != nil && !errors.Is(err, jobs.ErrTenantBusy) {
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))

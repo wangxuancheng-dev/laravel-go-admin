@@ -1,18 +1,28 @@
+import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useTimezone } from '@/lib/timezone';
+import { useBase } from '@/lib/utils';
 import type { OperationLog, Paginator } from '@/types';
 
 const columnHelper = createColumnHelper<OperationLog>();
 
-export default function LogsIndex({ logs }: { logs: Paginator<OperationLog> }) {
+export default function LogsIndex({ logs, day = '' }: { logs: Paginator<OperationLog>; day?: string; tz?: string }) {
     const t = useT();
+    const base = useBase();
+    const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
+    const [filterDay, setFilterDay] = useState(day);
+
     const columns = useMemo(
         () => [
             columnHelper.accessor('id', { header: 'ID' }),
@@ -40,9 +50,29 @@ export default function LogsIndex({ logs }: { logs: Paginator<OperationLog> }) {
         [t, formatDateTime],
     );
 
+    function applyFilter(event: FormEvent) {
+        event.preventDefault();
+        router.get(`${base}/operation-logs`, { day: filterDay || undefined, tz: timezone }, { preserveState: true });
+    }
+
+    function clearFilter() {
+        setFilterDay('');
+        router.get(`${base}/operation-logs`, {}, { preserveState: true });
+    }
+
     return (
         <Page title={t('Operation logs')}>
             <div className="space-y-4">
+                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
+                    <div className="space-y-1">
+                        <Label htmlFor="day">{t('Day')}</Label>
+                        <Input id="day" type="date" value={filterDay} onChange={(e) => setFilterDay(e.target.value)} />
+                    </div>
+                    <Button type="submit">{t('Filter')}</Button>
+                    <Button type="button" variant="outline" onClick={clearFilter}>
+                        {t('Clear')}
+                    </Button>
+                </form>
                 <DataTable columns={columns} data={logs.data ?? []} />
                 <Pagination paginator={logs} />
             </div>

@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/internal/features"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -117,14 +118,17 @@ func Show(r *web.Request) *web.Response {
 
 	cfg := tenancy.ConfigFrom(r)
 	return inertia.Render("platform/tenants/Show", inertia.Props{
-		"tenant":       tenant,
-		"database_url": tenancy.MaskURL(dsn),
-		"operations":   operations,
-		"backups":      backups,
+		"tenant":        tenant,
+		"database_url":  tenancy.MaskURL(dsn),
+		"operations":    operations,
+		"backups":       backups,
+		"plans":         features.Plans(),
+		"impersonation": r.Session().Get("impersonation"),
 		"backup_policy": map[string]any{
-			"disk":  cmp.Or(cfg.BackupDisk, "local"),
-			"keep":  cfg.BackupKeep,
-			"daily": cfg.BackupDaily,
+			"disk":    cmp.Or(cfg.BackupDisk, "local"),
+			"keep":    cfg.BackupKeep,
+			"daily":   cfg.BackupDaily,
+			"encrypt": cfg.BackupEncrypt,
 		},
 	})
 }

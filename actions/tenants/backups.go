@@ -56,7 +56,9 @@ func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
 		if err != nil {
 			return nil, err
 		}
-		if ext := path.Ext(file); ext != ".sqlite" && ext != ".sql" {
+		base := path.Base(file)
+		if !strings.HasSuffix(base, ".sqlite") && !strings.HasSuffix(base, ".sql") &&
+			!strings.HasSuffix(base, ".sqlite.enc") && !strings.HasSuffix(base, ".sql.enc") {
 			continue
 		}
 		meta, err := disk.Metadata(ctx, file)
@@ -106,7 +108,24 @@ func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
 		}
 	}
 
-	file, err := os.Open(filepath.Join(tmp, name))
+	local := filepath.Join(tmp, name)
+	if tenancy.ConfigFrom(ctx).BackupEncrypt {
+		raw, err := os.ReadFile(local)
+		if err != nil {
+			return "", err
+		}
+		payload, err := crypt.EncryptString(ctx, string(raw))
+		if err != nil {
+			return "", err
+		}
+		name += ".enc"
+		if err := os.WriteFile(filepath.Join(tmp, name), []byte(payload), 0o600); err != nil {
+			return "", err
+		}
+		local = filepath.Join(tmp, name)
+	}
+
+	file, err := os.Open(local)
 	if err != nil {
 		return "", err
 	}
@@ -152,7 +171,8 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		return err
 	}
 	_, isSQLite := sqlitePath(dsn)
-	if isSQLite != (path.Ext(name) == ".sqlite") {
+	plainName := strings.TrimSuffix(name, ".enc")
+	if isSQLite != (path.Ext(plainName) == ".sqlite") {
 		return fmt.Errorf("actions: %s doesn't match the tenant's database driver", name)
 	}
 
@@ -160,16 +180,29 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 	if err != nil {
 		return err
 	}
-	if !isSQLite {
-		tmp, err := os.MkdirTemp("", "tenant-restore-")
+	tmp, err := os.MkdirTemp("", "tenant-restore-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	source := filepath.Join(tmp, plainName)
+	if err := download(ctx, disk, backupPath(tenant.Code, name), source); err != nil {
+		return err
+	}
+	if strings.HasSuffix(name, ".enc") {
+		payload, err := os.ReadFile(source)
 		if err != nil {
 			return err
 		}
-		defer os.RemoveAll(tmp)
-		source := filepath.Join(tmp, name)
-		if err := download(ctx, disk, backupPath(tenant.Code, name), source); err != nil {
+		plain, err := crypt.DecryptString(ctx, string(payload))
+		if err != nil {
 			return err
 		}
+		if err := os.WriteFile(source, []byte(plain), 0o600); err != nil {
+			return err
+		}
+	}
+	if !isSQLite {
 		return postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source)
 	}
 
@@ -178,7 +211,7 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		return err
 	}
 	target, _ := sqlitePath(restored)
-	if err := download(ctx, disk, backupPath(tenant.Code, name), target); err != nil {
+	if err := copyFile(source, target); err != nil {
 		_ = removeSQLite(target)
 		return err
 	}
@@ -204,6 +237,23 @@ func download(ctx context.Context, disk *storage.Disk, from, to string) error {
 	}
 	defer in.Close()
 
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
 	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err

@@ -6,11 +6,20 @@ import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Page } from '@/components/page';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
-import type { BackupPolicy, Tenant, TenantBackup, TenantOperation, TenantOperationKind } from '@/types';
+import type {
+    BackupPolicy,
+    ImpersonationToken,
+    Tenant,
+    TenantBackup,
+    TenantOperation,
+    TenantOperationKind,
+} from '@/types';
 
 type Props = {
     tenant: Tenant;
@@ -18,6 +27,8 @@ type Props = {
     operations: TenantOperation[];
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
+    plans: string[];
+    impersonation?: ImpersonationToken | null;
 };
 
 const kindLabels: Record<TenantOperationKind, string> = {
@@ -39,20 +50,38 @@ function OperationStatus({ status }: { status: TenantOperation['status'] }) {
     );
 }
 
-export default function TenantShow({ tenant, database_url, operations, backups, backup_policy }: Props) {
+export default function TenantShow({
+    tenant,
+    database_url,
+    operations,
+    backups,
+    backup_policy,
+    plans,
+    impersonation,
+}: Props) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const confirm = useConfirm();
     const manage = useCan()('platform.tenants.manage');
     const [busy, setBusy] = useState(false);
+    const [plan, setPlan] = useState(tenant.plan || 'free');
+    const [impersonateEmail, setImpersonateEmail] = useState('');
     const path = `/platform/tenants/${tenant.id}`;
     const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
     const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
     const suspended = tenant.status === 'suspended';
     const locked = busy || active;
 
+    useEffect(() => {
+        setPlan(tenant.plan || 'free');
+    }, [tenant.plan]);
+
     // Operations run on a queue worker; refresh while one is unfinished.
-    const poll = usePoll(3000, { only: ['tenant', 'operations', 'backups', 'database_url'] }, { autoStart: false });
+    const poll = usePoll(
+        3000,
+        { only: ['tenant', 'operations', 'backups', 'database_url', 'impersonation', 'plans'] },
+        { autoStart: false },
+    );
     useEffect(() => {
         if (active) poll.start();
         else poll.stop();
@@ -107,6 +136,7 @@ export default function TenantShow({ tenant, database_url, operations, backups, 
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Name'), tenant.name],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
+        [t('Plan'), tenant.plan || 'free'],
         [t('Domains'), tenant.domains?.map((d) => d.host).join(', ') || '-'],
         [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
@@ -117,7 +147,16 @@ export default function TenantShow({ tenant, database_url, operations, backups, 
         t('Stored on the {disk} disk', { disk: backup_policy.disk }),
         backup_policy.keep > 0 ? t('keeping the newest {count}', { count: backup_policy.keep }) : t('keeping all'),
         backup_policy.daily ? t('backed up daily') : t('no daily backup'),
+        backup_policy.encrypt ? t('encrypted at rest') : t('not app-encrypted'),
     ].join(t(', '));
+
+    function savePlan() {
+        router.put(`${path}/plan`, { plan }, options);
+    }
+
+    function issueImpersonation() {
+        router.post(`${path}/impersonation`, { email: impersonateEmail }, options);
+    }
 
     return (
         <Page
@@ -242,6 +281,70 @@ export default function TenantShow({ tenant, database_url, operations, backups, 
 
                 {manage && (
                     <div className="space-y-6">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>{t('Plan')}</CardTitle>
+                                <CardDescription>{t('Controls feature flags for this tenant.')}</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                <div className="space-y-2">
+                                    <Label htmlFor="plan">{t('Plan')}</Label>
+                                    <select
+                                        id="plan"
+                                        className="flex h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 py-1 text-sm shadow-xs"
+                                        value={plan}
+                                        onChange={(e) => setPlan(e.target.value)}
+                                    >
+                                        {plans.map((name) => (
+                                            <option key={name} value={name}>
+                                                {name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <Button disabled={busy || plan === (tenant.plan || 'free')} onClick={savePlan}>
+                                    {t('Save plan')}
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>{t('Impersonation')}</CardTitle>
+                                <CardDescription>
+                                    {t('Issue a one-hour API token for a tenant user (pro+ plans).')}
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                {impersonation?.token ? (
+                                    <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+                                        <p className="font-medium">{t('Copy this token now')}</p>
+                                        <p className="break-all font-mono text-xs">{impersonation.token}</p>
+                                        <p className="text-zinc-600">
+                                            {impersonation.email} @ {impersonation.host_hint}
+                                        </p>
+                                    </div>
+                                ) : null}
+                                <div className="space-y-2">
+                                    <Label htmlFor="impersonate-email">{t('Email')}</Label>
+                                    <Input
+                                        id="impersonate-email"
+                                        type="email"
+                                        value={impersonateEmail}
+                                        onChange={(e) => setImpersonateEmail(e.target.value)}
+                                        placeholder="owner@acme.test"
+                                    />
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    disabled={busy || !impersonateEmail}
+                                    onClick={issueImpersonation}
+                                >
+                                    {t('Issue token')}
+                                </Button>
+                            </CardContent>
+                        </Card>
+
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t('Maintenance')}</CardTitle>

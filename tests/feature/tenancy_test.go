@@ -83,6 +83,7 @@ func TestTenantLifecycle(t *testing.T) {
 	acme.Get(acmeURL + "/dashboard").AssertOK()
 
 	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+	platform.Put(tenantPath+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(tenantPath)
 	operate := func(kind, backup string) {
 		t.Helper()
 		platform.Post(tenantPath+"/operations", url.Values{"kind": {kind}, "backup": {backup}}).AssertRedirect(tenantPath)

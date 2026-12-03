@@ -17,10 +17,17 @@
 - Tenant-scoped cache keys, rate limits and file paths (`tenancy.Cache`, `Key`, `FilePath`)
 - Tenant connection pools that close when idle; atomic Postgres restore; locked `tenants:migrate` with `--queue`
 - Chinese / English UI with translated validation messages, confirm dialogs, mobile navigation, frontend tests
+- Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry); `/me`, users, articles, operation logs
+- Forgot / reset password (web + `/api/v1`)
+- Tenant plans + feature flags (`free` / `pro` / `enterprise`); platform plan editor
+- Optional app-level backup encryption (`TENANT_BACKUP_ENCRYPT`, `.enc` via `APP_KEY`)
+- Platform impersonation: short-lived tenant API token (pro+)
+- API client keys sketch (`api_clients`); security headers; day+timezone operation-log filters; metering sketch
 
 ## Next
 
-- Encrypting backups at rest (beyond the bucket's own encryption)
-- Tenant plans / feature flags per tenant
-- Per-tenant rate limits and usage metering
-- Impersonating a tenant admin from the platform console (audited)
+- Optional token / client scopes beyond role permissions
+- CAPTCHA or step-up on public auth endpoints
+- CSP / HSTS tuned for production hosts
+- Admin UI for listing personal access tokens and API clients
+- Usage dashboards on top of metering counters

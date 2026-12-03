@@ -4,12 +4,19 @@ Open-source **SaaS admin base** on [Laravel Go](https://laravel.com/go/) (0.x) +
 
 Capability tiers: **core** (RBAC admin) / **modules** (in-process plugins) / **tenancy** (DB-per-tenant dual console).
 
-## Demo accounts
+## Login (after `laravel db:seed`)
 
 | Email | Password | Role |
 |-------|----------|------|
-| `admin@example.com` | `Admin123` | Administrator (all permissions) |
-| `demo@example.com` | `Demo1234` | Editor (dashboard + articles) |
+| `admin@example.com` | `Admin123` | Administrator |
+| `demo@example.com` | `Demo1234` | Editor (tenancy off) / viewer (platform, tenancy on) |
+
+| Mode | Open | Notes |
+|------|------|-------|
+| Tenancy **off** (default) | http://127.0.0.1:8000/login | Single tenant console |
+| Tenancy **on** | http://platform.localhost:8000/login | `127.0.0.1` / bare `localhost` → **404** (unknown host). Tenant apps: `http://{code}.localhost:8000/login` after you create a tenant |
+
+Seed creates these users only if missing — re-running seed never overwrites passwords. With tenancy on that database is the **platform**; each new tenant gets its own first admin from the create form (not these emails). Locally, if the documented password fails, create another with `laravel admin:create` or change it in the UI.
 
 ## Stack
 
@@ -43,7 +50,19 @@ laravel db:seed
 laravel dev
 ```
 
-Open http://127.0.0.1:8000 → login.
+Open http://127.0.0.1:8000/login with `admin@example.com` / `Admin123`.
+
+### Tenancy on (local)
+
+In `.env`:
+
+```ini
+TENANCY_ENABLED=true
+PLATFORM_HOST=platform.localhost
+TENANCY_BASE_DOMAIN=localhost
+```
+
+Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000/login (same seed passwords). Details: [docs/tenancy.md](docs/tenancy.md).
 
 ## Features
 
@@ -58,11 +77,14 @@ Open http://127.0.0.1:8000 → login.
 - Feature tests covering auth, RBAC rules, articles, tenant jobs and the full tenant lifecycle including backup/restore/delete
 - Tenancy scope guard (`go test ./tests/lint` + CI): business packages cannot import unscoped `cache` / `storage`, or call `rate` without `tenancy.Key`
 - Chinese / English UI (`resources/js/lib/i18n.ts`, switch in the sidebar), confirm dialogs, mobile navigation
+- UTC / UTC+8 display preference; password strength on create/update; forgot/reset password (web + API)
+- Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry), users/articles/logs, API client keys sketch (see [docs/api.md](docs/api.md))
+- Tenant plans (`free` / `pro` / `enterprise`), optional backup encryption, platform impersonation tokens
 - Frontend tests with `npm test` (Vitest via `vp test`, jsdom)
 
 ## Tenancy
 
-See [docs/tenancy.md](docs/tenancy.md). Set `TENANCY_ENABLED=true`, `PLATFORM_HOST`, and `TENANCY_BASE_DOMAIN`. Platform UI lives under `/platform/*`.
+See [docs/tenancy.md](docs/tenancy.md). Set `TENANCY_ENABLED=true`, `PLATFORM_HOST=platform.localhost`, and `TENANCY_BASE_DOMAIN=localhost`. Use http://platform.localhost:8000 — not `127.0.0.1`. Platform UI lives under `/platform/*`.
 
 Local scope check: `go test ./tests/lint` or `pwsh ./scripts/check-tenancy-scope.ps1`. Optional pre-commit: `git config core.hooksPath .githooks`.
 
@@ -73,6 +95,7 @@ See [docs/modules.md](docs/modules.md). Add a package under `modules/` that expo
 
 - [Modules](docs/modules.md)
 - [Tenancy](docs/tenancy.md)
+- [HTTP API](docs/api.md)
 - [Directory layout](docs/directory-layout.md)
 - [Roadmap](docs/roadmap.md)
 - Laravel Go: https://laravel.com/go/docs
@@ -104,11 +127,21 @@ laravel db:seed
 laravel dev
 ```
 
+**登录（首次 `db:seed` 写入；再次 seed 不会改已有密码）**
+
+| 邮箱 | 密码 |
+|------|------|
+| `admin@example.com` | `Admin123` |
+| `demo@example.com` | `Demo1234` |
+
+- 默认（多租户关）：http://127.0.0.1:8000/login
+- 多租户开：http://platform.localhost:8000/login（访问 `127.0.0.1` 会 **404**）。`.env` 示例：`TENANCY_ENABLED=true`、`PLATFORM_HOST=platform.localhost`、`TENANCY_BASE_DOMAIN=localhost`
+- 文档密码对不上时：`laravel admin:create` 或在控制台改密，不要指望再 seed 重置
 - 新增模块：在 `modules/<名称>/` 导出 `module.Module`（权限、菜单、迁移、路由、演示数据），再加到 `bootstrap/app.go` 的 `module.Register(...)` 里，顺序即菜单顺序。详见 [docs/modules.md](docs/modules.md)。
-- 多租户：设置 `TENANCY_ENABLED=true`、`PLATFORM_HOST`、`TENANCY_BASE_DOMAIN`；在平台控制台创建租户时会建库、迁移、同步权限并创建首个管理员。详见 [docs/tenancy.md](docs/tenancy.md)。
+- 多租户：在平台控制台创建租户时会建库、迁移、同步权限并创建首个管理员（表单里填的账号，不是上面的演示邮箱）。详见 [docs/tenancy.md](docs/tenancy.md)。
 - 队列多租户：任务嵌入 `tenancy.Job`（租户库）或 `tenancy.PlatformJob`（平台库），派发时自动携带租户，worker 端自动切库；未声明的任务启动时直接报错。
 - 平台运维：迁移 / 备份 / 恢复 / 删除租户都走队列并记录在租户详情页；恢复与删除要求先暂停租户，删除前自动做最终备份。备份可存本地或 S3/R2（`TENANT_BACKUP_DISK`），按 `TENANT_BACKUP_KEEP` 保留最近 N 份，`TENANT_BACKUP_DAILY=true` 时每天 03:00 自动备份所有正常租户。`laravel tenants:migrate` 批量迁移所有租户。
 - 租户解析缓存：按域名缓存租户 1 分钟，暂停 / 恢复 / 删除租户时自动清除；生产请用共享缓存（`CACHE_STORE=database` 或 `redis`），队列里的变更才能立即同步到 Web 进程。
 - 租户隔离：缓存用 `tenancy.Cache(ctx)`、限流等键用 `tenancy.Key(ctx, ...)`、文件路径用 `tenancy.FilePath(ctx, ...)`，避免不同租户互相覆盖。
 - 前端：中英文切换（默认跟随浏览器语言），框架校验信息也会翻译；危险操作使用确认对话框，删除租户需输入租户代码；移动端有顶部导航。`npm test` 运行前端测试。
-- 平台管理员：`laravel admin:create` 创建首个平台管理员；平台控制台下有独立的用户 / 角色 / 日志页（内置 `viewer` 只读角色）。
+- 也可手动创建平台管理员：`laravel admin:create`；平台控制台下有独立的用户 / 角色 / 日志页（内置 `viewer` 只读角色）。

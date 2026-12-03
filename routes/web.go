@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/passwords"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
 	"app/internal/module"
@@ -22,6 +23,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(authz.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+
+		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
+		route.Post("/forgot-password", passwords.SendResetLink)
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Post("/reset-password", passwords.ResetPassword)
 	})
 
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {

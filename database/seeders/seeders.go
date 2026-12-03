@@ -50,6 +50,7 @@ func database(ctx context.Context) error {
 }
 
 // demoUsers creates admin@example.com and demo@example.com, whose role is demoRole.
+// Existing users are left alone so production deploys that re-run seed never reset passwords.
 func demoUsers(ctx context.Context, demoRole string) error {
 	demo := []struct {
 		name, email, password, role string

@@ -12,6 +12,7 @@ func createTenantsTable(ctx context.Context) error {
 		table.String("code").Unique()
 		table.String("name")
 		table.String("status").Default("pending")
+		table.String("plan").Default("free")
 		table.String("db_driver").Default("sqlite")
 		table.Text("database_url")
 		table.Timestamp("migrated_at").Nullable()

@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
@@ -76,6 +76,14 @@ export default function Login() {
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Signing in...') : t('Sign in')}
                             </Button>
+                            <p className="text-center text-sm">
+                                <Link
+                                    href="/forgot-password"
+                                    className="text-zinc-600 underline-offset-4 hover:underline"
+                                >
+                                    {t('Forgot password')}
+                                </Link>
+                            </p>
                             {props.demo && (
                                 <p className="text-xs text-zinc-500">{t('Demo')}: admin@example.com / Admin123</p>
                             )}

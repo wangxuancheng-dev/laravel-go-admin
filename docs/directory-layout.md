@@ -9,12 +9,14 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `main.go` | `laravel.Run(bootstrap.Options())` |
 | `bootstrap/app.go` | Wiring: module registration (menu order), middleware order, migrations, seeders, services, Inertia shared props |
 | `routes/web.go` | Login, logout, and each console's module routes behind auth + operation log + scope |
-| `routes/api.go` | Stateless `/api/*` routes (tenancy-resolved too) |
+| `routes/api.go` | Stateless `/api/*` routes (`/api/v1` tokens + me; tenancy-resolved) |
+| `apitoken/` | Bearer request guard for personal access tokens |
+| `docs/api.md` | API versioning, Bearer auth, tenancy for clients |
 | `internal/module/` | Plugin registry: `Module`, `Console`, `Permission`, `MenuItem` |
 | `internal/tenancy/` | Host resolution, tenant connection pool, session guard, platform connection |
 | `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; `articles` is self-contained) |
 | `handlers/<resource>/` | Core resource handlers, CRUD verbs only; extra operations are sub-resources (`tenantoperations`, `tenantsuspensions`) |
-| `actions/` | Multi-step domain operations shared by handlers and seeders (users, roles, permissions) |
+| `actions/` | Multi-step domain operations shared by handlers, API, seeders (users, roles, permissions, API tokens) |
 | `actions/tenants/` | Tenant lifecycle: `Create`, `Migrate`, `SetStatus`, `Backup`, `Restore`, `Delete`, orphan database pruning |
 | `authz/` | Per-request user + permissions, `Permission` middleware, console home route |
 | `oplog/` | Operation-log middleware |

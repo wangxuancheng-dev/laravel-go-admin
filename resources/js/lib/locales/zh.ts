@@ -49,6 +49,22 @@ export const zh: Record<string, string> = {
     'Too many login attempts. Please try again later.': '登录尝试过多，请稍后再试。',
     Timezone: '时区',
     'Switch timezone to {zone}': '切换到 {zone}',
+    'Forgot password': '忘记密码',
+    'Enter your email and we will send a reset link.': '输入邮箱，我们将发送重置链接。',
+    'Email password reset link': '发送重置链接',
+    'Back to sign in': '返回登录',
+    Sending: '发送中…',
+    'Sending...': '发送中…',
+    'Reset password': '重置密码',
+    'Choose a new password for your account.': '为账户设置新密码。',
+    'Confirm password': '确认密码',
+    "If that email has an account, we've sent it a reset link.": '如果该邮箱已注册，我们已发送重置链接。',
+    'Your password has been reset.': '密码已重置。',
+    'This password reset token is invalid.': '密码重置令牌无效。',
+    'Too many reset attempts. Please try again later.': '重置尝试过多，请稍后再试。',
+    Day: '日期',
+    Filter: '筛选',
+    Clear: '清除',
 
     // Menus
     Dashboard: '仪表盘',
@@ -190,6 +206,21 @@ export const zh: Record<string, string> = {
     'Registration and database file removed.': '已删除租户登记和数据库文件。',
     "The tenant database couldn't be provisioned. Check the database URL; the details are in the server log.":
         '租户数据库创建失败，请检查数据库连接；详细原因见服务器日志。',
+    Plan: '套餐',
+    'Controls feature flags for this tenant.': '控制该租户可用的功能开关。',
+    'Save plan': '保存套餐',
+    'Tenant plan updated.': '租户套餐已更新。',
+    Impersonation: '模拟登录',
+    'Issue a one-hour API token for a tenant user (pro+ plans).':
+        '为租户用户签发一小时有效的 API 令牌（专业版及以上）。',
+    'Copy this token now': '请立即复制此令牌',
+    'Issue token': '签发令牌',
+    'Impersonation token issued. Copy it now; it is shown once.': '已签发模拟令牌，请立即复制，仅显示一次。',
+    'Impersonation is not enabled for this plan.': '当前套餐未开启模拟登录。',
+    'Backups are not enabled for this plan.': '当前套餐未开启备份。',
+    'That user was not found in this tenant.': '该租户中未找到此用户。',
+    'encrypted at rest': '应用层加密存储',
+    'not app-encrypted': '未开启应用层加密',
 };
 
 /** Field names as the server words them in validation messages. */

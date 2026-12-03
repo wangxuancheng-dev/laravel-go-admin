@@ -13,6 +13,7 @@ type Tenant struct {
 	Code        string         `json:"code"`
 	Name        string         `json:"name"`
 	Status      string         `json:"status"`
+	Plan        string         `json:"plan" db:",default"`
 	DBDriver    string         `json:"db_driver"`
 	DatabaseURL string         `json:"-"`
 	MigratedAt  *time.Time     `json:"migrated_at"`

@@ -3,12 +3,14 @@ package tenantoperations
 import (
 	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/features"
 	"app/jobs"
 	"app/models"
 )
@@ -36,6 +38,10 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[OperationForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if (form.Kind == models.OperationBackup || form.Kind == models.OperationRestore) &&
+		!features.PlanHas(tenant.Plan, "backups") {
+		return web.Fail(auth.Deny("Backups are not enabled for this plan."))
 	}
 
 	_, err = jobs.StartTenantOperation(r, tenant, form.Kind, form.Backup, authz.User(r))

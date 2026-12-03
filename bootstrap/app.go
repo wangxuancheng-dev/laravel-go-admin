@@ -21,6 +21,7 @@ import (
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/listeners"
+	appmw "app/middleware"
 	"app/models"
 	"app/modules/articles"
 	"app/modules/core"
@@ -56,6 +57,7 @@ func Options() laravel.Options {
 				}
 			}
 			m.Web.Append(
+				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
@@ -66,7 +68,10 @@ func Options() laravel.Options {
 					EncryptHistory: true,
 				},
 			)
-			m.API.Append(tenancy.Resolve{})
+			m.API.Append(
+				appmw.SecurityHeaders{},
+				tenancy.Resolve{},
+			)
 		},
 		Views: resources.Views,
 

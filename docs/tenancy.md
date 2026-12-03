@@ -22,11 +22,25 @@ TENANCY_DB_MAX_CONNECTIONS=5  # connection cap per tenant database
 TENANT_BACKUP_DISK=s3         # optional; where backups go, default storage/backups
 TENANT_BACKUP_KEEP=14         # backups kept per tenant, 0 = all
 TENANT_BACKUP_DAILY=true      # queue a backup of every ready tenant at 03:00
+TENANT_BACKUP_ENCRYPT=true    # optional; encrypt payloads with APP_KEY (.enc)
 ```
 
 Locally, `PLATFORM_HOST=platform.localhost` and `TENANCY_BASE_DOMAIN=localhost` work without DNS changes: browsers resolve `*.localhost` to 127.0.0.1.
 
+## Login locally
+
+After `laravel migrate` and `laravel db:seed`:
+
+| Console | URL | Accounts |
+|---------|-----|----------|
+| Platform | http://platform.localhost:8000/login | Seed (first run only): `admin@example.com` / `Admin123`, `demo@example.com` / `Demo1234` (demo is platform `viewer`). Seed skips existing users. Or `laravel admin:create`. |
+| Tenant | http://{code}.localhost:8000/login | First admin is created when you provision the tenant in the platform console — not the seed emails above. |
+
+`http://127.0.0.1:8000` and bare `http://localhost:8000` return **404**: the Host is neither `PLATFORM_HOST` nor a known tenant.
+
 ## Request flow (web and api groups)
+
+API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then run `auth.Via` (personal access token) and `authz.LoadUser`. See [api.md](api.md).
 
 1. `tenancy.Resolve` reads the host:
    - `PLATFORM_HOST` → platform scope on the default database;
@@ -102,8 +116,8 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Operation | Requires | Does |
 |-----------|----------|------|
 | `migrate` | — | Pending migrations + new module permissions. `laravel tenants:migrate` does the same for every tenant after a deploy, recording an operation per tenant so it never overlaps a backup or restore; a busy tenant fails the command. `--queue` hands them to the workers to run in parallel. |
-| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql` on the backup disk; older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
-| `restore` | suspended | SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql`. |
+| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
+| `restore` | suspended | Decrypts `.enc` when needed. SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql`. |
 | `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres database is left for you to drop. |
 
 Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`.

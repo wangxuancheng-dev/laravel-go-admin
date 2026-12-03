@@ -5,8 +5,10 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/handlers/impersonation"
 	"app/handlers/platformdashboard"
 	"app/handlers/tenantoperations"
+	"app/handlers/tenantplans"
 	"app/handlers/tenants"
 	"app/handlers/tenantsuspensions"
 	"app/internal/module"
@@ -39,6 +41,8 @@ func routes(route *routing.Router) {
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
 		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
+		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")
+		route.Post("/platform/tenants/{tenant}/impersonation", impersonation.Store).Name("platform.tenants.impersonation.store")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).
