@@ -17,6 +17,7 @@ import (
 	"app/internal/features"
 	"app/internal/tenancy"
 	"app/models"
+	"app/seclog"
 )
 
 type Form struct {
@@ -123,6 +124,7 @@ func Consume(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{"via": "session_link"})
 	r.Session().Flash("status", "You are signed in via platform impersonation.")
 	return web.RedirectRoute("dashboard")
 }

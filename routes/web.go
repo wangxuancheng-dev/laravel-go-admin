@@ -17,6 +17,7 @@ import (
 	"app/handlers/stripewebhook"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
+	"app/handlers/webauthn"
 	"app/handlers/welcome"
 	"app/internal/module"
 	"app/internal/tenancy"
@@ -32,6 +33,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/two-factor/challenge", twofactor.Challenge).Name("two-factor.challenge")
 		route.Post("/two-factor/challenge", twofactor.Verify)
+
+		route.Post("/passkeys/login/options", webauthn.LoginOptions).Name("passkeys.login.options")
+		route.Post("/passkeys/login", webauthn.LoginFinish).Name("passkeys.login")
 
 		route.Get("/register", registrations.Create).Name("register")
 		route.Post("/register", registrations.Store)

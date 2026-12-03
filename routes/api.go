@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"os"
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -12,10 +15,12 @@ import (
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
 	"app/handlers/notifications"
+	"app/handlers/openapi"
 	"app/handlers/operationlogs"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/roles"
+	"app/handlers/securitylogs"
 	"app/handlers/usage"
 	"app/handlers/users"
 	"app/handlers/webhooks"
@@ -34,6 +39,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 
 	route.Prefix("/v1").Middleware(appmw.APIVersionHeaders{}).Group(func(route *routing.Router) {
+		route.Get("/openapi.json", openapi.JSON)
 		route.Post("/tokens", apitokens.Store)
 		route.Post("/forgot-password", passwords.APISendResetLink)
 		route.Post("/reset-password", passwords.APIResetPassword)
@@ -75,6 +81,9 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/operation-logs", operationlogs.APIIndex)
 				route.Get("/operation-logs/export", operationlogs.Export)
 			})
+
+			route.Middleware(authz.Permission{Slug: "security.view"}).
+				Get("/security-logs", securitylogs.APIIndex)
 
 			route.Middleware(authz.Permission{Slug: "usage.view"}).
 				Get("/usage", usage.Show)
@@ -119,5 +128,17 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 
 func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+	appVersion := strings.TrimSpace(readVersion())
+	return web.JSON(map[string]string{
+		"laravel": laravel.Version,
+		"app":     appVersion,
+	})
+}
+
+func readVersion() string {
+	b, err := os.ReadFile("VERSION")
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }

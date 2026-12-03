@@ -16,6 +16,7 @@ import (
 	"app/internal/captcha"
 	"app/internal/tenancy"
 	"app/models"
+	"app/seclog"
 )
 
 func Create(r *web.Request) *web.Response {
@@ -53,6 +54,7 @@ func Store(r *web.Request) *web.Response {
 		return web.RedirectRoute(authz.HomeRoute(r))
 	}
 	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
+		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha"})
 		return web.Invalid("captcha_token", err.Error())
 	}
 
@@ -68,6 +70,7 @@ func Store(r *web.Request) *web.Response {
 
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		_ = rate.Hit(r, key, limit)
+		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials"})
 		return web.Fail(err)
 	}
 
@@ -78,14 +81,21 @@ func Store(r *web.Request) *web.Response {
 		remember := form.Remember
 		_ = auth.Logout(r)
 		twofactor.StartChallenge(r, id, remember)
+		seclog.FromRequest(r, models.SecTwoFactorChallenge, &id, form.Email, nil)
 		return web.RedirectRoute("two-factor.challenge")
 	}
 
+	if user := models.CurrentUser(r); user != nil {
+		seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, nil)
+	}
 	tenancy.BindSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
 
 func Destroy(r *web.Request) *web.Response {
+	if user := models.CurrentUser(r); user != nil {
+		seclog.FromRequest(r, models.SecLogout, &user.ID, user.Email, nil)
+	}
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}

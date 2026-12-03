@@ -53,6 +53,21 @@ jobs:
             - name: Go tests
               run: go test ./... -count=1 -timeout 10m
 
+            - name: Migrate and seed smoke
+              run: |
+                  mkdir -p storage
+                  touch storage/database.sqlite
+                  export APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGt5dGVzdA==
+                  export APP_ENV=local
+                  export APP_DEBUG=true
+                  export DATABASE_URL=sqlite:storage/database.sqlite
+                  export CACHE_STORE=database
+                  export QUEUE_CONNECTION=sync
+                  export SESSION_DRIVER=array
+                  go run . migrate --force -n
+                  go run . db:seed -n
+                  go run . upgrade:check
+
     frontend:
         runs-on: ubuntu-24.04
         steps:

@@ -1,0 +1,26 @@
+name: release
+
+on:
+    push:
+        tags:
+            - 'v*'
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Read VERSION
+              id: version
+              run: echo "value=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+            - name: Create GitHub Release
+              uses: softprops/action-gh-release@v2
+              with:
+                  name: Laravel Go Admin ${{ steps.version.outputs.value }}
+                  body_path: CHANGELOG.md
+                  generate_release_notes: true

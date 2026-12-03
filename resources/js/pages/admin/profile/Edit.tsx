@@ -6,6 +6,7 @@ import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
+import { registerPasskey } from '@/lib/passkeys';
 import { useBase } from '@/lib/utils';
 
 type ProfileUser = {
@@ -15,18 +16,23 @@ type ProfileUser = {
     avatar?: string | null;
 };
 
+type Passkey = { id: number; name: string; created_at: string };
+
 export default function ProfileEdit({
     user,
     avatar_url,
     two_factor_enabled,
+    passkeys = [],
 }: {
     user: ProfileUser;
     avatar_url?: string | null;
     two_factor_enabled?: boolean;
+    passkeys?: Passkey[];
 }) {
     const t = useT();
     const base = useBase();
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
+    const [passkeyBusy, setPasskeyBusy] = useState(false);
     const form = useForm({
         name: user.name,
         email: user.email,
@@ -36,6 +42,20 @@ export default function ProfileEdit({
     });
     const sessions = useForm({});
     const disable2fa = useForm({ code: '' });
+    const removePasskey = useForm({});
+
+    async function addPasskey() {
+        setPasskeyBusy(true);
+        try {
+            await registerPasskey(base);
+            window.location.reload();
+        } catch (error) {
+            console.error(error);
+            alert(t('Could not register passkey.'));
+        } finally {
+            setPasskeyBusy(false);
+        }
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -154,6 +174,37 @@ export default function ProfileEdit({
                         )}
                         <Button asChild variant="ghost" size="sm">
                             <Link href={`${base}/notifications/preferences`}>{t('Notification preferences')}</Link>
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Passkeys')}</CardTitle>
+                        <CardDescription>{t('Sign in with a device passkey (WebAuthn).')}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        <ul className="space-y-2 text-sm">
+                            {passkeys.length === 0 ? (
+                                <li className="text-zinc-500">{t('No passkeys yet.')}</li>
+                            ) : (
+                                passkeys.map((key) => (
+                                    <li key={key.id} className="flex items-center justify-between gap-2">
+                                        <span>{key.name}</span>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={removePasskey.processing}
+                                            onClick={() => removePasskey.delete(`${base}/profile/passkeys/${key.id}`)}
+                                        >
+                                            {t('Remove')}
+                                        </Button>
+                                    </li>
+                                ))
+                            )}
+                        </ul>
+                        <Button type="button" variant="outline" disabled={passkeyBusy} onClick={addPasskey}>
+                            {passkeyBusy ? t('Waiting...') : t('Add passkey')}
                         </Button>
                     </CardContent>
                 </Card>

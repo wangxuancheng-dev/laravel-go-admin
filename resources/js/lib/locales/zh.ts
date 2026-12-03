@@ -369,6 +369,21 @@ export const zh: Record<string, string> = {
     Billing: '账单',
     Upload: '上传',
     Changes: '变更',
+    'Security logs': '安全日志',
+    'View security logs': '查看安全日志',
+    Event: '事件',
+    Details: '详情',
+    'Login, logout, 2FA, passkey, and impersonation events. Kept longer than operation logs.':
+        '登录、退出、两步验证、通行密钥与模拟登录事件，保留时间长于操作日志。',
+    Passkeys: '通行密钥',
+    'Sign in with a device passkey (WebAuthn).': '使用设备通行密钥（WebAuthn）登录。',
+    'No passkeys yet.': '尚未添加通行密钥。',
+    'Add passkey': '添加通行密钥',
+    'Sign in with passkey': '使用通行密钥登录',
+    'Passkey sign-in failed.': '通行密钥登录失败。',
+    'Could not register passkey.': '无法注册通行密钥。',
+    'Waiting...': '请稍候…',
+    Remove: '移除',
 };
 
 /** Field names as the server words them in validation messages. */

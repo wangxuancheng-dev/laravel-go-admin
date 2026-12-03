@@ -17,12 +17,15 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/oplog"
+	"app/seclog"
 )
 
 const keepOperationLogs = 90
+const keepSecurityLogs = 365
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("prune-operation-logs", pruneOperationLogs).Daily()
+	s.Call("prune-security-logs", pruneSecurityLogs).Daily()
 	s.Call("backup-tenants", BackupTenants).DailyAt("03:00")
 	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily()
 }
@@ -37,6 +40,18 @@ func pruneOperationLogs(ctx context.Context) error {
 	}
 	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: keepOperationLogs})
+		return err
+	})
+}
+
+func pruneSecurityLogs(ctx context.Context) error {
+	if tenancy.Enabled(ctx) {
+		if _, err := seclog.Prune(ctx, keepSecurityLogs*24*time.Hour); err != nil {
+			return err
+		}
+	}
+	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: keepSecurityLogs})
 		return err
 	})
 }

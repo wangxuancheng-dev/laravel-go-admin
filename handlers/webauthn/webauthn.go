@@ -1,0 +1,193 @@
+package webauthn
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/passkeys"
+	"app/internal/tenancy"
+	"app/models"
+	"app/seclog"
+)
+
+func RegisterOptions(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	wu, err := passkeys.LoadUser(r, *user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, session, err := wa.BeginRegistration(wu)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := passkeys.PutSession(r, passkeys.SessionRegisterKey(), session); err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(options)
+}
+
+func RegisterFinish(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	session, err := passkeys.TakeSession(r, passkeys.SessionRegisterKey())
+	if err != nil {
+		return web.Fail(err)
+	}
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	wu, err := passkeys.LoadUser(r, *user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cred, err := wa.FinishRegistration(wu, *session, r.Request)
+	if err != nil {
+		seclog.FromRequest(r, models.SecPasskeyFailed, &user.ID, user.Email, map[string]any{"phase": "register"})
+		return web.Fail(err)
+	}
+	name := r.URL.Query().Get("name")
+	if err := passkeys.SaveCredential(r, user.ID, name, cred); err != nil {
+		return web.Fail(err)
+	}
+	seclog.FromRequest(r, models.SecPasskeyRegister, &user.ID, user.Email, nil)
+	r.Session().Flash("status", "Passkey registered.")
+	if r.ExpectsJSON() {
+		return web.Created(map[string]string{"status": "ok"})
+	}
+	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+func Destroy(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	cred, err := model.FromRoute[models.WebAuthnCredential](r, "credential")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cred.UserID != user.ID {
+		return web.Abort(403)
+	}
+	if err := model.Delete(r, &cred); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Passkey removed.")
+	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+type loginStart struct {
+	Email string `json:"email" transform:"lowercase"`
+}
+
+func (f *loginStart) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Email, rule.Required, rule.Email))
+}
+
+func LoginOptions(r *web.Request) *web.Response {
+	form, err := r.Validate[loginStart]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	user, err := model.Query[models.User]().Where("email", "=", form.Email).First(r)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return web.Invalid("email", "These credentials do not match our records.")
+		}
+		return web.Fail(err)
+	}
+	wu, err := passkeys.LoadUser(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(wu.WebAuthnCredentials()) == 0 {
+		return web.Invalid("email", "No passkey is registered for this account.")
+	}
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, session, err := wa.BeginLogin(wu)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := passkeys.PutSession(r, passkeys.SessionLoginKey(), session); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Put("webauthn:login_user", user.ID)
+	return web.JSON(options)
+}
+
+func LoginFinish(r *web.Request) *web.Response {
+	session, err := passkeys.TakeSession(r, passkeys.SessionLoginKey())
+	if err != nil {
+		return web.Fail(err)
+	}
+	userID, ok := sessionUserID(r)
+	if !ok {
+		return web.Invalid("email", "Passkey login session expired.")
+	}
+	user, err := model.Query[models.User]().Find(r, userID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	wu, err := passkeys.LoadUser(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cred, err := wa.FinishLogin(wu, *session, r.Request)
+	if err != nil {
+		seclog.FromRequest(r, models.SecPasskeyFailed, &user.ID, user.Email, map[string]any{"phase": "login"})
+		return web.Fail(err)
+	}
+	_ = passkeys.UpdateCredential(r, cred)
+	if err := auth.Login(r, &user, true); err != nil {
+		return web.Fail(err)
+	}
+	tenancy.BindSession(r)
+	seclog.FromRequest(r, models.SecPasskeyLogin, &user.ID, user.Email, nil)
+	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"via": "passkey"})
+	home := tenancy.Path(r, "/dashboard")
+	if authz.HomeRoute(r) == "platform.dashboard" {
+		home = tenancy.Path(r, "/")
+	}
+	if r.ExpectsJSON() {
+		return web.JSON(map[string]string{"redirect": home})
+	}
+	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+}
+
+func sessionUserID(r *web.Request) (int64, bool) {
+	if id, ok := r.Session().Pull[int64]("webauthn:login_user"); ok {
+		return id, true
+	}
+	switch v := r.Session().Get("webauthn:login_user").(type) {
+	case float64:
+		r.Session().Forget("webauthn:login_user")
+		return int64(v), true
+	case int:
+		r.Session().Forget("webauthn:login_user")
+		return int64(v), true
+	default:
+		return 0, false
+	}
+}

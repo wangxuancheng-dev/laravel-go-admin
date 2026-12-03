@@ -98,7 +98,7 @@ See [docs/modules.md](docs/modules.md). Add a package under `modules/` that expo
 
 - [Modules](docs/modules.md)
 - [Tenancy](docs/tenancy.md)
-- [HTTP API](docs/api.md)
+- [HTTP API](docs/api.md) ([OpenAPI](docs/openapi.yaml) / `/api/v1/openapi.json`)
 - [Security defaults](docs/security.md)
 - [Directory layout](docs/directory-layout.md)
 - [Roadmap](docs/roadmap.md)

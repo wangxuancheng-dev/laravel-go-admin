@@ -55,10 +55,17 @@ func Me(r *web.Request) *web.Response {
 
 func Edit(r *web.Request) *web.Response {
 	user := authz.User(r)
+	passkeys := []models.WebAuthnCredential{}
+	if user != nil {
+		if rows, err := model.Query[models.WebAuthnCredential]().Where("user_id", "=", user.ID).OrderByDesc("id").Get(r); err == nil {
+			passkeys = rows
+		}
+	}
 	return inertia.Render("admin/profile/Edit", inertia.Props{
 		"user":               user,
 		"avatar_url":         AvatarURL(r, user.Avatar),
 		"two_factor_enabled": user != nil && user.HasTwoFactor(),
+		"passkeys":           passkeys,
 	})
 }
 

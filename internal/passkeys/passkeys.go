@@ -1,0 +1,147 @@
+package passkeys
+
+import (
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+
+	"github.com/go-webauthn/webauthn/webauthn"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+const (
+	sessionRegister = "webauthn:register"
+	sessionLogin    = "webauthn:login"
+)
+
+func New(r *web.Request) (*webauthn.WebAuthn, error) {
+	cfg := config.From(r)
+	name := cfg.App.Name
+	if name == "" {
+		name = "Laravel Go Admin"
+	}
+	origin := strings.TrimRight(cfg.App.URL, "/")
+	if origin == "" {
+		origin = "http://localhost:8000"
+	}
+	rpID := os.Getenv("WEBAUTHN_RP_ID")
+	if rpID == "" {
+		u, err := url.Parse(origin)
+		if err != nil {
+			return nil, err
+		}
+		rpID = u.Hostname()
+	}
+	origins := []string{origin}
+	if extra := strings.TrimSpace(os.Getenv("WEBAUTHN_ORIGINS")); extra != "" {
+		for _, o := range strings.Split(extra, ",") {
+			if o = strings.TrimSpace(o); o != "" {
+				origins = append(origins, o)
+			}
+		}
+	}
+	return webauthn.New(&webauthn.Config{
+		RPDisplayName: name,
+		RPID:          rpID,
+		RPOrigins:     origins,
+	})
+}
+
+type User struct {
+	models.User
+	creds []webauthn.Credential
+}
+
+func (u *User) WebAuthnID() []byte {
+	buf := make([]byte, 8)
+	binary.BigEndian.PutUint64(buf, uint64(u.ID))
+	return buf
+}
+
+func (u *User) WebAuthnName() string        { return u.Email }
+func (u *User) WebAuthnDisplayName() string { return u.Name }
+func (u *User) WebAuthnCredentials() []webauthn.Credential {
+	return u.creds
+}
+
+func LoadUser(r *web.Request, user models.User) (*User, error) {
+	rows, err := model.Query[models.WebAuthnCredential]().Where("user_id", "=", user.ID).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	out := &User{User: user}
+	for _, row := range rows {
+		var c webauthn.Credential
+		if err := json.Unmarshal([]byte(row.CredentialJSON), &c); err != nil {
+			continue
+		}
+		out.creds = append(out.creds, c)
+	}
+	return out, nil
+}
+
+func EncodeID(id []byte) string {
+	return base64.RawURLEncoding.EncodeToString(id)
+}
+
+func SaveCredential(r *web.Request, userID int64, name string, cred *webauthn.Credential) error {
+	raw, err := json.Marshal(cred)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = "Passkey"
+	}
+	return model.Create(r, &models.WebAuthnCredential{
+		UserID:         userID,
+		Name:           name,
+		CredentialID:   EncodeID(cred.ID),
+		CredentialJSON: string(raw),
+	})
+}
+
+func UpdateCredential(r *web.Request, cred *webauthn.Credential) error {
+	id := EncodeID(cred.ID)
+	row, err := model.Query[models.WebAuthnCredential]().Where("credential_id", "=", id).First(r)
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(cred)
+	if err != nil {
+		return err
+	}
+	return model.Update(r, &row, db.Values{"credential_json": string(raw)})
+}
+
+func PutSession(r *web.Request, key string, session *webauthn.SessionData) error {
+	raw, err := json.Marshal(session)
+	if err != nil {
+		return err
+	}
+	r.Session().Put(key, string(raw))
+	return nil
+}
+
+func TakeSession(r *web.Request, key string) (*webauthn.SessionData, error) {
+	raw, ok := r.Session().Pull[string](key)
+	if !ok || raw == "" {
+		return nil, fmt.Errorf("webauthn session expired")
+	}
+	var session webauthn.SessionData
+	if err := json.Unmarshal([]byte(raw), &session); err != nil {
+		return nil, err
+	}
+	return &session, nil
+}
+
+func SessionRegisterKey() string { return sessionRegister }
+func SessionLoginKey() string    { return sessionLogin }

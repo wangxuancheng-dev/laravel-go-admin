@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- Security audit logs (login/logout/2FA/passkey/impersonation) with 365-day prune
+- OpenAPI 3 document at `/api/v1/openapi.json`
+- WebAuthn passkeys (profile register + login)
+- `VERSION`, `laravel upgrade:check`, CI migrate/seed smoke, GitHub Release on `v*` tags
 - TOTP two-factor authentication with recovery codes (web challenge + API token `otp`)
 - Turnstile / hCaptcha provider hooks on login and registration
 - Stripe Checkout / Customer Portal and signed webhook plan sync

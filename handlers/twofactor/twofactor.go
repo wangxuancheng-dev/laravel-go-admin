@@ -13,6 +13,7 @@ import (
 	"app/authz"
 	"app/internal/tenancy"
 	"app/models"
+	"app/seclog"
 )
 
 const (
@@ -54,6 +55,7 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
+		seclog.FromRequest(r, models.SecTwoFactorFailed, &user.ID, user.Email, nil)
 		return web.Invalid("code", "The authentication code is invalid.")
 	}
 	remember, _ := r.Session().Get(sessionRemember).(bool)
@@ -62,6 +64,8 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	seclog.FromRequest(r, models.SecTwoFactorSuccess, &user.ID, user.Email, nil)
+	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"via": "two_factor"})
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
 

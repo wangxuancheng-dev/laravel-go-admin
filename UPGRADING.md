@@ -1,5 +1,14 @@
 # Upgrading
 
+Run `laravel upgrade:check` after pulling for the version string and an env-key diff against `.env.example`.
+
+## From previous main (pre–security audit / OpenAPI / passkeys)
+
+1. `laravel migrate` then `laravel db:seed` (adds `security.view`, passkey tables).
+2. Optional: set `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS` if `APP_URL` host is not enough.
+3. OpenAPI: `GET /api/v1/openapi.json`.
+4. Tag releases as `vX.Y.Z` matching `VERSION` to publish via `.github/workflows/release.yml`.
+
 ## From previous main (pre–2FA / billing batch)
 
 1. Pull the latest code and run migrations on every database you use:

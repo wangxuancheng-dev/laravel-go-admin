@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: Laravel Go Admin API
+  version: "1.0.0"
+  description: |
+    Stateless JSON API under `/api/v1`. Authenticate with a personal access token
+    (`POST /api/v1/tokens`) or an API client key (`Authorization: Bearer ck_…` / `X-API-Key`).
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /tokens:
+    post:
+      summary: Issue a personal access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                name: { type: string }
+                expires_in: { type: integer, description: Seconds; 0 = never }
+                otp: { type: string, description: Required when 2FA is enabled }
+      responses:
+        "200":
+          description: Token issued
+    get:
+      summary: List personal access tokens
+      responses:
+        "200": { description: OK }
+  /tokens/current:
+    delete:
+      summary: Revoke the current token
+      responses:
+        "204": { description: Revoked }
+  /me:
+    get:
+      summary: Current user or service account
+      responses:
+        "200": { description: OK }
+  /users:
+    get:
+      summary: List users
+      responses:
+        "200": { description: OK }
+  /roles:
+    get:
+      summary: List roles
+      responses:
+        "200": { description: OK }
+  /operation-logs:
+    get:
+      summary: List operation logs
+      parameters:
+        - in: query
+          name: day
+          schema: { type: string }
+        - in: query
+          name: tz
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+  /operation-logs/export:
+    get:
+      summary: Download operation logs as CSV
+      responses:
+        "200":
+          description: CSV
+          content:
+            text/csv: {}
+  /settings:
+    get:
+      summary: Workspace settings
+      responses:
+        "200": { description: OK }
+    put:
+      summary: Update workspace settings
+      responses:
+        "200": { description: OK }
+  /articles:
+    get:
+      summary: List articles
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create article
+      responses:
+        "201": { description: Created }
+  /tasks:
+    get:
+      summary: List tasks
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create task
+      responses:
+        "201": { description: Created }
+  /media:
+    get:
+      summary: List media files
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Upload a media file
+      responses:
+        "201": { description: Created }
+  /notifications:
+    get:
+      summary: List notifications
+      responses:
+        "200": { description: OK }
+  /webhooks:
+    get:
+      summary: List webhook endpoints
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create webhook endpoint
+      responses:
+        "201": { description: Created }
+  /usage:
+    get:
+      summary: Usage metering snapshot
+      responses:
+        "200": { description: OK }
+  /openapi.json:
+    get:
+      summary: OpenAPI document (JSON)
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3 document
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Personal access token or API client key (`ck_…`)

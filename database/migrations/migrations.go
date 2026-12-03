@@ -25,6 +25,8 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_180100_add_changes_to_operation_logs_table", Run: addChangesToOperationLogsTable},
 	{Name: "2026_12_04_180200_create_exports_table", Run: createExportsTable},
 	{Name: "2026_12_04_180300_create_notification_preferences_table", Run: createNotificationPreferencesTable},
+	{Name: "2026_12_04_200000_create_security_logs_table", Run: createSecurityLogsTable},
+	{Name: "2026_12_04_200100_create_webauthn_credentials_table", Run: createWebAuthnCredentialsTable},
 }
 
 var platform = []db.Migration{

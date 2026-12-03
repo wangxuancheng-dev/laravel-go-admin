@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
@@ -8,6 +8,7 @@ import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
+import { loginWithPasskey } from '@/lib/passkeys';
 import type { SharedProps } from '@/types';
 
 type Form = {
@@ -27,6 +28,7 @@ type LoginProps = SharedProps & {
 export default function Login() {
     const { props } = usePage<LoginProps>();
     const t = useT();
+    const [passkeyBusy, setPasskeyBusy] = useState(false);
     const form = useForm<Form>({
         email: '',
         password: '',
@@ -126,6 +128,26 @@ export default function Login() {
                             ) : null}
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Signing in...') : t('Sign in')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
+                                disabled={passkeyBusy || !form.data.email}
+                                onClick={async () => {
+                                    setPasskeyBusy(true);
+                                    try {
+                                        const redirect = await loginWithPasskey(form.data.email);
+                                        window.location.href = redirect;
+                                    } catch (error) {
+                                        console.error(error);
+                                        alert(t('Passkey sign-in failed.'));
+                                    } finally {
+                                        setPasskeyBusy(false);
+                                    }
+                                }}
+                            >
+                                {passkeyBusy ? t('Waiting...') : t('Sign in with passkey')}
                             </Button>
                             <p className="text-center text-sm">
                                 <Link

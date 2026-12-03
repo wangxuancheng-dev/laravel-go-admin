@@ -1,0 +1,29 @@
+package models
+
+import "time"
+
+const (
+	SecLoginSuccess       = "login.success"
+	SecLoginFailed        = "login.failed"
+	SecLogout             = "logout"
+	SecTwoFactorChallenge = "two_factor.challenge"
+	SecTwoFactorSuccess   = "two_factor.success"
+	SecTwoFactorFailed    = "two_factor.failed"
+	SecImpersonation      = "impersonation"
+	SecPasskeyRegister    = "passkey.register"
+	SecPasskeyLogin       = "passkey.login"
+	SecPasskeyFailed      = "passkey.failed"
+)
+
+type SecurityLog struct {
+	ID        int64     `json:"id"`
+	UserID    *int64    `json:"user_id"`
+	Email     *string   `json:"email"`
+	Event     string    `json:"event"`
+	IP        *string   `json:"ip"`
+	UserAgent *string   `json:"user_agent"`
+	Meta      *string   `json:"meta"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	User      *User     `json:"user,omitzero" model:"belongs_to"`
+}

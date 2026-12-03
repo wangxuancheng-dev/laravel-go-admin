@@ -14,9 +14,11 @@ import (
 	"app/handlers/operationlogs"
 	"app/handlers/profile"
 	"app/handlers/roles"
+	"app/handlers/securitylogs"
 	"app/handlers/twofactor"
 	"app/handlers/usage"
 	"app/handlers/users"
+	"app/handlers/webauthn"
 	"app/handlers/webhooks"
 	"app/internal/module"
 )
@@ -27,6 +29,7 @@ var accountPermissions = []module.Permission{
 	{Slug: "roles.view", Name: "View roles", Group: "Roles"},
 	{Slug: "roles.manage", Name: "Manage roles", Group: "Roles"},
 	{Slug: "logs.view", Name: "View operation logs", Group: "System"},
+	{Slug: "security.view", Name: "View security logs", Group: "System"},
 	{Slug: "api.manage", Name: "Manage API tokens and clients", Group: "API"},
 	{Slug: "usage.view", Name: "View usage", Group: "API"},
 	{Slug: "webhooks.manage", Name: "Manage webhooks", Group: "API"},
@@ -78,6 +81,7 @@ func accountMenus(prefix string) []module.MenuItem {
 		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage"},
 		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view"},
 		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view"},
+		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view"},
 	}
 }
 
@@ -123,6 +127,9 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
 		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
 	})
+
+	route.Middleware(authz.Permission{Slug: "security.view"}).
+		Get(prefix+"/security-logs", securitylogs.Index).Name(name + "security-logs.index")
 }
 
 func profileRoutes(route *routing.Router, prefix, name string) {
@@ -132,6 +139,9 @@ func profileRoutes(route *routing.Router, prefix, name string) {
 	route.Get(prefix+"/profile/two-factor", twofactor.Setup).Name(name + "profile.two-factor.setup")
 	route.Post(prefix+"/profile/two-factor", twofactor.Confirm).Name(name + "profile.two-factor.confirm")
 	route.Delete(prefix+"/profile/two-factor", twofactor.Disable).Name(name + "profile.two-factor.destroy")
+	route.Post(prefix+"/profile/passkeys/options", webauthn.RegisterOptions).Name(name + "profile.passkeys.options")
+	route.Post(prefix+"/profile/passkeys", webauthn.RegisterFinish).Name(name + "profile.passkeys.store")
+	route.Delete(prefix+"/profile/passkeys/{credential}", webauthn.Destroy).Name(name + "profile.passkeys.destroy")
 	route.Get(prefix+"/notifications", notifications.Index).Name(name + "notifications.index")
 	route.Get(prefix+"/notifications/stream", notifications.Stream).Name(name + "notifications.stream")
 	route.Get(prefix+"/notifications/preferences", notifications.Preferences).Name(name + "notifications.preferences")
