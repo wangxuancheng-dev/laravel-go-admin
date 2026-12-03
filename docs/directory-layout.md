@@ -14,7 +14,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `docs/api.md` | API versioning, Bearer auth, tenancy for clients |
 | `internal/module/` | Plugin registry: `Module`, `Console`, `Permission`, `MenuItem` |
 | `internal/tenancy/` | Host resolution, tenant connection pool, session guard, platform connection |
-| `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; `articles` is self-contained) |
+| `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; `articles` / `tasks` / `settings` are self-contained samples) |
 | `handlers/<resource>/` | Core resource handlers, CRUD verbs only; extra operations are sub-resources (`tenantoperations`, `tenantsuspensions`) |
 | `actions/` | Multi-step domain operations shared by handlers, API, seeders (users, roles, permissions, API tokens) |
 | `actions/tenants/` | Tenant lifecycle: `Create`, `Migrate`, `SetStatus`, `Backup`, `Restore`, `Delete`, orphan database pruning |

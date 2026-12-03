@@ -1,0 +1,45 @@
+// Package settings is a sample “workspace settings” module for a typical admin.
+package settings
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/module"
+)
+
+var Module = module.Module{
+	Name: "settings",
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "settings.view", Name: "View settings", Group: "Settings", Roles: []string{"editor"}},
+			{Slug: "settings.manage", Name: "Manage settings", Group: "Settings"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Settings", Href: "/settings", Icon: "Settings", Permission: "settings.view"},
+		},
+		Migrations: []db.Migration{
+			{Name: "2026_12_04_170000_create_settings_table", Run: createSettingsTable},
+		},
+		Routes: routes,
+	},
+	Demo: demo,
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "settings.view"}).
+		Get("/settings", Edit).Name("settings.edit")
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).
+		Put("/settings", Update).Name("settings.update")
+}
+
+func demo(ctx context.Context) error {
+	return PutMany(ctx, map[string]string{
+		KeySiteName:     "Laravel Go Admin",
+		KeySupportEmail: "support@example.com",
+		KeyDefaultTz:    "UTC",
+	})
+}

@@ -10,6 +10,7 @@ modules/
   core/                 tenant dashboard; users, roles, operation logs, API, profile, notifications, webhooks
   articles/             sample business module, fully self-contained
   tasks/                second sample module (tasks board)
+  settings/             sample workspace settings (KV: site name, support email, timezone)
   platform/             platform console: tenants
 ```
 
@@ -46,9 +47,15 @@ var Module = module.Module{
 3. Register it in `bootstrap/app.go` — the list order is the menu order:
 
    ```go
-   module.Register(platform.Module, core.Module, articles.Module, tasks.Module)
+   module.Register(platform.Module, core.Module, articles.Module, tasks.Module, settings.Module)
    ```
 
 4. Run `laravel migrate` locally; existing tenants pick up the table and permissions with **Run migrations** on the platform console.
+5. If the module exposes JSON, add routes under `/api/v1` in `routes/api.go` and map public scopes in `internal/apiscope` when clients should request them by name.
+6. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.
 
 A module depends on core (`models`, `authz`, `actions`), never the reverse: core pages must not query a module's tables.
+
+## Sample: settings
+
+`modules/settings` is a typical admin “workspace settings” package: a `settings` key/value table, Inertia edit form, and `GET`/`PUT /api/v1/settings` guarded by `settings.view` / `settings.manage`. Editors can view; only admins (or roles granted `settings.manage`) can update. Demo seed writes defaults via `Module.Demo`.

@@ -30,6 +30,8 @@
 - Per-tenant API quotas by plan; `X-API-Version` / changelog headers
 - In-app notifications with header bell unread badge; profile / email / password / avatar (public URL) / sessions
 - Tasks sample module (web + `/api/v1`)
+- Settings sample module (KV workspace settings, web + `/api/v1`)
+- Operation-logs CSV export (web + API); CONTRIBUTING, security defaults, module/API docs polish
 
 ## Next
 
@@ -40,7 +42,7 @@
 ## Later
 
 - Dedicated `slow` queue for backups, migrations, and other long-running work
-- Async data export (CSV/XLSX) with progress, expiry, and tenant-scoped files
+- Async data export (CSV/XLSX) with progress, expiry, and tenant-scoped files (beyond sync CSV)
 - Large file upload sample with progress (chunked or XHR progress; tenant-scoped storage)
 - Tenant media library: browse / delete / preview uploads with permissions; shared storage with large-file upload
 - Optional realtime notifications (SSE/WebSocket); per-event notification preferences

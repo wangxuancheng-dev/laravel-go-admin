@@ -76,6 +76,7 @@ export const zh: Record<string, string> = {
     Notifications: '通知',
     Profile: '个人资料',
     Webhooks: 'Webhooks',
+    Settings: '设置',
     Tenants: '租户',
     System: '系统',
     Other: '其他',
@@ -321,6 +322,15 @@ export const zh: Record<string, string> = {
     'Update tasks': '更新任务',
     'Delete tasks': '删除任务',
     "Manage everyone's tasks": '管理所有人的任务',
+    Workspace: '工作区',
+    'Basic settings for this tenant workspace.': '此租户工作区的基础设置。',
+    'Site name': '站点名称',
+    'Support email': '支持邮箱',
+    'Default timezone': '默认时区',
+    'Settings saved.': '设置已保存。',
+    'View settings': '查看设置',
+    'Manage settings': '管理设置',
+    'Export CSV': '导出 CSV',
 };
 
 /** Field names as the server words them in validation messages. */
@@ -333,6 +343,9 @@ export const zhFields: Record<string, string> = {
     body: '正文',
     description: '描述',
     code: '代码',
+    'site name': '站点名称',
+    'support email': '支持邮箱',
+    'default timezone': '默认时区',
     'database url': '数据库连接',
     'admin name': '管理员名称',
     'admin email': '管理员邮箱',

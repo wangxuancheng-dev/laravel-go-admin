@@ -1,0 +1,73 @@
+package settings
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+type Form struct {
+	SiteName        string `json:"site_name"`
+	SupportEmail    string `json:"support_email" transform:"lowercase"`
+	DefaultTimezone string `json:"default_timezone"`
+}
+
+func (f *Form) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
+		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
+		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai", "America/New_York", "Europe/London")),
+	)
+}
+
+func Edit(r *web.Request) *web.Response {
+	values, err := Map(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/settings/Edit", inertia.Props{"settings": values})
+}
+
+func Update(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := PutMany(r, map[string]string{
+		KeySiteName:     form.SiteName,
+		KeySupportEmail: form.SupportEmail,
+		KeyDefaultTz:    form.DefaultTimezone,
+	}); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Settings saved.")
+	return web.RedirectRoute("settings.edit")
+}
+
+func APIShow(r *web.Request) *web.Response {
+	values, err := Map(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(values)
+}
+
+func APIUpdate(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := PutMany(r, map[string]string{
+		KeySiteName:     form.SiteName,
+		KeySupportEmail: form.SupportEmail,
+		KeyDefaultTz:    form.DefaultTimezone,
+	}); err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]string{
+		KeySiteName:     form.SiteName,
+		KeySupportEmail: form.SupportEmail,
+		KeyDefaultTz:    form.DefaultTimezone,
+	})
+}

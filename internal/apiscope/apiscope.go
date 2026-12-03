@@ -17,6 +17,8 @@ var Catalog = map[string][]string{
 	"tasks:read":      {"tasks.view"},
 	"tasks:write":     {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
 	"usage:read":      {"usage.view"},
+	"settings:read":   {"settings.view"},
+	"settings:write":  {"settings.view", "settings.manage"},
 	"webhooks:manage": {"webhooks.manage"},
 }
 

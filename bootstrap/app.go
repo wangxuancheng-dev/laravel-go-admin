@@ -28,6 +28,7 @@ import (
 	"app/modules/articles"
 	"app/modules/core"
 	"app/modules/platform"
+	"app/modules/settings"
 	"app/modules/tasks"
 	"app/resources"
 	"app/routes"
@@ -40,6 +41,7 @@ func init() {
 	module.Register(
 		platform.Module,
 		core.Module,
+		settings.Module,
 		articles.Module,
 		tasks.Module,
 	)

@@ -41,6 +41,8 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 | `roles:read` | `roles.view` |
 | `logs:read` | `logs.view` |
 | `usage:read` | `usage.view` |
+| `settings:read` | `settings.view` |
+| `settings:write` | `settings.view`, `settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
 
 ## Quotas
@@ -73,8 +75,36 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` |
 | `GET` | `/api/v1/usage` | `usage.view` |
 | `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
+| `GET` | `/api/v1/operation-logs/export?day=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
+| `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
 | CRUD | `/api/v1/articles…` | `articles.*` (tenant only) |
 | CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only) |
+
+## Curl examples
+
+Issue a personal access token, then call protected endpoints:
+
+```bash
+# 1) Token
+curl -s -X POST "$APP_URL/api/v1/tokens" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"Admin123","name":"cli"}'
+
+# 2) Me
+curl -s "$APP_URL/api/v1/me" -H "Authorization: Bearer $TOKEN"
+
+# 3) Workspace settings
+curl -s "$APP_URL/api/v1/settings" -H "Authorization: Bearer $TOKEN"
+curl -s -X PUT "$APP_URL/api/v1/settings" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"site_name":"Acme","support_email":"help@acme.test","default_timezone":"UTC"}'
+
+# 4) Operation logs CSV
+curl -s "$APP_URL/api/v1/operation-logs/export?tz=UTC" \
+  -H "Authorization: Bearer $TOKEN" -o operation-logs.csv
+```
+
+With an API client key, use `Authorization: Bearer ck_…` or `X-API-Key: ck_…` and request scopes such as `settings:read,logs:read`.
 
 ## Webhooks
 

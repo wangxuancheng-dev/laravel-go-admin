@@ -112,8 +112,10 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 	route.Middleware(authz.Permission{Slug: "usage.view"}).
 		Get(prefix+"/usage", usage.Show).Name(name + "usage.show")
 
-	route.Middleware(authz.Permission{Slug: "logs.view"}).
-		Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
+	route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
+		route.Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
+		route.Get(prefix+"/operation-logs/export", operationlogs.Export).Name(name + "logs.export")
+	})
 }
 
 func profileRoutes(route *routing.Router, prefix, name string) {

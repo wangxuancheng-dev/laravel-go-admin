@@ -60,8 +60,23 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
         router.get(`${base}/operation-logs`, {}, { preserveState: true });
     }
 
+    const exportHref = (() => {
+        const params = new URLSearchParams();
+        if (filterDay) params.set('day', filterDay);
+        params.set('tz', timezone);
+        const q = params.toString();
+        return `${base}/operation-logs/export${q ? `?${q}` : ''}`;
+    })();
+
     return (
-        <Page title={t('Operation logs')}>
+        <Page
+            title={t('Operation logs')}
+            actions={
+                <Button asChild variant="outline">
+                    <a href={exportHref}>{t('Export CSV')}</a>
+                </Button>
+            }
+        >
             <div className="space-y-4">
                 <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
                     <div className="space-y-1">

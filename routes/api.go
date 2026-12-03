@@ -25,6 +25,7 @@ import (
 	"app/internal/tenancy"
 	appmw "app/middleware"
 	"app/modules/articles"
+	"app/modules/settings"
 	"app/modules/tasks"
 )
 
@@ -69,13 +70,20 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Delete("/webhooks/{webhook}", webhooks.Destroy)
 			})
 
-			route.Middleware(authz.Permission{Slug: "logs.view"}).
-				Get("/operation-logs", operationlogs.APIIndex)
+			route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
+				route.Get("/operation-logs", operationlogs.APIIndex)
+				route.Get("/operation-logs/export", operationlogs.Export)
+			})
 
 			route.Middleware(authz.Permission{Slug: "usage.view"}).
 				Get("/usage", usage.Show)
 
 			route.Middleware(tenancy.RequireScope{Scope: module.Tenant}).Group(func(route *routing.Router) {
+				route.Middleware(authz.Permission{Slug: "settings.view"}).
+					Get("/settings", settings.APIShow)
+				route.Middleware(authz.Permission{Slug: "settings.manage"}).
+					Put("/settings", settings.APIUpdate)
+
 				route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
 					route.Get("/articles", articles.APIIndex)
 					route.Get("/articles/{article}", articles.APIShow)

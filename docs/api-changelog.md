@@ -17,6 +17,8 @@ Responses under `/api/v1` include:
 - **Quotas**: Authenticated `/api/v1` traffic is rate-limited per tenant plan (free 60/min + 5k/day, pro 120/min + 50k/day, enterprise 600/min).
 - **Tasks**: CRUD under `/api/v1/tasks` (tenant only).
 - **Notifications**: `GET /api/v1/notifications`, mark read endpoints.
+- **Settings**: `GET`/`PUT /api/v1/settings` with scopes `settings:read` / `settings:write`.
+- **Logs export**: `GET /api/v1/operation-logs/export` (and web `/operation-logs/export`) returns CSV (capped).
 
 ### Earlier
 

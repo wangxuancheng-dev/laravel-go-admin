@@ -44,9 +44,11 @@ Seed creates these users only if missing — re-running seed never overwrites pa
 cd F:\www\laravel-go-admin
 $env:GOTOOLCHAIN = "go1.27.1"
 $env:Path = "$env:USERPROFILE\.laravel\bin;$env:Path"
+copy .env.example .env   # first clone only; keep APP_KEY stable
 
 laravel migrate
 laravel db:seed
+npm install
 laravel dev
 ```
 
@@ -62,43 +64,45 @@ PLATFORM_HOST=platform.localhost
 TENANCY_BASE_DOMAIN=localhost
 ```
 
-Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000/login (same seed passwords). Details: [docs/tenancy.md](docs/tenancy.md).
+Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000/login (same seed passwords). `127.0.0.1` / bare `localhost` return **404** when tenancy is on. Details: [docs/tenancy.md](docs/tenancy.md).
+
+### Production checklist (security defaults)
+
+Before exposing the app: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, strong `APP_KEY`, shared cache (`CACHE_STORE=database` or `redis`). Production enables HSTS + CSP via `SecurityHeaders`. Webhook URLs are SSRF-checked; API traffic is quota-limited by plan. Full notes: [docs/security.md](docs/security.md).
 
 ## Features
 
-- Declarative in-process modules: each declares permissions, menus, migrations and routes per console
+- Declarative in-process modules: each declares permissions, menus, migrations and routes per console (`articles`, `tasks`, `settings` samples)
 - RBAC: `authz.Permission` route middleware, roles/permissions loaded once per request, server-filtered menus
 - Users / roles CRUD with uniqueness checks; the admin role and your own account are protected
-- Operation log on every mutating request of a signed-in user
-- Platform console: create tenant (database + first admin), suspend / resume, and queued migrate / backup / restore / delete with an operation history
-- Platform operators managed in their own console (`admin`/`viewer` roles, `laravel admin:create`)
-- Tenant-aware queue: every job binds a tenant or the platform database, checked at boot
+- Operation log on mutating signed-in requests, with day/timezone filters and **CSV export**
+- Workspace **Settings** module (site name, support email, default timezone) — web + `/api/v1`
+- Platform console: create tenant (database + first admin), suspend / resume, queued migrate / backup / restore / delete with history
+- Platform operators (`admin`/`viewer`, `laravel admin:create`); tenant-aware queue jobs checked at boot
 - Session guard so a session never crosses tenants or consoles
-- Feature tests covering auth, RBAC rules, articles, tenant jobs and the full tenant lifecycle including backup/restore/delete
-- Tenancy scope guard (`go test ./tests/lint` + CI): business packages cannot import unscoped `cache` / `storage`, or call `rate` without `tenancy.Key`
-- Chinese / English UI (`resources/js/lib/i18n.ts`, switch in the sidebar), confirm dialogs, mobile navigation
-- UTC / UTC+8 display preference; password strength on create/update; forgot/reset password (web + API)
-- Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry), users/articles/logs, API client keys sketch (see [docs/api.md](docs/api.md))
-- Tenant plans (`free` / `pro` / `enterprise`), optional backup encryption, platform impersonation (token or session link)
-- API client keys with scopes; admin UI for tokens/clients/usage; email verification; optional `AUTH_REGISTER` + invites
-- Frontend tests with `npm test` (Vitest via `vp test`, jsdom)
+- Tenancy scope guard (`go test ./tests/lint` + CI): no unscoped `cache` / `storage`, rate keys via `tenancy.Key`
+- Chinese / English UI, confirm dialogs, mobile navigation; forgot/reset password; email verification
+- Stateless `/api/v1` tokens, API client keys + scopes/service accounts, quotas, webhooks (HMAC + delivery log/retry)
+- Tenant plans, optional backup encryption, impersonation, notifications bell, profile/avatar/sessions
+- Feature tests + `npm test` (Vitest)
 
 ## Tenancy
 
-See [docs/tenancy.md](docs/tenancy.md). Set `TENANCY_ENABLED=true`, `PLATFORM_HOST=platform.localhost`, and `TENANCY_BASE_DOMAIN=localhost`. Use http://platform.localhost:8000 — not `127.0.0.1`. Platform UI lives under `/platform/*`.
-
-Local scope check: `go test ./tests/lint` or `pwsh ./scripts/check-tenancy-scope.ps1`. Optional pre-commit: `git config core.hooksPath .githooks`.
+See [docs/tenancy.md](docs/tenancy.md). Local scope check: `go test ./tests/lint` or `pwsh ./scripts/check-tenancy-scope.ps1`. Optional pre-commit: `git config core.hooksPath .githooks`.
 
 ## Modules
 
 See [docs/modules.md](docs/modules.md). Add a package under `modules/` that exports a `module.Module`, then list it in `module.Register(...)` in `bootstrap/app.go`.
+
 ## Docs
 
 - [Modules](docs/modules.md)
 - [Tenancy](docs/tenancy.md)
 - [HTTP API](docs/api.md)
+- [Security defaults](docs/security.md)
 - [Directory layout](docs/directory-layout.md)
 - [Roadmap](docs/roadmap.md)
+- [Contributing](CONTRIBUTING.md)
 - Laravel Go: https://laravel.com/go/docs
 
 ## Postgres demo
@@ -138,7 +142,8 @@ laravel dev
 - 默认（多租户关）：http://127.0.0.1:8000/login
 - 多租户开：http://platform.localhost:8000/login（访问 `127.0.0.1` 会 **404**）。`.env` 示例：`TENANCY_ENABLED=true`、`PLATFORM_HOST=platform.localhost`、`TENANCY_BASE_DOMAIN=localhost`
 - 文档密码对不上时：`laravel admin:create` 或在控制台改密，不要指望再 seed 重置
-- 新增模块：在 `modules/<名称>/` 导出 `module.Module`（权限、菜单、迁移、路由、演示数据），再加到 `bootstrap/app.go` 的 `module.Register(...)` 里，顺序即菜单顺序。详见 [docs/modules.md](docs/modules.md)。
+- 新增模块：在 `modules/<名称>/` 导出 `module.Module`（权限、菜单、迁移、路由、演示数据），再加到 `bootstrap/app.go` 的 `module.Register(...)` 里，顺序即菜单顺序。详见 [docs/modules.md](docs/modules.md)。内置样例含文章、任务、工作区设置；操作日志可导出 CSV。
+- 贡献与安全默认：[CONTRIBUTING.md](CONTRIBUTING.md)、[docs/security.md](docs/security.md)。
 - 多租户：在平台控制台创建租户时会建库、迁移、同步权限并创建首个管理员（表单里填的账号，不是上面的演示邮箱）。详见 [docs/tenancy.md](docs/tenancy.md)。
 - 队列多租户：任务嵌入 `tenancy.Job`（租户库）或 `tenancy.PlatformJob`（平台库），派发时自动携带租户，worker 端自动切库；未声明的任务启动时直接报错。
 - 平台运维：迁移 / 备份 / 恢复 / 删除租户都走队列并记录在租户详情页；恢复与删除要求先暂停租户，删除前自动做最终备份。备份可存本地或 S3/R2（`TENANT_BACKUP_DISK`），按 `TENANT_BACKUP_KEEP` 保留最近 N 份，`TENANT_BACKUP_DAILY=true` 时每天 03:00 自动备份所有正常租户。`laravel tenants:migrate` 批量迁移所有租户。
