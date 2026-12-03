@@ -44,7 +44,9 @@ Shared cache keys, rate-limit keys, and storage paths are **not** automatically 
 ## Data retention
 
 - Operation logs are pruned daily on the platform and every tenant (see scheduled commands).
-- CSV export of operation logs is capped (currently 5 000 rows) and requires `logs.view`.
+- Security audit logs are kept longer (365 days) and pruned on the same schedule.
+- CSV export of operation / security logs is capped (currently 5 000 sync rows; queued operation-log exports up to 50 000) and requires `logs.view` / `security.view`.
+- Queued operation-log exports honor the same `day`/`tz` filters as the sync download.
 
 ## Reporting
 

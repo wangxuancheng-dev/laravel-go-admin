@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/storage"
 
 	"app/actions"
+	"app/internal/clocktz"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -40,7 +41,15 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	}
 	_ = model.Update(ctx, &exp, db.Values{"status": models.ExportRunning})
 
-	rows, err := model.Query[models.OperationLog]().With("user").OrderByDesc("id").Limit(50000).Get(ctx)
+	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id").Limit(50000)
+	if j.Day != "" {
+		from, to, err := clocktz.DayRange(clocktz.Parse(j.Tz), j.Day)
+		if err != nil {
+			return failExport(ctx, &exp, err)
+		}
+		query = query.Where("created_at", ">=", from).Where("created_at", "<", to)
+	}
+	rows, err := query.Get(ctx)
 	if err != nil {
 		return failExport(ctx, &exp, err)
 	}

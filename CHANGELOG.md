@@ -3,8 +3,8 @@
 ## Unreleased
 
 ### Added
-- Security audit logs (login/logout/2FA/passkey/impersonation) with 365-day prune
-- OpenAPI 3 document at `/api/v1/openapi.json`
+- Security audit logs (login/logout/2FA/passkey/impersonation) with 365-day prune, day/event/email filters, and CSV export
+- OpenAPI 3 document at `/api/v1/openapi.json` covering mounted `/api/v1` routes
 - WebAuthn passkeys (profile register + login)
 - `VERSION`, `laravel upgrade:check`, CI migrate/seed smoke, GitHub Release on `v*` tags
 - TOTP two-factor authentication with recovery codes (web challenge + API token `otp`)
@@ -21,5 +21,7 @@
 - `docs/security.md`, `CONTRIBUTING.md`, `UPGRADING.md`
 
 ### Changed
+- Queued operation-log exports honor `day`/`tz` filters
+- Registration page loads CAPTCHA widget when enabled (parity with login)
 - README quick start and production checklist
-- API docs: settings, media, logs export, curl examples
+- API docs: settings, media, logs export, security logs, curl examples

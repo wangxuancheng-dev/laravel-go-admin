@@ -11,6 +11,8 @@ Responses under `/api/v1` include:
 
 ### 2026-12-04
 
+- **OpenAPI coverage**: `GET /api/v1/openapi.json` documents every mounted `/api/v1` path (feature test asserts path+method parity).
+- **Security logs API**: `GET /api/v1/security-logs` and `/security-logs/export` with `day`/`tz`/`event`/`email` filters (`security.view` / scope `security:read`).
 - **Scopes contract**: API client keys accept public scopes (`articles:read`, `tasks:write`, …) mapped to permissions; raw permission slugs and `*` still work.
 - **Service accounts**: `POST /api/v1/clients` with `service: true` creates a key with no user; authorization is scopes-only.
 - **Webhooks**: `GET/POST/DELETE /api/v1/webhooks` (`webhooks.manage`). Deliveries are HMAC-SHA256 signed (`X-Webhook-Signature: sha256=…`), logged with retry UI, and blocked from private/metadata URLs.

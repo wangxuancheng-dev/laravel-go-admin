@@ -128,8 +128,10 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
 	})
 
-	route.Middleware(authz.Permission{Slug: "security.view"}).
-		Get(prefix+"/security-logs", securitylogs.Index).Name(name + "security-logs.index")
+	route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {
+		route.Get(prefix+"/security-logs", securitylogs.Index).Name(name + "security-logs.index")
+		route.Get(prefix+"/security-logs/export", securitylogs.Export).Name(name + "security-logs.export")
+	})
 }
 
 func profileRoutes(route *routing.Router, prefix, name string) {

@@ -41,6 +41,8 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 | `users:read` / `users:write` | users view / manage |
 | `roles:read` | `roles.view` |
 | `logs:read` | `logs.view` |
+| `security:read` | `security.view` |
+| `media:read` / `media:write` | `media.view` / `media.view`+`media.manage` |
 | `usage:read` | `usage.view` |
 | `settings:read` | `settings.view` |
 | `settings:write` | `settings.view`, `settings.manage` |
@@ -79,9 +81,12 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/usage` | `usage.view` |
 | `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
 | `GET` | `/api/v1/operation-logs/export?day=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
+| `GET` | `/api/v1/security-logs?day=&tz=&event=&email=` | `security.view` |
+| `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
 | CRUD | `/api/v1/articles…` | `articles.*` (tenant only) |
 | CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only) |
+| `GET`/`POST`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` |
 
 ## Curl examples
 

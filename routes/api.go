@@ -82,8 +82,10 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/operation-logs/export", operationlogs.Export)
 			})
 
-			route.Middleware(authz.Permission{Slug: "security.view"}).
-				Get("/security-logs", securitylogs.APIIndex)
+			route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {
+				route.Get("/security-logs", securitylogs.APIIndex)
+				route.Get("/security-logs/export", securitylogs.Export)
+			})
 
 			route.Middleware(authz.Permission{Slug: "usage.view"}).
 				Get("/usage", usage.Show)

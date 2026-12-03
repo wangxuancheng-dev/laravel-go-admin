@@ -1,13 +1,23 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useEffect } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
+import type { SharedProps } from '@/types';
 
-export default function Register({ invite }: { invite?: string }) {
+type RegisterProps = SharedProps & {
+    invite?: string;
+    captcha_enabled?: boolean;
+    captcha_driver?: string;
+    captcha_site_key?: string;
+};
+
+export default function Register() {
+    const { props } = usePage<RegisterProps>();
     const t = useT();
     const form = useForm({
         name: '',
@@ -15,11 +25,31 @@ export default function Register({ invite }: { invite?: string }) {
         password: '',
         password_confirmation: '',
         website: '',
-        invite: invite || '',
+        invite: props.invite || '',
+        captcha_token: '',
     });
+
+    useEffect(() => {
+        if (!props.captcha_enabled || !props.captcha_site_key) return;
+        const src =
+            props.captcha_driver === 'hcaptcha'
+                ? 'https://js.hcaptcha.com/1/api.js'
+                : 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        document.body.appendChild(script);
+        return () => {
+            script.remove();
+        };
+    }, [props.captcha_enabled, props.captcha_driver, props.captcha_site_key]);
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        const tokenInput = document.querySelector<HTMLInputElement>(
+            '[name="cf-turnstile-response"], [name="h-captcha-response"]',
+        );
+        if (tokenInput?.value) form.setData('captcha_token', tokenInput.value);
         form.post('/register');
     }
 
@@ -76,6 +106,19 @@ export default function Register({ invite }: { invite?: string }) {
                                 onChange={(e) => form.setData('website', e.target.value)}
                                 aria-hidden
                             />
+                            {props.captcha_enabled && props.captcha_site_key ? (
+                                <div
+                                    className={
+                                        props.captcha_driver === 'hcaptcha' ? 'h-captcha' : 'cf-turnstile'
+                                    }
+                                    data-sitekey={props.captcha_site_key}
+                                />
+                            ) : null}
+                            {form.errors.captcha_token ? (
+                                <p role="alert" className="text-sm text-red-600">
+                                    {t(form.errors.captcha_token)}
+                                </p>
+                            ) : null}
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Creating...') : t('Create account')}
                             </Button>

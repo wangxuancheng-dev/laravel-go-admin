@@ -7,11 +7,12 @@
 - Dual console + database-per-tenant lifecycle, backups, tenant-aware queues
 - API tokens/clients, scopes, quotas, webhooks, metering, notifications
 - Settings, CSV + async exports, Docker Compose, docs/CONTRIBUTING
-- TOTP 2FA, CAPTCHA hooks, Stripe checkout/portal/webhooks
-- Security audit logs (login/logout/2FA/passkey/impersonation, 365-day retention)
-- OpenAPI 3 at `GET /api/v1/openapi.json` (`docs/openapi.yaml`)
+- TOTP 2FA, CAPTCHA hooks (login + register), Stripe checkout/portal/webhooks
+- Security audit logs with day/event/email filters + CSV export
+- OpenAPI 3 covering mounted `/api/v1` routes (`docs/openapi.yaml`)
 - WebAuthn / passkeys (register on profile, sign-in on login)
 - Release quality: `VERSION`, `upgrade:check`, CI migrate+seed smoke, tag release workflow
+- Async operation-log exports honor `day`/`tz` filters
 
 ## Next
 

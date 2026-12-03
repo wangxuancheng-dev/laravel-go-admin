@@ -10,6 +10,13 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /openapi.json:
+    get:
+      summary: OpenAPI document (JSON)
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3 document
   /tokens:
     post:
       summary: Issue a personal access token
@@ -39,9 +46,45 @@ paths:
       summary: Revoke the current token
       responses:
         "204": { description: Revoked }
+  /tokens/{token}:
+    delete:
+      summary: Revoke a personal access token by id
+      parameters:
+        - $ref: "#/components/parameters/TokenId"
+      responses:
+        "204": { description: Revoked }
+  /forgot-password:
+    post:
+      summary: Send password reset link
+      security: []
+      responses:
+        "200": { description: OK }
+  /reset-password:
+    post:
+      summary: Reset password with token
+      security: []
+      responses:
+        "200": { description: OK }
   /me:
     get:
       summary: Current user or service account
+      responses:
+        "200": { description: OK }
+  /notifications:
+    get:
+      summary: List notifications
+      responses:
+        "200": { description: OK }
+  /notifications/{notification}/read:
+    post:
+      summary: Mark one notification read
+      parameters:
+        - $ref: "#/components/parameters/NotificationId"
+      responses:
+        "200": { description: OK }
+  /notifications/read-all:
+    post:
+      summary: Mark all notifications read
       responses:
         "200": { description: OK }
   /users:
@@ -49,31 +92,112 @@ paths:
       summary: List users
       responses:
         "200": { description: OK }
+  /users/{user}:
+    get:
+      summary: Show user
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200": { description: OK }
   /roles:
     get:
       summary: List roles
       responses:
         "200": { description: OK }
+  /roles/{role}:
+    get:
+      summary: Show role
+      parameters:
+        - $ref: "#/components/parameters/RoleId"
+      responses:
+        "200": { description: OK }
+  /clients:
+    get:
+      summary: List API clients
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create API client
+      responses:
+        "201": { description: Created }
+  /clients/{client}:
+    delete:
+      summary: Revoke API client
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "204": { description: Revoked }
+  /webhooks:
+    get:
+      summary: List webhook endpoints
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create webhook endpoint
+      responses:
+        "201": { description: Created }
+  /webhooks/{webhook}:
+    delete:
+      summary: Delete webhook endpoint
+      parameters:
+        - $ref: "#/components/parameters/WebhookId"
+      responses:
+        "204": { description: Deleted }
   /operation-logs:
     get:
       summary: List operation logs
       parameters:
-        - in: query
-          name: day
-          schema: { type: string }
-        - in: query
-          name: tz
-          schema: { type: string }
+        - $ref: "#/components/parameters/Day"
+        - $ref: "#/components/parameters/Tz"
       responses:
         "200": { description: OK }
   /operation-logs/export:
     get:
       summary: Download operation logs as CSV
+      parameters:
+        - $ref: "#/components/parameters/Day"
+        - $ref: "#/components/parameters/Tz"
       responses:
         "200":
           description: CSV
           content:
             text/csv: {}
+  /security-logs:
+    get:
+      summary: List security audit logs
+      parameters:
+        - $ref: "#/components/parameters/Day"
+        - $ref: "#/components/parameters/Tz"
+        - in: query
+          name: event
+          schema: { type: string }
+        - in: query
+          name: email
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+  /security-logs/export:
+    get:
+      summary: Download security audit logs as CSV
+      parameters:
+        - $ref: "#/components/parameters/Day"
+        - $ref: "#/components/parameters/Tz"
+        - in: query
+          name: event
+          schema: { type: string }
+        - in: query
+          name: email
+          schema: { type: string }
+      responses:
+        "200":
+          description: CSV
+          content:
+            text/csv: {}
+  /usage:
+    get:
+      summary: Usage metering snapshot
+      responses:
+        "200": { description: OK }
   /settings:
     get:
       summary: Workspace settings
@@ -92,6 +216,25 @@ paths:
       summary: Create article
       responses:
         "201": { description: Created }
+  /articles/{article}:
+    get:
+      summary: Show article
+      parameters:
+        - $ref: "#/components/parameters/ArticleId"
+      responses:
+        "200": { description: OK }
+    put:
+      summary: Update article
+      parameters:
+        - $ref: "#/components/parameters/ArticleId"
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Delete article
+      parameters:
+        - $ref: "#/components/parameters/ArticleId"
+      responses:
+        "204": { description: Deleted }
   /tasks:
     get:
       summary: List tasks
@@ -101,6 +244,25 @@ paths:
       summary: Create task
       responses:
         "201": { description: Created }
+  /tasks/{task}:
+    get:
+      summary: Show task
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200": { description: OK }
+    put:
+      summary: Update task
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Delete task
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "204": { description: Deleted }
   /media:
     get:
       summary: List media files
@@ -110,35 +272,70 @@ paths:
       summary: Upload a media file
       responses:
         "201": { description: Created }
-  /notifications:
-    get:
-      summary: List notifications
+  /media/{mediaFile}:
+    delete:
+      summary: Delete media file
+      parameters:
+        - $ref: "#/components/parameters/MediaFileId"
       responses:
-        "200": { description: OK }
-  /webhooks:
-    get:
-      summary: List webhook endpoints
-      responses:
-        "200": { description: OK }
-    post:
-      summary: Create webhook endpoint
-      responses:
-        "201": { description: Created }
-  /usage:
-    get:
-      summary: Usage metering snapshot
-      responses:
-        "200": { description: OK }
-  /openapi.json:
-    get:
-      summary: OpenAPI document (JSON)
-      security: []
-      responses:
-        "200":
-          description: OpenAPI 3 document
+        "204": { description: Deleted }
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       description: Personal access token or API client key (`ck_…`)
+  parameters:
+    Day:
+      in: query
+      name: day
+      schema: { type: string, format: date }
+    Tz:
+      in: query
+      name: tz
+      schema: { type: string }
+    TokenId:
+      in: path
+      name: token
+      required: true
+      schema: { type: integer }
+    NotificationId:
+      in: path
+      name: notification
+      required: true
+      schema: { type: integer }
+    UserId:
+      in: path
+      name: user
+      required: true
+      schema: { type: integer }
+    RoleId:
+      in: path
+      name: role
+      required: true
+      schema: { type: integer }
+    ClientId:
+      in: path
+      name: client
+      required: true
+      schema: { type: integer }
+    WebhookId:
+      in: path
+      name: webhook
+      required: true
+      schema: { type: integer }
+    ArticleId:
+      in: path
+      name: article
+      required: true
+      schema: { type: integer }
+    TaskId:
+      in: path
+      name: task
+      required: true
+      schema: { type: integer }
+    MediaFileId:
+      in: path
+      name: mediaFile
+      required: true
+      schema: { type: integer }

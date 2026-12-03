@@ -1,10 +1,16 @@
+import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useTimezone } from '@/lib/timezone';
+import { useBase } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
 type SecurityLog = {
@@ -19,9 +25,40 @@ type SecurityLog = {
 
 const columnHelper = createColumnHelper<SecurityLog>();
 
-export default function SecurityLogsIndex({ logs }: { logs: Paginator<SecurityLog> }) {
+const EVENT_OPTIONS = [
+    '',
+    'login.success',
+    'login.failed',
+    'logout',
+    'two_factor.challenge',
+    'two_factor.success',
+    'two_factor.failed',
+    'impersonation',
+    'passkey.register',
+    'passkey.login',
+    'passkey.failed',
+];
+
+export default function SecurityLogsIndex({
+    logs,
+    day = '',
+    event = '',
+    email = '',
+}: {
+    logs: Paginator<SecurityLog>;
+    day?: string;
+    tz?: string;
+    event?: string;
+    email?: string;
+}) {
     const t = useT();
+    const base = useBase();
+    const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
+    const [filterDay, setFilterDay] = useState(day);
+    const [filterEvent, setFilterEvent] = useState(event);
+    const [filterEmail, setFilterEmail] = useState(email);
+
     const columns = useMemo(
         () => [
             columnHelper.accessor('event', { header: t('Event') }),
@@ -48,12 +85,85 @@ export default function SecurityLogsIndex({ logs }: { logs: Paginator<SecurityLo
         [t, formatDateTime],
     );
 
+    function filterParams() {
+        return {
+            day: filterDay || undefined,
+            event: filterEvent || undefined,
+            email: filterEmail || undefined,
+            tz: timezone,
+        };
+    }
+
+    function applyFilter(event: FormEvent) {
+        event.preventDefault();
+        router.get(`${base}/security-logs`, filterParams(), { preserveState: true });
+    }
+
+    function clearFilter() {
+        setFilterDay('');
+        setFilterEvent('');
+        setFilterEmail('');
+        router.get(`${base}/security-logs`, {}, { preserveState: true });
+    }
+
+    const exportHref = (() => {
+        const params = new URLSearchParams();
+        if (filterDay) params.set('day', filterDay);
+        if (filterEvent) params.set('event', filterEvent);
+        if (filterEmail) params.set('email', filterEmail);
+        params.set('tz', timezone);
+        const q = params.toString();
+        return `${base}/security-logs/export${q ? `?${q}` : ''}`;
+    })();
+
     return (
-        <Page title={t('Security logs')}>
+        <Page
+            title={t('Security logs')}
+            actions={
+                <Button asChild variant="outline">
+                    <a href={exportHref}>{t('Export CSV')}</a>
+                </Button>
+            }
+        >
             <div className="space-y-4">
                 <p className="text-sm text-zinc-600">
                     {t('Login, logout, 2FA, passkey, and impersonation events. Kept longer than operation logs.')}
                 </p>
+                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
+                    <div className="space-y-1">
+                        <Label htmlFor="day">{t('Day')}</Label>
+                        <Input id="day" type="date" value={filterDay} onChange={(e) => setFilterDay(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="event">{t('Event')}</Label>
+                        <select
+                            id="event"
+                            className="flex h-9 w-44 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            value={filterEvent}
+                            onChange={(e) => setFilterEvent(e.target.value)}
+                        >
+                            {EVENT_OPTIONS.map((value) => (
+                                <option key={value || 'all'} value={value}>
+                                    {value || t('All events')}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="email">{t('Email')}</Label>
+                        <Input
+                            id="email"
+                            type="search"
+                            value={filterEmail}
+                            onChange={(e) => setFilterEmail(e.target.value)}
+                            placeholder="admin@"
+                        />
+                    </div>
+                    <Button type="submit">{t('Filter')}</Button>
+                    <Button type="button" variant="outline" onClick={clearFilter}>
+                        {t('Clear')}
+                    </Button>
+                </form>
                 <DataTable columns={columns} data={logs.data ?? []} />
                 <Pagination paginator={logs} />
             </div>
