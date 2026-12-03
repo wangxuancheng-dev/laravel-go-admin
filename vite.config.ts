@@ -6,6 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// Vitest resolves Vite config with command "serve", which laravel-vite-plugin
+// rejects in CI. Tests are not the HMR server — allow them to boot.
+if (process.env.VITEST) {
+    process.env.LARAVEL_BYPASS_ENV_CHECK = '1';
+}
+
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
