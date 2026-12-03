@@ -19,9 +19,11 @@
 - Stronger CAPTCHA UX (invisible widgets)
 - Richer Stripe catalog (add-ons, invoices UI, tax)
 - Discoverable passkeys (conditional UI / autofill)
+- Re-point a suspended tenant's database URL (validate, close pool, forget cache)
 
 ## Later
 
 - SSO / OIDC for platform and tenant consoles
 - Optional Reverb fan-out beyond SSE
 - Generated SDKs from OpenAPI
+- Per-tenant storage disks (only if a customer needs bucket isolation; path scoping stays default)
