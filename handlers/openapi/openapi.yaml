@@ -207,6 +207,16 @@ paths:
       summary: Update workspace settings
       responses:
         "200": { description: OK }
+  /dictionaries/{code}:
+    get:
+      summary: Dictionary items by code
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
   /articles:
     get:
       summary: List articles

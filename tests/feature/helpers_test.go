@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"app/internal/features"
 	"app/models"
 	"app/tests"
 )
@@ -13,6 +14,7 @@ import (
 // seeded returns a client with the demo data seeded and the user with the given email.
 func seeded(t *testing.T, email string, with ...laraveltest.Option) (*laraveltest.Client, models.User) {
 	t.Helper()
+	features.Invalidate()
 	client := tests.New(t, with...)
 	client.Seed("database")
 

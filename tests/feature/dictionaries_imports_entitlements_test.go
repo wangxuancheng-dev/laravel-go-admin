@@ -1,0 +1,120 @@
+package feature_test
+
+import (
+	"net/url"
+	"strconv"
+	"testing"
+
+	"go.laravel.com/auth/social"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
+	"go.laravel.com/storage"
+
+	"app/internal/features"
+	"app/internal/tenancy"
+	"app/jobs"
+	"app/models"
+	"app/modules/dictionaries"
+)
+
+func TestDictionariesCRUD(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Post("/dictionaries", url.Values{
+		"code": {"priority"}, "name": {"Priority"},
+	})
+	client.AssertDatabaseHas("dictionaries", db.Values{"code": "priority"})
+
+	dict, err := model.Query[dictionaries.Dictionary]().Where("code", "=", "priority").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Post("/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"/items", url.Values{
+		"label": {"High"}, "value": {"high"}, "sort": {"1"}, "enabled": {"1"},
+	}).AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+
+	items, err := dictionaries.ItemsByCode(client.Context(), "priority")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Value != "high" {
+		t.Fatalf("items: %#v", items)
+	}
+}
+
+func TestLoginSecurityAllowlist(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Get("/login-security").AssertOK().AssertInertia("admin/security/Login")
+	as.Put("/login-security", url.Values{
+		"min_password_length": {"10"},
+		"lockout_attempts":    {"3"},
+		"lockout_minutes":     {"2"},
+	}).AssertRedirect("/login-security")
+	as.Post("/login-security/allowlist", url.Values{
+		"cidr": {"127.0.0.1"}, "note": {"tests"},
+	}).AssertRedirect("/login-security")
+	client.AssertDatabaseHas("ip_allowlist_entries", db.Values{"cidr": "127.0.0.1"})
+}
+
+func TestImportUsersJob(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	job := models.ImportJob{UserID: admin.ID, Kind: models.ImportKindUsers, Status: models.ImportQueued}
+	if err := model.Create(ctx, &job); err != nil {
+		t.Fatal(err)
+	}
+	name := "import-users-" + strconv.FormatInt(job.ID, 10) + ".csv"
+	csv := "name,email,password\nImport User,import-user@example.com,Import123\n"
+	if err := storage.Use("local").Put(ctx, tenancy.FilePath(ctx, "imports/"+name), []byte(csv)); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &job, db.Values{"path": name}); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.ImportUsers{ImportID: job.ID}).AssertSucceeded()
+	client.AssertDatabaseHas("users", db.Values{"email": "import-user@example.com"})
+}
+
+func TestEntitlementsDefaults(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	features.Invalidate()
+	features.EnsureLoaded(client.Context())
+	if !features.PlanHas("pro", "backups") {
+		t.Fatal("expected pro to include backups by default")
+	}
+	matrix := map[string][]string{
+		"free":       {"articles"},
+		"pro":        {"articles", "api", "backups"},
+		"enterprise": {"articles", "api", "backups", "impersonation", "metering"},
+	}
+	if err := features.SaveMatrix(client.Context(), matrix); err != nil {
+		t.Fatal(err)
+	}
+	if features.PlanHas("free", "api") {
+		t.Fatal("free should not include api after save")
+	}
+}
+
+func TestSocialLoginCreatesUser(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	client.FakeSocial(social.Google, &social.Profile{
+		Provider:      social.Google,
+		ID:            "google-1",
+		Name:          "Social User",
+		Email:         "social@example.com",
+		EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/dashboard")
+
+	client.AssertDatabaseHas("users", db.Values{"email": "social@example.com"})
+	user, err := model.Query[models.User]().Where("email", "=", "social@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.Provider == nil || *user.Provider != "google" {
+		t.Fatalf("provider=%v", user.Provider)
+	}
+}

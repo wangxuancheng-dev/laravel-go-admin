@@ -10,6 +10,8 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/dashboard"
 	"app/handlers/exports"
+	"app/handlers/imports"
+	"app/handlers/loginsecurity"
 	"app/handlers/notifications"
 	"app/handlers/operationlogs"
 	"app/handlers/profile"
@@ -30,6 +32,8 @@ var accountPermissions = []module.Permission{
 	{Slug: "roles.manage", Name: "Manage roles", Group: "Roles"},
 	{Slug: "logs.view", Name: "View operation logs", Group: "System"},
 	{Slug: "security.view", Name: "View security logs", Group: "System"},
+	{Slug: "security.manage", Name: "Manage login security", Group: "System"},
+	{Slug: "imports.manage", Name: "Import CSV data", Group: "System"},
 	{Slug: "api.manage", Name: "Manage API tokens and clients", Group: "API"},
 	{Slug: "usage.view", Name: "View usage", Group: "API"},
 	{Slug: "webhooks.manage", Name: "Manage webhooks", Group: "API"},
@@ -47,6 +51,7 @@ var Module = module.Module{
 			{Title: "Notifications", Href: "/notifications", Icon: "Bell"},
 			{Title: "Profile", Href: "/profile", Icon: "UserRound"},
 			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view"},
+			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage"},
 		}, append(accountMenus(""), []module.MenuItem{
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage"},
 		}...)...),
@@ -65,6 +70,7 @@ var Module = module.Module{
 			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
 			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
 			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view"},
+			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage"},
 		}, accountMenus("/platform")...),
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
@@ -82,6 +88,7 @@ func accountMenus(prefix string) []module.MenuItem {
 		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view"},
 		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view"},
 		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view"},
+		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage"},
 	}
 }
 
@@ -131,6 +138,19 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 	route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {
 		route.Get(prefix+"/security-logs", securitylogs.Index).Name(name + "security-logs.index")
 		route.Get(prefix+"/security-logs/export", securitylogs.Export).Name(name + "security-logs.export")
+	})
+
+	route.Middleware(authz.Permission{Slug: "security.manage"}).Group(func(route *routing.Router) {
+		route.Get(prefix+"/login-security", loginsecurity.Edit).Name(name + "login-security.edit")
+		route.Put(prefix+"/login-security", loginsecurity.UpdatePolicy).Name(name + "login-security.update")
+		route.Post(prefix+"/login-security/allowlist", loginsecurity.StoreAllow).Name(name + "login-security.allowlist.store")
+		route.Delete(prefix+"/login-security/allowlist/{entry}", loginsecurity.DestroyAllow).Name(name + "login-security.allowlist.destroy")
+	})
+
+	route.Middleware(authz.Permission{Slug: "imports.manage"}).Group(func(route *routing.Router) {
+		route.Get(prefix+"/imports", imports.Index).Name(name + "imports.index")
+		route.Post(prefix+"/imports/users", imports.StoreUsers).Name(name + "imports.users.store")
+		route.Get(prefix+"/imports/{importJob}/download", imports.Download).Name(name + "imports.download")
 	})
 }
 

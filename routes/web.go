@@ -14,6 +14,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/registrations"
 	"app/handlers/sessions"
+	"app/handlers/sociallogin"
 	"app/handlers/stripewebhook"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
@@ -36,6 +37,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Post("/passkeys/login/options", webauthn.LoginOptions).Name("passkeys.login.options")
 		route.Post("/passkeys/login", webauthn.LoginFinish).Name("passkeys.login")
+
+		route.Get("/auth/{provider}/redirect", sociallogin.Redirect).Name("social.redirect")
+		route.Get("/auth/{provider}/callback", sociallogin.Callback).Name("social.callback")
 
 		route.Get("/register", registrations.Create).Name("register")
 		route.Post("/register", registrations.Store)

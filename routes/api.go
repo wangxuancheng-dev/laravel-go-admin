@@ -30,6 +30,7 @@ import (
 	"app/internal/tenancy"
 	appmw "app/middleware"
 	"app/modules/articles"
+	"app/modules/dictionaries"
 	"app/modules/media"
 	"app/modules/settings"
 	"app/modules/tasks"
@@ -95,6 +96,9 @@ func API(route *routing.Router, cfg *config.Config) {
 					Get("/settings", settings.APIShow)
 				route.Middleware(authz.Permission{Slug: "settings.manage"}).
 					Put("/settings", settings.APIUpdate)
+
+				route.Middleware(authz.Permission{Slug: "dictionaries.view"}).
+					Get("/dictionaries/{code}", dictionaries.APIByCode)
 
 				route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
 					route.Get("/articles", articles.APIIndex)

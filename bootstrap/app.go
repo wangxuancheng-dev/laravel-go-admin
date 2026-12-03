@@ -3,6 +3,7 @@ package bootstrap
 import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
@@ -19,6 +20,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/handlers/profile"
+	"app/handlers/sociallogin"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -28,6 +30,7 @@ import (
 	"app/modules/articles"
 	"app/modules/billing"
 	"app/modules/core"
+	"app/modules/dictionaries"
 	"app/modules/media"
 	"app/modules/platform"
 	"app/modules/settings"
@@ -44,6 +47,7 @@ func init() {
 		platform.Module,
 		core.Module,
 		settings.Module,
+		dictionaries.Module,
 		articles.Module,
 		tasks.Module,
 		media.Module,
@@ -52,7 +56,7 @@ func init() {
 }
 
 func Options() laravel.Options {
-	return laravel.Options{
+	opts := laravel.Options{
 		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
 		Routes: laravel.Routes{
 			Web:      routes.Web,
@@ -69,6 +73,7 @@ func Options() laravel.Options {
 			m.Web.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
+				appmw.IPAllowlist{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
 				authz.LoadUser{},
@@ -97,6 +102,10 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+	if name, provider, ok := sociallogin.OIDCProvider(); ok {
+		opts.SocialProviders = map[social.Provider]social.OAuth2{name: provider}
+	}
+	return opts
 }
 
 // scopedJobs refuses to boot with a job that doesn't bind a tenant or the

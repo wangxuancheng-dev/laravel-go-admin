@@ -20,9 +20,10 @@ var Catalog = map[string][]string{
 	"media:write":     {"media.view", "media.manage"},
 	"tasks:write":     {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
 	"usage:read":      {"usage.view"},
-	"settings:read":   {"settings.view"},
-	"settings:write":  {"settings.view", "settings.manage"},
-	"webhooks:manage": {"webhooks.manage"},
+	"settings:read":      {"settings.view"},
+	"settings:write":     {"settings.view", "settings.manage"},
+	"dictionaries:read":  {"dictionaries.view"},
+	"webhooks:manage":    {"webhooks.manage"},
 }
 
 // All lists public scope names (excluding "*").

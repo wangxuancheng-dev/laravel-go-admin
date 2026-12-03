@@ -19,6 +19,8 @@ type User struct {
 	TwoFactorSecret        *string    `json:"-"`
 	TwoFactorRecoveryCodes *string    `json:"-"`
 	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
+	Provider               *string    `json:"provider,omitempty"`
+	ProviderID             *string    `json:"-"`
 	CreatedAt              time.Time  `json:"created_at"`
 	UpdatedAt              time.Time  `json:"updated_at"`
 	Roles                  []Role     `json:"roles,omitzero" model:"belongs_to_many"`

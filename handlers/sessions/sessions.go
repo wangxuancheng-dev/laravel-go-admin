@@ -12,8 +12,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/sociallogin"
 	"app/handlers/twofactor"
 	"app/internal/captcha"
+	"app/internal/loginsec"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -25,6 +27,7 @@ func Create(r *web.Request) *web.Response {
 		"captcha_driver":   cfg.Driver,
 		"captcha_site_key": cfg.SiteKey,
 		"captcha_enabled":  cfg.Enabled(),
+		"social_providers": sociallogin.ProvidersFromEnv(),
 	})
 }
 
@@ -58,7 +61,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("captcha_token", err.Error())
 	}
 
-	limit := rate.PerMinute(5)
+	limit := loginsec.LoginLimit(r)
 	key := tenancy.Key(r, "login:"+strings.ToLower(form.Email)+"|"+r.IP())
 
 	if _, err := rate.Check(r, key, limit); err != nil {

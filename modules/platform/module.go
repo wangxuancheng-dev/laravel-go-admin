@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/handlers/entitlements"
 	"app/handlers/impersonation"
 	"app/handlers/invites"
 	"app/handlers/platformdashboard"
@@ -25,6 +26,7 @@ var Module = module.Module{
 		Menus: []module.MenuItem{
 			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view"},
 			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view"},
+			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage"},
 		},
 		Routes: routes,
 	},
@@ -37,6 +39,8 @@ func routes(route *routing.Router) {
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
+		route.Get("/platform/entitlements", entitlements.Edit).Name("platform.entitlements.edit")
+		route.Put("/platform/entitlements", entitlements.Update).Name("platform.entitlements.update")
 		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")

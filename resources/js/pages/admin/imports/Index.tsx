@@ -1,0 +1,105 @@
+import { useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Page } from '@/components/page';
+import { useT, useLocale, formatDateTime } from '@/lib/i18n';
+import { useTimezone } from '@/lib/timezone';
+import { useBase } from '@/lib/utils';
+
+type ImportRow = {
+    id: number;
+    kind: string;
+    status: string;
+    rows: number;
+    failed: number;
+    error?: string | null;
+    error_path?: string | null;
+    created_at: string;
+};
+
+export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }) {
+    const t = useT();
+    const base = useBase();
+    const locale = useLocale();
+    const timezone = useTimezone();
+    const form = useForm<{ file: File | null }>({ file: null });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(`${base}/imports/users`, { forceFormData: true });
+    }
+
+    return (
+        <Page title={t('Imports')}>
+            <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Import users')}</CardTitle>
+                        <CardDescription>
+                            {t('CSV with columns name,email,password. Password defaults to ChangeMe123 when blank.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+                            <input
+                                type="file"
+                                accept=".csv,text/csv"
+                                onChange={(e) => form.setData('file', e.target.files?.[0] ?? null)}
+                            />
+                            <Button disabled={form.processing || !form.data.file}>
+                                {form.processing ? t('Uploading...') : t('Queue import')}
+                            </Button>
+                            {form.errors.file ? <p className="w-full text-sm text-red-600">{form.errors.file}</p> : null}
+                        </form>
+                    </CardContent>
+                </Card>
+
+                <div className="overflow-x-auto rounded-md border border-zinc-200">
+                    <table className="w-full text-sm">
+                        <thead className="bg-zinc-50 text-left">
+                            <tr>
+                                <th className="px-3 py-2">{t('Kind')}</th>
+                                <th className="px-3 py-2">{t('Status')}</th>
+                                <th className="px-3 py-2">{t('Rows')}</th>
+                                <th className="px-3 py-2">{t('Failed')}</th>
+                                <th className="px-3 py-2">{t('Created')}</th>
+                                <th className="px-3 py-2">{t('Actions')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.length === 0 ? (
+                                <tr>
+                                    <td className="px-3 py-4 text-zinc-500" colSpan={6}>
+                                        {t('No results.')}
+                                    </td>
+                                </tr>
+                            ) : (
+                                rows.map((row) => (
+                                    <tr key={row.id} className="border-t border-zinc-100">
+                                        <td className="px-3 py-2">{row.kind}</td>
+                                        <td className="px-3 py-2">{row.status}</td>
+                                        <td className="px-3 py-2">{row.rows}</td>
+                                        <td className="px-3 py-2">{row.failed}</td>
+                                        <td className="px-3 py-2">{formatDateTime(locale, timezone, row.created_at)}</td>
+                                        <td className="px-3 py-2">
+                                            {row.error_path ? (
+                                                <Button asChild variant="outline" size="sm">
+                                                    <a href={`${base}/imports/${row.id}/download?file=errors`}>
+                                                        {t('Error CSV')}
+                                                    </a>
+                                                </Button>
+                                            ) : null}
+                                            {row.error ? <span className="text-red-600">{row.error}</span> : null}
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </Page>
+    );
+}

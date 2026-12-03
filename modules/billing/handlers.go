@@ -10,10 +10,15 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/entitlements"
 	"app/internal/features"
 	"app/internal/stripebilling"
 	"app/internal/tenancy"
 )
+
+func ShowPlan(r *web.Request) *web.Response {
+	return entitlements.ShowMine(r)
+}
 
 type CheckoutForm struct {
 	Plan string `json:"plan" transform:"lowercase"`

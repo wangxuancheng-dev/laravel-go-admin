@@ -17,14 +17,17 @@ var Module = module.Module{
 		},
 		Menus: []module.MenuItem{
 			{Title: "Billing", Href: "/billing", Icon: "CreditCard", Permission: "billing.view"},
+			{Title: "My plan", Href: "/billing/plan", Icon: "Layers", Permission: "billing.view"},
 		},
 		Routes: routes,
 	},
 }
 
 func routes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "billing.view"}).
-		Get("/billing", Show).Name("billing.show")
+	route.Middleware(authz.Permission{Slug: "billing.view"}).Group(func(route *routing.Router) {
+		route.Get("/billing", Show).Name("billing.show")
+		route.Get("/billing/plan", ShowPlan).Name("billing.plan")
+	})
 	route.Middleware(authz.Permission{Slug: "billing.manage"}).Group(func(route *routing.Router) {
 		route.Post("/billing/checkout", Checkout).Name("billing.checkout")
 		route.Post("/billing/portal", Portal).Name("billing.portal")

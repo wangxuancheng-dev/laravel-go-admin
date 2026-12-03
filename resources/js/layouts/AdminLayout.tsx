@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Bell,
+    BookMarked,
     Building2,
     Cable,
     ChartColumn,
@@ -9,6 +10,7 @@ import {
     FileText,
     Image,
     KeyRound,
+    Layers,
     LayoutDashboard,
     ListTodo,
     LogOut,
@@ -16,6 +18,8 @@ import {
     Settings,
     Shield,
     ShieldAlert,
+    ShieldCheck,
+    Upload,
     UserRound,
     Users,
     Webhook,
@@ -34,6 +38,7 @@ import type { MenuItem, SharedProps } from '@/types';
 
 const icons: Record<string, LucideIcon> = {
     Bell,
+    BookMarked,
     Building2,
     Cable,
     ChartColumn,
@@ -42,12 +47,15 @@ const icons: Record<string, LucideIcon> = {
     FileText,
     Image,
     KeyRound,
+    Layers,
     LayoutDashboard,
     ListTodo,
     ScrollText,
     Settings,
     Shield,
     ShieldAlert,
+    ShieldCheck,
+    Upload,
     UserRound,
     Users,
     Webhook,

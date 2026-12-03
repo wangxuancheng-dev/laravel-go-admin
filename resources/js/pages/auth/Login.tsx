@@ -23,6 +23,7 @@ type LoginProps = SharedProps & {
     captcha_enabled?: boolean;
     captcha_driver?: string;
     captcha_site_key?: string;
+    social_providers?: string[];
 };
 
 export default function Login() {
@@ -129,6 +130,13 @@ export default function Login() {
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Signing in...') : t('Sign in')}
                             </Button>
+                            {(props.social_providers ?? []).map((provider) => (
+                                <Button key={provider} asChild variant="outline" className="w-full capitalize">
+                                    <a href={`/auth/${provider}/redirect`}>
+                                        {t('Continue with')} {provider}
+                                    </a>
+                                </Button>
+                            ))}
                             <Button
                                 type="button"
                                 variant="outline"

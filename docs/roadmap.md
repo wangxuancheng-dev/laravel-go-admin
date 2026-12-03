@@ -3,12 +3,15 @@
 ## Done
 
 - RBAC tenant console: users, roles, operation logs, server-filtered menus
-- Declarative in-process modules (`internal/module`), self-contained samples (articles, tasks, settings, media, billing)
+- Declarative in-process modules (`internal/module`), self-contained samples (articles, tasks, settings, media, billing, dictionaries)
 - Dual console + database-per-tenant lifecycle, backups, tenant-aware queues
 - API tokens/clients, scopes, quotas, webhooks, metering, notifications
-- Settings, CSV + async exports, Docker Compose, docs/CONTRIBUTING
+- Settings, CSV + async exports/imports, Docker Compose, docs/CONTRIBUTING
 - TOTP 2FA, CAPTCHA hooks (login + register), Stripe checkout/portal/webhooks
 - Security audit logs with day/event/email filters + CSV export
+- Login security console (password/lockout policy + IP allowlist)
+- Editable plan entitlements (platform matrix + tenant “My plan”)
+- Social / OIDC login (`auth/social` + optional custom OIDC env)
 - OpenAPI 3 covering mounted `/api/v1` routes (`docs/openapi.yaml`)
 - WebAuthn / passkeys (register on profile, sign-in on login)
 - Release quality: `VERSION`, `upgrade:check`, CI migrate+seed smoke, tag release workflow
@@ -23,7 +26,6 @@
 
 ## Later
 
-- SSO / OIDC for platform and tenant consoles
 - Optional Reverb fan-out beyond SSE
 - Generated SDKs from OpenAPI
 - Per-tenant storage disks (only if a customer needs bucket isolation; path scoping stays default)

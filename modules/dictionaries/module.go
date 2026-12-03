@@ -1,0 +1,64 @@
+package dictionaries
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/module"
+)
+
+var Module = module.Module{
+	Name: "dictionaries",
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "dictionaries.view", Name: "View dictionaries", Group: "Dictionaries", Roles: []string{"editor"}},
+			{Slug: "dictionaries.manage", Name: "Manage dictionaries", Group: "Dictionaries"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view"},
+		},
+		Migrations: []db.Migration{
+			{Name: "2026_12_04_210000_create_dictionaries_table", Run: createDictionariesTable},
+			{Name: "2026_12_04_210001_create_dictionary_items_table", Run: createDictionaryItemsTable},
+		},
+		Routes: routes,
+	},
+	Demo: demo,
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "dictionaries.manage"}).Group(func(route *routing.Router) {
+		route.Get("/dictionaries/create", Create).Name("dictionaries.create")
+		route.Post("/dictionaries", Store).Name("dictionaries.store")
+	})
+	route.Middleware(authz.Permission{Slug: "dictionaries.view"}).Group(func(route *routing.Router) {
+		route.Get("/dictionaries", Index).Name("dictionaries.index")
+		route.Get("/dictionaries/{dictionary}", Show).Name("dictionaries.show")
+	})
+	route.Middleware(authz.Permission{Slug: "dictionaries.manage"}).Group(func(route *routing.Router) {
+		route.Get("/dictionaries/{dictionary}/edit", Edit).Name("dictionaries.edit")
+		route.Put("/dictionaries/{dictionary}", Update).Name("dictionaries.update")
+		route.Delete("/dictionaries/{dictionary}", Destroy).Name("dictionaries.destroy")
+		route.Post("/dictionaries/{dictionary}/items", StoreItem).Name("dictionaries.items.store")
+		route.Put("/dictionaries/{dictionary}/items/{item}", UpdateItem).Name("dictionaries.items.update")
+		route.Delete("/dictionaries/{dictionary}/items/{item}", DestroyItem).Name("dictionaries.items.destroy")
+	})
+}
+
+func demo(ctx context.Context) error {
+	exists, err := model.Query[Dictionary]().Where("code", "=", "user_status").Exists(ctx)
+	if err != nil || exists {
+		return err
+	}
+	dict := Dictionary{Code: "user_status", Name: "User status"}
+	if err := model.Create(ctx, &dict); err != nil {
+		return err
+	}
+	return model.Create(ctx, &DictionaryItem{
+		DictionaryID: dict.ID, Label: "Active", Value: "active", Sort: 1, Enabled: true,
+	})
+}

@@ -1,0 +1,185 @@
+package sociallogin
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"os"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/auth/social"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/tenancy"
+	"app/models"
+	"app/seclog"
+)
+
+func Redirect(r *web.Request) *web.Response {
+	return social.Redirect(r, social.Provider(r.PathValue("provider")))
+}
+
+func Callback(r *web.Request) *web.Response {
+	provider := social.Provider(r.PathValue("provider"))
+	profile, err := social.User(r, provider)
+	if errors.Is(err, social.ErrDenied) {
+		return web.RedirectRoute("login")
+	}
+	if errors.Is(err, social.ErrNotConfigured) {
+		return web.Abort(404)
+	}
+	if err != nil {
+		seclog.FromRequest(r, models.SecLoginFailed, nil, "", map[string]any{"reason": "social", "provider": string(provider)})
+		return web.Fail(err)
+	}
+
+	user, err := findOrCreateUser(r, profile)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if user == nil {
+		r.Session().Flash("status", "We couldn't confirm your email address.")
+		return web.RedirectRoute("login")
+	}
+
+	if err := auth.Login(r, user, true); err != nil {
+		return web.Fail(err)
+	}
+	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"provider": string(provider)})
+	tenancy.BindSession(r)
+	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+}
+
+func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.User, error) {
+	linked, err := model.Query[models.User]().
+		Where("provider", "=", string(profile.Provider)).
+		Where("provider_id", "=", profile.ID).
+		First(ctx)
+	if err == nil {
+		return &linked, nil
+	}
+	if !db.IsNotFound(err) {
+		return nil, err
+	}
+
+	email := profile.VerifiedEmail()
+	if email == "" {
+		return nil, nil
+	}
+
+	user, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
+	if db.IsNotFound(err) {
+		now := date.Now(ctx)
+		secret, err := randomSecret()
+		if err != nil {
+			return nil, err
+		}
+		hashed, err := hash.Make(ctx, secret)
+		if err != nil {
+			return nil, err
+		}
+		provider := string(profile.Provider)
+		providerID := profile.ID
+		user = models.User{
+			Name:            cmp.Or(profile.Name, email),
+			Email:           email,
+			Password:        hashed,
+			EmailVerifiedAt: &now,
+			Provider:        &provider,
+			ProviderID:      &providerID,
+		}
+		if err := model.Create(ctx, &user); err != nil {
+			return nil, err
+		}
+		return &user, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	values := db.Values{}
+	if user.EmailVerifiedAt == nil {
+		now := date.Now(ctx)
+		values["email_verified_at"] = now
+	}
+	if user.Provider == nil {
+		values["provider"] = string(profile.Provider)
+		values["provider_id"] = profile.ID
+	}
+	if len(values) > 0 {
+		if err := model.Update(ctx, &user, values); err != nil {
+			return nil, err
+		}
+	}
+	return &user, nil
+}
+
+func randomSecret() (string, error) {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+// ProvidersFromEnv lists configured social/OIDC provider names for the login UI.
+func ProvidersFromEnv() []string {
+	var out []string
+	if os.Getenv("GOOGLE_CLIENT_ID") != "" && os.Getenv("GOOGLE_CLIENT_SECRET") != "" {
+		out = append(out, "google")
+	}
+	if os.Getenv("GITHUB_CLIENT_ID") != "" && os.Getenv("GITHUB_CLIENT_SECRET") != "" {
+		out = append(out, "github")
+	}
+	if os.Getenv("MICROSOFT_CLIENT_ID") != "" && os.Getenv("MICROSOFT_CLIENT_SECRET") != "" {
+		out = append(out, "microsoft")
+	}
+	if oidcConfigured() {
+		out = append(out, oidcName())
+	}
+	return out
+}
+
+func oidcName() string {
+	name := strings.TrimSpace(os.Getenv("OIDC_NAME"))
+	if name == "" {
+		return "oidc"
+	}
+	return strings.ToLower(name)
+}
+
+func oidcConfigured() bool {
+	return os.Getenv("OIDC_CLIENT_ID") != "" &&
+		os.Getenv("OIDC_CLIENT_SECRET") != "" &&
+		os.Getenv("OIDC_AUTHORIZE_URL") != "" &&
+		os.Getenv("OIDC_TOKEN_URL") != "" &&
+		os.Getenv("OIDC_USERINFO_URL") != ""
+}
+
+// OIDCProvider builds a custom OIDC OAuth2 driver when env is set.
+func OIDCProvider() (social.Provider, social.OAuth2, bool) {
+	if !oidcConfigured() {
+		return "", social.OAuth2{}, false
+	}
+	scopes := []string{"openid", "profile", "email"}
+	if raw := strings.TrimSpace(os.Getenv("OIDC_SCOPES")); raw != "" {
+		scopes = strings.Fields(raw)
+	}
+	return social.Provider(oidcName()), social.OAuth2{
+		AuthorizeURL: os.Getenv("OIDC_AUTHORIZE_URL"),
+		TokenURL:     os.Getenv("OIDC_TOKEN_URL"),
+		Scopes:       scopes,
+		ClientID:     os.Getenv("OIDC_CLIENT_ID"),
+		ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
+		RedirectURI:  os.Getenv("OIDC_REDIRECT_URI"),
+		User:         social.UserInfo(os.Getenv("OIDC_USERINFO_URL")),
+	}, true
+}

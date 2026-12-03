@@ -1,0 +1,151 @@
+import { router, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+
+import { TextField } from '@/components/form-fields';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Page } from '@/components/page';
+import { useT } from '@/lib/i18n';
+import { useBase } from '@/lib/utils';
+
+type Policy = {
+    min_password_length: number;
+    lockout_attempts: number;
+    lockout_minutes: number;
+};
+
+type Entry = { id: number; cidr: string; note?: string | null };
+
+export default function LoginSecurity({ policy, entries }: { policy: Policy; entries: Entry[] }) {
+    const t = useT();
+    const base = useBase();
+    const form = useForm({
+        min_password_length: policy.min_password_length,
+        lockout_attempts: policy.lockout_attempts,
+        lockout_minutes: policy.lockout_minutes,
+    });
+    const allow = useForm({ cidr: '', note: '' });
+
+    function savePolicy(event: FormEvent) {
+        event.preventDefault();
+        form.put(`${base}/login-security`);
+    }
+
+    function addAllow(event: FormEvent) {
+        event.preventDefault();
+        allow.post(`${base}/login-security/allowlist`, { onSuccess: () => allow.reset() });
+    }
+
+    return (
+        <Page title={t('Login security')}>
+            <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Password & lockout')}</CardTitle>
+                        <CardDescription>
+                            {t('Minimum length applies to new passwords; lockout limits failed sign-ins per email+IP.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={savePolicy}>
+                            <TextField
+                                id="min_password_length"
+                                label={t('Min password length')}
+                                type="number"
+                                value={String(form.data.min_password_length)}
+                                onChange={(e) => form.setData('min_password_length', Number(e.target.value) || 8)}
+                                error={form.errors.min_password_length}
+                            />
+                            <TextField
+                                id="lockout_attempts"
+                                label={t('Lockout attempts')}
+                                type="number"
+                                value={String(form.data.lockout_attempts)}
+                                onChange={(e) => form.setData('lockout_attempts', Number(e.target.value) || 5)}
+                                error={form.errors.lockout_attempts}
+                            />
+                            <TextField
+                                id="lockout_minutes"
+                                label={t('Lockout window (min)')}
+                                type="number"
+                                value={String(form.data.lockout_minutes)}
+                                onChange={(e) => form.setData('lockout_minutes', Number(e.target.value) || 1)}
+                                error={form.errors.lockout_minutes}
+                            />
+                            <div className="sm:col-span-3">
+                                <Button disabled={form.processing}>{t('Save policy')}</Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('IP allowlist')}</CardTitle>
+                        <CardDescription>
+                            {t('Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="text-left text-zinc-500">
+                                    <th className="py-1">CIDR / IP</th>
+                                    <th className="py-1">{t('Note')}</th>
+                                    <th className="py-1">{t('Actions')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {entries.length === 0 ? (
+                                    <tr>
+                                        <td className="py-3 text-zinc-500" colSpan={3}>
+                                            {t('No allowlist entries (open access).')}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    entries.map((entry) => (
+                                        <tr key={entry.id} className="border-t border-zinc-100">
+                                            <td className="py-2 font-mono text-xs">{entry.cidr}</td>
+                                            <td className="py-2">{entry.note || '-'}</td>
+                                            <td className="py-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        router.delete(`${base}/login-security/allowlist/${entry.id}`)
+                                                    }
+                                                >
+                                                    {t('Delete')}
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                        <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
+                            <TextField
+                                id="cidr"
+                                label="CIDR / IP"
+                                required
+                                value={allow.data.cidr}
+                                onChange={(e) => allow.setData('cidr', e.target.value)}
+                                error={allow.errors.cidr}
+                                hint="203.0.113.10 or 10.0.0.0/8"
+                            />
+                            <TextField
+                                id="note"
+                                label={t('Note')}
+                                value={allow.data.note}
+                                onChange={(e) => allow.setData('note', e.target.value)}
+                            />
+                            <div className="flex items-end">
+                                <Button disabled={allow.processing}>{t('Add')}</Button>
+                            </div>
+                        </form>
+                    </CardContent>
+                </Card>
+            </div>
+        </Page>
+    );
+}

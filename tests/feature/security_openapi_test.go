@@ -38,6 +38,7 @@ var expectedAPIOperations = []string{
 	"GET /usage",
 	"GET /settings",
 	"PUT /settings",
+	"GET /dictionaries/{code}",
 	"GET /articles",
 	"GET /articles/{article}",
 	"POST /articles",

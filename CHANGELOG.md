@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Added
+- Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)
+- Login security console (password/lockout policy settings + IP allowlist middleware)
+- Async CSV user import task center
+- Editable plan entitlements matrix (platform) and tenant “My plan” page
+- Social / OIDC sign-in (`GOOGLE_*` / `GITHUB_*` / `MICROSOFT_*` / `OIDC_*`)
 - Security audit logs (login/logout/2FA/passkey/impersonation) with 365-day prune, day/event/email filters, and CSV export
 - OpenAPI 3 document at `/api/v1/openapi.json` covering mounted `/api/v1` routes
 - WebAuthn passkeys (profile register + login)
