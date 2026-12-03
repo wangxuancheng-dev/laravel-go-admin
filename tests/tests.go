@@ -16,14 +16,18 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
-			"FEATURE_STORE":        "memory",
-			"INERTIA_SSR":          "false",
-			"MAIL_MAILER":          "log",
-			"OTEL_SDK_DISABLED":    "true",
-			"QUEUE_CONNECTION":     "sync",
-			"SEARCH_ENGINE":        "database",
-			"SESSION_DRIVER":       "memory",
-			"SMS_SENDER":           "log",
+			// Each client gets its own in-memory SQLite database, so tests don't
+			// need .env (absent in CI). Postgres tenants are covered separately
+			// through TEST_TENANT_POSTGRES_URL.
+			"DATABASE_URL":      "sqlite::memory:",
+			"FEATURE_STORE":     "memory",
+			"INERTIA_SSR":       "false",
+			"MAIL_MAILER":       "log",
+			"OTEL_SDK_DISABLED": "true",
+			"QUEUE_CONNECTION":  "sync",
+			"SEARCH_ENGINE":     "database",
+			"SESSION_DRIVER":    "memory",
+			"SMS_SENDER":        "log",
 			// Tests pick tenancy per test (tenancyOn), never from the developer's .env.
 			"TENANCY_ENABLED":     "false",
 			"PLATFORM_HOST":       "",
