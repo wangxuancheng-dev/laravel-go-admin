@@ -2,19 +2,20 @@ package actions
 
 import (
 	"context"
-	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
+	"app/internal/apiscope"
 	"app/models"
 )
 
-// IssueAPIClient creates a third-party client key bound to userID; plain key returned once.
-func IssueAPIClient(ctx context.Context, userID int64, name, scopes string) (plain string, client models.APIClient, err error) {
-	scopes = normalizeScopes(scopes)
+// IssueAPIClient creates a third-party client key; plain key returned once.
+// Pass userID=nil for a tenant service account.
+func IssueAPIClient(ctx context.Context, userID *int64, name, scopes string) (plain string, client models.APIClient, err error) {
+	scopes = apiscope.Normalize(scopes)
 	plain = "ck_" + str.Random(40)
 	client = models.APIClient{
 		UserID:  userID,
@@ -28,7 +29,7 @@ func IssueAPIClient(ctx context.Context, userID int64, name, scopes string) (pla
 	return plain, client, nil
 }
 
-// FindAPIClientActor resolves a client key to its owning user.
+// FindAPIClientActor resolves a client key. User may be nil for service accounts.
 func FindAPIClientActor(ctx context.Context, plain string) (*models.APIClient, *models.User, error) {
 	if plain == "" {
 		return nil, nil, nil
@@ -40,15 +41,19 @@ func FindAPIClientActor(ctx context.Context, plain string) (*models.APIClient, *
 		}
 		return nil, nil, err
 	}
-	user, err := model.Query[models.User]().Find(ctx, client.UserID)
+	now := date.Now(ctx)
+	_ = model.Update(ctx, &client, db.Values{"last_used_at": now})
+
+	if client.UserID == nil {
+		return &client, nil, nil
+	}
+	user, err := model.Query[models.User]().Find(ctx, *client.UserID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil, nil, nil
 		}
 		return nil, nil, err
 	}
-	now := date.Now(ctx)
-	_ = model.Update(ctx, &client, db.Values{"last_used_at": now})
 	return &client, &user, nil
 }
 
@@ -62,18 +67,4 @@ func RevokeAPIClient(ctx context.Context, id int64) error {
 		return err
 	}
 	return model.Delete(ctx, &client)
-}
-
-func normalizeScopes(scopes string) string {
-	var parts []string
-	for _, part := range strings.Split(scopes, ",") {
-		part = strings.TrimSpace(part)
-		if part != "" {
-			parts = append(parts, part)
-		}
-	}
-	if len(parts) == 0 {
-		return "*"
-	}
-	return strings.Join(parts, ",")
 }

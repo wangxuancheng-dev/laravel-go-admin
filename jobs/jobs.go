@@ -14,6 +14,7 @@ import (
 var All = []any{
 	PruneOperationLogs{},
 	RunTenantOperation{},
+	DeliverWebhook{},
 }
 
 // PruneOperationLogs deletes a tenant's operation logs older than Days.

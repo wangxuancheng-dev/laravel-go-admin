@@ -4,7 +4,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/models"
+	"app/authz"
+	"app/jobs"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -31,12 +32,19 @@ func APIStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	authorID, err := authz.AuthorID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	article := Article{UserID: models.CurrentUser(r).ID}
+	article := Article{UserID: authorID}
 	form.fill(&article)
 	if err := model.Create(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.created", map[string]any{
+		"id": article.ID, "title": article.Title, "slug": article.Slug,
+	})
 	return web.Created(article)
 }
 
@@ -55,6 +63,9 @@ func APIUpdate(r *web.Request) *web.Response {
 	if err := model.Save(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.updated", map[string]any{
+		"id": article.ID, "title": article.Title, "slug": article.Slug,
+	})
 	return web.JSON(article)
 }
 
@@ -63,8 +74,12 @@ func APIDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	id, title, slug := article.ID, article.Title, article.Slug
 	if err := model.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{
+		"id": id, "title": title, "slug": slug,
+	})
 	return web.NoContent()
 }

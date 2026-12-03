@@ -7,8 +7,9 @@ Feature packages plug into the consoles through an in-process registry (`interna
 ```text
 internal/module/        Module type + registry
 modules/
-  core/                 tenant dashboard; users, roles, operation logs in both consoles (handlers stay in handlers/)
+  core/                 tenant dashboard; users, roles, operation logs, API, profile, notifications, webhooks
   articles/             sample business module, fully self-contained
+  tasks/                second sample module (tasks board)
   platform/             platform console: tenants
 ```
 
@@ -45,7 +46,7 @@ var Module = module.Module{
 3. Register it in `bootstrap/app.go` — the list order is the menu order:
 
    ```go
-   module.Register(platform.Module, core.Module, articles.Module)
+   module.Register(platform.Module, core.Module, articles.Module, tasks.Module)
    ```
 
 4. Run `laravel migrate` locally; existing tenants pick up the table and permissions with **Run migrations** on the platform console.

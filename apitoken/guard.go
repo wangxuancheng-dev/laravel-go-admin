@@ -27,10 +27,15 @@ func User(r *web.Request) (*models.User, error) {
 		if err != nil {
 			return nil, err
 		}
-		if client == nil || user == nil {
+		if client == nil {
 			return nil, nil
 		}
 		*r = *r.WithContext(authz.WithScopes(r.Context(), client.Scopes))
+		if user == nil {
+			*r = *r.WithContext(authz.WithService(r.Context(), client.Name))
+			svc := &models.User{ID: 0, Name: client.Name, Email: "service:" + client.Name}
+			return auth.Found(svc, nil)
+		}
 		return auth.Found(user, nil)
 	}
 

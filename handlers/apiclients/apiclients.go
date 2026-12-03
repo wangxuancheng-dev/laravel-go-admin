@@ -9,12 +9,14 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/apiscope"
 	"app/internal/tenancy"
 )
 
 type Issue struct {
-	Name   string `json:"name"`
-	Scopes string `json:"scopes"`
+	Name    string `json:"name"`
+	Scopes  string `json:"scopes"`
+	Service bool   `json:"service"`
 }
 
 func (f *Issue) Rules() validation.Rules {
@@ -33,11 +35,12 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if r.ExpectsJSON() {
-		return web.JSON(map[string]any{"data": clients})
+		return web.JSON(map[string]any{"data": clients, "scopes": apiscope.All()})
 	}
 	return inertia.Render("admin/api-clients/Index", inertia.Props{
 		"clients": clients,
 		"plain":   r.Session().Get("api_client_key"),
+		"scopes":  apiscope.All(),
 	})
 }
 
@@ -49,11 +52,16 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	user := authz.User(r)
-	if user == nil {
-		return web.Fail(auth.ErrUnauthenticated)
+	var userID *int64
+	if !form.Service {
+		user := authz.User(r)
+		if user == nil || authz.IsService(r) {
+			return web.Fail(auth.ErrUnauthenticated)
+		}
+		id := user.ID
+		userID = &id
 	}
-	plain, client, err := actions.IssueAPIClient(r, user.ID, form.Name, form.Scopes)
+	plain, client, err := actions.IssueAPIClient(r, userID, form.Name, form.Scopes)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -63,6 +71,7 @@ func Store(r *web.Request) *web.Response {
 			"id":         client.ID,
 			"name":       client.Name,
 			"scopes":     client.Scopes,
+			"service":    client.IsService(),
 			"created_at": client.CreatedAt,
 		})
 	}
@@ -90,6 +99,9 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func denyScopedClient(r *web.Request) *web.Response {
+	if authz.IsService(r) {
+		return web.Fail(auth.Deny("API client keys cannot manage API clients."))
+	}
 	scopes := authz.Scopes(r)
 	if len(scopes) == 0 || (len(scopes) == 1 && scopes[0] == "*") {
 		return nil

@@ -9,6 +9,8 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 | `GET /api/version` | Framework version probe (unversioned) |
 | `/api/v1/*` | Versioned application API |
 
+Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /docs/api-changelog.md`. See [api-changelog.md](api-changelog.md).
+
 ## Authentication
 
 ### Personal access tokens
@@ -19,11 +21,37 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 
 ### API client keys (server-to-server)
 
-1. Authenticated user with `api.manage` creates a client: `POST /api/v1/clients` `{ "name", "scopes?" }`
+1. Authenticated user with `api.manage` creates a client: `POST /api/v1/clients` `{ "name", "scopes?", "service?" }`
 2. Plain key (`ck_…`) is returned **once**
 3. Call with `Authorization: Bearer ck_…` or `X-API-Key: ck_…`
-4. The client acts as its owning user; `scopes` is a comma-separated list of permission slugs (or `*` for all of the owner’s permissions)
-5. `DELETE /api/v1/clients/{id}` revokes the key
+4. `service: true` creates a **tenant service account** (no human user); otherwise the client acts as its owning user
+5. `scopes` is a comma-separated list of public scopes (below), permission slugs, or `*`
+6. Service accounts may **update/delete** user-owned records when their scopes allow it, but **cannot create** them (no `user_id`); use a user-linked client for creates
+7. `DELETE /api/v1/clients/{id}` revokes the key
+
+### Public scopes
+
+| Scope | Permissions |
+|-------|-------------|
+| `articles:read` | `articles.view` |
+| `articles:write` | articles view/create/update/delete/manage |
+| `tasks:read` | `tasks.view` |
+| `tasks:write` | tasks view/create/update/delete |
+| `users:read` / `users:write` | users view / manage |
+| `roles:read` | `roles.view` |
+| `logs:read` | `logs.view` |
+| `usage:read` | `usage.view` |
+| `webhooks:manage` | `webhooks.manage` |
+
+## Quotas
+
+Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
+
+| Plan | Per minute | Per day |
+|------|------------|---------|
+| free | 60 | 5 000 |
+| pro | 120 | 50 000 |
+| enterprise | 600 | unlimited |
 
 ## Password reset
 
@@ -36,16 +64,29 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 
 | Method | Path | Permission |
 |--------|------|------------|
-| `GET` | `/api/v1/me` | authenticated |
+| `GET` | `/api/v1/me` | authenticated (service accounts return `service: true`) |
+| `GET` | `/api/v1/notifications` | authenticated |
+| `POST` | `/api/v1/notifications/{id}/read`, `/notifications/read-all` | authenticated |
 | `GET` | `/api/v1/users`, `/users/{id}` | `users.view` |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
-| `GET` | `/api/v1/usage` | `usage.view` (enterprise metering) |
+| `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` |
+| `GET` | `/api/v1/usage` | `usage.view` |
 | `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
 | CRUD | `/api/v1/articles…` | `articles.*` (tenant only) |
+| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only) |
+
+## Webhooks
+
+Outbound POSTs send JSON `{ event, payload, delivered }` with headers:
+
+- `X-Webhook-Event`
+- `X-Webhook-Signature: sha256=<hmac hex of raw body>`
+
+Events include `article.*`, `task.*`, and `user.created`.
 
 ## Design rules
 
 - Domain work in `actions/`; handlers validate, authorize, return JSON
 - Timestamps are UTC
-- Web UI for tokens/clients/usage lives under `/api-tokens`, `/api-clients`, `/usage`
+- Web UI for tokens/clients/usage/webhooks lives under `/api-tokens`, `/api-clients`, `/usage`, `/webhooks`

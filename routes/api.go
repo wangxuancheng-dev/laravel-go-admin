@@ -11,32 +11,41 @@ import (
 	"app/authz"
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
+	"app/handlers/notifications"
 	"app/handlers/operationlogs"
 	"app/handlers/passwords"
 	"app/handlers/profile"
 	"app/handlers/roles"
 	"app/handlers/usage"
 	"app/handlers/users"
+	"app/handlers/webhooks"
 	"app/internal/metering"
 	"app/internal/module"
+	"app/internal/quota"
 	"app/internal/tenancy"
+	appmw "app/middleware"
 	"app/modules/articles"
+	"app/modules/tasks"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 
-	route.Prefix("/v1").Group(func(route *routing.Router) {
+	route.Prefix("/v1").Middleware(appmw.APIVersionHeaders{}).Group(func(route *routing.Router) {
 		route.Post("/tokens", apitokens.Store)
 		route.Post("/forgot-password", passwords.APISendResetLink)
 		route.Post("/reset-password", passwords.APIResetPassword)
 
-		route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, metering.Middleware{}).Group(func(route *routing.Router) {
+		route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, quota.Middleware{}, metering.Middleware{}).Group(func(route *routing.Router) {
 			route.Get("/me", profile.Me)
 
 			route.Get("/tokens", apitokens.Index)
 			route.Delete("/tokens/current", apitokens.Destroy)
 			route.Delete("/tokens/{token}", apitokens.DestroyOne)
+
+			route.Get("/notifications", notifications.Index)
+			route.Post("/notifications/{notification}/read", notifications.Update)
+			route.Post("/notifications/read-all", notifications.MarkAll)
 
 			route.Middleware(authz.Permission{Slug: "users.view"}).Group(func(route *routing.Router) {
 				route.Get("/users", users.APIIndex)
@@ -52,6 +61,12 @@ func API(route *routing.Router, cfg *config.Config) {
 				route.Get("/clients", apiclients.Index)
 				route.Post("/clients", apiclients.Store)
 				route.Delete("/clients/{client}", apiclients.Destroy)
+			})
+
+			route.Middleware(authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
+				route.Get("/webhooks", webhooks.Index)
+				route.Post("/webhooks", webhooks.Store)
+				route.Delete("/webhooks/{webhook}", webhooks.Destroy)
 			})
 
 			route.Middleware(authz.Permission{Slug: "logs.view"}).
@@ -71,6 +86,17 @@ func API(route *routing.Router, cfg *config.Config) {
 					Put("/articles/{article}", articles.APIUpdate)
 				route.Middleware(authz.Permission{Slug: "articles.delete"}).
 					Delete("/articles/{article}", articles.APIDestroy)
+
+				route.Middleware(authz.Permission{Slug: "tasks.view"}).Group(func(route *routing.Router) {
+					route.Get("/tasks", tasks.APIIndex)
+					route.Get("/tasks/{task}", tasks.APIShow)
+				})
+				route.Middleware(authz.Permission{Slug: "tasks.create"}).
+					Post("/tasks", tasks.APIStore)
+				route.Middleware(authz.Permission{Slug: "tasks.update"}).
+					Put("/tasks/{task}", tasks.APIUpdate)
+				route.Middleware(authz.Permission{Slug: "tasks.delete"}).
+					Delete("/tasks/{task}", tasks.APIDestroy)
 			})
 		})
 	})

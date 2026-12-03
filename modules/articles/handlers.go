@@ -1,6 +1,8 @@
 package articles
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -9,7 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/models"
+	"app/jobs"
 )
 
 type ArticleForm struct {
@@ -62,12 +64,19 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	authorID, err := authz.AuthorID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	article := Article{UserID: models.CurrentUser(r).ID}
+	article := Article{UserID: authorID}
 	form.fill(&article)
 	if err := model.Create(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.created", map[string]any{
+		"id": article.ID, "title": article.Title, "slug": article.Slug,
+	})
 
 	r.Session().Flash("status", "Article created.")
 	return web.RedirectRoute("articles.index")
@@ -97,6 +106,9 @@ func Update(r *web.Request) *web.Response {
 	if err := model.Save(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.updated", map[string]any{
+		"id": article.ID, "title": article.Title, "slug": article.Slug,
+	})
 
 	r.Session().Flash("status", "Article updated.")
 	return web.RedirectRoute("articles.index")
@@ -107,23 +119,29 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
+	id, title, slug := article.ID, article.Title, article.Slug
 	if err := model.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{
+		"id": id, "title": title, "slug": slug,
+	})
 
 	r.Session().Flash("status", "Article deleted.")
 	return web.RedirectRoute("articles.index")
 }
 
 // owned loads the route's article for its author, or for someone who may
-// manage every article.
+// manage every article. Service accounts skip ownership (route permission only).
 func owned(r *web.Request) (Article, error) {
 	article, err := model.FromRoute[Article](r, "article")
 	if err != nil {
 		return article, err
 	}
-	if article.UserID != authz.User(r).ID && !authz.Can(r, ManageAll) {
+	if err := authz.Owns(r, article.UserID, ManageAll); err != nil {
+		if errors.Is(err, auth.ErrUnauthenticated) {
+			return article, err
+		}
 		return article, auth.Deny("You can only change your own articles.")
 	}
 	return article, nil

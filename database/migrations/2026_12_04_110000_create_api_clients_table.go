@@ -9,7 +9,7 @@ import (
 func createAPIClientsTable(ctx context.Context) error {
 	return schema.Create(ctx, "api_clients", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.String("name")
 		table.String("key_hash").Unique()
 		table.String("scopes").Default("*")

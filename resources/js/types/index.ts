@@ -2,6 +2,7 @@ export type AuthUser = {
     id: number;
     name: string;
     email: string;
+    avatar?: string | null;
 };
 
 export type SharedAuth = {
@@ -132,6 +133,18 @@ export type Article = {
     slug: string;
     body?: string | null;
     published: boolean;
+    created_at: string;
+    updated_at: string;
+    user?: AuthUser | null;
+};
+
+export type Task = {
+    id: number;
+    user_id: number;
+    title: string;
+    description?: string | null;
+    status: string;
+    due_at?: string | null;
     created_at: string;
     updated_at: string;
     user?: AuthUser | null;

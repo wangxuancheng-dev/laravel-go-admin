@@ -1,15 +1,19 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    Bell,
     Building2,
     Cable,
     ChartColumn,
     FileText,
     KeyRound,
     LayoutDashboard,
+    ListTodo,
     LogOut,
     ScrollText,
     Shield,
+    UserRound,
     Users,
+    Webhook,
     type LucideIcon,
 } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
@@ -23,15 +27,19 @@ import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
 const icons: Record<string, LucideIcon> = {
+    Bell,
     Building2,
     Cable,
     ChartColumn,
     FileText,
     KeyRound,
     LayoutDashboard,
+    ListTodo,
     ScrollText,
     Shield,
+    UserRound,
     Users,
+    Webhook,
 };
 
 /**

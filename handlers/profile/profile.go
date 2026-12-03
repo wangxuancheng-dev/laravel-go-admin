@@ -1,27 +1,41 @@
 package profile
 
 import (
+	"strconv"
+
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/tenancy"
+	"app/models"
 )
 
 func Me(r *web.Request) *web.Response {
 	user := authz.User(r)
-	if user == nil {
+	if user == nil && !authz.IsService(r) {
 		return web.Fail(auth.ErrUnauthenticated)
+	}
+	if authz.IsService(r) {
+		return web.JSON(map[string]any{
+			"service": true,
+			"name":    authz.ServiceName(r),
+			"scopes":  authz.Scopes(r),
+		})
 	}
 
 	perms := user.PermissionSlugs()
 	if scopes := authz.Scopes(r); len(scopes) > 0 && !(len(scopes) == 1 && scopes[0] == "*") {
 		filtered := make([]string, 0, len(perms))
-		allowed := map[string]bool{}
-		for _, s := range scopes {
-			allowed[s] = true
-		}
 		for _, p := range perms {
-			if allowed[p] {
+			if authz.Can(r, p) {
 				filtered = append(filtered, p)
 			}
 		}
@@ -31,8 +45,84 @@ func Me(r *web.Request) *web.Response {
 		"id":          user.ID,
 		"name":        user.Name,
 		"email":       user.Email,
+		"avatar":      user.Avatar,
 		"is_admin":    user.IsAdmin() && len(authz.Scopes(r)) == 0,
 		"permissions": perms,
 		"scopes":      authz.Scopes(r),
 	})
+}
+
+func Edit(r *web.Request) *web.Response {
+	user := authz.User(r)
+	return inertia.Render("admin/profile/Edit", inertia.Props{"user": user})
+}
+
+type UpdateForm struct {
+	Name                 string      `json:"name"`
+	Email                string      `json:"email" transform:"lowercase"`
+	Password             string      `json:"password"`
+	PasswordConfirmation string      `json:"password_confirmation"`
+	Avatar               *web.Upload `json:"avatar"`
+	userID               int64
+}
+
+func (f *UpdateForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), model.Unique[models.User]().Ignore(f.userID)),
+		rule.Field(&f.Password, rule.Password, hash.Password, rule.Confirmed),
+		rule.Field(&f.Avatar, rule.Image, rule.Max(2048)),
+	)
+}
+
+func Update(r *web.Request) *web.Response {
+	user := authz.User(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	form := UpdateForm{userID: user.ID}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	emailChanged := form.Email != user.Email
+	values := db.Values{"name": form.Name, "email": form.Email}
+	if emailChanged {
+		values["email_verified_at"] = nil
+	}
+	if form.Password != "" {
+		hashed, err := hash.Make(r, form.Password)
+		if err != nil {
+			return web.Fail(err)
+		}
+		values["password"] = hashed
+	}
+	if form.Avatar != nil {
+		path, err := form.Avatar.Store(r, storage.Use("local"), tenancy.FilePath(r, "avatars"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		values["avatar"] = path
+	}
+	if err := model.Update(r, user, values); err != nil {
+		return web.Fail(err)
+	}
+	if emailChanged {
+		_ = auth.SendVerificationLink(r, user)
+	}
+	if form.Password != "" {
+		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	}
+	r.Session().Flash("status", "Profile updated.")
+	return web.Redirect(tenancy.Path(r, "/profile"))
+}
+
+func DestroyOtherSessions(r *web.Request) *web.Response {
+	user := authz.User(r)
+	if user == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	r.Session().Flash("status", "Other sessions have been signed out.")
+	return web.Redirect(tenancy.Path(r, "/profile"))
 }

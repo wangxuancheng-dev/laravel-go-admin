@@ -9,10 +9,13 @@ import (
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
 	"app/handlers/dashboard"
+	"app/handlers/notifications"
 	"app/handlers/operationlogs"
+	"app/handlers/profile"
 	"app/handlers/roles"
 	"app/handlers/usage"
 	"app/handlers/users"
+	"app/handlers/webhooks"
 	"app/internal/module"
 )
 
@@ -24,6 +27,7 @@ var accountPermissions = []module.Permission{
 	{Slug: "logs.view", Name: "View operation logs", Group: "System"},
 	{Slug: "api.manage", Name: "Manage API tokens and clients", Group: "API"},
 	{Slug: "usage.view", Name: "View usage", Group: "API"},
+	{Slug: "webhooks.manage", Name: "Manage webhooks", Group: "API"},
 }
 
 var Module = module.Module{
@@ -35,19 +39,29 @@ var Module = module.Module{
 		}, accountPermissions...),
 		Menus: append([]module.MenuItem{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view"},
-		}, accountMenus("")...),
+			{Title: "Notifications", Href: "/notifications", Icon: "Bell"},
+			{Title: "Profile", Href: "/profile", Icon: "UserRound"},
+		}, append(accountMenus(""), []module.MenuItem{
+			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage"},
+		}...)...),
 		Routes: func(route *routing.Router) {
 			route.Middleware(authz.Permission{Slug: "dashboard.view"}).
 				Get("/dashboard", dashboard.Show).Name("dashboard")
 			accountRoutes(route, "", "")
+			profileRoutes(route, "", "")
+			webhookRoutes(route)
 		},
 	},
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
 		Permissions: accountPermissions,
-		Menus:       accountMenus("/platform"),
+		Menus: append([]module.MenuItem{
+			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
+			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
+		}, accountMenus("/platform")...),
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
+			profileRoutes(route, "/platform", "platform.")
 		},
 	},
 }
@@ -100,4 +114,21 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 
 	route.Middleware(authz.Permission{Slug: "logs.view"}).
 		Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
+}
+
+func profileRoutes(route *routing.Router, prefix, name string) {
+	route.Get(prefix+"/profile", profile.Edit).Name(name + "profile.edit")
+	route.Post(prefix+"/profile", profile.Update).Name(name + "profile.update")
+	route.Post(prefix+"/profile/sessions/logout-others", profile.DestroyOtherSessions).Name(name + "profile.sessions.destroy-others")
+	route.Get(prefix+"/notifications", notifications.Index).Name(name + "notifications.index")
+	route.Post(prefix+"/notifications/{notification}/read", notifications.Update).Name(name + "notifications.read")
+	route.Post(prefix+"/notifications/read-all", notifications.MarkAll).Name(name + "notifications.read-all")
+}
+
+func webhookRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
+		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
+		route.Post("/webhooks", webhooks.Store).Name("webhooks.store")
+		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Name("webhooks.destroy")
+	})
 }

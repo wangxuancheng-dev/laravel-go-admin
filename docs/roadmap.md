@@ -3,7 +3,7 @@
 ## Done
 
 - RBAC tenant console: users, roles, operation logs, server-filtered menus
-- Declarative in-process modules (`internal/module`), self-contained `articles` sample
+- Declarative in-process modules (`internal/module`), self-contained `articles` and `tasks` samples
 - Dual console + database-per-tenant: resolution, provisioning with first admin, suspend/resume
 - Session guard against cross-tenant cookies; encrypted tenant database URLs
 - Tenant-aware queue: jobs declare `tenancy.Job` / `tenancy.PlatformJob`, checked at boot
@@ -18,19 +18,27 @@
 - Tenant connection pools that close when idle; atomic Postgres restore; locked `tenants:migrate` with `--queue`
 - Chinese / English UI with translated validation messages, confirm dialogs, mobile navigation, frontend tests
 - Stateless `/api/v1` personal access tokens (issue / list / revoke / expiry); `/me`, users, roles, articles, logs
-- API client keys with bearer/`X-API-Key` auth and permission scopes
-- Admin UI for API tokens, API clients, and usage (metering)
+- API client keys with bearer/`X-API-Key` auth, public scopes contract, and tenant service accounts
+- Admin UI for API tokens, API clients, usage (metering), webhooks, notifications, and profile
 - Forgot / reset password (web + `/api/v1`); email verification notice/resend/verify
 - Optional self-registration (`AUTH_REGISTER`) and platform invite links
 - Tenant plans + feature flags; trial / plan expiry fields; plan-gated backups and impersonation
 - Impersonation: API token or one-time session login link
 - Optional app-level backup encryption; security headers (CSP/HSTS in production); login honeypot
 - Day+timezone operation-log filters; metering counters + usage page
+- Outbound webhooks with HMAC delivery job; per-tenant API quotas by plan; `X-API-Version` / changelog headers
+- In-app notifications (with mail hook); profile / email / password / avatar uploads / sign-out other sessions
+- Tasks sample module (web + `/api/v1`)
 
 ## Next
 
 - Full billing provider integration (Stripe etc.)
 - CAPTCHA provider (Turnstile/hCaptcha) beyond honeypot
 - 2FA / WebAuthn
-- Webhooks and outbound events
-- Per-tenant API rate quotas beyond plan flags
+
+## Later
+
+- Dedicated `slow` queue for backups, migrations, and other long-running work
+- Async data export (CSV/XLSX) with progress, expiry, and tenant-scoped files
+- Large file upload sample with progress (chunked or XHR progress; tenant-scoped storage)
+- Notification UX: header bell with unread badge; optional realtime (SSE/WebSocket); per-event preferences

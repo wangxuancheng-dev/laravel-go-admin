@@ -26,6 +26,7 @@ import (
 	"app/modules/articles"
 	"app/modules/core"
 	"app/modules/platform"
+	"app/modules/tasks"
 	"app/resources"
 	"app/routes"
 	"app/services"
@@ -38,6 +39,7 @@ func init() {
 		platform.Module,
 		core.Module,
 		articles.Module,
+		tasks.Module,
 	)
 }
 

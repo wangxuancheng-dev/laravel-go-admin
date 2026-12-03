@@ -49,6 +49,9 @@ func TestMenusOnlyListPagesTheUserMayOpen(t *testing.T) {
 		AssertOK().
 		AssertInertia("admin/Dashboard").
 		AssertProp("menus.0.href", "/dashboard").
-		AssertProp("menus.1.href", "/articles").
-		AssertPropMissing("menus.2")
+		AssertProp("menus.1.href", "/notifications").
+		AssertProp("menus.2.href", "/profile").
+		AssertProp("menus.3.href", "/articles").
+		AssertProp("menus.4.href", "/tasks").
+		AssertPropMissing("menus.5")
 }

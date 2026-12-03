@@ -1,0 +1,108 @@
+package apiscope
+
+import (
+	"slices"
+	"strings"
+)
+
+// Catalog maps public API scopes to internal permission slugs.
+// Clients request scopes; handlers still authorize with permission middleware.
+var Catalog = map[string][]string{
+	"articles:read":   {"articles.view"},
+	"articles:write":  {"articles.view", "articles.create", "articles.update", "articles.delete", "articles.manage"},
+	"users:read":      {"users.view"},
+	"users:write":     {"users.view", "users.manage"},
+	"roles:read":      {"roles.view"},
+	"logs:read":       {"logs.view"},
+	"tasks:read":      {"tasks.view"},
+	"tasks:write":     {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
+	"usage:read":      {"usage.view"},
+	"webhooks:manage": {"webhooks.manage"},
+}
+
+// All lists public scope names (excluding "*").
+func All() []string {
+	out := make([]string, 0, len(Catalog))
+	for name := range Catalog {
+		out = append(out, name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Normalize validates and rewrites a comma-separated scope list.
+// Empty / whitespace becomes "*". Catalog scopes and raw permission slugs are kept.
+func Normalize(scopes string) string {
+	parts := split(scopes)
+	if len(parts) == 0 {
+		return "*"
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, p := range parts {
+		if p == "*" {
+			return "*"
+		}
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	if len(out) == 0 {
+		return "*"
+	}
+	return strings.Join(out, ",")
+}
+
+// Allows reports whether the given API scopes authorize permission slug.
+func Allows(scopes []string, permission string) bool {
+	if len(scopes) == 0 || slices.Contains(scopes, "*") {
+		return true
+	}
+	for _, scope := range scopes {
+		if perms, ok := Catalog[scope]; ok && slices.Contains(perms, permission) {
+			return true
+		}
+		// Backward compatible: raw permission slugs still accepted.
+		if scope == permission {
+			return true
+		}
+	}
+	return false
+}
+
+// Permissions expands scopes to the set of permission slugs they grant.
+func Permissions(scopes []string) []string {
+	if len(scopes) == 0 || slices.Contains(scopes, "*") {
+		return nil // unrestricted by scope layer
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, scope := range scopes {
+		for _, p := range Catalog[scope] {
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
+		if _, ok := Catalog[scope]; !ok && scope != "" {
+			if !seen[scope] {
+				seen[scope] = true
+				out = append(out, scope)
+			}
+		}
+	}
+	return out
+}
+
+func split(scopes string) []string {
+	var out []string
+	for _, part := range strings.Split(scopes, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
