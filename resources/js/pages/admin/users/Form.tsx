@@ -19,6 +19,7 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         password: '',
         role_ids: user?.roles?.map(({ id }) => id) ?? [],
     });
+    const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -29,6 +30,16 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
     function sendResetLink() {
         if (!user) return;
         router.post(`${base}/users/${user.id}/password-reset`, {}, { preserveScroll: true });
+    }
+
+    function clearTwoFactor() {
+        if (!user) return;
+        router.delete(`${base}/users/${user.id}/two-factor`, { preserveScroll: true });
+    }
+
+    function revokeSessions() {
+        if (!user) return;
+        router.post(`${base}/users/${user.id}/sessions/revoke`, {}, { preserveScroll: true });
     }
 
     return (
@@ -74,9 +85,19 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
                         <div className="flex flex-wrap gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             {user && (
-                                <Button type="button" variant="outline" onClick={sendResetLink}>
-                                    {t('Send password reset')}
-                                </Button>
+                                <>
+                                    <Button type="button" variant="outline" onClick={sendResetLink}>
+                                        {t('Send password reset')}
+                                    </Button>
+                                    <Button type="button" variant="outline" onClick={revokeSessions}>
+                                        {t('Sign out all sessions')}
+                                    </Button>
+                                    {hasTwoFactor && (
+                                        <Button type="button" variant="outline" onClick={clearTwoFactor}>
+                                            {t('Clear two-factor')}
+                                        </Button>
+                                    )}
+                                </>
                             )}
                             <Button asChild variant="outline">
                                 <Link href={`${base}/users`}>{t('Cancel')}</Link>

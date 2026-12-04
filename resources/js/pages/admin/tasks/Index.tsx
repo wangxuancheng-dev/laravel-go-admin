@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper, type OnChangeFn, type RowSelectionState, type SortingState } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
@@ -9,6 +9,7 @@ import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import type { Paginator, SharedProps } from '@/types';
@@ -32,11 +33,13 @@ export default function TasksIndex({
     tasks,
     sort = 'id',
     dir = 'desc',
+    status = '',
     manage_all: manageAll,
 }: {
     tasks: Paginator<Task>;
     sort?: string;
     dir?: string;
+    status?: string;
     manage_all: boolean;
 }) {
     const t = useT();
@@ -47,6 +50,8 @@ export default function TasksIndex({
     const canEdit = can('tasks.update');
     const canDelete = can('tasks.delete');
     const selectable = canEdit || canDelete;
+    const [filterStatus, setFilterStatus] = useState(status);
+    const filtered = Boolean(status);
 
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
@@ -108,24 +113,53 @@ export default function TasksIndex({
         [rowSelection],
     );
 
+    function visit(extra: Record<string, string | undefined> = {}) {
+        router.get(
+            '/tasks',
+            {
+                status: filterStatus || undefined,
+                sort: SORTABLE.has(sort) ? sort : undefined,
+                dir: dir === 'asc' ? 'asc' : undefined,
+                ...extra,
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+        setRowSelection({});
+    }
+
     const onSortingChange: OnChangeFn<SortingState> = (updater) => {
         const next = typeof updater === 'function' ? updater(sorting) : updater;
         const first = next[0];
-        const params = new URLSearchParams();
-        if (first && SORTABLE.has(first.id)) {
-            params.set('sort', first.id);
-            params.set('dir', first.desc ? 'desc' : 'asc');
-        }
-        const query = params.toString();
-        router.get(query ? `/tasks?${query}` : '/tasks', {}, { preserveState: true, preserveScroll: true });
-        setRowSelection({});
+        visit({
+            sort: first && SORTABLE.has(first.id) ? first.id : 'id',
+            dir: first?.desc === false ? 'asc' : 'desc',
+            status: filterStatus || undefined,
+        });
     };
 
-    async function bulkStatus(status: string) {
+    function applyFilter(event: FormEvent) {
+        event.preventDefault();
+        visit({ status: filterStatus || undefined });
+    }
+
+    function clearFilter() {
+        setFilterStatus('');
+        router.get(
+            '/tasks',
+            {
+                sort: SORTABLE.has(sort) ? sort : undefined,
+                dir: dir === 'asc' ? 'asc' : undefined,
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+        setRowSelection({});
+    }
+
+    async function bulkStatus(next: string) {
         if (!selectedIds.length) return;
         router.post(
             '/tasks/bulk-status',
-            { ids: selectedIds, status },
+            { ids: selectedIds, status: next },
             {
                 preserveScroll: true,
                 onSuccess: () => setRowSelection({}),
@@ -164,6 +198,28 @@ export default function TasksIndex({
             }
         >
             <div className="space-y-4">
+                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
+                    <div className="space-y-1">
+                        <Label htmlFor="status">{t('Status')}</Label>
+                        <select
+                            id="status"
+                            className="flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                        >
+                            <option value="">{t('All statuses')}</option>
+                            <option value="open">{t('open')}</option>
+                            <option value="doing">{t('doing')}</option>
+                            <option value="done">{t('done')}</option>
+                        </select>
+                    </div>
+                    <Button type="submit" size="sm">
+                        {t('Filter')}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
+                        {t('Clear')}
+                    </Button>
+                </form>
                 {selectable && selectedIds.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
                         <span className="text-sm text-zinc-600">
@@ -193,6 +249,7 @@ export default function TasksIndex({
                     columns={columns}
                     data={tasks.data}
                     getRowId={(row) => String(row.id)}
+                    empty={filtered ? t('No results match your filters.') : t('No tasks.')}
                     enableRowSelection={
                         selectable
                             ? (row) => manageAll || row.original.user_id === userId

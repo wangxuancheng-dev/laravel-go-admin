@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -16,7 +17,9 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/handlers/invites"
 	"app/internal/features"
+	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -52,13 +55,53 @@ func (f *TenantForm) Rules() validation.Rules {
 	)
 }
 
+type IndexQuery struct {
+	Q      string `json:"q"`
+	Status string `json:"status"`
+	Plan   string `json:"plan"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Status, rule.In("", models.TenantPending, models.TenantReady, models.TenantSuspended)),
+		rule.Field(&q.Plan, rule.Max(50)),
+	)
+}
+
 func Index(r *web.Request) *web.Response {
-	page, err := model.Query[models.Tenant]().With("domains").OrderByDesc("id").Paginate(r, r.Page(15))
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := model.Query[models.Tenant]().With("domains")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
+			return g.WhereLike("code", pattern, false).
+				OrWhereLike("name", pattern, false).
+				OrWhereHas("domains", func(d *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
+					return d.WhereLike("host", pattern, false)
+				})
+		})
+	}
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	if plan := strings.TrimSpace(q.Plan); plan != "" {
+		query = query.Where("plan", "=", plan)
+	}
+	page, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("platform/tenants/Index", inertia.Props{"tenants": page})
+	return inertia.Render("platform/tenants/Index", inertia.Props{
+		"tenants": page.WithQueryString(),
+		"q":       strings.TrimSpace(q.Q),
+		"status":  q.Status,
+		"plan":    strings.TrimSpace(q.Plan),
+	})
 }
 
 func Create(r *web.Request) *web.Response {
@@ -112,6 +155,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	openInvites, err := invites.OpenForTenant(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	backups, err := tenants.ListBackups(r, tenant.Code)
 	if err != nil {
 		return web.Fail(err)
@@ -122,6 +170,7 @@ func Show(r *web.Request) *web.Response {
 		"tenant":        tenant,
 		"database_url":  tenancy.MaskURL(dsn),
 		"operations":    operations,
+		"invites":       openInvites,
 		"backups":       backups,
 		"plans":         features.Plans(),
 		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),

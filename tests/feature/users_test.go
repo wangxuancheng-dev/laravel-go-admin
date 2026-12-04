@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/totp"
 	"app/models"
 )
 
@@ -118,6 +120,39 @@ func TestAdminCanSendUserPasswordReset(t *testing.T) {
 	if sent := emails.Queued[auth.ResetPasswordEmail](); len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}
+}
+
+func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := totp.GenerateSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := model.Update(client.Context(), &demo, db.Values{
+		"two_factor_secret":         secret,
+		"two_factor_recovery_codes": "[]",
+		"two_factor_confirmed_at":   now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	as := client.ActingAs(&admin)
+
+	as.Delete(path + "/two-factor").AssertRedirect(path + "/edit")
+	fresh, err := model.Query[models.User]().Find(client.Context(), demo.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.TwoFactorConfirmedAt != nil || fresh.TwoFactorSecret != nil {
+		t.Fatal("expected two-factor cleared")
+	}
+
+	as.Post(path+"/sessions/revoke", url.Values{}).AssertRedirect(path + "/edit")
 }
 
 func TestFailedJobsIndex(t *testing.T) {

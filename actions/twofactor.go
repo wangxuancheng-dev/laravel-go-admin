@@ -75,11 +75,22 @@ func DisableTwoFactor(ctx context.Context, user *models.User, code string) error
 	if !ok {
 		return errInvalidOTP
 	}
-	return model.Update(ctx, user, db.Values{
+	return ClearTwoFactor(ctx, user)
+}
+
+// ClearTwoFactor removes 2FA without requiring a code (admin recovery).
+func ClearTwoFactor(ctx context.Context, user *models.User) error {
+	if err := model.Update(ctx, user, db.Values{
 		"two_factor_secret":         nil,
 		"two_factor_recovery_codes": nil,
 		"two_factor_confirmed_at":   nil,
-	})
+	}); err != nil {
+		return err
+	}
+	user.TwoFactorSecret = nil
+	user.TwoFactorRecoveryCodes = nil
+	user.TwoFactorConfirmedAt = nil
+	return nil
 }
 
 // VerifyTwoFactor accepts a TOTP or recovery code. Consumed recovery codes are removed.

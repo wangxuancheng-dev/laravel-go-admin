@@ -50,6 +50,7 @@ export default function MediaIndex({
     const [search, setSearch] = useState(q);
     const [type, setType] = useState(kind);
     const manage = can('media.manage');
+    const filtered = Boolean(q || kind);
     const filterParams = useMemo(
         () => ({
             q: search.trim() || undefined,
@@ -228,7 +229,13 @@ export default function MediaIndex({
                         {t('Clear')}
                     </Button>
                 </form>
-                <DataTable columns={columns} data={files.data} />
+                <DataTable
+                    columns={columns}
+                    data={files.data}
+                    empty={
+                        filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No media.')
+                    }
+                />
                 <Pagination paginator={files} />
             </div>
         </Page>

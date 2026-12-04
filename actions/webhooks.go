@@ -43,14 +43,26 @@ func DeleteWebhook(ctx context.Context, id int64) error {
 }
 
 func ListWebhookDeliveries(ctx context.Context, limit int) ([]models.WebhookDelivery, error) {
+	return ListWebhookDeliveriesFiltered(ctx, "", limit)
+}
+
+func ListWebhookDeliveriesFiltered(ctx context.Context, status string, limit int) ([]models.WebhookDelivery, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	return model.Query[models.WebhookDelivery]().
-		With("endpoint").
-		OrderByDesc("id").
-		Limit(limit).
-		Get(ctx)
+	q := model.Query[models.WebhookDelivery]().With("endpoint").OrderByDesc("id")
+	if status != "" {
+		q = q.Where("status", "=", status)
+	}
+	return q.Limit(limit).Get(ctx)
+}
+
+func WebhookDeliveriesQuery(status string) *model.Builder[models.WebhookDelivery] {
+	q := model.Query[models.WebhookDelivery]().With("endpoint").OrderByDesc("id")
+	if status != "" {
+		q = q.Where("status", "=", status)
+	}
+	return q
 }
 
 func FindWebhookDelivery(ctx context.Context, id int64) (models.WebhookDelivery, error) {

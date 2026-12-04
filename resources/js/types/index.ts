@@ -67,6 +67,7 @@ export type User = {
     name: string;
     email: string;
     created_at: string;
+    two_factor_confirmed_at?: string | null;
     roles?: Role[];
 };
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
 
 	"app/actions"
 	"app/internal/safeurl"
@@ -86,6 +87,33 @@ func TestWebhookDeliveryIsRecorded(t *testing.T) {
 		"event":               "task.created",
 		"status":              "success",
 	})
+}
+
+func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	endpoint, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok := models.WebhookDelivery{
+		WebhookEndpointID: endpoint.ID, Event: "task.created", Payload: "{}", Status: "success", Attempt: 1,
+	}
+	fail := models.WebhookDelivery{
+		WebhookEndpointID: endpoint.ID, Event: "task.updated", Payload: "{}", Status: "failed", Attempt: 1,
+	}
+	if err := model.Create(client.Context(), &ok); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &fail); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get("/webhooks?status=failed").AssertOK().AssertInertia("admin/webhooks/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("status", "failed")
+			props.Has("deliveries.data")
+			props.Equals("deliveries.total", 1)
+		})
 }
 
 func TestProfileUpdateAndNotifications(t *testing.T) {

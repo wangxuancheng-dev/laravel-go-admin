@@ -1,15 +1,18 @@
 import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import type { Paginator } from '@/types';
 
 type Webhook = {
     id: number;
@@ -36,17 +39,21 @@ const deliveryHelper = createColumnHelper<Delivery>();
 
 export default function WebhooksIndex({
     webhooks,
-    deliveries = [],
+    deliveries,
+    status = '',
     secret,
 }: {
     webhooks: Webhook[];
-    deliveries?: Delivery[];
+    deliveries: Paginator<Delivery>;
+    status?: string;
     secret?: string | null;
 }) {
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const form = useForm({ url: '', events: '*' });
+    const [filterStatus, setFilterStatus] = useState(status);
+    const filtered = Boolean(status);
 
     const columns = useMemo(
         () => [
@@ -130,6 +137,20 @@ export default function WebhooksIndex({
         form.post(`${base}/webhooks`, { onSuccess: () => form.reset() });
     }
 
+    function applyFilter(event: FormEvent) {
+        event.preventDefault();
+        router.get(
+            `${base}/webhooks`,
+            { status: filterStatus || undefined },
+            { preserveState: true, preserveScroll: true },
+        );
+    }
+
+    function clearFilter() {
+        setFilterStatus('');
+        router.get(`${base}/webhooks`, {}, { preserveState: true, preserveScroll: true });
+    }
+
     return (
         <Page title={t('Webhooks')}>
             <div className="space-y-6">
@@ -174,11 +195,39 @@ export default function WebhooksIndex({
                     </CardContent>
                 </Card>
 
-                <DataTable columns={columns} data={webhooks} />
+                <DataTable columns={columns} data={webhooks} empty={t('No webhooks yet.')} />
 
                 <div className="space-y-3">
-                    <h2 className="text-lg font-semibold">{t('Recent deliveries')}</h2>
-                    <DataTable columns={deliveryColumns} data={deliveries} />
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <h2 className="text-lg font-semibold">{t('Recent deliveries')}</h2>
+                        <form className="flex flex-wrap items-end gap-2" onSubmit={applyFilter}>
+                            <div className="space-y-1">
+                                <Label htmlFor="delivery-status">{t('Status')}</Label>
+                                <select
+                                    id="delivery-status"
+                                    className="flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                                    value={filterStatus}
+                                    onChange={(e) => setFilterStatus(e.target.value)}
+                                >
+                                    <option value="">{t('All statuses')}</option>
+                                    <option value="success">{t('Success')}</option>
+                                    <option value="failed">{t('Failed')}</option>
+                                </select>
+                            </div>
+                            <Button type="submit" size="sm">
+                                {t('Filter')}
+                            </Button>
+                            <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
+                                {t('Clear')}
+                            </Button>
+                        </form>
+                    </div>
+                    <DataTable
+                        columns={deliveryColumns}
+                        data={deliveries.data}
+                        empty={filtered ? t('No results match your filters.') : t('No deliveries yet.')}
+                    />
+                    <Pagination paginator={deliveries} />
                 </div>
             </div>
         </Page>

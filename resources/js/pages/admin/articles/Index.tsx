@@ -192,7 +192,19 @@ export default function ArticlesIndex({
                         {t('Clear')}
                     </Button>
                 </form>
-                <DataTable columns={columns} data={articles.data} sorting={sorting} onSortingChange={onSortingChange} />
+                <DataTable
+                    columns={columns}
+                    data={articles.data}
+                    sorting={sorting}
+                    onSortingChange={onSortingChange}
+                    empty={
+                        q || published
+                            ? t('No results match your filters.')
+                            : trash
+                              ? t('Trash is empty.')
+                              : t('No articles.')
+                    }
+                />
                 <Pagination paginator={articles} />
             </div>
         </Page>

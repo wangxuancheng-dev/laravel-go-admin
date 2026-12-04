@@ -1,0 +1,36 @@
+package usertwofactorclears
+
+import (
+	"strconv"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/authz"
+	"app/internal/softdelete"
+	"app/internal/tenancy"
+	"app/models"
+	"app/seclog"
+)
+
+// Destroy clears another user's TOTP without requiring their code.
+func Destroy(r *web.Request) *web.Response {
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").FromRoute(r, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !authz.User(r).CanManage(&user) {
+		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
+	}
+	if user.ID == authz.User(r).ID {
+		return web.Invalid("user", "Disable two-factor from your profile instead.")
+	}
+	if err := actions.ClearTwoFactor(r, &user); err != nil {
+		return web.Fail(err)
+	}
+	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
+	r.Session().Flash("status", "Two-factor authentication cleared.")
+	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
+}

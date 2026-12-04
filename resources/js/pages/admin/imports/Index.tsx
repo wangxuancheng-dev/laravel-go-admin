@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { useRef, type FormEvent } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
@@ -14,6 +15,7 @@ type ImportRow = {
     status: string;
     rows: number;
     failed: number;
+    path?: string | null;
     error?: string | null;
     error_path?: string | null;
     created_at: string;
@@ -88,31 +90,67 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                             {rows.length === 0 ? (
                                 <tr>
                                     <td className="px-3 py-4 text-zinc-500" colSpan={6}>
-                                        {t('No results.')}
+                                        {t('No imports yet.')}
                                     </td>
                                 </tr>
                             ) : (
-                                rows.map((row) => (
-                                    <tr key={row.id} className="border-t border-zinc-100">
-                                        <td className="px-3 py-2">{t(row.kind)}</td>
-                                        <td className="px-3 py-2">{t(row.status)}</td>
-                                        <td className="px-3 py-2">{row.rows}</td>
-                                        <td className="px-3 py-2">{row.failed}</td>
-                                        <td className="px-3 py-2">
-                                            {formatDateTime(locale, timezone, row.created_at)}
-                                        </td>
-                                        <td className="px-3 py-2">
-                                            {row.error_path ? (
-                                                <Button asChild variant="outline" size="sm">
-                                                    <a href={`${base}/imports/${row.id}/download?file=errors`}>
-                                                        {t('Error CSV')}
-                                                    </a>
-                                                </Button>
-                                            ) : null}
-                                            {row.error ? <span className="text-red-600">{row.error}</span> : null}
-                                        </td>
-                                    </tr>
-                                ))
+                                rows.map((row) => {
+                                    const failed = row.status === 'failed' || row.failed > 0;
+                                    return (
+                                        <tr key={row.id} className="border-t border-zinc-100 align-top">
+                                            <td className="px-3 py-2">{t(row.kind)}</td>
+                                            <td className="px-3 py-2">
+                                                <Badge
+                                                    variant={row.status === 'ready' ? 'success' : 'secondary'}
+                                                    className={
+                                                        row.status === 'failed'
+                                                            ? 'border-transparent bg-red-100 text-red-800'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    {t(row.status)}
+                                                </Badge>
+                                            </td>
+                                            <td className="px-3 py-2">{row.rows}</td>
+                                            <td className={`px-3 py-2 ${row.failed > 0 ? 'font-medium text-red-700' : ''}`}>
+                                                {row.failed}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {formatDateTime(locale, timezone, row.created_at)}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                <div className="flex max-w-md flex-col gap-2">
+                                                    {row.error ? (
+                                                        <p className="text-sm text-red-700">{row.error}</p>
+                                                    ) : null}
+                                                    {failed && !row.error && row.error_path ? (
+                                                        <p className="text-sm text-amber-700">
+                                                            {t('Some rows failed. Download the error CSV for details.')}
+                                                        </p>
+                                                    ) : null}
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {row.path ? (
+                                                            <Button asChild variant="outline" size="sm">
+                                                                <a href={`${base}/imports/${row.id}/download`}>
+                                                                    {t('Source CSV')}
+                                                                </a>
+                                                            </Button>
+                                                        ) : null}
+                                                        {row.error_path ? (
+                                                            <Button asChild variant="outline" size="sm">
+                                                                <a
+                                                                    href={`${base}/imports/${row.id}/download?file=errors`}
+                                                                >
+                                                                    {t('Error CSV')}
+                                                                </a>
+                                                            </Button>
+                                                        ) : null}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>

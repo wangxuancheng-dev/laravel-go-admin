@@ -15,6 +15,14 @@ import (
 	"app/jobs"
 )
 
+type IndexQuery struct {
+	Status string `json:"status"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Status, rule.In("", "success", "failed")))
+}
+
 type Form struct {
 	URL    string `json:"url"`
 	Events string `json:"events"`
@@ -33,11 +41,15 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
 	items, err := actions.ListWebhooks(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	deliveries, err := actions.ListWebhookDeliveries(r, 40)
+	deliveries, err := actions.WebhookDeliveriesQuery(q.Status).Paginate(r, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -46,7 +58,8 @@ func Index(r *web.Request) *web.Response {
 	}
 	return inertia.Render("admin/webhooks/Index", inertia.Props{
 		"webhooks":   items,
-		"deliveries": deliveries,
+		"deliveries": deliveries.WithQueryString(),
+		"status":     q.Status,
 		"secret":     r.Session().Get("webhook_secret"),
 	})
 }

@@ -26,6 +26,8 @@ import (
 	"app/handlers/userpasswordresets"
 	"app/handlers/userrestores"
 	"app/handlers/users"
+	"app/handlers/usersessionrevokes"
+	"app/handlers/usertwofactorclears"
 	"app/handlers/webauthn"
 	"app/handlers/webhooks"
 	"app/internal/module"
@@ -114,6 +116,8 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Post(prefix+"/users/{user}/restore", userrestores.Store).Name(name + "users.restore")
 		route.Delete(prefix+"/users/{user}/force", userforcedestroys.Destroy).Name(name + "users.force-destroy")
 		route.Post(prefix+"/users/{user}/password-reset", userpasswordresets.Store).Name(name + "users.password-reset")
+		route.Delete(prefix+"/users/{user}/two-factor", usertwofactorclears.Destroy).Name(name + "users.two-factor.destroy")
+		route.Post(prefix+"/users/{user}/sessions/revoke", usersessionrevokes.Store).Name(name + "users.sessions.revoke")
 	})
 
 	route.Middleware(authz.Permission{Slug: "roles.view"}).

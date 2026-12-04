@@ -37,6 +37,7 @@ export default function UsersIndex({
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
     const [search, setSearch] = useState(q);
     const [role, setRole] = useState(roleID ? String(roleID) : '');
+    const filtered = Boolean(q || roleID);
 
     const filterParams = useMemo(
         () => ({
@@ -157,7 +158,11 @@ export default function UsersIndex({
                         {t('Clear')}
                     </Button>
                 </form>
-                <DataTable columns={columns} data={users.data} />
+                <DataTable
+                    columns={columns}
+                    data={users.data}
+                    empty={filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No users.')}
+                />
                 <Pagination paginator={users} />
             </div>
         </Page>

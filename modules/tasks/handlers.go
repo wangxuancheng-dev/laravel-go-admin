@@ -17,8 +17,13 @@ import (
 )
 
 type IndexQuery struct {
-	Sort string `json:"sort"`
-	Dir  string `json:"dir"`
+	Sort   string `json:"sort"`
+	Dir    string `json:"dir"`
+	Status string `json:"status"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Status, rule.In("", "open", "doing", "done")))
 }
 
 var sortableColumns = map[string]bool{
@@ -73,6 +78,9 @@ func Index(r *web.Request) *web.Response {
 	sort, dir := normalizeSort(q.Sort, q.Dir)
 
 	query := model.Query[Task]().With("user")
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
 	if dir == "asc" {
 		query = query.OrderBy(sort).OrderBy("id")
 	} else {
@@ -87,6 +95,7 @@ func Index(r *web.Request) *web.Response {
 		"tasks":      tasks.WithQueryString(),
 		"sort":       sort,
 		"dir":        dir,
+		"status":     q.Status,
 		"manage_all": authz.Can(r, "tasks.manage"),
 	})
 }

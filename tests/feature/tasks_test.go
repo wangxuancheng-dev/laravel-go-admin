@@ -106,6 +106,24 @@ func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
 	client.AssertDatabaseHas("tasks", db.Values{"id": theirs.ID, "status": "open"})
 }
 
+func TestTasksIndexFiltersByStatus(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	open := tasks.Task{UserID: admin.ID, Title: "Open one", Status: "open"}
+	done := tasks.Task{UserID: admin.ID, Title: "Done one", Status: "done"}
+	if err := model.Create(client.Context(), &open); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &done); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get("/tasks?status=done").AssertOK().AssertInertia("admin/tasks/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("status", "done")
+			props.Has("tasks.data")
+		})
+}
+
 func TestAPITasksCRUD(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{

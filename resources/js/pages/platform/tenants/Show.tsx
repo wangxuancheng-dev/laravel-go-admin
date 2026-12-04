@@ -21,10 +21,17 @@ import type {
     TenantOperationKind,
 } from '@/types';
 
+type InviteRow = {
+    id: number;
+    code: string;
+    expires_at: string;
+};
+
 type Props = {
     tenant: Tenant;
     database_url: string;
     operations: TenantOperation[];
+    invites?: InviteRow[];
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
     plans: string[];
@@ -55,6 +62,7 @@ export default function TenantShow({
     tenant,
     database_url,
     operations,
+    invites = [],
     backups,
     backup_policy,
     plans,
@@ -83,7 +91,7 @@ export default function TenantShow({
     // Operations run on a queue worker; refresh while one is unfinished.
     const poll = usePoll(
         3000,
-        { only: ['tenant', 'operations', 'backups', 'database_url', 'impersonation', 'plans', 'features'] },
+        { only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'impersonation', 'plans', 'features'] },
         { autoStart: false },
     );
     useEffect(() => {
@@ -375,6 +383,38 @@ export default function TenantShow({
                                         {t('Create invite link')}
                                     </Button>
                                 </div>
+                                {invites.length > 0 ? (
+                                    <div className="mt-4 space-y-2">
+                                        <p className="text-xs font-medium text-zinc-500">{t('Open invites')}</p>
+                                        <ul className="space-y-2">
+                                            {invites.map((invite) => (
+                                                <li
+                                                    key={invite.id}
+                                                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <p className="truncate font-mono text-xs">{invite.code}</p>
+                                                        <p className="text-xs text-zinc-500">
+                                                            {t('Expires')} {formatDateTime(invite.expires_at)}
+                                                        </p>
+                                                    </div>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            router.delete(`${path}/invites/${invite.id}`, options)
+                                                        }
+                                                    >
+                                                        {t('Revoke')}
+                                                    </Button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : (
+                                    <p className="mt-3 text-xs text-zinc-500">{t('No open invites.')}</p>
+                                )}
                             </CardContent>
                         </Card>
 

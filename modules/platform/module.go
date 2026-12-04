@@ -49,6 +49,7 @@ func routes(route *routing.Router) {
 		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")
 		route.Post("/platform/tenants/{tenant}/impersonation", impersonation.Store).Name("platform.tenants.impersonation.store")
 		route.Post("/platform/tenants/{tenant}/invites", invites.Store).Name("platform.tenants.invites.store")
+		route.Delete("/platform/tenants/{tenant}/invites/{invite}", invites.Destroy).Name("platform.tenants.invites.destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).

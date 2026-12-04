@@ -9,6 +9,8 @@ const (
 	SecTwoFactorChallenge = "two_factor.challenge"
 	SecTwoFactorSuccess   = "two_factor.success"
 	SecTwoFactorFailed    = "two_factor.failed"
+	SecTwoFactorCleared   = "two_factor.cleared"
+	SecSessionsRevoked    = "sessions.revoked"
 	SecImpersonation      = "impersonation"
 	SecPasskeyRegister    = "passkey.register"
 	SecPasskeyLogin       = "passkey.login"

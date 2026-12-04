@@ -23,5 +23,5 @@ type WebhookDelivery struct {
 	Error             *string          `json:"error"`
 	CreatedAt         time.Time        `json:"created_at"`
 	UpdatedAt         time.Time        `json:"updated_at"`
-	Endpoint          *WebhookEndpoint `json:"endpoint,omitzero" model:"belongs_to"`
+	Endpoint          *WebhookEndpoint `json:"endpoint,omitzero" model:"belongs_to,foreign_key=webhook_endpoint_id"`
 }

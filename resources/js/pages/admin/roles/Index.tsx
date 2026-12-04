@@ -21,6 +21,7 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
     const t = useT();
     const manage = useCan()('roles.manage');
     const [search, setSearch] = useState(q);
+    const filtered = Boolean(q);
 
     const filterParams = useMemo(() => ({ q: search.trim() || undefined }), [search]);
 
@@ -114,7 +115,11 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
                         {t('Clear')}
                     </Button>
                 </form>
-                <DataTable columns={columns} data={roles} />
+                <DataTable
+                    columns={columns}
+                    data={roles}
+                    empty={filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No roles.')}
+                />
             </div>
         </Page>
     );
