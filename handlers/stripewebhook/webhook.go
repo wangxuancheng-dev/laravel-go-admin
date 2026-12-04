@@ -66,6 +66,14 @@ func Handle(r *web.Request) *web.Response {
 			}
 			return web.Fail(err)
 		}
+		// Retried checkout for a deleted tenant must not attach to a reused code.
+		if ev.Created > 0 && tenant.CreatedAt.After(time.Unix(ev.Created, 0)) {
+			return web.JSON(map[string]string{"received": "true"})
+		}
+		if sess.Customer != "" && tenant.StripeCustomerID != nil && *tenant.StripeCustomerID != "" &&
+			*tenant.StripeCustomerID != sess.Customer {
+			return web.JSON(map[string]string{"received": "true"})
+		}
 		vals := db.Values{
 			"stripe_status":   "active",
 			"trial_ends_at":   nil,
@@ -128,10 +136,18 @@ func Handle(r *web.Request) *web.Response {
 			subID != "" && subID != *tenant.StripeSubscriptionID {
 			return web.JSON(map[string]string{"received": "true"})
 		}
+		linked := tenant.StripeSubscriptionID != nil && *tenant.StripeSubscriptionID != ""
+		// After delete cleared the link, a late updated must not re-attach the
+		// old subscription; only created/checkout may establish a new one.
+		if ev.Type == "customer.subscription.updated" && !linked && subID != "" {
+			return web.JSON(map[string]string{"received": "true"})
+		}
 
 		plan := tenant.Plan
-		canceled := ev.Type == "customer.subscription.deleted" || sub.Status == "canceled" || sub.Status == "unpaid"
-		if canceled {
+		inactive := ev.Type == "customer.subscription.deleted" ||
+			sub.Status == "canceled" || sub.Status == "unpaid" ||
+			sub.Status == "incomplete_expired" || sub.Status == "paused"
+		if inactive {
 			plan = "free"
 		} else if len(sub.Items.Data) > 0 {
 			if mapped := cfgPlan.PlanForPrice(sub.Items.Data[0].Price.ID); mapped != "" {
@@ -147,17 +163,19 @@ func Handle(r *web.Request) *web.Response {
 		if customer != "" && (tenant.StripeCustomerID == nil || *tenant.StripeCustomerID != customer) {
 			vals["stripe_customer_id"] = customer
 		}
-		if subID != "" && (tenant.StripeSubscriptionID == nil || *tenant.StripeSubscriptionID == "") {
+		if subID != "" && !linked {
 			vals["stripe_subscription_id"] = subID
 		}
-		if ev.Type == "customer.subscription.deleted" {
+		// Dead subscriptions only: keep the ID for unpaid/paused so a later
+		// updated can match, and checkout stays blocked until Stripe ends it.
+		if ev.Type == "customer.subscription.deleted" || sub.Status == "incomplete_expired" {
 			vals["stripe_subscription_id"] = nil
 		}
 		if err := model.Update(platform, &tenant, vals); err != nil {
 			return web.Fail(err)
 		}
-		if canceled {
-			// Drop operator/trial deadlines when Stripe ends the paid plan.
+		if inactive {
+			// Drop operator/trial deadlines when Stripe ends or pauses the paid plan.
 			if err := features.SetPlan(platform, &tenant, plan, nil, nil); err != nil {
 				return web.Fail(err)
 			}
@@ -195,11 +213,16 @@ func findSubscriptionTenant(platform context.Context, customer, tenantCode strin
 		if byCustomer != nil && byCustomer.ID != tenant.ID {
 			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
 		}
-		// Code-only match with a customer Stripe doesn't already link: refuse
-		// when the tenant was created after the event (reused tenant code).
-		if byCustomer == nil && customer != "" && eventCreated > 0 &&
-			tenant.CreatedAt.After(time.Unix(eventCreated, 0)) {
-			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+		if byCustomer == nil && customer != "" {
+			// Code-only match must not overwrite a different Stripe customer.
+			if tenant.StripeCustomerID != nil && *tenant.StripeCustomerID != "" &&
+				*tenant.StripeCustomerID != customer {
+				return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+			}
+			// Refuse when the tenant was created after the event (reused tenant code).
+			if eventCreated > 0 && tenant.CreatedAt.After(time.Unix(eventCreated, 0)) {
+				return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+			}
 		}
 		return tenant, nil
 	}

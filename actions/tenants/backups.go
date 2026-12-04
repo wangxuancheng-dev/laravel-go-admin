@@ -66,10 +66,11 @@ func RetireBackups(ctx context.Context, code string, tenantID int64) error {
 			errs = append(errs, err)
 		}
 	}
-	if err := disk.DeleteDirectory(ctx, from); err != nil {
-		errs = append(errs, err)
+	if len(errs) > 0 {
+		// Leave the source directory alone so unmoved files stay recoverable.
+		return errors.Join(errs...)
 	}
-	return errors.Join(errs...)
+	return disk.DeleteDirectory(ctx, from)
 }
 
 // ListBackups returns the tenant's backups, newest first.

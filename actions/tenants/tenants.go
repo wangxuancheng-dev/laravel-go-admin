@@ -43,6 +43,12 @@ func Create(ctx context.Context, in Input) (models.Tenant, error) {
 		if dsn, err = newSQLiteDatabase(ctx, in.Code, ""); err != nil {
 			return models.Tenant{}, err
 		}
+		// A leftover file from failover/delete must not become the new tenant's DB.
+		if path, ok := sqlitePath(dsn); ok {
+			if _, err := os.Stat(path); err == nil {
+				return models.Tenant{}, fmt.Errorf("actions: sqlite database %s already exists", path)
+			}
+		}
 	} else if err := EnsureDatabaseAvailable(ctx, dsn, 0); err != nil {
 		return models.Tenant{}, err
 	}

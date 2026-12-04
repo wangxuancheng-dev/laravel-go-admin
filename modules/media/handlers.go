@@ -312,8 +312,13 @@ func quarantine(r *web.Request, file *MediaFile) error {
 
 func unquarantine(r *web.Request, file *MediaFile) error {
 	data, err := tenancy.PrivateDisk().Get(r, file.Path)
+	fromPrivate := err == nil
 	if err != nil {
-		return err
+		// Rows trashed before quarantine still live on the public disk.
+		data, err = tenancy.PublicDisk().Get(r, file.Path)
+		if err != nil {
+			return err
+		}
 	}
 	ext := strings.TrimPrefix(filepath.Ext(file.Path), ".")
 	if ext == "" {
@@ -328,7 +333,11 @@ func unquarantine(r *web.Request, file *MediaFile) error {
 		_ = tenancy.DeletePublic(r, stored)
 		return err
 	}
-	_ = tenancy.PrivateDisk().Delete(r, old)
+	if fromPrivate {
+		_ = tenancy.PrivateDisk().Delete(r, old)
+	} else if old != stored {
+		_ = tenancy.DeletePublic(r, old)
+	}
 	return nil
 }
 

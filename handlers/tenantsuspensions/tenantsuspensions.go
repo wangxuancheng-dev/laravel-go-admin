@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/jobs"
 	"app/models"
 )
 
@@ -24,6 +25,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	if tenant.Status != models.TenantSuspended {
 		return web.Abort(http.StatusConflict)
+	}
+	busy, err := jobs.TenantBusy(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if busy {
+		inertia.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
+		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
 	if _, err := tenants.Probe(r, tenant); errors.Is(err, tenants.ErrUnusableDatabase) {

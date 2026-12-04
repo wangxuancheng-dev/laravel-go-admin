@@ -45,14 +45,9 @@ func addSoftDeletesIfMissing(ctx context.Context) error {
 		if !exists {
 			continue
 		}
-		has, err := schema.HasIndex(ctx, index.table, index.name)
-		if err != nil {
-			return err
-		}
-		if has {
-			continue
-		}
-		if err := schemautil.UniqueAmongActive(ctx, index.name, index.table, index.columns...); err != nil {
+		// Older DBs may already have a full unique index under this name from
+		// the original create_* migration; replace it with the partial one.
+		if err := schemautil.EnsureUniqueAmongActive(ctx, index.name, index.table, index.columns...); err != nil {
 			return err
 		}
 	}

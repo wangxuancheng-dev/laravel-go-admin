@@ -404,6 +404,70 @@ func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
 	})
 }
 
+func TestLateStripeUpdatedAfterDeleteIsIgnored(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := model.Update(client.Context(), &tenant, db.Values{
+		"plan": "pro", "stripe_customer_id": "cus_late", "stripe_subscription_id": "sub_late", "stripe_status": "active",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	stripe := client.NewBrowser()
+	sendStripeEvent(t, stripe, "customer.subscription.deleted", map[string]any{
+		"id": "sub_late", "customer": "cus_late", "status": "canceled",
+		"items": map[string]any{"data": []any{}},
+	})
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "free"})
+
+	sendStripeEvent(t, stripe, "customer.subscription.updated", map[string]any{
+		"id": "sub_late", "customer": "cus_late", "status": "active",
+		"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+	})
+	after := findTenant(t, client, "acme")
+	if after.Plan != "free" {
+		t.Fatalf("late updated reactivated plan=%q", after.Plan)
+	}
+	if after.StripeSubscriptionID != nil && *after.StripeSubscriptionID != "" {
+		t.Fatalf("late updated re-linked subscription %q", *after.StripeSubscriptionID)
+	}
+}
+
+func TestStripeInactiveStatusesDropToFree(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+
+	for _, status := range []string{"incomplete_expired", "paused"} {
+		t.Run(status, func(t *testing.T) {
+			if err := model.Update(client.Context(), &tenant, db.Values{
+				"plan": "pro", "stripe_customer_id": "cus_" + status,
+				"stripe_subscription_id": "sub_" + status, "stripe_status": "active",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			sendStripeEvent(t, client.NewBrowser(), "customer.subscription.updated", map[string]any{
+				"id": "sub_" + status, "customer": "cus_" + status, "status": status,
+				"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+			})
+			after := findTenant(t, client, "acme")
+			if after.Plan != "free" {
+				t.Fatalf("plan=%q after %s", after.Plan, status)
+			}
+			if status == "incomplete_expired" {
+				if after.StripeSubscriptionID != nil && *after.StripeSubscriptionID != "" {
+					t.Fatalf("subscription still linked after incomplete_expired")
+				}
+			} else if after.StripeSubscriptionID == nil || *after.StripeSubscriptionID != "sub_"+status {
+				t.Fatalf("paused should keep subscription id, got %v", after.StripeSubscriptionID)
+			}
+		})
+	}
+}
+
 func TestStripePortalReturnsToBilling(t *testing.T) {
 	stripe := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))

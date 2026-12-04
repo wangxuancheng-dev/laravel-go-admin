@@ -27,6 +27,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_210100_create_ip_allowlist_entries_table", Run: createIPAllowlistEntriesTable},
 	{Name: "2026_12_04_210200_create_import_jobs_table", Run: createImportJobsTable},
 	{Name: "2026_12_05_110000_add_soft_deletes_if_missing", Run: addSoftDeletesIfMissing},
+	{Name: "2026_12_05_120000_replace_full_unique_indexes_among_active", Run: replaceFullUniqueIndexesAmongActive},
 }
 
 var platform = []db.Migration{

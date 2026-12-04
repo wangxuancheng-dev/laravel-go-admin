@@ -3,8 +3,10 @@ package feature_test
 import (
 	"context"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,6 +154,44 @@ func TestTenantRunsOneOperationAtATime(t *testing.T) {
 		Post(tenantPath+"/operations", url.Values{"kind": {models.OperationMigrate}}).
 		AssertRedirect(tenantPath)
 	client.AssertDatabaseMissing("tenant_operations", db.Values{"kind": models.OperationMigrate})
+}
+
+func TestTenantResumeRefusesWhileBusy(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	tenant := provisionAcme(t, client)
+	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+	platform := client.ActingAs(&admin)
+	platform.Post(tenantPath+"/suspension", nil).AssertRedirect(tenantPath)
+	if err := model.Create(client.Context(), &models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationRestore, Status: models.OperationRunning,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	platform.Delete(tenantPath+"/suspension").AssertRedirect(tenantPath).
+		AssertFlash("error", "Another operation on this tenant hasn't finished yet.")
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
+}
+
+func TestCreateRefusesLeftoverSQLiteFile(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	dir := tenancy.StoragePath(client.Context(), "tenants")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	leftover := filepath.Join(dir, "reuse.sqlite")
+	if err := os.WriteFile(leftover, []byte{}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := tenants.Create(client.Context(), tenants.Input{
+		Code:  "reuse",
+		Name:  "Reuse",
+		Admin: actions.UserInput{Name: "Owner", Email: "owner@reuse.test", Password: "ReuseSecret1"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("Create error = %v, want leftover sqlite refusal", err)
+	}
 }
 
 func TestTenantJobsRunInTheirTenantsDatabase(t *testing.T) {
