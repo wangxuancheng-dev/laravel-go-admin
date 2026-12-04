@@ -248,6 +248,47 @@ func TestStripeWebhookPassesTheIPAllowlist(t *testing.T) {
 	client.AssertDatabaseHas("tenants", db.Values{"code": "acme", "stripe_customer_id": "cus_1"})
 }
 
+func TestAPIRespectsTheIPAllowlist(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(tenantCtx, &models.IPAllowlistEntry{CIDR: "203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().WithIP("198.51.100.1").
+		PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
+			"email": "owner@acme.test", "password": "AcmeSecret1",
+		}).AssertForbidden()
+
+	client.NewBrowser().WithIP("203.0.113.7").
+		PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
+			"email": "owner@acme.test", "password": "AcmeSecret1",
+		}).AssertOK()
+}
+
+func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := features.SaveMatrix(client.Context(), map[string][]string{
+		"free":       {"articles"},
+		"pro":        {"articles", "backups"},
+		"enterprise": {"articles", "backups", "impersonation", "metering"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
+		"email": "owner@acme.test", "password": "AcmeSecret1",
+	}).AssertForbidden()
+}
+
 func TestPasskeysUseTheTenantHost(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)

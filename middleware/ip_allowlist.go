@@ -7,7 +7,7 @@ import (
 )
 
 // IPAllowlist blocks requests when the tenant/platform DB has entries and the
-// client IP is not among them. An empty list leaves the console open.
+// client IP is not among them. An empty list leaves the console and API open.
 type IPAllowlist struct{}
 
 func (IPAllowlist) Handle(r *web.Request, next web.Next) *web.Response {
@@ -20,7 +20,7 @@ func (IPAllowlist) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		return web.Abortf(403, "Your IP address is not allowed to access this console.")
+		return web.Abortf(403, "Your IP address is not allowed to access this application.")
 	}
 	return next(r)
 }

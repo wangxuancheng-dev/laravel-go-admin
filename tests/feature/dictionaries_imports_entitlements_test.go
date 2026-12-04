@@ -286,6 +286,30 @@ func TestSocialLoginMatchesAnExistingEmailWhateverItsCase(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"email": "admin@example.com", "provider": "google"})
 }
 
+func TestSocialLoginDoesNotTakeOverUnverifiedAccounts(t *testing.T) {
+	t.Setenv("AUTH_REGISTER", "true")
+	client, _ := seeded(t, "admin@example.com")
+	pending := models.User{Name: "Pending", Email: "pending@example.com", Password: "hashed"}
+	if err := model.Create(client.Context(), &pending); err != nil {
+		t.Fatal(err)
+	}
+
+	client.FakeSocial(social.Google, &social.Profile{
+		Provider:      social.Google,
+		ID:            "google-pending",
+		Email:         "pending@example.com",
+		EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/login")
+
+	saved, err := model.Query[models.User]().Find(client.Context(), pending.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Provider != nil {
+		t.Fatalf("provider linked unexpectedly: %v", saved.Provider)
+	}
+}
+
 func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	ctx := client.Context()

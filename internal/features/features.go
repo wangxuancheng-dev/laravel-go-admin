@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"sync"
 	"time"
@@ -9,11 +10,24 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
 )
+
+// Require denies requests when the current tenant's plan lacks Flag.
+type Require struct {
+	Flag string
+}
+
+func (m Require) Handle(r *web.Request, next web.Next) *web.Response {
+	if !Enabled(r, m.Flag) {
+		return web.Abort(http.StatusForbidden)
+	}
+	return next(r)
+}
 
 // Built-in defaults used until (and as fallback when) plan_entitlements is empty.
 var defaults = map[string][]string{

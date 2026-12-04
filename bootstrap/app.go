@@ -95,6 +95,7 @@ func Options() laravel.Options {
 			m.API.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
+				appmw.IPAllowlist{},
 			)
 		},
 		Views: resources.Views,

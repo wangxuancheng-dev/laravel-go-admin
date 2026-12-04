@@ -31,6 +31,7 @@ import (
 	"app/handlers/usertwofactorclears"
 	"app/handlers/webauthn"
 	"app/handlers/webhooks"
+	"app/internal/features"
 	"app/internal/module"
 )
 
@@ -134,7 +135,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Delete(prefix+"/roles/{role}/force", roleforcedestroys.Destroy).Name(name + "roles.force-destroy")
 	})
 
-	route.Middleware(authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: "api"}, authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
 		route.Get(prefix+"/api-tokens", apitokens.Index).Name(name + "api-tokens.index")
 		route.Post(prefix+"/api-tokens", apitokens.StoreForSession).Name(name + "api-tokens.store")
 		route.Delete(prefix+"/api-tokens/{token}", apitokens.DestroyOne).Name(name + "api-tokens.destroy")

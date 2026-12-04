@@ -50,6 +50,14 @@ func Callback(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", "No account matches that sign-in, and registration is closed.")
 		return web.RedirectRoute("login")
 	}
+	if errors.Is(err, errUnverifiedLocal) {
+		inertia.Flash(r, "error", "Verify that email (or sign in with your password) before linking a social account.")
+		return web.RedirectRoute("login")
+	}
+	if errors.Is(err, errProviderConflict) {
+		inertia.Flash(r, "error", "That email is already linked to a different sign-in provider.")
+		return web.RedirectRoute("login")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -71,9 +79,18 @@ func Callback(r *web.Request) *web.Response {
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
 
-// errSignUpClosed refuses to create an account when sign-up is closed (or
-// needs an invite, which a social login can't carry).
-var errSignUpClosed = errors.New("sign-up is closed")
+var (
+	// errSignUpClosed refuses to create an account when sign-up is closed (or
+	// needs an invite, which a social login can't carry).
+	errSignUpClosed = errors.New("sign-up is closed")
+	// errUnverifiedLocal refuses to attach OAuth to a password account that
+	// never verified its email — otherwise an attacker who registered first
+	// could be taken over by whoever controls that inbox at the IdP.
+	errUnverifiedLocal = errors.New("local account email is unverified")
+	// errProviderConflict refuses to rebind an account that already uses
+	// another social provider.
+	errProviderConflict = errors.New("email linked to another provider")
+)
 
 func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.User, error) {
 	linked, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).
@@ -125,17 +142,17 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 		return nil, err
 	}
 
-	values := db.Values{}
+	if user.Provider != nil && *user.Provider != string(profile.Provider) {
+		return nil, errProviderConflict
+	}
 	if user.EmailVerifiedAt == nil {
-		now := date.Now(ctx)
-		values["email_verified_at"] = now
+		return nil, errUnverifiedLocal
 	}
 	if user.Provider == nil {
-		values["provider"] = string(profile.Provider)
-		values["provider_id"] = profile.ID
-	}
-	if len(values) > 0 {
-		if err := model.Update(ctx, &user, values); err != nil {
+		if err := model.Update(ctx, &user, db.Values{
+			"provider":    string(profile.Provider),
+			"provider_id": profile.ID,
+		}); err != nil {
 			return nil, err
 		}
 	}
