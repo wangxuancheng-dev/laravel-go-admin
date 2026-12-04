@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -44,7 +45,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		r.Session().Flash("status", "No matching tasks to update.")
+		inertia.Flash(r, "error", "No matching tasks to update.")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -57,7 +58,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Task: task})
 	}
 
-	r.Session().Flash("status", "Tasks updated.")
+	inertia.Flash(r, "status", "Tasks updated.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -72,7 +73,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		r.Session().Flash("status", "No matching tasks to delete.")
+		inertia.Flash(r, "error", "No matching tasks to delete.")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -84,7 +85,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		events.Publish(r, Deleted{Task: task})
 	}
 
-	r.Session().Flash("status", "Tasks deleted.")
+	inertia.Flash(r, "status", "Tasks deleted.")
 	return web.RedirectRoute("tasks.index")
 }
 

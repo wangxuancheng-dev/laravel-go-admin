@@ -81,7 +81,7 @@ func Store(r *web.Request) *web.Response {
 		})
 	}
 	r.Session().Flash("webhook_secret", secret)
-	r.Session().Flash("status", "Webhook created. Copy the signing secret now.")
+	inertia.Flash(r, "status", "Webhook created. Copy the signing secret now.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -96,7 +96,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	r.Session().Flash("status", "Webhook deleted.")
+	inertia.Flash(r, "status", "Webhook deleted.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -113,7 +113,7 @@ func RotateSecret(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"id": id, "secret": secret})
 	}
 	r.Session().Flash("webhook_secret", secret)
-	r.Session().Flash("status", "Webhook signing secret rotated. Copy it now.")
+	inertia.Flash(r, "status", "Webhook signing secret rotated. Copy it now.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -132,6 +132,6 @@ func RetryDelivery(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	r.Session().Flash("status", "Webhook delivery queued for retry.")
+	inertia.Flash(r, "status", "Webhook delivery queued for retry.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }

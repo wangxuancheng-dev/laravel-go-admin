@@ -65,7 +65,7 @@ func Retry(r *web.Request) *web.Response {
 	if err := queue.Retry(r, job); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Failed job queued for retry.")
+	inertia.Flash(r, "status", "Failed job queued for retry.")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }
 
@@ -85,6 +85,6 @@ func Destroy(r *web.Request) *web.Response {
 	if _, err := store.Forget(r, job.ID); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Failed job discarded.")
+	inertia.Flash(r, "status", "Failed job discarded.")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }

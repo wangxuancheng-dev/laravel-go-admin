@@ -40,7 +40,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !features.TenantHas(r, &tenant, "impersonation") {
-		r.Session().Flash("status", "Impersonation is not enabled for this plan.")
+		inertia.Flash(r, "error", "Impersonation is not enabled for this plan.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	form, err := r.Validate[Form]()
@@ -80,7 +80,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Created(payload)
 		}
 		r.Session().Flash("impersonation", payload)
-		r.Session().Flash("status", "Impersonation link created. Open it within 5 minutes.")
+		inertia.Flash(r, "status", "Impersonation link created. Open it within 5 minutes.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
@@ -102,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Created(payload)
 	}
 	r.Session().Flash("impersonation", payload)
-	r.Session().Flash("status", "Impersonation token issued. Copy it now; it is shown once.")
+	inertia.Flash(r, "status", "Impersonation token issued. Copy it now; it is shown once.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -136,7 +136,7 @@ func Consume(r *web.Request) *web.Response {
 		"tenant": tenantCode,
 	})
 	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{"via": "session_link"})
-	r.Session().Flash("status", "You are signed in via platform impersonation.")
+	inertia.Flash(r, "status", "You are signed in via platform impersonation.")
 	return web.RedirectRoute("dashboard")
 }
 

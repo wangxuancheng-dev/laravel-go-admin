@@ -121,7 +121,7 @@ func StoreForSession(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Flash("api_token_plain", plain)
-	r.Session().Flash("status", "Personal access token created. Copy it now; it is shown once.")
+	inertia.Flash(r, "status", "Personal access token created. Copy it now; it is shown once.")
 	_ = token
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
@@ -150,7 +150,7 @@ func DestroyOne(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	r.Session().Flash("status", "Token revoked.")
+	inertia.Flash(r, "status", "Token revoked.")
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
 

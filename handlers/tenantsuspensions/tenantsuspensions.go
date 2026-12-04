@@ -3,6 +3,7 @@ package tenantsuspensions
 import (
 	"net/http"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -31,6 +32,6 @@ func transition(r *web.Request, from, to, status string) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", status)
+	inertia.Flash(r, "status", status)
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

@@ -82,7 +82,7 @@ func Setup(r *web.Request) *web.Response {
 		return web.Abort(401)
 	}
 	if user.HasTwoFactor() {
-		r.Session().Flash("status", "Two-factor authentication is already enabled.")
+		inertia.Flash(r, "error", "Two-factor authentication is already enabled.")
 		return web.Redirect(tenancy.Path(r, "/profile"))
 	}
 	issuer := config.From(r).App.Name
@@ -120,7 +120,7 @@ func Confirm(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Two-factor authentication enabled.")
+	inertia.Flash(r, "status", "Two-factor authentication enabled.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -150,7 +150,7 @@ func Disable(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Two-factor authentication disabled.")
+	inertia.Flash(r, "status", "Two-factor authentication disabled.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

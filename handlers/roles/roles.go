@@ -101,7 +101,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "Role created.")
+	inertia.Flash(r, "status", "Role created.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -140,7 +140,7 @@ func Update(r *web.Request) *web.Response {
 	oplog.SetChanges(r, before, map[string]any{
 		"name": form.Name, "slug": form.Slug, "permission_ids": form.PermissionIDs,
 	})
-	r.Session().Flash("status", "Role updated.")
+	inertia.Flash(r, "status", "Role updated.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -157,7 +157,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "Role moved to trash.")
+	inertia.Flash(r, "status", "Role moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 

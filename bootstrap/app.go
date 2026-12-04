@@ -130,7 +130,6 @@ func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
 		"name":                 config.From(r).App.Name,
-		"status":               r.Session().Get("status"),
 		"console":              scope,
 		"base":                 tenancy.Path(r, ""),
 		"demo":                 config.From(r).App.Env == config.Local,

@@ -9,6 +9,7 @@ import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
+import { SecretValue } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -204,7 +205,7 @@ export default function WebhooksIndex({
                             <CardDescription>{t('It will not be shown again.')}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p className="break-all font-mono text-sm">{secret}</p>
+                            <SecretValue value={secret} />
                         </CardContent>
                     </Card>
                 ) : null}

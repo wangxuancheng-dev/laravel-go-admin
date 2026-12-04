@@ -144,7 +144,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("database_url", "The tenant database couldn't be provisioned. Check the database URL; the details are in the server log.")
 	}
 
-	r.Session().Flash("status", "Tenant provisioned.")
+	inertia.Flash(r, "status", "Tenant provisioned.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -189,7 +189,7 @@ func Update(r *web.Request) *web.Response {
 	if err := tenants.UpdateProfile(r, &tenant, form.Name, hosts); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Tenant profile updated.")
+	inertia.Flash(r, "status", "Tenant profile updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

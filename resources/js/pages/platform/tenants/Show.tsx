@@ -1,8 +1,9 @@
-import { Link, router, usePoll } from '@inertiajs/react';
+import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
+import { SecretValue } from '@/components/copy-button';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -79,6 +80,12 @@ export default function TenantShow({
     const [busy, setBusy] = useState(false);
     const [plan, setPlan] = useState(tenant.plan || 'free');
     const [impersonateEmail, setImpersonateEmail] = useState('');
+    // Flash lasts one response; keep the link after the page polls.
+    const flashedInvite = usePage().flash.invite_link;
+    const [inviteLink, setInviteLink] = useState(flashedInvite ?? '');
+    useEffect(() => {
+        if (flashedInvite) setInviteLink(flashedInvite);
+    }, [flashedInvite]);
     const path = `/platform/tenants/${tenant.id}`;
     const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
     const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
@@ -448,9 +455,7 @@ export default function TenantShow({
                                                 ? t('Open this link within 5 minutes')
                                                 : t('Copy this token now')}
                                         </p>
-                                        <p className="break-all font-mono text-xs">
-                                            {impersonation.url || impersonation.token}
-                                        </p>
+                                        <SecretValue value={impersonation.url || impersonation.token || ''} />
                                         <p className="text-zinc-600">
                                             {impersonation.email} @ {impersonation.host_hint}
                                         </p>
@@ -501,6 +506,12 @@ export default function TenantShow({
                                         {t('Create invite link')}
                                     </Button>
                                 </div>
+                                {inviteLink ? (
+                                    <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+                                        <p className="font-medium">{t('Send this invite link to the new user')}</p>
+                                        <SecretValue value={inviteLink} />
+                                    </div>
+                                ) : null}
                                 {invites.length > 0 ? (
                                     <div className="mt-4 space-y-2">
                                         <p className="text-xs font-medium text-zinc-500">{t('Open invites')}</p>

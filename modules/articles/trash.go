@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -20,12 +21,12 @@ func Restore(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &article); err != nil {
 		if db.IsUniqueViolation(err) {
-			r.Session().Flash("status", "Can't restore: that slug is already in use.")
+			inertia.Flash(r, "error", "Can't restore: that slug is already in use.")
 			return web.Redirect("/articles?trash=1")
 		}
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Article restored.")
+	inertia.Flash(r, "status", "Article restored.")
 	return web.Redirect("/articles?trash=1")
 }
 
@@ -38,7 +39,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err := softdelete.ForceDelete(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Article permanently deleted.")
+	inertia.Flash(r, "status", "Article permanently deleted.")
 	return web.Redirect("/articles?trash=1")
 }
 

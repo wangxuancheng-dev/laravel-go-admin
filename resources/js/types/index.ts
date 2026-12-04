@@ -27,7 +27,6 @@ export type Impersonating = {
 
 export type SharedProps = {
     name: string;
-    status?: string | null;
     console: 'platform' | 'tenant';
     base: string;
     demo: boolean;
@@ -172,3 +171,16 @@ export type OperationLog = {
     created_at: string;
     user?: AuthUser | null;
 };
+
+declare module '@inertiajs/core' {
+    export interface InertiaConfig {
+        flashDataType: {
+            /** A success message for the console's toast. */
+            status?: string;
+            /** A failure message; its toast stays until dismissed. */
+            error?: string;
+            /** A tenant invite link the platform shows once. */
+            invite_link?: string;
+        };
+    }
+}

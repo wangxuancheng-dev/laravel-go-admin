@@ -1,16 +1,15 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { AuthNotice } from '@/components/auth-notice';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
-import type { SharedProps } from '@/types';
 
 export default function ForgotPassword() {
-    const { props } = usePage<SharedProps>();
     const t = useT();
     const form = useForm({ email: '' });
 
@@ -29,11 +28,7 @@ export default function ForgotPassword() {
                         <CardDescription>{t('Enter your email and we will send a reset link.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {props.status ? (
-                            <p role="status" className="mb-4 text-sm text-zinc-700">
-                                {t(String(props.status))}
-                            </p>
-                        ) : null}
+                        <AuthNotice />
                         <form className="space-y-4" onSubmit={submit}>
                             <TextField
                                 id="email"

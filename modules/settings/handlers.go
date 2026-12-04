@@ -52,7 +52,7 @@ func Update(r *web.Request) *web.Response {
 		beforeAny[k] = v
 	}
 	oplog.SetChanges(r, beforeAny, after)
-	r.Session().Flash("status", "Settings saved.")
+	inertia.Flash(r, "status", "Settings saved.")
 	return web.RedirectRoute("settings.edit")
 }
 

@@ -1,0 +1,45 @@
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
+
+import { useT } from '@/lib/i18n';
+import { dismissToast, useToasts } from '@/lib/toast';
+import { cn } from '@/lib/utils';
+
+export function Toaster() {
+    const t = useT();
+    const toasts = useToasts();
+
+    return (
+        <div className="pointer-events-none fixed inset-x-4 top-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96">
+            {toasts.map((item) => {
+                const Icon = item.kind === 'error' ? CircleAlert : CircleCheck;
+                return (
+                    <div
+                        key={item.id}
+                        role={item.kind === 'error' ? 'alert' : 'status'}
+                        className={cn(
+                            'pointer-events-auto flex w-full items-start gap-3 rounded-xl border bg-white px-4 py-3 text-sm shadow-lg',
+                            item.kind === 'error' ? 'border-red-200 text-red-800' : 'border-zinc-200 text-zinc-700',
+                        )}
+                    >
+                        <Icon
+                            aria-hidden
+                            className={cn(
+                                'mt-0.5 h-4 w-4 shrink-0',
+                                item.kind === 'error' ? 'text-red-500' : 'text-emerald-500',
+                            )}
+                        />
+                        <p className="min-w-0 flex-1 break-words">{t(item.message)}</p>
+                        <button
+                            type="button"
+                            aria-label={t('Dismiss')}
+                            className="shrink-0 text-zinc-400 hover:text-zinc-700"
+                            onClick={() => dismissToast(item.id)}
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}

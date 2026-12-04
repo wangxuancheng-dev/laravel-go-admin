@@ -3,6 +3,7 @@ package userrestores
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -26,11 +27,11 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &user); err != nil {
 		if db.IsUniqueViolation(err) {
-			r.Session().Flash("status", "Can't restore: that email is already in use.")
+			inertia.Flash(r, "error", "Can't restore: that email is already in use.")
 			return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 		}
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "User restored.")
+	inertia.Flash(r, "status", "User restored.")
 	return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 }

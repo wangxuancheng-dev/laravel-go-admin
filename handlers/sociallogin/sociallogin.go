@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -46,14 +47,14 @@ func Callback(r *web.Request) *web.Response {
 
 	user, err := findOrCreateUser(r, profile)
 	if errors.Is(err, errSignUpClosed) {
-		r.Session().Flash("status", "No account matches that sign-in, and registration is closed.")
+		inertia.Flash(r, "error", "No account matches that sign-in, and registration is closed.")
 		return web.RedirectRoute("login")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	if user == nil {
-		r.Session().Flash("status", "We couldn't confirm your email address.")
+		inertia.Flash(r, "error", "We couldn't confirm your email address.")
 		return web.RedirectRoute("login")
 	}
 	if user.HasTwoFactor() {

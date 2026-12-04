@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -25,6 +26,6 @@ func Store(r *web.Request) *web.Response {
 	}
 	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	seclog.FromRequest(r, models.SecSessionsRevoked, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	r.Session().Flash("status", "All sessions for this user will be signed out.")
+	inertia.Flash(r, "status", "All sessions for this user will be signed out.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

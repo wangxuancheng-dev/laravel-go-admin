@@ -28,7 +28,7 @@ func Resend(r *web.Request) *web.Response {
 	if err := auth.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "A new verification link has been sent.")
+	inertia.Flash(r, "status", "A new verification link has been sent.")
 	return web.Back()
 }
 
@@ -36,6 +36,6 @@ func Verify(r *web.Request) *web.Response {
 	if _, err := auth.VerifyEmail[models.User](r); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Your email address has been verified.")
+	inertia.Flash(r, "status", "Your email address has been verified.")
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }

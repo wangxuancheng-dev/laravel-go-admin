@@ -121,7 +121,7 @@ func Store(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.Created(present(r, file))
 	}
-	r.Session().Flash("status", "File uploaded.")
+	inertia.Flash(r, "status", "File uploaded.")
 	return web.RedirectRoute("media.index")
 }
 
@@ -230,7 +230,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	r.Session().Flash("status", "File moved to trash.")
+	inertia.Flash(r, "status", "File moved to trash.")
 	return web.RedirectRoute("media.index")
 }
 
@@ -243,7 +243,7 @@ func Restore(r *web.Request) *web.Response {
 	if err := softdelete.Restore(r, &file); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "File restored.")
+	inertia.Flash(r, "status", "File restored.")
 	return web.Redirect("/media?trash=1")
 }
 
@@ -259,7 +259,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err := softdelete.ForceDelete(r, &file); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "File permanently deleted.")
+	inertia.Flash(r, "status", "File permanently deleted.")
 	return web.Redirect("/media?trash=1")
 }
 

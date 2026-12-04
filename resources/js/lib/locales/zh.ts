@@ -716,6 +716,13 @@ export const zh: Record<string, string> = {
     'Save entitlements for every plan?': '保存所有套餐的权益？',
     'Every tenant on an affected plan gains or loses these features and quotas right away.':
         '受影响套餐下的所有租户将立即获得或失去这些功能和配额。',
+    // Toasts, list filters, pagination and bulk actions
+    'Copied to clipboard.': '已复制到剪贴板。',
+    'Could not copy. Select the text and copy it manually.': '复制失败，请手动选中文本复制。',
+    Copy: '复制',
+    Dismiss: '关闭',
+    'Send this invite link to the new user': '请将此邀请链接发送给新用户',
+    'Invite link created.': '邀请链接已创建。',
 };
 
 /** Field names as the server words them in validation messages. */

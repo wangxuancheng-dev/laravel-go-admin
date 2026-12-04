@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -69,7 +70,7 @@ func RegisterFinish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecPasskeyRegister, &user.ID, user.Email, nil)
-	r.Session().Flash("status", "Passkey registered.")
+	inertia.Flash(r, "status", "Passkey registered.")
 	if r.ExpectsJSON() {
 		return web.Created(map[string]string{"status": "ok"})
 	}
@@ -91,7 +92,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Passkey removed.")
+	inertia.Flash(r, "status", "Passkey removed.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

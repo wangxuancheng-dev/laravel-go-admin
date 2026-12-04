@@ -3,6 +3,7 @@ package tenantoperations
 import (
 	"errors"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -40,24 +41,24 @@ func Store(r *web.Request) *web.Response {
 	}
 	if (form.Kind == models.OperationBackup || form.Kind == models.OperationRestore) &&
 		!features.TenantHas(r, &tenant, "backups") {
-		r.Session().Flash("status", "Backups are not enabled for this plan.")
+		inertia.Flash(r, "error", "Backups are not enabled for this plan.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
 	_, err = jobs.StartTenantOperation(r, tenant, form.Kind, form.Backup, authz.User(r))
 	if errors.Is(err, jobs.ErrTenantBusy) {
-		r.Session().Flash("status", "Another operation on this tenant hasn't finished yet.")
+		inertia.Flash(r, "status", "Another operation on this tenant hasn't finished yet.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if errors.Is(err, jobs.ErrTenantNotSuspended) {
-		r.Session().Flash("status", "Suspend the tenant first.")
+		inertia.Flash(r, "error", "Suspend the tenant first.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "Operation queued.")
+	inertia.Flash(r, "status", "Operation queued.")
 	if form.Kind == models.OperationDelete {
 		return web.RedirectRoute("platform.tenants.index")
 	}

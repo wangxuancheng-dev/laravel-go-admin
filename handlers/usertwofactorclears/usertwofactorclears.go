@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -31,6 +32,6 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	r.Session().Flash("status", "Two-factor authentication cleared.")
+	inertia.Flash(r, "status", "Two-factor authentication cleared.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

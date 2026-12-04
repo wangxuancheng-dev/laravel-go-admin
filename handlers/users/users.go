@@ -111,7 +111,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name})
 
-	r.Session().Flash("status", "User created.")
+	inertia.Flash(r, "status", "User created.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -141,7 +141,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "User updated.")
+	inertia.Flash(r, "status", "User updated.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -158,7 +158,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "User moved to trash.")
+	inertia.Flash(r, "status", "User moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 

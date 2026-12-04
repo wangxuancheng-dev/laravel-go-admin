@@ -168,7 +168,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ForgetCache(r, code)
-	r.Session().Flash("status", "Dictionary moved to trash.")
+	inertia.Flash(r, "status", "Dictionary moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries"))
 }
 
@@ -190,14 +190,14 @@ func Restore(r *web.Request) *web.Response {
 		return err
 	})
 	if db.IsUniqueViolation(err) {
-		r.Session().Flash("status", "Can't restore: that code is already in use.")
+		inertia.Flash(r, "error", "Can't restore: that code is already in use.")
 		return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	ForgetCache(r, dict.Code)
-	r.Session().Flash("status", "Dictionary restored.")
+	inertia.Flash(r, "status", "Dictionary restored.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
 
@@ -212,7 +212,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ForgetCache(r, code)
-	r.Session().Flash("status", "Dictionary permanently deleted.")
+	inertia.Flash(r, "status", "Dictionary permanently deleted.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
 
@@ -280,7 +280,7 @@ func DestroyItem(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ForgetCache(r, dict.Code)
-	r.Session().Flash("status", "Item moved to trash.")
+	inertia.Flash(r, "status", "Item moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
 }
 
@@ -299,13 +299,13 @@ func RestoreItem(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &item); err != nil {
 		if db.IsUniqueViolation(err) {
-			r.Session().Flash("status", "Can't restore: that value is already in use.")
+			inertia.Flash(r, "error", "Can't restore: that value is already in use.")
 			return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
 		}
 		return web.Fail(err)
 	}
 	ForgetCache(r, dict.Code)
-	r.Session().Flash("status", "Item restored.")
+	inertia.Flash(r, "status", "Item restored.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
 }
 
@@ -326,7 +326,7 @@ func ForceDestroyItem(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ForgetCache(r, dict.Code)
-	r.Session().Flash("status", "Item permanently deleted.")
+	inertia.Flash(r, "status", "Item permanently deleted.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
 }
 

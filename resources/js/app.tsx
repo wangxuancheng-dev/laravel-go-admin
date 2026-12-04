@@ -1,7 +1,15 @@
 import '../css/app.css';
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 
 import AdminLayout from '@/layouts/AdminLayout';
+import { toast } from '@/lib/toast';
+
+// Registered before the app boots so the first page's flash is shown too.
+router.on('flash', (event) => {
+    const { status, error } = event.detail.flash;
+    if (status) toast.success(status);
+    if (error) toast.error(error);
+});
 
 void createInertiaApp({
     serverHead: true,

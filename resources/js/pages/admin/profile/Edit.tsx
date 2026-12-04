@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { registerPasskey } from '@/lib/passkeys';
+import { toast } from '@/lib/toast';
 import { useBase } from '@/lib/utils';
 
 type ProfileUser = {
@@ -86,7 +87,7 @@ export default function ProfileEdit({
             window.location.reload();
         } catch (error) {
             console.error(error);
-            alert(t('Could not register passkey.'));
+            toast.error(t('Could not register passkey.'));
         } finally {
             setPasskeyBusy(false);
         }

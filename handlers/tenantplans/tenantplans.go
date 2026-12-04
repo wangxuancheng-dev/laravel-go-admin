@@ -3,6 +3,7 @@ package tenantplans
 import (
 	"time"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -34,6 +35,6 @@ func Update(r *web.Request) *web.Response {
 	if err := features.SetPlan(r, &tenant, form.Plan, form.TrialEndsAt, form.PlanExpiresAt); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Tenant plan updated.")
+	inertia.Flash(r, "status", "Tenant plan updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

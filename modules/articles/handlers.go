@@ -151,7 +151,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	events.Publish(r, Created{Article: article})
 
-	r.Session().Flash("status", "Article created.")
+	inertia.Flash(r, "status", "Article created.")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -181,7 +181,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	events.Publish(r, Updated{Article: article})
 
-	r.Session().Flash("status", "Article updated.")
+	inertia.Flash(r, "status", "Article updated.")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -195,7 +195,7 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	events.Publish(r, Deleted{Article: article})
 
-	r.Session().Flash("status", "Article moved to trash.")
+	inertia.Flash(r, "status", "Article moved to trash.")
 	return web.RedirectRoute("articles.index")
 }
 

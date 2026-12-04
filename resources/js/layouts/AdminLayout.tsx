@@ -32,6 +32,7 @@ import { ConfirmProvider } from '@/components/confirm-dialog';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
+import { Toaster } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
 
     return (
         <ConfirmProvider>
+            <Toaster />
             <div className="min-h-screen bg-zinc-50 text-zinc-900">
                 {impersonating ? (
                     <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">

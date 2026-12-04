@@ -141,7 +141,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	events.Publish(r, Created{Task: task})
-	r.Session().Flash("status", "Task created.")
+	inertia.Flash(r, "status", "Task created.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -169,7 +169,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	events.Publish(r, Updated{Task: task})
-	r.Session().Flash("status", "Task updated.")
+	inertia.Flash(r, "status", "Task updated.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -182,7 +182,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	events.Publish(r, Deleted{Task: task})
-	r.Session().Flash("status", "Task deleted.")
+	inertia.Flash(r, "status", "Task deleted.")
 	return web.RedirectRoute("tasks.index")
 }
 

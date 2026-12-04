@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,10 +89,13 @@ func TestPlatformTenantInvitesListAndRevoke(t *testing.T) {
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 	as := client.ActingAs(&admin)
 
-	as.Post(path+"/invites", url.Values{}).AssertRedirect(path)
+	shown := as.Post(path+"/invites", url.Values{}).AssertRedirect(path).AssertFlash("status", "Invite link created.")
 	client.AssertDatabaseCount("tenant_invites", 1)
+	if link := shown.Flash[string]("invite_link"); !strings.Contains(link, "/register?invite=") {
+		t.Fatalf("invite link %q should point at registration", link)
+	}
 
-	as.Get(path).AssertOK().AssertInertia("platform/tenants/Show").
+	as.Get(path).AssertOK().AssertFlashMissing("invite_link").AssertInertia("platform/tenants/Show").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Has("invites")
 		})

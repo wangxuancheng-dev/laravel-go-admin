@@ -57,6 +57,6 @@ func UpdatePreferences(r *web.Request) *web.Response {
 	if err := actions.UpsertPreference(r, user.ID, form.Event, form.Mail, form.InApp); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Notification preferences saved.")
+	inertia.Flash(r, "status", "Notification preferences saved.")
 	return web.Redirect(tenancy.Path(r, "/notifications/preferences"))
 }

@@ -2,6 +2,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 
+import { AuthNotice } from '@/components/auth-notice';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
@@ -30,6 +31,7 @@ export default function Login() {
     const { props } = usePage<LoginProps>();
     const t = useT();
     const [passkeyBusy, setPasskeyBusy] = useState(false);
+    const [passkeyError, setPasskeyError] = useState<string | null>(null);
     const form = useForm<Form>({
         email: '',
         password: '',
@@ -76,6 +78,7 @@ export default function Login() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
+                        <AuthNotice error={passkeyError} />
                         <form className="space-y-4" onSubmit={submit}>
                             <TextField
                                 id="email"
@@ -142,12 +145,13 @@ export default function Login() {
                                 disabled={passkeyBusy || !form.data.email}
                                 onClick={async () => {
                                     setPasskeyBusy(true);
+                                    setPasskeyError(null);
                                     try {
                                         const redirect = await loginWithPasskey(form.data.email);
                                         window.location.href = redirect;
                                     } catch (error) {
                                         console.error(error);
-                                        alert(t('Passkey sign-in failed.'));
+                                        setPasskeyError('Passkey sign-in failed.');
                                     } finally {
                                         setPasskeyBusy(false);
                                     }

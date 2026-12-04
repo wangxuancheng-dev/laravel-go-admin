@@ -140,7 +140,7 @@ func Update(r *web.Request) *web.Response {
 	if form.Password != "" {
 		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	}
-	r.Session().Flash("status", "Profile updated.")
+	inertia.Flash(r, "status", "Profile updated.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -150,7 +150,7 @@ func DestroyOtherSessions(r *web.Request) *web.Response {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
 	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
-	r.Session().Flash("status", "Other sessions have been signed out.")
+	inertia.Flash(r, "status", "Other sessions have been signed out.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

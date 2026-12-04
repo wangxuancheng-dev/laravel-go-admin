@@ -54,7 +54,7 @@ func StoreOperationLogs(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Export queued. You will be notified when it is ready.")
+	inertia.Flash(r, "status", "Export queued. You will be notified when it is ready.")
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 
@@ -82,7 +82,7 @@ func StoreSecurityLogs(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Export queued. You will be notified when it is ready.")
+	inertia.Flash(r, "status", "Export queued. You will be notified when it is ready.")
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 

@@ -4,6 +4,7 @@ import { useMemo, type FormEvent } from 'react';
 
 import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
+import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
@@ -95,7 +96,7 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                             <CardDescription>{t('It will not be shown again.')}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p className="break-all font-mono text-sm">{plain}</p>
+                            <SecretValue value={plain} />
                         </CardContent>
                     </Card>
                 ) : null}

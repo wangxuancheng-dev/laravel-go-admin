@@ -76,7 +76,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	if _, err := queue.Dispatch(r, jobs.ImportUsers{ImportID: job.ID}); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Import queued. You will be notified when it finishes.")
+	inertia.Flash(r, "status", "Import queued. You will be notified when it finishes.")
 	return web.Redirect(tenancy.Path(r, "/imports"))
 }
 

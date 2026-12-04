@@ -220,7 +220,7 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "{{.Title}} created.")
+	inertia.Flash(r, "status", "{{.Title}} created.")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
@@ -232,7 +232,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "{{.Title}} deleted.")
+	inertia.Flash(r, "status", "{{.Title}} deleted.")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 `

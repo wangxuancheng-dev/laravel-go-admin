@@ -84,7 +84,7 @@ func Store(r *web.Request) *web.Response {
 		})
 	}
 	r.Session().Flash("api_client_key", plain)
-	r.Session().Flash("status", "API client key created. Copy it now; it is shown once.")
+	inertia.Flash(r, "status", "API client key created. Copy it now; it is shown once.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -102,7 +102,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	r.Session().Flash("status", "API client revoked.")
+	inertia.Flash(r, "status", "API client revoked.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -129,7 +129,7 @@ func Rotate(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"id": client.ID, "key": plain})
 	}
 	r.Session().Flash("api_client_key", plain)
-	r.Session().Flash("status", "API client key rotated. Copy it now; it is shown once.")
+	inertia.Flash(r, "status", "API client key rotated. Copy it now; it is shown once.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 

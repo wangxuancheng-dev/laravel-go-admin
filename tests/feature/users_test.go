@@ -211,6 +211,24 @@ func TestUserTrashRestoreAndForceDelete(t *testing.T) {
 	client.AssertDatabaseMissing("users", db.Values{"id": demo.ID})
 }
 
+func TestRestoringAUserWhoseEmailWasReusedFlashesAnError(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	as := client.ActingAs(&admin)
+
+	as.Delete(path).AssertRedirect("/users")
+	as.Post("/users", url.Values{
+		"name": {"Taken"}, "email": {"demo@example.com"}, "password": {"Secret123"},
+	}).AssertRedirect("/users")
+	as.Post(path+"/restore", url.Values{}).AssertRedirect("/users?trash=1").
+		AssertFlash("error", "Can't restore: that email is already in use.").
+		AssertFlashMissing("status")
+}
+
 func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	user := userWith(t, client, "integrator@example.com", "api.manage", "articles.view")

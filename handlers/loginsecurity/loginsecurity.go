@@ -86,7 +86,7 @@ func UpdatePolicy(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "Login security policy saved.")
+	inertia.Flash(r, "status", "Login security policy saved.")
 	return web.Redirect(tenancy.Path(r, "/login-security"))
 }
 

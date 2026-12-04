@@ -1,15 +1,14 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { AuthNotice } from '@/components/auth-notice';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
-import type { SharedProps } from '@/types';
 
 export default function VerifyEmail() {
     const t = useT();
-    const { props } = usePage<SharedProps>();
     const form = useForm({});
 
     function resend(event: FormEvent) {
@@ -29,7 +28,7 @@ export default function VerifyEmail() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {props.status ? <p className="text-sm text-zinc-700">{t(String(props.status))}</p> : null}
+                        <AuthNotice />
                         <form onSubmit={resend}>
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Sending...') : t('Resend verification email')}

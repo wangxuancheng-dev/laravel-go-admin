@@ -55,7 +55,7 @@ func SendResetLink(r *web.Request) *web.Response {
 	if err := actions.SendPasswordResetLink(r, form.Email); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Flash("status", "If that email has an account, we've sent it a reset link.")
+	inertia.Flash(r, "status", "If that email has an account, we've sent it a reset link.")
 	return web.Back()
 }
 
@@ -79,7 +79,7 @@ func ResetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
-	r.Session().Flash("status", "Your password has been reset.")
+	inertia.Flash(r, "status", "Your password has been reset.")
 	return web.RedirectRoute("login")
 }
 
