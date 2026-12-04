@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
@@ -83,7 +83,6 @@ export default function TenantForm() {
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('First administrator')}</CardTitle>
-                        <CardDescription>{t('Signs in to the tenant console with the admin role.')}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <TextField

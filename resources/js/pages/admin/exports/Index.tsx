@@ -24,7 +24,6 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
     return (
         <Page title={t('Exports')}>
             <div className="space-y-4">
-                <p className="text-sm text-zinc-600">{t('Queued downloads appear here when ready.')}</p>
                 <div className="overflow-x-auto rounded-md border border-zinc-200">
                     <table className="w-full text-sm">
                         <thead className="bg-zinc-50 text-left">

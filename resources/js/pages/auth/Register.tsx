@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
@@ -60,7 +60,6 @@ export default function Register() {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Create account')}</CardTitle>
-                        <CardDescription>{t('Register for this workspace.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="space-y-4" onSubmit={submit}>

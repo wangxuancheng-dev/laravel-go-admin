@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { FileIcon, ImageIcon, Upload } from 'lucide-react';
+import { FileIcon, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
@@ -12,7 +12,6 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
@@ -257,80 +256,62 @@ export default function MediaIndex({
             }
         >
             <div className="space-y-5">
-                <Card>
-                    <CardContent className="space-y-4 p-5">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="space-y-1">
-                                <p className="text-sm font-medium text-zinc-900">{t('Filters')}</p>
-                                <p className="text-xs text-zinc-500">
-                                    {t('Filter by type, upload source, and whether a file is referenced.')}
-                                </p>
-                            </div>
-                            {!trash ? (
-                                <p className="flex items-center gap-1.5 text-xs text-zinc-500">
-                                    <ImageIcon className="h-3.5 w-3.5" />
-                                    {t('Files larger than 1 MB upload in 512 KB chunks.')}
-                                </p>
-                            ) : null}
-                        </div>
-                        <ListFilters
-                            list={list}
-                            search="q"
-                            searchPlaceholder={t('File name')}
-                            fields={{
-                                kind: {
-                                    label: t('Type'),
-                                    display: (value) => (value === 'image' ? t('Images') : t('Other files')),
-                                },
-                                source: {
-                                    label: t('Source'),
-                                    display: (value) => sourceLabel(t, value),
-                                },
-                                used: {
-                                    label: t('Usage status'),
-                                    display: (value) => (value === '1' ? t('In use') : t('Unused')),
-                                },
-                            }}
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('File name')}
+                    fields={{
+                        kind: {
+                            label: t('Type'),
+                            display: (value) => (value === 'image' ? t('Images') : t('Other files')),
+                        },
+                        source: {
+                            label: t('Source'),
+                            display: (value) => sourceLabel(t, value),
+                        },
+                        used: {
+                            label: t('Usage status'),
+                            display: (value) => (value === '1' ? t('In use') : t('Unused')),
+                        },
+                    }}
+                >
+                    <FilterField id="kind" label={t('Type')}>
+                        <select
+                            id="kind"
+                            className={cn(filterSelectClass, 'w-40')}
+                            value={list.values.kind}
+                            onChange={(e) => list.set({ kind: e.target.value })}
                         >
-                            <FilterField id="kind" label={t('Type')}>
-                                <select
-                                    id="kind"
-                                    className={cn(filterSelectClass, 'w-40')}
-                                    value={list.values.kind}
-                                    onChange={(e) => list.set({ kind: e.target.value })}
-                                >
-                                    <option value="">{t('All types')}</option>
-                                    <option value="image">{t('Images')}</option>
-                                    <option value="other">{t('Other files')}</option>
-                                </select>
-                            </FilterField>
-                            <FilterField id="source" label={t('Source')}>
-                                <select
-                                    id="source"
-                                    className={cn(filterSelectClass, 'w-40')}
-                                    value={list.values.source}
-                                    onChange={(e) => list.set({ source: e.target.value })}
-                                >
-                                    <option value="">{t('All sources')}</option>
-                                    <option value="library">{t('Media library')}</option>
-                                    <option value="article">{t('Article editor')}</option>
-                                </select>
-                            </FilterField>
-                            <FilterField id="used" label={t('Usage status')}>
-                                <select
-                                    id="used"
-                                    className={cn(filterSelectClass, 'w-36')}
-                                    value={list.values.used}
-                                    onChange={(e) => list.set({ used: e.target.value })}
-                                >
-                                    <option value="">{t('All files')}</option>
-                                    <option value="1">{t('In use')}</option>
-                                    <option value="0">{t('Unused')}</option>
-                                </select>
-                            </FilterField>
-                        </ListFilters>
-                    </CardContent>
-                </Card>
+                            <option value="">{t('All types')}</option>
+                            <option value="image">{t('Images')}</option>
+                            <option value="other">{t('Other files')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="source" label={t('Source')}>
+                        <select
+                            id="source"
+                            className={cn(filterSelectClass, 'w-40')}
+                            value={list.values.source}
+                            onChange={(e) => list.set({ source: e.target.value })}
+                        >
+                            <option value="">{t('All sources')}</option>
+                            <option value="library">{t('Media library')}</option>
+                            <option value="article">{t('Article editor')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="used" label={t('Usage status')}>
+                        <select
+                            id="used"
+                            className={cn(filterSelectClass, 'w-36')}
+                            value={list.values.used}
+                            onChange={(e) => list.set({ used: e.target.value })}
+                        >
+                            <option value="">{t('All files')}</option>
+                            <option value="1">{t('In use')}</option>
+                            <option value="0">{t('Unused')}</option>
+                        </select>
+                    </FilterField>
+                </ListFilters>
 
                 <DataTable
                     columns={columns}

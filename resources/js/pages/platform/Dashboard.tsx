@@ -73,7 +73,6 @@ function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
                 <h2 className="text-sm font-semibold text-zinc-800">
                     {t('Top API usage, last {days} days', { days })}
                 </h2>
-                <p className="text-xs text-zinc-500">{t('Counted from tenants with metering, updated hourly.')}</p>
             </div>
             {rows.length === 0 ? (
                 <p className="text-sm text-zinc-500">{t('No API usage recorded yet.')}</p>

@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { SelectField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
@@ -37,7 +37,6 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
             <Card>
                 <CardHeader>
                     <CardTitle>{t('Workspace')}</CardTitle>
-                    <CardDescription>{t('Basic settings for this tenant workspace.')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form className="max-w-xl space-y-4" onSubmit={submit}>

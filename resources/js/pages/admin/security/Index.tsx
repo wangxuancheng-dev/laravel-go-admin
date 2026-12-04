@@ -117,9 +117,6 @@ export default function SecurityLogsIndex({
             }
         >
             <div className="space-y-4">
-                <p className="text-sm text-zinc-600">
-                    {t('Login, logout, 2FA, passkey, and impersonation events. Kept longer than operation logs.')}
-                </p>
                 <ListFilters
                     list={list}
                     fields={{

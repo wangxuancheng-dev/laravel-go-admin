@@ -5,7 +5,7 @@ import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 
 export default function ResetPassword({ token, email }: { token: string; email: string }) {
@@ -29,7 +29,6 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Reset password')}</CardTitle>
-                        <CardDescription>{t('Choose a new password for your account.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="space-y-4" onSubmit={submit}>

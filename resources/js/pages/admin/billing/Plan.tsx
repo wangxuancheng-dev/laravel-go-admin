@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
 
@@ -28,7 +28,6 @@ export default function Plan({
                             {t('Current plan')}
                             <Badge variant="secondary">{t(plan)}</Badge>
                         </CardTitle>
-                        <CardDescription>{t('Features unlocked by your workspace plan.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <ul className="space-y-2 text-sm">
@@ -48,7 +47,6 @@ export default function Plan({
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('API quotas')}</CardTitle>
-                            <CardDescription>{t('Rate limits for authenticated /api/v1 traffic.')}</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-2 text-sm">
                             <p>

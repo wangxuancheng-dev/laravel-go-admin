@@ -133,11 +133,6 @@ export default function ApiClientsIndex({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Create client')}</CardTitle>
-                        <CardDescription>
-                            {t(
-                                'Pick public API scopes, type a permission slug, or choose all scopes for unrestricted.',
-                            )}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3" onSubmit={submit}>

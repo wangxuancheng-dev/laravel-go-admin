@@ -102,11 +102,7 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
             <div className="space-y-4">
                 {!enabled ? (
                     <p className="text-sm text-zinc-600">{t('Failed job storage is disabled for this app.')}</p>
-                ) : (
-                    <p className="text-sm text-zinc-600">
-                        {t('Permanently failed queue jobs appear here. Retry pushes them back onto the queue.')}
-                    </p>
-                )}
+                ) : null}
                 <DataTable columns={columns} data={jobs} empty={t('No failed jobs.')} />
             </div>
         </Page>

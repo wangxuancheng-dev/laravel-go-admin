@@ -34,11 +34,7 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Current plan')}</CardTitle>
-                        <CardDescription>
-                            {tenant_managed
-                                ? t('Your workspace subscription and Stripe customer portal.')
-                                : t('Plans are platform-managed.')}
-                        </CardDescription>
+                        {!tenant_managed ? <CardDescription>{t('Plans are platform-managed.')}</CardDescription> : null}
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center gap-2">
@@ -63,11 +59,11 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Upgrade')}</CardTitle>
-                            <CardDescription>
-                                {stripe_enabled
-                                    ? t('Checkout opens Stripe to subscribe to a paid plan.')
-                                    : t('Set STRIPE_SECRET_KEY and price IDs to enable checkout.')}
-                            </CardDescription>
+                            {!stripe_enabled ? (
+                                <CardDescription>
+                                    {t('Set STRIPE_SECRET_KEY and price IDs to enable checkout.')}
+                                </CardDescription>
+                            ) : null}
                         </CardHeader>
                         <CardContent className="flex flex-wrap gap-3">
                             {paidPlans.map((name) => (
@@ -88,7 +84,6 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Customer portal')}</CardTitle>
-                            <CardDescription>{t('Update payment method or cancel in Stripe.')}</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <Button

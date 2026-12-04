@@ -7,7 +7,7 @@ import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { loginWithPasskey } from '@/lib/passkeys';
 import type { SharedProps } from '@/types';
@@ -71,11 +71,6 @@ export default function Login() {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{props.name}</CardTitle>
-                        <CardDescription>
-                            {props.console === 'platform'
-                                ? t('Sign in to the platform console.')
-                                : t('Sign in to the admin console.')}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <AuthNotice error={passkeyError} />

@@ -200,7 +200,6 @@ export default function WebhooksIndex({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Add webhook')}</CardTitle>
-                        <CardDescription>{t('Pick the events this endpoint receives, or all events.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>

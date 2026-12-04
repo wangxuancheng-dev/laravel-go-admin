@@ -111,7 +111,6 @@ export default function ProfileEdit({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Account')}</CardTitle>
-                        <CardDescription>{t('Update your name, email, password, and avatar.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="max-w-xl space-y-4" autoComplete="off" onSubmit={submit}>
@@ -196,11 +195,6 @@ export default function ProfileEdit({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Two-factor authentication')}</CardTitle>
-                        <CardDescription>
-                            {two_factor_enabled
-                                ? t('Two-factor authentication is enabled on your account.')
-                                : t('Add an authenticator app for stronger sign-in security.')}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
                         {!two_factor_enabled ? (
@@ -230,7 +224,6 @@ export default function ProfileEdit({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Passkeys')}</CardTitle>
-                        <CardDescription>{t('Sign in with a device passkey (WebAuthn).')}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3">
                         <ul className="space-y-2 text-sm">

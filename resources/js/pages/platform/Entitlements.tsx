@@ -63,9 +63,7 @@ export default function Entitlements({
                     <CardHeader>
                         <CardTitle>{t('Plan features')}</CardTitle>
                         <CardDescription>
-                            {t(
-                                'Toggle which product features each plan unlocks. Empty DB rows fall back to built-in defaults until you save.',
-                            )}
+                            {t('Empty DB rows fall back to built-in defaults until you save.')}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -105,9 +103,7 @@ export default function Entitlements({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('API quotas')}</CardTitle>
-                        <CardDescription>
-                            {t('Per-minute and per-day API limits by plan. Use 0 for unlimited daily requests.')}
-                        </CardDescription>
+                        <CardDescription>{t('Use 0 for unlimited daily requests.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto">

@@ -6,7 +6,7 @@ import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 
 export default function ForgotPassword() {
@@ -25,7 +25,6 @@ export default function ForgotPassword() {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Forgot password')}</CardTitle>
-                        <CardDescription>{t('Enter your email and we will send a reset link.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <AuthNotice />

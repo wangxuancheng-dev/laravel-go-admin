@@ -543,7 +543,6 @@ export default function TenantShow({
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t('Plan')}</CardTitle>
-                                <CardDescription>{t('Controls feature flags for this tenant.')}</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3">
                                 <div className="space-y-2">

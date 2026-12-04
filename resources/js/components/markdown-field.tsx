@@ -261,12 +261,12 @@ export function MarkdownField({
                 </div>
             </div>
 
-            <p className="text-xs text-zinc-500">
-                {hint ??
-                    (canUpload
-                        ? t('Markdown supported. Paste or drop images to upload them to the media library.')
-                        : t('Markdown supported.'))}
-            </p>
+            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {canUpload && !hint ? (
+                <p className="text-xs text-zinc-500">
+                    {t('Paste or drop images to upload them to the media library.')}
+                </p>
+            ) : null}
             <FieldError message={error} />
         </div>
     );

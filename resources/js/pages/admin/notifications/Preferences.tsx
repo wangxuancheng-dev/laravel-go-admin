@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { SwitchField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
@@ -44,7 +44,6 @@ function PrefCard({ pref, base }: { pref: Pref; base: string }) {
         <Card>
             <CardHeader>
                 <CardTitle className="text-base">{t(pref.event)}</CardTitle>
-                <CardDescription>{t('Choose how you want to be notified.')}</CardDescription>
             </CardHeader>
             <CardContent>
                 <form className="space-y-3" onSubmit={submit}>

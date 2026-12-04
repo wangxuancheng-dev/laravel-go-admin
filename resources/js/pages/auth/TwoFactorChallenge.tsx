@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 
 export default function TwoFactorChallenge() {
@@ -22,9 +22,6 @@ export default function TwoFactorChallenge() {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Two-factor authentication')}</CardTitle>
-                        <CardDescription>
-                            {t('Enter an authenticator code or a recovery code to continue.')}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="space-y-4" onSubmit={submit}>
