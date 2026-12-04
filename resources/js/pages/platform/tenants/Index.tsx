@@ -106,11 +106,18 @@ export default function TenantsIndex({
         <Page
             title={t('Tenants')}
             actions={
-                manage && (
-                    <Button asChild>
-                        <Link href="/platform/tenants/create">{t('New tenant')}</Link>
+                <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline">
+                        <a href={`/platform/tenants/export?${new URLSearchParams(list.params).toString()}`}>
+                            {t('Export CSV')}
+                        </a>
                     </Button>
-                )
+                    {manage && (
+                        <Button asChild>
+                            <Link href="/platform/tenants/create">{t('New tenant')}</Link>
+                        </Button>
+                    )}
+                </div>
             }
         >
             <div className="space-y-4">

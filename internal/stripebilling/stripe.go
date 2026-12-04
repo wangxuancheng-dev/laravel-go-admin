@@ -45,6 +45,16 @@ func (c Config) Enabled() bool {
 	return c.SecretKey != "" && (c.PricePro != "" || c.PriceEnterprise != "")
 }
 
+// CustomerURL links to the customer in the Stripe dashboard, in test mode
+// when the secret key is a test key.
+func (c Config) CustomerURL(customerID string) string {
+	base := "https://dashboard.stripe.com/"
+	if strings.HasPrefix(c.SecretKey, "sk_test_") || strings.HasPrefix(c.SecretKey, "rk_test_") {
+		base += "test/"
+	}
+	return base + "customers/" + url.PathEscape(customerID)
+}
+
 func (c Config) PriceForPlan(plan string) string {
 	switch plan {
 	case "pro":

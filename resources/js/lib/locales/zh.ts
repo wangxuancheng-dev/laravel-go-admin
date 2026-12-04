@@ -791,6 +791,10 @@ export const zh: Record<string, string> = {
     'Counted from tenants with metering, updated hourly.': '统计开启了用量计量的租户，每小时更新。',
     'No API usage recorded yet.': '暂无 API 调用记录。',
     'API calls': 'API 调用次数',
+    'Stripe customer': 'Stripe 客户',
+    'Check database connection': '检测数据库连通性',
+    "The database can't be reached or holds no tenant schema. The details are in the server log.":
+        '无法连接数据库，或其中没有租户表结构。详情见服务器日志。',
 };
 
 /** Field names as the server words them in validation messages. */
@@ -819,6 +823,7 @@ export const zhFields: Record<string, string> = {
 
 /** The framework's English validation and operation messages; $1, $2 are the captured parts. */
 export const zhPatterns: [RegExp, string][] = [
+    [/^The database answered in (\d+) ms\.$/, '数据库连接正常，耗时 $1 毫秒。'],
     [/^The (.+) field is required\.$/, '$1不能为空。'],
     [/^The (.+) field must be a valid email address\.$/, '$1必须是有效的邮箱地址。'],
     [/^The (.+) field must be at least (\d+) characters\.$/, '$1至少需要 $2 个字符。'],

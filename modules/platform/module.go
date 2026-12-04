@@ -13,6 +13,7 @@ import (
 	"app/handlers/tenantdatabases"
 	"app/handlers/tenantoperations"
 	"app/handlers/tenantplans"
+	"app/handlers/tenantprobes"
 	"app/handlers/tenants"
 	"app/handlers/tenantsuspensions"
 	"app/internal/module"
@@ -39,6 +40,7 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).Group(func(route *routing.Router) {
 		route.Get("/platform/dashboard", platformdashboard.Show).Name("platform.dashboard")
 		route.Get("/platform/tenants", tenants.Index).Name("platform.tenants.index")
+		route.Get("/platform/tenants/export", tenants.Export).Name("platform.tenants.export")
 		route.Get("/platform/operations", tenantoperations.Index).Name("platform.operations.index")
 	})
 
@@ -51,6 +53,7 @@ func routes(route *routing.Router) {
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
 		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
+		route.Post("/platform/tenants/{tenant}/probe", tenantprobes.Store).Name("platform.tenants.probe.store")
 		route.Put("/platform/tenants/{tenant}/database", tenantdatabases.Update).Name("platform.tenants.database.update")
 		route.Post("/platform/operations/{operation}/retry", operationretries.Store).Name("platform.operations.retry.store")
 		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")

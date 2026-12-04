@@ -1,4 +1,5 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Combobox, MultiCombobox } from '@/components/combobox';
@@ -44,6 +45,7 @@ type Props = {
     impersonation?: ImpersonationToken | null;
     tenant_users?: string[];
     all_tags?: string[];
+    stripe_url?: string;
 };
 
 export default function TenantShow({
@@ -58,6 +60,7 @@ export default function TenantShow({
     impersonation,
     tenant_users,
     all_tags: allTags,
+    stripe_url: stripeURL,
 }: Props) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -222,6 +225,22 @@ export default function TenantShow({
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
         [t('Plan'), t(tenant.plan || 'free')],
+        ...(stripeURL
+            ? [
+                  [
+                      t('Stripe customer'),
+                      <a
+                          href={stripeURL}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-xs underline-offset-4 hover:underline"
+                      >
+                          {tenant.stripe_customer_id}
+                          <ExternalLink aria-hidden className="h-3 w-3" />
+                      </a>,
+                  ] as [string, ReactNode],
+              ]
+            : []),
         ...(tenant.trial_ends_at ? [[t('Trial ends'), savedTrial] as [string, ReactNode]] : []),
         ...(tenant.plan_expires_at ? [[t('Plan expires'), savedExpiry] as [string, ReactNode]] : []),
         ...(savedTags.length > 0
@@ -683,6 +702,13 @@ export default function TenantShow({
                             <CardContent className="flex flex-col gap-2">
                                 <Button disabled={locked} onClick={migrate}>
                                     {t('Run migrations')}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => router.post(`${path}/probe`, {}, options)}
+                                >
+                                    {t('Check database connection')}
                                 </Button>
                                 <Button
                                     variant="outline"

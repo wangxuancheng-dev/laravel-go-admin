@@ -51,6 +51,21 @@ func ChangeDatabase(ctx context.Context, tenant *models.Tenant, dsn string) erro
 	return tenancy.PoolFrom(ctx).Close(old)
 }
 
+// Probe checks that the tenant's own database answers and holds the tenant
+// schema, such as before resuming a suspended tenant, and reports how long
+// the check took.
+func Probe(ctx context.Context, tenant models.Tenant) (time.Duration, error) {
+	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
+	if err != nil {
+		return 0, err
+	}
+	start := time.Now()
+	if err := checkTenantDatabase(ctx, dsn); err != nil {
+		return 0, fmt.Errorf("%w: %w", ErrUnusableDatabase, err)
+	}
+	return time.Since(start), nil
+}
+
 // checkTenantDatabase opens dsn on a connection of its own, so a bad URL never
 // enters the shared pool, and looks for the tenant schema's users table.
 func checkTenantDatabase(ctx context.Context, dsn string) error {

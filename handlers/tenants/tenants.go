@@ -3,9 +3,13 @@ package tenants
 import (
 	"cmp"
 	"context"
+	"encoding/csv"
+	"io"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -19,10 +23,12 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/handlers/invites"
+	"app/internal/csvsafe"
 	"app/internal/features"
 	"app/internal/loginsec"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
+	"app/internal/stripebilling"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -95,7 +101,28 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[models.Tenant]().With("domains", "tags")
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
+	page, err := queryutil.ApplySort(q.filtered(), sort).With("domains", "tags").Paginate(r, queryutil.Page(r, 15))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("platform/tenants/Index", inertia.Props{
+		"tenants":  page.WithQueryString(),
+		"q":        strings.TrimSpace(q.Q),
+		"status":   q.Status,
+		"plan":     strings.TrimSpace(q.Plan),
+		"tag":      strings.TrimSpace(q.Tag),
+		"sort":     sort.Column,
+		"dir":      sort.Dir,
+		"plans":    features.Plans(),
+		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+	})
+}
+
+// filtered applies q's filters, shared by the list and its export.
+func (q IndexQuery) filtered() *model.Builder[models.Tenant] {
+	query := model.Query[models.Tenant]()
 	if term := strings.TrimSpace(q.Q); term != "" {
 		pattern := "%" + queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
@@ -118,23 +145,78 @@ func Index(r *web.Request) *web.Response {
 			return t.Where("tag", "=", tag)
 		})
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
-	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	return query
+}
+
+// Export streams the filtered tenant list as CSV, in batches so a large
+// platform never loads every tenant at once.
+func Export(r *web.Request) *web.Response {
+	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	return inertia.Render("platform/tenants/Index", inertia.Props{
-		"tenants":  page.WithQueryString(),
-		"q":        strings.TrimSpace(q.Q),
-		"status":   q.Status,
-		"plan":     strings.TrimSpace(q.Plan),
-		"tag":      strings.TrimSpace(q.Tag),
-		"sort":     sort.Column,
-		"dir":      sort.Dir,
-		"plans":    features.Plans(),
-		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+	query := q.filtered()
+	return web.StreamDownload("tenants.csv", func(w io.Writer) error {
+		cw := csv.NewWriter(w)
+		if err := cw.Write([]string{
+			"id", "code", "name", "status", "plan", "trial_ends_at", "plan_expires_at",
+			"domains", "tags", "db_driver", "stripe_customer_id", "migrated_at", "created_at", "notes",
+		}); err != nil {
+			return err
+		}
+		for tenants, err := range query.With("domains", "tags").ChunkByID(r, 500) {
+			if err != nil {
+				return err
+			}
+			for _, tenant := range tenants {
+				if err := cw.Write(csvRow(tenant)); err != nil {
+					return err
+				}
+			}
+		}
+		cw.Flush()
+		return cw.Error()
 	})
+}
+
+func csvRow(tenant models.Tenant) []string {
+	var hosts, tags []string
+	for _, domain := range tenant.Domains {
+		hosts = append(hosts, domain.Host)
+	}
+	for _, tag := range tenant.Tags {
+		tags = append(tags, tag.Tag)
+	}
+	return csvsafe.Row(
+		strconv.FormatInt(tenant.ID, 10),
+		tenant.Code,
+		tenant.Name,
+		tenant.Status,
+		cmp.Or(tenant.Plan, "free"),
+		timeCell(tenant.TrialEndsAt),
+		timeCell(tenant.PlanExpiresAt),
+		strings.Join(hosts, " "),
+		strings.Join(tags, ", "),
+		tenant.DBDriver,
+		ptrCell(tenant.StripeCustomerID),
+		timeCell(tenant.MigratedAt),
+		tenant.CreatedAt.UTC().Format(time.RFC3339),
+		ptrCell(tenant.Notes),
+	)
+}
+
+func timeCell(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+func ptrCell(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func Create(r *web.Request) *web.Response {
@@ -264,6 +346,7 @@ func Show(r *web.Request) *web.Response {
 		"plans":         features.Plans(),
 		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),
 		"impersonation": r.Session().Get("impersonation"),
+		"stripe_url":    stripeURL(tenant),
 		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 		"tenant_users":  inertia.Optional(func(context.Context) ([]string, error) { return userEmails(r, tenant), nil }),
 		"backup_policy": map[string]any{
@@ -292,6 +375,14 @@ func userEmails(r *web.Request, tenant models.Tenant) []string {
 		return []string{}
 	}
 	return emails
+}
+
+// stripeURL links to the tenant's Stripe customer, if it has one.
+func stripeURL(tenant models.Tenant) string {
+	if tenant.StripeCustomerID == nil || *tenant.StripeCustomerID == "" {
+		return ""
+	}
+	return stripebilling.FromEnv().CustomerURL(*tenant.StripeCustomerID)
 }
 
 // allTags lists the tags in use on any tenant, for the tag pickers.

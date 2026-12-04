@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -241,4 +242,57 @@ func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
 			props.Equals("usage_days", 7)
 			props.Etc()
 		})
+}
+
+func TestTenantListExportsWithItsFilters(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	ctx := client.Context()
+	customer := "cus_123"
+	for _, tenant := range []models.Tenant{
+		{Code: "acme", Name: "=Acme", Status: models.TenantReady, Plan: "pro", DatabaseURL: "unused", StripeCustomerID: &customer},
+		{Code: "globex", Name: "Globex", Status: models.TenantSuspended, DatabaseURL: "unused"},
+	} {
+		if err := model.Create(ctx, &tenant); err != nil {
+			t.Fatal(err)
+		}
+		if tenant.Code == "acme" {
+			if err := model.Create(ctx, &models.TenantTag{TenantID: tenant.ID, Tag: "vip"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	body := client.ActingAs(&admin).Get(platformURL + "/platform/tenants/export?tag=vip").AssertOK().Body
+	if !strings.HasPrefix(body, "id,code,name,status,plan,") {
+		t.Fatalf("missing CSV header: %s", body)
+	}
+	if !strings.Contains(body, ",acme,'=Acme,ready,pro,") || !strings.Contains(body, "cus_123") {
+		t.Fatalf("acme should be exported with its formula-like name quoted: %s", body)
+	}
+	if strings.Contains(body, "globex") {
+		t.Fatalf("the tag filter should leave globex out: %s", body)
+	}
+}
+
+func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := tenantPath(tenant)
+	as := client.ActingAs(&admin)
+
+	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).AssertFlashMissing("error")
+	as.Get(path).AssertProp("stripe_url", "")
+
+	broken := "sqlite:" + filepath.ToSlash(tenancy.StoragePath(client.Context(), "tenants", "gone.sqlite"))
+	encrypted, err := crypt.EncryptString(client.Context(), broken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	customer := "cus_9"
+	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": encrypted, "stripe_customer_id": customer}); err != nil {
+		t.Fatal(err)
+	}
+	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).
+		AssertFlash("error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
+	as.Get(path).AssertProp("stripe_url", "https://dashboard.stripe.com/customers/cus_9")
 }
