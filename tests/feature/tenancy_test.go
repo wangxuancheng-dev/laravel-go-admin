@@ -235,3 +235,25 @@ func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
 
 	client.AssertDatabaseMissing("tenants", db.Values{"code": "broken"})
 }
+
+func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
+	client := tests.New(t, tenancyOn, tenantStorage(t), laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
+	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
+	provisionAcme(t, client)
+
+	operator := client.NewBrowser()
+	operator.Post(platformURL+"/login", url.Values{"email": {"ops@example.com"}, "password": {"OpsSecret1"}}).
+		AssertRedirect(platformURL + "/platform/dashboard")
+	ownerElsewhere := client.NewBrowser()
+	ownerElsewhere.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	owner := client.NewBrowser()
+	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+
+	// The tenant owner and the platform operator are both user 1 of their database.
+	owner.Post(acmeURL+"/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+
+	ownerElsewhere.Get(acmeURL + "/dashboard").AssertRedirect(acmeURL + "/login")
+	operator.Get(platformURL + "/platform/users").AssertOK().AssertInertia("admin/users/Index")
+}

@@ -72,9 +72,15 @@ func Options() laravel.Options {
 			}
 			// Stripe signs its webhook; it has no session or CSRF token.
 			m.Replace(middleware.ValidateCSRFToken{Except: []string{"stripe/webhook"}})
+			for i, mw := range m.Web {
+				if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
+					m.Web[i] = middleware.StartSession{Store: tenancy.Sessions{Store: start.Store}}
+				}
+			}
+			// Resolve runs before StartSession so sessions are indexed per tenant.
+			m.Web.Prepend(tenancy.Resolve{})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
-				tenancy.Resolve{},
 				appmw.IPAllowlist{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},

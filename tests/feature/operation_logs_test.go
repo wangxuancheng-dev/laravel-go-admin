@@ -2,9 +2,11 @@ package feature_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/internal/tenancy"
@@ -64,5 +66,24 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 	}
 	if len(logs) != 1 || logs[0].Status != 302 || logs[0].UserID == nil {
 		t.Fatalf("tenant logs for /articles = %+v, want one by the owner with status 302", logs)
+	}
+}
+
+func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
+	t.Setenv("CAPTCHA_DRIVER", "turnstile")
+	t.Setenv("CAPTCHA_SITE_KEY", "site")
+	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
+	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com"}))
+
+	csp := client.Get("/login").AssertOK().Header.Get("Content-Security-Policy")
+	for _, want := range []string{
+		"style-src 'self' 'unsafe-inline' https://fonts.bunny.net",
+		"font-src 'self' https://fonts.bunny.net",
+		"script-src 'self' https://challenges.cloudflare.com",
+		"frame-src 'self' https://challenges.cloudflare.com",
+	} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP %q lacks %q", csp, want)
+		}
 	}
 }
