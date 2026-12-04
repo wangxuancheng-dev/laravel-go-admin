@@ -257,3 +257,23 @@ func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
 	ownerElsewhere.Get(acmeURL + "/dashboard").AssertRedirect(acmeURL + "/login")
 	operator.Get(platformURL + "/platform/users").AssertOK().AssertInertia("admin/users/Index")
 }
+
+func TestThrottlesCountEachTenantsUsersSeparately(t *testing.T) {
+	client := tests.New(t, tenancyOn, tenantStorage(t))
+	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
+	provisionAcme(t, client)
+
+	operator := client.NewBrowser()
+	operator.Post(platformURL+"/login", url.Values{"email": {"ops@example.com"}, "password": {"OpsSecret1"}}).
+		AssertRedirect(platformURL + "/platform/dashboard")
+	owner := client.NewBrowser()
+	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+
+	// The tenant owner and the platform operator are both user 1 of their database.
+	for range 6 {
+		operator.Post(platformURL+"/email/verification-notification", nil)
+	}
+	operator.Post(platformURL+"/email/verification-notification", nil).AssertTooManyRequests()
+	owner.Post(acmeURL+"/email/verification-notification", nil).AssertOK()
+}

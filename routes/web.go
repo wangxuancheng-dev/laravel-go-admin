@@ -5,7 +5,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -59,9 +58,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/email/verify", verification.Notice).Name("verification.notice")
 		route.Post("/email/verification-notification", verification.Resend).
-			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-resend"))
+			Middleware(tenancy.ThrottlePerMinute(6, "verification-resend"))
 		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
-			Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
+			Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
 
 		for _, scope := range []module.Scope{module.Tenant, module.Platform} {
 			route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {

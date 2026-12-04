@@ -121,6 +121,11 @@ func TestScopeCheckCatchesUnscopedUse(t *testing.T) {
 	if len(issues) != 1 {
 		t.Fatalf("a cache import outside internal/tenancy gave %v, want one issue", issues)
 	}
+
+	issues, _ = scan(token.NewFileSet(), "routes/demo.go", []byte("package demo\n\nimport \"go.laravel.com/middleware\"\n\nvar _ = middleware.ThrottlePerMinute(6)\n"))
+	if len(issues) != 1 {
+		t.Fatalf("middleware.Throttle outside internal/tenancy gave %v, want one issue", issues)
+	}
 }
 
 // scan reports the unscoped uses of shared stores in one source file.
@@ -141,6 +146,17 @@ func scan(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 	}
 	if name, ok := f.importName("go.laravel.com/storage"); ok && !storageAllowed[dir] {
 		issues = append(issues, f.unscopedArgs(name, storagePathFuncs, "FilePath", true)...)
+	}
+	// middleware.Throttle keys signed-in users by bare user ID.
+	if name, ok := f.importName("go.laravel.com/middleware"); ok && dir != "internal/tenancy" {
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "Throttle") {
+				if x, ok := sel.X.(*ast.Ident); ok && x.Name == name {
+					issues = append(issues, fmt.Sprintf("%s: middleware.%s; use tenancy.Throttle", fset.Position(sel.Pos()), sel.Sel.Name))
+				}
+			}
+			return true
+		})
 	}
 	return issues, nil
 }
