@@ -114,10 +114,11 @@ export default function ProfileEdit({
                         <CardDescription>{t('Update your name, email, password, and avatar.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form className="max-w-xl space-y-4" onSubmit={submit}>
+                        <form className="max-w-xl space-y-4" autoComplete="off" onSubmit={submit}>
                             <TextField
                                 id="name"
                                 label={t('Name')}
+                                autoComplete="off"
                                 required
                                 value={form.data.name}
                                 onChange={(e) => form.setData('name', e.target.value)}
@@ -127,6 +128,7 @@ export default function ProfileEdit({
                                 id="email"
                                 label={t('Email')}
                                 type="email"
+                                autoComplete="off"
                                 required
                                 value={form.data.email}
                                 onChange={(e) => form.setData('email', e.target.value)}
@@ -136,6 +138,7 @@ export default function ProfileEdit({
                                 id="password"
                                 label={t('New password')}
                                 type="password"
+                                autoComplete="new-password"
                                 value={form.data.password}
                                 onChange={(e) => form.setData('password', e.target.value)}
                                 error={form.errors.password}
@@ -145,6 +148,7 @@ export default function ProfileEdit({
                                 id="password_confirmation"
                                 label={t('Confirm password')}
                                 type="password"
+                                autoComplete="new-password"
                                 value={form.data.password_confirmation}
                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
                                 error={form.errors.password_confirmation}
@@ -153,7 +157,7 @@ export default function ProfileEdit({
                                 id="current_password"
                                 label={t('Current password')}
                                 type="password"
-                                autoComplete="current-password"
+                                autoComplete="new-password"
                                 value={form.data.current_password}
                                 onChange={(e) => form.setData('current_password', e.target.value)}
                                 error={form.errors.current_password}

@@ -85,6 +85,7 @@ export default function Register() {
                                 id="password"
                                 label={t('Password')}
                                 type="password"
+                                autoComplete="new-password"
                                 required
                                 value={form.data.password}
                                 onChange={(e) => form.setData('password', e.target.value)}
@@ -94,6 +95,7 @@ export default function Register() {
                                 id="password_confirmation"
                                 label={t('Confirm password')}
                                 type="password"
+                                autoComplete="new-password"
                                 required
                                 value={form.data.password_confirmation}
                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
