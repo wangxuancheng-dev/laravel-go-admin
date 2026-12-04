@@ -33,6 +33,17 @@ type PlatformJob struct{}
 func (PlatformJob) Middleware() []queue.Middleware { return []queue.Middleware{BindPlatform} }
 func (PlatformJob) jobScope() module.Scope         { return module.Platform }
 
+// consoleJobScope marks jobs that follow the dispatching console's database
+// (tenant when present, otherwise platform).
+const consoleJobScope module.Scope = "console"
+
+// ConsoleJob is for work that belongs to whichever console dispatched it,
+// such as imports and exports available on both platform and tenant menus.
+type ConsoleJob struct{}
+
+func (ConsoleJob) Middleware() []queue.Middleware { return []queue.Middleware{BindConsole} }
+func (ConsoleJob) jobScope() module.Scope         { return consoleJobScope }
+
 func BindTenant(ctx context.Context, next func(ctx context.Context) error) error {
 	if !Enabled(ctx) {
 		return next(withState(ctx, State{Scope: module.Tenant}))
@@ -65,11 +76,24 @@ func BindPlatform(ctx context.Context, next func(ctx context.Context) error) err
 	return next(enterPlatform(ctx))
 }
 
+// BindConsole uses the tenant database when the job carries a tenant id,
+// otherwise the platform database (platform-console dispatches).
+func BindConsole(ctx context.Context, next func(ctx context.Context) error) error {
+	if !Enabled(ctx) {
+		return next(withState(ctx, State{Scope: module.Tenant}))
+	}
+	if _, ok := log.Hidden[int64](ctx, tenantKey); ok {
+		return BindTenant(ctx, next)
+	}
+	return BindPlatform(ctx, next)
+}
+
 // CheckJobs makes sure every queued job declares where it runs, so a tenant
 // job can never fall through to the platform database.
 func CheckJobs(jobs []any) error {
 	bindTenant := reflect.ValueOf(BindTenant).Pointer()
 	bindPlatform := reflect.ValueOf(BindPlatform).Pointer()
+	bindConsole := reflect.ValueOf(BindConsole).Pointer()
 
 	var errs []error
 	for _, job := range jobs {
@@ -78,13 +102,16 @@ func CheckJobs(jobs []any) error {
 			Middleware() []queue.Middleware
 		})
 		if !ok {
-			errs = append(errs, fmt.Errorf("tenancy: job %T must embed tenancy.Job or tenancy.PlatformJob", job))
+			errs = append(errs, fmt.Errorf("tenancy: job %T must embed tenancy.Job, tenancy.PlatformJob, or tenancy.ConsoleJob", job))
 			continue
 		}
 
 		want := bindTenant
-		if scoped.jobScope() == module.Platform {
+		switch scoped.jobScope() {
+		case module.Platform:
 			want = bindPlatform
+		case consoleJobScope:
+			want = bindConsole
 		}
 		middleware := scoped.Middleware()
 		if len(middleware) == 0 || reflect.ValueOf(middleware[0]).Pointer() != want {

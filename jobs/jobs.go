@@ -1,6 +1,6 @@
-// Package jobs holds queued jobs. Every job embeds tenancy.Job (runs on the
-// tenant that dispatched it) or tenancy.PlatformJob; bootstrap refuses to
-// start otherwise.
+// Package jobs holds queued jobs. Every job embeds tenancy.Job (tenant that
+// dispatched it), tenancy.PlatformJob, or tenancy.ConsoleJob (whichever
+// console dispatched it); bootstrap refuses to start otherwise.
 package jobs
 
 import (

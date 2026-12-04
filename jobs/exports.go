@@ -21,7 +21,7 @@ import (
 
 // ExportOperationLogs writes a CSV of operation logs for an export row.
 type ExportOperationLogs struct {
-	tenancy.Job
+	tenancy.ConsoleJob
 	ExportID int64  `json:"export_id"`
 	Day      string `json:"day"`
 	Tz       string `json:"tz"`

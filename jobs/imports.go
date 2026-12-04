@@ -21,7 +21,7 @@ import (
 
 // ImportUsers creates users from a CSV with header name,email,password.
 type ImportUsers struct {
-	tenancy.Job
+	tenancy.ConsoleJob
 	ImportID int64 `json:"import_id"`
 }
 
