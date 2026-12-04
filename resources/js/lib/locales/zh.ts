@@ -647,6 +647,75 @@ export const zh: Record<string, string> = {
     'Two-factor authentication disabled.': '已关闭两步验证。',
     'Notification preferences saved.': '通知偏好已保存。',
     "We couldn't confirm your email address.": '无法确认你的邮箱地址。',
+    // Pickers and confirmations
+    'Select...': '请选择…',
+    'Search...': '搜索…',
+    'No matches.': '没有匹配项。',
+    'Add "{value}"': '添加“{value}”',
+    'All scopes (unrestricted)': '全部 scope（不受限）',
+    'Pick public API scopes, type a permission slug, or choose all scopes for unrestricted.':
+        '选择公开 API scope，或输入权限标识；选择“全部 scope”表示不受限。',
+    'Rotate the key for "{name}"?': '轮换“{name}”的密钥？',
+    'The current key stops working immediately. Integrations using it must be updated.':
+        '当前密钥将立即失效，使用它的集成需要更新。',
+    'Revoke "{name}"?': '吊销“{name}”？',
+    "Requests with this key are rejected immediately. This can't be undone.":
+        '使用此密钥的请求将立即被拒绝，此操作无法撤销。',
+    "Requests with this token are rejected immediately. This can't be undone.":
+        '使用此令牌的请求将立即被拒绝，此操作无法撤销。',
+    'Never expires': '永不过期',
+    '1 day': '1 天',
+    '7 days': '7 天',
+    '30 days': '30 天',
+    '90 days': '90 天',
+    '180 days': '180 天',
+    '1 year': '1 年',
+    'Pick the events this endpoint receives, or all events.': '选择此端点接收的事件，或选择全部事件。',
+    'Rotate the signing secret for {url}?': '轮换 {url} 的签名密钥？',
+    'Deliveries are signed with the new secret right away; the receiver must be updated.':
+        '投递将立即使用新密钥签名，接收方需同步更新。',
+    'Delete the webhook for {url}?': '删除 {url} 的 Webhook？',
+    "It stops receiving events. This can't be undone.": '它将不再接收事件，此操作无法撤销。',
+    'Send {event} again?': '重新发送 {event}？',
+    'The receiver gets the same payload a second time.': '接收方会再次收到相同的内容。',
+    'Disable two-factor authentication?': '关闭两步验证？',
+    'Signing in will only need your password until you enable it again.': '重新开启前，登录将只需要密码。',
+    'Remove passkey "{name}"?': '移除通行密钥“{name}”？',
+    'You can no longer sign in with this device passkey.': '之后将无法使用此设备的通行密钥登录。',
+    'Sign out other sessions?': '退出其他会话？',
+    'Every other browser and device signed in to your account is signed out.':
+        '你账号在其他浏览器和设备上的登录都将退出。',
+    'Send a password reset link to {email}?': '向 {email} 发送密码重置链接？',
+    'They can choose a new password from the link in the email.': '对方可通过邮件中的链接设置新密码。',
+    'Clear two-factor for {name}?': '清除 {name} 的两步验证？',
+    'They can sign in with only a password until they set it up again.': '在重新设置前，对方仅凭密码即可登录。',
+    'Sign out all sessions for {name}?': '退出 {name} 的所有会话？',
+    'Every browser and device signed in as this user is signed out.': '该用户在所有浏览器和设备上的登录都将退出。',
+    'Turn on the sign-in allowlist?': '启用登录白名单？',
+    'Once the first entry is added, sign-ins from any address outside the list are blocked. Make sure your own IP is covered.':
+        '添加第一条后，名单外的地址将无法登录。请确认包含你自己的 IP。',
+    'Delete allowlist entry {cidr}?': '删除白名单条目 {cidr}？',
+    'This is the last entry; sign-ins will be allowed from any address.': '这是最后一条，删除后任何地址都可以登录。',
+    'Sign-ins from this address are blocked unless another entry covers it.': '除非有其他条目覆盖，此地址将无法登录。',
+    'Retry this failed job?': '重试此失败任务？',
+    'It is pushed back onto the queue and runs again.': '它将重新入队并再次执行。',
+    'All plans': '全部套餐',
+    'Choose a user': '选择用户',
+    'Run migrations for "{name}"?': '为“{name}”运行迁移？',
+    'Pending schema changes are applied to its database. Take a backup first if unsure.':
+        '待执行的结构变更将应用到其数据库，如不确定请先备份。',
+    'Resume "{name}"?': '恢复“{name}”？',
+    'Its users can sign in again and queued jobs continue.': '其用户可以重新登录，排队的任务将继续执行。',
+    'Revoke invite {code}?': '吊销邀请 {code}？',
+    'The invite link stops working immediately.': '邀请链接将立即失效。',
+    'Change the plan of "{name}" to {plan}?': '将“{name}”的套餐改为 {plan}？',
+    'Features not included in the new plan are turned off right away.': '新套餐不包含的功能将立即关闭。',
+    'Sign in as {email}?': '以 {email} 身份登录？',
+    'You act with this user\'s permissions in "{name}". The access is logged.':
+        '你将在“{name}”中以该用户的权限操作，此访问会被记录。',
+    'Save entitlements for every plan?': '保存所有套餐的权益？',
+    'Every tenant on an affected plan gains or loses these features and quotas right away.':
+        '受影响套餐下的所有租户将立即获得或失去这些功能和配额。',
 };
 
 /** Field names as the server words them in validation messages. */

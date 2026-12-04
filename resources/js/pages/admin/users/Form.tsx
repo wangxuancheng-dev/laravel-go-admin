@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { IdCheckboxes, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,6 +21,7 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         role_ids: user?.roles?.map(({ id }) => id) ?? [],
     });
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
+    const confirm = useConfirm();
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -27,19 +29,36 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         else form.post(`${base}/users`);
     }
 
-    function sendResetLink() {
+    async function sendResetLink() {
         if (!user) return;
-        router.post(`${base}/users/${user.id}/password-reset`, {}, { preserveScroll: true });
+        const ok = await confirm({
+            title: t('Send a password reset link to {email}?', { email: user.email }),
+            description: t('They can choose a new password from the link in the email.'),
+            confirmLabel: t('Send password reset'),
+        });
+        if (ok) router.post(`${base}/users/${user.id}/password-reset`, {}, { preserveScroll: true });
     }
 
-    function clearTwoFactor() {
+    async function clearTwoFactor() {
         if (!user) return;
-        router.delete(`${base}/users/${user.id}/two-factor`, { preserveScroll: true });
+        const ok = await confirm({
+            title: t('Clear two-factor for {name}?', { name: user.name }),
+            description: t('They can sign in with only a password until they set it up again.'),
+            confirmLabel: t('Clear two-factor'),
+            destructive: true,
+        });
+        if (ok) router.delete(`${base}/users/${user.id}/two-factor`, { preserveScroll: true });
     }
 
-    function revokeSessions() {
+    async function revokeSessions() {
         if (!user) return;
-        router.post(`${base}/users/${user.id}/sessions/revoke`, {}, { preserveScroll: true });
+        const ok = await confirm({
+            title: t('Sign out all sessions for {name}?', { name: user.name }),
+            description: t('Every browser and device signed in as this user is signed out.'),
+            confirmLabel: t('Sign out all sessions'),
+            destructive: true,
+        });
+        if (ok) router.post(`${base}/users/${user.id}/sessions/revoke`, {}, { preserveScroll: true });
     }
 
     return (

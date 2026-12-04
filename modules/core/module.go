@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/events"
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
 	"app/handlers/dashboard"
@@ -71,6 +72,7 @@ var Module = module.Module{
 			profileRoutes(route, "", "")
 			webhookRoutes(route)
 		},
+		WebhookEvents: []string{events.UserCreated{}.WebhookEvent()},
 	},
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},

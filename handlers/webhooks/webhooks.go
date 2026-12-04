@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/internal/module"
 	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -61,6 +62,7 @@ func Index(r *web.Request) *web.Response {
 		"deliveries": deliveries.WithQueryString(),
 		"status":     q.Status,
 		"secret":     r.Session().Get("webhook_secret"),
+		"events":     module.WebhookEvents(module.Tenant),
 	})
 }
 

@@ -1,6 +1,7 @@
 import { Link, router, usePoll } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +38,7 @@ type Props = {
     plans: string[];
     features?: string[];
     impersonation?: ImpersonationToken | null;
+    tenant_users?: string[];
 };
 
 const kindLabels: Record<TenantOperationKind, string> = {
@@ -68,6 +70,7 @@ export default function TenantShow({
     plans,
     features = [],
     impersonation,
+    tenant_users,
 }: Props) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -103,6 +106,50 @@ export default function TenantShow({
 
     const operate = (kind: TenantOperationKind, backup = '') =>
         router.post(`${path}/operations`, { kind, backup }, options);
+
+    // The user list opens the tenant's database, so it loads only when the picker can be used.
+    const pickUsers = manage && canImpersonate && tenant.status === 'ready';
+    useEffect(() => {
+        if (pickUsers && tenant_users === undefined) router.reload({ only: ['tenant_users'] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pickUsers]);
+
+    async function migrate() {
+        if (
+            await confirm({
+                title: t('Run migrations for "{name}"?', { name: tenant.name }),
+                description: t('Pending schema changes are applied to its database. Take a backup first if unsure.'),
+                confirmLabel: t('Run migrations'),
+            })
+        ) {
+            operate('migrate');
+        }
+    }
+
+    async function resume() {
+        if (
+            await confirm({
+                title: t('Resume "{name}"?', { name: tenant.name }),
+                description: t('Its users can sign in again and queued jobs continue.'),
+                confirmLabel: t('Resume'),
+            })
+        ) {
+            router.delete(`${path}/suspension`, options);
+        }
+    }
+
+    async function revokeInvite(invite: InviteRow) {
+        if (
+            await confirm({
+                title: t('Revoke invite {code}?', { code: invite.code }),
+                description: t('The invite link stops working immediately.'),
+                confirmLabel: t('Revoke'),
+                destructive: true,
+            })
+        ) {
+            router.delete(`${path}/invites/${invite.id}`, options);
+        }
+    }
 
     async function suspend() {
         if (
@@ -182,12 +229,31 @@ export default function TenantShow({
         backup_policy.encrypt ? t('encrypted at rest') : t('not app-encrypted'),
     ].join(t(', '));
 
-    function savePlan() {
-        router.put(`${path}/plan`, { plan }, options);
+    async function savePlan() {
+        if (
+            await confirm({
+                title: t('Change the plan of "{name}" to {plan}?', { name: tenant.name, plan: t(plan) }),
+                description: t('Features not included in the new plan are turned off right away.'),
+                confirmLabel: t('Save plan'),
+            })
+        ) {
+            router.put(`${path}/plan`, { plan }, options);
+        }
     }
 
-    function issueImpersonation(mode: 'token' | 'session' = 'token') {
-        router.post(`${path}/impersonation`, { email: impersonateEmail, mode }, options);
+    async function issueImpersonation(mode: 'token' | 'session' = 'token') {
+        if (
+            await confirm({
+                title: t('Sign in as {email}?', { email: impersonateEmail }),
+                description: t('You act with this user\'s permissions in "{name}". The access is logged.', {
+                    name: tenant.name,
+                }),
+                confirmLabel: mode === 'session' ? t('Open session link') : t('Issue token'),
+                destructive: true,
+            })
+        ) {
+            router.post(`${path}/impersonation`, { email: impersonateEmail, mode }, options);
+        }
     }
 
     function createInvite() {
@@ -354,18 +420,12 @@ export default function TenantShow({
                             <CardContent className="space-y-3">
                                 <div className="space-y-2">
                                     <Label htmlFor="plan">{t('Plan')}</Label>
-                                    <select
+                                    <Combobox
                                         id="plan"
-                                        className="flex h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 py-1 text-sm shadow-xs"
+                                        options={plans.map((name) => ({ value: name, label: t(name) }))}
                                         value={plan}
-                                        onChange={(e) => setPlan(e.target.value)}
-                                    >
-                                        {plans.map((name) => (
-                                            <option key={name} value={name}>
-                                                {t(name)}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        onChange={setPlan}
+                                    />
                                 </div>
                                 <Button disabled={busy || plan === (tenant.plan || 'free')} onClick={savePlan}>
                                     {t('Save plan')}
@@ -398,13 +458,24 @@ export default function TenantShow({
                                 ) : null}
                                 <div className="space-y-2">
                                     <Label htmlFor="impersonate-email">{t('Email')}</Label>
-                                    <Input
-                                        id="impersonate-email"
-                                        type="email"
-                                        value={impersonateEmail}
-                                        onChange={(e) => setImpersonateEmail(e.target.value)}
-                                        placeholder="owner@acme.test"
-                                    />
+                                    {tenant_users && tenant_users.length > 0 ? (
+                                        <Combobox
+                                            id="impersonate-email"
+                                            placeholder={t('Choose a user')}
+                                            disabled={!canImpersonate}
+                                            options={tenant_users.map((email) => ({ value: email, label: email }))}
+                                            value={impersonateEmail}
+                                            onChange={setImpersonateEmail}
+                                        />
+                                    ) : (
+                                        <Input
+                                            id="impersonate-email"
+                                            type="email"
+                                            value={impersonateEmail}
+                                            onChange={(e) => setImpersonateEmail(e.target.value)}
+                                            placeholder="owner@acme.test"
+                                        />
+                                    )}
                                 </div>
                                 {!canImpersonate ? (
                                     <p className="text-sm text-zinc-500">
@@ -449,9 +520,7 @@ export default function TenantShow({
                                                         size="sm"
                                                         variant="outline"
                                                         disabled={busy}
-                                                        onClick={() =>
-                                                            router.delete(`${path}/invites/${invite.id}`, options)
-                                                        }
+                                                        onClick={() => revokeInvite(invite)}
                                                     >
                                                         {t('Revoke')}
                                                     </Button>
@@ -475,7 +544,7 @@ export default function TenantShow({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="flex flex-col gap-2">
-                                <Button disabled={locked} onClick={() => operate('migrate')}>
+                                <Button disabled={locked} onClick={migrate}>
                                     {t('Run migrations')}
                                 </Button>
                                 <Button
@@ -506,11 +575,7 @@ export default function TenantShow({
                             <CardContent className="flex flex-col gap-2">
                                 {suspended ? (
                                     <>
-                                        <Button
-                                            variant="outline"
-                                            disabled={busy}
-                                            onClick={() => router.delete(`${path}/suspension`, options)}
-                                        >
+                                        <Button variant="outline" disabled={busy} onClick={resume}>
                                             {t('Resume')}
                                         </Button>
                                         <Button variant="destructive" disabled={locked} onClick={destroy}>

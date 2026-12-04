@@ -2,8 +2,10 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
+import { MultiCombobox, splitList } from '@/components/combobox';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { TextField } from '@/components/form-fields';
+import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -42,7 +44,9 @@ export default function WebhooksIndex({
     deliveries,
     status = '',
     secret,
+    events = [],
 }: {
+    events?: string[];
     webhooks: Webhook[];
     deliveries: Paginator<Delivery>;
     status?: string;
@@ -51,7 +55,47 @@ export default function WebhooksIndex({
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
+    const confirm = useConfirm();
     const form = useForm({ url: '', events: '*' });
+    const eventOptions = useMemo(
+        () => [{ value: '*', label: t('All events') }, ...events.map((e) => ({ value: e, label: e }))],
+        [events, t],
+    );
+
+    function setEvents(next: string[]) {
+        const added = next.find((e) => !splitList(form.data.events).includes(e));
+        if (added === '*' || next.length === 0) form.setData('events', '*');
+        else form.setData('events', next.filter((e) => e !== '*').join(','));
+    }
+
+    async function rotateSecret(webhook: Webhook) {
+        const ok = await confirm({
+            title: t('Rotate the signing secret for {url}?', { url: webhook.url }),
+            description: t('Deliveries are signed with the new secret right away; the receiver must be updated.'),
+            confirmLabel: t('Rotate secret'),
+            destructive: true,
+        });
+        if (ok) router.post(`${base}/webhooks/${webhook.id}/rotate-secret`, {}, { preserveScroll: true });
+    }
+
+    async function destroy(webhook: Webhook) {
+        const ok = await confirm({
+            title: t('Delete the webhook for {url}?', { url: webhook.url }),
+            description: t("It stops receiving events. This can't be undone."),
+            confirmLabel: t('Delete'),
+            destructive: true,
+        });
+        if (ok) router.delete(`${base}/webhooks/${webhook.id}`, { preserveScroll: true });
+    }
+
+    async function retry(delivery: Delivery) {
+        const ok = await confirm({
+            title: t('Send {event} again?', { event: delivery.event }),
+            description: t('The receiver gets the same payload a second time.'),
+            confirmLabel: t('Retry'),
+        });
+        if (ok) router.post(`${base}/webhooks/deliveries/${delivery.id}/retry`, {}, { preserveScroll: true });
+    }
     const [filterStatus, setFilterStatus] = useState(status);
     const filtered = Boolean(status);
 
@@ -71,24 +115,17 @@ export default function WebhooksIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => router.post(`${base}/webhooks/${row.original.id}/rotate-secret`)}
-                        >
+                        <Button size="sm" variant="outline" onClick={() => rotateSecret(row.original)}>
                             {t('Rotate secret')}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => router.delete(`${base}/webhooks/${row.original.id}`)}
-                        >
+                        <Button size="sm" variant="destructive" onClick={() => destroy(row.original)}>
                             {t('Delete')}
                         </Button>
                     </div>
                 ),
             }),
         ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [base, formatDateTime, t],
     );
 
@@ -128,16 +165,13 @@ export default function WebhooksIndex({
                 header: t('Actions'),
                 cell: ({ row }) =>
                     row.original.status === 'failed' ? (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => router.post(`${base}/webhooks/deliveries/${row.original.id}/retry`)}
-                        >
+                        <Button size="sm" variant="outline" onClick={() => retry(row.original)}>
                             {t('Retry')}
                         </Button>
                     ) : null,
             }),
         ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [base, formatDateTime, t],
     );
 
@@ -178,9 +212,7 @@ export default function WebhooksIndex({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Add webhook')}</CardTitle>
-                        <CardDescription>
-                            {t('Events are comma-separated names such as article.created,task.updated, or * for all.')}
-                        </CardDescription>
+                        <CardDescription>{t('Pick the events this endpoint receives, or all events.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>
@@ -192,13 +224,17 @@ export default function WebhooksIndex({
                                 onChange={(e) => form.setData('url', e.target.value)}
                                 error={form.errors.url}
                             />
-                            <TextField
-                                id="events"
-                                label={t('Events')}
-                                value={form.data.events}
-                                onChange={(e) => form.setData('events', e.target.value)}
-                                error={form.errors.events}
-                            />
+                            <div className="space-y-2 sm:min-w-72 sm:flex-1">
+                                <Label htmlFor="events">{t('Events')}</Label>
+                                <MultiCombobox
+                                    id="events"
+                                    options={eventOptions}
+                                    value={splitList(form.data.events)}
+                                    onChange={setEvents}
+                                    invalid={Boolean(form.errors.events)}
+                                />
+                                <FieldError message={form.errors.events} />
+                            </div>
                             <Button disabled={form.processing}>{t('Create')}</Button>
                         </form>
                     </CardContent>

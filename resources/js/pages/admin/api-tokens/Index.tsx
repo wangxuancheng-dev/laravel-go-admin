@@ -1,15 +1,17 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
+import { Combobox } from '@/components/combobox';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { TextField } from '@/components/form-fields';
+import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
-import { router } from '@inertiajs/react';
 
 type Token = {
     id: number;
@@ -21,11 +23,33 @@ type Token = {
 
 const columnHelper = createColumnHelper<Token>();
 
+const day = 24 * 3600;
+const lifetimes = [
+    { days: 0, label: 'Never expires' },
+    { days: 1, label: '1 day' },
+    { days: 7, label: '7 days' },
+    { days: 30, label: '30 days' },
+    { days: 90, label: '90 days' },
+    { days: 180, label: '180 days' },
+    { days: 365, label: '1 year' },
+];
+
 export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; plain?: string | null }) {
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
-    const form = useForm({ name: '', expires_in: 0 });
+    const confirm = useConfirm();
+    const form = useForm({ name: '', expires_in: 30 * day });
+
+    async function revoke(token: Token) {
+        const ok = await confirm({
+            title: t('Revoke "{name}"?', { name: token.name }),
+            description: t("Requests with this token are rejected immediately. This can't be undone."),
+            confirmLabel: t('Revoke'),
+            destructive: true,
+        });
+        if (ok) router.delete(`${base}/api-tokens/${token.id}`, { preserveScroll: true });
+    }
 
     const columns = useMemo(
         () => [
@@ -46,16 +70,13 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => router.delete(`${base}/api-tokens/${row.original.id}`)}
-                    >
+                    <Button size="sm" variant="destructive" onClick={() => revoke(row.original)}>
                         {t('Revoke')}
                     </Button>
                 ),
             }),
         ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [base, formatDateTime, t],
     );
 
@@ -93,14 +114,20 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                                 onChange={(e) => form.setData('name', e.target.value)}
                                 error={form.errors.name}
                             />
-                            <TextField
-                                id="expires_in"
-                                label={t('Expires in seconds (0 = never)')}
-                                type="number"
-                                value={String(form.data.expires_in)}
-                                onChange={(e) => form.setData('expires_in', Number(e.target.value) || 0)}
-                                error={form.errors.expires_in}
-                            />
+                            <div className="space-y-2 sm:w-44">
+                                <Label htmlFor="expires_in">{t('Expires')}</Label>
+                                <Combobox
+                                    id="expires_in"
+                                    options={lifetimes.map(({ days, label }) => ({
+                                        value: String(days * day),
+                                        label: t(label),
+                                    }))}
+                                    value={String(form.data.expires_in)}
+                                    onChange={(value) => form.setData('expires_in', Number(value) || 0)}
+                                    invalid={Boolean(form.errors.expires_in)}
+                                />
+                                <FieldError message={form.errors.expires_in} />
+                            </div>
                             <Button disabled={form.processing}>{t('Create')}</Button>
                         </form>
                     </CardContent>

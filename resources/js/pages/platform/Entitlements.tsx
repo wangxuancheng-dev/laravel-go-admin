@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,7 @@ export default function Entitlements({
     features: string[];
 }) {
     const t = useT();
+    const confirm = useConfirm();
     const form = useForm({
         matrix: { ...matrix },
         quotas: Object.fromEntries(
@@ -42,9 +44,14 @@ export default function Entitlements({
         });
     }
 
-    function submit(event: FormEvent) {
+    async function submit(event: FormEvent) {
         event.preventDefault();
-        form.put('/platform/entitlements');
+        const ok = await confirm({
+            title: t('Save entitlements for every plan?'),
+            description: t('Every tenant on an affected plan gains or loses these features and quotas right away.'),
+            confirmLabel: t('Save'),
+        });
+        if (ok) form.put('/platform/entitlements');
     }
 
     return (

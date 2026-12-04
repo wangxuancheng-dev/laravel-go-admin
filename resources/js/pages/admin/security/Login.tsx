@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,15 +30,42 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
         security_days: policy.security_days,
     });
     const allow = useForm({ cidr: '', note: '' });
+    const confirm = useConfirm();
 
     function savePolicy(event: FormEvent) {
         event.preventDefault();
         form.put(`${base}/login-security`);
     }
 
-    function addAllow(event: FormEvent) {
+    async function addAllow(event: FormEvent) {
         event.preventDefault();
+        if (
+            entries.length === 0 &&
+            !(await confirm({
+                title: t('Turn on the sign-in allowlist?'),
+                description: t(
+                    'Once the first entry is added, sign-ins from any address outside the list are blocked. Make sure your own IP is covered.',
+                ),
+                confirmLabel: t('Add'),
+                destructive: true,
+            }))
+        ) {
+            return;
+        }
         allow.post(`${base}/login-security/allowlist`, { onSuccess: () => allow.reset() });
+    }
+
+    async function removeAllow(entry: Entry) {
+        const ok = await confirm({
+            title: t('Delete allowlist entry {cidr}?', { cidr: entry.cidr }),
+            description:
+                entries.length === 1
+                    ? t('This is the last entry; sign-ins will be allowed from any address.')
+                    : t('Sign-ins from this address are blocked unless another entry covers it.'),
+            confirmLabel: t('Delete'),
+            destructive: true,
+        });
+        if (ok) router.delete(`${base}/login-security/allowlist/${entry.id}`, { preserveScroll: true });
     }
 
     return (
@@ -131,11 +159,9 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                                             <td className="py-2">{entry.note || '-'}</td>
                                             <td className="py-2">
                                                 <Button
-                                                    variant="outline"
+                                                    variant="destructive"
                                                     size="sm"
-                                                    onClick={() =>
-                                                        router.delete(`${base}/login-security/allowlist/${entry.id}`)
-                                                    }
+                                                    onClick={() => removeAllow(entry)}
                                                 >
                                                     {t('Delete')}
                                                 </Button>

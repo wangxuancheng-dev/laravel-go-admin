@@ -128,6 +128,17 @@ func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
 		})
 }
 
+func TestWebhookFormOffersEveryPublishedEvent(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).Get("/webhooks").AssertOK().AssertInertia("admin/webhooks/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Contains("events", "user.created")
+			props.Contains("events", "article.created")
+			props.Contains("events", "task.deleted")
+		})
+}
+
 func TestProfileUpdateAndNotifications(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 

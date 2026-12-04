@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
+import { Combobox } from '@/components/combobox';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
@@ -20,11 +21,13 @@ export default function TenantsIndex({
     q = '',
     status = '',
     plan = '',
+    plans = [],
 }: {
     tenants: Paginator<Tenant>;
     q?: string;
     status?: string;
     plan?: string;
+    plans?: string[];
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -132,12 +135,14 @@ export default function TenantsIndex({
                     </div>
                     <div className="space-y-1">
                         <Label htmlFor="plan">{t('Plan')}</Label>
-                        <Input
+                        <Combobox
                             id="plan"
+                            className="w-40"
+                            clearable
+                            placeholder={t('All plans')}
+                            options={plans.map((name) => ({ value: name, label: t(name) }))}
                             value={filterPlan}
-                            onChange={(e) => setFilterPlan(e.target.value)}
-                            placeholder={t('free')}
-                            className="w-32"
+                            onChange={setFilterPlan}
                         />
                     </div>
                     <Button type="submit" size="sm">

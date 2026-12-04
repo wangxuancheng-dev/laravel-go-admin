@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,38 @@ export default function ProfileEdit({
     const sessions = useForm({});
     const disable2fa = useForm({ code: '' });
     const removePasskey = useForm({});
+    const confirm = useConfirm();
+
+    async function disableTwoFactor(event: FormEvent) {
+        event.preventDefault();
+        const ok = await confirm({
+            title: t('Disable two-factor authentication?'),
+            description: t('Signing in will only need your password until you enable it again.'),
+            confirmLabel: t('Disable two-factor'),
+            destructive: true,
+        });
+        if (ok) disable2fa.delete(`${base}/profile/two-factor`);
+    }
+
+    async function deletePasskey(key: Passkey) {
+        const ok = await confirm({
+            title: t('Remove passkey "{name}"?', { name: key.name }),
+            description: t('You can no longer sign in with this device passkey.'),
+            confirmLabel: t('Remove'),
+            destructive: true,
+        });
+        if (ok) removePasskey.delete(`${base}/profile/passkeys/${key.id}`, { preserveScroll: true });
+    }
+
+    async function signOutOthers() {
+        const ok = await confirm({
+            title: t('Sign out other sessions?'),
+            description: t('Every other browser and device signed in to your account is signed out.'),
+            confirmLabel: t('Sign out other sessions'),
+            destructive: true,
+        });
+        if (ok) sessions.post(`${base}/profile/sessions/logout-others`, { preserveScroll: true });
+    }
 
     async function addPasskey() {
         setPasskeyBusy(true);
@@ -181,13 +214,7 @@ export default function ProfileEdit({
                                 <Link href={`${base}/profile/two-factor`}>{t('Enable two-factor')}</Link>
                             </Button>
                         ) : (
-                            <form
-                                className="flex max-w-sm flex-col gap-2"
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    disable2fa.delete(`${base}/profile/two-factor`);
-                                }}
-                            >
+                            <form className="flex max-w-sm flex-col gap-2" onSubmit={disableTwoFactor}>
                                 <TextField
                                     id="disable_code"
                                     label={t('Authentication code')}
@@ -223,7 +250,7 @@ export default function ProfileEdit({
                                             variant="outline"
                                             size="sm"
                                             disabled={removePasskey.processing}
-                                            onClick={() => removePasskey.delete(`${base}/profile/passkeys/${key.id}`)}
+                                            onClick={() => deletePasskey(key)}
                                         >
                                             {t('Remove')}
                                         </Button>
@@ -245,11 +272,7 @@ export default function ProfileEdit({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button
-                            variant="outline"
-                            disabled={sessions.processing}
-                            onClick={() => sessions.post(`${base}/profile/sessions/logout-others`)}
-                        >
+                        <Button variant="outline" disabled={sessions.processing} onClick={signOutOthers}>
                             {t('Sign out other sessions')}
                         </Button>
                     </CardContent>

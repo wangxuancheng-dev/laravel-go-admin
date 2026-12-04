@@ -50,6 +50,8 @@ type Console struct {
 	Menus       []MenuItem
 	Migrations  []db.Migration
 	Routes      func(route *routing.Router)
+	// WebhookEvents names the outgoing webhook events the module publishes.
+	WebhookEvents []string
 }
 
 type Module struct {
@@ -115,6 +117,14 @@ func Menus(scope Scope) []MenuItem {
 	slices.SortStableFunc(all, func(a, b MenuItem) int {
 		return a.Order - b.Order
 	})
+	return all
+}
+
+func WebhookEvents(scope Scope) []string {
+	var all []string
+	for _, m := range registered {
+		all = append(all, m.console(scope).WebhookEvents...)
+	}
 	return all
 }
 

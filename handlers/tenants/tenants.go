@@ -22,6 +22,7 @@ import (
 	"app/internal/features"
 	"app/internal/loginsec"
 	"app/internal/queryutil"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -117,6 +118,7 @@ func Index(r *web.Request) *web.Response {
 		"q":       strings.TrimSpace(q.Q),
 		"status":  q.Status,
 		"plan":    strings.TrimSpace(q.Plan),
+		"plans":   features.Plans(),
 	})
 }
 
@@ -237,6 +239,7 @@ func Show(r *web.Request) *web.Response {
 		"plans":         features.Plans(),
 		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),
 		"impersonation": r.Session().Get("impersonation"),
+		"tenant_users":  inertia.Optional(func(context.Context) ([]string, error) { return userEmails(r, tenant), nil }),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),
 			"keep":    cfg.BackupKeep,
@@ -244,6 +247,25 @@ func Show(r *web.Request) *web.Response {
 			"encrypt": cfg.BackupEncrypt,
 		},
 	})
+}
+
+// userEmails lists the tenant's users for the impersonation picker. A tenant
+// whose database can't be reached yet lists none; the console still renders.
+func userEmails(r *web.Request, tenant models.Tenant) []string {
+	if !tenant.IsServing() {
+		return []string{}
+	}
+	ctx, err := tenancy.Enter(r, tenant)
+	if err != nil {
+		slog.WarnContext(r, "list tenant users", "tenant", tenant.Code, "error", err)
+		return []string{}
+	}
+	emails, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).OrderBy("email").Limit(500).Pluck[string](ctx, "email")
+	if err != nil {
+		slog.WarnContext(r, "list tenant users", "tenant", tenant.Code, "error", err)
+		return []string{}
+	}
+	return emails
 }
 
 // uniqueHosts drops repeated hosts, keeping the first one as the primary domain.

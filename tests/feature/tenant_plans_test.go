@@ -74,6 +74,28 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	client.NewBrowser().Get(link.URL).AssertRedirect(acmeURL + "/dashboard")
 }
 
+func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	platform := client.ActingAs(&admin)
+
+	platform.PostJSON(platformURL+"/platform/tenants", map[string]any{
+		"code":           "acme",
+		"name":           "Acme",
+		"admin_name":     "Acme Admin",
+		"admin_email":    "owner@acme.test",
+		"admin_password": "AcmeSecret1",
+	}).AssertRedirect(platformURL + "/platform/tenants/1")
+	tenant := findTenant(t, client, "acme")
+
+	platform.Get(platformURL+"/platform/tenants").AssertOK().
+		AssertProp("plans", features.Plans())
+	platform.Get(platformURL+"/platform/tenants/"+strconv.FormatInt(tenant.ID, 10)).AssertOK().
+		AssertPropMissing("tenant_users").
+		ReloadOnly("tenant_users").
+		AssertProp("tenant_users", []string{"owner@acme.test"})
+}
+
 func TestTenantPlanSurvivesTheHostCache(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)

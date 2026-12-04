@@ -54,15 +54,20 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
                         <Button
                             size="sm"
                             variant="outline"
-                            onClick={() =>
-                                router.post(
-                                    `${base}/failed-jobs/${encodeURIComponent(row.original.id)}/retry`,
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                    },
-                                )
-                            }
+                            onClick={async () => {
+                                const ok = await confirm({
+                                    title: t('Retry this failed job?'),
+                                    description: t('It is pushed back onto the queue and runs again.'),
+                                    confirmLabel: t('Retry'),
+                                });
+                                if (ok) {
+                                    router.post(
+                                        `${base}/failed-jobs/${encodeURIComponent(row.original.id)}/retry`,
+                                        {},
+                                        { preserveScroll: true },
+                                    );
+                                }
+                            }}
                         >
                             {t('Retry')}
                         </Button>

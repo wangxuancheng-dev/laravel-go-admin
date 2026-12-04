@@ -35,7 +35,8 @@ var Module = module.Module{
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
 		},
-		Routes: routes,
+		Routes:        routes,
+		WebhookEvents: []string{Created{}.WebhookEvent(), Updated{}.WebhookEvent(), Deleted{}.WebhookEvent()},
 	},
 	Demo: demo,
 }

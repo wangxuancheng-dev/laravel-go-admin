@@ -2,12 +2,15 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
+import { MultiCombobox, splitList } from '@/components/combobox';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { TextField } from '@/components/form-fields';
+import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -34,7 +37,38 @@ export default function ApiClientsIndex({
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
+    const confirm = useConfirm();
     const form = useForm({ name: '', scopes: '*', service: false });
+    const scopeOptions = useMemo(
+        () => [{ value: '*', label: t('All scopes (unrestricted)') }, ...scopes.map((s) => ({ value: s, label: s }))],
+        [scopes, t],
+    );
+
+    function setScopes(next: string[]) {
+        const added = next.find((s) => !splitList(form.data.scopes).includes(s));
+        if (added === '*' || next.length === 0) form.setData('scopes', '*');
+        else form.setData('scopes', next.filter((s) => s !== '*').join(','));
+    }
+
+    async function rotate(client: Client) {
+        const ok = await confirm({
+            title: t('Rotate the key for "{name}"?', { name: client.name }),
+            description: t('The current key stops working immediately. Integrations using it must be updated.'),
+            confirmLabel: t('Rotate key'),
+            destructive: true,
+        });
+        if (ok) router.post(`${base}/api-clients/${client.id}/rotate`, {}, { preserveScroll: true });
+    }
+
+    async function revoke(client: Client) {
+        const ok = await confirm({
+            title: t('Revoke "{name}"?', { name: client.name }),
+            description: t("Requests with this key are rejected immediately. This can't be undone."),
+            confirmLabel: t('Revoke'),
+            destructive: true,
+        });
+        if (ok) router.delete(`${base}/api-clients/${client.id}`, { preserveScroll: true });
+    }
 
     const columns = useMemo(
         () => [
@@ -61,24 +95,17 @@ export default function ApiClientsIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => router.post(`${base}/api-clients/${row.original.id}/rotate`)}
-                        >
+                        <Button size="sm" variant="outline" onClick={() => rotate(row.original)}>
                             {t('Rotate key')}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => router.delete(`${base}/api-clients/${row.original.id}`)}
-                        >
+                        <Button size="sm" variant="destructive" onClick={() => revoke(row.original)}>
                             {t('Revoke')}
                         </Button>
                     </div>
                 ),
             }),
         ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [base, formatDateTime, t],
     );
 
@@ -106,8 +133,9 @@ export default function ApiClientsIndex({
                     <CardHeader>
                         <CardTitle>{t('Create client')}</CardTitle>
                         <CardDescription>
-                            {t('Scopes are public API scopes (see docs), permission slugs, or * for unrestricted.')}
-                            {scopes.length > 0 ? ` ${scopes.join(', ')}` : ''}
+                            {t(
+                                'Pick public API scopes, type a permission slug, or choose all scopes for unrestricted.',
+                            )}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -121,13 +149,18 @@ export default function ApiClientsIndex({
                                     onChange={(e) => form.setData('name', e.target.value)}
                                     error={form.errors.name}
                                 />
-                                <TextField
-                                    id="scopes"
-                                    label={t('Scopes')}
-                                    value={form.data.scopes}
-                                    onChange={(e) => form.setData('scopes', e.target.value)}
-                                    error={form.errors.scopes}
-                                />
+                                <div className="space-y-2 sm:min-w-72 sm:flex-1">
+                                    <Label htmlFor="scopes">{t('Scopes')}</Label>
+                                    <MultiCombobox
+                                        id="scopes"
+                                        creatable
+                                        options={scopeOptions}
+                                        value={splitList(form.data.scopes)}
+                                        onChange={setScopes}
+                                        invalid={Boolean(form.errors.scopes)}
+                                    />
+                                    <FieldError message={form.errors.scopes} />
+                                </div>
                                 <Button disabled={form.processing}>{t('Create')}</Button>
                             </div>
                             <label className="flex items-center gap-2 text-sm">

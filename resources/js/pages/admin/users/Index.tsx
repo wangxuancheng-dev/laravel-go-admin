@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
+import { Combobox } from '@/components/combobox';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
@@ -137,19 +138,15 @@ export default function UsersIndex({
                     </div>
                     <div className="space-y-1">
                         <Label htmlFor="role_id">{t('Role')}</Label>
-                        <select
+                        <Combobox
                             id="role_id"
-                            className="flex h-9 min-w-40 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            className="w-44"
+                            clearable
+                            placeholder={t('All roles')}
+                            options={roles.map((item) => ({ value: String(item.id), label: item.name }))}
                             value={role}
-                            onChange={(e) => setRole(e.target.value)}
-                        >
-                            <option value="">{t('All roles')}</option>
-                            {roles.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={setRole}
+                        />
                     </div>
                     <Button type="submit" size="sm">
                         {t('Filter')}
