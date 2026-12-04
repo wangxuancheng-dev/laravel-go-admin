@@ -25,8 +25,23 @@ import (
 	"app/models"
 )
 
-// MaxUsersCSVBytes caps a user-import CSV in the upload handler and this job.
-const MaxUsersCSVBytes = 10 << 20
+const (
+	// MaxUsersCSVBytes caps a user-import CSV in the upload handler and this job.
+	MaxUsersCSVBytes = 10 << 20
+	// MaxUsersCSVRows caps how many data rows one import may create.
+	// Paired with MaxUsersCSVBytes (~10MB); large tenants can still batch in one job.
+	MaxUsersCSVRows = 50000
+)
+
+// maxUsersCSVRows is MaxUsersCSVRows, overridable in tests.
+var maxUsersCSVRows = MaxUsersCSVRows
+
+// SetMaxUsersCSVRowsForTest overrides the import row cap for tests.
+func SetMaxUsersCSVRowsForTest(n int) (restore func()) {
+	old := maxUsersCSVRows
+	maxUsersCSVRows = n
+	return func() { maxUsersCSVRows = old }
+}
 
 // ImportUsers creates users from a CSV with header name,email,password.
 type ImportUsers struct {
@@ -91,12 +106,16 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	ew := csv.NewWriter(&errBuf)
 	_ = ew.Write([]string{"row", "email", "error"})
 
-	rowNum := 1
+	dataRows := 0
 	for {
-		rowNum++
 		record, err := reader.Read()
 		if err == io.EOF {
 			break
+		}
+		dataRows++
+		rowNum := dataRows + 1 // 1-based spreadsheet row (header is 1)
+		if dataRows > maxUsersCSVRows {
+			return failImport(ctx, &job, fmt.Errorf("import exceeds %d data rows", maxUsersCSVRows))
 		}
 		if err != nil {
 			failCount++

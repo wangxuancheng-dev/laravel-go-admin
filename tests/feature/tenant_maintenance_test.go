@@ -154,14 +154,15 @@ func TestTenantLookupIsCachedAndClearedOnChange(t *testing.T) {
 
 	client.Get(acmeURL + "/login").AssertOK()
 
-	// A change that bypasses the actions isn't seen while the lookup is cached.
+	// Host→id is cached, but status is always read from the platform DB.
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"status": models.TenantSuspended}); err != nil {
 		t.Fatal(err)
 	}
-	client.Get(acmeURL + "/login").AssertOK()
+	client.Get(acmeURL + "/login").AssertServiceUnavailable()
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"status": models.TenantReady}); err != nil {
 		t.Fatal(err)
 	}
+	client.Get(acmeURL + "/login").AssertOK()
 
 	platform.Post(tenantPath+"/suspension", nil).AssertRedirect(tenantPath)
 	client.Get(acmeURL + "/login").AssertServiceUnavailable()

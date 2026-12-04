@@ -22,6 +22,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/authz"
 	"app/handlers/invites"
 	"app/internal/csvsafe"
 	"app/internal/features"
@@ -359,7 +360,13 @@ func Show(r *web.Request) *web.Response {
 		"impersonation": r.Session().Get("impersonation"),
 		"stripe_url":    stripeURL(tenant),
 		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
-		"tenant_users":  inertia.Optional(func(context.Context) ([]string, error) { return userEmails(r, tenant), nil }),
+		"tenant_users": inertia.Optional(func(context.Context) ([]string, error) {
+			// Impersonation pickers need manage; viewers must not enumerate tenant emails.
+			if !authz.Can(r, "platform.tenants.manage") {
+				return []string{}, nil
+			}
+			return userEmails(r, tenant), nil
+		}),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),
 			"keep":    cfg.BackupKeep,

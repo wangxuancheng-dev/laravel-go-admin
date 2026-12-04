@@ -13,43 +13,42 @@ import (
 	"app/models"
 )
 
-// hostTTL bounds how long a process may serve a stale tenant when the cache
-// store isn't shared between processes (CACHE_STORE=memory). With a shared
-// store, Forget makes every change visible on the next request.
+// hostTTL bounds how long a process may serve a stale host→tenant id mapping
+// when the cache store isn't shared between processes (CACHE_STORE=memory).
+// With a shared store, Forget makes every change visible on the next request.
 const hostTTL = time.Minute
-
-// cachedTenant is the tenant as Resolve caches it. Tenant hides DatabaseURL
-// from JSON, so the outer field carries it as stored; every other
-// column, such as the plan that features and quotas read, rides along.
-type cachedTenant struct {
-	models.Tenant
-	DatabaseURL string `json:"database_url"`
-}
 
 func hostKey(host string) string {
 	return "tenancy:host:" + host
 }
 
-// lookupTenant resolves host through the cache. Unknown hosts aren't cached,
-// so a tenant answers as soon as it's created. Cache failures fall back to the
-// database.
+// lookupTenant resolves host through the cache. The cache stores only the
+// tenant id — never DatabaseURL — so a shared cache dump cannot yield DSNs.
+// Unknown hosts aren't cached, so a tenant answers as soon as it's created.
+// Cache failures fall back to the database.
 func lookupTenant(ctx context.Context, host, baseDomain string) (models.Tenant, error) {
-	cached, ok, err := cache.Get[cachedTenant](ctx, hostKey(host))
+	id, ok, err := cache.Get[int64](ctx, hostKey(host))
 	if err != nil {
 		slog.WarnContext(ctx, "Tenant cache read failed.", "host", host, "error", err)
 	}
 	if ok {
-		tenant := cached.Tenant
-		tenant.DatabaseURL = cached.DatabaseURL
-		return tenant, nil
+		tenant, err := model.Query[models.Tenant]().Find(ctx, id)
+		if err == nil {
+			return tenant, nil
+		}
+		if !db.IsNotFound(err) {
+			return models.Tenant{}, err
+		}
+		if err := cache.Forget(ctx, hostKey(host)); err != nil {
+			slog.WarnContext(ctx, "Tenant cache forget failed.", "host", host, "error", err)
+		}
 	}
 
 	tenant, err := findTenantByHost(ctx, host, baseDomain)
 	if err != nil {
 		return tenant, err
 	}
-	err = cache.Put(ctx, hostKey(host), cachedTenant{Tenant: tenant, DatabaseURL: tenant.DatabaseURL}, hostTTL)
-	if err != nil {
+	if err := cache.Put(ctx, hostKey(host), tenant.ID, hostTTL); err != nil {
 		slog.WarnContext(ctx, "Tenant cache write failed.", "host", host, "error", err)
 	}
 	return tenant, nil

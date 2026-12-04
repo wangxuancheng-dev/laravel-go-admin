@@ -83,6 +83,33 @@ func TestImportUsersJob(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"email": "import-user@example.com"})
 }
 
+func TestImportUsersJobRejectsTooManyRows(t *testing.T) {
+	restore := jobs.SetMaxUsersCSVRowsForTest(2)
+	t.Cleanup(restore)
+
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	job := models.ImportJob{UserID: admin.ID, Kind: models.ImportKindUsers, Status: models.ImportQueued}
+	if err := model.Create(ctx, &job); err != nil {
+		t.Fatal(err)
+	}
+	name := "import-users-" + strconv.FormatInt(job.ID, 10) + ".csv"
+	csv := "name,email,password\n" +
+		"A,a@example.com,Password123\n" +
+		"B,b@example.com,Password123\n" +
+		"C,c@example.com,Password123\n"
+	if err := storage.Use("local").Put(ctx, tenancy.FilePath(ctx, "imports/"+name), []byte(csv)); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &job, db.Values{"path": name}); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.ImportUsers{ImportID: job.ID}).AssertFailed()
+	client.AssertDatabaseHas("import_jobs", db.Values{"id": job.ID, "status": models.ImportFailed})
+	client.AssertDatabaseMissing("users", db.Values{"email": "c@example.com"})
+}
+
 func TestEntitlementsDefaults(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	features.Invalidate()

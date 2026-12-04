@@ -153,7 +153,8 @@ func TestPlatformDashboardListsOps(t *testing.T) {
 }
 
 func TestPlatformViewerCanOnlyLook(t *testing.T) {
-	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
 	viewer, err := model.Query[models.Role]().Where("slug", "=", "viewer").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -164,14 +165,14 @@ func TestPlatformViewerCanOnlyLook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tenant := models.Tenant{Code: "acme", Name: "Acme", Status: models.TenantReady, DatabaseURL: "unused"}
-	if err := model.Create(client.Context(), &tenant); err != nil {
-		t.Fatal(err)
-	}
 
 	as := client.ActingAs(&user)
 	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 	as.Get(platformURL + "/platform/tenants").AssertOK()
+	as.Get(tenantPath).AssertOK().
+		AssertPropMissing("tenant_users").
+		ReloadOnly("tenant_users").
+		AssertProp("tenant_users", []string{})
 	as.Post(tenantPath+"/operations", url.Values{"kind": {models.OperationBackup}}).AssertForbidden()
 	as.Post(tenantPath+"/suspension", nil).AssertForbidden()
 	as.Get(platformURL + "/platform/users").AssertForbidden()

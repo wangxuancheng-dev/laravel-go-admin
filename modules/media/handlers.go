@@ -119,7 +119,13 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	file, err := saveUpload(r, form.File, form.File.Name, form.File.ContentType(), form.File.Size, nil)
+	file, err := saveUpload(r, form.File, form.File.Name, nil)
+	if err == errDisallowedType {
+		return web.Invalid("file", "This file type is not allowed.")
+	}
+	if err == errTooLarge {
+		return web.Invalid("file", "The file is too large.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -287,7 +293,13 @@ func APIStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	file, err := saveUpload(r, form.File, form.File.Name, form.File.ContentType(), form.File.Size, nil)
+	file, err := saveUpload(r, form.File, form.File.Name, nil)
+	if err == errDisallowedType {
+		return web.Invalid("file", "This file type is not allowed.")
+	}
+	if err == errTooLarge {
+		return web.Invalid("file", "The file is too large.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -298,12 +310,33 @@ func APIDestroy(r *web.Request) *web.Response {
 	return Destroy(r)
 }
 
-func saveUpload(r *web.Request, upload *web.Upload, name, mime string, size int64, uploadID *string) (MediaFile, error) {
-	stored, err := upload.Store(r, tenancy.PublicDisk(), tenancy.FilePath(r, "media"))
+var (
+	errDisallowedType = fmt.Errorf("disallowed media type")
+	errTooLarge       = fmt.Errorf("media file too large")
+)
+
+// saveUpload reads the upload, detects its type from contents (not the client
+// Content-Type), and stores it under a random name with the detected extension.
+func saveUpload(r *web.Request, upload *web.Upload, name string, uploadID *string) (MediaFile, error) {
+	src, err := upload.Open()
 	if err != nil {
 		return MediaFile{}, err
 	}
-	return createRecord(r, stored, name, mime, size, uploadID)
+	defer src.Close()
+	data, err := io.ReadAll(io.LimitReader(src, maxUploadBytes+1))
+	if err != nil {
+		return MediaFile{}, err
+	}
+	if len(data) > maxUploadBytes {
+		return MediaFile{}, errTooLarge
+	}
+	detected := mimetype.Detect(data)
+	extension := strings.TrimPrefix(detected.Extension(), ".")
+	if !slices.Contains(allowedTypes, extension) {
+		return MediaFile{}, errDisallowedType
+	}
+	mime, _, _ := strings.Cut(detected.String(), ";")
+	return saveBytes(r, data, name, extension, mime, uploadID)
 }
 
 // saveBytes stores data under a random name with the detected extension, so
