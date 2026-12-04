@@ -18,6 +18,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/registrations"
+	"app/handlers/twofactor"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -43,12 +45,21 @@ func Callback(r *web.Request) *web.Response {
 	}
 
 	user, err := findOrCreateUser(r, profile)
+	if errors.Is(err, errSignUpClosed) {
+		r.Session().Flash("status", "No account matches that sign-in, and registration is closed.")
+		return web.RedirectRoute("login")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	if user == nil {
 		r.Session().Flash("status", "We couldn't confirm your email address.")
 		return web.RedirectRoute("login")
+	}
+	if user.HasTwoFactor() {
+		twofactor.StartChallenge(r, user.ID, true)
+		seclog.FromRequest(r, models.SecTwoFactorChallenge, &user.ID, user.Email, map[string]any{"provider": string(provider)})
+		return web.RedirectRoute("two-factor.challenge")
 	}
 
 	if err := auth.Login(r, user, true); err != nil {
@@ -58,6 +69,10 @@ func Callback(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
+
+// errSignUpClosed refuses to create an account when sign-up is closed (or
+// needs an invite, which a social login can't carry).
+var errSignUpClosed = errors.New("sign-up is closed")
 
 func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.User, error) {
 	linked, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).
@@ -78,6 +93,9 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", email).First(ctx)
 	if db.IsNotFound(err) {
+		if !registrations.Open(ctx) || registrations.InviteRequired(ctx) {
+			return nil, errSignUpClosed
+		}
 		now := date.Now(ctx)
 		secret, err := randomSecret()
 		if err != nil {

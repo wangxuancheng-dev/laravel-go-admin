@@ -7,9 +7,11 @@ import (
 	"io"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
 
 	"go.laravel.com/inertia"
@@ -81,13 +83,29 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+// allowedTypes is what the media library accepts, matched on the detected file
+// contents rather than the client's filename. Formats a browser runs as a page
+// (HTML, SVG, XML) stay out, so a stored file can't script the app's origin.
+var allowedTypes = []string{
+	"jpg", "png", "gif", "webp", "bmp", "avif", "ico", "pdf", "txt", "csv", "json",
+	"doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+	"zip", "7z", "gz", "tar", "rar",
+	"mp3", "wav", "ogg", "m4a", "flac", "mp4", "webm", "mov", "avi", "mkv",
+}
+
+const (
+	maxUploadBytes = 200 << 20
+	maxChunkKB     = 1024
+	maxChunks      = maxUploadBytes / (512 << 10)
+)
+
 type StoreForm struct {
 	File *web.Upload `json:"file"`
 }
 
 func (f *StoreForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.File, rule.Required, rule.File),
+		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
 	)
 }
 
@@ -117,11 +135,11 @@ type ChunkForm struct {
 
 func (f *ChunkForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.UploadID, rule.Required, rule.Max(64)),
+		rule.Field(&f.UploadID, rule.Required, rule.Max(64), rule.Regex(`^[A-Za-z0-9_-]+$`)),
 		rule.Field(&f.Index, rule.Required, rule.Min(0), rule.Func(chunkIndexOK)),
-		rule.Field(&f.Total, rule.Required, rule.Min(1)),
+		rule.Field(&f.Total, rule.Required, rule.Min(1), rule.Max(maxChunks)),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
-		rule.Field(&f.Chunk, rule.Required, rule.File),
+		rule.Field(&f.Chunk, rule.Required, rule.File, rule.Max(maxChunkKB)),
 	)
 }
 
@@ -140,7 +158,7 @@ func ChunkStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	disk := storage.Use("local")
-	chunkRel := "media/chunks/" + sanitizeFilename(form.UploadID)
+	chunkRel := "media/chunks/" + form.UploadID
 	if err := writeChunk(r, disk, chunkRel+"/"+strconv.Itoa(form.Index)+".part", form.Chunk); err != nil {
 		return web.Fail(err)
 	}
@@ -172,6 +190,8 @@ func ChunkStore(r *web.Request) *web.Response {
 		}
 	}
 
+	chunkDir := tenancy.FilePath(r, chunkRel)
+	defer func() { _ = disk.DeleteDirectory(r, chunkDir) }()
 	var assembled []byte
 	for i := 0; i < form.Total; i++ {
 		partPath := tenancy.FilePath(r, chunkRel+"/"+strconv.Itoa(i)+".part")
@@ -179,20 +199,23 @@ func ChunkStore(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		if len(assembled)+len(part) > maxUploadBytes {
+			return web.Invalid("chunk", "The file is too large.")
+		}
 		assembled = append(assembled, part...)
 	}
 
-	mime := form.Chunk.ContentType()
-	if mime == "" {
-		mime = "application/octet-stream"
+	detected := mimetype.Detect(assembled)
+	extension := strings.TrimPrefix(detected.Extension(), ".")
+	if !slices.Contains(allowedTypes, extension) {
+		return web.Invalid("chunk", "This file type is not allowed.")
 	}
+	mime, _, _ := strings.Cut(detected.String(), ";")
 	uploadID := form.UploadID
-	file, err := saveBytes(r, assembled, name, mime, int64(len(assembled)), &uploadID)
+	file, err := saveBytes(r, assembled, name, extension, mime, &uploadID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	chunkDir := tenancy.FilePath(r, chunkRel)
-	_ = disk.DeleteDirectory(r, chunkDir)
 	return web.JSON(map[string]any{"complete": true, "file": present(r, file)})
 }
 
@@ -272,13 +295,15 @@ func saveUpload(r *web.Request, upload *web.Upload, name, mime string, size int6
 	return createRecord(r, stored, name, mime, size, uploadID)
 }
 
-func saveBytes(r *web.Request, data []byte, name, mime string, size int64, uploadID *string) (MediaFile, error) {
+// saveBytes stores data under a random name with the detected extension, so
+// the client's filename never decides how the file is served.
+func saveBytes(r *web.Request, data []byte, name, extension, mime string, uploadID *string) (MediaFile, error) {
 	disk := storage.Use("public")
-	stored := tenancy.FilePath(r, path.Join("media", uniqueName(name)))
+	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+extension))
 	if err := disk.Put(r, stored, data); err != nil {
 		return MediaFile{}, err
 	}
-	return createRecord(r, stored, name, mime, size, uploadID)
+	return createRecord(r, stored, name, mime, int64(len(data)), uploadID)
 }
 
 func createRecord(r *web.Request, storedPath, name, mime string, size int64, uploadID *string) (MediaFile, error) {
@@ -313,27 +338,6 @@ func authorID(r *web.Request) (int64, error) {
 		return 0, fmt.Errorf("unauthenticated")
 	}
 	return user.ID, nil
-}
-
-func uniqueName(name string) string {
-	base := filepath.Base(name)
-	if base == "" || base == "." {
-		base = "upload.bin"
-	}
-	return uuid.New().String() + "_" + sanitizeFilename(base)
-}
-
-func sanitizeFilename(name string) string {
-	name = strings.Map(func(r rune) rune {
-		if r == '/' || r == '\\' || r == 0 {
-			return -1
-		}
-		return r
-	}, name)
-	if name == "" {
-		return "upload.bin"
-	}
-	return name
 }
 
 func writeChunk(r *web.Request, disk *storage.Disk, rel string, upload *web.Upload) error {

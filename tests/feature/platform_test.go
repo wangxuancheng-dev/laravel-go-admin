@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -170,4 +171,63 @@ func TestPlatformViewerCanOnlyLook(t *testing.T) {
 	as.Post(tenantPath+"/operations", url.Values{"kind": {models.OperationBackup}}).AssertForbidden()
 	as.Post(tenantPath+"/suspension", nil).AssertForbidden()
 	as.Get(platformURL + "/platform/users").AssertForbidden()
+}
+
+func TestInviteRegistersOneAccountOnTheTenantHost(t *testing.T) {
+	t.Setenv("AUTH_REGISTER", "true")
+	t.Setenv("AUTH_REGISTER_REQUIRE_INVITE", "true")
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+
+	code := client.ActingAs(&admin).
+		PostJSON(platformURL+"/platform/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/invites", map[string]any{}).
+		AssertCreated().JSON[struct {
+		Invite string `json:"invite"`
+	}]().Invite
+	signUp := func(email string) map[string]string {
+		return map[string]string{
+			"name": "New", "email": email, "password": "NewUser123", "password_confirmation": "NewUser123", "invite": code,
+		}
+	}
+
+	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("first@acme.test")).AssertRedirect(acmeURL + "/dashboard")
+	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("second@acme.test")).AssertInvalid("invite")
+}
+
+func TestFailedJobsStayInTheirConsole(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	failJob(t, client, "platform-job", `{}`)
+	failJob(t, client, "acme-job", `{"tenancy.tenant_id":`+strconv.FormatInt(tenant.ID, 10)+`}`)
+	failJob(t, client, "other-job", `{"tenancy.tenant_id":999}`)
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/failed-jobs").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("jobs", 1).First("jobs", func(job *webtest.JSON) { job.Equals("id", "platform-job").Etc() }).Etc()
+		})
+
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	acme.Get(acmeURL + "/failed-jobs").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("jobs", 1).First("jobs", func(job *webtest.JSON) { job.Equals("id", "acme-job").Etc() }).Etc()
+		})
+	acme.Delete(acmeURL + "/failed-jobs/other-job").AssertNotFound()
+	acme.Post(acmeURL+"/failed-jobs/other-job/retry", nil).AssertNotFound()
+}
+
+func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
+	t.Helper()
+	payload := `{"id":"` + id + `","job":"unknown","data":{}`
+	if hidden != "{}" {
+		payload += `,"hidden_context":` + hidden
+	}
+	payload += `}`
+	if err := db.Table("failed_jobs").Insert(client.Context(), db.Values{
+		"job_id": id, "connection": "database", "queue": "default",
+		"payload": payload, "error": "boom", "failed_at": time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
 }

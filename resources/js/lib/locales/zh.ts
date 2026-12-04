@@ -511,8 +511,8 @@ export const zh: Record<string, string> = {
     // Imports / exports status
     Imports: '导入',
     'Import users': '导入用户',
-    'CSV with columns name,email,password. Password defaults to ChangeMe123 when blank.':
-        'CSV 需包含 name、email、password 列；password 为空时默认 ChangeMe123。',
+    'CSV with columns name,email,password. Users with a blank password set one via "Forgot password".':
+        'CSV 需包含 name、email、password 列；password 为空的用户需通过“忘记密码”设置密码。',
     'Queue import': '排队导入',
     'Error CSV': '错误 CSV',
     'Uploading...': '上传中…',

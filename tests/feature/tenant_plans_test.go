@@ -1,13 +1,21 @@
 package feature_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
+	"app/internal/features"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -62,4 +70,78 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 		t.Fatalf("session link %q should start with %s/impersonate/", link.URL, acmeURL)
 	}
 	client.NewBrowser().Get(link.URL).AssertRedirect(acmeURL + "/dashboard")
+}
+
+func TestTenantPlanSurvivesTheHostCache(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+	client.ActingAs(&admin).Put(path+"/plan", url.Values{"plan": {"enterprise"}}).AssertRedirect(path)
+
+	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
+	api.GetJSON(acmeURL + "/api/v1/usage").AssertOK()
+	api.GetJSON(acmeURL + "/api/v1/usage").AssertOK()
+}
+
+func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro"})
+	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	stripe := client.NewBrowser()
+	sendStripeEvent(t, stripe, "checkout.session.completed", map[string]any{
+		"client_reference_id": "acme", "customer": "cus_1", "subscription": "sub_1",
+	})
+	sendStripeEvent(t, stripe, "customer.subscription.created", map[string]any{
+		"customer": "cus_1", "status": "active",
+		"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+	})
+
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro", "stripe_customer_id": "cus_1"})
+}
+
+func sendStripeEvent(t *testing.T, client *laraveltest.Client, kind string, object map[string]any) {
+	t.Helper()
+	payload, err := json.Marshal(map[string]any{"id": "evt_" + kind, "type": kind, "data": map[string]any{"object": object}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	mac := hmac.New(sha256.New, []byte("whsec_test"))
+	mac.Write([]byte(ts + "." + string(payload)))
+	client.WithHeader("Stripe-Signature", "t="+ts+",v1="+hex.EncodeToString(mac.Sum(nil))).
+		PostBody(platformURL+"/stripe/webhook", "application/json", payload).
+		AssertOK()
+}
+
+func TestStripeWebhookPassesTheIPAllowlist(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+	if err := model.Create(client.Context(), &models.IPAllowlistEntry{CIDR: "203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().Get(platformURL + "/login").AssertForbidden()
+	sendStripeEvent(t, client.NewBrowser(), "checkout.session.completed", map[string]any{
+		"client_reference_id": "acme", "customer": "cus_1",
+	})
+	client.AssertDatabaseHas("tenants", db.Values{"code": "acme", "stripe_customer_id": "cus_1"})
+}
+
+func TestPasskeysUseTheTenantHost(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	acme.PostJSON(acmeURL+"/profile/passkeys/options", map[string]any{}).
+		AssertOK().
+		AssertJSONPath("publicKey.rp.id", "acme.tenants.test")
 }

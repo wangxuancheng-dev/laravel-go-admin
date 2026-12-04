@@ -70,6 +70,8 @@ func Options() laravel.Options {
 					m.Global[i] = tenancy.TrustHosts{}
 				}
 			}
+			// Stripe signs its webhook; it has no session or CSRF token.
+			m.Replace(middleware.ValidateCSRFToken{Except: []string{"stripe/webhook"}})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},

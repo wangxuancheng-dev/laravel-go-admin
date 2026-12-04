@@ -31,6 +31,9 @@ func Index(r *web.Request) *web.Response {
 	}
 	rows := make([]failedJobRow, 0, len(jobs))
 	for _, job := range jobs {
+		if !tenancy.OwnsFailedJob(r, job) {
+			continue
+		}
 		rows = append(rows, failedJobRow{
 			ID:         string(job.ID),
 			Name:       job.Name(),
@@ -56,7 +59,7 @@ func Retry(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !ok {
+	if !ok || !tenancy.OwnsFailedJob(r, job) {
 		return web.Abort(404)
 	}
 	if err := queue.Retry(r, job); err != nil {
@@ -72,7 +75,14 @@ func Destroy(r *web.Request) *web.Response {
 	if store == nil {
 		return web.Abort(404)
 	}
-	if _, err := store.Forget(r, queue.JobID(id)); err != nil {
+	job, ok, err := store.Find(r, queue.JobID(id))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !ok || !tenancy.OwnsFailedJob(r, job) {
+		return web.Abort(404)
+	}
+	if _, err := store.Forget(r, job.ID); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "Failed job discarded.")

@@ -4,8 +4,11 @@ package safeurl
 import (
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
+	"time"
 )
 
 var blockedHosts = map[string]bool{
@@ -59,6 +62,21 @@ func CheckHTTP(raw string) error {
 	return nil
 }
 
+// nonPublic lists IPv4 ranges the standard library checks don't cover: "this
+// network" and carrier-grade NAT, which reach internal hosts on some clouds.
+var nonPublic = []*net.IPNet{
+	mustCIDR("0.0.0.0/8"),
+	mustCIDR("100.64.0.0/10"),
+}
+
+func mustCIDR(cidr string) *net.IPNet {
+	_, network, err := net.ParseCIDR(cidr)
+	if err != nil {
+		panic(err)
+	}
+	return network
+}
+
 func isPublicIP(ip net.IP) bool {
 	if ip == nil {
 		return false
@@ -66,9 +84,38 @@ func isPublicIP(ip net.IP) bool {
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
 		return false
 	}
-	// Cloud metadata / link-local (IPv4 169.254.0.0/16 is link-local; keep explicit for clarity).
-	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 169 && ip4[1] == 254 {
-		return false
+	for _, network := range nonPublic {
+		if network.Contains(ip) {
+			return false
+		}
 	}
 	return true
+}
+
+// Transport refuses to connect to a non-public address. CheckHTTP runs before
+// the request, but the host is resolved again when dialing, so a DNS answer
+// that changes in between (DNS rebinding) is caught here, at the address
+// actually dialed. It ignores proxy settings so that check stays meaningful.
+func Transport() http.RoundTripper {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: checkDial}
+	return &http.Transport{
+		DialContext:         dialer.DialContext,
+		ForceAttemptHTTP2:   true,
+		TLSHandshakeTimeout: 10 * time.Second,
+		IdleConnTimeout:     90 * time.Second,
+	}
+}
+
+func checkDial(_, address string, _ syscall.RawConn) error {
+	if TestingAllow != nil && TestingAllow("http://"+address) {
+		return nil
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if !isPublicIP(net.ParseIP(host)) {
+		return fmt.Errorf("refusing to connect to non-public address %s", host)
+	}
+	return nil
 }

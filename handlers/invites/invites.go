@@ -3,7 +3,6 @@ package invites
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"time"
 
 	"go.laravel.com/date"
@@ -78,35 +77,24 @@ func OpenForTenant(r *web.Request, tenantID int64) ([]models.TenantInvite, error
 		Get(r)
 }
 
-// Consume marks a valid invite used for the current tenant host.
+// Consume marks a valid invite used for the current tenant host. Invites live
+// in the platform database; the conditional update claims each one only once.
 func Consume(r *web.Request, code string) (bool, error) {
-	if code == "" {
+	current := tenancy.From(r).Tenant
+	if code == "" || current == nil {
 		return false, nil
 	}
 	now := date.Now(r)
-	invite, err := model.Query[models.TenantInvite]().Where("code", "=", code).First(r)
-	if err != nil {
-		var notFound *db.NotFoundError
-		if errors.As(err, &notFound) {
-			return false, nil
-		}
-		return false, err
-	}
-	if !invite.IsOpen(now) {
-		return false, nil
-	}
-	tenant, err := model.Query[models.Tenant]().Find(r, invite.TenantID)
+	claimed, err := model.Query[models.TenantInvite]().
+		Where("code", "=", code).
+		Where("tenant_id", "=", current.ID).
+		WhereNull("consumed_at").
+		Where("expires_at", ">", now).
+		Update(tenancy.Platform(r), db.Values{"consumed_at": now})
 	if err != nil {
 		return false, err
 	}
-	current := tenancy.From(r).Tenant
-	if current == nil || current.Code != tenant.Code {
-		return false, nil
-	}
-	if err := model.Update(r, &invite, db.Values{"consumed_at": now}); err != nil {
-		return false, err
-	}
-	return true, nil
+	return claimed > 0, nil
 }
 
 func randomCode(n int) (string, error) {

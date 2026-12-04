@@ -5,26 +5,34 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/internal/totp"
+	"app/models"
 )
 
-func TestTwoFactorChallengeAfterLogin(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
+func enableTwoFactor(t *testing.T, client *laraveltest.Client, user *models.User) string {
+	t.Helper()
 	secret, err := totp.GenerateSecret()
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC()
-	if err := model.Update(client.Context(), &admin, db.Values{
+	if err := model.Update(client.Context(), user, db.Values{
 		"two_factor_secret":         secret,
 		"two_factor_recovery_codes": "[]",
-		"two_factor_confirmed_at":   now,
+		"two_factor_confirmed_at":   time.Now().UTC(),
 	}); err != nil {
 		t.Fatal(err)
 	}
+	return secret
+}
+
+func TestTwoFactorChallengeAfterLogin(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	secret := enableTwoFactor(t, client, &admin)
 
 	client.Post("/login", url.Values{
 		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
@@ -48,4 +56,52 @@ func TestGuestSeesBillingPage(t *testing.T) {
 func TestProfileShowsTwoFactorSetup(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/profile/two-factor").AssertOK().AssertInertia("admin/profile/TwoFactorSetup")
+}
+
+func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	secret := enableTwoFactor(t, client, &admin)
+
+	client.Post("/login", url.Values{
+		"email": {"admin@example.com"}, "password": {"Admin123"},
+	}).AssertRedirect("/two-factor/challenge")
+	for range 5 {
+		client.PostJSON("/two-factor/challenge", map[string]string{"code": "wrong"}).AssertInvalid("code")
+	}
+
+	code, err := totp.Code(secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.PostJSON("/two-factor/challenge", map[string]string{"code": code}).AssertInvalid("code")
+	client.Get("/dashboard").AssertRedirect("/login")
+}
+
+func TestAPITokenOTPGuessesAreLimited(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	secret := enableTwoFactor(t, client, &admin)
+	login := map[string]string{"email": "admin@example.com", "password": "Admin123", "otp": "wrong"}
+
+	for range 5 {
+		client.PostJSON("/api/v1/tokens", login).AssertInvalid("otp")
+	}
+	code, err := totp.Code(secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	login["otp"] = code
+	client.PostJSON("/api/v1/tokens", login).AssertInvalid("otp")
+}
+
+func TestSocialLoginAsksForTheTwoFactorCode(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	enableTwoFactor(t, client, &admin)
+
+	client.FakeSocial(social.Google, &social.Profile{
+		Provider:      social.Google,
+		ID:            "google-admin",
+		Email:         "admin@example.com",
+		EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/two-factor/challenge")
+	client.Get("/dashboard").AssertRedirect("/login")
 }

@@ -7,12 +7,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 
+	"app/internal/tenancy"
 	"app/internal/totp"
 	"app/models"
 )
@@ -93,15 +96,32 @@ func ClearTwoFactor(ctx context.Context, user *models.User) error {
 	return nil
 }
 
-// VerifyTwoFactor accepts a TOTP or recovery code. Consumed recovery codes are removed.
+// twoFactorLimit caps code guesses per account, wherever they come from (login
+// challenge, API token issue, disable), so a six-digit code can't be brute forced.
+var twoFactorLimit = rate.PerMinute(5)
+
+// VerifyTwoFactor accepts a TOTP or recovery code. Consumed recovery codes are
+// removed. Too many wrong codes return a *rate.TooManyAttemptsError.
 func VerifyTwoFactor(ctx context.Context, user *models.User, code string) (bool, error) {
 	if user.TwoFactorSecret == nil || *user.TwoFactorSecret == "" {
 		return false, nil
 	}
-	if totp.Validate(*user.TwoFactorSecret, code, 1, date.Now(ctx)) {
-		return true, nil
+	key := tenancy.Key(ctx, "two-factor:"+strconv.FormatInt(user.ID, 10))
+	if _, err := rate.Check(ctx, key, twoFactorLimit); err != nil {
+		return false, err
 	}
-	return consumeRecoveryCode(ctx, user, code)
+	ok := totp.Validate(*user.TwoFactorSecret, code, 1, date.Now(ctx))
+	if !ok {
+		var err error
+		if ok, err = consumeRecoveryCode(ctx, user, code); err != nil {
+			return false, err
+		}
+	}
+	if !ok {
+		return false, rate.Hit(ctx, key, twoFactorLimit)
+	}
+	_ = rate.Clear(ctx, key)
+	return true, nil
 }
 
 var errInvalidOTP = invalidOTP{}

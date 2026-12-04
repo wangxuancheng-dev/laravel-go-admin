@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -69,6 +70,8 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 		Header("X-Webhook-Event", j.Event).
 		Header("X-Webhook-Signature", "sha256="+sig).
 		Timeout(15*time.Second).
+		Transport(safeurl.Transport()).
+		CheckRedirect(func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }).
 		Retry(2, 500*time.Millisecond).
 		Post(ctx, endpoint.URL)
 

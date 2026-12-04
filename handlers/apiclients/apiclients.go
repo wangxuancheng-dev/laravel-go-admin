@@ -1,8 +1,12 @@
 package apiclients
 
 import (
+	"slices"
+	"strings"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -11,6 +15,7 @@ import (
 	"app/authz"
 	"app/internal/apiscope"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 type Issue struct {
@@ -52,14 +57,17 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	actor := authz.User(r)
+	if actor == nil {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
 	var userID *int64
-	if !form.Service {
-		user := authz.User(r)
-		if user == nil || authz.IsService(r) {
-			return web.Fail(auth.ErrUnauthenticated)
+	if form.Service {
+		if !mayGrant(actor, form.Scopes) {
+			return web.Invalid("scopes", "A service key can only carry permissions you hold; an unrestricted one needs an administrator.")
 		}
-		id := user.ID
-		userID = &id
+	} else {
+		userID = &actor.ID
 	}
 	plain, client, err := actions.IssueAPIClient(r, userID, form.Name, form.Scopes)
 	if err != nil {
@@ -106,6 +114,13 @@ func Rotate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(auth.Deny("Client not found."))
 	}
+	existing, err := model.Query[models.APIClient]().Find(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !mayRotate(authz.User(r), existing) {
+		return web.Fail(auth.Deny("You can only rotate your own keys or service keys whose permissions you hold."))
+	}
 	plain, client, err := actions.RotateAPIClientKey(r, id)
 	if err != nil {
 		return web.Fail(err)
@@ -127,4 +142,35 @@ func denyScopedClient(r *web.Request) *web.Response {
 		return nil
 	}
 	return web.Fail(auth.Deny("API client keys cannot manage API clients."))
+}
+
+// mayGrant reports whether actor may issue a service key with scopes. A service
+// key acts without a user, so the actor must hold everything it grants.
+func mayGrant(actor *models.User, scopes string) bool {
+	if actor.IsAdmin() {
+		return true
+	}
+	parts := strings.Split(apiscope.Normalize(scopes), ",")
+	if slices.Contains(parts, "*") {
+		return false
+	}
+	for _, permission := range apiscope.Permissions(parts) {
+		if !actor.HasPermission(permission) {
+			return false
+		}
+	}
+	return true
+}
+
+// mayRotate reports whether actor may take a fresh key for client: rotating
+// hands over the key, so it's limited to the actor's own keys and service keys
+// they could have issued.
+func mayRotate(actor *models.User, client models.APIClient) bool {
+	if actor == nil {
+		return false
+	}
+	if client.UserID == nil {
+		return mayGrant(actor, client.Scopes)
+	}
+	return *client.UserID == actor.ID || actor.IsAdmin()
 }

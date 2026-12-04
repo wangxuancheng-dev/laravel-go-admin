@@ -82,11 +82,14 @@ func SetPlan(ctx context.Context, tenant *models.Tenant, plan string, trialEnds,
 	if !slices.Contains(Plans(), plan) {
 		plan = "free"
 	}
-	return model.Update(tenancy.Platform(ctx), tenant, db.Values{
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{
 		"plan":            plan,
 		"trial_ends_at":   trialEnds,
 		"plan_expires_at": expires,
-	})
+	}); err != nil {
+		return err
+	}
+	return tenancy.Forget(ctx, *tenant)
 }
 
 // Plans lists known plan names.

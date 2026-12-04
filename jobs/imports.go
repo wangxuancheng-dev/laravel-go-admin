@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/storage"
+	"go.laravel.com/str"
 
 	"app/actions"
 	"app/internal/tenancy"
@@ -98,7 +99,8 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 			name = email
 		}
 		if password == "" {
-			password = "ChangeMe123"
+			// No shared default: these users set a password via "forgot password".
+			password = str.Random(32)
 		}
 		_, err = actions.CreateUser(ctx, actions.UserInput{
 			Name: name, Email: email, Password: password, SkipVerify: true,

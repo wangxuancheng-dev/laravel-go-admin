@@ -129,6 +129,7 @@ func TestAPIClientKeyRotation(t *testing.T) {
 }
 
 func TestSocialLoginCreatesUser(t *testing.T) {
+	t.Setenv("AUTH_REGISTER", "true")
 	client, _ := seeded(t, "admin@example.com")
 	client.FakeSocial(social.Google, &social.Profile{
 		Provider:      social.Google,
@@ -146,4 +147,16 @@ func TestSocialLoginCreatesUser(t *testing.T) {
 	if user.Provider == nil || *user.Provider != "google" {
 		t.Fatalf("provider=%v", user.Provider)
 	}
+}
+
+func TestSocialLoginWontCreateAccountsWhenRegistrationIsClosed(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	client.FakeSocial(social.Google, &social.Profile{
+		Provider:      social.Google,
+		ID:            "google-2",
+		Email:         "stranger@example.com",
+		EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/login")
+
+	client.AssertDatabaseMissing("users", db.Values{"email": "stranger@example.com"})
 }

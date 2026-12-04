@@ -18,14 +18,11 @@ import (
 // store, Forget makes every change visible on the next request.
 const hostTTL = time.Minute
 
-// cachedTenant is what Resolve needs of a tenant. Tenant hides DatabaseURL
-// from JSON, so it can't be cached as it is; the URL stays encrypted here.
+// cachedTenant is the tenant as Resolve caches it. Tenant hides DatabaseURL
+// from JSON, so the outer field carries it as stored; every other
+// column, such as the plan that features and quotas read, rides along.
 type cachedTenant struct {
-	ID          int64  `json:"id"`
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Status      string `json:"status"`
-	DBDriver    string `json:"db_driver"`
+	models.Tenant
 	DatabaseURL string `json:"database_url"`
 }
 
@@ -42,28 +39,16 @@ func lookupTenant(ctx context.Context, host, baseDomain string) (models.Tenant, 
 		slog.WarnContext(ctx, "Tenant cache read failed.", "host", host, "error", err)
 	}
 	if ok {
-		return models.Tenant{
-			ID:          cached.ID,
-			Code:        cached.Code,
-			Name:        cached.Name,
-			Status:      cached.Status,
-			DBDriver:    cached.DBDriver,
-			DatabaseURL: cached.DatabaseURL,
-		}, nil
+		tenant := cached.Tenant
+		tenant.DatabaseURL = cached.DatabaseURL
+		return tenant, nil
 	}
 
 	tenant, err := findTenantByHost(ctx, host, baseDomain)
 	if err != nil {
 		return tenant, err
 	}
-	err = cache.Put(ctx, hostKey(host), cachedTenant{
-		ID:          tenant.ID,
-		Code:        tenant.Code,
-		Name:        tenant.Name,
-		Status:      tenant.Status,
-		DBDriver:    tenant.DBDriver,
-		DatabaseURL: tenant.DatabaseURL,
-	}, hostTTL)
+	err = cache.Put(ctx, hostKey(host), cachedTenant{Tenant: tenant, DatabaseURL: tenant.DatabaseURL}, hostTTL)
 	if err != nil {
 		slog.WarnContext(ctx, "Tenant cache write failed.", "host", host, "error", err)
 	}

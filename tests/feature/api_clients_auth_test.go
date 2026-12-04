@@ -54,3 +54,41 @@ func TestAPIClientCanBeRevoked(t *testing.T) {
 	api.DeleteJSON("/api/v1/clients/" + strconv.FormatInt(body.ID, 10)).AssertNoContent()
 	client.WithToken(body.Key).GetJSON("/api/v1/me").AssertUnauthorized()
 }
+
+func TestNonAdminCannotMintAnUnrestrictedServiceKey(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	userWith(t, client, "integrator@example.com", "api.manage", "articles.view")
+	api := apiToken(t, client, "integrator@example.com", "Password123")
+
+	api.PostJSON("/api/v1/clients", map[string]any{"name": "god", "scopes": "*", "service": true}).
+		AssertInvalid("scopes")
+	api.PostJSON("/api/v1/clients", map[string]any{"name": "users", "scopes": "users:write", "service": true}).
+		AssertInvalid("scopes")
+	api.PostJSON("/api/v1/clients", map[string]any{"name": "reader", "scopes": "articles:read", "service": true}).
+		AssertCreated()
+}
+
+func TestNonAdminCannotRotateAnotherUsersKey(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	admin := apiToken(t, client, "admin@example.com", "Admin123")
+	adminKey := admin.PostJSON("/api/v1/clients", map[string]any{"name": "ops", "scopes": "*", "service": true}).
+		AssertCreated().JSON[struct {
+		ID int64 `json:"id"`
+	}]()
+
+	integrator := userWith(t, client, "integrator@example.com", "api.manage")
+	client.ActingAs(&integrator).
+		Post("/api-clients/"+strconv.FormatInt(adminKey.ID, 10)+"/rotate", nil).
+		AssertForbidden()
+}
+
+func TestServiceKeyCannotListPersonalTokens(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	admin := apiToken(t, client, "admin@example.com", "Admin123")
+	key := admin.PostJSON("/api/v1/clients", map[string]any{"name": "ops", "scopes": "*", "service": true}).
+		AssertCreated().JSON[struct {
+		Key string `json:"key"`
+	}]().Key
+
+	client.NewBrowser().WithToken(key).GetJSON("/api/v1/tokens").AssertForbidden()
+}

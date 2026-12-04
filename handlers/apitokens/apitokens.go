@@ -73,6 +73,9 @@ func Store(r *web.Request) *web.Response {
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("otp", err.Error())
 		}
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("otp", "Too many attempts. Please try again later."))
+		}
 		return web.Fail(err)
 	}
 
@@ -152,6 +155,9 @@ func DestroyOne(r *web.Request) *web.Response {
 }
 
 func denyScopedClient(r *web.Request) *web.Response {
+	if authz.IsService(r) {
+		return web.Fail(auth.Deny("Service accounts have no personal access tokens."))
+	}
 	scopes := authz.Scopes(r)
 	if len(scopes) == 0 {
 		return nil

@@ -12,3 +12,6 @@ type WebAuthnCredential struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 	User           *User     `json:"user,omitzero" model:"belongs_to"`
 }
+
+// TableName keeps "WebAuthn" one word, matching the migration.
+func (WebAuthnCredential) TableName() string { return "webauthn_credentials" }

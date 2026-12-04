@@ -61,8 +61,11 @@ func Handle(r *web.Request) *web.Response {
 		if err := model.Update(platform, &tenant, vals); err != nil {
 			return web.Fail(err)
 		}
+		if err := tenancy.Forget(platform, tenant); err != nil {
+			return web.Fail(err)
+		}
 
-	case "customer.subscription.updated", "customer.subscription.deleted":
+	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		var sub struct {
 			Customer string `json:"customer"`
 			Status   string `json:"status"`

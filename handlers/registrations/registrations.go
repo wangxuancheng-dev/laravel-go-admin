@@ -1,6 +1,7 @@
 package registrations
 
 import (
+	"context"
 	"os"
 	"strings"
 
@@ -41,7 +42,7 @@ func (f *SignUp) Rules() validation.Rules {
 }
 
 func Create(r *web.Request) *web.Response {
-	if !registrationOpen(r) {
+	if !Open(r) {
 		return web.Abort(404)
 	}
 	cfg := captcha.FromEnv()
@@ -54,7 +55,7 @@ func Create(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if !registrationOpen(r) {
+	if !Open(r) {
 		return web.Abort(404)
 	}
 	form, err := r.Validate[SignUp]()
@@ -70,7 +71,7 @@ func Store(r *web.Request) *web.Response {
 	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Tenant {
 		if ok, err := consumeInvite(r, form.Invite); err != nil {
 			return web.Fail(err)
-		} else if !ok && envTrue("AUTH_REGISTER_REQUIRE_INVITE") {
+		} else if !ok && InviteRequired(r) {
 			return web.Invalid("invite", "A valid invite is required.")
 		}
 	}
@@ -90,14 +91,18 @@ func Store(r *web.Request) *web.Response {
 	return web.RedirectRoute(authz.HomeRoute(r))
 }
 
-func registrationOpen(r *web.Request) bool {
+// Open reports whether new accounts may sign up on this console: social
+// login checks it too before creating an account.
+func Open(ctx context.Context) bool {
 	if !envTrue("AUTH_REGISTER") {
 		return false
 	}
-	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Platform {
-		return false
-	}
-	return true
+	return !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) != module.Platform
+}
+
+// InviteRequired reports whether sign-ups on this tenant need an invite.
+func InviteRequired(ctx context.Context) bool {
+	return tenancy.Enabled(ctx) && tenancy.ScopeOf(ctx) == module.Tenant && envTrue("AUTH_REGISTER_REQUIRE_INVITE")
 }
 
 func envTrue(key string) bool {

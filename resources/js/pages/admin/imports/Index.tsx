@@ -41,7 +41,7 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                     <CardHeader>
                         <CardTitle>{t('Import users')}</CardTitle>
                         <CardDescription>
-                            {t('CSV with columns name,email,password. Password defaults to ChangeMe123 when blank.')}
+                            {t('CSV with columns name,email,password. Users with a blank password set one via "Forgot password".')}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>

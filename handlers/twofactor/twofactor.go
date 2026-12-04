@@ -1,10 +1,13 @@
 package twofactor
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -52,6 +55,9 @@ func Verify(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 	ok, err = actions.VerifyTwoFactor(r, &user, form.Code)
+	if tooMany, isLimit := errors.AsType[*rate.TooManyAttemptsError](err); isLimit {
+		return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -138,6 +144,9 @@ func Disable(r *web.Request) *web.Response {
 	if err := actions.DisableTwoFactor(r, user, form.Code); err != nil {
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("code", err.Error())
+		}
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}

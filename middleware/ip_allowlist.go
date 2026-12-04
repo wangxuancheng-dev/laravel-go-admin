@@ -11,6 +11,10 @@ import (
 type IPAllowlist struct{}
 
 func (IPAllowlist) Handle(r *web.Request, next web.Next) *web.Response {
+	// Stripe calls from its own addresses; its webhook is authenticated by signature.
+	if r.Is("stripe/webhook") {
+		return next(r)
+	}
 	ok, err := loginsec.Allowed(r, r.IP())
 	if err != nil {
 		return web.Fail(err)

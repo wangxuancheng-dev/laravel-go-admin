@@ -203,3 +203,11 @@ func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
 		t.Fatalf("unexpected CSV: %s", csv)
 	}
 }
+
+func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	auditor := userWith(t, client, "auditor@example.com", "logs.view")
+
+	client.ActingAs(&auditor).Post("/security-logs/exports", nil).AssertForbidden()
+	client.ActingAs(&admin).Post("/security-logs/exports", nil).AssertRedirect("/exports")
+}
