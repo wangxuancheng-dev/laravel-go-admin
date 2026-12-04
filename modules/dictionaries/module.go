@@ -20,7 +20,7 @@ var Module = module.Module{
 			{Slug: "dictionaries.manage", Name: "Manage dictionaries", Group: "Dictionaries"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Order: 310},
+			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Section: "Configuration", Order: 310},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_210000_create_dictionaries_table", Run: createDictionariesTable},

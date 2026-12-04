@@ -25,7 +25,7 @@ var Module = module.Module{
 			{Slug: "tasks.manage", Name: "Manage everyone's tasks", Group: "Tasks"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Order: 220},
+			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Section: "Content", Order: 220},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},

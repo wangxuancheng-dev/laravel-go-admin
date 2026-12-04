@@ -17,6 +17,9 @@ export type MenuItem = {
     href: string;
     icon: string;
     permission?: string;
+    section?: string;
+    group?: string;
+    account?: boolean;
 };
 
 export type Impersonating = {

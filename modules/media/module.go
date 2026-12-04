@@ -17,7 +17,7 @@ var Module = module.Module{
 			{Slug: "media.manage", Name: "Manage media", Group: "Media"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Media", Href: "/media", Icon: "Image", Permission: "media.view", Order: 230},
+			{Title: "Media", Href: "/media", Icon: "Image", Permission: "media.view", Section: "Content", Order: 230},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},

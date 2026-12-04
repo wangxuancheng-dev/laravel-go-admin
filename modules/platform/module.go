@@ -28,9 +28,9 @@ var Module = module.Module{
 		},
 		Menus: []module.MenuItem{
 			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view", Order: 100},
-			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Order: 200},
-			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Order: 205},
-			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Order: 210},
+			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Section: "Tenants", Order: 200},
+			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Section: "Tenants", Order: 205},
+			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Section: "Tenants", Order: 210},
 		},
 		Routes: routes,
 	},

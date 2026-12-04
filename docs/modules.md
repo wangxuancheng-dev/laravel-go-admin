@@ -35,7 +35,7 @@ var Module = module.Module{
 |-------|---------|
 | `Permissions` | `actions.SyncPermissions`: creates missing permissions on `db:seed` and on every tenant migration. A new permission goes to `admin` and the roles in `Roles`; existing grants are never touched again. |
 | `Roles` | Default roles (besides `admin`) created by `SyncPermissions` for the console, such as `editor` or the platform `viewer`. A permission's `Roles` must name one of them. |
-| `Menus` | Shared Inertia prop `menus`, filtered on the server by `Permission`. |
+| `Menus` | Shared Inertia prop `menus`, filtered on the server by `Permission`. Optional `Section` (sidebar heading), `Group` (collapsible parent such as API / System), and `Account` (hide from sidebar; keep for palette / Profile). |
 | `Migrations` | Merged into `migrations.Tenant()` / `migrations.All()`; `migrate` runs everything in name order. |
 | `Routes` | Mounted inside the authenticated, operation-logged group of the console, behind `tenancy.RequireScope`. Guard each route with `authz.Permission`; for record-level rules, load the record through a check like `articles.owned` (authors change their own articles, `articles.manage` changes anyone's). Handlers shared by both consoles redirect with `tenancy.Path(r, "/users")` and pages link with `useBase()`. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |

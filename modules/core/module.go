@@ -60,12 +60,12 @@ var Module = module.Module{
 		Menus: append([]module.MenuItem{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view", Order: 100},
 		}, append(accountMenus(""), []module.MenuItem{
-			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Order: 540},
-			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Order: 640},
-			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Order: 645},
-			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
-			{Title: "Notifications", Href: "/notifications", Icon: "Bell", Order: 910},
-			{Title: "Profile", Href: "/profile", Icon: "UserRound", Order: 920},
+			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Group: "API", Order: 540},
+			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
+			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
+			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Group: "System", Order: 650},
+			{Title: "Notifications", Href: "/notifications", Icon: "Bell", Account: true, Order: 910},
+			{Title: "Profile", Href: "/profile", Icon: "UserRound", Account: true, Order: 920},
 		}...)...),
 		Routes: func(route *routing.Router) {
 			route.Middleware(authz.Permission{Slug: "dashboard.view"}).
@@ -80,11 +80,11 @@ var Module = module.Module{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
 		Permissions: accountPermissions,
 		Menus: append(accountMenus("/platform"), []module.MenuItem{
-			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view", Order: 640},
-			{Title: "Failed jobs", Href: "/platform/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Order: 645},
-			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
-			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell", Order: 910},
-			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound", Order: 920},
+			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
+			{Title: "Failed jobs", Href: "/platform/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
+			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage", Group: "System", Order: 650},
+			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell", Account: true, Order: 910},
+			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound", Account: true, Order: 920},
 		}...),
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
@@ -95,14 +95,14 @@ var Module = module.Module{
 
 func accountMenus(prefix string) []module.MenuItem {
 	return []module.MenuItem{
-		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view", Order: 410},
-		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view", Order: 420},
-		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Order: 510},
-		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Order: 520},
-		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Order: 530},
-		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Order: 610},
-		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Order: 620},
-		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Order: 630},
+		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view", Section: "Access", Order: 410},
+		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view", Section: "Access", Order: 420},
+		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Group: "API", Order: 510},
+		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Group: "API", Order: 520},
+		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Group: "API", Order: 530},
+		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Group: "System", Order: 610},
+		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Group: "System", Order: 620},
+		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Group: "System", Order: 630},
 	}
 }
 

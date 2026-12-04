@@ -53,25 +53,43 @@ export function CommandPalette() {
                         <Command.Empty className="px-2 py-6 text-center text-sm text-zinc-500">
                             {t('No pages found.')}
                         </Command.Empty>
-                        <Command.Group
-                            heading={t('Pages')}
-                            className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500"
-                        >
-                            {props.menus.map((item) => (
-                                <Command.Item
-                                    key={item.href}
-                                    value={`${t(item.title)} ${item.href}`}
-                                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100"
-                                    onSelect={() => {
-                                        setOpen(false);
-                                        router.visit(item.href);
-                                    }}
+                        {(() => {
+                            const groups = new Map<string, typeof props.menus>();
+                            for (const item of props.menus) {
+                                const key = item.account
+                                    ? t('Account')
+                                    : item.group
+                                      ? t(item.group)
+                                      : item.section
+                                        ? t(item.section)
+                                        : t('Pages');
+                                const list = groups.get(key) ?? [];
+                                list.push(item);
+                                groups.set(key, list);
+                            }
+                            return [...groups.entries()].map(([heading, items]) => (
+                                <Command.Group
+                                    key={heading}
+                                    heading={heading}
+                                    className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500"
                                 >
-                                    {t(item.title)}
-                                    <span className="ml-auto text-xs text-zinc-400">{item.href}</span>
-                                </Command.Item>
-                            ))}
-                        </Command.Group>
+                                    {items.map((item) => (
+                                        <Command.Item
+                                            key={item.href}
+                                            value={`${t(item.title)} ${item.href} ${heading}`}
+                                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100"
+                                            onSelect={() => {
+                                                setOpen(false);
+                                                router.visit(item.href);
+                                            }}
+                                        >
+                                            {t(item.title)}
+                                            <span className="ml-auto text-xs text-zinc-400">{item.href}</span>
+                                        </Command.Item>
+                                    ))}
+                                </Command.Group>
+                            ));
+                        })()}
                     </Command.List>
                 </Command>
                 <div className="border-t border-zinc-100 px-3 py-2 text-xs text-zinc-400">

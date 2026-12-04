@@ -31,6 +31,13 @@ type MenuItem struct {
 	Href       string `json:"href"`
 	Icon       string `json:"icon"`
 	Permission string `json:"permission,omitempty"`
+	// Section is a non-clickable sidebar heading (Content, Access, …).
+	Section string `json:"section,omitempty"`
+	// Group nests the item under a collapsible parent with this title (API, System).
+	Group string `json:"group,omitempty"`
+	// Account hides the item from the sidebar; it stays in menus for the
+	// command palette, page title, and the account footer (Profile).
+	Account bool `json:"account,omitempty"`
 	// Order sorts menus across modules. Bands: 100 overview, 200 content,
 	// 300 config, 400 people, 500 integrations, 600 audit, 700 billing, 900 personal.
 	Order int `json:"-"`

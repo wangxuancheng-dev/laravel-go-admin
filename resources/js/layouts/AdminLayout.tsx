@@ -6,6 +6,7 @@ import {
     Building2,
     Cable,
     ChartColumn,
+    ChevronDown,
     CreditCard,
     Download,
     FileText,
@@ -39,10 +40,11 @@ import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Toaster } from '@/components/toaster';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { cn, useBase } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
 const icons: Record<string, LucideIcon> = {
@@ -72,32 +74,146 @@ const icons: Record<string, LucideIcon> = {
     Webhook,
 };
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-    const { props, url } = usePage<SharedProps>();
+const groupIcons: Record<string, LucideIcon> = {
+    API: Cable,
+    System: ShieldAlert,
+};
+
+type NavEntry = { kind: 'link'; item: MenuItem } | { kind: 'group'; title: string; items: MenuItem[] };
+type NavSection = { title: string; entries: NavEntry[] };
+
+function buildNav(menus: MenuItem[]): NavSection[] {
+    const sections: NavSection[] = [];
+    let current: NavSection | null = null;
+
+    const ensure = (title: string) => {
+        if (!current || current.title !== title) {
+            current = { title, entries: [] };
+            sections.push(current);
+        }
+        return current;
+    };
+
+    for (let i = 0; i < menus.length;) {
+        const item = menus[i];
+        if (item.account) {
+            i += 1;
+            continue;
+        }
+        const section = ensure(item.section ?? '');
+        if (item.group) {
+            const title = item.group;
+            const items: MenuItem[] = [];
+            while (i < menus.length && !menus[i].account && menus[i].group === title) {
+                items.push(menus[i]);
+                i += 1;
+            }
+            if (items.length === 1) {
+                section.entries.push({ kind: 'link', item: items[0] });
+            } else {
+                section.entries.push({ kind: 'group', title, items });
+            }
+            continue;
+        }
+        section.entries.push({ kind: 'link', item });
+        i += 1;
+    }
+
+    return sections;
+}
+
+function pathActive(path: string, href: string) {
+    return path === href || path.startsWith(`${href}/`);
+}
+
+function NavLink({ item, onNavigate, nested }: { item: MenuItem; onNavigate?: () => void; nested?: boolean }) {
+    const { url } = usePage<SharedProps>();
     const t = useT();
     const path = url.split('?')[0];
-    const isActive = (item: MenuItem) => path === item.href || path.startsWith(`${item.href}/`);
+    const active = pathActive(path, item.href);
+    const Icon = icons[item.icon];
+
+    return (
+        <Link
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+                'flex items-center gap-2 rounded-lg text-sm transition-colors',
+                nested ? 'px-3 py-1.5' : 'px-3 py-2',
+                active ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100',
+            )}
+        >
+            {Icon ? <Icon aria-hidden="true" className="h-4 w-4 shrink-0" /> : null}
+            {t(item.title)}
+        </Link>
+    );
+}
+
+function NavGroup({ title, items, onNavigate }: { title: string; items: MenuItem[]; onNavigate?: () => void }) {
+    const { url } = usePage<SharedProps>();
+    const t = useT();
+    const path = url.split('?')[0];
+    const active = items.some((item) => pathActive(path, item.href));
+    const [open, setOpen] = useState(active);
+    const Icon = groupIcons[title];
+
+    useEffect(() => {
+        if (active) setOpen(true);
+    }, [active]);
+
+    return (
+        <Collapsible open={open} onOpenChange={setOpen}>
+            <CollapsibleTrigger
+                className={cn(
+                    'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
+                    active ? 'text-zinc-900' : 'text-zinc-600 hover:bg-zinc-100',
+                )}
+            >
+                {Icon ? <Icon aria-hidden="true" className="h-4 w-4 shrink-0" /> : null}
+                <span className="flex-1 text-left">{t(title)}</span>
+                <ChevronDown
+                    aria-hidden="true"
+                    className={cn('h-4 w-4 shrink-0 text-zinc-400 transition-transform', open && 'rotate-180')}
+                />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-0.5 ml-3 flex flex-col gap-0.5 border-l border-zinc-100 pl-2">
+                {items.map((item) => (
+                    <NavLink key={item.href} item={item} onNavigate={onNavigate} nested />
+                ))}
+            </CollapsibleContent>
+        </Collapsible>
+    );
+}
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+    const { props } = usePage<SharedProps>();
+    const t = useT();
+    const sections = buildNav(props.menus);
 
     return (
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
-            {props.menus.map((item) => {
-                const Icon = icons[item.icon];
-                return (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={onNavigate}
-                        aria-current={isActive(item) ? 'page' : undefined}
-                        className={cn(
-                            'flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
-                            isActive(item) ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100',
-                        )}
-                    >
-                        {Icon && <Icon aria-hidden="true" className="h-4 w-4" />}
-                        {t(item.title)}
-                    </Link>
-                );
-            })}
+            {sections.map((section, index) => (
+                <div key={`${section.title}-${index}`} className={cn('flex flex-col gap-1', index > 0 && 'mt-3')}>
+                    {section.title ? (
+                        <div className="px-3 pb-1 text-[10px] font-medium tracking-[0.16em] text-zinc-400 uppercase">
+                            {t(section.title)}
+                        </div>
+                    ) : null}
+                    {section.entries.map((entry) =>
+                        entry.kind === 'link' ? (
+                            <NavLink key={entry.item.href} item={entry.item} onNavigate={onNavigate} />
+                        ) : (
+                            <NavGroup
+                                key={entry.title}
+                                title={entry.title}
+                                items={entry.items}
+                                onNavigate={onNavigate}
+                            />
+                        ),
+                    )}
+                </div>
+            ))}
         </nav>
     );
 }
@@ -114,6 +230,8 @@ function initials(name?: string | null) {
 function Account() {
     const { props } = usePage<SharedProps>();
     const t = useT();
+    const base = useBase();
+    const profile = props.menus.find((item) => item.account && item.href.endsWith('/profile'));
 
     return (
         <div className="mt-4 border-t border-zinc-100 pt-4">
@@ -128,10 +246,27 @@ function Account() {
                 </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
-                <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
-                    <LogOut className="h-4 w-4" />
-                    {t('Log out')}
-                </Button>
+                <div className="flex items-center gap-0.5">
+                    {profile ? (
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href={profile.href}>
+                                <UserRound className="h-4 w-4" />
+                                {t('Profile')}
+                            </Link>
+                        </Button>
+                    ) : (
+                        <Button variant="ghost" size="sm" asChild>
+                            <Link href={`${base}/profile`}>
+                                <UserRound className="h-4 w-4" />
+                                {t('Profile')}
+                            </Link>
+                        </Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
+                        <LogOut className="h-4 w-4" />
+                        {t('Log out')}
+                    </Button>
+                </div>
                 <div className="flex items-center">
                     <Tooltip>
                         <TooltipTrigger asChild>
@@ -165,7 +300,10 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const t = useT();
     const [menuOpen, setMenuOpen] = useState(false);
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
-    const current = props.menus.find((item) => url.split('?')[0] === item.href || url.startsWith(`${item.href}/`));
+    const current = props.menus.find((item) => {
+        const path = url.split('?')[0];
+        return path === item.href || path.startsWith(`${item.href}/`);
+    });
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
 
     const impersonating = props.impersonating;

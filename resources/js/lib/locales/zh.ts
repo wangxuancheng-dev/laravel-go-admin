@@ -179,6 +179,9 @@ export const zh: Record<string, string> = {
     Settings: '设置',
     Tenants: '租户',
     System: '系统',
+    Content: '内容',
+    Configuration: '配置',
+    Access: '权限',
     Other: '其他',
 
     // Dashboard

@@ -19,7 +19,7 @@ var Module = module.Module{
 			{Slug: "settings.manage", Name: "Manage settings", Group: "Settings"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Settings", Href: "/settings", Icon: "Settings", Permission: "settings.view", Order: 320},
+			{Title: "Settings", Href: "/settings", Icon: "Settings", Permission: "settings.view", Section: "Configuration", Order: 320},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_170000_create_settings_table", Run: createSettingsTable},

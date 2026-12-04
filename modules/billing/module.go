@@ -16,8 +16,8 @@ var Module = module.Module{
 			{Slug: "billing.manage", Name: "Manage billing", Group: "Billing"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Billing", Href: "/billing", Icon: "CreditCard", Permission: "billing.view", Order: 710},
-			{Title: "My plan", Href: "/billing/plan", Icon: "Layers", Permission: "billing.view", Order: 720},
+			{Title: "Billing", Href: "/billing", Icon: "CreditCard", Permission: "billing.view", Section: "Billing", Order: 710},
+			{Title: "My plan", Href: "/billing/plan", Icon: "Layers", Permission: "billing.view", Section: "Billing", Order: 720},
 		},
 		Routes: routes,
 	},

@@ -30,7 +30,7 @@ var Module = module.Module{
 			{Slug: ManageAll, Name: "Manage everyone's articles", Group: "Articles"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Order: 210},
+			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Section: "Content", Order: 210},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},

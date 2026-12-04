@@ -166,7 +166,7 @@ var Module = module.Module{
 			{Slug: "{{.Permission}}.manage", Name: "Manage {{.Title}}", Group: "{{.Title}}"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "{{.Title}}", Href: "{{.RouteBase}}", Icon: "Layers", Permission: "{{.Permission}}.view", Order: 500},
+			{Title: "{{.Title}}", Href: "{{.RouteBase}}", Icon: "Layers", Permission: "{{.Permission}}.view", Section: "Content", Order: 250},
 		},
 		Migrations: []db.Migration{
 			{Name: "{{.Migration}}", Run: create{{.Type}}Table},
