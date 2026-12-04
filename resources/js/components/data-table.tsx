@@ -65,7 +65,10 @@ export function DataTable<T>({
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id}>
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id} className={header.column.id === 'select' ? 'w-10' : undefined}>
+                                <TableHead
+                                    key={header.id}
+                                    className={header.column.id === 'select' ? 'w-10' : undefined}
+                                >
                                     {header.isPlaceholder ? null : (
                                         <SortableHeader
                                             canSort={header.column.getCanSort() && Boolean(onSortingChange)}

@@ -38,7 +38,9 @@ export default function DictionaryShow({
 
     async function removeItem(item: Item) {
         const confirmed = await confirm({
-            title: trash ? t('Permanently delete "{name}"?', { name: item.label }) : t('Move "{name}" to trash?', { name: item.label }),
+            title: trash
+                ? t('Permanently delete "{name}"?', { name: item.label })
+                : t('Move "{name}" to trash?', { name: item.label }),
             description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
             confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
             destructive: true,

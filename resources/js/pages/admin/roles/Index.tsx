@@ -73,7 +73,11 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
 
     function applyFilter(event: FormEvent) {
         event.preventDefault();
-        router.get(`${base}/roles`, { q: search.trim() || undefined, trash: trash || undefined }, { preserveState: true });
+        router.get(
+            `${base}/roles`,
+            { q: search.trim() || undefined, trash: trash || undefined },
+            { preserveState: true },
+        );
     }
 
     function clearFilter() {
@@ -118,7 +122,9 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
                 <DataTable
                     columns={columns}
                     data={roles}
-                    empty={filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No roles.')}
+                    empty={
+                        filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No roles.')
+                    }
                 />
             </div>
         </Page>

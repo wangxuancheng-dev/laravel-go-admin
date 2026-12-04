@@ -95,7 +95,9 @@ function OpsSection({
                                     <td className="px-3 py-2">
                                         <Badge
                                             variant="secondary"
-                                            className={failed ? 'border-transparent bg-red-100 text-red-800' : undefined}
+                                            className={
+                                                failed ? 'border-transparent bg-red-100 text-red-800' : undefined
+                                            }
                                         >
                                             {t(row.status)}
                                         </Badge>

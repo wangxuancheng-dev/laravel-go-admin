@@ -23,9 +23,7 @@ export function RecordActions({
     async function destroy() {
         const confirmed = await confirm({
             title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
-            description: trash
-                ? t("This can't be undone.")
-                : t('You can restore it later from the trash.'),
+            description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
             confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
             destructive: true,
         });

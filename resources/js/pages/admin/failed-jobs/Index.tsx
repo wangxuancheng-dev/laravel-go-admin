@@ -55,9 +55,13 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
                             size="sm"
                             variant="outline"
                             onClick={() =>
-                                router.post(`${base}/failed-jobs/${encodeURIComponent(row.original.id)}/retry`, {}, {
-                                    preserveScroll: true,
-                                })
+                                router.post(
+                                    `${base}/failed-jobs/${encodeURIComponent(row.original.id)}/retry`,
+                                    {},
+                                    {
+                                        preserveScroll: true,
+                                    },
+                                )
                             }
                         >
                             {t('Retry')}

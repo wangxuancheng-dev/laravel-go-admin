@@ -109,7 +109,10 @@ export default function TasksIndex({
     );
 
     const selectedIds = useMemo(
-        () => Object.keys(rowSelection).filter((id) => rowSelection[id]).map(Number),
+        () =>
+            Object.keys(rowSelection)
+                .filter((id) => rowSelection[id])
+                .map(Number),
         [rowSelection],
     );
 
@@ -250,11 +253,7 @@ export default function TasksIndex({
                     data={tasks.data}
                     getRowId={(row) => String(row.id)}
                     empty={filtered ? t('No results match your filters.') : t('No tasks.')}
-                    enableRowSelection={
-                        selectable
-                            ? (row) => manageAll || row.original.user_id === userId
-                            : undefined
-                    }
+                    enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
                     sorting={sorting}

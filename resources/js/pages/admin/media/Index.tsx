@@ -164,11 +164,7 @@ export default function MediaIndex({
 
     function applyFilter(event: FormEvent) {
         event.preventDefault();
-        router.get(
-            `${base}/media`,
-            { ...filterParams, trash: trash || undefined },
-            { preserveState: true },
-        );
+        router.get(`${base}/media`, { ...filterParams, trash: trash || undefined }, { preserveState: true });
     }
 
     function clearFilter() {

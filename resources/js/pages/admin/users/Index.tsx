@@ -161,7 +161,9 @@ export default function UsersIndex({
                 <DataTable
                     columns={columns}
                     data={users.data}
-                    empty={filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No users.')}
+                    empty={
+                        filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No users.')
+                    }
                 />
                 <Pagination paginator={users} />
             </div>

@@ -23,7 +23,9 @@ export default function Entitlements({
     const t = useT();
     const form = useForm({
         matrix: { ...matrix },
-        quotas: Object.fromEntries(plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000 }) }])),
+        quotas: Object.fromEntries(
+            plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000 }) }]),
+        ),
     });
 
     function toggle(plan: string, feature: string) {

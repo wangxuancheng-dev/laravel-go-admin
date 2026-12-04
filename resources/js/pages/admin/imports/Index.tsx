@@ -41,7 +41,9 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                     <CardHeader>
                         <CardTitle>{t('Import users')}</CardTitle>
                         <CardDescription>
-                            {t('CSV with columns name,email,password. Users with a blank password set one via "Forgot password".')}
+                            {t(
+                                'CSV with columns name,email,password. Users with a blank password set one via "Forgot password".',
+                            )}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -112,7 +114,9 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                                                 </Badge>
                                             </td>
                                             <td className="px-3 py-2">{row.rows}</td>
-                                            <td className={`px-3 py-2 ${row.failed > 0 ? 'font-medium text-red-700' : ''}`}>
+                                            <td
+                                                className={`px-3 py-2 ${row.failed > 0 ? 'font-medium text-red-700' : ''}`}
+                                            >
                                                 {row.failed}
                                             </td>
                                             <td className="px-3 py-2">
