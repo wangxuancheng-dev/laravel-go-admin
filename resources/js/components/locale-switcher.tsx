@@ -1,24 +1,46 @@
-import { Languages } from 'lucide-react';
+import { Check, Languages } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { setLocale, useLocale, useT } from '@/lib/i18n';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { setLocale, useLocale, useT, type Locale } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+
+const locales: { id: Locale; labelKey: 'English' | 'Chinese' }[] = [
+    { id: 'en', labelKey: 'English' },
+    { id: 'zh', labelKey: 'Chinese' },
+];
 
 export function LocaleSwitcher({ className }: { className?: string }) {
     const t = useT();
     const locale = useLocale();
-    const next = locale === 'zh' ? 'en' : 'zh';
 
     return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={className}
-            onClick={() => setLocale(next)}
-            aria-label={next === 'en' ? t('Switch to English') : t('Switch to Chinese')}
-        >
-            <Languages className="h-4 w-4" />
-            {next === 'en' ? t('English') : t('Chinese')}
-        </Button>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={cn('px-2', className)}
+                    aria-label={locale === 'zh' ? t('Chinese') : t('English')}
+                    title={locale === 'zh' ? t('Chinese') : t('English')}
+                >
+                    <Languages className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                {locales.map((option) => (
+                    <DropdownMenuItem key={option.id} onSelect={() => setLocale(option.id)}>
+                        <span className="flex-1">{t(option.labelKey)}</span>
+                        <Check className={cn('h-4 w-4', option.id === locale ? 'opacity-100' : 'opacity-0')} />
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
