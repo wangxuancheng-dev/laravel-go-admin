@@ -2,9 +2,9 @@ package passwords
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -12,9 +12,9 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/internal/loginsec"
 	"app/internal/tenancy"
-	"app/models"
 )
 
 type ForgotPassword struct {
@@ -52,7 +52,7 @@ func SendResetLink(r *web.Request) *web.Response {
 	if res := throttleReset(r, form.Email); res != nil {
 		return res
 	}
-	if err := auth.SendResetLink[models.User](r, form.Email); err != nil {
+	if err := actions.SendPasswordResetLink(r, form.Email); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "If that email has an account, we've sent it a reset link.")
@@ -74,9 +74,11 @@ func ResetPassword(r *web.Request) *web.Response {
 	if res := throttleReset(r, form.Email); res != nil {
 		return res
 	}
-	if _, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password); err != nil {
+	user, err := actions.ResetPassword(r, form.Email, form.Token, form.Password)
+	if err != nil {
 		return web.Fail(err)
 	}
+	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	r.Session().Flash("status", "Your password has been reset.")
 	return web.RedirectRoute("login")
 }
@@ -90,7 +92,7 @@ func APISendResetLink(r *web.Request) *web.Response {
 	if res := throttleReset(r, form.Email); res != nil {
 		return res
 	}
-	if err := auth.SendResetLink[models.User](r, form.Email); err != nil {
+	if err := actions.SendPasswordResetLink(r, form.Email); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]string{
@@ -107,8 +109,12 @@ func APIResetPassword(r *web.Request) *web.Response {
 	if res := throttleReset(r, form.Email); res != nil {
 		return res
 	}
-	if _, err := auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password); err != nil {
+	user, err := actions.ResetPassword(r, form.Email, form.Token, form.Password)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if r.HasSession() {
+		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	}
 	return web.JSON(map[string]string{"status": "Your password has been reset."})
 }

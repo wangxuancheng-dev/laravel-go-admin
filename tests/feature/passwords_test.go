@@ -4,9 +4,13 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
+
+	"app/tests"
 )
 
 func TestUsersCanResetTheirPassword(t *testing.T) {
@@ -63,4 +67,72 @@ func TestAPICanResetPassword(t *testing.T) {
 	client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": user.Email, "password": "Password123",
 	}).AssertOK()
+}
+
+// resetToken returns the token of the queued reset email sent to host.
+func resetToken(t *testing.T, emails *mailtest.Fake, host string) string {
+	t.Helper()
+	for _, sent := range emails.Queued[auth.ResetPasswordEmail]() {
+		link, err := url.Parse(sent.Mailable.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if link.Host == host {
+			return strings.TrimPrefix(link.Path, "/reset-password/")
+		}
+	}
+	t.Fatalf("no reset email for %s", host)
+	return ""
+}
+
+func TestResetLinksOfTheSameUserIDInAnotherTenantDontCollide(t *testing.T) {
+	client := tests.New(t, tenancyOn, tenantStorage(t))
+	emails := mailtest.New(client)
+	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
+	provisionAcme(t, client)
+
+	// The tenant owner and the platform operator are both user 1 of their database.
+	client.Post(acmeURL+"/forgot-password", url.Values{"email": {"owner@acme.test"}})
+	client.Travel(2 * time.Minute)
+	client.Post(platformURL+"/forgot-password", url.Values{"email": {"ops@example.com"}})
+
+	client.Post(acmeURL+"/reset-password", url.Values{
+		"token":                 {resetToken(t, emails, "acme.tenants.test")},
+		"email":                 {"owner@acme.test"},
+		"password":              {"NewSecret123"},
+		"password_confirmation": {"NewSecret123"},
+	}).AssertRedirect("/login")
+	client.Post(platformURL+"/reset-password", url.Values{
+		"token":                 {resetToken(t, emails, "platform.test")},
+		"email":                 {"ops@example.com"},
+		"password":              {"NewSecret123"},
+		"password_confirmation": {"NewSecret123"},
+	}).AssertRedirect("/login")
+
+	client.NewBrowser().Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"NewSecret123"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	client.NewBrowser().Post(platformURL+"/login", url.Values{"email": {"ops@example.com"}, "password": {"NewSecret123"}}).
+		AssertRedirect(platformURL + "/platform/dashboard")
+}
+
+func TestAResetTokenWorksOnceAndEndsRememberedLogins(t *testing.T) {
+	client, user := seeded(t, "demo@example.com")
+	emails := mailtest.New(client)
+	if _, err := db.Table("users").Where("id", "=", user.ID).Update(client.Context(), db.Values{"remember_token": "stolen-cookie"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Post("/forgot-password", url.Values{"email": {user.Email}})
+	form := url.Values{
+		"token":                 {resetToken(t, emails, "example.com")},
+		"email":                 {user.Email},
+		"password":              {"Password123"},
+		"password_confirmation": {"Password123"},
+	}
+	client.Post("/reset-password", form).AssertRedirect("/login")
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "remember_token": nil})
+
+	form.Set("password", "Another123")
+	form.Set("password_confirmation", "Another123")
+	client.Post("/reset-password", form).AssertInvalid("email")
 }

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -22,7 +23,7 @@ func Store(r *web.Request) *web.Response {
 	if !authz.User(r).CanManage(&user) {
 		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
 	}
-	if err := auth.SendResetLink[models.User](r, user.Email); err != nil {
+	if err := actions.SendPasswordResetLink(r, user.Email); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "Password reset link sent.")
