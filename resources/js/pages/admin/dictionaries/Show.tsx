@@ -1,8 +1,8 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { TextField } from '@/components/form-fields';
+import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,7 +24,6 @@ export default function DictionaryShow({
 }) {
     const t = useT();
     const base = useBase();
-    const confirm = useConfirm();
     const canManage = useCan()('dictionaries.manage');
     const form = useForm({ label: '', value: '', sort: 0, enabled: true });
     const showPath = `${base}/dictionaries/${dictionary.id}`;
@@ -34,31 +33,6 @@ export default function DictionaryShow({
         form.post(`${showPath}/items`, {
             onSuccess: () => form.reset('label', 'value'),
         });
-    }
-
-    async function removeItem(item: Item) {
-        const confirmed = await confirm({
-            title: trash
-                ? t('Permanently delete "{name}"?', { name: item.label })
-                : t('Move "{name}" to trash?', { name: item.label }),
-            description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
-            confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
-            destructive: true,
-        });
-        if (!confirmed) return;
-        router.delete(trash ? `${showPath}/items/${item.id}/force` : `${showPath}/items/${item.id}`, {
-            preserveScroll: true,
-        });
-    }
-
-    async function restoreItem(item: Item) {
-        const confirmed = await confirm({
-            title: t('Restore "{name}"?', { name: item.label }),
-            description: t('It will appear in the list again.'),
-            confirmLabel: t('Restore'),
-        });
-        if (!confirmed) return;
-        router.post(`${showPath}/items/${item.id}/restore`, {}, { preserveScroll: true });
     }
 
     return (
@@ -115,34 +89,13 @@ export default function DictionaryShow({
                                             <td className="py-2">{item.enabled ? t('Enabled') : t('Disabled')}</td>
                                             {canManage ? (
                                                 <td className="py-2">
-                                                    <div className="flex gap-2">
-                                                        {trash ? (
-                                                            <>
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => restoreItem(item)}
-                                                                >
-                                                                    {t('Restore')}
-                                                                </Button>
-                                                                <Button
-                                                                    variant="destructive"
-                                                                    size="sm"
-                                                                    onClick={() => removeItem(item)}
-                                                                >
-                                                                    {t('Delete forever')}
-                                                                </Button>
-                                                            </>
-                                                        ) : (
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() => removeItem(item)}
-                                                            >
-                                                                {t('Delete')}
-                                                            </Button>
-                                                        )}
-                                                    </div>
+                                                    <RecordActions
+                                                        href={`${showPath}/items/${item.id}`}
+                                                        name={item.label}
+                                                        canEdit={false}
+                                                        canDelete
+                                                        trash={trash}
+                                                    />
                                                 </td>
                                             ) : null}
                                         </tr>

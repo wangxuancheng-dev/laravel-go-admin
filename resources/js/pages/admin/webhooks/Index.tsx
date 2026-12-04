@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase } from '@/lib/utils';
 import type { CursorPaginator } from '@/types';
 
@@ -251,11 +251,7 @@ export default function WebhooksIndex({
                     <DataTable
                         columns={deliveryColumns}
                         data={deliveries.data}
-                        empty={
-                            deliveryFilter.active.length > 0
-                                ? t('No results match your filters.')
-                                : t('No deliveries yet.')
-                        }
+                        empty={listEmptyMessage(t, deliveryFilter, { empty: t('No deliveries yet.') })}
                     />
                     <Pagination paginator={deliveries} />
                 </div>

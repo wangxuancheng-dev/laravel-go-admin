@@ -432,7 +432,6 @@ export const zh: Record<string, string> = {
     'API client revoked.': 'API 客户端已吊销。',
     'Personal access token created. Copy it now; it is shown once.': '已创建个人访问令牌，请立即复制，仅显示一次。',
     'Token revoked.': '令牌已吊销。',
-    'Usage metering is not enabled for this plan.': '当前套餐未开启用量计量。',
     'You are signed in via platform impersonation.': '你已通过平台模拟登录进入。',
     'Viewing as {email}': '正在以 {email} 的身份查看',
     'Exit impersonation': '退出模拟登录',

@@ -21,6 +21,7 @@ import (
 	"app/database/seeders"
 	"app/handlers/profile"
 	"app/handlers/sociallogin"
+	"app/internal/features"
 	"app/internal/module"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
@@ -148,6 +149,9 @@ func share(r *web.Request) (inertia.Props, error) {
 
 	var menus []module.MenuItem
 	for _, item := range module.Menus(scope) {
+		if item.Feature != "" && !features.Enabled(r, item.Feature) {
+			continue
+		}
 		if item.Permission == "" || user.HasPermission(item.Permission) {
 			menus = append(menus, item)
 		}

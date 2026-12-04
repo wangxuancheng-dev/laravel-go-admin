@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
@@ -61,7 +61,16 @@ export default function DictionaryForm({ dictionary }: { dictionary: Dictionary 
                             onChange={(e) => form.setData('description', e.target.value)}
                             error={form.errors.description}
                         />
-                        <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                        <div className="flex gap-2">
+                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                            <Button asChild variant="outline">
+                                <Link
+                                    href={dictionary ? `${base}/dictionaries/${dictionary.id}` : `${base}/dictionaries`}
+                                >
+                                    {t('Cancel')}
+                                </Link>
+                            </Button>
+                        </div>
                     </form>
                 </CardContent>
             </Card>

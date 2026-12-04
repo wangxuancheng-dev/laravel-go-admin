@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { Paginator, Tenant } from '@/types';
 
@@ -220,7 +220,7 @@ export default function TenantsIndex({
                     data={tenants.data}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No tenants.')}
+                    empty={listEmptyMessage(t, list, { empty: t('No tenants.') })}
                     emptyAction={
                         list.active.length === 0 && manage ? (
                             <Button asChild size="sm">

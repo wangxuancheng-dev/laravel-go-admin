@@ -12,7 +12,7 @@ import { RecordActions } from '@/components/record-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { Paginator, SharedProps } from '@/types';
 
@@ -231,7 +231,7 @@ export default function TasksIndex({
                     data={tasks.data}
                     getRowId={(row) => String(row.id)}
                     loading={list.pending}
-                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No tasks.')}
+                    empty={listEmptyMessage(t, list, { empty: t('No tasks.') })}
                     emptyAction={
                         list.active.length === 0 && can('tasks.create') ? (
                             <Button asChild size="sm">

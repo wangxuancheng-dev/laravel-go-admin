@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useTimezone } from '@/lib/timezone';
 import { useBase } from '@/lib/utils';
 import type { CursorPaginator, OperationLog } from '@/types';
@@ -192,7 +192,7 @@ export default function LogsIndex({
                 <DataTable
                     columns={columns}
                     data={logs.data ?? []}
-                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No results.')}
+                    empty={listEmptyMessage(t, list, { empty: t('No results.') })}
                 />
                 <Pagination paginator={logs} />
             </div>

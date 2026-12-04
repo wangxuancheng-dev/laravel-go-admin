@@ -10,7 +10,7 @@ import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
@@ -126,13 +126,7 @@ export default function DictionariesIndex({
                     data={dictionaries.data ?? []}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={
-                        list.active.length > 0
-                            ? t('No results match your filters.')
-                            : trash
-                              ? t('Trash is empty.')
-                              : t('No dictionaries.')
-                    }
+                    empty={listEmptyMessage(t, list, { trash, empty: t('No dictionaries.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && canManage ? (
                             <Button asChild size="sm">

@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { Article, Paginator, SharedProps } from '@/types';
 
@@ -221,13 +221,7 @@ export default function ArticlesIndex({
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={
-                        list.active.length > 0
-                            ? t('No results match your filters.')
-                            : trash
-                              ? t('Trash is empty.')
-                              : t('No articles.')
-                    }
+                    empty={listEmptyMessage(t, list, { trash, empty: t('No articles.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && can('articles.create') ? (
                             <Button asChild size="sm">

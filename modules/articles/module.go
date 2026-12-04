@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/internal/features"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/models"
@@ -30,7 +31,7 @@ var Module = module.Module{
 			{Slug: ManageAll, Name: "Manage everyone's articles", Group: "Articles"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Section: "Content", Order: 210},
+			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Feature: "articles", Section: "Content", Order: 210},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
@@ -42,22 +43,24 @@ var Module = module.Module{
 }
 
 func routes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "articles.view"}).
-		Get("/articles", Index).Name("articles.index")
-	route.Middleware(authz.Permission{Slug: "articles.create"}).Group(func(route *routing.Router) {
-		route.Get("/articles/create", Create).Name("articles.create")
-		route.Post("/articles", Store).Name("articles.store")
-	})
-	route.Middleware(authz.Permission{Slug: "articles.update"}).Group(func(route *routing.Router) {
-		route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
-		route.Put("/articles/{article}", Update).Name("articles.update")
-		route.Post("/articles/bulk-publish", BulkPublish).Name("articles.bulk-publish")
-	})
-	route.Middleware(authz.Permission{Slug: "articles.delete"}).Group(func(route *routing.Router) {
-		route.Delete("/articles/{article}", Destroy).Name("articles.destroy")
-		route.Post("/articles/bulk-destroy", BulkDestroy).Name("articles.bulk-destroy")
-		route.Post("/articles/{article}/restore", Restore).Name("articles.restore")
-		route.Delete("/articles/{article}/force", ForceDestroy).Name("articles.force-destroy")
+	route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
+		route.Middleware(authz.Permission{Slug: "articles.view"}).
+			Get("/articles", Index).Name("articles.index")
+		route.Middleware(authz.Permission{Slug: "articles.create"}).Group(func(route *routing.Router) {
+			route.Get("/articles/create", Create).Name("articles.create")
+			route.Post("/articles", Store).Name("articles.store")
+		})
+		route.Middleware(authz.Permission{Slug: "articles.update"}).Group(func(route *routing.Router) {
+			route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
+			route.Put("/articles/{article}", Update).Name("articles.update")
+			route.Post("/articles/bulk-publish", BulkPublish).Name("articles.bulk-publish")
+		})
+		route.Middleware(authz.Permission{Slug: "articles.delete"}).Group(func(route *routing.Router) {
+			route.Delete("/articles/{article}", Destroy).Name("articles.destroy")
+			route.Post("/articles/bulk-destroy", BulkDestroy).Name("articles.bulk-destroy")
+			route.Post("/articles/{article}/restore", Restore).Name("articles.restore")
+			route.Delete("/articles/{article}/force", ForceDestroy).Name("articles.force-destroy")
+		})
 	})
 }
 

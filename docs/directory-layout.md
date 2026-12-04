@@ -14,7 +14,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `docs/api.md` | API versioning, Bearer auth, tenancy for clients |
 | `internal/module/` | Plugin registry: `Module`, `Console`, `Permission`, `MenuItem` |
 | `internal/tenancy/` | Host resolution, tenant connection pool, session guard, platform connection |
-| `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; `articles` / `tasks` / `settings` are self-contained samples) |
+| `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; samples include `articles`, `tasks`, `media`, `dictionaries`, `settings`, `billing`) |
 | `handlers/<resource>/` | Core resource handlers, CRUD verbs only; extra operations are sub-resources (`tenantoperations`, `tenantsuspensions`) |
 | `actions/` | Multi-step domain operations shared by handlers, API, seeders (users, roles, permissions, API tokens) |
 | `actions/tenants/` | Tenant lifecycle: `Create`, `Migrate`, `SetStatus`, `Backup`, `Restore`, `Delete`, orphan database pruning |
@@ -28,7 +28,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `resources/js/lib/` | `i18n.ts` + `locales/zh.ts` (UI strings are English keys), `timezone.ts` (UTC / UTC+8 display + filter bounds), `utils.ts` (`useCan`, `useBase`) |
 | `commands/` | `admin:create`, `tenants:migrate`, and the schedule (daily log pruning per tenant) |
 | `jobs/` | Queued jobs, each embedding `tenancy.Job` or `tenancy.PlatformJob`; `RunTenantOperation` performs platform operations on a tenant |
-| `listeners/` | `listeners.All`, empty until the app has events; add `events/` alongside the first one |
+| `listeners/` | `listeners.All` (webhooks, tenant-operation alerts, …); domain events may live next to a module |
 
 ## Frontend
 

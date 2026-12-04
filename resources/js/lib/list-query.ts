@@ -2,6 +2,8 @@ import { router } from '@inertiajs/react';
 import type { OnChangeFn, SortingState } from '@tanstack/react-table';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { Translate } from '@/lib/i18n';
+
 export type ListValues = Record<string, string>;
 export type SortDir = 'asc' | 'desc';
 
@@ -111,3 +113,14 @@ export function useListQuery(path: string, initial: ListValues, options: Options
 }
 
 export type ListQuery = ReturnType<typeof useListQuery>;
+
+/** Empty-state copy for a filtered, trash, or bare list. */
+export function listEmptyMessage(
+    t: Translate,
+    list: Pick<ListQuery, 'active'>,
+    options: { trash?: boolean; empty: string },
+): string {
+    if (list.active.length > 0) return t('No results match your filters.');
+    if (options.trash) return t('Trash is empty.');
+    return options.empty;
+}

@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/internal/features"
 	"app/internal/tenancy"
@@ -293,6 +294,59 @@ func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 	client.NewBrowser().PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
 		"email": "owner@acme.test", "password": "AcmeSecret1",
 	}).AssertForbidden()
+}
+
+func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := features.SaveMatrix(client.Context(), map[string][]string{
+		"free":       {"api"},
+		"pro":        {"articles", "api", "backups"},
+		"enterprise": {"articles", "api", "backups", "impersonation", "metering"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	acme.Get(acmeURL + "/articles").AssertForbidden()
+	acme.Get(acmeURL + "/usage").AssertForbidden()
+
+	sawAPI, sawArticles, sawUsage := false, false, false
+	acme.Get(acmeURL + "/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Each("menus", func(item *webtest.JSON) {
+			item.Where("href", func(href string) bool {
+				switch href {
+				case "/api-tokens":
+					sawAPI = true
+				case "/articles":
+					sawArticles = true
+				case "/usage":
+					sawUsage = true
+				}
+				return true
+			})
+			item.Etc()
+		})
+		props.Etc()
+	})
+	if sawArticles {
+		t.Fatal("articles menu should hide without the articles plan feature")
+	}
+	if sawUsage {
+		t.Fatal("usage menu should hide without the metering plan feature")
+	}
+	if !sawAPI {
+		t.Fatal("api-tokens menu should stay when the api plan feature is on")
+	}
+
+	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
+	api.GetJSON(acmeURL + "/api/v1/articles").AssertForbidden()
+	api.GetJSON(acmeURL + "/api/v1/usage").AssertForbidden()
 }
 
 func TestPasskeysUseTheTenantHost(t *testing.T) {

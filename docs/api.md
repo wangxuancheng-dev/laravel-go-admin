@@ -48,6 +48,8 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 | `settings:write` | `settings.view`, `settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
 
+Dictionary lookup uses permission `dictionaries.view` (no public scope alias yet).
+
 When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`.
 
 ## Quotas
@@ -77,16 +79,17 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/users`, `/users/{id}` | `users.view` |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
-| `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` |
-| `GET` | `/api/v1/usage` | `usage.view` |
+| `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` (needs plan feature `api`) |
+| `GET` | `/api/v1/usage` | `usage.view` + plan feature `metering` |
 | `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
 | `GET` | `/api/v1/operation-logs/export?day=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
 | `GET` | `/api/v1/security-logs?day=&tz=&event=&email=` | `security.view` |
 | `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
-| CRUD | `/api/v1/articles…` | `articles.*` (tenant only) |
-| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only) |
+| CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`) |
+| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`) |
 | `GET`/`POST`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` |
+| `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` (tenant only; live enabled items) |
 
 ## Curl examples
 

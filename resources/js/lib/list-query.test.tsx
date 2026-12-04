@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { FILTER_DEBOUNCE_MS, useListQuery } from '@/lib/list-query';
+import { FILTER_DEBOUNCE_MS, listEmptyMessage, useListQuery } from '@/lib/list-query';
 
 const get = vi.fn();
 vi.mock('@inertiajs/react', () => ({ router: { get: (...args: unknown[]) => get(...args) } }));
@@ -62,5 +62,17 @@ describe('useListQuery', () => {
         act(() => result.current.clear());
         expect(get.mock.calls[0][1]).toEqual({ sort: 'name', dir: 'asc' });
         expect(result.current.active).toHaveLength(0);
+    });
+});
+
+describe('listEmptyMessage', () => {
+    const t = (key: string) => key;
+
+    it('prefers filter copy, then trash, then the resource empty string', () => {
+        expect(listEmptyMessage(t, { active: [['q', 'x']] }, { trash: true, empty: 'No rows.' })).toBe(
+            'No results match your filters.',
+        );
+        expect(listEmptyMessage(t, { active: [] }, { trash: true, empty: 'No rows.' })).toBe('Trash is empty.');
+        expect(listEmptyMessage(t, { active: [] }, { empty: 'No rows.' })).toBe('No rows.');
     });
 });

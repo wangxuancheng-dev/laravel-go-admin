@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { cn, useBase, useCan } from '@/lib/utils';
@@ -338,13 +338,7 @@ export default function MediaIndex({
                     data={files.data}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={
-                        list.active.length > 0
-                            ? t('No results match your filters.')
-                            : trash
-                              ? t('Trash is empty.')
-                              : t('No media.')
-                    }
+                    empty={listEmptyMessage(t, list, { trash, empty: t('No media.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && manage ? (
                             <Button

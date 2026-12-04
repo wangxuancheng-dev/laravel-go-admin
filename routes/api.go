@@ -98,7 +98,7 @@ func apiV1Authenticated(route *routing.Router) {
 		route.Get("/security-logs/export", securitylogs.Export)
 	})
 
-	route.Middleware(authz.Permission{Slug: "usage.view"}).
+	route.Middleware(features.Require{Flag: "metering"}, authz.Permission{Slug: "usage.view"}).
 		Get("/usage", usage.Show)
 
 	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}).Group(func(route *routing.Router) {
@@ -110,16 +110,18 @@ func apiV1Authenticated(route *routing.Router) {
 		route.Middleware(authz.Permission{Slug: "dictionaries.view"}).
 			Get("/dictionaries/{code}", dictionaries.APIByCode)
 
-		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
-			route.Get("/articles", articles.APIIndex)
-			route.Get("/articles/{article}", articles.APIShow)
+		route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
+			route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
+				route.Get("/articles", articles.APIIndex)
+				route.Get("/articles/{article}", articles.APIShow)
+			})
+			route.Middleware(authz.Permission{Slug: "articles.create"}).
+				Post("/articles", articles.APIStore)
+			route.Middleware(authz.Permission{Slug: "articles.update"}).
+				Put("/articles/{article}", articles.APIUpdate)
+			route.Middleware(authz.Permission{Slug: "articles.delete"}).
+				Delete("/articles/{article}", articles.APIDestroy)
 		})
-		route.Middleware(authz.Permission{Slug: "articles.create"}).
-			Post("/articles", articles.APIStore)
-		route.Middleware(authz.Permission{Slug: "articles.update"}).
-			Put("/articles/{article}", articles.APIUpdate)
-		route.Middleware(authz.Permission{Slug: "articles.delete"}).
-			Delete("/articles/{article}", articles.APIDestroy)
 
 		route.Middleware(authz.Permission{Slug: "tasks.view"}).Group(func(route *routing.Router) {
 			route.Get("/tasks", tasks.APIIndex)

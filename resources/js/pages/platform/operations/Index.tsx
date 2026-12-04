@@ -8,7 +8,7 @@ import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { CursorPaginator, TenantOperation } from '@/types';
 
@@ -130,7 +130,7 @@ export default function OperationsIndex({
                 <DataTable
                     columns={columns}
                     data={operations.data}
-                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No operations yet.')}
+                    empty={listEmptyMessage(t, list, { empty: t('No operations yet.') })}
                 />
                 <Pagination paginator={operations} />
             </div>

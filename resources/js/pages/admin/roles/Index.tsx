@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
-import { useListQuery } from '@/lib/list-query';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Role } from '@/types';
 
@@ -122,13 +122,7 @@ export default function RolesIndex({
                     data={roles}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={
-                        list.active.length > 0
-                            ? t('No results match your filters.')
-                            : trash
-                              ? t('Trash is empty.')
-                              : t('No roles.')
-                    }
+                    empty={listEmptyMessage(t, list, { trash, empty: t('No roles.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && manage ? (
                             <Button asChild size="sm">

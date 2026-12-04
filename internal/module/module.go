@@ -31,6 +31,8 @@ type MenuItem struct {
 	Href       string `json:"href"`
 	Icon       string `json:"icon"`
 	Permission string `json:"permission,omitempty"`
+	// Feature hides the item when the current tenant's plan lacks this flag.
+	Feature string `json:"-"`
 	// Section is a non-clickable sidebar heading (Content, Access, …).
 	Section string `json:"section,omitempty"`
 	// Group nests the item under a collapsible parent with this title (API, System).
