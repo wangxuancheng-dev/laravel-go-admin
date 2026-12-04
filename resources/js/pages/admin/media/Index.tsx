@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
@@ -8,13 +8,22 @@ import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { requestJSON } from '@/lib/http';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
+import { uploadMediaFile } from '@/lib/media-upload';
+import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
+
+type MediaUsage = {
+    type: string;
+    id: number;
+    label: string;
+    href: string;
+};
 
 type MediaFile = {
     id: number;
@@ -22,14 +31,23 @@ type MediaFile = {
     mime: string;
     size: number;
     url: string;
+    source?: string;
+    in_use?: boolean;
+    usages?: MediaUsage[];
     created_at: string;
     user?: { id: number; name: string } | null;
 };
 
-const CHUNK_BYTES = 512 * 1024;
-const CHUNK_THRESHOLD = 1024 * 1024;
-
 const column = createColumnHelper<MediaFile>();
+
+function sourceLabel(t: (key: string) => string, source?: string) {
+    switch (source) {
+        case 'article':
+            return t('Article editor');
+        default:
+            return t('Media library');
+    }
+}
 
 export default function MediaIndex({
     files,
@@ -75,6 +93,41 @@ export default function MediaIndex({
                     </a>
                 ),
             }),
+            column.accessor((row) => row.source ?? 'library', {
+                id: 'source',
+                header: t('Source'),
+                cell: (info) => <Badge variant="secondary">{sourceLabel(t, info.getValue())}</Badge>,
+            }),
+            column.display({
+                id: 'used_by',
+                header: t('Used by'),
+                cell: ({ row }) => {
+                    const usages = row.original.usages ?? [];
+                    if (!usages.length) {
+                        return <span className="text-zinc-400">—</span>;
+                    }
+                    return (
+                        <div className="flex max-w-56 flex-col gap-1">
+                            {usages.map((usage) =>
+                                usage.href ? (
+                                    <Link
+                                        key={`${usage.type}-${usage.id}`}
+                                        href={usage.href}
+                                        className="truncate text-sm text-zinc-700 underline-offset-2 hover:underline"
+                                        title={usage.label}
+                                    >
+                                        {usage.type === 'article' ? t('Article') : usage.type}: {usage.label}
+                                    </Link>
+                                ) : (
+                                    <span key={`${usage.type}-${usage.id}`} className="truncate text-sm text-zinc-700">
+                                        {usage.label}
+                                    </span>
+                                ),
+                            )}
+                        </div>
+                    );
+                },
+            }),
             column.accessor('mime', { header: t('Type') }),
             column.accessor('size', {
                 header: t('Size'),
@@ -91,13 +144,20 @@ export default function MediaIndex({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <RecordActions
-                                  href={`${base}/media/${row.original.id}`}
-                                  name={row.original.name}
-                                  canEdit={false}
-                                  canDelete
-                                  trash={trash}
-                              />
+                              <div className="flex items-center gap-2">
+                                  {row.original.in_use ? (
+                                      <Badge variant="outline" title={t('Remove references before deleting.')}>
+                                          {t('In use')}
+                                      </Badge>
+                                  ) : null}
+                                  <RecordActions
+                                      href={`${base}/media/${row.original.id}`}
+                                      name={row.original.name}
+                                      canEdit={false}
+                                      canDelete={!row.original.in_use}
+                                      trash={trash}
+                                  />
+                              </div>
                           ),
                       }),
                   ]
@@ -105,27 +165,6 @@ export default function MediaIndex({
         ],
         [base, formatDateTime, manage, t, trash],
     );
-
-    async function uploadChunks(file: File) {
-        const uploadId = crypto.randomUUID();
-        const total = Math.ceil(file.size / CHUNK_BYTES);
-        for (let index = 0; index < total; index += 1) {
-            const formData = new FormData();
-            formData.append('upload_id', uploadId);
-            formData.append('index', String(index));
-            formData.append('total', String(total));
-            formData.append('name', file.name);
-            formData.append('chunk', file.slice(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES), file.name);
-            const body = await requestJSON<{ complete?: boolean }>(`${base}/media/chunks`, {
-                method: 'POST',
-                body: formData,
-            });
-            if (body?.complete) {
-                router.reload({ only: ['files'] });
-                return;
-            }
-        }
-    }
 
     async function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
         const selected = event.target.files;
@@ -135,21 +174,12 @@ export default function MediaIndex({
         setUploading(true);
         try {
             for (const file of selected) {
-                if (file.size > CHUNK_THRESHOLD) {
-                    await uploadChunks(file);
-                } else {
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    await new Promise<void>((resolve, reject) => {
-                        router.post(`${base}/media`, formData, {
-                            forceFormData: true,
-                            preserveScroll: true,
-                            onSuccess: () => resolve(),
-                            onError: () => reject(new Error('upload failed')),
-                        });
-                    });
-                }
+                await uploadMediaFile(base, file, { source: 'library' });
             }
+            toast.success(t('File uploaded.'));
+            router.reload({ only: ['files'] });
+        } catch {
+            toast.error(t('Upload failed.'));
         } finally {
             setUploading(false);
             event.target.value = '';

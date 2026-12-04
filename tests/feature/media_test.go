@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/internal/tenancy"
+	"app/modules/articles"
 	"app/modules/media"
 )
 
@@ -52,6 +53,54 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	chunk("png-upload", 0, 2, pngBytes[:half]).AssertOK().AssertJSON(map[string]any{"complete": false})
 	chunk("png-upload", 1, 2, pngBytes[half:]).AssertOK().AssertJSON(map[string]any{"complete": true})
 	client.AssertDatabaseHas("media_files", db.Values{"name": "page.png", "mime": "image/png", "size": len(pngBytes)})
+}
+
+func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Source != media.SourceArticle {
+		t.Fatalf("source=%q", file.Source)
+	}
+
+	pub := tenancy.PublicURL(client.Context(), file.Path)
+	body := "Intro\n\n![hero](" + pub + ")\n"
+	as.Post("/articles", url.Values{
+		"title": {"With image"}, "slug": {"with-image"}, "body": {body}, "published": {"1"},
+	}).AssertRedirect("/articles")
+	client.AssertDatabaseHas("media_usages", db.Values{
+		"media_file_id": file.ID, "usable_type": media.UsableArticle, "label": "With image",
+	})
+
+	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
+		AssertRedirect("/media").
+		AssertFlash("error", "This file is still in use and can't be moved to trash.")
+	alive, err := model.Query[media.MediaFile]().Find(client.Context(), file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alive.DeletedAt != nil {
+		t.Fatal("in-use media must not be trashed")
+	}
+
+	article, err := model.Query[articles.Article]().Where("slug", "=", "with-image").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Put("/articles/"+strconv.FormatInt(article.ID, 10), url.Values{
+		"title": {"With image"}, "slug": {"with-image"}, "body": {"No image now."}, "published": {"1"},
+	}).AssertRedirect("/articles")
+	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
+
+	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
+		AssertRedirect("/media").
+		AssertFlash("status", "File moved to trash.")
 }
 
 func TestTrashingMediaRemovesThePublicFile(t *testing.T) {

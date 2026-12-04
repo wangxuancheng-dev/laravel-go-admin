@@ -21,6 +21,7 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},
+			{Name: "2026_12_05_130000_add_media_source_and_usages", Run: addMediaSourceAndUsages},
 		},
 		Routes: routes,
 	},

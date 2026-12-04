@@ -21,3 +21,29 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.Index("user_id")
 	})
 }
+
+func addMediaSourceAndUsages(ctx context.Context) error {
+	hasSource, err := schema.HasColumn(ctx, "media_files", "source")
+	if err != nil {
+		return err
+	}
+	if !hasSource {
+		if err := schema.Alter(ctx, "media_files", func(table *schema.Blueprint) {
+			table.String("source").Default(SourceLibrary)
+			table.Index("source")
+		}); err != nil {
+			return err
+		}
+	}
+	return schema.Create(ctx, "media_usages", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("media_file_id").Constrained().CascadeOnDelete()
+		table.String("usable_type")
+		table.BigInteger("usable_id")
+		table.String("label")
+		table.Timestamps()
+
+		table.Unique("media_file_id", "usable_type", "usable_id")
+		table.Index("usable_type", "usable_id")
+	})
+}

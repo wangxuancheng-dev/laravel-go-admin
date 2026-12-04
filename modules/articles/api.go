@@ -44,6 +44,9 @@ func APIStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &article); err != nil {
 		return web.Fail(err)
 	}
+	if err := syncArticleMedia(r, article); err != nil {
+		return web.Fail(err)
+	}
 	events.Publish(r, Created{Article: article})
 	return web.Created(article)
 }
@@ -61,6 +64,9 @@ func APIUpdate(r *web.Request) *web.Response {
 
 	form.fill(&article)
 	if err := model.Save(r, &article); err != nil {
+		return web.Fail(err)
+	}
+	if err := syncArticleMedia(r, article); err != nil {
 		return web.Fail(err)
 	}
 	events.Publish(r, Updated{Article: article})

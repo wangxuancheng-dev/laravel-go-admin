@@ -36,6 +36,9 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := clearArticleMedia(r, article); err != nil {
+		return web.Fail(err)
+	}
 	if err := softdelete.ForceDelete(r, &article); err != nil {
 		return web.Fail(err)
 	}

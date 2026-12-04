@@ -3,21 +3,30 @@ import { requestJSON } from '@/lib/http';
 const CHUNK_BYTES = 512 * 1024;
 const CHUNK_THRESHOLD = 1024 * 1024;
 
+export type MediaSource = 'library' | 'article';
+
 export type UploadedMedia = {
     id: number;
     name: string;
     mime: string;
     size: number;
     url: string;
+    source?: string;
 };
 
 /** Uploads a file to the tenant media library and returns the stored record (JSON). */
-export async function uploadMediaFile(base: string, file: File): Promise<UploadedMedia> {
+export async function uploadMediaFile(
+    base: string,
+    file: File,
+    options?: { source?: MediaSource },
+): Promise<UploadedMedia> {
+    const source = options?.source ?? 'library';
     if (file.size > CHUNK_THRESHOLD) {
-        return uploadMediaChunks(base, file);
+        return uploadMediaChunks(base, file, source);
     }
     const body = new FormData();
     body.append('file', file);
+    body.append('source', source);
     const result = await requestJSON<UploadedMedia>(`${base}/media`, { method: 'POST', body });
     if (!result?.url) {
         throw new Error('Upload did not return a URL.');
@@ -25,7 +34,7 @@ export async function uploadMediaFile(base: string, file: File): Promise<Uploade
     return result;
 }
 
-async function uploadMediaChunks(base: string, file: File): Promise<UploadedMedia> {
+async function uploadMediaChunks(base: string, file: File, source: MediaSource): Promise<UploadedMedia> {
     const uploadId = crypto.randomUUID();
     const total = Math.ceil(file.size / CHUNK_BYTES);
     for (let index = 0; index < total; index += 1) {
@@ -34,6 +43,7 @@ async function uploadMediaChunks(base: string, file: File): Promise<UploadedMedi
         body.append('index', String(index));
         body.append('total', String(total));
         body.append('name', file.name);
+        body.append('source', source);
         body.append('chunk', file.slice(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES), file.name);
         const result = await requestJSON<{ complete?: boolean; file?: UploadedMedia }>(`${base}/media/chunks`, {
             method: 'POST',

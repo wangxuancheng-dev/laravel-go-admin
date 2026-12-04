@@ -678,6 +678,15 @@ export const zh: Record<string, string> = {
     'View media': '查看媒体',
     'Manage media': '管理媒体',
     'File uploaded.': '文件已上传。',
+    Source: '出处',
+    'Used by': '引用',
+    'Media library': '媒体库',
+    'Article editor': '文章编辑',
+    'In use': '使用中',
+    'Remove references before deleting.': '请先去掉引用再删除。',
+    "This file is still in use and can't be moved to trash.": '文件仍在使用中，无法移入回收站。',
+    "This file is still in use and can't be permanently deleted.": '文件仍在使用中，无法永久删除。',
+    Article: '文章',
     'File deleted.': '文件已删除。',
 
     // Auth extras / flash

@@ -8,6 +8,13 @@ import (
 	"app/models"
 )
 
+const (
+	SourceLibrary = "library"
+	SourceArticle = "article"
+
+	UsableArticle = "article"
+)
+
 type MediaFile struct {
 	ID        int64        `json:"id"`
 	UserID    int64        `json:"user_id"`
@@ -15,11 +22,25 @@ type MediaFile struct {
 	Path      string       `json:"path"`
 	Mime      string       `json:"mime"`
 	Size      int64        `json:"size"`
+	Source    string       `json:"source" db:",default"`
 	UploadID  *string      `json:"upload_id"`
 	CreatedAt time.Time    `json:"created_at"`
 	UpdatedAt time.Time    `json:"updated_at"`
 	DeletedAt *time.Time   `json:"deleted_at,omitempty"`
 	User      *models.User `json:"user,omitzero" model:"belongs_to"`
+	Usages    []MediaUsage `json:"usages,omitzero" model:"has_many"`
+}
+
+// MediaUsage records that a live record still references a media file.
+type MediaUsage struct {
+	ID          int64      `json:"id"`
+	MediaFileID int64      `json:"media_file_id"`
+	UsableType  string     `json:"usable_type"`
+	UsableID    int64      `json:"usable_id"`
+	Label       string     `json:"label"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	MediaFile   *MediaFile `json:"media_file,omitzero" model:"belongs_to"`
 }
 
 // Active keeps files that have not been soft-deleted.

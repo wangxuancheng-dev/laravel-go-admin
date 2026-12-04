@@ -88,7 +88,7 @@ export function MarkdownField({
         setUploading(true);
         try {
             for (const file of images) {
-                const uploaded = await uploadMediaFile(base, file);
+                const uploaded = await uploadMediaFile(base, file, { source: 'article' });
                 const alt = uploaded.name.replace(/\.[^.]+$/, '');
                 insertAtCursor(`\n![${alt}](${uploaded.url})\n`);
             }
