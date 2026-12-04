@@ -4,11 +4,11 @@ import { translate } from '@/lib/i18n';
 
 describe('translate', () => {
     it('keeps English and fills placeholders', () => {
-        expect(translate('en', 'Welcome back, {name}.', { name: 'Ada' })).toBe('Welcome back, Ada.');
+        expect(translate('en', 'Restore "{name}"?', { name: 'Ada' })).toBe('Restore "Ada"?');
     });
 
     it('translates UI strings and server flash messages', () => {
-        expect(translate('zh', 'Welcome back, {name}.', { name: 'Ada' })).toBe('欢迎回来，Ada。');
+        expect(translate('zh', 'Restore "{name}"?', { name: 'Ada' })).toBe('确定恢复「Ada」吗？');
         expect(translate('zh', 'Tenant suspended.')).toBe('租户已暂停。');
     });
 
