@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { SwitchField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,23 +47,19 @@ function PrefCard({ pref, base }: { pref: Pref; base: string }) {
                 <CardDescription>{t('Choose how you want to be notified.')}</CardDescription>
             </CardHeader>
             <CardContent>
-                <form className="flex flex-wrap items-center gap-4" onSubmit={submit}>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={form.data.in_app}
-                            onChange={(e) => form.setData('in_app', e.target.checked)}
-                        />
-                        {t('In-app')}
-                    </label>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={form.data.mail}
-                            onChange={(e) => form.setData('mail', e.target.checked)}
-                        />
-                        {t('Email')}
-                    </label>
+                <form className="space-y-3" onSubmit={submit}>
+                    <SwitchField
+                        id={`${pref.event}-in-app`}
+                        label={t('In-app')}
+                        checked={form.data.in_app}
+                        onCheckedChange={(checked) => form.setData('in_app', checked)}
+                    />
+                    <SwitchField
+                        id={`${pref.event}-mail`}
+                        label={t('Email')}
+                        checked={form.data.mail}
+                        onCheckedChange={(checked) => form.setData('mail', checked)}
+                    />
                     <Button size="sm" disabled={form.processing}>
                         {t('Save')}
                     </Button>

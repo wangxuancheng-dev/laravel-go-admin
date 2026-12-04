@@ -1,7 +1,15 @@
 import { Link, router } from '@inertiajs/react';
+import { MoreHorizontal } from 'lucide-react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
 
 export function RecordActions({
@@ -41,35 +49,67 @@ export function RecordActions({
         router.post(`${href}/restore`, {}, { preserveScroll: true });
     }
 
-    if (trash) {
-        return (
-            <div className="flex gap-2">
-                {canDelete && (
-                    <>
-                        <Button size="sm" variant="outline" onClick={restore}>
-                            {t('Restore')}
-                        </Button>
-                        <Button size="sm" variant="destructive" onClick={destroy}>
-                            {t('Delete forever')}
-                        </Button>
-                    </>
-                )}
-            </div>
-        );
-    }
+    if (!canEdit && !canDelete) return null;
 
     return (
-        <div className="flex gap-2">
-            {canEdit && (
-                <Button asChild size="sm" variant="outline">
-                    <Link href={`${href}/edit`}>{t('Edit')}</Link>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" aria-label={t('Actions')}>
+                    <MoreHorizontal className="h-4 w-4" />
                 </Button>
-            )}
-            {canDelete && (
-                <Button size="sm" variant="destructive" onClick={destroy}>
-                    {t('Delete')}
-                </Button>
-            )}
-        </div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                {trash ? (
+                    <>
+                        {canDelete ? (
+                            <DropdownMenuItem
+                                onSelect={(event) => {
+                                    event.preventDefault();
+                                    void restore();
+                                }}
+                            >
+                                {t('Restore')}
+                            </DropdownMenuItem>
+                        ) : null}
+                        {canDelete ? (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    destructive
+                                    onSelect={(event) => {
+                                        event.preventDefault();
+                                        void destroy();
+                                    }}
+                                >
+                                    {t('Delete forever')}
+                                </DropdownMenuItem>
+                            </>
+                        ) : null}
+                    </>
+                ) : (
+                    <>
+                        {canEdit ? (
+                            <DropdownMenuItem asChild>
+                                <Link href={`${href}/edit`}>{t('Edit')}</Link>
+                            </DropdownMenuItem>
+                        ) : null}
+                        {canDelete ? (
+                            <>
+                                {canEdit ? <DropdownMenuSeparator /> : null}
+                                <DropdownMenuItem
+                                    destructive
+                                    onSelect={(event) => {
+                                        event.preventDefault();
+                                        void destroy();
+                                    }}
+                                >
+                                    {t('Delete')}
+                                </DropdownMenuItem>
+                            </>
+                        ) : null}
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }

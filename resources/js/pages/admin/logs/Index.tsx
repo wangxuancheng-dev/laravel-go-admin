@@ -9,6 +9,7 @@ import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
@@ -130,18 +131,22 @@ export default function LogsIndex({
                         <DateTimePicker id="to" value={list.values.to} onChange={(to) => list.set({ to })} />
                     </FilterField>
                     <FilterField id="method" label={t('Method')}>
-                        <select
-                            id="method"
-                            className="flex h-9 w-28 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={list.values.method}
-                            onChange={(e) => list.set({ method: e.target.value })}
+                        <Select
+                            value={list.values.method || '__all__'}
+                            onValueChange={(method) => list.set({ method: method === '__all__' ? '' : method })}
                         >
-                            {METHOD_OPTIONS.map((value) => (
-                                <option key={value || 'all'} value={value}>
-                                    {value || t('All methods')}
-                                </option>
-                            ))}
-                        </select>
+                            <SelectTrigger id="method" className="w-28">
+                                <SelectValue placeholder={t('All methods')} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="__all__">{t('All methods')}</SelectItem>
+                                {METHOD_OPTIONS.filter(Boolean).map((value) => (
+                                    <SelectItem key={value} value={value}>
+                                        {value}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </FilterField>
                     <FilterField id="path" label={t('Path')}>
                         <Input

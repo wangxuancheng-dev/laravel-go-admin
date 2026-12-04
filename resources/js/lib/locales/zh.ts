@@ -87,6 +87,8 @@ export const zh: Record<string, string> = {
     Hour: '时',
     Minute: '分',
     Select: '请选择',
+    All: '全部',
+    'Markdown supported.': '支持 Markdown。',
     From: '开始时间',
     To: '结束时间',
     Filter: '筛选',

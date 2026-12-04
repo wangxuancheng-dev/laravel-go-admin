@@ -37,6 +37,7 @@ import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Toaster } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
@@ -147,76 +148,78 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const impersonating = props.impersonating;
 
     return (
-        <ConfirmProvider>
-            <Toaster />
-            <div className="min-h-screen bg-zinc-50 text-zinc-900">
-                {impersonating ? (
-                    <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
-                        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 lg:px-8">
-                            <p>
-                                {t('Viewing as {email}', { email: impersonating.email })}
-                                {impersonating.tenant ? (
-                                    <span className="text-amber-800">
-                                        {' '}
-                                        ({t('tenant')} {impersonating.tenant})
-                                    </span>
-                                ) : null}
-                            </p>
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                className="border-amber-300 bg-white"
-                                onClick={() => router.post('/impersonation/leave')}
-                            >
-                                {t('Exit impersonation')}
-                            </Button>
-                        </div>
-                    </div>
-                ) : null}
-                <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white lg:hidden">
-                    <div className="flex items-center gap-2 px-2 py-2">
-                        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-                            <SheetTrigger asChild>
-                                <Button variant="ghost" size="sm" aria-label={t('Open menu')}>
-                                    <Menu className="h-5 w-5" />
+        <TooltipProvider delayDuration={200}>
+            <ConfirmProvider>
+                <Toaster />
+                <div className="min-h-screen bg-zinc-50 text-zinc-900">
+                    {impersonating ? (
+                        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+                            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 lg:px-8">
+                                <p>
+                                    {t('Viewing as {email}', { email: impersonating.email })}
+                                    {impersonating.tenant ? (
+                                        <span className="text-amber-800">
+                                            {' '}
+                                            ({t('tenant')} {impersonating.tenant})
+                                        </span>
+                                    ) : null}
+                                </p>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-300 bg-white"
+                                    onClick={() => router.post('/impersonation/leave')}
+                                >
+                                    {t('Exit impersonation')}
                                 </Button>
-                            </SheetTrigger>
-                            <SheetContent>
-                                <div className="mb-4 px-2">
-                                    <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
-                                        {consoleName}
+                            </div>
+                        </div>
+                    ) : null}
+                    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white lg:hidden">
+                        <div className="flex items-center gap-2 px-2 py-2">
+                            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                                <SheetTrigger asChild>
+                                    <Button variant="ghost" size="sm" aria-label={t('Open menu')}>
+                                        <Menu className="h-5 w-5" />
+                                    </Button>
+                                </SheetTrigger>
+                                <SheetContent>
+                                    <div className="mb-4 px-2">
+                                        <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
+                                            {consoleName}
+                                        </div>
+                                        <SheetTitle className="mt-1 text-lg font-semibold">{props.name}</SheetTitle>
                                     </div>
-                                    <SheetTitle className="mt-1 text-lg font-semibold">{props.name}</SheetTitle>
+                                    <NavLinks onNavigate={() => setMenuOpen(false)} />
+                                    <Account />
+                                </SheetContent>
+                            </Sheet>
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-[10px] font-medium tracking-[0.2em] text-zinc-400 uppercase">
+                                    {props.name}
                                 </div>
-                                <NavLinks onNavigate={() => setMenuOpen(false)} />
-                                <Account />
-                            </SheetContent>
-                        </Sheet>
-                        <div className="min-w-0 flex-1">
-                            <div className="truncate text-[10px] font-medium tracking-[0.2em] text-zinc-400 uppercase">
-                                {props.name}
+                                <div className="truncate font-semibold">{current ? t(current.title) : consoleName}</div>
                             </div>
-                            <div className="truncate font-semibold">{current ? t(current.title) : consoleName}</div>
+                            <NotificationBell />
                         </div>
-                        <NotificationBell />
+                    </header>
+
+                    <div className="mx-auto flex min-h-screen max-w-7xl gap-6 px-4 py-6 lg:px-8">
+                        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-4 lg:flex">
+                            <div className="mb-6 px-2">
+                                <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
+                                    {consoleName}
+                                </div>
+                                <div className="mt-1 text-lg font-semibold">{props.name}</div>
+                            </div>
+                            <NavLinks />
+                            <Account />
+                        </aside>
+
+                        <main className="flex min-w-0 flex-1 flex-col gap-6">{children}</main>
                     </div>
-                </header>
-
-                <div className="mx-auto flex min-h-screen max-w-7xl gap-6 px-4 py-6 lg:px-8">
-                    <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-4 lg:flex">
-                        <div className="mb-6 px-2">
-                            <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
-                                {consoleName}
-                            </div>
-                            <div className="mt-1 text-lg font-semibold">{props.name}</div>
-                        </div>
-                        <NavLinks />
-                        <Account />
-                    </aside>
-
-                    <main className="flex min-w-0 flex-1 flex-col gap-6">{children}</main>
                 </div>
-            </div>
-        </ConfirmProvider>
+            </ConfirmProvider>
+        </TooltipProvider>
     );
 }

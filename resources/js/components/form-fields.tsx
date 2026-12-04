@@ -1,8 +1,11 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { DatePicker } from '@/components/date-picker';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 
@@ -71,6 +74,83 @@ export function TextareaField({ id, label, error, ...props }: ComponentProps<typ
     );
 }
 
+export function SelectField({
+    id,
+    label,
+    error,
+    hint,
+    value,
+    onChange,
+    options,
+    placeholder,
+    disabled,
+    allowEmpty,
+}: FieldProps & {
+    value: string;
+    onChange: (value: string) => void;
+    options: { value: string; label: ReactNode }[];
+    placeholder?: string;
+    disabled?: boolean;
+    allowEmpty?: boolean;
+}) {
+    const t = useT();
+    // Radix forbids empty SelectItem values; map "" through a sentinel.
+    const emptyValue = '__empty__';
+    const selected = value === '' && allowEmpty ? emptyValue : value || undefined;
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <Select
+                value={selected}
+                onValueChange={(next) => onChange(next === emptyValue ? '' : next)}
+                disabled={disabled}
+            >
+                <SelectTrigger id={id} aria-invalid={Boolean(error)}>
+                    <SelectValue placeholder={placeholder ?? t('Select...')} />
+                </SelectTrigger>
+                <SelectContent>
+                    {allowEmpty ? <SelectItem value={emptyValue}>{t('All')}</SelectItem> : null}
+                    {options
+                        .filter((option) => option.value !== '')
+                        .map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                </SelectContent>
+            </Select>
+            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
+    );
+}
+
+export function SwitchField({
+    id,
+    label,
+    description,
+    checked,
+    onCheckedChange,
+    disabled,
+}: {
+    id: string;
+    label: string;
+    description?: string;
+    checked: boolean;
+    onCheckedChange: (checked: boolean) => void;
+    disabled?: boolean;
+}) {
+    return (
+        <div className="flex items-center justify-between gap-4 rounded-md border border-zinc-200 px-3 py-2">
+            <div className="min-w-0 space-y-0.5">
+                <Label htmlFor={id}>{label}</Label>
+                {description ? <p className="text-xs text-zinc-500">{description}</p> : null}
+            </div>
+            <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+        </div>
+    );
+}
+
 export function IdCheckboxes({
     label,
     options,
@@ -87,18 +167,20 @@ export function IdCheckboxes({
     return (
         <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{label}</legend>
-            {options.map(({ id, name }) => (
-                <label key={id} className="flex items-center gap-2 text-sm text-zinc-700">
-                    <input
-                        type="checkbox"
-                        checked={selected.includes(id)}
-                        onChange={(e) =>
-                            onChange(e.target.checked ? [...selected, id] : selected.filter((item) => item !== id))
-                        }
-                    />
-                    {name}
-                </label>
-            ))}
+            {options.map(({ id, name }) => {
+                const checked = selected.includes(id);
+                return (
+                    <label key={id} className="flex items-center gap-2 text-sm text-zinc-700">
+                        <Checkbox
+                            checked={checked}
+                            onCheckedChange={(next) =>
+                                onChange(next === true ? [...selected, id] : selected.filter((item) => item !== id))
+                            }
+                        />
+                        {name}
+                    </label>
+                );
+            })}
             <FieldError message={error} />
         </fieldset>
     );
