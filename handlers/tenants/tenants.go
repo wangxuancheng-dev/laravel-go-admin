@@ -28,6 +28,7 @@ import (
 	"app/internal/csvsafe"
 	"app/internal/features"
 	"app/internal/loginsec"
+	"app/internal/pwned"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/stripebilling"
@@ -76,7 +77,7 @@ func (f *TenantForm) Rules() validation.Rules {
 		rule.Field(&f.DatabaseURL, rule.Max(500), rule.Regex(`^(sqlite:|postgres://)`)),
 		rule.Field(&f.AdminName, rule.Required, rule.Max(100)),
 		rule.Field(&f.AdminEmail, rule.Required, rule.Email, rule.Max(150)),
-		rule.Field(&f.AdminPassword, rule.Required, rule.Password, loginsec.MinLength, hash.Password),
+		rule.Field(&f.AdminPassword, rule.Required, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 	)
 }
 

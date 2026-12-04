@@ -16,6 +16,7 @@ import (
 	"app/authz"
 	"app/events"
 	"app/internal/loginsec"
+	"app/internal/pwned"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -34,7 +35,7 @@ func (f *UserForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]().Ignore(f.userID)),
-		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, loginsec.MinLength, hash.Password),
+		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(softdelete.Exists[models.Role]())),
 	)
 }

@@ -25,6 +25,7 @@ import (
 	"app/internal/features"
 	"app/internal/module"
 	_ "app/internal/oplogcfg"
+	"app/internal/pwned"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -77,6 +78,7 @@ func Options() laravel.Options {
 				return
 			}
 			trustedProxies = appmw.ParseTrustedProxies(env.String("TRUSTED_PROXIES", ""))
+			pwned.ApplyEnv(env)
 		},
 		Register: func(app *laravel.Registrar) error {
 			// Read OIDC from config.Env so .env works without recompiling / without

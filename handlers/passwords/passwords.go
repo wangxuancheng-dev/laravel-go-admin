@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/internal/loginsec"
+	"app/internal/pwned"
 	"app/internal/tenancy"
 )
 
@@ -35,7 +36,7 @@ func (f *NewPassword) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required),
 		rule.Field(&f.Email, rule.Required, rule.Email),
-		rule.Field(&f.Password, rule.Required, rule.Password, loginsec.MinLength, hash.Password, rule.Confirmed),
+		rule.Field(&f.Password, rule.Required, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed),
 	)
 }
 

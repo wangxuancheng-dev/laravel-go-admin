@@ -14,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/internal/module"
+	"app/internal/pwned"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -93,7 +94,7 @@ type adminPassword struct {
 
 func (f *adminPassword) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Password, rule.Required, rule.Password, hash.Password),
+		rule.Field(&f.Password, rule.Required, rule.Password, pwned.NotBreached, hash.Password),
 	)
 }
 

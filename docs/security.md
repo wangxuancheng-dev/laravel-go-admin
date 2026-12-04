@@ -14,12 +14,12 @@ This document describes what the admin ships with out of the box. It is not a pe
 | API tokens | Password (+ `otp` when 2FA enabled) |
 | Passkeys | WebAuthn credentials on profile; optional sign-in from login page |
 | Security audit | Separate `security_logs` for login/logout/2FA/passkey/impersonation (default 365-day retention, configurable) |
-| Passwords | Strength rules on create/update; hashed at rest |
+| Passwords | Strength rules on create/update; hashed at rest; optional HIBP breach check (`PASSWORD_BREACH_CHECK=hibp`) |
 | Production headers | `SecurityHeaders` middleware: `nosniff`, `SAMEORIGIN`, Referrer-Policy, Permissions-Policy; **HSTS + CSP** when `APP_ENV=production` |
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |
 | Trusted proxies | `TRUSTED_PROXIES` (comma-separated CIDRs or `*`) so `r.IP()`, Secure cookies, and HTTPS URLs honour `X-Forwarded-*` only from those peers |
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`).
+Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`). Set `PASSWORD_BREACH_CHECK=hibp` so create/reset/import reject passwords that appear in known breaches (k-anonymity; outbound HTTPS required; API failures fail open).
 
 ## Binary deploy
 

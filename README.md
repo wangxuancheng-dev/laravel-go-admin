@@ -68,7 +68,7 @@ Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000
 
 ### Production checklist (security defaults)
 
-Before exposing the app: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, strong `APP_KEY`, shared cache (`CACHE_STORE=database` or `redis`). Binary deploy needs the binary + `.env` + `public/` (with Vite `build/`) + writable `storage/`; set `SERVER_HOST=0.0.0.0` when needed and `TRUSTED_PROXIES` behind nginx/ALB. Run web, `queue:work`, and `schedule:run` as separate processes (workers scale out; keep one scheduler). Production enables HSTS + CSP via `SecurityHeaders`. Webhook URLs are SSRF-checked; API traffic is quota-limited by plan. Full notes: [docs/security.md](docs/security.md), multi-host queue/scheduler: [docs/tenancy.md](docs/tenancy.md#production-notes).
+Before exposing the app: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, strong `APP_KEY`, shared cache (`CACHE_STORE=database` or `redis`), `PASSWORD_BREACH_CHECK=hibp`. Binary deploy needs the binary + `.env` + `public/` (with Vite `build/`) + writable `storage/`; set `SERVER_HOST=0.0.0.0` when needed and `TRUSTED_PROXIES` behind nginx/ALB. Run web, `queue:work`, and `schedule:run` as separate processes (workers scale out; keep one scheduler). Production enables HSTS + CSP via `SecurityHeaders`. Webhook URLs are SSRF-checked; API traffic is quota-limited by plan. Full notes: [docs/security.md](docs/security.md), multi-host queue/scheduler: [docs/tenancy.md](docs/tenancy.md#production-notes).
 
 ## Features
 
