@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/csv"
+	"errors"
 	"io"
 	"log/slog"
 	"slices"
@@ -248,6 +249,9 @@ func Store(r *web.Request) *web.Response {
 		DatabaseURL: form.DatabaseURL,
 		Admin:       actions.UserInput{Name: form.AdminName, Email: form.AdminEmail, Password: form.AdminPassword},
 	})
+	if errors.Is(err, tenants.ErrDatabaseInUse) {
+		return web.Invalid("database_url", "That database is already used by another tenant or the platform.")
+	}
 	if err != nil {
 		slog.ErrorContext(r, "Tenant provisioning failed.", "code", form.Code, "error", err)
 		return web.Invalid("database_url", "The tenant database couldn't be provisioned. Check the database URL; the details are in the server log.")

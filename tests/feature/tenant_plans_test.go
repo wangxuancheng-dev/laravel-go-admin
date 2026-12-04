@@ -164,6 +164,10 @@ func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
 	if after.PlanExpiresAt == nil || !after.PlanExpiresAt.Equal(*before.PlanExpiresAt) {
 		t.Fatalf("plan_expires_at changed: before=%v after=%v", before.PlanExpiresAt, after.PlanExpiresAt)
 	}
+	// Stripe still active: operator expiry must not drop the tenant to free.
+	if after.EffectivePlan(time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)) != "pro" {
+		t.Fatalf("effective plan after expiry while stripe active = %q", after.EffectivePlan(time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)))
+	}
 }
 
 func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {

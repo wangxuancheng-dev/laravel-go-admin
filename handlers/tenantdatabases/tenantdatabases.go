@@ -54,6 +54,9 @@ func Update(r *web.Request) *web.Response {
 		slog.WarnContext(r, "Tenant database change refused.", "tenant", tenant.Code, "error", err)
 		return web.Invalid("database_url", "That database can't be reached or holds no tenant schema. The details are in the server log.")
 	}
+	if errors.Is(err, tenants.ErrDatabaseInUse) {
+		return web.Invalid("database_url", "That database is already used by another tenant or the platform.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

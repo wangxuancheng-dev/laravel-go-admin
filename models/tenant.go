@@ -33,9 +33,27 @@ func (t Tenant) IsServing() bool {
 	return t.Status == TenantReady
 }
 
+// stripePaid reports whether Stripe currently treats the subscription as paid,
+// so operator trial/expiry dates must not drop the tenant to free.
+func (t Tenant) stripePaid() bool {
+	if t.StripeStatus == nil {
+		return false
+	}
+	switch *t.StripeStatus {
+	case "active", "trialing", "past_due":
+		return true
+	default:
+		return false
+	}
+}
+
 // Deadline is when the plan drops to free: its expiry or, with no expiry set,
-// the end of its trial. Nil means no limit.
+// the end of its trial. Nil means no limit (including while Stripe keeps the
+// subscription paid).
 func (t Tenant) Deadline() *time.Time {
+	if t.stripePaid() {
+		return nil
+	}
 	if t.PlanExpiresAt != nil {
 		return t.PlanExpiresAt
 	}

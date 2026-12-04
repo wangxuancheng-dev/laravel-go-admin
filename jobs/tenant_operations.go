@@ -128,29 +128,53 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !op.IsActive() {
+	now := date.Now(ctx)
+	switch op.Status {
+	case models.OperationQueued:
+		if op.UpdatedAt.Before(now.Add(-staleQueued)) {
+			return finishOperation(ctx, &op, models.OperationFailed, "Queued too long without a worker.")
+		}
+		n, err := db.Table("tenant_operations").
+			Where("id", "=", op.ID).
+			Where("status", "=", models.OperationQueued).
+			Update(ctx, db.Values{"status": models.OperationRunning, "started_at": now})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return nil
+		}
+		op.Status = models.OperationRunning
+	case models.OperationRunning:
+		// A prior attempt claimed the row then died; don't run restore/delete twice.
+		return finishOperation(ctx, &op, models.OperationFailed, "Worker interrupted before the operation finished.")
+	default:
 		return nil
 	}
 
-	if err := model.Update(ctx, &op, db.Values{"status": models.OperationRunning, "started_at": date.Now(ctx)}); err != nil {
+	message, runErr := run(ctx, &op)
+	status := models.OperationSucceeded
+	if runErr != nil {
+		status = models.OperationFailed
+		message = runErr.Error()
+	}
+	if err := finishOperation(ctx, &op, status, message); err != nil {
 		return err
 	}
+	return nil
+}
 
-	message, runErr := run(ctx, &op)
-	values := db.Values{"status": models.OperationSucceeded, "finished_at": date.Now(ctx), "message": message}
-	if runErr != nil {
-		values["status"] = models.OperationFailed
-		values["message"] = runErr.Error()
-	}
+func finishOperation(ctx context.Context, op *models.TenantOperation, status, message string) error {
+	values := db.Values{"status": status, "finished_at": date.Now(ctx), "message": message}
 	if op.Backup != nil {
 		values["backup"] = *op.Backup
 	}
-	if err := model.Update(ctx, &op, values); err != nil {
+	if err := model.Update(ctx, op, values); err != nil {
 		return err
 	}
-	if runErr != nil {
+	if status == models.OperationFailed {
 		events.Publish(ctx, events.TenantOperationFailed{
-			OperationID: op.ID, TenantID: op.TenantID, TenantCode: op.TenantCode, Kind: op.Kind, Message: runErr.Error(),
+			OperationID: op.ID, TenantID: op.TenantID, TenantCode: op.TenantCode, Kind: op.Kind, Message: message,
 		})
 	}
 	return nil

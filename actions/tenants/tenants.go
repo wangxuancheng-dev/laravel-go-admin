@@ -43,6 +43,8 @@ func Create(ctx context.Context, in Input) (models.Tenant, error) {
 		if dsn, err = newSQLiteDatabase(ctx, in.Code, ""); err != nil {
 			return models.Tenant{}, err
 		}
+	} else if err := EnsureDatabaseAvailable(ctx, dsn, 0); err != nil {
+		return models.Tenant{}, err
 	}
 	encrypted, err := crypt.EncryptString(ctx, dsn)
 	if err != nil {

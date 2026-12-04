@@ -65,7 +65,11 @@ func Handle(r *web.Request) *web.Response {
 			}
 			return web.Fail(err)
 		}
-		vals := db.Values{"stripe_status": "active"}
+		vals := db.Values{
+			"stripe_status":   "active",
+			"trial_ends_at":   nil,
+			"plan_expires_at": nil,
+		}
 		if sess.Customer != "" {
 			vals["stripe_customer_id"] = sess.Customer
 		}

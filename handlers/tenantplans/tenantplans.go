@@ -2,6 +2,7 @@ package tenantplans
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/inertia"
@@ -44,6 +45,7 @@ func validDate(zone clocktz.Zone) validation.Rule {
 
 // endOf returns when raw stops being in effect, or nil for an empty date.
 func endOf(zone clocktz.Zone, raw string) (*time.Time, error) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
@@ -53,6 +55,9 @@ func endOf(zone clocktz.Zone, raw string) (*time.Time, error) {
 	_, end, err := clocktz.DayRange(zone, raw)
 	if err != nil {
 		return nil, err
+	}
+	if end.IsZero() {
+		return nil, nil
 	}
 	return &end, nil
 }

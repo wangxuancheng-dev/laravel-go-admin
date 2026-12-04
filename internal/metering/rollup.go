@@ -2,6 +2,7 @@ package metering
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.laravel.com/date"
@@ -17,34 +18,50 @@ const KeepRollupDays = 90
 
 // RollUp copies every ready tenant's daily API counters of the last KeepDays
 // days into tenant_usage. Counters live in each tenant's scoped cache, so the
-// platform can't rank tenants from them directly. Rerunning overwrites a
-// day's row with the latest count.
+// platform can't rank tenants from them directly. Rerunning keeps the greater
+// of the stored and current count so a cache miss can't lower a day's total.
 func RollUp(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
 		return nil
 	}
 	now := date.Now(ctx).UTC()
+	var errs []error
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		tenant := tenancy.From(ctx).Tenant
-		var rows []models.TenantUsage
+		platform := tenancy.Platform(ctx)
 		for i := range KeepDays {
 			day := now.AddDate(0, 0, -i).Format(time.DateOnly)
-			if calls := Count(ctx, day, "api"); calls > 0 {
-				rows = append(rows, models.TenantUsage{TenantID: tenant.ID, Day: day, APICalls: calls})
+			calls := Count(ctx, day, "api")
+			if calls <= 0 {
+				continue
+			}
+			existing, err := model.Query[models.TenantUsage]().
+				Where("tenant_id", "=", tenant.ID).
+				Where("day", "=", day).
+				First(platform)
+			if err == nil && existing.APICalls >= calls {
+				continue
+			}
+			if err != nil && !db.IsNotFound(err) {
+				return err
+			}
+			_, err = model.Upsert(platform, []models.TenantUsage{{
+				TenantID: tenant.ID, Day: day, APICalls: calls,
+			}}, []string{"tenant_id", "day"}, "api_calls")
+			if err != nil {
+				return err
 			}
 		}
-		if len(rows) == 0 {
-			return nil
-		}
-		_, err := model.Upsert(tenancy.Platform(ctx), rows, []string{"tenant_id", "day"}, "api_calls")
-		return err
+		return nil
 	})
 	if err != nil {
-		return err
+		errs = append(errs, err)
 	}
 	cutoff := now.AddDate(0, 0, -KeepRollupDays).Format(time.DateOnly)
-	_, err = model.Query[models.TenantUsage]().Where("day", "<", cutoff).Delete(tenancy.Platform(ctx))
-	return err
+	if _, err := model.Query[models.TenantUsage]().Where("day", "<", cutoff).Delete(tenancy.Platform(ctx)); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // TenantCalls is one tenant's API calls over a window.

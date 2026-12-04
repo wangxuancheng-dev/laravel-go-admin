@@ -130,6 +130,29 @@ func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
 	}
 }
 
+func TestTenantDatabaseChangeRefusesAnotherTenantsDatabase(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	acme := provisionAcme(t, client)
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.PostJSON(platformURL+"/platform/tenants", map[string]any{
+		"code": "globex", "name": "Globex", "domains": []string{"globex.example.org"},
+		"admin_name": "Owner", "admin_email": "owner@globex.test", "admin_password": "GlobexSecret1",
+	}).AssertRedirect(platformURL + "/platform/tenants/2")
+	globex := findTenant(t, client, "globex")
+
+	if err := tenants.SetStatus(ctx, &globex, models.TenantSuspended); err != nil {
+		t.Fatal(err)
+	}
+	acmeDSN, err := crypt.DecryptString(ctx, acme.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Put(tenantPath(globex)+"/database", url.Values{"database_url": {acmeDSN}}).
+		AssertInvalid("database_url")
+}
+
 func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
@@ -148,7 +171,7 @@ func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
 	}
 
 	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {"31/12/2026"}}).AssertInvalid("trial_ends_at")
-	as.Put(path+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(path)
+	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {" "}, "plan_expires_at": {"  "}}).AssertRedirect(path)
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "trial_ends_at": nil, "plan_expires_at": nil})
 }
 
