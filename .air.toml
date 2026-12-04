@@ -14,3 +14,12 @@ main_only = true
 [misc]
 clean_on_exit = true
 startup_banner = ""
+
+# Windows: air stops the app by killing the PowerShell that wraps it. If that
+# wrapper dies first, the app lives on unseen, keeps the port (or keeps working
+# the queue) and every new build fails to take over. Clear any process still
+# running this binary before each build.
+[build.windows]
+pre_cmd = [
+    '''Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (($_.Path -replace '~$', '') -eq (Join-Path $PWD 'storage\framework\air\main.exe')) } | Stop-Process -Force''',
+]

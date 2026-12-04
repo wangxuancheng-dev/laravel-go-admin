@@ -15,3 +15,10 @@ main_only = true
 [misc]
 clean_on_exit = true
 startup_banner = ""
+
+# See .air.toml: on Windows, clear a worker left running by a dead wrapper, so
+# old workers don't pile up and keep running stale code.
+[build.windows]
+pre_cmd = [
+    '''Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (($_.Path -replace '~$', '') -eq (Join-Path $PWD 'storage\framework\air-queue\main.exe')) } | Stop-Process -Force''',
+]
