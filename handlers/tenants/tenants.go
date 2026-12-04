@@ -130,6 +130,50 @@ func Store(r *web.Request) *web.Response {
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
+type ProfileForm struct {
+	Name    string   `json:"name"`
+	Domains []string `json:"domains"`
+}
+
+func (f *ProfileForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Domains, rule.Max(10), rule.Each(
+			rule.Max(253),
+			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
+		)),
+	)
+}
+
+func Update(r *web.Request) *web.Response {
+	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[ProfileForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	hosts := uniqueHosts(form.Domains)
+	for _, host := range hosts {
+		taken, err := model.Query[models.TenantDomain]().
+			Where("host", "=", host).
+			Where("tenant_id", "!=", tenant.ID).
+			Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if taken {
+			return web.Invalid("domains", "That domain is already assigned to another tenant.")
+		}
+	}
+	if err := tenants.UpdateProfile(r, &tenant, form.Name, hosts); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Tenant profile updated.")
+	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
+}
+
 func Show(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
 	if err != nil {

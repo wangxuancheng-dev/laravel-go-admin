@@ -103,6 +103,19 @@ func TestPlatformTenantInvitesListAndRevoke(t *testing.T) {
 	client.AssertDatabaseMissing("tenant_invites", db.Values{"id": invite.ID})
 }
 
+func TestPlatformTenantProfileUpdate(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	client.ActingAs(&admin).Put(path, url.Values{
+		"name":      {"Acme Renamed"},
+		"domains[]": {"acme.example.org"},
+	}).AssertRedirect(path)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "name": "Acme Renamed"})
+	client.AssertDatabaseHas("tenant_domains", db.Values{"tenant_id": tenant.ID, "host": "acme.example.org"})
+}
+
 func TestPlatformDashboardListsOps(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	tenant := models.Tenant{Code: "opsco", Name: "Ops Co", Status: models.TenantReady, DatabaseURL: "unused"}

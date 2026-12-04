@@ -130,9 +130,21 @@ export default function SecurityLogsIndex({
         <Page
             title={t('Security logs')}
             actions={
-                <Button asChild variant="outline">
-                    <a href={exportHref}>{t('Export CSV')}</a>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        variant="outline"
+                        onClick={() =>
+                            router.post(
+                                `${base}/security-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`,
+                            )
+                        }
+                    >
+                        {t('Queue export')}
+                    </Button>
+                    <Button asChild variant="outline">
+                        <a href={exportHref}>{t('Export CSV')}</a>
+                    </Button>
+                </div>
             }
         >
             <div className="space-y-4">

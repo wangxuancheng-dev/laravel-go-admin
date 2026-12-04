@@ -43,6 +43,7 @@ func routes(route *routing.Router) {
 		route.Put("/platform/entitlements", entitlements.Update).Name("platform.entitlements.update")
 		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
+		route.Put("/platform/tenants/{tenant}", tenants.Update).Name("platform.tenants.update")
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
 		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")

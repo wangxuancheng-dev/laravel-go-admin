@@ -144,16 +144,36 @@ export default function TenantShow({
         }
     }
 
+    const [editName, setEditName] = useState(tenant.name);
+    const [editDomains, setEditDomains] = useState((tenant.domains ?? []).map((d) => d.host).join('\n'));
+
+    useEffect(() => {
+        setEditName(tenant.name);
+        setEditDomains((tenant.domains ?? []).map((d) => d.host).join('\n'));
+    }, [tenant.name, tenant.domains]);
+
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
-        [t('Name'), tenant.name],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
         [t('Plan'), tenant.plan || 'free'],
-        [t('Domains'), tenant.domains?.map((d) => d.host).join(', ') || '-'],
         [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
         [t('Created'), formatDateTime(tenant.created_at)],
     ];
+
+    function saveProfile() {
+        router.put(
+            path,
+            {
+                name: editName.trim(),
+                domains: editDomains
+                    .split('\n')
+                    .map((line) => line.trim().toLowerCase())
+                    .filter(Boolean),
+            },
+            options,
+        );
+    }
 
     const policy = [
         t('Stored on the {disk} disk', { disk: backup_policy.disk }),
@@ -189,7 +209,7 @@ export default function TenantShow({
                         <CardHeader>
                             <CardTitle>{t('Tenant details')}</CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="space-y-4">
                             <dl className="space-y-3 text-sm">
                                 {details.map(([label, value]) => (
                                     <div key={label} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
@@ -198,6 +218,33 @@ export default function TenantShow({
                                     </div>
                                 ))}
                             </dl>
+                            {manage ? (
+                                <div className="space-y-3 border-t border-zinc-100 pt-4">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="tenant-name">{t('Name')}</Label>
+                                        <Input
+                                            id="tenant-name"
+                                            value={editName}
+                                            disabled={busy}
+                                            onChange={(e) => setEditName(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="tenant-domains">{t('Domains')}</Label>
+                                        <textarea
+                                            id="tenant-domains"
+                                            className="min-h-24 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 font-mono text-sm"
+                                            value={editDomains}
+                                            disabled={busy}
+                                            onChange={(e) => setEditDomains(e.target.value)}
+                                            placeholder={t('Custom domains (optional, one per line)')}
+                                        />
+                                    </div>
+                                    <Button size="sm" disabled={busy || !editName.trim()} onClick={saveProfile}>
+                                        {t('Save profile')}
+                                    </Button>
+                                </div>
+                            ) : null}
                         </CardContent>
                     </Card>
 

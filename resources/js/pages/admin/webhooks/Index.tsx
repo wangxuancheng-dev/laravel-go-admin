@@ -70,13 +70,22 @@ export default function WebhooksIndex({
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => router.delete(`${base}/webhooks/${row.original.id}`)}
-                    >
-                        {t('Delete')}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.post(`${base}/webhooks/${row.original.id}/rotate-secret`)}
+                        >
+                            {t('Rotate secret')}
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.delete(`${base}/webhooks/${row.original.id}`)}
+                        >
+                            {t('Delete')}
+                        </Button>
+                    </div>
                 ),
             }),
         ],

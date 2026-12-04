@@ -16,19 +16,8 @@ import (
 
 // Limits for API traffic by effective plan.
 type Limits struct {
-	PerMinute int
-	PerDay    int
-}
-
-func ForPlan(plan string) Limits {
-	switch plan {
-	case "enterprise":
-		return Limits{PerMinute: 600, PerDay: 0}
-	case "pro":
-		return Limits{PerMinute: 120, PerDay: 50000}
-	default:
-		return Limits{PerMinute: 60, PerDay: 5000}
-	}
+	PerMinute int `json:"per_minute"`
+	PerDay    int `json:"per_day"`
 }
 
 // Middleware enforces per-tenant API quotas on authenticated /api/v1 traffic.
@@ -42,6 +31,7 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 	if tenant == nil {
 		return next(r)
 	}
+	EnsureLoaded(r)
 	plan := tenant.EffectivePlan(date.Now(r))
 	limits := ForPlan(plan)
 

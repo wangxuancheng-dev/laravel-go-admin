@@ -12,6 +12,8 @@ type Policy = {
     min_password_length: number;
     lockout_attempts: number;
     lockout_minutes: number;
+    operation_days: number;
+    security_days: number;
 };
 
 type Entry = { id: number; cidr: string; note?: string | null };
@@ -23,6 +25,8 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
         min_password_length: policy.min_password_length,
         lockout_attempts: policy.lockout_attempts,
         lockout_minutes: policy.lockout_minutes,
+        operation_days: policy.operation_days,
+        security_days: policy.security_days,
     });
     const allow = useForm({ cidr: '', note: '' });
 
@@ -71,6 +75,22 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                                 value={String(form.data.lockout_minutes)}
                                 onChange={(e) => form.setData('lockout_minutes', Number(e.target.value) || 1)}
                                 error={form.errors.lockout_minutes}
+                            />
+                            <TextField
+                                id="operation_days"
+                                label={t('Operation log retention (days)')}
+                                type="number"
+                                value={String(form.data.operation_days)}
+                                onChange={(e) => form.setData('operation_days', Number(e.target.value) || 90)}
+                                error={form.errors.operation_days}
+                            />
+                            <TextField
+                                id="security_days"
+                                label={t('Security log retention (days)')}
+                                type="number"
+                                value={String(form.data.security_days)}
+                                onChange={(e) => form.setData('security_days', Number(e.target.value) || 365)}
+                                error={form.errors.security_days}
                             />
                             <div className="sm:col-span-3">
                                 <Button disabled={form.processing}>{t('Save policy')}</Button>

@@ -42,17 +42,20 @@ var Module = module.Module{
 
 ## Adding a module
 
-1. Create `modules/<name>/` with the model, migration, handlers and `module.go` (see `modules/articles`).
-2. Add the page components under `resources/js/pages/` (Inertia resolves pages from there).
-3. Register it in `bootstrap/app.go` — the list order is the menu order:
+Scaffold a starter with:
 
-   ```go
-   module.Register(platform.Module, core.Module, articles.Module, tasks.Module, settings.Module)
-   ```
+```shell
+go run . make:module --name=notes
+```
 
-4. Run `laravel migrate` locally; existing tenants pick up the table and permissions with **Run migrations** on the platform console.
-5. If the module exposes JSON, add routes under `/api/v1` in `routes/api.go` and map public scopes in `internal/apiscope` when clients should request them by name.
-6. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.
+That writes `modules/<name>/` (module, handlers, migration, model) and `resources/js/pages/admin/<name>/Index.tsx`. Then:
+
+1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
+2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
+3. If the module exposes JSON, add routes under `/api/v1` in `routes/api.go` and map public scopes in `internal/apiscope` when clients should request them by name.
+4. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.
+
+Or create the package by hand from `modules/articles` / `modules/tasks`.
 
 A module depends on core (`models`, `authz`, `actions`), never the reverse: core pages must not query a module's tables.
 

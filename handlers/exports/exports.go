@@ -59,6 +59,34 @@ func StoreOperationLogs(r *web.Request) *web.Response {
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 
+func StoreSecurityLogs(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	q := r.URL.Query()
+	tz := string(clocktz.Parse(q.Get("tz")))
+	exp := models.Export{
+		UserID: user.ID,
+		Kind:   models.ExportKindSecurityLogs,
+		Status: models.ExportQueued,
+	}
+	if err := model.Create(r, &exp); err != nil {
+		return web.Fail(err)
+	}
+	if _, err := queue.Dispatch(r, jobs.ExportSecurityLogs{
+		ExportID: exp.ID,
+		From:     q.Get("from"),
+		To:       q.Get("to"),
+		Day:      q.Get("day"),
+		Tz:       tz,
+		Event:    q.Get("event"),
+		Email:    q.Get("email"),
+		IP:       q.Get("ip"),
+	}); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Export queued. You will be notified when it is ready.")
+	return web.Redirect(tenancy.Path(r, "/exports"))
+}
+
 func Download(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	exp, err := model.FromRoute[models.Export](r, "export")

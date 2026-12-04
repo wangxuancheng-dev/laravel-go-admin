@@ -74,9 +74,34 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const isActive = (item: MenuItem) => path === item.href || path.startsWith(`${item.href}/`);
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
 
+    const impersonating = props.impersonating;
+
     return (
         <ConfirmProvider>
             <div className="min-h-screen bg-zinc-50 text-zinc-900">
+                {impersonating ? (
+                    <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+                        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 lg:px-8">
+                            <p>
+                                {t('Viewing as {email}', { email: impersonating.email })}
+                                {impersonating.tenant ? (
+                                    <span className="text-amber-800">
+                                        {' '}
+                                        ({t('tenant')} {impersonating.tenant})
+                                    </span>
+                                ) : null}
+                            </p>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-amber-300 bg-white"
+                                onClick={() => router.post('/impersonation/leave')}
+                            >
+                                {t('Exit impersonation')}
+                            </Button>
+                        </div>
+                    </div>
+                ) : null}
                 <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white lg:hidden">
                     <div className="flex items-center justify-between px-4 py-3">
                         <div>

@@ -138,6 +138,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Delete(prefix+"/api-tokens/{token}", apitokens.DestroyOne).Name(name + "api-tokens.destroy")
 		route.Get(prefix+"/api-clients", apiclients.Index).Name(name + "api-clients.index")
 		route.Post(prefix+"/api-clients", apiclients.Store).Name(name + "api-clients.store")
+		route.Post(prefix+"/api-clients/{client}/rotate", apiclients.Rotate).Name(name + "api-clients.rotate")
 		route.Delete(prefix+"/api-clients/{client}", apiclients.Destroy).Name(name + "api-clients.destroy")
 	})
 
@@ -148,6 +149,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
 		route.Get(prefix+"/operation-logs/export", operationlogs.Export).Name(name + "logs.export")
 		route.Post(prefix+"/operation-logs/exports", exports.StoreOperationLogs).Name(name + "logs.exports.store")
+		route.Post(prefix+"/security-logs/exports", exports.StoreSecurityLogs).Name(name + "security-logs.exports.store")
 		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
 		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
 		route.Get(prefix+"/failed-jobs", failedjobs.Index).Name(name + "failed-jobs.index")
@@ -196,6 +198,7 @@ func webhookRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
 		route.Post("/webhooks", webhooks.Store).Name("webhooks.store")
+		route.Post("/webhooks/{webhook}/rotate-secret", webhooks.RotateSecret).Name("webhooks.rotate-secret")
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Name("webhooks.destroy")
 		route.Post("/webhooks/deliveries/{delivery}/retry", webhooks.RetryDelivery).Name("webhooks.deliveries.retry")
 	})

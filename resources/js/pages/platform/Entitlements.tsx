@@ -3,26 +3,41 @@ import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
 
+type Quota = { per_minute: number; per_day: number };
+
 export default function Entitlements({
     matrix,
+    quotas,
     plans,
     features,
 }: {
     matrix: Record<string, string[]>;
+    quotas: Record<string, Quota>;
     plans: string[];
     features: string[];
 }) {
     const t = useT();
-    const form = useForm({ matrix: { ...matrix } });
+    const form = useForm({
+        matrix: { ...matrix },
+        quotas: Object.fromEntries(plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000 }) }])),
+    });
 
     function toggle(plan: string, feature: string) {
         const current = new Set(form.data.matrix[plan] ?? []);
         if (current.has(feature)) current.delete(feature);
         else current.add(feature);
         form.setData('matrix', { ...form.data.matrix, [plan]: Array.from(current) });
+    }
+
+    function setQuota(plan: string, field: keyof Quota, value: number) {
+        form.setData('quotas', {
+            ...form.data.quotas,
+            [plan]: { ...form.data.quotas[plan], [field]: value },
+        });
     }
 
     function submit(event: FormEvent) {
@@ -32,17 +47,17 @@ export default function Entitlements({
 
     return (
         <Page title={t('Entitlements')}>
-            <Card>
-                <CardHeader>
-                    <CardTitle>{t('Plan features')}</CardTitle>
-                    <CardDescription>
-                        {t(
-                            'Toggle which product features each plan unlocks. Empty DB rows fall back to built-in defaults until you save.',
-                        )}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <form className="space-y-4" onSubmit={submit}>
+            <form className="space-y-6" onSubmit={submit}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Plan features')}</CardTitle>
+                        <CardDescription>
+                            {t(
+                                'Toggle which product features each plan unlocks. Empty DB rows fall back to built-in defaults until you save.',
+                            )}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
@@ -73,10 +88,60 @@ export default function Entitlements({
                                 </tbody>
                             </table>
                         </div>
-                        <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
-                    </form>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('API quotas')}</CardTitle>
+                        <CardDescription>
+                            {t('Per-minute and per-day API limits by plan. Use 0 for unlimited daily requests.')}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="text-left text-zinc-500">
+                                        <th className="py-2 pr-4">{t('Plan')}</th>
+                                        <th className="py-2 pr-4">{t('Per minute')}</th>
+                                        <th className="py-2 pr-4">{t('Per day')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {plans.map((plan) => (
+                                        <tr key={plan} className="border-t border-zinc-100">
+                                            <td className="py-2 pr-4 capitalize">{plan}</td>
+                                            <td className="py-2 pr-4">
+                                                <Input
+                                                    type="number"
+                                                    className="w-28"
+                                                    value={form.data.quotas[plan]?.per_minute ?? 0}
+                                                    onChange={(e) =>
+                                                        setQuota(plan, 'per_minute', Number(e.target.value) || 0)
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="py-2 pr-4">
+                                                <Input
+                                                    type="number"
+                                                    className="w-36"
+                                                    value={form.data.quotas[plan]?.per_day ?? 0}
+                                                    onChange={(e) =>
+                                                        setQuota(plan, 'per_day', Number(e.target.value) || 0)
+                                                    }
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+            </form>
         </Page>
     );
 }

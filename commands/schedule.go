@@ -13,15 +13,13 @@ import (
 
 	"app/actions/tenants"
 	"app/internal/features"
+	"app/internal/logretention"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
 	"app/oplog"
 	"app/seclog"
 )
-
-const keepOperationLogs = 90
-const keepSecurityLogs = 365
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("prune-operation-logs", pruneOperationLogs).Daily()
@@ -33,25 +31,29 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 // pruneOperationLogs prunes the default database's logs here and queues one
 // job per tenant, each bound to its tenant's database.
 func pruneOperationLogs(ctx context.Context) error {
+	days := logretention.Load(ctx).OperationDays
 	if tenancy.Enabled(ctx) {
-		if _, err := oplog.Prune(ctx, keepOperationLogs*24*time.Hour); err != nil {
+		if _, err := oplog.Prune(ctx, time.Duration(days)*24*time.Hour); err != nil {
 			return err
 		}
 	}
 	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: keepOperationLogs})
+		days := logretention.Load(ctx).OperationDays
+		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
 		return err
 	})
 }
 
 func pruneSecurityLogs(ctx context.Context) error {
+	days := logretention.Load(ctx).SecurityDays
 	if tenancy.Enabled(ctx) {
-		if _, err := seclog.Prune(ctx, keepSecurityLogs*24*time.Hour); err != nil {
+		if _, err := seclog.Prune(ctx, time.Duration(days)*24*time.Hour); err != nil {
 			return err
 		}
 	}
 	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: keepSecurityLogs})
+		days := logretention.Load(ctx).SecurityDays
+		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
 		return err
 	})
 }

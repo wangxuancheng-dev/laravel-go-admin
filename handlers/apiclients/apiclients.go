@@ -98,6 +98,26 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
+func Rotate(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
+	id, err := r.PathInt("client")
+	if err != nil {
+		return web.Fail(auth.Deny("Client not found."))
+	}
+	plain, client, err := actions.RotateAPIClientKey(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if r.ExpectsJSON() {
+		return web.JSON(map[string]any{"id": client.ID, "key": plain})
+	}
+	r.Session().Flash("api_client_key", plain)
+	r.Session().Flash("status", "API client key rotated. Copy it now; it is shown once.")
+	return web.Redirect(tenancy.Path(r, "/api-clients"))
+}
+
 func denyScopedClient(r *web.Request) *web.Response {
 	if authz.IsService(r) {
 		return web.Fail(auth.Deny("API client keys cannot manage API clients."))

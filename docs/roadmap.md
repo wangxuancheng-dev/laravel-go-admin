@@ -16,6 +16,9 @@
 - WebAuthn / passkeys (register on profile, sign-in on login)
 - Release quality: `VERSION`, `upgrade:check`, CI migrate+seed smoke, tag release workflow
 - Async operation-log exports honor `day`/`tz` filters
+- Impersonation banner + exit; post-create tenant name/domains edit
+- `make:module` scaffold CLI; webhook/API-client secret rotation
+- Queued security-log exports; configurable log retention; editable API quotas
 
 ## Next
 

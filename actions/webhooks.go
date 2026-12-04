@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
@@ -67,4 +68,18 @@ func WebhookDeliveriesQuery(status string) *model.Builder[models.WebhookDelivery
 
 func FindWebhookDelivery(ctx context.Context, id int64) (models.WebhookDelivery, error) {
 	return model.Query[models.WebhookDelivery]().Find(ctx, id)
+}
+
+// RotateWebhookSecret replaces the signing secret and returns the new plain value once.
+func RotateWebhookSecret(ctx context.Context, id int64) (models.WebhookEndpoint, string, error) {
+	endpoint, err := model.Query[models.WebhookEndpoint]().Find(ctx, id)
+	if err != nil {
+		return models.WebhookEndpoint{}, "", err
+	}
+	secret := "whsec_" + str.Random(32)
+	if err := model.Update(ctx, &endpoint, db.Values{"secret": secret}); err != nil {
+		return models.WebhookEndpoint{}, "", err
+	}
+	endpoint.Secret = secret
+	return endpoint, secret, nil
 }

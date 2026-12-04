@@ -19,6 +19,12 @@ export type MenuItem = {
     permission?: string;
 };
 
+export type Impersonating = {
+    email: string;
+    name?: string;
+    tenant?: string;
+};
+
 export type SharedProps = {
     name: string;
     status?: string | null;
@@ -28,6 +34,7 @@ export type SharedProps = {
     menus: MenuItem[];
     unread_notifications?: number;
     auth: SharedAuth;
+    impersonating?: Impersonating | null;
 };
 
 export type PaginatorLink = {

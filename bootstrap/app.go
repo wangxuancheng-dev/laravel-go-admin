@@ -155,5 +155,8 @@ func share(r *web.Request) (inertia.Props, error) {
 		"is_admin":    user.IsAdmin(),
 		"permissions": user.PermissionSlugs(),
 	}
+	if impersonating := r.Session().Get("impersonating"); impersonating != nil {
+		props["impersonating"] = impersonating
+	}
 	return props, nil
 }

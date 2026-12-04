@@ -34,6 +34,16 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldSecret := endpoint.Secret
+	client.ActingAs(&admin).Post("/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/rotate-secret", url.Values{}).
+		AssertRedirect("/webhooks")
+	fresh, err := model.Query[models.WebhookEndpoint]().Find(client.Context(), endpoint.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Secret == "" || fresh.Secret == oldSecret {
+		t.Fatal("expected rotated webhook secret")
+	}
 	client.ActingAs(&admin).Delete("/webhooks/" + strconv.FormatInt(endpoint.ID, 10)).
 		AssertRedirect("/webhooks")
 }

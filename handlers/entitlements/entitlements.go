@@ -8,20 +8,26 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/quota"
 	"app/internal/tenancy"
 )
 
 type Form struct {
-	Matrix map[string][]string `json:"matrix"`
+	Matrix map[string][]string     `json:"matrix"`
+	Quotas map[string]quota.Limits `json:"quotas"`
 }
 
 func (f *Form) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Matrix, rule.Required))
+	return validation.For(f,
+		rule.Field(&f.Matrix, rule.Required),
+		rule.Field(&f.Quotas, rule.Required),
+	)
 }
 
 func Edit(r *web.Request) *web.Response {
 	return inertia.Render("platform/Entitlements", inertia.Props{
 		"matrix":   features.Matrix(r),
+		"quotas":   quota.Matrix(r),
 		"plans":    features.Plans(),
 		"features": features.KnownFeatures(),
 	})
@@ -33,6 +39,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := features.SaveMatrix(r, form.Matrix); err != nil {
+		return web.Fail(err)
+	}
+	if err := quota.SaveMatrix(r, form.Quotas); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "Plan entitlements saved.")
@@ -50,10 +59,12 @@ func ShowMine(r *web.Request) *web.Response {
 			expires = t.PlanExpiresAt
 		}
 	}
+	quota.EnsureLoaded(r)
 	return inertia.Render("admin/billing/Plan", inertia.Props{
 		"plan":            plan,
 		"features":        features.FeaturesFor(plan),
 		"all_features":    features.KnownFeatures(),
+		"quota":           quota.ForPlan(plan),
 		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})

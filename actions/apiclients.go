@@ -69,3 +69,17 @@ func RevokeAPIClient(ctx context.Context, id int64) error {
 	}
 	return model.Delete(ctx, &client)
 }
+
+// RotateAPIClientKey replaces the client key hash and returns the new plain key once.
+func RotateAPIClientKey(ctx context.Context, id int64) (plain string, client models.APIClient, err error) {
+	client, err = model.Query[models.APIClient]().Find(ctx, id)
+	if err != nil {
+		return "", models.APIClient{}, err
+	}
+	plain = "ck_" + str.Random(40)
+	if err := model.Update(ctx, &client, db.Values{"key_hash": HashToken(plain)}); err != nil {
+		return "", models.APIClient{}, err
+	}
+	client.KeyHash = HashToken(plain)
+	return plain, client, nil
+}

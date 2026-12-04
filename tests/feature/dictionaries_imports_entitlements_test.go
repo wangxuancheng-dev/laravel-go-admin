@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
 
+	"app/actions"
 	"app/internal/features"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -52,6 +53,8 @@ func TestLoginSecurityAllowlist(t *testing.T) {
 		"min_password_length": {"10"},
 		"lockout_attempts":    {"3"},
 		"lockout_minutes":     {"2"},
+		"operation_days":      {"60"},
+		"security_days":       {"180"},
 	}).AssertRedirect("/login-security")
 	as.Post("/login-security/allowlist", url.Values{
 		"cidr": {"127.0.0.1"}, "note": {"tests"},
@@ -96,6 +99,32 @@ func TestEntitlementsDefaults(t *testing.T) {
 	}
 	if features.PlanHas("free", "api") {
 		t.Fatal("free should not include api after save")
+	}
+}
+
+func TestSecurityLogsQueueExport(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Post("/security-logs/exports", url.Values{}).AssertRedirect("/exports")
+	client.AssertDatabaseHas("exports", db.Values{
+		"user_id": admin.ID, "kind": models.ExportKindSecurityLogs,
+	})
+}
+
+func TestAPIClientKeyRotation(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	plain, issued, err := actions.IssueAPIClient(client.Context(), &admin.ID, "Rotate me", "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = plain
+	client.ActingAs(&admin).Post("/api-clients/"+strconv.FormatInt(issued.ID, 10)+"/rotate", url.Values{}).
+		AssertRedirect("/api-clients")
+	fresh, err := model.Query[models.APIClient]().Find(client.Context(), issued.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.KeyHash == issued.KeyHash {
+		t.Fatal("expected rotated API client key hash")
 	}
 }
 

@@ -60,13 +60,22 @@ export default function ApiClientsIndex({
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => router.delete(`${base}/api-clients/${row.original.id}`)}
-                    >
-                        {t('Revoke')}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.post(`${base}/api-clients/${row.original.id}/rotate`)}
+                        >
+                            {t('Rotate key')}
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.delete(`${base}/api-clients/${row.original.id}`)}
+                        >
+                            {t('Revoke')}
+                        </Button>
+                    </div>
                 ),
             }),
         ],

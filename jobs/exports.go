@@ -161,3 +161,130 @@ func failExport(ctx context.Context, exp *models.Export, err error) error {
 	_ = model.Update(ctx, exp, db.Values{"status": models.ExportFailed, "error": msg})
 	return err
 }
+
+// ExportSecurityLogs writes a CSV of security logs for an export row.
+type ExportSecurityLogs struct {
+	tenancy.ConsoleJob
+	ExportID int64  `json:"export_id"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Day      string `json:"day"`
+	Tz       string `json:"tz"`
+	Event    string `json:"event"`
+	Email    string `json:"email"`
+	IP       string `json:"ip"`
+}
+
+func (ExportSecurityLogs) JobOptions() queue.Options {
+	return queue.Options{Timeout: 10 * time.Minute, Tries: 2}
+}
+
+func (j ExportSecurityLogs) Failed(ctx context.Context, err error) error {
+	return tenancy.BindConsole(ctx, func(ctx context.Context) error {
+		exp, findErr := model.Query[models.Export]().Find(ctx, j.ExportID)
+		if findErr != nil {
+			return nil
+		}
+		_ = failExport(ctx, &exp, err)
+		return nil
+	})
+}
+
+func (j ExportSecurityLogs) Handle(ctx context.Context) error {
+	exp, err := model.Query[models.Export]().Find(ctx, j.ExportID)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return queue.Delete()
+		}
+		return err
+	}
+	_ = model.Update(ctx, &exp, db.Values{"status": models.ExportRunning})
+
+	query := model.Query[models.SecurityLog]().With("user").OrderByDesc("id").Limit(50000)
+	if event := strings.TrimSpace(j.Event); event != "" {
+		query = query.Where("event", "=", event)
+	}
+	if email := strings.TrimSpace(j.Email); email != "" {
+		query = query.Where("email", "like", "%"+email+"%")
+	}
+	if ip := strings.TrimSpace(j.IP); ip != "" {
+		query = query.Where("ip", "like", "%"+ip+"%")
+	}
+	fromDay, toDay := j.From, j.To
+	if fromDay == "" && toDay == "" && strings.TrimSpace(j.Day) != "" {
+		fromDay, toDay = j.Day, j.Day
+	}
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), fromDay, toDay)
+	if err != nil {
+		return failExport(ctx, &exp, err)
+	}
+	if bounded {
+		if !from.IsZero() {
+			query = query.Where("created_at", ">=", from)
+		}
+		if !to.IsZero() {
+			query = query.Where("created_at", "<", to)
+		}
+	}
+	rows, err := query.Get(ctx)
+	if err != nil {
+		return failExport(ctx, &exp, err)
+	}
+
+	var buf bytes.Buffer
+	cw := csv.NewWriter(&buf)
+	if err := cw.Write([]string{"id", "event", "email", "ip", "user_agent", "meta", "created_at"}); err != nil {
+		return failExport(ctx, &exp, err)
+	}
+	for _, row := range rows {
+		email := ""
+		if row.Email != nil {
+			email = *row.Email
+		} else if row.User != nil {
+			email = row.User.Email
+		}
+		ip := ""
+		if row.IP != nil {
+			ip = *row.IP
+		}
+		ua := ""
+		if row.UserAgent != nil {
+			ua = *row.UserAgent
+		}
+		meta := ""
+		if row.Meta != nil {
+			meta = *row.Meta
+		}
+		if err := cw.Write([]string{
+			strconv.FormatInt(row.ID, 10),
+			row.Event,
+			email,
+			ip,
+			ua,
+			meta,
+			row.CreatedAt.UTC().Format(time.RFC3339),
+		}); err != nil {
+			return failExport(ctx, &exp, err)
+		}
+	}
+	cw.Flush()
+	if err := cw.Error(); err != nil {
+		return failExport(ctx, &exp, err)
+	}
+
+	name := fmt.Sprintf("security-logs-%d.csv", exp.ID)
+	scoped := tenancy.FilePath(ctx, "exports/"+name)
+	if err := storage.Use("local").Put(ctx, scoped, buf.Bytes()); err != nil {
+		return failExport(ctx, &exp, err)
+	}
+	if err := model.Update(ctx, &exp, db.Values{
+		"status": models.ExportReady,
+		"path":   name,
+		"rows":   int64(len(rows)),
+		"error":  nil,
+	}); err != nil {
+		return err
+	}
+	_ = actions.NotifyUserPreferred(ctx, exp.UserID, models.NotifyExportReady, "Export ready", "Your security logs export is ready to download.")
+	return nil
+}

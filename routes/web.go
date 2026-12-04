@@ -55,6 +55,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Post("/impersonation/leave", impersonation.Leave).Name("impersonation.leave")
 
 		route.Get("/email/verify", verification.Notice).Name("verification.notice")
 		route.Post("/email/verification-notification", verification.Resend).

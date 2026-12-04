@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -126,9 +127,31 @@ func Consume(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	tenantCode := ""
+	if tenant := tenancy.From(r).Tenant; tenant != nil {
+		tenantCode = tenant.Code
+	}
+	r.Session().Put("impersonating", map[string]any{
+		"email":  user.Email,
+		"name":   user.Name,
+		"tenant": tenantCode,
+	})
 	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{"via": "session_link"})
 	r.Session().Flash("status", "You are signed in via platform impersonation.")
 	return web.RedirectRoute("dashboard")
+}
+
+// Leave ends an impersonation session (logs out; there is no original operator session to restore).
+func Leave(r *web.Request) *web.Response {
+	if user := models.CurrentUser(r); user != nil {
+		seclog.FromRequest(r, models.SecLogout, &user.ID, user.Email, map[string]any{"via": "impersonation_leave"})
+	}
+	r.Session().Forget("impersonating")
+	if err := auth.Logout(r); err != nil {
+		return web.Fail(err)
+	}
+	inertia.ClearHistory(r)
+	return web.RedirectRoute("login")
 }
 
 func randomCode(n int) (string, error) {

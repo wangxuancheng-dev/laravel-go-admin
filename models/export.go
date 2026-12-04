@@ -9,6 +9,7 @@ const (
 	ExportFailed  = "failed"
 
 	ExportKindOperationLogs = "operation_logs"
+	ExportKindSecurityLogs  = "security_logs"
 )
 
 type Export struct {

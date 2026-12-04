@@ -100,6 +100,42 @@ func SetStatus(ctx context.Context, tenant *models.Tenant, status string) error 
 	return nil
 }
 
+// UpdateProfile changes the display name and custom domains (code stays fixed).
+func UpdateProfile(ctx context.Context, tenant *models.Tenant, name string, domains []string) error {
+	platform := tenancy.Platform(ctx)
+	oldHosts, err := tenancy.Hosts(ctx, *tenant)
+	if err != nil {
+		return err
+	}
+	err = db.Transaction(platform, func(tx context.Context) error {
+		if err := model.Update(tx, tenant, db.Values{"name": name}); err != nil {
+			return err
+		}
+		tenant.Name = name
+		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(tx); err != nil {
+			return err
+		}
+		var created []models.TenantDomain
+		for i, host := range domains {
+			domain := models.TenantDomain{TenantID: tenant.ID, Host: host, IsPrimary: i == 0}
+			if err := model.Create(tx, &domain); err != nil {
+				return err
+			}
+			created = append(created, domain)
+		}
+		tenant.Domains = created
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	hosts := append(append([]string{}, oldHosts...), domains...)
+	if err := tenancy.ForgetHosts(ctx, hosts...); err != nil {
+		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", tenant.Code, "error", err)
+	}
+	return nil
+}
+
 // forgetTenant drops the tenant's cached host lookups. If the cache is down
 // the change still stands, and other processes see it once the entry expires.
 func forgetTenant(ctx context.Context, tenant models.Tenant) {

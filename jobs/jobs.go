@@ -18,6 +18,7 @@ var All = []any{
 	RunTenantOperation{},
 	DeliverWebhook{},
 	ExportOperationLogs{},
+	ExportSecurityLogs{},
 	ImportUsers{},
 }
 
