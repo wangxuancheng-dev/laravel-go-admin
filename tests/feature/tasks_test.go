@@ -2,10 +2,12 @@ package feature_test
 
 import (
 	"net/url"
+	"reflect"
 	"strconv"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -155,4 +157,35 @@ func TestBadTaskDueDateIsAValidationError(t *testing.T) {
 	client.ActingAs(&admin).Post("/tasks", url.Values{
 		"title": {"Bad date"}, "status": {"open"}, "due_at": {"next tuesday"},
 	}).AssertInvalid("due_at")
+}
+
+func TestBulkTaskActionsPublishAnEventPerTask(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	a := tasks.Task{UserID: admin.ID, Title: "Bulk A", Status: "open"}
+	b := tasks.Task{UserID: admin.ID, Title: "Bulk B", Status: "open"}
+	for _, task := range []*tasks.Task{&a, &b} {
+		if err := model.Create(client.Context(), task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dispatched := eventtest.New(client, eventtest.Only(tasks.Updated{}, tasks.Deleted{}))
+	as := client.ActingAs(&admin)
+
+	as.PostJSON("/tasks/bulk-status", map[string]any{"ids": []int64{a.ID, b.ID}, "status": "done"}).AssertRedirect("/tasks")
+	as.PostJSON("/tasks/bulk-destroy", map[string]any{"ids": []int64{a.ID, b.ID}}).AssertRedirect("/tasks")
+
+	dispatched.AssertDispatchedTimes[tasks.Updated](2)
+	dispatched.AssertDispatched(func(e tasks.Updated) bool { return e.Task.ID == a.ID && e.Task.Status == "done" })
+	dispatched.AssertDispatchedTimes[tasks.Deleted](2)
+}
+
+func TestTaskWebhookPayloadsKeepTheirShape(t *testing.T) {
+	task := tasks.Task{ID: 3, Title: "Ship", Status: "done"}
+
+	if got := (tasks.Updated{Task: task}).WebhookPayload(); !reflect.DeepEqual(got, map[string]any{"id": int64(3), "title": "Ship", "status": "done"}) {
+		t.Fatalf("task.updated payload = %v", got)
+	}
+	if got := (tasks.Deleted{Task: task}).WebhookPayload(); !reflect.DeepEqual(got, map[string]any{"id": int64(3), "title": "Ship"}) {
+		t.Fatalf("task.deleted payload = %v", got)
+	}
 }

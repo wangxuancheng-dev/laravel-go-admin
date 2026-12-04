@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/jobs"
+	"app/events"
 )
 
 type IndexQuery struct {
@@ -140,9 +140,7 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "task.created", map[string]any{
-		"id": task.ID, "title": task.Title, "status": task.Status,
-	})
+	events.Publish(r, Created{Task: task})
 	r.Session().Flash("status", "Task created.")
 	return web.RedirectRoute("tasks.index")
 }
@@ -170,9 +168,7 @@ func Update(r *web.Request) *web.Response {
 	if err := model.Save(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "task.updated", map[string]any{
-		"id": task.ID, "title": task.Title, "status": task.Status,
-	})
+	events.Publish(r, Updated{Task: task})
 	r.Session().Flash("status", "Task updated.")
 	return web.RedirectRoute("tasks.index")
 }
@@ -182,11 +178,10 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	id, title := task.ID, task.Title
 	if err := model.Delete(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "task.deleted", map[string]any{"id": id, "title": title})
+	events.Publish(r, Deleted{Task: task})
 	r.Session().Flash("status", "Task deleted.")
 	return web.RedirectRoute("tasks.index")
 }

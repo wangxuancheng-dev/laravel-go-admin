@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/jobs"
+	"app/events"
 )
 
 type BulkIDs struct {
@@ -53,9 +53,8 @@ func BulkStatus(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	for _, task := range tasks {
-		_ = jobs.DispatchWebhooks(r, "task.updated", map[string]any{
-			"id": task.ID, "title": task.Title, "status": form.Status,
-		})
+		task.Status = form.Status
+		events.Publish(r, Updated{Task: task})
 	}
 
 	r.Session().Flash("status", "Tasks updated.")
@@ -82,7 +81,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	for _, task := range tasks {
-		_ = jobs.DispatchWebhooks(r, "task.deleted", map[string]any{"id": task.ID, "title": task.Title})
+		events.Publish(r, Deleted{Task: task})
 	}
 
 	r.Session().Flash("status", "Tasks deleted.")

@@ -6,10 +6,15 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/factory"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
+	"app/actions"
 	"app/database/factories"
+	"app/jobs"
+	"app/listeners"
 	"app/modules/articles"
 )
 
@@ -125,4 +130,40 @@ func TestArticleTrashRestoreAndForceDelete(t *testing.T) {
 
 func articlePath(article articles.Article) string {
 	return "/articles/" + strconv.FormatInt(article.ID, 10)
+}
+
+func TestArticleChangesPublishDomainEvents(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	article := client.Create(factories.Article)
+	dispatched := eventtest.New(client, eventtest.Only(articles.Created{}, articles.Updated{}, articles.Deleted{}))
+	as := client.ActingAs(&admin)
+
+	as.Post("/articles", url.Values{"title": {"Evented"}, "slug": {"evented"}}).AssertRedirect("/articles")
+	as.Put(articlePath(article), url.Values{"title": {"Renamed"}, "slug": {"renamed"}}).AssertRedirect("/articles")
+	as.Delete(articlePath(article)).AssertRedirect("/articles")
+
+	dispatched.AssertDispatched(func(e articles.Created) bool { return e.Article.Slug == "evented" })
+	dispatched.AssertDispatched(func(e articles.Updated) bool { return e.Article.ID == article.ID && e.Article.Title == "Renamed" })
+	dispatched.AssertDispatched(func(e articles.Deleted) bool { return e.Article.ID == article.ID })
+}
+
+func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	queued := queuetest.New(client)
+	if _, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "article.updated"); err != nil {
+		t.Fatal(err)
+	}
+
+	article := articles.Article{ID: 7, Title: "Hooked", Slug: "hooked"}
+	if err := listeners.DeliverWebhooks(client.Context(), articles.Updated{Article: article}); err != nil {
+		t.Fatal(err)
+	}
+	if err := listeners.DeliverWebhooks(client.Context(), articles.Created{Article: article}); err != nil {
+		t.Fatal(err)
+	}
+
+	queued.AssertPushedTimes[jobs.DeliverWebhook](1)
+	queued.AssertPushed(func(job queuetest.Job[jobs.DeliverWebhook]) bool {
+		return job.Job.Event == "article.updated" && job.Job.Payload["slug"] == "hooked"
+	})
 }

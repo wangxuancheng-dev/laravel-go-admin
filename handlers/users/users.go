@@ -14,11 +14,11 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/events"
 	"app/internal/loginsec"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
-	"app/jobs"
 	"app/models"
 )
 
@@ -109,10 +109,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = actions.NotifyUser(r, created.ID, "welcome", "Welcome", "Your account is ready.")
-	_ = jobs.DispatchWebhooks(r, "user.created", map[string]any{
-		"id": created.ID, "email": created.Email, "name": created.Name,
-	})
+	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name})
 
 	r.Session().Flash("status", "User created.")
 	return web.Redirect(tenancy.Path(r, "/users"))

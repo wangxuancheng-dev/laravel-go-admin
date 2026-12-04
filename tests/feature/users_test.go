@@ -8,12 +8,16 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/hash"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/database/factories"
+	"app/events"
 	"app/internal/totp"
+	"app/listeners"
 	"app/models"
 )
 
@@ -31,7 +35,11 @@ func TestAdminCanCreateUserWithRole(t *testing.T) {
 		"role_ids[]": {strconv.FormatInt(editor.ID, 10)},
 	}).AssertRedirect("/users")
 
-	client.AssertDatabaseHas("users", db.Values{"email": "jane@example.com"})
+	jane, err := model.Query[models.User]().Where("email", "=", "jane@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": jane.ID, "type": "welcome"})
 }
 
 func TestUserPasswordMustBeStrong(t *testing.T) {
@@ -235,4 +243,26 @@ func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
 	as.Post("/users", url.Values{
 		"name": {"Long"}, "email": {"long@example.com"}, "password": {"Password12345"},
 	}).AssertRedirect("/users")
+}
+
+func TestCreatingUserPublishesUserCreated(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	dispatched := eventtest.New(client, eventtest.Only(events.UserCreated{}))
+
+	client.ActingAs(&admin).Post("/users", url.Values{
+		"name": {"Evented"}, "email": {"evented@example.com"}, "password": {"Password123"},
+	}).AssertRedirect("/users")
+
+	dispatched.AssertDispatched(func(e events.UserCreated) bool { return e.Email == "evented@example.com" })
+}
+
+func TestNewUserIsWelcomed(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	user := client.Create(factories.User)
+
+	if err := listeners.WelcomeNewUser(client.Context(), events.UserCreated{UserID: user.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": user.ID, "type": "welcome"})
 }

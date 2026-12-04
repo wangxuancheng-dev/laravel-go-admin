@@ -5,8 +5,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/events"
 	"app/internal/softdelete"
-	"app/jobs"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -43,9 +43,7 @@ func APIStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.created", map[string]any{
-		"id": article.ID, "title": article.Title, "slug": article.Slug,
-	})
+	events.Publish(r, Created{Article: article})
 	return web.Created(article)
 }
 
@@ -64,9 +62,7 @@ func APIUpdate(r *web.Request) *web.Response {
 	if err := model.Save(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.updated", map[string]any{
-		"id": article.ID, "title": article.Title, "slug": article.Slug,
-	})
+	events.Publish(r, Updated{Article: article})
 	return web.JSON(article)
 }
 
@@ -75,12 +71,9 @@ func APIDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	id, title, slug := article.ID, article.Title, article.Slug
 	if err := softdelete.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{
-		"id": id, "title": title, "slug": slug,
-	})
+	events.Publish(r, Deleted{Article: article})
 	return web.NoContent()
 }

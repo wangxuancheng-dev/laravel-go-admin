@@ -59,6 +59,15 @@ Or create the package by hand from `modules/articles` / `modules/tasks`.
 
 A module depends on core (`models`, `authz`, `actions`), never the reverse: core pages must not query a module's tables.
 
+## Domain events
+
+A module announces its changes as plain structs next to its model (`modules/articles/events.go`), and handlers call `events.Publish(r, articles.Created{Article: article})` once the change is saved. `Publish` reports a failing listener instead of failing the request. Side effects live in `listeners/`, never in the handler:
+
+- An event that implements `events.Webhook` (`WebhookEvent()` + `WebhookPayload()`) reaches subscribed endpoints through `listeners.DeliverWebhooks`. Add those two methods and the event becomes a webhook, with no other wiring.
+- New listeners go in `listeners.All`. Laravel doesn't discover them, so a listener left out of that list never runs.
+
+Tests assert the event with `eventtest.New(client, eventtest.Only(...))` and call the listener directly with `client.Context()`.
+
 ## Sample: settings
 
 `modules/settings` is a typical admin “workspace settings” package: a `settings` key/value table, Inertia edit form, and `GET`/`PUT /api/v1/settings` guarded by `settings.view` / `settings.manage`. Editors can view; only admins (or roles granted `settings.manage`) can update. Demo seed writes defaults via `Module.Demo`.

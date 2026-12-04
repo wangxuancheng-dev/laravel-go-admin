@@ -12,9 +12,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/events"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
-	"app/jobs"
 )
 
 type ArticleForm struct {
@@ -149,9 +149,7 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.created", map[string]any{
-		"id": article.ID, "title": article.Title, "slug": article.Slug,
-	})
+	events.Publish(r, Created{Article: article})
 
 	r.Session().Flash("status", "Article created.")
 	return web.RedirectRoute("articles.index")
@@ -181,9 +179,7 @@ func Update(r *web.Request) *web.Response {
 	if err := model.Save(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.updated", map[string]any{
-		"id": article.ID, "title": article.Title, "slug": article.Slug,
-	})
+	events.Publish(r, Updated{Article: article})
 
 	r.Session().Flash("status", "Article updated.")
 	return web.RedirectRoute("articles.index")
@@ -194,13 +190,10 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	id, title, slug := article.ID, article.Title, article.Slug
 	if err := softdelete.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{
-		"id": id, "title": title, "slug": slug,
-	})
+	events.Publish(r, Deleted{Article: article})
 
 	r.Session().Flash("status", "Article moved to trash.")
 	return web.RedirectRoute("articles.index")
