@@ -2,6 +2,7 @@
 package stripebilling
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -24,6 +25,8 @@ type Config struct {
 	PriceEnterprise string
 	SuccessURL      string
 	CancelURL       string
+	// APIBase is Stripe's API root; tests and local mocks point it elsewhere.
+	APIBase string
 }
 
 func FromEnv() Config {
@@ -34,6 +37,7 @@ func FromEnv() Config {
 		PriceEnterprise: strings.TrimSpace(os.Getenv("STRIPE_PRICE_ENTERPRISE")),
 		SuccessURL:      strings.TrimSpace(os.Getenv("STRIPE_SUCCESS_URL")),
 		CancelURL:       strings.TrimSpace(os.Getenv("STRIPE_CANCEL_URL")),
+		APIBase:         strings.TrimRight(cmp.Or(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "https://api.stripe.com"), "/"),
 	}
 }
 
@@ -82,7 +86,7 @@ func CreateCheckout(ctx context.Context, cfg Config, customerID, priceID, client
 		form.Set("customer_creation", "always")
 	}
 	var out Session
-	if err := postForm(ctx, cfg, "https://api.stripe.com/v1/checkout/sessions", form, &out); err != nil {
+	if err := postForm(ctx, cfg, "/v1/checkout/sessions", form, &out); err != nil {
 		return Session{}, err
 	}
 	return out, nil
@@ -93,14 +97,14 @@ func CreatePortal(ctx context.Context, cfg Config, customerID, returnURL string)
 	form.Set("customer", customerID)
 	form.Set("return_url", returnURL)
 	var out Session
-	if err := postForm(ctx, cfg, "https://api.stripe.com/v1/billing_portal/sessions", form, &out); err != nil {
+	if err := postForm(ctx, cfg, "/v1/billing_portal/sessions", form, &out); err != nil {
 		return Session{}, err
 	}
 	return out, nil
 }
 
-func postForm(ctx context.Context, cfg Config, endpoint string, form url.Values, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+func postForm(ctx context.Context, cfg Config, path string, form url.Values, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.APIBase+path, strings.NewReader(form.Encode()))
 	if err != nil {
 		return err
 	}

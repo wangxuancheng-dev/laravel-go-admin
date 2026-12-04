@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -159,4 +161,64 @@ func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
 	}
 	client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"}).
 		AssertInvalidMessage("email", "Too many login attempts. Please try again later.")
+}
+
+// fakeStripe serves Checkout and Portal sessions and records what each was asked for.
+func fakeStripe(t *testing.T) map[string]url.Values {
+	t.Helper()
+	got := map[string]url.Values{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		got[r.URL.Path] = r.PostForm
+		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("STRIPE_API_BASE", srv.URL)
+	t.Setenv("STRIPE_SECRET_KEY", "sk_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	t.Setenv("STRIPE_PRICE_ENTERPRISE", "price_enterprise")
+	return got
+}
+
+func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
+	stripe := fakeStripe(t)
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+
+	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/billing/checkout", url.Values{"plan": {"enterprise"}}).
+		AssertStatus(http.StatusConflict).
+		AssertHeader("X-Inertia-Location", "https://stripe.test/session")
+	sent := stripe["/v1/checkout/sessions"]
+	if sent.Get("line_items[0][price]") != "price_enterprise" {
+		t.Fatalf("price=%q", sent.Get("line_items[0][price]"))
+	}
+	if sent.Get("success_url") != acmeURL+"/billing?status=success" || sent.Get("cancel_url") != acmeURL+"/billing" {
+		t.Fatalf("return urls: success=%q cancel=%q", sent.Get("success_url"), sent.Get("cancel_url"))
+	}
+
+	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).
+		AssertRedirect("https://stripe.test/session")
+}
+
+func TestStripePortalReturnsToBilling(t *testing.T) {
+	stripe := fakeStripe(t)
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"stripe_customer_id": "cus_1"}); err != nil {
+		t.Fatal(err)
+	}
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+
+	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/billing/portal", nil).
+		AssertStatus(http.StatusConflict).
+		AssertHeader("X-Inertia-Location", "https://stripe.test/session")
+	sent := stripe["/v1/billing_portal/sessions"]
+	if sent.Get("customer") != "cus_1" || sent.Get("return_url") != acmeURL+"/billing" {
+		t.Fatalf("portal request: %v", sent)
+	}
 }
