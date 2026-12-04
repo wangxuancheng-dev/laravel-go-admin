@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
+import { FileIcon, ImageIcon, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
@@ -10,12 +11,12 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
-import { useBase, useCan } from '@/lib/utils';
+import { cn, useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
 type MediaUsage = {
@@ -49,11 +50,34 @@ function sourceLabel(t: (key: string) => string, source?: string) {
     }
 }
 
+function isImage(mime: string) {
+    return mime.startsWith('image/');
+}
+
+function FilePreview({ file }: { file: MediaFile }) {
+    if (isImage(file.mime)) {
+        return (
+            <img
+                src={file.url}
+                alt=""
+                className="h-12 w-12 rounded-md border border-zinc-200 object-cover bg-zinc-50"
+            />
+        );
+    }
+    return (
+        <div className="flex h-12 w-12 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400">
+            <FileIcon className="h-5 w-5" />
+        </div>
+    );
+}
+
 export default function MediaIndex({
     files,
     trash = false,
     q = '',
     kind = '',
+    source = '',
+    used = '',
     sort = 'id',
     dir = 'desc',
 }: {
@@ -61,6 +85,8 @@ export default function MediaIndex({
     trash?: boolean;
     q?: string;
     kind?: string;
+    source?: string;
+    used?: string;
     sort?: string;
     dir?: string;
 }) {
@@ -73,25 +99,34 @@ export default function MediaIndex({
     const manage = can('media.manage');
     const list = useListQuery(
         `${base}/media`,
-        { q, kind, sort, dir },
+        { q, kind, source, used, sort, dir },
         { sortable: ['id', 'name', 'size', 'created_at'], fixed: { trash: trash ? '1' : undefined } },
     );
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: t('ID') }),
-            column.accessor('name', {
-                header: t('Name'),
-                cell: (info) => (
-                    <a
-                        className="text-primary hover:underline"
-                        href={info.row.original.url}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        {info.getValue()}
-                    </a>
-                ),
+            column.display({
+                id: 'file',
+                header: t('File'),
+                cell: ({ row }) => {
+                    const file = row.original;
+                    return (
+                        <div className="flex min-w-56 items-center gap-3 py-1">
+                            <FilePreview file={file} />
+                            <div className="min-w-0 space-y-0.5">
+                                <a
+                                    className="block truncate font-medium text-zinc-900 hover:underline"
+                                    href={file.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    {file.name}
+                                </a>
+                                <p className="truncate text-xs text-zinc-500">{file.mime}</p>
+                            </div>
+                        </div>
+                    );
+                },
             }),
             column.accessor((row) => row.source ?? 'library', {
                 id: 'source',
@@ -104,10 +139,13 @@ export default function MediaIndex({
                 cell: ({ row }) => {
                     const usages = row.original.usages ?? [];
                     if (!usages.length) {
-                        return <span className="text-zinc-400">—</span>;
+                        return <span className="text-sm text-zinc-400">{t('Unused')}</span>;
                     }
                     return (
-                        <div className="flex max-w-56 flex-col gap-1">
+                        <div className="flex min-w-44 flex-col gap-1.5">
+                            <Badge variant="outline" className="w-fit">
+                                {t('In use')}
+                            </Badge>
                             {usages.map((usage) =>
                                 usage.href ? (
                                     <Link
@@ -128,15 +166,20 @@ export default function MediaIndex({
                     );
                 },
             }),
-            column.accessor('mime', { header: t('Type') }),
             column.accessor('size', {
                 header: t('Size'),
-                cell: (info) => formatBytes(info.getValue()),
+                cell: (info) => <span className="whitespace-nowrap text-sm">{formatBytes(info.getValue())}</span>,
             }),
-            column.accessor((row) => row.user?.name ?? '-', { id: 'owner', header: t('Owner') }),
+            column.accessor((row) => row.user?.name ?? '—', {
+                id: 'owner',
+                header: t('Owner'),
+                cell: (info) => <span className="block max-w-28 truncate text-sm">{info.getValue()}</span>,
+            }),
             column.accessor('created_at', {
                 header: t('Created'),
-                cell: (info) => formatDateTime(info.getValue()),
+                cell: (info) => (
+                    <span className="whitespace-nowrap text-sm text-zinc-600">{formatDateTime(info.getValue())}</span>
+                ),
             }),
             ...(manage
                 ? [
@@ -144,20 +187,13 @@ export default function MediaIndex({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <div className="flex items-center gap-2">
-                                  {row.original.in_use ? (
-                                      <Badge variant="outline" title={t('Remove references before deleting.')}>
-                                          {t('In use')}
-                                      </Badge>
-                                  ) : null}
-                                  <RecordActions
-                                      href={`${base}/media/${row.original.id}`}
-                                      name={row.original.name}
-                                      canEdit={false}
-                                      canDelete={!row.original.in_use}
-                                      trash={trash}
-                                  />
-                              </div>
+                              <RecordActions
+                                  href={`${base}/media/${row.original.id}`}
+                                  name={row.original.name}
+                                  canEdit={false}
+                                  canDelete={!row.original.in_use}
+                                  trash={trash}
+                              />
                           ),
                       }),
                   ]
@@ -189,47 +225,97 @@ export default function MediaIndex({
     return (
         <Page
             title={trash ? t('Media trash') : t('Media')}
-            actions={manage ? <TrashToggle href={`${base}/media`} trash={trash} params={list.params} /> : undefined}
-        >
-            <div className="space-y-4">
-                {manage && !trash && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{t('Upload')}</CardTitle>
-                            <CardDescription>{t('Files larger than 1 MB upload in 512 KB chunks.')}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex flex-wrap items-center gap-3">
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    {manage ? <TrashToggle href={`${base}/media`} trash={trash} params={list.params} /> : null}
+                    {manage && !trash ? (
+                        <>
                             <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
                             <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
-                                {uploading ? t('Uploading…') : t('Choose files')}
+                                <Upload className="h-4 w-4" />
+                                {uploading ? t('Uploading…') : t('Upload')}
                             </Button>
-                        </CardContent>
-                    </Card>
-                )}
-                <ListFilters
-                    list={list}
-                    search="q"
-                    searchPlaceholder={t('File name')}
-                    fields={{
-                        kind: {
-                            label: t('Type'),
-                            display: (value) => (value === 'image' ? t('Images') : t('Other files')),
-                        },
-                    }}
-                >
-                    <FilterField id="kind" label={t('Type')}>
-                        <select
-                            id="kind"
-                            className={filterSelectClass}
-                            value={list.values.kind}
-                            onChange={(e) => list.set({ kind: e.target.value })}
+                        </>
+                    ) : null}
+                </div>
+            }
+        >
+            <div className="space-y-5">
+                <Card>
+                    <CardContent className="space-y-4 p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1">
+                                <p className="text-sm font-medium text-zinc-900">{t('Filters')}</p>
+                                <p className="text-xs text-zinc-500">
+                                    {t('Filter by type, upload source, and whether a file is referenced.')}
+                                </p>
+                            </div>
+                            {!trash ? (
+                                <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                                    <ImageIcon className="h-3.5 w-3.5" />
+                                    {t('Files larger than 1 MB upload in 512 KB chunks.')}
+                                </p>
+                            ) : null}
+                        </div>
+                        <ListFilters
+                            list={list}
+                            search="q"
+                            searchPlaceholder={t('File name')}
+                            fields={{
+                                kind: {
+                                    label: t('Type'),
+                                    display: (value) => (value === 'image' ? t('Images') : t('Other files')),
+                                },
+                                source: {
+                                    label: t('Source'),
+                                    display: (value) => sourceLabel(t, value),
+                                },
+                                used: {
+                                    label: t('Usage status'),
+                                    display: (value) => (value === '1' ? t('In use') : t('Unused')),
+                                },
+                            }}
                         >
-                            <option value="">{t('All types')}</option>
-                            <option value="image">{t('Images')}</option>
-                            <option value="other">{t('Other files')}</option>
-                        </select>
-                    </FilterField>
-                </ListFilters>
+                            <FilterField id="kind" label={t('Type')}>
+                                <select
+                                    id="kind"
+                                    className={cn(filterSelectClass, 'w-40')}
+                                    value={list.values.kind}
+                                    onChange={(e) => list.set({ kind: e.target.value })}
+                                >
+                                    <option value="">{t('All types')}</option>
+                                    <option value="image">{t('Images')}</option>
+                                    <option value="other">{t('Other files')}</option>
+                                </select>
+                            </FilterField>
+                            <FilterField id="source" label={t('Source')}>
+                                <select
+                                    id="source"
+                                    className={cn(filterSelectClass, 'w-40')}
+                                    value={list.values.source}
+                                    onChange={(e) => list.set({ source: e.target.value })}
+                                >
+                                    <option value="">{t('All sources')}</option>
+                                    <option value="library">{t('Media library')}</option>
+                                    <option value="article">{t('Article editor')}</option>
+                                </select>
+                            </FilterField>
+                            <FilterField id="used" label={t('Usage status')}>
+                                <select
+                                    id="used"
+                                    className={cn(filterSelectClass, 'w-36')}
+                                    value={list.values.used}
+                                    onChange={(e) => list.set({ used: e.target.value })}
+                                >
+                                    <option value="">{t('All files')}</option>
+                                    <option value="1">{t('In use')}</option>
+                                    <option value="0">{t('Unused')}</option>
+                                </select>
+                            </FilterField>
+                        </ListFilters>
+                    </CardContent>
+                </Card>
+
                 <DataTable
                     columns={columns}
                     data={files.data}

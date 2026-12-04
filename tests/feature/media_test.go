@@ -103,6 +103,40 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 		AssertFlash("status", "File moved to trash.")
 }
 
+func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"source": {"library"}}, webtest.File{Field: "file", Name: "lib.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "art.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	art, err := model.Query[media.MediaFile]().Where("name", "=", "art.png").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := tenancy.PublicURL(client.Context(), art.Path)
+	as.Post("/articles", url.Values{
+		"title": {"Uses art"}, "slug": {"uses-art"}, "body": {"![x](" + pub + ")"}, "published": {"0"},
+	}).AssertRedirect("/articles")
+
+	as.Get("/media?source=article").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "art.png").Equals("source", "article").Etc()
+		})
+	})
+	as.Get("/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "art.png").Equals("in_use", true).Etc()
+		})
+	})
+	as.Get("/media?used=0&source=library").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "lib.png").Etc()
+		})
+	})
+}
+
 func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)

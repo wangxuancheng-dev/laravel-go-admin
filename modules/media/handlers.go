@@ -75,17 +75,21 @@ func presentUsage(usage MediaUsage) usagePayload {
 }
 
 type IndexQuery struct {
-	Trash bool   `json:"trash"`
-	Q     string `json:"q"`
-	Kind  string `json:"kind"`
-	Sort  string `json:"sort"`
-	Dir   string `json:"dir"`
+	Trash  bool   `json:"trash"`
+	Q      string `json:"q"`
+	Kind   string `json:"kind"`
+	Source string `json:"source"`
+	Used   string `json:"used"`
+	Sort   string `json:"sort"`
+	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Kind, rule.In("", "image", "other")),
+		rule.Field(&q.Source, rule.In("", SourceLibrary, SourceArticle)),
+		rule.Field(&q.Used, rule.In("", "1", "0")),
 	)
 }
 
@@ -109,6 +113,26 @@ func Index(r *web.Request) *web.Response {
 	case "other":
 		query = query.WhereNotLike("mime", "image/%", false)
 	}
+	switch q.Source {
+	case SourceArticle:
+		query = query.Where("source", "=", SourceArticle)
+	case SourceLibrary:
+		query = query.Where("source", "!=", SourceArticle)
+	}
+	switch q.Used {
+	case "1":
+		query = query.WhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+			return u
+		})
+	case "0":
+		usedIDs, err := model.Query[MediaUsage]().Distinct().Pluck[int64](r, "media_file_id")
+		if err != nil {
+			return web.Fail(err)
+		}
+		if len(usedIDs) > 0 {
+			query = query.WhereNotIn("id", usedIDs)
+		}
+	}
 	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "name", "size", "created_at")
 	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
@@ -116,12 +140,14 @@ func Index(r *web.Request) *web.Response {
 	}
 	files := page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) })
 	return inertia.Render("admin/media/Index", inertia.Props{
-		"files": files,
-		"trash": q.Trash,
-		"q":     strings.TrimSpace(q.Q),
-		"kind":  q.Kind,
-		"sort":  sort.Column,
-		"dir":   sort.Dir,
+		"files":  files,
+		"trash":  q.Trash,
+		"q":      strings.TrimSpace(q.Q),
+		"kind":   q.Kind,
+		"source": q.Source,
+		"used":   q.Used,
+		"sort":   sort.Column,
+		"dir":    sort.Dir,
 	})
 }
 
