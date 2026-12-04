@@ -13,6 +13,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.Env(map[string]string{
 			"APP_ENV":              "testing",
 			"APP_DEBUG":            "true",
+			"APP_NAME":             "Laravel Go Admin",
 			"APP_URL":              "http://localhost",
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
