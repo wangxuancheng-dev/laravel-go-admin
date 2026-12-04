@@ -23,6 +23,7 @@ import (
 	"app/handlers/sociallogin"
 	"app/internal/features"
 	"app/internal/module"
+	_ "app/internal/oplogcfg"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/jobs"

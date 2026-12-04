@@ -77,6 +77,44 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	browser.Post(link.URL, nil).AssertRedirect(acmeURL + "/dashboard")
 }
 
+func TestTenantPlanUpdateRecordsOperationLogChanges(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	client.ActingAs(&admin).Put(platformURL+path+"/plan", url.Values{
+		"plan": {"enterprise"}, "plan_expires_at": {"2027-01-31"}, "tz": {"UTC"},
+	}).AssertRedirect(platformURL + path)
+
+	logs, err := model.Query[models.OperationLog]().
+		Where("path", "=", path+"/plan").
+		OrderByDesc("id").
+		Limit(1).
+		Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Changes == nil {
+		t.Fatalf("operation log changes = %+v", logs)
+	}
+	var payload struct {
+		Before map[string]any `json:"before"`
+		After  map[string]any `json:"after"`
+	}
+	if err := json.Unmarshal([]byte(*logs[0].Changes), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Before["plan"] != "pro" {
+		t.Fatalf("before plan = %#v, want pro", payload.Before["plan"])
+	}
+	if payload.After["plan"] != "enterprise" {
+		t.Fatalf("after plan = %#v, want enterprise", payload.After["plan"])
+	}
+	if payload.After["plan_expires_at"] == nil || payload.After["plan_expires_at"] == "" {
+		t.Fatalf("after plan_expires_at missing: %#v", payload.After)
+	}
+}
+
 func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })

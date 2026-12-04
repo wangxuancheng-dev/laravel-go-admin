@@ -21,6 +21,39 @@ const columnHelper = createColumnHelper<OperationLog>();
 
 const METHOD_OPTIONS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
+function formatValue(value: unknown): string {
+    if (value === null || value === undefined || value === '') return '—';
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+    return JSON.stringify(value);
+}
+
+/** Summarize oplog before/after/input JSON for the table cell. */
+function summarizeChanges(raw: string): string {
+    try {
+        const parsed = JSON.parse(raw) as {
+            before?: Record<string, unknown>;
+            after?: Record<string, unknown>;
+            input?: Record<string, unknown>;
+        };
+        const parts: string[] = [];
+        const before = parsed.before ?? {};
+        const after = parsed.after ?? {};
+        const diffKeys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+            (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+        );
+        if (diffKeys.length > 0) {
+            parts.push(...diffKeys.map((key) => `${key}: ${formatValue(before[key])} → ${formatValue(after[key])}`));
+        }
+        if (parsed.input && Object.keys(parsed.input).length > 0) {
+            const inputBits = Object.entries(parsed.input).map(([key, value]) => `${key}=${formatValue(value)}`);
+            parts.push(inputBits.join(', '));
+        }
+        return parts.length > 0 ? parts.join('; ') : raw;
+    } catch {
+        return raw;
+    }
+}
+
 export default function LogsIndex({
     logs,
     from = '',
@@ -81,9 +114,10 @@ export default function LogsIndex({
                 cell: (info) => {
                     const value = info.getValue();
                     if (!value) return '-';
+                    const summary = summarizeChanges(value);
                     return (
-                        <span className="block max-w-xs truncate font-mono text-[11px] text-zinc-500" title={value}>
-                            {value}
+                        <span className="block max-w-sm truncate font-mono text-[11px] text-zinc-600" title={value}>
+                            {summary}
                         </span>
                     );
                 },

@@ -14,6 +14,13 @@ import (
 type Middleware struct{}
 
 func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		// Buffer/parse input before the handler so multipart bodies remain
+		// readable for framework ParseInput, and so we still have a copy after.
+		r = stashInput(r)
+	}
+
 	res := next(r)
 
 	switch r.Method {

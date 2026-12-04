@@ -14,6 +14,7 @@ import (
 	"app/internal/clocktz"
 	"app/internal/features"
 	"app/models"
+	"app/oplog"
 )
 
 // Form takes each date as a calendar day in tz, which then lasts through that
@@ -80,9 +81,26 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	before := planSnapshot(tenant)
 	if err := features.SetPlan(r, &tenant, form.Plan, trialEnds, expires); err != nil {
 		return web.Fail(err)
 	}
+	oplog.SetChanges(r, before, map[string]any{
+		"plan": form.Plan, "trial_ends_at": rfc3339(trialEnds), "plan_expires_at": rfc3339(expires),
+	})
 	inertia.Flash(r, "status", "Tenant plan updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
+}
+
+func planSnapshot(tenant models.Tenant) map[string]any {
+	return map[string]any{
+		"plan": tenant.Plan, "trial_ends_at": rfc3339(tenant.TrialEndsAt), "plan_expires_at": rfc3339(tenant.PlanExpiresAt),
+	}
+}
+
+func rfc3339(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+	return t.UTC().Format(time.RFC3339)
 }

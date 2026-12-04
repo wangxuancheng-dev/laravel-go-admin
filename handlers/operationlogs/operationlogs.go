@@ -79,7 +79,7 @@ func Export(r *web.Request) *web.Response {
 	}
 	return web.StreamDownload(name, func(w io.Writer) error {
 		cw := csv.NewWriter(w)
-		if err := cw.Write([]string{"id", "method", "path", "status", "user_email", "ip", "created_at"}); err != nil {
+		if err := cw.Write([]string{"id", "method", "path", "status", "user_email", "ip", "created_at", "changes"}); err != nil {
 			return err
 		}
 		for _, row := range rows {
@@ -91,6 +91,10 @@ func Export(r *web.Request) *web.Response {
 			if row.IP != nil {
 				ip = *row.IP
 			}
+			changes := ""
+			if row.Changes != nil {
+				changes = *row.Changes
+			}
 			if err := cw.Write(csvsafe.Row(
 				strconv.FormatInt(row.ID, 10),
 				row.Method,
@@ -99,6 +103,7 @@ func Export(r *web.Request) *web.Response {
 				email,
 				ip,
 				row.CreatedAt.UTC().Format(time.RFC3339),
+				changes,
 			)); err != nil {
 				return err
 			}

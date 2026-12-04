@@ -27,7 +27,7 @@ func TestOperationLogsCSVExport(t *testing.T) {
 
 	res := as.Get("/operation-logs/export").AssertOK()
 	body := res.Body
-	if !strings.Contains(body, "id,method,path,status,user_email,ip,created_at") {
+	if !strings.Contains(body, "id,method,path,status,user_email,ip,created_at,changes") {
 		t.Fatalf("missing CSV header: %s", body)
 	}
 	if !strings.Contains(body, "POST") || !strings.Contains(body, "/roles") {

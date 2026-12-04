@@ -13,17 +13,20 @@ import (
 
 	"app/internal/loginsec"
 	"app/internal/logretention"
+	"app/internal/oplogcfg"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/settings"
+	"app/oplog"
 )
 
 type PolicyForm struct {
-	MinPasswordLength int `json:"min_password_length"`
-	LockoutAttempts   int `json:"lockout_attempts"`
-	LockoutMinutes    int `json:"lockout_minutes"`
-	OperationDays     int `json:"operation_days"`
-	SecurityDays      int `json:"security_days"`
+	MinPasswordLength int    `json:"min_password_length"`
+	LockoutAttempts   int    `json:"lockout_attempts"`
+	LockoutMinutes    int    `json:"lockout_minutes"`
+	OperationDays     int    `json:"operation_days"`
+	SecurityDays      int    `json:"security_days"`
+	OplogRedactKeys   string `json:"oplog_redact_keys"`
 }
 
 func (f *PolicyForm) Rules() validation.Rules {
@@ -33,6 +36,7 @@ func (f *PolicyForm) Rules() validation.Rules {
 		rule.Field(&f.LockoutMinutes, rule.Required, rule.Min(1), rule.Max(60)),
 		rule.Field(&f.OperationDays, rule.Required, rule.Min(7), rule.Max(3650)),
 		rule.Field(&f.SecurityDays, rule.Required, rule.Min(30), rule.Max(3650)),
+		rule.Field(&f.OplogRedactKeys, rule.Max(500)),
 	)
 }
 
@@ -61,14 +65,16 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/security/Login", inertia.Props{
-		"policy": map[string]int{
+		"policy": map[string]any{
 			"min_password_length": policy.MinPasswordLength,
 			"lockout_attempts":    policy.LockoutAttempts,
 			"lockout_minutes":     policy.LockoutMinutes,
 			"operation_days":      retention.OperationDays,
 			"security_days":       retention.SecurityDays,
+			"oplog_redact_keys":   oplogcfg.Stored(r),
 		},
-		"entries": entries,
+		"oplog_default_redact_keys": strings.Join(oplog.DefaultRedactKeys, ", "),
+		"entries":                   entries,
 	})
 }
 
@@ -83,11 +89,30 @@ func UpdatePolicy(r *web.Request) *web.Response {
 		loginsec.KeyLockoutMinutes:    strconv.Itoa(form.LockoutMinutes),
 		logretention.KeyOperationDays: strconv.Itoa(form.OperationDays),
 		logretention.KeySecurityDays:  strconv.Itoa(form.SecurityDays),
+		oplogcfg.KeyRedactKeys:        normalizeRedactKeys(form.OplogRedactKeys),
 	}); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Login security policy saved.")
 	return web.Redirect(tenancy.Path(r, "/login-security"))
+}
+
+func normalizeRedactKeys(raw string) string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := map[string]struct{}{}
+	for _, part := range parts {
+		key := strings.ToLower(strings.TrimSpace(part))
+		if key == "" {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, key)
+	}
+	return strings.Join(out, ", ")
 }
 
 func StoreAllow(r *web.Request) *web.Response {

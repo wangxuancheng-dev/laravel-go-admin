@@ -450,6 +450,8 @@ export const zh: Record<string, string> = {
     Unlimited: '不限',
     'Operation log retention (days)': '操作日志保留（天）',
     'Security log retention (days)': '安全日志保留（天）',
+    'Extra operation-log redact fields': '操作日志额外脱敏字段',
+    'Comma-separated field names, in addition to: {keys}': '逗号分隔的字段名，会加在内置脱敏字段之后：{keys}',
     'This impersonation link is invalid or expired.': '模拟登录链接无效或已过期。',
     'Impersonation link created. Open it within 5 minutes.': '已创建模拟登录链接，请在 5 分钟内打开。',
     'Account created. Please verify your email.': '账户已创建，请验证邮箱。',

@@ -16,11 +16,20 @@ type Policy = {
     lockout_minutes: number;
     operation_days: number;
     security_days: number;
+    oplog_redact_keys?: string;
 };
 
 type Entry = { id: number; cidr: string; note?: string | null };
 
-export default function LoginSecurity({ policy, entries }: { policy: Policy; entries: Entry[] }) {
+export default function LoginSecurity({
+    policy,
+    entries,
+    oplog_default_redact_keys: defaultRedactKeys = '',
+}: {
+    policy: Policy;
+    entries: Entry[];
+    oplog_default_redact_keys?: string;
+}) {
     const t = useT();
     const base = useBase();
     const form = useForm({
@@ -29,6 +38,7 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
         lockout_minutes: policy.lockout_minutes,
         operation_days: policy.operation_days,
         security_days: policy.security_days,
+        oplog_redact_keys: policy.oplog_redact_keys ?? '',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const allow = useForm({ cidr: '', note: '' });
@@ -122,6 +132,18 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                                 onChange={(e) => form.setData('security_days', Number(e.target.value) || 365)}
                                 error={form.errors.security_days}
                             />
+                            <div className="sm:col-span-3">
+                                <TextField
+                                    id="oplog_redact_keys"
+                                    label={t('Extra operation-log redact fields')}
+                                    value={form.data.oplog_redact_keys}
+                                    onChange={(e) => form.setData('oplog_redact_keys', e.target.value)}
+                                    error={form.errors.oplog_redact_keys}
+                                    hint={t('Comma-separated field names, in addition to: {keys}', {
+                                        keys: defaultRedactKeys,
+                                    })}
+                                />
+                            </div>
                             <div className="sm:col-span-3">
                                 <Button disabled={form.processing}>{t('Save policy')}</Button>
                             </div>

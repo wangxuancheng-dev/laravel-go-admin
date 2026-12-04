@@ -9,8 +9,13 @@ import (
 const changesSessionKey = "_oplog_changes"
 
 // SetChanges stores a before/after map for the current request's operation log row.
+// Sensitive keys are redacted before storage.
 func SetChanges(r *web.Request, before, after map[string]any) {
-	payload, err := json.Marshal(map[string]any{"before": before, "after": after})
+	keys := redactKeys(r)
+	payload, err := json.Marshal(map[string]any{
+		"before": RedactMap(before, keys),
+		"after":  RedactMap(after, keys),
+	})
 	if err != nil {
 		return
 	}
@@ -18,10 +23,23 @@ func SetChanges(r *web.Request, before, after map[string]any) {
 }
 
 func changesFrom(r *web.Request) *string {
-	v, _ := r.Session().Get(changesSessionKey).(string)
-	r.Session().Forget(changesSessionKey)
-	if v == "" {
+	keys := redactKeys(r)
+	payload := map[string]any{}
+
+	if v, _ := r.Session().Get(changesSessionKey).(string); v != "" {
+		_ = json.Unmarshal([]byte(v), &payload)
+		r.Session().Forget(changesSessionKey)
+	}
+	if input := stashedInput(r); len(input) > 0 {
+		payload["input"] = RedactMap(input, keys)
+	}
+	if len(payload) == 0 {
 		return nil
 	}
-	return &v
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil
+	}
+	s := string(raw)
+	return &s
 }

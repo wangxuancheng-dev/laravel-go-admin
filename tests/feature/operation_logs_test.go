@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"app/internal/tenancy"
 	"app/models"
+	"app/oplog"
 )
 
 func TestMutatingRequestsAreLogged(t *testing.T) {
@@ -27,6 +29,86 @@ func TestMutatingRequestsAreLogged(t *testing.T) {
 	client.AssertDatabaseHas("operation_logs", db.Values{
 		"user_id": admin.ID, "method": "POST", "path": "/roles", "status": 302, "user_agent": "oplog-test",
 	})
+
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/roles").OrderByDesc("id").Limit(1).Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Changes == nil {
+		t.Fatalf("expected request input in changes, got %+v", logs)
+	}
+	var payload struct {
+		Input map[string]any `json:"input"`
+	}
+	if err := json.Unmarshal([]byte(*logs[0].Changes), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Input["name"] != "Auditor" || payload.Input["slug"] != "auditor" {
+		t.Fatalf("input = %#v", payload.Input)
+	}
+}
+
+func TestOperationLogsRedactSensitiveInput(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Post("/users", url.Values{
+		"name": {"Secretive"}, "email": {"secretive@example.com"}, "password": {"Password123"},
+	}).AssertRedirect("/users")
+
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/users").OrderByDesc("id").Limit(1).Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Changes == nil {
+		t.Fatalf("expected changes, got %+v", logs)
+	}
+	var payload struct {
+		Input map[string]any `json:"input"`
+	}
+	if err := json.Unmarshal([]byte(*logs[0].Changes), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Input["password"] != oplog.Redacted {
+		t.Fatalf("password not redacted: %#v", payload.Input)
+	}
+	if payload.Input["email"] != "secretive@example.com" {
+		t.Fatalf("email = %#v", payload.Input["email"])
+	}
+	if strings.Contains(*logs[0].Changes, "Password123") {
+		t.Fatalf("plaintext password leaked: %s", *logs[0].Changes)
+	}
+}
+
+func TestOperationLogsHonorExtraRedactKeys(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Put("/login-security", url.Values{
+		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
+		"operation_days": {"90"}, "security_days": {"365"}, "oplog_redact_keys": {"slug"},
+	}).AssertRedirect("/login-security")
+
+	as.Post("/roles", url.Values{"name": {"Hidden"}, "slug": {"hidden-slug"}}).AssertRedirect("/roles")
+
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/roles").OrderByDesc("id").Limit(1).Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Changes == nil {
+		t.Fatalf("expected changes, got %+v", logs)
+	}
+	var payload struct {
+		Input map[string]any `json:"input"`
+	}
+	if err := json.Unmarshal([]byte(*logs[0].Changes), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Input["slug"] != oplog.Redacted {
+		t.Fatalf("slug should be redacted: %#v", payload.Input)
+	}
+	if payload.Input["name"] != "Hidden" {
+		t.Fatalf("name = %#v", payload.Input["name"])
+	}
 }
 
 func TestRefusedRequestsAreLoggedWithTheirStatus(t *testing.T) {
