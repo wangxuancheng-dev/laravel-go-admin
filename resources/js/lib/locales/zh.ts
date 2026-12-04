@@ -721,6 +721,7 @@ export const zh: Record<string, string> = {
     'Could not copy. Select the text and copy it manually.': '复制失败，请手动选中文本复制。',
     Copy: '复制',
     Dismiss: '关闭',
+    'Open menu': '打开菜单',
     'Send this invite link to the new user': '请将此邀请链接发送给新用户',
     'Invite link created.': '邀请链接已创建。',
 };
