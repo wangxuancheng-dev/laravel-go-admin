@@ -40,7 +40,12 @@ export default function MediaIndex({ files }: { files: Paginator<MediaFile> }) {
             column.accessor('name', {
                 header: t('Name'),
                 cell: (info) => (
-                    <a className="text-primary hover:underline" href={info.row.original.url} target="_blank" rel="noreferrer">
+                    <a
+                        className="text-primary hover:underline"
+                        href={info.row.original.url}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
                         {info.getValue()}
                     </a>
                 ),
@@ -139,18 +144,10 @@ export default function MediaIndex({ files }: { files: Paginator<MediaFile> }) {
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Upload')}</CardTitle>
-                            <CardDescription>
-                                {t('Files larger than 1 MB upload in 512 KB chunks.')}
-                            </CardDescription>
+                            <CardDescription>{t('Files larger than 1 MB upload in 512 KB chunks.')}</CardDescription>
                         </CardHeader>
                         <CardContent className="flex flex-wrap items-center gap-3">
-                            <input
-                                ref={inputRef}
-                                type="file"
-                                className="hidden"
-                                multiple
-                                onChange={onFilesSelected}
-                            />
+                            <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
                             <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
                                 {uploading ? t('Uploading…') : t('Choose files')}
                             </Button>

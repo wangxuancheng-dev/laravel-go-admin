@@ -347,7 +347,8 @@ export const zh: Record<string, string> = {
     'Enable two-factor': '启用两步验证',
     'Disable two-factor': '关闭两步验证',
     'Authenticator app': '身份验证器应用',
-    'Add this secret in your authenticator app, then confirm with a code.': '请将密钥添加到身份验证器应用，然后输入验证码确认。',
+    'Add this secret in your authenticator app, then confirm with a code.':
+        '请将密钥添加到身份验证器应用，然后输入验证码确认。',
     Secret: '密钥',
     'Recovery codes': '恢复码',
     'Store these somewhere safe. Each code works once.': '请妥善保存，每个恢复码只能使用一次。',

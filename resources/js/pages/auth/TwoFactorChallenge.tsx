@@ -22,7 +22,9 @@ export default function TwoFactorChallenge() {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Two-factor authentication')}</CardTitle>
-                        <CardDescription>{t('Enter an authenticator code or a recovery code to continue.')}</CardDescription>
+                        <CardDescription>
+                            {t('Enter an authenticator code or a recovery code to continue.')}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form className="space-y-4" onSubmit={submit}>

@@ -92,7 +92,9 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
                     <Button
                         variant="outline"
                         onClick={() =>
-                            router.post(`${base}/operation-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`)
+                            router.post(
+                                `${base}/operation-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`,
+                            )
                         }
                     >
                         {t('Queue export')}

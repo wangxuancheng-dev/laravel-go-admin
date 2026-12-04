@@ -83,7 +83,9 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                     <CardHeader>
                         <CardTitle>{t('IP allowlist')}</CardTitle>
                         <CardDescription>
-                            {t('Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.')}
+                            {t(
+                                'Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.',
+                            )}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">

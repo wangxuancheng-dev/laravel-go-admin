@@ -36,7 +36,9 @@ export default function Entitlements({
                 <CardHeader>
                     <CardTitle>{t('Plan features')}</CardTitle>
                     <CardDescription>
-                        {t('Toggle which product features each plan unlocks. Empty DB rows fall back to built-in defaults until you save.')}
+                        {t(
+                            'Toggle which product features each plan unlocks. Empty DB rows fall back to built-in defaults until you save.',
+                        )}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

@@ -116,9 +116,7 @@ export default function Login() {
                             />
                             {props.captcha_enabled && props.captcha_site_key ? (
                                 <div
-                                    className={
-                                        props.captcha_driver === 'hcaptcha' ? 'h-captcha' : 'cf-turnstile'
-                                    }
+                                    className={props.captcha_driver === 'hcaptcha' ? 'h-captcha' : 'cf-turnstile'}
                                     data-sitekey={props.captcha_site_key}
                                 />
                             ) : null}

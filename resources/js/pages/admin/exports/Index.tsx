@@ -49,7 +49,9 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
                                         <td className="px-3 py-2">{row.kind}</td>
                                         <td className="px-3 py-2">{row.status}</td>
                                         <td className="px-3 py-2">{row.rows}</td>
-                                        <td className="px-3 py-2">{formatDateTime(locale, timezone, row.created_at)}</td>
+                                        <td className="px-3 py-2">
+                                            {formatDateTime(locale, timezone, row.created_at)}
+                                        </td>
                                         <td className="px-3 py-2">
                                             {row.status === 'ready' ? (
                                                 <Button asChild variant="outline" size="sm">

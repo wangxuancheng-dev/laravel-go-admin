@@ -80,9 +80,7 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             ) : null}
                         </div>
                         {editable ? (
-                            <Button disabled={form.processing}>
-                                {form.processing ? t('Saving...') : t('Save')}
-                            </Button>
+                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                         ) : null}
                     </form>
                 </CardContent>

@@ -51,7 +51,9 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                             <Button disabled={form.processing || !form.data.file}>
                                 {form.processing ? t('Uploading...') : t('Queue import')}
                             </Button>
-                            {form.errors.file ? <p className="w-full text-sm text-red-600">{form.errors.file}</p> : null}
+                            {form.errors.file ? (
+                                <p className="w-full text-sm text-red-600">{form.errors.file}</p>
+                            ) : null}
                         </form>
                     </CardContent>
                 </Card>
@@ -82,7 +84,9 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                                         <td className="px-3 py-2">{row.status}</td>
                                         <td className="px-3 py-2">{row.rows}</td>
                                         <td className="px-3 py-2">{row.failed}</td>
-                                        <td className="px-3 py-2">{formatDateTime(locale, timezone, row.created_at)}</td>
+                                        <td className="px-3 py-2">
+                                            {formatDateTime(locale, timezone, row.created_at)}
+                                        </td>
                                         <td className="px-3 py-2">
                                             {row.error_path ? (
                                                 <Button asChild variant="outline" size="sm">

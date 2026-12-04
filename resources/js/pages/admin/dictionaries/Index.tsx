@@ -31,7 +31,10 @@ export default function DictionariesIndex({ dictionaries }: { dictionaries: Pagi
             column.accessor('code', {
                 header: t('Code'),
                 cell: (info) => (
-                    <Link href={`${base}/dictionaries/${info.row.original.id}`} className="font-mono text-xs underline-offset-4 hover:underline">
+                    <Link
+                        href={`${base}/dictionaries/${info.row.original.id}`}
+                        className="font-mono text-xs underline-offset-4 hover:underline"
+                    >
                         {info.getValue()}
                     </Link>
                 ),

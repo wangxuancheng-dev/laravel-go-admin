@@ -8,15 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
-export default function TwoFactorSetup({
-    secret,
-    uri,
-    recovery,
-}: {
-    secret: string;
-    uri: string;
-    recovery: string[];
-}) {
+export default function TwoFactorSetup({ secret, uri, recovery }: { secret: string; uri: string; recovery: string[] }) {
     const t = useT();
     const base = useBase();
     const form = useForm({ code: '' });
