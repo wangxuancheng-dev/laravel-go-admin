@@ -97,46 +97,57 @@ export default function DictionaryShow({
                                 </tr>
                             </thead>
                             <tbody>
-                                {items.map((item) => (
-                                    <tr key={item.id} className="border-t border-zinc-100">
-                                        <td className="py-2">{item.label}</td>
-                                        <td className="py-2 font-mono text-xs">{item.value}</td>
-                                        <td className="py-2">{item.sort}</td>
-                                        <td className="py-2">{item.enabled ? t('Enabled') : t('Disabled')}</td>
-                                        {canManage ? (
-                                            <td className="py-2">
-                                                <div className="flex gap-2">
-                                                    {trash ? (
-                                                        <>
+                                {items.length === 0 ? (
+                                    <tr>
+                                        <td
+                                            colSpan={canManage ? 5 : 4}
+                                            className="py-8 text-center text-sm text-zinc-500"
+                                        >
+                                            {trash ? t('Trash is empty.') : t('No items.')}
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    items.map((item) => (
+                                        <tr key={item.id} className="border-t border-zinc-100">
+                                            <td className="py-2">{item.label}</td>
+                                            <td className="py-2 font-mono text-xs">{item.value}</td>
+                                            <td className="py-2">{item.sort}</td>
+                                            <td className="py-2">{item.enabled ? t('Enabled') : t('Disabled')}</td>
+                                            {canManage ? (
+                                                <td className="py-2">
+                                                    <div className="flex gap-2">
+                                                        {trash ? (
+                                                            <>
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => restoreItem(item)}
+                                                                >
+                                                                    {t('Restore')}
+                                                                </Button>
+                                                                <Button
+                                                                    variant="destructive"
+                                                                    size="sm"
+                                                                    onClick={() => removeItem(item)}
+                                                                >
+                                                                    {t('Delete forever')}
+                                                                </Button>
+                                                            </>
+                                                        ) : (
                                                             <Button
                                                                 variant="outline"
                                                                 size="sm"
-                                                                onClick={() => restoreItem(item)}
-                                                            >
-                                                                {t('Restore')}
-                                                            </Button>
-                                                            <Button
-                                                                variant="destructive"
-                                                                size="sm"
                                                                 onClick={() => removeItem(item)}
                                                             >
-                                                                {t('Delete forever')}
+                                                                {t('Delete')}
                                                             </Button>
-                                                        </>
-                                                    ) : (
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() => removeItem(item)}
-                                                        >
-                                                            {t('Delete')}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        ) : null}
-                                    </tr>
-                                ))}
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            ) : null}
+                                        </tr>
+                                    ))
+                                )}
                             </tbody>
                         </table>
 

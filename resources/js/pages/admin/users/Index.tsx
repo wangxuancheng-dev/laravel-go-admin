@@ -50,7 +50,20 @@ export default function UsersIndex({
     const columns = useMemo(
         () => [
             columnHelper.accessor('id', { header: t('ID') }),
-            columnHelper.accessor('name', { header: t('Name') }),
+            columnHelper.accessor('name', {
+                header: t('Name'),
+                cell: ({ row }) =>
+                    manage && !trash ? (
+                        <Link
+                            href={`${base}/users/${row.original.id}/edit`}
+                            className="font-medium underline-offset-4 hover:underline"
+                        >
+                            {row.original.name}
+                        </Link>
+                    ) : (
+                        <span className="font-medium">{row.original.name}</span>
+                    ),
+            }),
             columnHelper.accessor('email', { header: t('Email') }),
             columnHelper.display({
                 id: 'roles',
@@ -126,6 +139,7 @@ export default function UsersIndex({
                 <DataTable
                     columns={columns}
                     data={users.data}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0
@@ -133,6 +147,13 @@ export default function UsersIndex({
                             : trash
                               ? t('Trash is empty.')
                               : t('No users.')
+                    }
+                    emptyAction={
+                        list.active.length === 0 && !trash && manage ? (
+                            <Button asChild size="sm">
+                                <Link href={`${base}/users/create`}>{t('New user')}</Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
                 <Pagination paginator={users} />

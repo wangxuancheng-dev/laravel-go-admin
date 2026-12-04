@@ -21,6 +21,10 @@ type DataTableProps<T> = {
     columns: ColumnDef<T, any>[];
     data: T[];
     empty?: string;
+    /** Shown under the empty message (e.g. a create button). */
+    emptyAction?: ReactNode;
+    /** Dims the table while a filter/sort visit is in flight. */
+    loading?: boolean;
     getRowId?: (originalRow: T, index: number) => string;
     rowSelection?: RowSelectionState;
     onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -35,6 +39,8 @@ export function DataTable<T>({
     columns,
     data,
     empty = 'No results.',
+    emptyAction,
+    loading = false,
     getRowId,
     rowSelection,
     onRowSelectionChange,
@@ -63,37 +69,55 @@ export function DataTable<T>({
     });
 
     return (
-        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+        <div
+            aria-busy={loading || undefined}
+            className={cn(
+                'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity',
+                loading && 'pointer-events-none opacity-60',
+            )}
+        >
             {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
             <Table containerClassName="max-h-[calc(100vh-14rem)] min-h-0">
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map((header) => (
-                                <TableHead
-                                    key={header.id}
-                                    className={cn(
-                                        'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
-                                        pinned(header.column.id),
-                                        header.column.id === 'select' && 'z-20 w-10',
-                                        header.column.id === 'actions' && 'z-20',
-                                    )}
-                                >
-                                    {header.isPlaceholder ? null : (
-                                        <SortableHeader
-                                            canSort={
-                                                header.column.getCanSort() &&
-                                                Boolean(onSortingChange) &&
-                                                (!sortableColumns || sortableColumns.includes(header.column.id))
-                                            }
-                                            sorted={header.column.getIsSorted()}
-                                            onClick={header.column.getToggleSortingHandler()}
-                                        >
-                                            {flexRender(header.column.columnDef.header, header.getContext())}
-                                        </SortableHeader>
-                                    )}
-                                </TableHead>
-                            ))}
+                            {headerGroup.headers.map((header) => {
+                                const canSort =
+                                    header.column.getCanSort() &&
+                                    Boolean(onSortingChange) &&
+                                    (!sortableColumns || sortableColumns.includes(header.column.id));
+                                const sorted = header.column.getIsSorted();
+                                return (
+                                    <TableHead
+                                        key={header.id}
+                                        aria-sort={
+                                            canSort
+                                                ? sorted === 'asc'
+                                                    ? 'ascending'
+                                                    : sorted === 'desc'
+                                                      ? 'descending'
+                                                      : 'none'
+                                                : undefined
+                                        }
+                                        className={cn(
+                                            'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
+                                            pinned(header.column.id),
+                                            header.column.id === 'select' && 'z-20 w-10',
+                                            header.column.id === 'actions' && 'z-20',
+                                        )}
+                                    >
+                                        {header.isPlaceholder ? null : (
+                                            <SortableHeader
+                                                canSort={canSort}
+                                                sorted={sorted}
+                                                onClick={header.column.getToggleSortingHandler()}
+                                            >
+                                                {flexRender(header.column.columnDef.header, header.getContext())}
+                                            </SortableHeader>
+                                        )}
+                                    </TableHead>
+                                );
+                            })}
                         </TableRow>
                     ))}
                 </TableHeader>
@@ -121,11 +145,11 @@ export function DataTable<T>({
                         ))
                     ) : (
                         <TableRow>
-                            <TableCell
-                                colSpan={table.getAllColumns().length}
-                                className="h-24 text-center text-zinc-500"
-                            >
-                                {t(empty)}
+                            <TableCell colSpan={table.getAllColumns().length} className="h-28 text-center">
+                                <div className="flex flex-col items-center justify-center gap-3 py-4">
+                                    <p className="text-sm text-zinc-500">{t(empty)}</p>
+                                    {emptyAction}
+                                </div>
                             </TableCell>
                         </TableRow>
                     )}

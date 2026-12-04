@@ -64,7 +64,23 @@ export default function TasksIndex({
     const columns = useMemo(
         () => [
             column.accessor('id', { header: t('ID'), enableSorting: true }),
-            column.accessor('title', { header: t('Title'), enableSorting: true }),
+            column.accessor('title', {
+                header: t('Title'),
+                enableSorting: true,
+                cell: ({ row }) => {
+                    const mine = manageAll || row.original.user_id === userId;
+                    return canEdit && mine ? (
+                        <Link
+                            href={`/tasks/${row.original.id}/edit`}
+                            className="font-medium underline-offset-4 hover:underline"
+                        >
+                            {row.original.title}
+                        </Link>
+                    ) : (
+                        <span className="font-medium">{row.original.title}</span>
+                    );
+                },
+            }),
             column.accessor((row) => row.user?.name ?? '-', {
                 id: 'owner',
                 header: t('Owner'),
@@ -119,6 +135,14 @@ export default function TasksIndex({
 
     async function bulkStatus(next: string) {
         if (!selectedIds.length) return;
+        const ok = await confirm({
+            title: t('Mark {count} selected tasks as {status}?', {
+                count: selectedIds.length,
+                status: t(next),
+            }),
+            confirmLabel: t('Confirm'),
+        });
+        if (!ok) return;
         router.post(
             '/tasks/bulk-status',
             { ids: selectedIds, status: next },
@@ -206,7 +230,15 @@ export default function TasksIndex({
                     columns={columns}
                     data={tasks.data}
                     getRowId={(row) => String(row.id)}
+                    loading={list.pending}
                     empty={list.active.length > 0 ? t('No results match your filters.') : t('No tasks.')}
+                    emptyAction={
+                        list.active.length === 0 && can('tasks.create') ? (
+                            <Button asChild size="sm">
+                                <Link href="/tasks/create">{t('New task')}</Link>
+                            </Button>
+                        ) : undefined
+                    }
                     enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}

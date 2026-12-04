@@ -26,6 +26,7 @@ type Options = {
 export function useListQuery(path: string, initial: ListValues, options: Options = {}) {
     const { defaultSort = { column: 'id', dir: 'desc' }, sortable = [], fixed = {}, onVisit } = options;
     const [values, setValues] = useState(initial);
+    const [pending, setPending] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -47,7 +48,13 @@ export function useListQuery(path: string, initial: ListValues, options: Options
     function visit(next: ListValues) {
         clearTimeout(timer.current);
         onVisit?.();
-        router.get(path, paramsFor(next), { preserveState: true, preserveScroll: true, replace: true });
+        setPending(true);
+        router.get(path, paramsFor(next), {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onFinish: () => setPending(false),
+        });
     }
 
     /** Changes filters; `debounce` waits for typing to pause first. */
@@ -92,6 +99,8 @@ export function useListQuery(path: string, initial: ListValues, options: Options
         clear,
         sorting,
         onSortingChange,
+        /** True while a filter/sort visit is in flight. */
+        pending,
         /** Filters that hold a value, for chips and empty-state wording. */
         active,
         /** The current query as URL params, for export links and the trash toggle. */

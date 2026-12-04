@@ -29,9 +29,9 @@ export default function Dashboard({
     return (
         <Page title={t('Dashboard')}>
             <div className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-3">
-                    <StatCard title={t('Users')} value={stats.users} />
-                    <StatCard title={t('Roles')} value={stats.roles} />
+                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+                    <StatCard title={t('Users')} value={stats.users} href={`${base}/users`} />
+                    <StatCard title={t('Roles')} value={stats.roles} href={`${base}/roles`} />
                 </div>
                 {show_onboarding && onboarding ? (
                     <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">

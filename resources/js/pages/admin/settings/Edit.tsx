@@ -15,13 +15,22 @@ type SettingsMap = {
     default_timezone: string;
 };
 
+const timezoneOptions = [
+    { value: 'UTC', label: 'UTC' },
+    { value: 'Asia/Shanghai', label: 'Asia/Shanghai' },
+] as const;
+
+function coerceTimezone(value?: string) {
+    return timezoneOptions.some((option) => option.value === value) ? value! : 'UTC';
+}
+
 export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
     const t = useT();
     const can = useCan();
     const form = useForm({
         site_name: settings.site_name ?? '',
         support_email: settings.support_email ?? '',
-        default_timezone: settings.default_timezone || 'UTC',
+        default_timezone: coerceTimezone(settings.default_timezone),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
@@ -65,12 +74,7 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             value={form.data.default_timezone}
                             onChange={(value) => form.setData('default_timezone', value)}
                             error={form.errors.default_timezone}
-                            options={[
-                                { value: 'UTC', label: 'UTC' },
-                                { value: 'Asia/Shanghai', label: 'Asia/Shanghai' },
-                                { value: 'America/New_York', label: 'America/New_York' },
-                                { value: 'Europe/London', label: 'Europe/London' },
-                            ]}
+                            options={[...timezoneOptions]}
                         />
                         {editable ? (
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>

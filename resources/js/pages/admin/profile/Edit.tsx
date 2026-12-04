@@ -7,6 +7,7 @@ import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { registerPasskey } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
@@ -48,6 +49,7 @@ export default function ProfileEdit({
     const disable2fa = useForm({ code: '' });
     const removePasskey = useForm({});
     const confirm = useConfirm();
+    useUnsavedChanges((form.isDirty || avatarFile !== null) && !form.processing);
 
     async function disableTwoFactor(event: FormEvent) {
         event.preventDefault();
@@ -101,6 +103,7 @@ export default function ProfileEdit({
         }));
         form.post(`${base}/profile`, {
             forceFormData: true,
+            onSuccess: () => setAvatarFile(null),
             onFinish: () => form.reset('current_password'),
         });
     }

@@ -66,7 +66,20 @@ export default function DictionariesIndex({
                         </Link>
                     ),
             }),
-            column.accessor('name', { header: t('Name') }),
+            column.accessor('name', {
+                header: t('Name'),
+                cell: ({ row }) =>
+                    trash ? (
+                        <span className="font-medium">{row.original.name}</span>
+                    ) : (
+                        <Link
+                            href={`${base}/dictionaries/${row.original.id}`}
+                            className="font-medium underline-offset-4 hover:underline"
+                        >
+                            {row.original.name}
+                        </Link>
+                    ),
+            }),
             column.accessor('description', {
                 header: t('Description'),
                 cell: (info) => info.getValue() || '-',
@@ -111,6 +124,7 @@ export default function DictionariesIndex({
                 <DataTable
                     columns={columns}
                     data={dictionaries.data ?? []}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0
@@ -118,6 +132,13 @@ export default function DictionariesIndex({
                             : trash
                               ? t('Trash is empty.')
                               : t('No dictionaries.')
+                    }
+                    emptyAction={
+                        list.active.length === 0 && !trash && canManage ? (
+                            <Button asChild size="sm">
+                                <Link href={`${base}/dictionaries/create`}>{t('New dictionary')}</Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
                 <Pagination paginator={dictionaries} />

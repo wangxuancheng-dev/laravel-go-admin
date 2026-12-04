@@ -45,7 +45,20 @@ export default function RolesIndex({
     const columns = useMemo(
         () => [
             columnHelper.accessor('id', { header: t('ID') }),
-            columnHelper.accessor('name', { header: t('Name') }),
+            columnHelper.accessor('name', {
+                header: t('Name'),
+                cell: ({ row }) =>
+                    manage && !trash ? (
+                        <Link
+                            href={`${base}/roles/${row.original.id}/edit`}
+                            className="font-medium underline-offset-4 hover:underline"
+                        >
+                            {row.original.name}
+                        </Link>
+                    ) : (
+                        <span className="font-medium">{row.original.name}</span>
+                    ),
+            }),
             columnHelper.accessor('slug', { header: t('Slug') }),
             columnHelper.accessor('description', {
                 header: t('Description'),
@@ -107,6 +120,7 @@ export default function RolesIndex({
                 <DataTable
                     columns={columns}
                     data={roles}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0
@@ -114,6 +128,13 @@ export default function RolesIndex({
                             : trash
                               ? t('Trash is empty.')
                               : t('No roles.')
+                    }
+                    emptyAction={
+                        list.active.length === 0 && !trash && manage ? (
+                            <Button asChild size="sm">
+                                <Link href={`${base}/roles/create`}>{t('New role')}</Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
             </div>

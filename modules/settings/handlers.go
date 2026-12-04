@@ -19,7 +19,7 @@ func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
-		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai", "America/New_York", "Europe/London")),
+		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai")),
 	)
 }
 

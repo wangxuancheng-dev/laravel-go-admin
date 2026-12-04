@@ -12,6 +12,7 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
@@ -103,6 +104,7 @@ export default function MediaIndex({
     const formatDateTime = useFormatDateTime();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [progress, setProgress] = useState<number | null>(null);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
     const manage = can('media.manage');
     const list = useListQuery(
@@ -132,7 +134,7 @@ export default function MediaIndex({
                             <div className="min-w-0 space-y-0.5">
                                 <button
                                     type="button"
-                                    className="block max-w-full truncate text-left font-medium text-zinc-900 hover:underline"
+                                    className="block max-w-full truncate text-left font-medium text-zinc-900 underline-offset-4 hover:underline"
                                     onClick={() => openFile(file)}
                                 >
                                     {file.name}
@@ -207,6 +209,10 @@ export default function MediaIndex({
                                   name={row.original.name}
                                   canEdit={false}
                                   canDelete={!row.original.in_use}
+                                  canRestore={trash}
+                                  deleteBlockedReason={
+                                      row.original.in_use ? t('Remove references before deleting.') : undefined
+                                  }
                                   trash={trash}
                               />
                           ),
@@ -223,9 +229,18 @@ export default function MediaIndex({
             return;
         }
         setUploading(true);
+        setProgress(0);
         try {
-            for (const file of selected) {
-                await uploadMediaFile(base, file, { source: 'library' });
+            const list = Array.from(selected);
+            for (let i = 0; i < list.length; i += 1) {
+                const file = list[i];
+                await uploadMediaFile(base, file, {
+                    source: 'library',
+                    onProgress: (percent) => {
+                        const baseProgress = (i / list.length) * 100;
+                        setProgress(Math.round(baseProgress + percent / list.length));
+                    },
+                });
             }
             toast.success(t('File uploaded.'));
             router.reload({ only: ['files'] });
@@ -233,9 +248,21 @@ export default function MediaIndex({
             toast.error(t('Upload failed.'));
         } finally {
             setUploading(false);
+            setProgress(null);
             event.target.value = '';
         }
     }
+
+    const uploadButton =
+        manage && !trash ? (
+            <>
+                <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
+                <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
+                    <Upload className="h-4 w-4" />
+                    {uploading ? t('Uploading…') : t('Upload')}
+                </Button>
+            </>
+        ) : null;
 
     return (
         <Page
@@ -243,19 +270,12 @@ export default function MediaIndex({
             actions={
                 <div className="flex flex-wrap items-center gap-2">
                     {manage ? <TrashToggle href={`${base}/media`} trash={trash} params={list.params} /> : null}
-                    {manage && !trash ? (
-                        <>
-                            <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
-                            <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
-                                <Upload className="h-4 w-4" />
-                                {uploading ? t('Uploading…') : t('Upload')}
-                            </Button>
-                        </>
-                    ) : null}
+                    {uploadButton}
                 </div>
             }
         >
             <div className="space-y-5">
+                {typeof progress === 'number' ? <Progress value={progress} className="max-w-md" /> : null}
                 <ListFilters
                     list={list}
                     search="q"
@@ -316,6 +336,7 @@ export default function MediaIndex({
                 <DataTable
                     columns={columns}
                     data={files.data}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0
@@ -323,6 +344,19 @@ export default function MediaIndex({
                             : trash
                               ? t('Trash is empty.')
                               : t('No media.')
+                    }
+                    emptyAction={
+                        list.active.length === 0 && !trash && manage ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={uploading}
+                                onClick={() => inputRef.current?.click()}
+                            >
+                                <Upload className="h-4 w-4" />
+                                {t('Upload')}
+                            </Button>
+                        ) : undefined
                     }
                 />
                 <Pagination paginator={files} />

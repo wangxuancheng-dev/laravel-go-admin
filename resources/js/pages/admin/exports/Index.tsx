@@ -1,9 +1,12 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePoll } from '@inertiajs/react';
+import { createColumnHelper } from '@tanstack/react-table';
+import { useEffect, useMemo } from 'react';
 
+import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useT, useLocale, formatDateTime } from '@/lib/i18n';
-import { useTimezone } from '@/lib/timezone';
+import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
 type ExportRow = {
@@ -15,56 +18,75 @@ type ExportRow = {
     created_at: string;
 };
 
+const column = createColumnHelper<ExportRow>();
+
+function statusVariant(status: string): 'success' | 'secondary' | 'outline' {
+    if (status === 'ready') return 'success';
+    if (status === 'failed') return 'outline';
+    return 'secondary';
+}
+
 export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }) {
     const t = useT();
     const base = useBase();
-    const locale = useLocale();
-    const timezone = useTimezone();
+    const formatDateTime = useFormatDateTime();
+    const busy = rows.some((row) => row.status === 'queued' || row.status === 'running');
+    const poll = usePoll(3000, { only: ['exports'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (busy) poll.start();
+        else poll.stop();
+        return poll.stop;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [busy]);
+
+    const columns = useMemo(
+        () => [
+            column.accessor('kind', {
+                header: t('Kind'),
+                cell: (info) => t(info.getValue()),
+            }),
+            column.accessor('status', {
+                header: t('Status'),
+                cell: (info) => {
+                    const status = info.getValue();
+                    return (
+                        <Badge
+                            variant={statusVariant(status)}
+                            className={status === 'failed' ? 'border-transparent bg-red-100 text-red-800' : undefined}
+                        >
+                            {t(status)}
+                        </Badge>
+                    );
+                },
+            }),
+            column.accessor('rows', { header: t('Rows') }),
+            column.accessor('created_at', {
+                header: t('Created'),
+                cell: (info) => formatDateTime(info.getValue()),
+            }),
+            column.display({
+                id: 'actions',
+                header: t('Actions'),
+                cell: ({ row }) => (
+                    <div className="flex max-w-sm flex-col items-start gap-2">
+                        {row.original.status === 'ready' ? (
+                            <Button asChild variant="outline" size="sm">
+                                <a href={`${base}/exports/${row.original.id}/download`}>{t('Download')}</a>
+                            </Button>
+                        ) : null}
+                        {row.original.error ? <p className="text-sm text-red-700">{row.original.error}</p> : null}
+                    </div>
+                ),
+            }),
+        ],
+        [base, formatDateTime, t],
+    );
 
     return (
         <Page title={t('Exports')}>
             <div className="space-y-4">
-                <div className="overflow-x-auto rounded-md border border-zinc-200">
-                    <table className="w-full text-sm">
-                        <thead className="bg-zinc-50 text-left">
-                            <tr>
-                                <th className="px-3 py-2">{t('Kind')}</th>
-                                <th className="px-3 py-2">{t('Status')}</th>
-                                <th className="px-3 py-2">{t('Rows')}</th>
-                                <th className="px-3 py-2">{t('Created')}</th>
-                                <th className="px-3 py-2">{t('Actions')}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows.length === 0 ? (
-                                <tr>
-                                    <td className="px-3 py-4 text-zinc-500" colSpan={5}>
-                                        {t('No results.')}
-                                    </td>
-                                </tr>
-                            ) : (
-                                rows.map((row) => (
-                                    <tr key={row.id} className="border-t border-zinc-100">
-                                        <td className="px-3 py-2">{t(row.kind)}</td>
-                                        <td className="px-3 py-2">{t(row.status)}</td>
-                                        <td className="px-3 py-2">{row.rows}</td>
-                                        <td className="px-3 py-2">
-                                            {formatDateTime(locale, timezone, row.created_at)}
-                                        </td>
-                                        <td className="px-3 py-2">
-                                            {row.status === 'ready' ? (
-                                                <Button asChild variant="outline" size="sm">
-                                                    <a href={`${base}/exports/${row.id}/download`}>{t('Download')}</a>
-                                                </Button>
-                                            ) : null}
-                                            {row.error ? <span className="text-red-600">{row.error}</span> : null}
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                <DataTable columns={columns} data={rows} empty={t('No exports yet.')} />
                 <Button asChild variant="outline">
                     <Link href={`${base}/operation-logs`}>{t('Operation logs')}</Link>
                 </Button>

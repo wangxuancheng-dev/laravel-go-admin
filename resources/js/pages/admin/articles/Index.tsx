@@ -55,7 +55,14 @@ export default function ArticlesIndex({
         { sortable: SORTABLE, fixed: { trash: trash ? '1' : undefined }, onVisit: () => setRowSelection({}) },
     );
 
-    function bulkPublish(next: boolean) {
+    async function bulkPublish(next: boolean) {
+        const ok = await confirm({
+            title: next
+                ? t('Publish {count} selected articles?', { count: selectedIds.length })
+                : t('Unpublish {count} selected articles?', { count: selectedIds.length }),
+            confirmLabel: next ? t('Publish') : t('Unpublish'),
+        });
+        if (!ok) return;
         router.post(
             '/articles/bulk-publish',
             { ids: selectedIds, published: next },
@@ -81,7 +88,23 @@ export default function ArticlesIndex({
     const columns = useMemo(
         () => [
             column.accessor('id', { header: t('ID'), enableSorting: true }),
-            column.accessor('title', { header: t('Title'), enableSorting: true }),
+            column.accessor('title', {
+                header: t('Title'),
+                enableSorting: true,
+                cell: ({ row }) => {
+                    const mine = manageAll || row.original.user_id === userId;
+                    return canEdit && mine && !trash ? (
+                        <Link
+                            href={`/articles/${row.original.id}/edit`}
+                            className="font-medium underline-offset-4 hover:underline"
+                        >
+                            {row.original.title}
+                        </Link>
+                    ) : (
+                        <span className="font-medium">{row.original.title}</span>
+                    );
+                },
+            }),
             column.accessor('slug', {
                 header: t('Slug'),
                 enableSorting: true,
@@ -196,6 +219,7 @@ export default function ArticlesIndex({
                     enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0
@@ -203,6 +227,13 @@ export default function ArticlesIndex({
                             : trash
                               ? t('Trash is empty.')
                               : t('No articles.')
+                    }
+                    emptyAction={
+                        list.active.length === 0 && !trash && can('articles.create') ? (
+                            <Button asChild size="sm">
+                                <Link href="/articles/create">{t('New article')}</Link>
+                            </Button>
+                        ) : undefined
                     }
                 />
                 <Pagination paginator={articles} />

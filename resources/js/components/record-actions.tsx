@@ -17,16 +17,23 @@ export function RecordActions({
     name,
     canEdit = true,
     canDelete = true,
+    canRestore,
     trash = false,
+    deleteBlockedReason,
 }: {
     href: string;
     name: string;
     canEdit?: boolean;
     canDelete?: boolean;
+    /** Defaults to canDelete. Use when restore should stay available while force-delete is blocked. */
+    canRestore?: boolean;
     trash?: boolean;
+    /** When delete is blocked, still show the menu with this disabled label. */
+    deleteBlockedReason?: string;
 }) {
     const t = useT();
     const confirm = useConfirm();
+    const restoreAllowed = canRestore ?? canDelete;
 
     async function destroy() {
         const confirmed = await confirm({
@@ -49,7 +56,7 @@ export function RecordActions({
         router.post(`${href}/restore`, {}, { preserveScroll: true });
     }
 
-    if (!canEdit && !canDelete) return null;
+    if (!canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason) return null;
 
     return (
         <DropdownMenu>
@@ -61,7 +68,7 @@ export function RecordActions({
             <DropdownMenuContent align="end">
                 {trash ? (
                     <>
-                        {canDelete ? (
+                        {restoreAllowed ? (
                             <DropdownMenuItem
                                 onSelect={(event) => {
                                     event.preventDefault();
@@ -73,7 +80,7 @@ export function RecordActions({
                         ) : null}
                         {canDelete ? (
                             <>
-                                <DropdownMenuSeparator />
+                                {restoreAllowed ? <DropdownMenuSeparator /> : null}
                                 <DropdownMenuItem
                                     destructive
                                     onSelect={(event) => {
@@ -83,6 +90,11 @@ export function RecordActions({
                                 >
                                     {t('Delete forever')}
                                 </DropdownMenuItem>
+                            </>
+                        ) : deleteBlockedReason ? (
+                            <>
+                                {restoreAllowed ? <DropdownMenuSeparator /> : null}
+                                <DropdownMenuItem disabled>{deleteBlockedReason}</DropdownMenuItem>
                             </>
                         ) : null}
                     </>
@@ -105,6 +117,11 @@ export function RecordActions({
                                 >
                                     {t('Delete')}
                                 </DropdownMenuItem>
+                            </>
+                        ) : deleteBlockedReason ? (
+                            <>
+                                {canEdit ? <DropdownMenuSeparator /> : null}
+                                <DropdownMenuItem disabled>{deleteBlockedReason}</DropdownMenuItem>
                             </>
                         ) : null}
                     </>

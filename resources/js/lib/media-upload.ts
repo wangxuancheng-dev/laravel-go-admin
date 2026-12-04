@@ -18,23 +18,30 @@ export type UploadedMedia = {
 export async function uploadMediaFile(
     base: string,
     file: File,
-    options?: { source?: MediaSource },
+    options?: { source?: MediaSource; onProgress?: (percent: number) => void },
 ): Promise<UploadedMedia> {
     const source = options?.source ?? 'library';
     if (file.size > CHUNK_THRESHOLD) {
-        return uploadMediaChunks(base, file, source);
+        return uploadMediaChunks(base, file, source, options?.onProgress);
     }
+    options?.onProgress?.(10);
     const body = new FormData();
     body.append('file', file);
     body.append('source', source);
     const result = await requestJSON<UploadedMedia>(`${base}/media`, { method: 'POST', body });
+    options?.onProgress?.(100);
     if (!result?.url) {
         throw new Error('Upload did not return a URL.');
     }
     return result;
 }
 
-async function uploadMediaChunks(base: string, file: File, source: MediaSource): Promise<UploadedMedia> {
+async function uploadMediaChunks(
+    base: string,
+    file: File,
+    source: MediaSource,
+    onProgress?: (percent: number) => void,
+): Promise<UploadedMedia> {
     const uploadId = crypto.randomUUID();
     const total = Math.ceil(file.size / CHUNK_BYTES);
     for (let index = 0; index < total; index += 1) {
@@ -49,6 +56,7 @@ async function uploadMediaChunks(base: string, file: File, source: MediaSource):
             method: 'POST',
             body,
         });
+        onProgress?.(Math.round(((index + 1) / total) * 100));
         if (result?.complete) {
             if (!result.file?.url) {
                 throw new Error('Chunk upload did not return a URL.');

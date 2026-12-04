@@ -218,8 +218,16 @@ export default function TenantsIndex({
                 <DataTable
                     columns={columns}
                     data={tenants.data}
+                    loading={list.pending}
                     {...list.tableSort}
                     empty={list.active.length > 0 ? t('No results match your filters.') : t('No tenants.')}
+                    emptyAction={
+                        list.active.length === 0 && manage ? (
+                            <Button asChild size="sm">
+                                <Link href="/platform/tenants/create">{t('New tenant')}</Link>
+                            </Button>
+                        ) : undefined
+                    }
                 />
                 <Pagination paginator={tenants} />
             </div>

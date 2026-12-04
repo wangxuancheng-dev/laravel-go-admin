@@ -1,13 +1,15 @@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
-import { useT } from '@/lib/i18n';
+import { useFormatDateTime, useT } from '@/lib/i18n';
 
 export default function Plan({
     plan,
     features,
     all_features: allFeatures,
     quota,
+    trial_ends_at: trialEndsAt,
+    plan_expires_at: planExpiresAt,
 }: {
     plan: string;
     features: string[];
@@ -17,19 +19,31 @@ export default function Plan({
     plan_expires_at?: string | null;
 }) {
     const t = useT();
+    const formatDateTime = useFormatDateTime();
     const enabled = new Set(features);
+    const deadline = planExpiresAt ?? trialEndsAt;
+    const ended = deadline ? new Date(deadline).getTime() <= Date.now() : false;
 
     return (
         <Page title={t('My plan')}>
             <div className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
+                        <CardTitle className="flex flex-wrap items-center gap-2">
                             {t('Current plan')}
                             <Badge variant="secondary">{t(plan)}</Badge>
                         </CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-4">
+                        {deadline ? (
+                            <p className={ended ? 'text-sm text-red-600' : 'text-sm text-zinc-600'}>
+                                {ended
+                                    ? t('Ended {date}', { date: formatDateTime(deadline) })
+                                    : planExpiresAt
+                                      ? t('Expires {date}', { date: formatDateTime(deadline) })
+                                      : t('Trial ends {date}', { date: formatDateTime(deadline) })}
+                            </p>
+                        ) : null}
                         <ul className="space-y-2 text-sm">
                             {allFeatures.map((feature) => (
                                 <li key={feature} className="flex items-center gap-2">
