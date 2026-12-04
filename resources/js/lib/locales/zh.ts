@@ -62,6 +62,7 @@ export const zh: Record<string, string> = {
     'Remember me': '记住我',
     Demo: '演示账号',
     'These credentials do not match our records.': '邮箱或密码错误。',
+    "Passkey sign-in isn't available for this email.": '该邮箱无法使用通行密钥登录。',
     'Too many login attempts. Please try again later.': '登录尝试过多，请稍后再试。',
     Timezone: '时区',
     'Switch timezone to {zone}': '切换到 {zone}',

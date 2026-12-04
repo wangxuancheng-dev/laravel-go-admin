@@ -86,7 +86,7 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 		return nil, err
 	}
 
-	email := profile.VerifiedEmail()
+	email := strings.ToLower(strings.TrimSpace(profile.VerifiedEmail()))
 	if email == "" {
 		return nil, nil
 	}

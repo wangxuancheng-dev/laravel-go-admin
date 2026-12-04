@@ -1,9 +1,12 @@
 package webauthn
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -105,10 +108,19 @@ func LoginOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-options:"+r.IP()), rate.PerMinute(10)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+		}
+		return web.Fail(err)
+	}
+	// One answer for an unknown email and one without passkeys, so the
+	// endpoint doesn't tell who has an account.
+	const unavailable = "Passkey sign-in isn't available for this email."
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", form.Email).First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
-			return web.Invalid("email", "These credentials do not match our records.")
+			return web.Invalid("email", unavailable)
 		}
 		return web.Fail(err)
 	}
@@ -117,7 +129,7 @@ func LoginOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(wu.WebAuthnCredentials()) == 0 {
-		return web.Invalid("email", "No passkey is registered for this account.")
+		return web.Invalid("email", unavailable)
 	}
 	wa, err := passkeys.New(r)
 	if err != nil {

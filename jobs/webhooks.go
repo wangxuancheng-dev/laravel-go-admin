@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -32,6 +33,9 @@ type DeliverWebhook struct {
 
 func (j DeliverWebhook) Handle(ctx context.Context) error {
 	endpoint, err := model.Query[models.WebhookEndpoint]().Find(ctx, j.EndpointID)
+	if db.IsNotFound(err) {
+		return queue.Delete()
+	}
 	if err != nil {
 		return err
 	}
@@ -42,10 +46,8 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	if attempt < 1 {
 		attempt = 1
 	}
+	// Stored whole: a retry replays this exact JSON.
 	payloadJSON, _ := json.Marshal(j.Payload)
-	if len(payloadJSON) > 8000 {
-		payloadJSON = payloadJSON[:8000]
-	}
 
 	if err := safeurl.CheckHTTP(endpoint.URL); err != nil {
 		_ = recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "failed", attempt, nil, err.Error())

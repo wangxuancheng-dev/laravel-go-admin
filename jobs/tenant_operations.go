@@ -133,6 +133,10 @@ func run(ctx context.Context, op *models.TenantOperation) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The tenant may have been resumed while the operation sat in the queue.
+	if (op.Kind == models.OperationRestore || op.Kind == models.OperationDelete) && tenant.Status != models.TenantSuspended {
+		return "", ErrTenantNotSuspended
+	}
 
 	switch op.Kind {
 	case models.OperationMigrate:

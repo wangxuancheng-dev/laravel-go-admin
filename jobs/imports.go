@@ -10,13 +10,18 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/storage"
 	"go.laravel.com/str"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 
 	"app/actions"
 	"app/internal/csvsafe"
+	"app/internal/loginsec"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -93,22 +98,31 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), "", err.Error()))
 			continue
 		}
-		email := cell(record, cols, "email")
-		name := cell(record, cols, "name")
-		password := cell(record, cols, "password")
-		if name == "" {
-			name = email
+		row := importRow{
+			Name:     cell(record, cols, "name"),
+			Email:    strings.ToLower(cell(record, cols, "email")),
+			Password: cell(record, cols, "password"),
 		}
-		if password == "" {
+		if row.Name == "" {
+			row.Name = row.Email
+		}
+		if msg, err := row.invalid(ctx); err != nil {
+			return failImport(ctx, &job, err)
+		} else if msg != "" {
+			failCount++
+			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, msg))
+			continue
+		}
+		if row.Password == "" {
 			// No shared default: these users set a password via "forgot password".
-			password = str.Random(32)
+			row.Password = str.Random(32)
 		}
 		_, err = actions.CreateUser(ctx, actions.UserInput{
-			Name: name, Email: email, Password: password, SkipVerify: true,
+			Name: row.Name, Email: row.Email, Password: row.Password, SkipVerify: true,
 		})
 		if err != nil {
 			failCount++
-			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), email, err.Error()))
+			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, err.Error()))
 			continue
 		}
 		okCount++
@@ -140,6 +154,35 @@ func failImport(ctx context.Context, job *models.ImportJob, err error) error {
 	msg := err.Error()
 	_ = model.Update(ctx, job, db.Values{"status": models.ImportFailed, "error": msg})
 	return err
+}
+
+// importRow holds an imported user to the same rules as the users form, so an
+// import can't create accounts the console itself would refuse.
+type importRow struct {
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (r *importRow) Rules() validation.Rules {
+	return validation.For(r,
+		rule.Field(&r.Name, rule.Required, rule.Max(100)),
+		rule.Field(&r.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]()),
+		rule.Field(&r.Password, rule.Password, loginsec.MinLength, hash.Password),
+	)
+}
+
+// invalid returns the row's validation messages joined, or "" when it passes.
+func (r *importRow) invalid(ctx context.Context) (string, error) {
+	failures, err := validation.Validate(ctx, r)
+	if err != nil || len(failures) == 0 {
+		return "", err
+	}
+	var msgs []string
+	for _, field := range failures {
+		msgs = append(msgs, field.Messages...)
+	}
+	return strings.Join(msgs, " "), nil
 }
 
 func cell(record []string, cols map[string]int, key string) string {

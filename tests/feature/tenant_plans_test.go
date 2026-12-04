@@ -145,3 +145,18 @@ func TestPasskeysUseTheTenantHost(t *testing.T) {
 		AssertOK().
 		AssertJSONPath("publicKey.rp.id", "acme.tenants.test")
 }
+
+func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	const unavailable = "Passkey sign-in isn't available for this email."
+
+	client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"}).
+		AssertInvalidMessage("email", unavailable)
+	client.PostJSON("/passkeys/login/options", map[string]any{"email": "admin@example.com"}).
+		AssertInvalidMessage("email", unavailable)
+	for range 8 {
+		client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"})
+	}
+	client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"}).
+		AssertInvalidMessage("email", "Too many login attempts. Please try again later.")
+}

@@ -1,8 +1,8 @@
 package billing
 
 import (
+	"cmp"
 	"context"
-	"net/url"
 
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
@@ -99,19 +99,13 @@ func Checkout(r *web.Request) *web.Response {
 	if tenant.StripeCustomerID != nil {
 		customer = *tenant.StripeCustomerID
 	}
-	success := cfg.SuccessURL
-	cancel := cfg.CancelURL
-	if success == "" {
-		success = r.FullURLWithQuery(url.Values{"status": {"success"}})
-	}
-	if cancel == "" {
-		cancel = r.FullURL()
-	}
+	success := cmp.Or(cfg.SuccessURL, billingURL(r)+"?status=success")
+	cancel := cmp.Or(cfg.CancelURL, billingURL(r))
 	session, err := stripebilling.CreateCheckout(r, cfg, customer, price, tenant.Code, success, cancel)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(session.URL)
+	return inertia.Location(session.URL)
 }
 
 func Portal(r *web.Request) *web.Response {
@@ -120,13 +114,15 @@ func Portal(r *web.Request) *web.Response {
 	}
 	tenant := tenancy.From(r).Tenant
 	cfg := stripebilling.FromEnv()
-	returnURL := cfg.SuccessURL
-	if returnURL == "" {
-		returnURL = r.FullURL()
-	}
-	session, err := stripebilling.CreatePortal(r, cfg, *tenant.StripeCustomerID, returnURL)
+	session, err := stripebilling.CreatePortal(r, cfg, *tenant.StripeCustomerID, cmp.Or(cfg.SuccessURL, billingURL(r)))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(session.URL)
+	return inertia.Location(session.URL)
+}
+
+// billingURL is where Stripe sends the browser back to: the billing page, not
+// the POST-only endpoint that started the visit.
+func billingURL(r *web.Request) string {
+	return r.Root() + tenancy.Path(r, "/billing")
 }

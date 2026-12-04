@@ -108,8 +108,12 @@ func SaveCredential(r *web.Request, userID int64, name string, cred *webauthn.Cr
 	if err != nil {
 		return err
 	}
+	name = strings.TrimSpace(name)
 	if name == "" {
 		name = "Passkey"
+	}
+	if runes := []rune(name); len(runes) > 100 {
+		name = string(runes[:100])
 	}
 	return model.Create(r, &models.WebAuthnCredential{
 		UserID:         userID,

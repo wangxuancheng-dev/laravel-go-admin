@@ -1,10 +1,12 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -233,4 +235,42 @@ func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
 		"name": {"Admin"}, "email": {"admin@example.com"},
 		"password": {"NewSecret123"}, "password_confirmation": {"NewSecret123"}, "current_password": {"Admin123"},
 	}).AssertRedirect("/profile")
+}
+
+func TestWebhookDeliveryForADeletedEndpointIsDropped(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	queuetest.Attempt(t, client.Context(), jobs.DeliverWebhook{
+		EndpointID: 999,
+		Event:      "task.created",
+		Payload:    map[string]any{"id": 1},
+		Attempt:    1,
+	}).AssertDeleted()
+}
+
+func TestWebhookDeliveryKeepsTheWholePayloadForRetries(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	safeurl.TestingAllow = func(raw string) bool { return raw == srv.URL }
+	t.Cleanup(func() { safeurl.TestingAllow = nil })
+
+	endpoint, _, err := actions.CreateWebhook(client.Context(), srv.URL, "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("x", 10000)
+	queuetest.Attempt(t, client.Context(), jobs.DeliverWebhook{
+		EndpointID: endpoint.ID, Event: "article.created", Payload: map[string]any{"body": body}, Attempt: 1,
+	}).AssertSucceeded()
+
+	delivery, err := model.Query[models.WebhookDelivery]().Where("webhook_endpoint_id", "=", endpoint.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(delivery.Payload), &payload); err != nil || payload["body"] != body {
+		t.Fatalf("stored payload can't be replayed: err=%v len=%d", err, len(delivery.Payload))
+	}
 }

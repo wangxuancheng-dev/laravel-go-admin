@@ -10,10 +10,12 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 
 	"app/actions"
 	"app/actions/tenants"
 	"app/internal/tenancy"
+	"app/jobs"
 	"app/models"
 )
 
@@ -143,4 +145,21 @@ func TestTenantLookupIsCachedAndClearedOnChange(t *testing.T) {
 	platform.Post(tenantPath+"/operations", url.Values{"kind": {models.OperationDelete}}).
 		AssertRedirect(platformURL + "/platform/tenants")
 	client.Get(acmeURL + "/login").AssertNotFound()
+}
+
+func TestQueuedTenantDeleteRefusesATenantResumedSinceItWasQueued(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	op := models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationDelete, Status: models.OperationQueued,
+	}
+	if err := model.Create(client.Context(), &op); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, client.Context(), jobs.RunTenantOperation{OperationID: op.ID}).AssertSucceeded()
+
+	client.AssertDatabaseHas("tenant_operations", db.Values{"id": op.ID, "status": models.OperationFailed})
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantReady})
+	client.Get(acmeURL + "/login").AssertOK()
 }

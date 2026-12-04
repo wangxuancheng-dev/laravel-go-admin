@@ -211,3 +211,50 @@ func TestAllowlistRefusesBadEntriesAndSelfLockout(t *testing.T) {
 	as.Delete("/login-security/allowlist/" + strconv.FormatInt(mine.ID, 10)).AssertInvalid("cidr")
 	client.AssertDatabaseCount("ip_allowlist_entries", 2)
 }
+
+func TestImportedUsersAreHeldToTheUserFormRules(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	job := models.ImportJob{UserID: admin.ID, Kind: models.ImportKindUsers, Status: models.ImportQueued}
+	if err := model.Create(ctx, &job); err != nil {
+		t.Fatal(err)
+	}
+	name := "import-users-" + strconv.FormatInt(job.ID, 10) + ".csv"
+	csv := "name,email,password\n" +
+		"Mixed Case,Mixed@Example.com,Import123\n" +
+		"Bad Email,not-an-email,Import123\n" +
+		"Admin Again,ADMIN@example.com,Import123\n" +
+		"Weak,weak@example.com,short\n"
+	if err := storage.Use("local").Put(ctx, tenancy.FilePath(ctx, "imports/"+name), []byte(csv)); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &job, db.Values{"path": name}); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.ImportUsers{ImportID: job.ID}).AssertSucceeded()
+
+	client.AssertDatabaseHas("users", db.Values{"email": "mixed@example.com"})
+	client.AssertDatabaseCount("users", 3)
+	done, err := model.Query[models.ImportJob]().Find(ctx, job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Rows != 1 || done.Failed != 3 {
+		t.Fatalf("rows=%d failed=%d, want 1 and 3", done.Rows, done.Failed)
+	}
+}
+
+func TestSocialLoginMatchesAnExistingEmailWhateverItsCase(t *testing.T) {
+	t.Setenv("AUTH_REGISTER", "true")
+	client, _ := seeded(t, "admin@example.com")
+	client.FakeSocial(social.Google, &social.Profile{
+		Provider:      social.Google,
+		ID:            "google-3",
+		Email:         "Admin@Example.com",
+		EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/dashboard")
+
+	client.AssertDatabaseCount("users", 2)
+	client.AssertDatabaseHas("users", db.Values{"email": "admin@example.com", "provider": "google"})
+}
