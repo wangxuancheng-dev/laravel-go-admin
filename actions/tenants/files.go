@@ -2,6 +2,7 @@ package tenants
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -39,7 +40,8 @@ func PruneOrphanDatabases(ctx context.Context) (int, error) {
 	for _, tenant := range tenants {
 		dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
 		if err != nil {
-			return 0, err
+			slog.WarnContext(ctx, "Skipping tenant database while pruning orphans.", "tenant", tenant.Code, "error", err)
+			continue
 		}
 		if path, ok := sqlitePath(dsn); ok {
 			inUse[absolute(path)] = true

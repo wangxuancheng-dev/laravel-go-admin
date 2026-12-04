@@ -90,6 +90,14 @@ func CreateCheckout(ctx context.Context, cfg Config, customerID, priceID, client
 	form.Set("line_items[0][price]", priceID)
 	form.Set("line_items[0][quantity]", "1")
 	form.Set("client_reference_id", clientRef)
+	// Metadata lets subscription webhooks find the tenant before checkout
+	// has written stripe_customer_id (events can arrive out of order).
+	form.Set("metadata[tenant_code]", clientRef)
+	form.Set("subscription_data[metadata][tenant_code]", clientRef)
+	if plan := cfg.PlanForPrice(priceID); plan != "" {
+		form.Set("metadata[plan]", plan)
+		form.Set("subscription_data[metadata][plan]", plan)
+	}
 	if customerID != "" {
 		form.Set("customer", customerID)
 	} else {
@@ -148,22 +156,24 @@ type eventData struct {
 }
 
 // VerifyAndParse checks the Stripe-Signature header and returns the event.
+// During secret rotation Stripe may send multiple v1 signatures; any match passes.
 func VerifyAndParse(secret string, payload []byte, header string) (Event, error) {
 	if secret == "" {
 		return Event{}, fmt.Errorf("webhook secret missing")
 	}
 	parts := strings.Split(header, ",")
-	var ts, sig string
+	var ts string
+	var sigs []string
 	for _, p := range parts {
 		p = strings.TrimSpace(p)
 		if strings.HasPrefix(p, "t=") {
 			ts = strings.TrimPrefix(p, "t=")
 		}
 		if strings.HasPrefix(p, "v1=") {
-			sig = strings.TrimPrefix(p, "v1=")
+			sigs = append(sigs, strings.TrimPrefix(p, "v1="))
 		}
 	}
-	if ts == "" || sig == "" {
+	if ts == "" || len(sigs) == 0 {
 		return Event{}, fmt.Errorf("invalid signature header")
 	}
 	sec, err := strconv.ParseInt(ts, 10, 64)
@@ -176,7 +186,14 @@ func VerifyAndParse(secret string, payload []byte, header string) (Event, error)
 	mac := hmac.New(sha256.New, []byte(secret))
 	_, _ = mac.Write([]byte(ts + "." + string(payload)))
 	expected := hex.EncodeToString(mac.Sum(nil))
-	if !hmac.Equal([]byte(expected), []byte(sig)) {
+	matched := false
+	for _, sig := range sigs {
+		if hmac.Equal([]byte(expected), []byte(sig)) {
+			matched = true
+			break
+		}
+	}
+	if !matched {
 		return Event{}, fmt.Errorf("signature mismatch")
 	}
 	var ev Event

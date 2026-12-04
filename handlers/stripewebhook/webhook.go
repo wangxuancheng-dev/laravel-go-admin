@@ -1,6 +1,7 @@
 package stripewebhook
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -15,11 +16,17 @@ import (
 	"app/models"
 )
 
+// Stripe event bodies are small; match the API client cap in stripebilling.
+const maxWebhookBody = 2 << 20
+
 func Handle(r *web.Request) *web.Response {
 	cfg := stripebilling.FromEnv()
-	payload, err := io.ReadAll(r.Body)
+	payload, err := io.ReadAll(io.LimitReader(r.Body, maxWebhookBody+1))
 	if err != nil {
 		return web.Abort(http.StatusBadRequest)
+	}
+	if len(payload) > maxWebhookBody {
+		return web.Abort(http.StatusRequestEntityTooLarge)
 	}
 	header := r.Header.Get("Stripe-Signature")
 	ev, err := stripebilling.VerifyAndParse(cfg.WebhookSecret, payload, header)
@@ -36,11 +43,18 @@ func Handle(r *web.Request) *web.Response {
 			ClientReferenceID string `json:"client_reference_id"`
 			Customer          string `json:"customer"`
 			Subscription      string `json:"subscription"`
+			Metadata          struct {
+				TenantCode string `json:"tenant_code"`
+				Plan       string `json:"plan"`
+			} `json:"metadata"`
 		}
 		if err := stripebilling.Object(ev, &sess); err != nil {
 			return web.Fail(err)
 		}
 		code := strings.TrimSpace(sess.ClientReferenceID)
+		if code == "" {
+			code = strings.TrimSpace(sess.Metadata.TenantCode)
+		}
 		if code == "" {
 			return web.JSON(map[string]string{"received": "true"})
 		}
@@ -61,7 +75,11 @@ func Handle(r *web.Request) *web.Response {
 		if err := model.Update(platform, &tenant, vals); err != nil {
 			return web.Fail(err)
 		}
-		if err := tenancy.Forget(platform, tenant); err != nil {
+		if plan := features.NormalizePlan(sess.Metadata.Plan); plan != "free" {
+			if err := features.ChangePlan(platform, &tenant, plan); err != nil {
+				return web.Fail(err)
+			}
+		} else if err := tenancy.Forget(platform, tenant); err != nil {
 			return web.Fail(err)
 		}
 
@@ -69,7 +87,11 @@ func Handle(r *web.Request) *web.Response {
 		var sub struct {
 			Customer string `json:"customer"`
 			Status   string `json:"status"`
-			Items    struct {
+			Metadata struct {
+				TenantCode string `json:"tenant_code"`
+				Plan       string `json:"plan"`
+			} `json:"metadata"`
+			Items struct {
 				Data []struct {
 					Price struct {
 						ID string `json:"id"`
@@ -81,29 +103,36 @@ func Handle(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		customer := strings.TrimSpace(sub.Customer)
-		if customer == "" {
-			return web.JSON(map[string]string{"received": "true"})
-		}
-		tenant, err := model.Query[models.Tenant]().Where("stripe_customer_id", "=", customer).First(platform)
+		tenant, err := findSubscriptionTenant(platform, customer, strings.TrimSpace(sub.Metadata.TenantCode))
 		if err != nil {
 			if db.IsNotFound(err) {
+				// Customer may arrive before checkout links stripe_customer_id;
+				// ask Stripe to retry until metadata or checkout catches up.
+				if customer != "" && strings.TrimSpace(sub.Metadata.TenantCode) == "" {
+					return web.Abort(http.StatusServiceUnavailable)
+				}
 				return web.JSON(map[string]string{"received": "true"})
 			}
 			return web.Fail(err)
 		}
 
 		plan := tenant.Plan
-		if ev.Type == "customer.subscription.deleted" || sub.Status == "canceled" || sub.Status == "unpaid" {
+		canceled := ev.Type == "customer.subscription.deleted" || sub.Status == "canceled" || sub.Status == "unpaid"
+		if canceled {
 			plan = "free"
 		} else if len(sub.Items.Data) > 0 {
 			if mapped := cfgPlan.PlanForPrice(sub.Items.Data[0].Price.ID); mapped != "" {
 				plan = mapped
 			}
+		} else if mapped := features.NormalizePlan(sub.Metadata.Plan); mapped != "free" {
+			plan = mapped
 		}
 
-		status := sub.Status
 		vals := db.Values{
-			"stripe_status": status,
+			"stripe_status": sub.Status,
+		}
+		if customer != "" && (tenant.StripeCustomerID == nil || *tenant.StripeCustomerID != customer) {
+			vals["stripe_customer_id"] = customer
 		}
 		if ev.Type == "customer.subscription.deleted" {
 			vals["stripe_subscription_id"] = nil
@@ -111,10 +140,31 @@ func Handle(r *web.Request) *web.Response {
 		if err := model.Update(platform, &tenant, vals); err != nil {
 			return web.Fail(err)
 		}
-		if err := features.SetPlan(platform, &tenant, plan, nil, nil); err != nil {
+		if canceled {
+			// Drop operator/trial deadlines when Stripe ends the paid plan.
+			if err := features.SetPlan(platform, &tenant, plan, nil, nil); err != nil {
+				return web.Fail(err)
+			}
+		} else if err := features.ChangePlan(platform, &tenant, plan); err != nil {
 			return web.Fail(err)
 		}
 	}
 
 	return web.JSON(map[string]string{"received": "true"})
+}
+
+func findSubscriptionTenant(platform context.Context, customer, tenantCode string) (models.Tenant, error) {
+	if customer != "" {
+		tenant, err := model.Query[models.Tenant]().Where("stripe_customer_id", "=", customer).First(platform)
+		if err == nil {
+			return tenant, nil
+		}
+		if !db.IsNotFound(err) {
+			return models.Tenant{}, err
+		}
+	}
+	if tenantCode != "" {
+		return model.Query[models.Tenant]().Where("code", "=", tenantCode).First(platform)
+	}
+	return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
 }

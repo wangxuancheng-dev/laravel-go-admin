@@ -110,6 +110,34 @@ func TestOrphanTenantDatabasesArePruned(t *testing.T) {
 	}
 }
 
+func TestOrphanPruneSkipsATenantItCannotDecrypt(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+	ctx := client.Context()
+
+	broken := models.Tenant{Code: "broken", Name: "Broken", Status: models.TenantReady, DatabaseURL: "not-encrypted"}
+	if err := model.Create(ctx, &broken); err != nil {
+		t.Fatal(err)
+	}
+
+	orphan := tenancy.StoragePath(ctx, "tenants", "leftover-20260101000000.sqlite")
+	if err := os.WriteFile(orphan, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(orphan, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	pruned, err := tenants.PruneOrphanDatabases(ctx)
+	if err != nil || pruned != 1 {
+		t.Fatalf("pruned %d, %v; want 1", pruned, err)
+	}
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Fatal("the orphan is still there")
+	}
+}
+
 func TestPlatformSeedHasNoTenantData(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 

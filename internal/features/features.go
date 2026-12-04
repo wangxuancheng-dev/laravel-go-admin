@@ -79,11 +79,27 @@ func FeaturesFor(plan string) []string {
 	return append([]string{}, defaults["free"]...)
 }
 
+// NormalizePlan returns plan when it is known, otherwise "free".
+func NormalizePlan(plan string) string {
+	if slices.Contains(Plans(), plan) {
+		return plan
+	}
+	return "free"
+}
+
+// ChangePlan updates only the plan name, leaving trial and expiry dates alone.
+// Stripe webhooks use this so operator-set deadlines survive subscription updates.
+func ChangePlan(ctx context.Context, tenant *models.Tenant, plan string) error {
+	plan = NormalizePlan(plan)
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"plan": plan}); err != nil {
+		return err
+	}
+	return tenancy.Forget(ctx, *tenant)
+}
+
 // SetPlan updates a tenant's plan and optional lifecycle dates on the platform database.
 func SetPlan(ctx context.Context, tenant *models.Tenant, plan string, trialEnds, expires *time.Time) error {
-	if !slices.Contains(Plans(), plan) {
-		plan = "free"
-	}
+	plan = NormalizePlan(plan)
 	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{
 		"plan":            plan,
 		"trial_ends_at":   trialEnds,

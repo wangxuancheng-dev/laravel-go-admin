@@ -120,13 +120,103 @@ func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
 	stripe := client.NewBrowser()
 	sendStripeEvent(t, stripe, "checkout.session.completed", map[string]any{
 		"client_reference_id": "acme", "customer": "cus_1", "subscription": "sub_1",
+		"metadata": map[string]any{"tenant_code": "acme", "plan": "pro"},
 	})
 	sendStripeEvent(t, stripe, "customer.subscription.created", map[string]any{
 		"customer": "cus_1", "status": "active",
-		"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+		"metadata": map[string]any{"tenant_code": "acme", "plan": "pro"},
+		"items":    map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
 	})
 
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro", "stripe_customer_id": "cus_1"})
+}
+
+func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	client.ActingAs(&admin).Put(path+"/plan", url.Values{
+		"plan": {"pro"}, "plan_expires_at": {"2027-01-31"}, "tz": {"UTC"},
+	}).AssertRedirect(path)
+	before := findTenant(t, client, "acme")
+	if before.PlanExpiresAt == nil {
+		t.Fatal("expected plan_expires_at")
+	}
+
+	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{
+		"stripe_customer_id": "cus_keep",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sendStripeEvent(t, client.NewBrowser(), "customer.subscription.updated", map[string]any{
+		"customer": "cus_keep", "status": "active",
+		"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+	})
+
+	after := findTenant(t, client, "acme")
+	if after.Plan != "pro" {
+		t.Fatalf("plan=%q", after.Plan)
+	}
+	if after.PlanExpiresAt == nil || !after.PlanExpiresAt.Equal(*before.PlanExpiresAt) {
+		t.Fatalf("plan_expires_at changed: before=%v after=%v", before.PlanExpiresAt, after.PlanExpiresAt)
+	}
+}
+
+func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	stripe := client.NewBrowser()
+	sendStripeEvent(t, stripe, "customer.subscription.created", map[string]any{
+		"customer": "cus_early", "status": "active",
+		"metadata": map[string]any{"tenant_code": "acme", "plan": "pro"},
+		"items":    map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+	})
+	client.AssertDatabaseHas("tenants", db.Values{
+		"id": tenant.ID, "plan": "pro", "stripe_customer_id": "cus_early",
+	})
+
+	sendStripeEvent(t, stripe, "checkout.session.completed", map[string]any{
+		"client_reference_id": "acme", "customer": "cus_early", "subscription": "sub_early",
+		"metadata": map[string]any{"tenant_code": "acme", "plan": "pro"},
+	})
+	client.AssertDatabaseHas("tenants", db.Values{
+		"id": tenant.ID, "plan": "pro", "stripe_subscription_id": "sub_early",
+	})
+}
+
+func TestStripeSubscriptionWithoutTenantAsksForRetry(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+
+	payload, err := json.Marshal(map[string]any{
+		"id": "evt_orphan", "type": "customer.subscription.created",
+		"data": map[string]any{"object": map[string]any{
+			"customer": "cus_unknown", "status": "active",
+			"items": map[string]any{"data": []any{map[string]any{"price": map[string]any{"id": "price_pro"}}}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	mac := hmac.New(sha256.New, []byte("whsec_test"))
+	mac.Write([]byte(ts + "." + string(payload)))
+	client.NewBrowser().
+		WithHeader("Stripe-Signature", "t="+ts+",v1="+hex.EncodeToString(mac.Sum(nil))).
+		PostBody(platformURL+"/stripe/webhook", "application/json", payload).
+		AssertStatus(http.StatusServiceUnavailable)
 }
 
 func sendStripeEvent(t *testing.T, client *laraveltest.Client, kind string, object map[string]any) {
@@ -219,6 +309,12 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 	}
 	if sent.Get("success_url") != acmeURL+"/billing?status=success" || sent.Get("cancel_url") != acmeURL+"/billing" {
 		t.Fatalf("return urls: success=%q cancel=%q", sent.Get("success_url"), sent.Get("cancel_url"))
+	}
+	if sent.Get("metadata[tenant_code]") != "acme" || sent.Get("subscription_data[metadata][tenant_code]") != "acme" {
+		t.Fatalf("tenant metadata missing: %v", sent)
+	}
+	if sent.Get("metadata[plan]") != "enterprise" || sent.Get("subscription_data[metadata][plan]") != "enterprise" {
+		t.Fatalf("plan metadata missing: %v", sent)
 	}
 
 	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).
