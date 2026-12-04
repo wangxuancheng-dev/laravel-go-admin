@@ -152,6 +152,7 @@ export function SwitchField({
     );
 }
 
+/** Short exclusive choices (≈2–4). Prefer SelectField for longer option lists. */
 export function RadioField({
     id,
     label,
@@ -168,8 +169,8 @@ export function RadioField({
     disabled?: boolean;
 }) {
     return (
-        <div className="space-y-2">
-            <Label>{label}</Label>
+        <fieldset className="space-y-2">
+            <legend className="text-sm font-medium leading-none">{label}</legend>
             <RadioGroup
                 value={value}
                 onValueChange={onChange}
@@ -183,17 +184,17 @@ export function RadioField({
                         <label
                             key={option.value}
                             htmlFor={itemId}
-                            className="flex items-center gap-2 text-sm text-zinc-700"
+                            className="flex min-w-0 items-center gap-2 text-sm text-zinc-700"
                         >
-                            <RadioGroupItem id={itemId} value={option.value} />
-                            {option.label}
+                            <RadioGroupItem id={itemId} value={option.value} className="shrink-0" />
+                            <span className="min-w-0 truncate">{option.label}</span>
                         </label>
                     );
                 })}
             </RadioGroup>
             {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
             <FieldError message={error} />
-        </div>
+        </fieldset>
     );
 }
 

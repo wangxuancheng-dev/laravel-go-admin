@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { RadioField, TextField } from '@/components/form-fields';
+import { SelectField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,7 +59,7 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             onChange={(e) => form.setData('support_email', e.target.value)}
                             error={form.errors.support_email}
                         />
-                        <RadioField
+                        <SelectField
                             id="default_timezone"
                             label={t('Default timezone')}
                             disabled={!editable}

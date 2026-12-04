@@ -85,8 +85,8 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                                         const all = ids.every((id) => selected.has(id));
                                         return (
                                             <AccordionItem key={group} value={group} className="last:border-b-0">
-                                                <AccordionTrigger>
-                                                    <span className="flex items-center gap-2">
+                                                <AccordionTrigger className="hover:no-underline">
+                                                    <span className="flex items-center gap-2 font-medium">
                                                         <Checkbox
                                                             checked={all}
                                                             onCheckedChange={(checked) => toggle(ids, checked === true)}

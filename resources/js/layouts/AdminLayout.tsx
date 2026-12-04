@@ -17,6 +17,7 @@ import {
     LogOut,
     Menu,
     ScrollText,
+    Search,
     Settings,
     Shield,
     ShieldAlert,
@@ -141,11 +142,7 @@ function Account() {
                                 aria-label={t('Search pages…')}
                                 onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}
                             >
-                                <span className="text-xs text-zinc-500">
-                                    {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-                                        ? '⌘K'
-                                        : 'Ctrl+K'}
-                                </span>
+                                <Search className="h-4 w-4" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent>{t('Press Ctrl+K to open')}</TooltipContent>

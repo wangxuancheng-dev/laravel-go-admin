@@ -36,12 +36,13 @@ export function PageHeader({
             current?.href !== path && path !== home ? { label: title } : null,
         ].filter(Boolean) as Crumb[]);
 
-    // Avoid duplicating the page title when it already matches the last crumb.
+    // Drop a trailing crumb that repeats the page title; hide a lone home crumb.
     const trail = crumbs.filter((crumb, index) => !(index === crumbs.length - 1 && crumb.label === title));
+    const showTrail = trail.length > 1;
 
     return (
         <header className="space-y-3 rounded-2xl border border-zinc-200 bg-white px-6 py-4">
-            {trail.length > 0 ? (
+            {showTrail ? (
                 <Breadcrumb>
                     <BreadcrumbList>
                         {trail.map((crumb, index) => (
