@@ -83,6 +83,7 @@ type IndexQuery struct {
 	Status string `json:"status"`
 	Plan   string `json:"plan"`
 	Tag    string `json:"tag"`
+	Ending string `json:"ending"`
 	Sort   string `json:"sort"`
 	Dir    string `json:"dir"`
 }
@@ -93,6 +94,7 @@ func (q *IndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Status, rule.In("", models.TenantPending, models.TenantReady, models.TenantSuspended)),
 		rule.Field(&q.Plan, rule.Max(50)),
 		rule.Field(&q.Tag, rule.Max(30)),
+		rule.Field(&q.Ending, rule.In("", "7", "30", "expired")),
 	)
 }
 
@@ -102,7 +104,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
-	page, err := queryutil.ApplySort(q.filtered(), sort).With("domains", "tags").Paginate(r, queryutil.Page(r, 15))
+	page, err := queryutil.ApplySort(q.filtered(date.Now(r)), sort).With("domains", "tags").Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -113,6 +115,7 @@ func Index(r *web.Request) *web.Response {
 		"status":   q.Status,
 		"plan":     strings.TrimSpace(q.Plan),
 		"tag":      strings.TrimSpace(q.Tag),
+		"ending":   q.Ending,
 		"sort":     sort.Column,
 		"dir":      sort.Dir,
 		"plans":    features.Plans(),
@@ -121,7 +124,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 // filtered applies q's filters, shared by the list and its export.
-func (q IndexQuery) filtered() *model.Builder[models.Tenant] {
+func (q IndexQuery) filtered(now time.Time) *model.Builder[models.Tenant] {
 	query := model.Query[models.Tenant]()
 	if term := strings.TrimSpace(q.Q); term != "" {
 		pattern := "%" + queryutil.EscapeLike(term) + "%"
@@ -145,6 +148,14 @@ func (q IndexQuery) filtered() *model.Builder[models.Tenant] {
 			return t.Where("tag", "=", tag)
 		})
 	}
+	switch q.Ending {
+	case "7":
+		query = tenants.EndingBetween(query, now, now.AddDate(0, 0, 7))
+	case "30":
+		query = tenants.EndingBetween(query, now, now.AddDate(0, 0, 30))
+	case "expired":
+		query = tenants.Ended(query, now)
+	}
 	return query
 }
 
@@ -155,7 +166,7 @@ func Export(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := q.filtered()
+	query := q.filtered(date.Now(r))
 	return web.StreamDownload("tenants.csv", func(w io.Writer) error {
 		cw := csv.NewWriter(w)
 		if err := cw.Write([]string{

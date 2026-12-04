@@ -1,6 +1,9 @@
 package notifications
 
 import (
+	"context"
+	"slices"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -9,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -18,14 +22,22 @@ func Preferences(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
-	rows, err := actions.ListPreferences(r, user.ID)
+	rows, err := actions.ListPreferences(r, user.ID, events(r))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/notifications/Preferences", inertia.Props{
 		"preferences": rows,
-		"events":      models.NotificationEvents(),
+		"events":      events(r),
 	})
+}
+
+// events lists what the console's users can be notified of.
+func events(ctx context.Context) []string {
+	if tenancy.ScopeOf(ctx) == module.Platform {
+		return models.PlatformNotificationEvents()
+	}
+	return models.NotificationEvents()
 }
 
 type PrefForm struct {
@@ -35,14 +47,12 @@ type PrefForm struct {
 }
 
 func (f *PrefForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Event, rule.Required, rule.In(
-			models.NotifyUserCreated,
-			models.NotifyExportReady,
-			models.NotifyWebhookFailed,
-			models.NotifySecurity,
-		)),
-	)
+	return validation.For(f, rule.Field(&f.Event, rule.Required, rule.Func(func(ctx context.Context, field validation.Field) error {
+		if !slices.Contains(events(ctx), field.String()) {
+			return field.Fail("The selected :attribute is invalid.")
+		}
+		return nil
+	})))
 }
 
 func UpdatePreferences(r *web.Request) *web.Response {

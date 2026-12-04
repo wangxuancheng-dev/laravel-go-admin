@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"errors"
 
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -45,7 +46,7 @@ func UpsertPreference(ctx context.Context, userID int64, event string, mailOn, i
 	return model.Update(ctx, &row, db.Values{"mail": mailOn, "in_app": inApp})
 }
 
-func ListPreferences(ctx context.Context, userID int64) ([]models.NotificationPreference, error) {
+func ListPreferences(ctx context.Context, userID int64, events []string) ([]models.NotificationPreference, error) {
 	existing, err := model.Query[models.NotificationPreference]().
 		Where("user_id", "=", userID).
 		Get(ctx)
@@ -56,8 +57,8 @@ func ListPreferences(ctx context.Context, userID int64) ([]models.NotificationPr
 	for _, row := range existing {
 		byEvent[row.Event] = row
 	}
-	out := make([]models.NotificationPreference, 0, len(models.NotificationEvents()))
-	for _, event := range models.NotificationEvents() {
+	out := make([]models.NotificationPreference, 0, len(events))
+	for _, event := range events {
 		if row, ok := byEvent[event]; ok {
 			out = append(out, row)
 			continue
@@ -96,4 +97,22 @@ func NotifyUserPreferred(ctx context.Context, userID int64, typ, title, body str
 		Text:    title + "\n\n" + body,
 	})
 	return nil
+}
+
+// NotifyUsersWith notifies, by their preferences, every live user in ctx's
+// database who holds permission (admins hold them all). One user's failure
+// doesn't stop the rest.
+func NotifyUsersWith(ctx context.Context, permission, typ, title, body string) error {
+	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").Get(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, user := range users {
+		if !user.HasPermission(permission) {
+			continue
+		}
+		errs = append(errs, NotifyUserPreferred(ctx, user.ID, typ, title, body))
+	}
+	return errors.Join(errs...)
 }

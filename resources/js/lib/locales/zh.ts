@@ -286,6 +286,19 @@ export const zh: Record<string, string> = {
     'export.ready': '导出就绪',
     'webhook.failed': 'Webhook 失败',
     security: '安全事件',
+    'tenant_operation.failed': '租户运维任务失败',
+    'Tenant operation failed': '租户运维任务失败',
+    'plan.ending': '套餐即将到期',
+    'Plan ending soon': '套餐即将到期',
+    'Plan ends': '套餐到期',
+    'Any time': '不限',
+    'Within 7 days': '7 天内',
+    'Within 30 days': '30 天内',
+    'Already ended': '已到期',
+    'Expires {date}': '{date} 到期',
+    'Trial ends {date}': '试用 {date} 结束',
+    'Ended {date}': '已于 {date} 到期',
+    'Plans ending in 7 days': '7 天内到期',
     Welcome: '欢迎',
     'Your account is ready.': '你的账户已就绪。',
     'Export ready': '导出已就绪',
@@ -823,6 +836,17 @@ export const zhFields: Record<string, string> = {
 
 /** The framework's English validation and operation messages; $1, $2 are the captured parts. */
 export const zhPatterns: [RegExp, string][] = [
+    [/^The (\S+) plan of (.+) \((\S+)\) ends on (.+)\.$/, '$2（$3）的 $1 套餐将于 $4 到期。'],
+    [/^The (\S+) trial of (.+) \((\S+)\) ends on (.+)\.$/, '$2（$3）的 $1 试用将于 $4 结束。'],
+    [
+        /^Your (\S+) plan ends on (.+)\. Renew to keep its features\.$/,
+        '你的 $1 套餐将于 $2 到期，请续费以保留相关功能。',
+    ],
+    [
+        /^Your (\S+) trial ends on (.+)\. Renew to keep its features\.$/,
+        '你的 $1 试用将于 $2 结束，请续费以保留相关功能。',
+    ],
+    [/^(\S+) on (\S+) failed: (.+)$/, '租户 $2 的 $1 任务失败：$3'],
     [/^The database answered in (\d+) ms\.$/, '数据库连接正常，耗时 $1 毫秒。'],
     [/^The (.+) field is required\.$/, '$1不能为空。'],
     [/^The (.+) field must be a valid email address\.$/, '$1必须是有效的邮箱地址。'],

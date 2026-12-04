@@ -17,6 +17,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/commands"
 	"app/internal/metering"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -295,4 +296,132 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).
 		AssertFlash("error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
 	as.Get(path).AssertProp("stripe_url", "https://dashboard.stripe.com/customers/cus_9")
+}
+
+func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	ctx := client.Context()
+	tenant := provisionAcme(t, client)
+	viewer := userWith(t, client, "viewer@example.com", "platform.tenants.view")
+	if err := tenants.SetStatus(ctx, &tenant, models.TenantSuspended); err != nil {
+		t.Fatal(err)
+	}
+	missing := "acme-19990101.sqlite"
+	op := models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationRestore,
+		Status: models.OperationQueued, Backup: &missing,
+	}
+	if err := model.Create(ctx, &op); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.RunTenantOperation{OperationID: op.ID}).AssertSucceeded()
+
+	client.AssertDatabaseHas("tenant_operations", db.Values{"id": op.ID, "status": models.OperationFailed})
+	client.AssertDatabaseHas("notifications", db.Values{
+		"user_id": admin.ID, "type": models.NotifyOperationFailed, "title": "Tenant operation failed",
+	})
+	client.AssertDatabaseMissing("notifications", db.Values{"user_id": viewer.ID})
+}
+
+func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+	as := client.ActingAs(&admin)
+
+	as.Get(platformURL+"/platform/notifications/preferences").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("preferences", 6)
+		props.Equals("preferences.5.event", models.NotifyOperationFailed)
+		props.Etc()
+	})
+	as.Put(platformURL+"/platform/notifications/preferences", url.Values{
+		"event": {models.NotifyOperationFailed}, "mail": {"0"}, "in_app": {"1"},
+	}).AssertRedirect("/platform/notifications/preferences")
+
+	owner := client.NewBrowser()
+	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	owner.Get(acmeURL+"/notifications/preferences").AssertProp("events", models.NotificationEvents())
+	owner.Put(acmeURL+"/notifications/preferences", url.Values{"event": {models.NotifyOperationFailed}}).
+		AssertInvalid("event")
+}
+
+func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	now := time.Now().UTC()
+	soon, later, past := now.Add(3*24*time.Hour), now.Add(20*24*time.Hour), now.Add(-time.Hour)
+	for _, tenant := range []models.Tenant{
+		{Code: "acme", Plan: "pro", TrialEndsAt: &soon},
+		{Code: "globex", Plan: "pro", PlanExpiresAt: &later, TrialEndsAt: &soon},
+		{Code: "initech", Plan: "pro", PlanExpiresAt: &past},
+		{Code: "hooli", Plan: "free", TrialEndsAt: &soon},
+	} {
+		tenant.Name, tenant.Status, tenant.DatabaseURL = tenant.Code, models.TenantReady, "unused"
+		if err := model.Create(client.Context(), &tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&admin)
+
+	expect := func(ending string, codes ...string) {
+		t.Helper()
+		as.Get(platformURL+"/platform/tenants?sort=code&dir=asc&ending="+ending).AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("tenants.data", len(codes))
+			for i, code := range codes {
+				props.Equals("tenants.data."+strconv.Itoa(i)+".code", code)
+			}
+			props.Etc()
+		})
+	}
+	expect("7", "acme")
+	expect("30", "acme", "globex")
+	expect("expired", "initech")
+	as.Get(platformURL+"/platform/tenants?ending=90").AssertProp("ending", "").AssertProp("tenants.total", 4)
+	as.Get(platformURL+"/platform/dashboard").AssertProp("stats.ending", 1)
+}
+
+func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	ctx := client.Context()
+	acme := provisionAcme(t, client)
+	hour := time.Now().UTC().Truncate(time.Hour)
+	inAWeek, tomorrow, inThreeDays := hour.Add(7*24*time.Hour-2*time.Hour), hour.Add(12*time.Hour), hour.Add(3*24*time.Hour)
+	if err := model.Update(ctx, &acme, db.Values{"plan": "pro", "trial_ends_at": inAWeek}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tenant := range []models.Tenant{
+		{Code: "globex", Status: models.TenantPending, Plan: "pro", PlanExpiresAt: &tomorrow},
+		{Code: "initech", Status: models.TenantReady, Plan: "pro", PlanExpiresAt: &inThreeDays},
+	} {
+		tenant.Name, tenant.DatabaseURL = tenant.Code, "unused"
+		if err := model.Create(ctx, &tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := commands.RemindEndingPlans(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	at := func(deadline time.Time) string { return deadline.Format("2006-01-02 15:04") + " UTC" }
+	client.AssertDatabaseHas("notifications", db.Values{
+		"user_id": admin.ID, "type": models.NotifyPlanEnding,
+		"body": "The pro trial of Acme (acme) ends on " + at(inAWeek) + ".",
+	})
+	client.AssertDatabaseHas("notifications", db.Values{
+		"user_id": admin.ID, "body": "The pro plan of globex (globex) ends on " + at(tomorrow) + ".",
+	})
+	client.AssertDatabaseCount("notifications", 2)
+
+	tenantCtx, err := tenancy.Enter(ctx, findTenant(t, client, "acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes, err := model.Query[models.Notification]().Where("type", "=", models.NotifyPlanEnding).Get(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Your pro trial ends on " + at(inAWeek) + ". Renew to keep its features."; len(notes) != 1 || notes[0].Body != want {
+		t.Fatalf("tenant notifications %+v, want one saying %q", notes, want)
+	}
 }

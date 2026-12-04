@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/actions/tenants"
+	"app/events"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -130,7 +131,15 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	if op.Backup != nil {
 		values["backup"] = *op.Backup
 	}
-	return model.Update(ctx, &op, values)
+	if err := model.Update(ctx, &op, values); err != nil {
+		return err
+	}
+	if runErr != nil {
+		events.Publish(ctx, events.TenantOperationFailed{
+			OperationID: op.ID, TenantID: op.TenantID, TenantCode: op.TenantCode, Kind: op.Kind, Message: runErr.Error(),
+		})
+	}
+	return nil
 }
 
 func run(ctx context.Context, op *models.TenantOperation) (string, error) {

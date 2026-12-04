@@ -33,16 +33,19 @@ func (t Tenant) IsServing() bool {
 	return t.Status == TenantReady
 }
 
+// Deadline is when the plan drops to free: its expiry or, with no expiry set,
+// the end of its trial. Nil means no limit.
+func (t Tenant) Deadline() *time.Time {
+	if t.PlanExpiresAt != nil {
+		return t.PlanExpiresAt
+	}
+	return t.TrialEndsAt
+}
+
 // PlanActive reports whether the tenant's paid/trial window has not expired.
 func (t Tenant) PlanActive(now time.Time) bool {
-	if t.PlanExpiresAt != nil && !t.PlanExpiresAt.After(now) {
-		return false
-	}
-	// Trial-only window (no paid expiry set): drop to free after trial_ends_at.
-	if t.PlanExpiresAt == nil && t.TrialEndsAt != nil && !t.TrialEndsAt.After(now) {
-		return false
-	}
-	return true
+	deadline := t.Deadline()
+	return deadline == nil || deadline.After(now)
 }
 
 // EffectivePlan is the plan used for feature checks after expiry/trial rules.

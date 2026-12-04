@@ -1,10 +1,12 @@
 package platformdashboard
 
 import (
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions/tenants"
 	"app/internal/metering"
 	"app/models"
 )
@@ -13,7 +15,7 @@ import (
 const usageDays = 7
 
 func Show(r *web.Request) *web.Response {
-	tenants, err := model.Query[models.Tenant]().Count(r)
+	total, err := model.Query[models.Tenant]().Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -26,6 +28,12 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	suspended, err := model.Query[models.Tenant]().Where("status", "=", models.TenantSuspended).Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	now := date.Now(r)
+	ending, err := tenants.EndingBetween(model.Query[models.Tenant](), now, now.AddDate(0, 0, 7)).Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -54,10 +62,11 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.Render("platform/Dashboard", inertia.Props{
 		"stats": map[string]int{
-			"tenants":   tenants,
+			"tenants":   total,
 			"ready":     ready,
 			"pending":   pending,
 			"suspended": suspended,
+			"ending":    ending,
 		},
 		"active_ops": activeOps,
 		"failed_ops": failedOps,

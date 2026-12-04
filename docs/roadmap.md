@@ -19,7 +19,7 @@
 - Impersonation banner + exit; post-create tenant name/domains edit
 - `make:module` scaffold CLI; webhook/API-client secret rotation
 - Queued security-log exports; configurable log retention; editable API quotas
-- Platform: re-point a suspended tenant's database, plan trial/expiry dates, retry failed operations with a full history, tenant notes and tags, cross-tenant API usage top 10, Stripe customer links, database probes, tenant list CSV export
+- Platform: re-point a suspended tenant's database, plan trial/expiry dates, retry failed operations with a full history, tenant notes and tags, cross-tenant API usage top 10, Stripe customer links, database probes, tenant list CSV export, alerts on failed tenant operations, plan-ending filter and reminders
 
 ## Next
 

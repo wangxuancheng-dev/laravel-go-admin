@@ -8,6 +8,9 @@ const (
 	NotifyExportReady   = "export.ready"
 	NotifyWebhookFailed = "webhook.failed"
 	NotifySecurity      = "security"
+	NotifyPlanEnding    = "plan.ending"
+	// NotifyOperationFailed reaches platform operators only.
+	NotifyOperationFailed = "tenant_operation.failed"
 )
 
 type NotificationPreference struct {
@@ -21,5 +24,10 @@ type NotificationPreference struct {
 }
 
 func NotificationEvents() []string {
-	return []string{NotifyUserCreated, NotifyExportReady, NotifyWebhookFailed, NotifySecurity}
+	return []string{NotifyUserCreated, NotifyExportReady, NotifyWebhookFailed, NotifySecurity, NotifyPlanEnding}
+}
+
+// PlatformNotificationEvents adds the events only platform operators receive.
+func PlatformNotificationEvents() []string {
+	return append(NotificationEvents(), NotifyOperationFailed)
 }

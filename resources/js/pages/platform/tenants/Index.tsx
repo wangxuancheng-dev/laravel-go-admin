@@ -17,12 +17,40 @@ import type { Paginator, Tenant } from '@/types';
 
 const column = createColumnHelper<Tenant>();
 
+const endingLabels: Record<string, string> = {
+    '7': 'Within 7 days',
+    '30': 'Within 30 days',
+    expired: 'Already ended',
+};
+
+/** The plan, with when it drops to free: its expiry or, without one, the end of its trial. */
+function PlanCell({ tenant }: { tenant: Tenant }) {
+    const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const plan = tenant.plan || 'free';
+    const deadline = tenant.plan_expires_at ?? tenant.trial_ends_at;
+    if (plan === 'free' || !deadline) return <>{t(plan)}</>;
+    const ended = new Date(deadline).getTime() <= Date.now();
+    const label = tenant.plan_expires_at
+        ? t('Expires {date}', { date: formatDateTime(deadline) })
+        : t('Trial ends {date}', { date: formatDateTime(deadline) });
+    return (
+        <div className="space-y-0.5">
+            <div>{t(plan)}</div>
+            <div className={ended ? 'text-xs text-red-600' : 'text-xs text-muted-foreground'}>
+                {ended ? t('Ended {date}', { date: formatDateTime(deadline) }) : label}
+            </div>
+        </div>
+    );
+}
+
 export default function TenantsIndex({
     tenants,
     q = '',
     status = '',
     plan = '',
     tag = '',
+    ending = '',
     plans = [],
     all_tags: allTags,
     sort = 'id',
@@ -33,6 +61,7 @@ export default function TenantsIndex({
     status?: string;
     plan?: string;
     tag?: string;
+    ending?: string;
     plans?: string[];
     all_tags?: string[];
     sort?: string;
@@ -43,7 +72,7 @@ export default function TenantsIndex({
     const manage = useCan()('platform.tenants.manage');
     const list = useListQuery(
         '/platform/tenants',
-        { q, status, plan, tag, sort, dir },
+        { q, status, plan, tag, ending, sort, dir },
         { sortable: ['id', 'code', 'name', 'status', 'plan', 'created_at'] },
     );
 
@@ -87,7 +116,7 @@ export default function TenantsIndex({
             }),
             column.accessor('plan', {
                 header: t('Plan'),
-                cell: (info) => t(info.getValue() || 'free'),
+                cell: ({ row }) => <PlanCell tenant={row.original} />,
             }),
             column.accessor((row) => row.domains?.map((d) => d.host).join(', ') || '-', {
                 id: 'domains',
@@ -132,6 +161,7 @@ export default function TenantsIndex({
                         },
                         plan: { label: t('Plan'), display: (value) => t(value) },
                         tag: { label: t('Tag') },
+                        ending: { label: t('Plan ends'), display: (value) => t(endingLabels[value] ?? value) },
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
@@ -168,6 +198,21 @@ export default function TenantsIndex({
                             value={list.values.tag}
                             onChange={(value) => list.set({ tag: value })}
                         />
+                    </FilterField>
+                    <FilterField id="ending" label={t('Plan ends')}>
+                        <select
+                            id="ending"
+                            className={filterSelectClass}
+                            value={list.values.ending}
+                            onChange={(e) => list.set({ ending: e.target.value })}
+                        >
+                            <option value="">{t('Any time')}</option>
+                            {Object.entries(endingLabels).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {t(label)}
+                                </option>
+                            ))}
+                        </select>
                     </FilterField>
                 </ListFilters>
                 <DataTable

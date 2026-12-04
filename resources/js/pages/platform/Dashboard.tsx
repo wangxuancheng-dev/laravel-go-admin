@@ -14,7 +14,7 @@ export default function PlatformDashboard({
     top_usage: topUsage = [],
     usage_days: usageDays = 7,
 }: {
-    stats: { tenants: number; ready: number; pending: number; suspended: number };
+    stats: { tenants: number; ready: number; pending: number; suspended: number; ending: number };
     active_ops?: TenantOperation[];
     failed_ops?: TenantOperation[];
     top_usage?: TenantCalls[];
@@ -25,7 +25,7 @@ export default function PlatformDashboard({
     return (
         <Page title={t('Platform dashboard')}>
             <div className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
                     <StatCard title={t('Tenants')} value={stats.tenants} href="/platform/tenants" />
                     <StatCard title={t('Ready')} value={stats.ready} href="/platform/tenants?status=ready" />
                     <StatCard title={t('Pending')} value={stats.pending} href="/platform/tenants?status=pending" />
@@ -33,6 +33,11 @@ export default function PlatformDashboard({
                         title={t('Suspended')}
                         value={stats.suspended}
                         href="/platform/tenants?status=suspended"
+                    />
+                    <StatCard
+                        title={t('Plans ending in 7 days')}
+                        value={stats.ending}
+                        href="/platform/tenants?ending=7"
                     />
                 </div>
 
