@@ -46,6 +46,20 @@ func TestTwoFactorChallengeAfterLogin(t *testing.T) {
 	client.Get("/dashboard").AssertOK()
 }
 
+func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	secret := enableTwoFactor(t, client, &admin)
+	code, err := totp.Code(secret, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.WithSession(map[string]any{
+		"two_factor:id": admin.ID, "two_factor:remember": false, "two_factor:console": "tenant:99",
+	}).Post("/two-factor/challenge", url.Values{"code": {code}}).
+		AssertRedirect("/login")
+}
+
 func TestGuestSeesBillingPage(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/billing").AssertOK().AssertInertia("admin/billing/Index")

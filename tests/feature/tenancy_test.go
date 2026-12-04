@@ -221,6 +221,17 @@ func TestSessionFromAnotherTenantIsLoggedOut(t *testing.T) {
 		AssertRedirect(platformURL + "/login")
 }
 
+func TestSessionWithoutConsoleBindingIsLoggedOut(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+
+	// A session user id without tenancy.console (and without remember_web) must
+	// not be re-bound to whatever host is hit — especially under SESSION_DOMAIN.
+	client.WithSession(map[string]any{"_auth.web.id": strconv.FormatInt(admin.ID, 10)}).
+		ActingAs(&admin).
+		Get(platformURL + "/platform/dashboard").
+		AssertRedirect(platformURL + "/login")
+}
+
 func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 

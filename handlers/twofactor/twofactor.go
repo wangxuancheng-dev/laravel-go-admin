@@ -23,6 +23,7 @@ import (
 const (
 	sessionUserID   = "two_factor:id"
 	sessionRemember = "two_factor:remember"
+	sessionConsole  = "two_factor:console"
 )
 
 func Challenge(r *web.Request) *web.Response {
@@ -155,6 +156,11 @@ func Disable(r *web.Request) *web.Response {
 }
 
 func pendingID(r *web.Request) (int64, bool) {
+	bound, _ := r.Session().Get(sessionConsole).(string)
+	if bound == "" || bound != tenancy.Binding(r) {
+		clearPending(r)
+		return 0, false
+	}
 	switch v := r.Session().Get(sessionUserID).(type) {
 	case int64:
 		return v, true
@@ -168,11 +174,12 @@ func pendingID(r *web.Request) (int64, bool) {
 }
 
 func clearPending(r *web.Request) {
-	r.Session().Forget(sessionUserID, sessionRemember)
+	r.Session().Forget(sessionUserID, sessionRemember, sessionConsole)
 }
 
 // StartChallenge stores pending login after password succeeded.
 func StartChallenge(r *web.Request, userID int64, remember bool) {
 	r.Session().Put(sessionUserID, userID)
 	r.Session().Put(sessionRemember, remember)
+	r.Session().Put(sessionConsole, tenancy.Binding(r))
 }

@@ -22,8 +22,13 @@ var (
 	ErrTenantNotSuspended = errors.New("suspend the tenant first")
 )
 
-// staleAfter frees a tenant whose operation was lost, such as to a crashed worker.
-const staleAfter = time.Hour
+// staleQueued frees a tenant whose queued operation never started (lost from the queue).
+// staleRunning is much longer so a live worker mid-migrate/backup/delete is not
+// overlapped; only a truly abandoned Running row eventually unlocks the tenant.
+const (
+	staleQueued  = time.Hour
+	staleRunning = 24 * time.Hour
+)
 
 // StartTenantOperation records an operation on tenant and queues it. Restoring
 // and deleting require a suspended tenant, and a tenant runs one operation at a time.
@@ -89,10 +94,19 @@ func claim(ctx context.Context, tenant models.Tenant, kind, backup string, opera
 
 // TenantBusy reports whether an operation on the tenant is queued or running.
 func TenantBusy(ctx context.Context, tenantID int64) (bool, error) {
+	now := date.Now(ctx)
+	queued, err := model.Query[models.TenantOperation]().
+		Where("tenant_id", "=", tenantID).
+		Where("status", "=", models.OperationQueued).
+		Where("updated_at", ">", now.Add(-staleQueued)).
+		Exists(ctx)
+	if err != nil || queued {
+		return queued, err
+	}
 	return model.Query[models.TenantOperation]().
 		Where("tenant_id", "=", tenantID).
-		WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
-		Where("updated_at", ">", date.Now(ctx).Add(-staleAfter)).
+		Where("status", "=", models.OperationRunning).
+		Where("updated_at", ">", now.Add(-staleRunning)).
 		Exists(ctx)
 }
 

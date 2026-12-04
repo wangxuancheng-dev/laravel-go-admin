@@ -154,17 +154,35 @@ func Handle(r *web.Request) *web.Response {
 }
 
 func findSubscriptionTenant(platform context.Context, customer, tenantCode string) (models.Tenant, error) {
+	var byCustomer *models.Tenant
 	if customer != "" {
 		tenant, err := model.Query[models.Tenant]().Where("stripe_customer_id", "=", customer).First(platform)
 		if err == nil {
-			return tenant, nil
-		}
-		if !db.IsNotFound(err) {
+			byCustomer = &tenant
+		} else if !db.IsNotFound(err) {
 			return models.Tenant{}, err
 		}
 	}
 	if tenantCode != "" {
-		return model.Query[models.Tenant]().Where("code", "=", tenantCode).First(platform)
+		tenant, err := model.Query[models.Tenant]().Where("code", "=", tenantCode).First(platform)
+		if err != nil {
+			if db.IsNotFound(err) {
+				if byCustomer != nil {
+					// Metadata disagrees with the customer row — refuse rather than
+					// update the wrong tenant.
+					return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+				}
+				return models.Tenant{}, err
+			}
+			return models.Tenant{}, err
+		}
+		if byCustomer != nil && byCustomer.ID != tenant.ID {
+			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+		}
+		return tenant, nil
+	}
+	if byCustomer != nil {
+		return *byCustomer, nil
 	}
 	return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
 }

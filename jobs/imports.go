@@ -25,6 +25,9 @@ import (
 	"app/models"
 )
 
+// MaxUsersCSVBytes caps a user-import CSV in the upload handler and this job.
+const MaxUsersCSVBytes = 10 << 20
+
 // ImportUsers creates users from a CSV with header name,email,password.
 type ImportUsers struct {
 	tenancy.ConsoleJob
@@ -62,6 +65,9 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	raw, err := tenancy.PrivateDisk().Get(ctx, tenancy.FilePath(ctx, "imports/"+pathBase(*job.Path)))
 	if err != nil {
 		return failImport(ctx, &job, err)
+	}
+	if len(raw) > MaxUsersCSVBytes {
+		return failImport(ctx, &job, fmt.Errorf("import file exceeds %d bytes", MaxUsersCSVBytes))
 	}
 
 	reader := csv.NewReader(bytes.NewReader(raw))

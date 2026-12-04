@@ -162,8 +162,14 @@ func ChunkStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(401)
+	}
 	disk := tenancy.PrivateDisk()
-	chunkRel := "media/chunks/" + form.UploadID
+	// Scope by user so another operator in the same tenant cannot append to
+	// or finish someone else's upload_id.
+	chunkRel := "media/chunks/" + strconv.FormatInt(user.ID, 10) + "/" + form.UploadID
 	if err := writeChunk(r, disk, chunkRel+"/"+strconv.Itoa(form.Index)+".part", form.Chunk); err != nil {
 		return web.Fail(err)
 	}

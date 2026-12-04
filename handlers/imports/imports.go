@@ -24,7 +24,7 @@ type UsersUpload struct {
 }
 
 func (f *UsersUpload) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.File, rule.Required, rule.File, rule.Extensions("csv")))
+	return validation.For(f, rule.Field(&f.File, rule.Required, rule.File, rule.Extensions("csv"), rule.Max(jobs.MaxUsersCSVBytes>>10)))
 }
 
 func Index(r *web.Request) *web.Response {
@@ -62,9 +62,12 @@ func StoreUsers(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	defer src.Close()
-	data, err := io.ReadAll(src)
+	data, err := io.ReadAll(io.LimitReader(src, jobs.MaxUsersCSVBytes+1))
 	if err != nil {
 		return web.Fail(err)
+	}
+	if len(data) > jobs.MaxUsersCSVBytes {
+		return web.Invalid("file", "The file must not be greater than 10240 kilobytes.")
 	}
 	if err := tenancy.PrivateDisk().Put(r, scoped, data); err != nil {
 		return web.Fail(err)
