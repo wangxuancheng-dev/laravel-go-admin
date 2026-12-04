@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -49,4 +50,16 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 		GetJSON(acmeURL + "/api/v1/me").
 		AssertOK().
 		AssertJSON(map[string]any{"email": "owner@acme.test"})
+
+	session := platform.PostJSON(path+"/impersonation", map[string]string{
+		"email": "owner@acme.test",
+		"mode":  "session",
+	}).AssertCreated()
+	link := session.JSON[struct {
+		URL string `json:"url"`
+	}]()
+	if !strings.HasPrefix(link.URL, acmeURL+"/impersonate/") {
+		t.Fatalf("session link %q should start with %s/impersonate/", link.URL, acmeURL)
+	}
+	client.NewBrowser().Get(link.URL).AssertRedirect(acmeURL + "/dashboard")
 }

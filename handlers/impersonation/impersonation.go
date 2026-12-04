@@ -67,7 +67,7 @@ func Store(r *web.Request) *web.Response {
 		if err := tenancy.Cache(tenantCtx).Put(tenantCtx, key, user.ID, 5*time.Minute); err != nil {
 			return web.Fail(err)
 		}
-		link := fmt.Sprintf("http://%s/impersonate/%s", host, code)
+		link := tenancy.TenantURL(r, tenant.Code, "/impersonate/"+code)
 		payload := map[string]any{
 			"mode":      "session",
 			"url":       link,

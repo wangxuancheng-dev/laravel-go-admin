@@ -27,8 +27,7 @@ func Store(r *web.Request) *web.Response {
 	if err := tenancy.Cache(tenancy.Platform(r)).Put(r, key, tenant.Code, 7*24*time.Hour); err != nil {
 		return web.Fail(err)
 	}
-	host := tenant.Code + "." + tenancy.ConfigFrom(r).BaseDomain
-	link := fmt.Sprintf("http://%s/register?invite=%s", host, code)
+	link := tenancy.TenantURL(r, tenant.Code, "/register") + "?invite=" + code
 	if r.ExpectsJSON() {
 		return web.Created(map[string]any{"invite": code, "url": link, "tenant": tenant.Code})
 	}

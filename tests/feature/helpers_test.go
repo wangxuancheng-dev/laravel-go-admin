@@ -29,4 +29,5 @@ var tenancyOn = laraveltest.Env(map[string]string{
 	"TENANCY_ENABLED":     "true",
 	"PLATFORM_HOST":       "platform.test",
 	"TENANCY_BASE_DOMAIN": "tenants.test",
+	"APP_URL":             "http://platform.test",
 })
