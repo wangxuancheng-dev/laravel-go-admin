@@ -140,7 +140,9 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 ## Production notes
 
 - Laravel's `middleware.TrustHosts` only answers `APP_URL` and its subdomains. With tenancy on, `bootstrap` swaps it for `tenancy.TrustHosts`, because `tenancy.Resolve` already answers 404 for any host that isn't the platform host, a tenant subdomain or a registered tenant domain. With tenancy off, the framework's check stays.
-- Run a queue worker (`laravel queue:work`) for tenant operations; with `QUEUE_CONNECTION=sync` they run inside the request.
+- Run the HTTP server, queue workers, and scheduler as **separate processes** (Compose already splits `app` and `queue`). With `QUEUE_CONNECTION=sync`, jobs run inside the request and you don't need a worker.
+- Scale web and workers across machines freely: share `QUEUE_CONNECTION` (`redis` or `database`) and listen with `laravel queue:work --queue=slow,default` (optional `--concurrency=N`). One worker fleet serves every tenant; after deploy run `laravel queue:restart`.
+- Run the scheduler on **one** host only (`* * * * * ./app schedule:run`, or a single `schedule:work`). If several hosts run it, mark tasks with `OnOneRunner()` (and `WithoutOverlapping` for long runs) and use a shared `CACHE_STORE` (`redis` or `database`) so locks work across processes. Most entries in `commands/schedule.go` only dispatch jobs, so heavy work still lands on the workers.
 - Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres `max_connections` for (active tenants × that cap × processes).
 - SQLite tenants only suit a single server; use Postgres once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies; `GuardSession` protects you either way.
