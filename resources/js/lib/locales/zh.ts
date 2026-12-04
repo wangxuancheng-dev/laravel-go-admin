@@ -107,6 +107,8 @@ export const zh: Record<string, string> = {
     'No pages found.': '未找到页面。',
     Pages: '页面',
     'Press Ctrl+K to open': '按 Ctrl+K 打开',
+    'Full width': '全宽',
+    'Comfortable width': '适中宽度',
     From: '开始时间',
     To: '结束时间',
     Filter: '筛选',

@@ -36,6 +36,7 @@ import { CommandPalette, OPEN_COMMAND_PALETTE } from '@/components/command-palet
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
+import { ShellWidthSwitcher } from '@/components/shell-width-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Toaster } from '@/components/toaster';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -44,6 +45,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
+import { useShellWidth } from '@/lib/shell-width';
 import { cn, useBase } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
@@ -283,6 +285,7 @@ function Account() {
                         <TooltipContent>{t('Press Ctrl+K to open')}</TooltipContent>
                     </Tooltip>
                     <NotificationBell />
+                    <ShellWidthSwitcher />
                     <TimezoneSwitcher />
                     <LocaleSwitcher />
                 </div>
@@ -298,6 +301,8 @@ function Account() {
 export default function AdminLayout({ children }: PropsWithChildren) {
     const { props, url } = usePage<SharedProps>();
     const t = useT();
+    const shellWidth = useShellWidth();
+    const shellMax = shellWidth === 'full' ? 'max-w-none' : 'max-w-7xl';
     const [menuOpen, setMenuOpen] = useState(false);
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
     const current = props.menus.find((item) => {
@@ -316,7 +321,12 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                 <div className="min-h-screen bg-zinc-50 text-zinc-900">
                     {impersonating ? (
                         <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
-                            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 lg:px-8">
+                            <div
+                                className={cn(
+                                    'mx-auto flex flex-wrap items-center justify-between gap-2 lg:px-8',
+                                    shellMax,
+                                )}
+                            >
                                 <p>
                                     {t('Viewing as {email}', { email: impersonating.email })}
                                     {impersonating.tenant ? (
@@ -362,11 +372,12 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                 </div>
                                 <div className="truncate font-semibold">{current ? t(current.title) : consoleName}</div>
                             </div>
+                            <ShellWidthSwitcher />
                             <NotificationBell />
                         </div>
                     </header>
 
-                    <div className="mx-auto flex min-h-screen max-w-7xl gap-6 px-4 py-6 lg:px-8">
+                    <div className={cn('mx-auto flex min-h-screen gap-6 px-4 py-6 lg:px-8', shellMax)}>
                         <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-4 lg:flex">
                             <div className="mb-6 px-2">
                                 <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
