@@ -1,0 +1,38 @@
+import ReactMarkdown from 'react-markdown';
+import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
+
+import { cn } from '@/lib/utils';
+
+const previewClass = cn(
+    'max-w-none text-sm leading-relaxed text-zinc-800',
+    '[&_:first-child]:mt-0 [&_:last-child]:mb-0',
+    '[&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:tracking-tight',
+    '[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold',
+    '[&_h3]:mt-3 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold',
+    '[&_p]:my-2',
+    '[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5',
+    '[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5',
+    '[&_li]:my-0.5',
+    '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-zinc-200 [&_blockquote]:pl-3 [&_blockquote]:text-zinc-600',
+    '[&_a]:font-medium [&_a]:text-zinc-900 [&_a]:underline [&_a]:underline-offset-2',
+    '[&_img]:my-3 [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-lg [&_img]:border [&_img]:border-zinc-200',
+    '[&_code]:rounded [&_code]:bg-zinc-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em]',
+    '[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-zinc-900 [&_pre]:p-3 [&_pre]:text-zinc-50',
+    '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit',
+    '[&_hr]:my-4 [&_hr]:border-zinc-200',
+    '[&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_table]:text-left',
+    '[&_th]:border [&_th]:border-zinc-200 [&_th]:bg-zinc-50 [&_th]:px-2 [&_th]:py-1',
+    '[&_td]:border [&_td]:border-zinc-200 [&_td]:px-2 [&_td]:py-1',
+);
+
+/** Safe Markdown → HTML preview used by MarkdownField and anywhere else we show body text. */
+export function MarkdownPreview({ value, className }: { value: string; className?: string }) {
+    return (
+        <div className={cn(previewClass, className)}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
+                {value}
+            </ReactMarkdown>
+        </div>
+    );
+}

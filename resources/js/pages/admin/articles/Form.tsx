@@ -34,7 +34,7 @@ export default function ArticleForm({ article }: { article: Article | null }) {
         <Page title={title}>
             <Card>
                 <CardContent className="p-6">
-                    <form className="max-w-2xl space-y-4" onSubmit={submit}>
+                    <form className="max-w-4xl space-y-4" onSubmit={submit}>
                         <TextField
                             id="title"
                             label={t('Title')}
@@ -64,9 +64,9 @@ export default function ArticleForm({ article }: { article: Article | null }) {
                         <MarkdownField
                             id="body"
                             label={t('Body')}
-                            rows={12}
+                            rows={16}
                             value={form.data.body}
-                            onChange={(e) => form.setData('body', e.target.value)}
+                            onChange={(value) => form.setData('body', value)}
                             error={form.errors.body}
                         />
                         <label className="flex items-center gap-2 text-sm">
