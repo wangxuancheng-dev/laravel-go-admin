@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { RadioField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,28 +59,20 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             onChange={(e) => form.setData('support_email', e.target.value)}
                             error={form.errors.support_email}
                         />
-                        <div className="space-y-2">
-                            <label htmlFor="default_timezone" className="text-sm font-medium">
-                                {t('Default timezone')}
-                            </label>
-                            <select
-                                id="default_timezone"
-                                disabled={!editable}
-                                className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm disabled:opacity-60"
-                                value={form.data.default_timezone}
-                                onChange={(e) => form.setData('default_timezone', e.target.value)}
-                            >
-                                <option value="UTC">UTC</option>
-                                <option value="Asia/Shanghai">Asia/Shanghai</option>
-                                <option value="America/New_York">America/New_York</option>
-                                <option value="Europe/London">Europe/London</option>
-                            </select>
-                            {form.errors.default_timezone ? (
-                                <p role="alert" className="text-sm text-red-600">
-                                    {t(form.errors.default_timezone)}
-                                </p>
-                            ) : null}
-                        </div>
+                        <RadioField
+                            id="default_timezone"
+                            label={t('Default timezone')}
+                            disabled={!editable}
+                            value={form.data.default_timezone}
+                            onChange={(value) => form.setData('default_timezone', value)}
+                            error={form.errors.default_timezone}
+                            options={[
+                                { value: 'UTC', label: 'UTC' },
+                                { value: 'Asia/Shanghai', label: 'Asia/Shanghai' },
+                                { value: 'America/New_York', label: 'America/New_York' },
+                                { value: 'Europe/London', label: 'Europe/London' },
+                            ]}
+                        />
                         {editable ? (
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                         ) : null}

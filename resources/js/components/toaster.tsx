@@ -9,15 +9,19 @@ export function Toaster() {
     const toasts = useToasts();
 
     return (
-        <div className="pointer-events-none fixed inset-x-4 top-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96">
-            {toasts.map((item) => {
+        <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-4 top-4 z-[60] flex flex-col-reverse items-end gap-2 sm:left-auto sm:w-96"
+        >
+            {toasts.map((item, index) => {
                 const Icon = item.kind === 'error' ? CircleAlert : CircleCheck;
                 return (
                     <div
                         key={item.id}
                         role={item.kind === 'error' ? 'alert' : 'status'}
+                        style={{ zIndex: 60 + index }}
                         className={cn(
-                            'pointer-events-auto flex w-full items-start gap-3 rounded-xl border bg-white px-4 py-3 text-sm shadow-lg',
+                            'pointer-events-auto flex w-full items-start gap-3 rounded-xl border bg-white/95 px-4 py-3 text-sm shadow-lg backdrop-blur-sm',
                             item.kind === 'error' ? 'border-red-200 text-red-800' : 'border-zinc-200 text-zinc-700',
                         )}
                     >

@@ -4,6 +4,7 @@ import { DatePicker } from '@/components/date-picker';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -147,6 +148,51 @@ export function SwitchField({
                 {description ? <p className="text-xs text-zinc-500">{description}</p> : null}
             </div>
             <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
+        </div>
+    );
+}
+
+export function RadioField({
+    id,
+    label,
+    error,
+    hint,
+    value,
+    onChange,
+    options,
+    disabled,
+}: FieldProps & {
+    value: string;
+    onChange: (value: string) => void;
+    options: { value: string; label: ReactNode }[];
+    disabled?: boolean;
+}) {
+    return (
+        <div className="space-y-2">
+            <Label>{label}</Label>
+            <RadioGroup
+                value={value}
+                onValueChange={onChange}
+                disabled={disabled}
+                className="gap-2"
+                aria-labelledby={id}
+            >
+                {options.map((option) => {
+                    const itemId = `${id}-${option.value}`;
+                    return (
+                        <label
+                            key={option.value}
+                            htmlFor={itemId}
+                            className="flex items-center gap-2 text-sm text-zinc-700"
+                        >
+                            <RadioGroupItem id={itemId} value={option.value} />
+                            {option.label}
+                        </label>
+                    );
+                })}
+            </RadioGroup>
+            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            <FieldError message={error} />
         </div>
     );
 }

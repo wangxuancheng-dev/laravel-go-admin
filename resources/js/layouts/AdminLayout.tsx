@@ -30,14 +30,16 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type PropsWithChildren } from 'react';
 
+import { CommandPalette, OPEN_COMMAND_PALETTE } from '@/components/command-palette';
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Toaster } from '@/components/toaster';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { TooltipProvider } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
@@ -99,6 +101,15 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
+function initials(name?: string | null) {
+    if (!name) return '?';
+    return name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+}
+
 function Account() {
     const { props } = usePage<SharedProps>();
     const t = useT();
@@ -106,13 +117,10 @@ function Account() {
     return (
         <div className="mt-4 border-t border-zinc-100 pt-4">
             <div className="flex items-center gap-2 px-2">
-                {props.auth.user?.avatar_url ? (
-                    <img
-                        src={props.auth.user.avatar_url}
-                        alt=""
-                        className="h-8 w-8 rounded-full object-cover ring-1 ring-zinc-200"
-                    />
-                ) : null}
+                <Avatar className="ring-1 ring-zinc-200">
+                    {props.auth.user?.avatar_url ? <AvatarImage src={props.auth.user.avatar_url} alt="" /> : null}
+                    <AvatarFallback>{initials(props.auth.user?.name)}</AvatarFallback>
+                </Avatar>
                 <div className="min-w-0">
                     <div className="truncate text-sm font-medium">{props.auth.user?.name}</div>
                     <div className="truncate text-xs text-zinc-500">{props.auth.user?.email}</div>
@@ -124,6 +132,24 @@ function Account() {
                     {t('Log out')}
                 </Button>
                 <div className="flex items-center">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={t('Search pages…')}
+                                onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}
+                            >
+                                <span className="text-xs text-zinc-500">
+                                    {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+                                        ? '⌘K'
+                                        : 'Ctrl+K'}
+                                </span>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t('Press Ctrl+K to open')}</TooltipContent>
+                    </Tooltip>
                     <NotificationBell />
                     <TimezoneSwitcher />
                     <LocaleSwitcher />
@@ -151,6 +177,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
         <TooltipProvider delayDuration={200}>
             <ConfirmProvider>
                 <Toaster />
+                <CommandPalette />
                 <div className="min-h-screen bg-zinc-50 text-zinc-900">
                     {impersonating ? (
                         <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">

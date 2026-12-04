@@ -3,8 +3,10 @@ import type { FormEvent } from 'react';
 
 import { FieldError, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
@@ -73,42 +75,50 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                         ) : (
                             <fieldset className="space-y-3">
                                 <legend className="text-sm font-medium">{t('Permissions')}</legend>
-                                <div className="grid gap-3 md:grid-cols-2">
+                                <Accordion
+                                    type="multiple"
+                                    defaultValue={groups.map(([group]) => group)}
+                                    className="rounded-lg border border-zinc-200 px-3"
+                                >
                                     {groups.map(([group, options = []]) => {
                                         const ids = options.map(({ id }) => id);
                                         const all = ids.every((id) => selected.has(id));
                                         return (
-                                            <div key={group} className="rounded-lg border border-zinc-200 p-3">
-                                                <label className="flex items-center gap-2 text-sm font-medium">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={all}
-                                                        onChange={(e) => toggle(ids, e.target.checked)}
-                                                    />
-                                                    {t(group)}
-                                                </label>
-                                                <div className="mt-2 space-y-1 pl-6">
-                                                    {options.map((permission) => (
-                                                        <label
-                                                            key={permission.id}
-                                                            className="flex items-center gap-2 text-sm text-zinc-700"
-                                                            title={permission.slug}
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={selected.has(permission.id)}
-                                                                onChange={(e) =>
-                                                                    toggle([permission.id], e.target.checked)
-                                                                }
-                                                            />
-                                                            {t(permission.name)}
-                                                        </label>
-                                                    ))}
-                                                </div>
-                                            </div>
+                                            <AccordionItem key={group} value={group} className="last:border-b-0">
+                                                <AccordionTrigger>
+                                                    <span className="flex items-center gap-2">
+                                                        <Checkbox
+                                                            checked={all}
+                                                            onCheckedChange={(checked) => toggle(ids, checked === true)}
+                                                            onClick={(event) => event.stopPropagation()}
+                                                            onPointerDown={(event) => event.stopPropagation()}
+                                                        />
+                                                        {t(group)}
+                                                    </span>
+                                                </AccordionTrigger>
+                                                <AccordionContent>
+                                                    <div className="space-y-2 pl-6">
+                                                        {options.map((permission) => (
+                                                            <label
+                                                                key={permission.id}
+                                                                className="flex items-center gap-2 text-sm text-zinc-700"
+                                                                title={permission.slug}
+                                                            >
+                                                                <Checkbox
+                                                                    checked={selected.has(permission.id)}
+                                                                    onCheckedChange={(checked) =>
+                                                                        toggle([permission.id], checked === true)
+                                                                    }
+                                                                />
+                                                                {t(permission.name)}
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </AccordionContent>
+                                            </AccordionItem>
                                         );
                                     })}
-                                </div>
+                                </Accordion>
                                 <FieldError message={form.errors.permission_ids} />
                             </fieldset>
                         )}
