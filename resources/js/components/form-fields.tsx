@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import { DatePicker } from '@/components/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,6 +23,38 @@ export function TextField({ id, label, error, hint, ...props }: ComponentProps<t
         <div className="space-y-2">
             <Label htmlFor={id}>{label}</Label>
             <Input id={id} aria-invalid={Boolean(error)} {...props} />
+            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
+    );
+}
+
+export function DateField({
+    id,
+    label,
+    error,
+    hint,
+    value,
+    onChange,
+    disabled,
+    required,
+}: FieldProps & {
+    value: string;
+    onChange: (value: string) => void;
+    disabled?: boolean;
+    required?: boolean;
+}) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <DatePicker
+                id={id}
+                value={value}
+                onChange={onChange}
+                disabled={disabled}
+                required={required}
+                aria-invalid={Boolean(error)}
+            />
             {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
             <FieldError message={error} />
         </div>

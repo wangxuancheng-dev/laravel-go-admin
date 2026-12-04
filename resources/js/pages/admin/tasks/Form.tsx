@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextareaField, TextField } from '@/components/form-fields';
+import { DateField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -74,12 +74,11 @@ export default function TaskForm({ task }: { task: Task | null }) {
                                 </p>
                             ) : null}
                         </div>
-                        <TextField
+                        <DateField
                             id="due_at"
                             label={t('Due')}
-                            type="date"
                             value={form.data.due_at}
-                            onChange={(e) => form.setData('due_at', e.target.value)}
+                            onChange={(value) => form.setData('due_at', value)}
                             error={form.errors.due_at}
                         />
                         <div className="flex gap-2">

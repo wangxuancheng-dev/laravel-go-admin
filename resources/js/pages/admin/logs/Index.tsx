@@ -3,6 +3,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { DateTimePicker } from '@/components/date-picker';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -123,22 +124,10 @@ export default function LogsIndex({
                     }}
                 >
                     <FilterField id="from" label={t('From')}>
-                        <Input
-                            id="from"
-                            type="datetime-local"
-                            step={60}
-                            value={list.values.from}
-                            onChange={(e) => list.set({ from: e.target.value })}
-                        />
+                        <DateTimePicker id="from" value={list.values.from} onChange={(from) => list.set({ from })} />
                     </FilterField>
                     <FilterField id="to" label={t('To')}>
-                        <Input
-                            id="to"
-                            type="datetime-local"
-                            step={60}
-                            value={list.values.to}
-                            onChange={(e) => list.set({ to: e.target.value })}
-                        />
+                        <DateTimePicker id="to" value={list.values.to} onChange={(to) => list.set({ to })} />
                     </FilterField>
                     <FilterField id="method" label={t('Method')}>
                         <select

@@ -10,6 +10,7 @@ import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DatePicker } from '@/components/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -557,22 +558,20 @@ export default function TenantShow({
                                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                                     <div className="space-y-1">
                                         <Label htmlFor="trial-ends">{t('Trial ends')}</Label>
-                                        <Input
+                                        <DatePicker
                                             id="trial-ends"
-                                            type="date"
                                             value={trialEnds}
                                             disabled={busy}
-                                            onChange={(e) => setTrialEnds(e.target.value)}
+                                            onChange={setTrialEnds}
                                         />
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="plan-expires">{t('Plan expires')}</Label>
-                                        <Input
+                                        <DatePicker
                                             id="plan-expires"
-                                            type="date"
                                             value={planExpires}
                                             disabled={busy}
-                                            onChange={(e) => setPlanExpires(e.target.value)}
+                                            onChange={setPlanExpires}
                                         />
                                     </div>
                                 </div>
