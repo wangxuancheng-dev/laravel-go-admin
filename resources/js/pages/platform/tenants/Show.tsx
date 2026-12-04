@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Page } from '@/components/page';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import type {
@@ -200,6 +201,9 @@ export default function TenantShow({
 
     const [editName, setEditName] = useState(tenant.name);
     const [editDomains, setEditDomains] = useState((tenant.domains ?? []).map((d) => d.host).join('\n'));
+
+    const savedDomains = (tenant.domains ?? []).map((d) => d.host).join('\n');
+    useUnsavedChanges(editName !== tenant.name || editDomains.trim() !== savedDomains);
 
     useEffect(() => {
         setEditName(tenant.name);

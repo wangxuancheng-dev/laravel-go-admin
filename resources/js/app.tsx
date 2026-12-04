@@ -2,7 +2,10 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
 import AdminLayout from '@/layouts/AdminLayout';
+import { focusFirstError } from '@/lib/form-guards';
 import { toast } from '@/lib/toast';
+
+router.on('error', focusFirstError);
 
 // Registered before the app boots so the first page's flash is shown too.
 router.on('flash', (event) => {

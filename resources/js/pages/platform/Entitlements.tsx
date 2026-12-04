@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Page } from '@/components/page';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
 type Quota = { per_minute: number; per_day: number };
@@ -29,6 +30,7 @@ export default function Entitlements({
             plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000 }) }]),
         ),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function toggle(plan: string, feature: string) {
         const current = new Set(form.data.matrix[plan] ?? []);
@@ -51,7 +53,7 @@ export default function Entitlements({
             description: t('Every tenant on an affected plan gains or loses these features and quotas right away.'),
             confirmLabel: t('Save'),
         });
-        if (ok) form.put('/platform/entitlements');
+        if (ok) form.put('/platform/entitlements', { onSuccess: () => form.setDefaults() });
     }
 
     return (

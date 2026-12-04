@@ -5,6 +5,7 @@ import { TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
 export default function TenantForm() {
@@ -18,6 +19,7 @@ export default function TenantForm() {
         admin_email: '',
         admin_password: '',
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();

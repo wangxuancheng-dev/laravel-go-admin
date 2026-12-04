@@ -5,6 +5,7 @@ import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Page } from '@/components/page';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -23,6 +24,7 @@ export default function DictionaryForm({ dictionary }: { dictionary: Dictionary 
         name: dictionary?.name ?? '',
         description: dictionary?.description ?? '',
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();

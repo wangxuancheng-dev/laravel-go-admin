@@ -6,6 +6,7 @@ import { IdCheckboxes, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Page } from '@/components/page';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import type { Role, User } from '@/types';
@@ -20,6 +21,7 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         password: '',
         role_ids: user?.roles?.map(({ id }) => id) ?? [],
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
     const confirm = useConfirm();
 

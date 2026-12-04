@@ -5,6 +5,7 @@ import { TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
 type Task = {
@@ -24,6 +25,7 @@ export default function TaskForm({ task }: { task: Task | null }) {
         status: task?.status ?? 'open',
         due_at: task?.due_at ? task.due_at.slice(0, 10) : '',
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();

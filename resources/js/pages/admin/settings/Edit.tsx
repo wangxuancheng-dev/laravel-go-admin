@@ -5,6 +5,7 @@ import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 
@@ -22,12 +23,13 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
         support_email: settings.support_email ?? '',
         default_timezone: settings.default_timezone || 'UTC',
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
 
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings');
+        form.put('/settings', { onSuccess: () => form.setDefaults() });
     }
 
     return (

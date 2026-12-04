@@ -5,6 +5,7 @@ import { FieldError, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import type { Permission, Role } from '@/types';
@@ -20,6 +21,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
         description: role?.description ?? '',
         permission_ids: role?.permissions?.map(({ id }) => id) ?? [],
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const groups = Object.entries(Object.groupBy(permissions ?? [], (permission) => permission.group || 'Other'));
     const selected = new Set(form.data.permission_ids);
 

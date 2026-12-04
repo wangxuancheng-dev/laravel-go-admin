@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -31,10 +32,11 @@ function PrefCard({ pref, base }: { pref: Pref; base: string }) {
         mail: pref.mail,
         in_app: pref.in_app,
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.put(`${base}/notifications/preferences`);
+        form.put(`${base}/notifications/preferences`, { onSuccess: () => form.setDefaults() });
     }
 
     return (

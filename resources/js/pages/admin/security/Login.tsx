@@ -6,6 +6,7 @@ import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -29,12 +30,13 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
         operation_days: policy.operation_days,
         security_days: policy.security_days,
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const allow = useForm({ cidr: '', note: '' });
     const confirm = useConfirm();
 
     function savePolicy(event: FormEvent) {
         event.preventDefault();
-        form.put(`${base}/login-security`);
+        form.put(`${base}/login-security`, { onSuccess: () => form.setDefaults() });
     }
 
     async function addAllow(event: FormEvent) {

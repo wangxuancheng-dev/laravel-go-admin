@@ -5,6 +5,7 @@ import { TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { slugify } from '@/lib/utils';
 import type { Article } from '@/types';
@@ -18,6 +19,7 @@ export default function ArticleForm({ article }: { article: Article | null }) {
         body: article?.body ?? '',
         published: article?.published ?? false,
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     // A new article's slug follows its title until the user edits the slug.
     const [slugTouched, setSlugTouched] = useState(Boolean(article));
 
