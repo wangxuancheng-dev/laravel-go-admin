@@ -28,6 +28,7 @@ type Props = {
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
     plans: string[];
+    features?: string[];
     impersonation?: ImpersonationToken | null;
 };
 
@@ -57,6 +58,7 @@ export default function TenantShow({
     backups,
     backup_policy,
     plans,
+    features = [],
     impersonation,
 }: Props) {
     const t = useT();
@@ -71,6 +73,8 @@ export default function TenantShow({
     const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
     const suspended = tenant.status === 'suspended';
     const locked = busy || active;
+    const canBackup = features.includes('backups');
+    const canImpersonate = features.includes('impersonation');
 
     useEffect(() => {
         setPlan(tenant.plan || 'free');
@@ -79,7 +83,7 @@ export default function TenantShow({
     // Operations run on a queue worker; refresh while one is unfinished.
     const poll = usePoll(
         3000,
-        { only: ['tenant', 'operations', 'backups', 'database_url', 'impersonation', 'plans'] },
+        { only: ['tenant', 'operations', 'backups', 'database_url', 'impersonation', 'plans', 'features'] },
         { autoStart: false },
     );
     useEffect(() => {
@@ -219,11 +223,13 @@ export default function TenantShow({
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
-                                                                disabled={locked || !suspended}
+                                                                disabled={locked || !suspended || !canBackup}
                                                                 title={
-                                                                    suspended
-                                                                        ? undefined
-                                                                        : t('Suspend the tenant first.')
+                                                                    !canBackup
+                                                                        ? t('Backups are not enabled for this plan.')
+                                                                        : suspended
+                                                                          ? undefined
+                                                                          : t('Suspend the tenant first.')
                                                                 }
                                                                 onClick={() => restore(backup)}
                                                             >
@@ -345,17 +351,22 @@ export default function TenantShow({
                                         placeholder="owner@acme.test"
                                     />
                                 </div>
+                                {!canImpersonate ? (
+                                    <p className="text-sm text-zinc-500">
+                                        {t('Impersonation is not enabled for this plan.')}
+                                    </p>
+                                ) : null}
                                 <div className="flex flex-col gap-2">
                                     <Button
                                         variant="outline"
-                                        disabled={busy || !impersonateEmail}
+                                        disabled={busy || !impersonateEmail || !canImpersonate}
                                         onClick={() => issueImpersonation('token')}
                                     >
                                         {t('Issue token')}
                                     </Button>
                                     <Button
                                         variant="outline"
-                                        disabled={busy || !impersonateEmail}
+                                        disabled={busy || !impersonateEmail || !canImpersonate}
                                         onClick={() => issueImpersonation('session')}
                                     >
                                         {t('Open session link')}
@@ -380,9 +391,19 @@ export default function TenantShow({
                                 <Button disabled={locked} onClick={() => operate('migrate')}>
                                     {t('Run migrations')}
                                 </Button>
-                                <Button variant="outline" disabled={locked} onClick={() => operate('backup')}>
+                                <Button
+                                    variant="outline"
+                                    disabled={locked || !canBackup}
+                                    title={canBackup ? undefined : t('Backups are not enabled for this plan.')}
+                                    onClick={() => operate('backup')}
+                                >
                                     {t('Back up now')}
                                 </Button>
+                                {!canBackup ? (
+                                    <p className="text-xs text-zinc-500">
+                                        {t('Backups are not enabled for this plan.')}
+                                    </p>
+                                ) : null}
                             </CardContent>
                         </Card>
 

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -123,6 +124,7 @@ func Show(r *web.Request) *web.Response {
 		"operations":    operations,
 		"backups":       backups,
 		"plans":         features.Plans(),
+		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),
 		"impersonation": r.Session().Get("impersonation"),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),

@@ -66,12 +66,22 @@ var Module = module.Module{
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
 		Permissions: accountPermissions,
-		Menus: append([]module.MenuItem{
-			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
-			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
+		// Platform ops first (tenants come from the platform module), then
+		// console admin, API, audit, and personal items last.
+		Menus: []module.MenuItem{
+			{Title: "Users", Href: "/platform/users", Icon: "Users", Permission: "users.view"},
+			{Title: "Roles", Href: "/platform/roles", Icon: "Shield", Permission: "roles.view"},
+			{Title: "Login security", Href: "/platform/login-security", Icon: "ShieldCheck", Permission: "security.manage"},
+			{Title: "API tokens", Href: "/platform/api-tokens", Icon: "KeyRound", Permission: "api.manage"},
+			{Title: "API clients", Href: "/platform/api-clients", Icon: "Cable", Permission: "api.manage"},
+			{Title: "Usage", Href: "/platform/usage", Icon: "ChartColumn", Permission: "usage.view"},
+			{Title: "Operation logs", Href: "/platform/operation-logs", Icon: "ScrollText", Permission: "logs.view"},
+			{Title: "Security logs", Href: "/platform/security-logs", Icon: "ShieldAlert", Permission: "security.view"},
 			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view"},
 			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage"},
-		}, accountMenus("/platform")...),
+			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
+			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
+		},
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
 			profileRoutes(route, "/platform", "platform.")

@@ -20,7 +20,10 @@ const titles: Record<number, string> = {
 
 export default function Error({ error }: Props) {
     const t = useT();
-    const message = titles[error.status] ?? (error.status >= 500 ? 'Something went wrong on our side.' : error.message);
+    const generic = !error.message || error.message === 'Forbidden' || error.message === 'This action is unauthorized.';
+    const message = !generic
+        ? error.message
+        : (titles[error.status] ?? (error.status >= 500 ? 'Something went wrong on our side.' : error.message));
 
     return (
         <>

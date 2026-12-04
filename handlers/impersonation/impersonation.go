@@ -39,7 +39,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !features.TenantHas(&tenant, "impersonation", date.Now(r)) {
-		return web.Fail(auth.Deny("Impersonation is not enabled for this plan."))
+		r.Session().Flash("status", "Impersonation is not enabled for this plan.")
+		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	form, err := r.Validate[Form]()
 	if err != nil {

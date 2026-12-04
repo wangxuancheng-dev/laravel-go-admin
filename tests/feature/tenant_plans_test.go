@@ -28,9 +28,9 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 
 	platform.PostJSON(path+"/impersonation", map[string]string{"email": "owner@acme.test"}).
-		AssertForbidden()
+		AssertRedirect(path)
 	platform.Post(path+"/operations", url.Values{"kind": {models.OperationBackup}}).
-		AssertForbidden()
+		AssertRedirect(path)
 
 	platform.Put(path+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(path)
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro"})
