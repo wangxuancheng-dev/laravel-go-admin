@@ -90,6 +90,8 @@ paths:
     /users:
         get:
             summary: List users
+            parameters:
+                - $ref: '#/components/parameters/Page'
             responses:
                 '200': { description: OK }
     /users/{user}:
@@ -146,7 +148,9 @@ paths:
     /operation-logs:
         get:
             summary: List operation logs
+            description: Newest first, paged by cursor. Follow `next_page_url` (or pass `next_cursor` as `cursor`); there is no total or page count.
             parameters:
+                - $ref: '#/components/parameters/Cursor'
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
@@ -167,7 +171,11 @@ paths:
                   name: status
                   schema: { type: string }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: A page of logs
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/CursorPage' }
     /operation-logs/export:
         get:
             summary: Download operation logs as CSV
@@ -199,7 +207,9 @@ paths:
     /security-logs:
         get:
             summary: List security audit logs
+            description: Newest first, paged by cursor. Follow `next_page_url` (or pass `next_cursor` as `cursor`); there is no total or page count.
             parameters:
+                - $ref: '#/components/parameters/Cursor'
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
@@ -214,7 +224,11 @@ paths:
                   name: ip
                   schema: { type: string }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: A page of logs
+                    content:
+                        application/json:
+                            schema: { $ref: '#/components/schemas/CursorPage' }
     /security-logs/export:
         get:
             summary: Download security audit logs as CSV
@@ -264,6 +278,8 @@ paths:
     /articles:
         get:
             summary: List articles
+            parameters:
+                - $ref: '#/components/parameters/Page'
             responses:
                 '200': { description: OK }
         post:
@@ -292,6 +308,8 @@ paths:
     /tasks:
         get:
             summary: List tasks
+            parameters:
+                - $ref: '#/components/parameters/Page'
             responses:
                 '200': { description: OK }
         post:
@@ -334,12 +352,33 @@ paths:
             responses:
                 '204': { description: Deleted }
 components:
+    schemas:
+        CursorPage:
+            type: object
+            properties:
+                data: { type: array, items: { type: object } }
+                path: { type: string }
+                per_page: { type: integer }
+                next_cursor: { type: string, nullable: true }
+                next_page_url: { type: string, nullable: true }
+                prev_cursor: { type: string, nullable: true }
+                prev_page_url: { type: string, nullable: true }
     securitySchemes:
         bearerAuth:
             type: http
             scheme: bearer
             description: Personal access token or API client key (`ck_…`)
     parameters:
+        Cursor:
+            in: query
+            name: cursor
+            schema: { type: string }
+            description: Opaque position from `next_cursor` or `prev_cursor`
+        Page:
+            in: query
+            name: page
+            schema: { type: integer, minimum: 1 }
+            description: Pages past the first 10,000 rows return the last reachable page; narrow the filters to reach older rows
         From:
             in: query
             name: from
