@@ -96,3 +96,24 @@ func TestRedactNestedBracketPassword(t *testing.T) {
 		t.Fatalf("email = %#v", user["email"])
 	}
 }
+
+func TestFitToBudgetKeepsShortFieldsAndTruncatesLongest(t *testing.T) {
+	got := fitToBudget(map[string]any{
+		"slug":  "pro",
+		"name":  "Acme",
+		"notes": strings.Repeat("n", 200),
+		"body":  strings.Repeat("b", 500),
+	}, 120)
+
+	if got["slug"] != "pro" || got["name"] != "Acme" {
+		t.Fatalf("short fields should stay intact: %#v", got)
+	}
+	notes, _ := got["notes"].(string)
+	body, _ := got["body"].(string)
+	if notes == strings.Repeat("n", 200) && body == strings.Repeat("b", 500) {
+		t.Fatalf("expected long fields to be truncated: %#v", got)
+	}
+	if !strings.Contains(body, "[truncated") {
+		t.Fatalf("longest field should be truncated last: body=%q", body)
+	}
+}

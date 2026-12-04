@@ -25,9 +25,10 @@ var skipInputKeys = map[string]struct{}{
 	"_form":   {},
 }
 
-// maxLoggedFieldBytes caps a single logged text value so CSV pastes / base64
-// blobs cannot inflate operation_logs.rows. File parts never store content.
-const maxLoggedFieldBytes = 4 << 10 // 4 KiB
+// maxLoggedInputBytes is the total size budget for logged request input.
+// Fields are kept shortest-first so small params stay intact and only the
+// longest trailing values are truncated. File parts never store content.
+const maxLoggedInputBytes = 32 << 10 // 32 KiB
 
 // stashInput reads and rewinds the body before the handler so multipart
 // ParseInput can still consume it, and stores a copy for the operation log.
@@ -183,12 +184,12 @@ func multipartMap(raw []byte, boundary string) map[string]any {
 			_ = part.Close()
 			continue
 		}
-		value, err := io.ReadAll(io.LimitReader(part, maxLoggedFieldBytes+1))
+		value, err := io.ReadAll(io.LimitReader(part, maxLoggedInputBytes+1))
 		_ = part.Close()
 		if err != nil {
 			continue
 		}
-		values.Add(name, clipField(string(value)))
+		values.Add(name, string(value))
 	}
 	data := nestForm(values)
 	for name, meta := range files {
@@ -209,38 +210,113 @@ func scrubSkipped(data map[string]any) map[string]any {
 		if _, skip := skipInputKeys[key]; skip {
 			continue
 		}
-		out[key] = clipValue(value)
+		out[key] = value
 	}
 	if len(out) == 0 {
 		return nil
 	}
+	return fitToBudget(out, maxLoggedInputBytes)
+}
+
+type sizedField struct {
+	key   string
+	value any
+	size  int
+}
+
+// fitToBudget keeps shorter fields complete and only truncates the longest
+// ones once the remaining budget is exceeded.
+func fitToBudget(data map[string]any, budget int) map[string]any {
+	if budget <= 0 || len(data) == 0 {
+		return data
+	}
+	fields := make([]sizedField, 0, len(data))
+	for key, value := range data {
+		fields = append(fields, sizedField{key: key, value: value, size: valueSize(value)})
+	}
+	slices.SortFunc(fields, func(a, b sizedField) int {
+		if a.size != b.size {
+			return a.size - b.size
+		}
+		return strings.Compare(a.key, b.key)
+	})
+
+	out := make(map[string]any, len(fields))
+	used := 0
+	for i, field := range fields {
+		remaining := budget - used
+		if remaining <= 0 {
+			for _, rest := range fields[i:] {
+				out[rest.key] = truncatedMarker(rest.size)
+			}
+			break
+		}
+		if field.size <= remaining {
+			out[field.key] = field.value
+			used += field.size
+			continue
+		}
+		out[field.key] = truncateValue(field.value, remaining)
+		used = budget
+		for _, rest := range fields[i+1:] {
+			out[rest.key] = truncatedMarker(rest.size)
+		}
+		break
+	}
 	return out
 }
 
-func clipValue(value any) any {
+func valueSize(value any) int {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return 0
+	}
+	return len(raw)
+}
+
+func truncateValue(value any, budget int) any {
+	if budget <= 0 {
+		return truncatedMarker(valueSize(value))
+	}
 	switch v := value.(type) {
 	case string:
-		return clipField(v)
+		return clipField(v, budget)
 	case map[string]any:
-		out := make(map[string]any, len(v))
-		for key, item := range v {
-			out[key] = clipValue(item)
-		}
-		return out
+		return fitToBudget(v, budget)
 	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			out[i] = clipValue(item)
+		raw, err := json.Marshal(v)
+		if err != nil || len(raw) <= budget {
+			return v
 		}
-		return out
+		return clipField(string(raw), budget)
 	default:
-		return value
+		raw, err := json.Marshal(v)
+		if err != nil || len(raw) <= budget {
+			return v
+		}
+		return clipField(string(raw), budget)
 	}
 }
 
-func clipField(value string) string {
-	if len(value) <= maxLoggedFieldBytes {
+func clipField(value string, budget int) string {
+	if budget <= 0 {
+		return "…[truncated]"
+	}
+	if len(value) <= budget {
 		return value
 	}
-	return value[:maxLoggedFieldBytes] + "…[truncated]"
+	// Leave room for the marker when possible.
+	marker := "…[truncated]"
+	keep := budget - len(marker)
+	if keep < 1 {
+		return marker
+	}
+	return value[:keep] + marker
+}
+
+func truncatedMarker(originalSize int) string {
+	if originalSize <= 0 {
+		return "…[truncated]"
+	}
+	return "…[truncated " + strconv.Itoa(originalSize) + "B]"
 }
