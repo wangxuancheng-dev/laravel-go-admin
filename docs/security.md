@@ -17,8 +17,19 @@ This document describes what the admin ships with out of the box. It is not a pe
 | Passwords | Strength rules on create/update; hashed at rest |
 | Production headers | `SecurityHeaders` middleware: `nosniff`, `SAMEORIGIN`, Referrer-Policy, Permissions-Policy; **HSTS + CSP** when `APP_ENV=production` |
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |
+| Trusted proxies | `TRUSTED_PROXIES` (comma-separated CIDRs or `*`) so `r.IP()`, Secure cookies, and HTTPS URLs honour `X-Forwarded-*` only from those peers |
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app.
+Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`).
+
+## Binary deploy
+
+Ship the compiled binary next to:
+
+- `.env` (or process environment)
+- `public/` including `public/build/` from `npm run build`
+- writable `storage/` (or shared S3 disks via `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`)
+
+Views and migrations are embedded; you do not need `resources/` on the server. If the process does not start in that directory, set `APP_BASE_PATH`. Listen with `SERVER_HOST=0.0.0.0` (and `SERVER_PORT`) when the binary is not behind a local reverse proxy on the same host. Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 
 ## API
 

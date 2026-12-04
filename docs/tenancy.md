@@ -166,5 +166,6 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 - Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres `max_connections` for (active tenants × that cap × processes).
 - SQLite tenants only suit a single server; use Postgres once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies; `GuardSession` protects you either way.
+- Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` to that proxy's CIDR (see `.env.example`); otherwise IP allowlists, rate limits, and Secure cookies see the proxy address, not the visitor.
 - Rotating `APP_KEY` makes stored tenant URLs undecryptable; re-encrypt them first.
 - Point `TENANT_BACKUP_DISK` at object storage in production; backups on the server's disk don't survive losing it.

@@ -5,7 +5,6 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
@@ -60,7 +59,11 @@ func init() {
 }
 
 func Options() laravel.Options {
-	opts := laravel.Options{
+	// Captured in Configure (which sees .env / test Env) before Middleware runs.
+	// os.Getenv alone misses .env until App.Run exports it — too late for Proxies.
+	var trustedProxies []string
+
+	return laravel.Options{
 		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
 		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Routes: laravel.Routes{
@@ -69,7 +72,24 @@ func Options() laravel.Options {
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
+		Configure: func(cfg *config.Config, env *config.Env) {
+			if env == nil {
+				return
+			}
+			trustedProxies = appmw.ParseTrustedProxies(env.String("TRUSTED_PROXIES", ""))
+		},
+		Register: func(app *laravel.Registrar) error {
+			// Read OIDC from config.Env so .env works without recompiling / without
+			// relying on App.Run's late os.Setenv export.
+			if name, provider, ok := sociallogin.OIDCProviderFrom(app.Env()); ok {
+				app.SocialProvider(name, provider)
+			}
+			return nil
+		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// Behind nginx/ALB: TRUSTED_PROXIES so r.IP() and HTTPS cookies use
+			// X-Forwarded-* from those peers only (comma-separated CIDRs, or *).
+			m.Proxies = trustedProxies
 			for i, mw := range m.Global {
 				if _, ok := mw.(middleware.TrustHosts); ok {
 					m.Global[i] = tenancy.TrustHosts{}
@@ -116,10 +136,6 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
-	if name, provider, ok := sociallogin.OIDCProvider(); ok {
-		opts.SocialProviders = map[social.Provider]social.OAuth2{name: provider}
-	}
-	return opts
 }
 
 // scopedJobs refuses to boot with a job that doesn't bind a tenant or the

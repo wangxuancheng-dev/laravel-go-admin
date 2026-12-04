@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -201,22 +202,35 @@ func oidcConfigured() bool {
 		os.Getenv("OIDC_USERINFO_URL") != ""
 }
 
-// OIDCProvider builds a custom OIDC OAuth2 driver when env is set.
-func OIDCProvider() (social.Provider, social.OAuth2, bool) {
-	if !oidcConfigured() {
+// OIDCProviderFrom builds a custom OIDC OAuth2 driver from Laravel's config Env
+// (process + .env / test overlays). Prefer this at boot over os.Getenv alone.
+func OIDCProviderFrom(env *config.Env) (social.Provider, social.OAuth2, bool) {
+	if env == nil {
 		return "", social.OAuth2{}, false
 	}
+	id := env.String("OIDC_CLIENT_ID", "")
+	secret := env.String("OIDC_CLIENT_SECRET", "")
+	authorize := env.String("OIDC_AUTHORIZE_URL", "")
+	token := env.String("OIDC_TOKEN_URL", "")
+	userinfo := env.String("OIDC_USERINFO_URL", "")
+	if id == "" || secret == "" || authorize == "" || token == "" || userinfo == "" {
+		return "", social.OAuth2{}, false
+	}
+	name := strings.ToLower(strings.TrimSpace(env.String("OIDC_NAME", "oidc")))
+	if name == "" {
+		name = "oidc"
+	}
 	scopes := []string{"openid", "profile", "email"}
-	if raw := strings.TrimSpace(os.Getenv("OIDC_SCOPES")); raw != "" {
+	if raw := env.String("OIDC_SCOPES", ""); raw != "" {
 		scopes = strings.Fields(raw)
 	}
-	return social.Provider(oidcName()), social.OAuth2{
-		AuthorizeURL: os.Getenv("OIDC_AUTHORIZE_URL"),
-		TokenURL:     os.Getenv("OIDC_TOKEN_URL"),
+	return social.Provider(name), social.OAuth2{
+		AuthorizeURL: authorize,
+		TokenURL:     token,
 		Scopes:       scopes,
-		ClientID:     os.Getenv("OIDC_CLIENT_ID"),
-		ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
-		RedirectURI:  os.Getenv("OIDC_REDIRECT_URI"),
-		User:         social.UserInfo(os.Getenv("OIDC_USERINFO_URL")),
+		ClientID:     id,
+		ClientSecret: secret,
+		RedirectURI:  env.String("OIDC_REDIRECT_URI", ""),
+		User:         social.UserInfo(userinfo),
 	}, true
 }

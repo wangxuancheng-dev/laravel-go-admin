@@ -18,8 +18,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=backend /out/laravel-go-admin /app/laravel-go-admin
 COPY --from=frontend /src/public /app/public
-COPY --from=backend /src/resources /app/resources
 COPY --from=backend /src/.env.example /app/.env.example
 ENV APP_ENV=production
+ENV SERVER_HOST=0.0.0.0
+ENV SERVER_PORT=8000
 EXPOSE 8000
-CMD ["/app/laravel-go-admin", "serve", "--host", "0.0.0.0", "--port", "8000"]
+# Views are embedded; only public/ + storage/ + .env are required at runtime.
+# Set TRUSTED_PROXIES when a reverse proxy terminates TLS in front of this container.
+CMD ["/app/laravel-go-admin"]

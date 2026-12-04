@@ -315,6 +315,27 @@ func TestAPIRespectsTheIPAllowlist(t *testing.T) {
 		}).AssertOK()
 }
 
+func TestTrustedProxiesHonourForwardedForOnAllowlist(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+		"TRUSTED_PROXIES": "10.0.0.0/8",
+	}))
+	if err := model.Create(client.Context(), &models.IPAllowlistEntry{CIDR: "203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().WithIP("198.51.100.1").Get("/login").AssertForbidden()
+	client.NewBrowser().WithIP("10.0.0.5").
+		WithHeader("X-Forwarded-For", "203.0.113.7").
+		Get("/login").AssertOK()
+	client.NewBrowser().WithIP("10.0.0.5").
+		WithHeader("X-Forwarded-For", "198.51.100.1").
+		Get("/login").AssertForbidden()
+	// Untrusted peer: forged X-Forwarded-For must not bypass the allowlist.
+	client.NewBrowser().WithIP("198.51.100.1").
+		WithHeader("X-Forwarded-For", "203.0.113.7").
+		Get("/login").AssertForbidden()
+}
+
 func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
