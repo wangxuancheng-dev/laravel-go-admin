@@ -1,17 +1,32 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
-import { useT } from '@/lib/i18n';
-import { useBase } from '@/lib/utils';
+import { requestJSON } from '@/lib/http';
+import { useFormatDateTime, useT } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
+import { cn, useBase } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
+type NotificationItem = { id: number; title: string; body: string; read_at: string | null; created_at: string };
+
+const PREVIEW = 5;
+const PANEL_WIDTH = 320;
+
+/** The unread count, with a panel of the latest notifications that can be marked read in place. */
 export function NotificationBell() {
     const t = useT();
     const base = useBase();
+    const formatDateTime = useFormatDateTime();
     const initial = usePage<SharedProps>().props.unread_notifications ?? 0;
     const [unread, setUnread] = useState(initial);
+    const [open, setOpen] = useState(false);
+    const [items, setItems] = useState<NotificationItem[] | null>(null);
+    const [position, setPosition] = useState<CSSProperties>({});
+    const button = useRef<HTMLButtonElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         setUnread(initial);
@@ -35,16 +50,154 @@ export function NotificationBell() {
         };
     }, [base]);
 
+    useEffect(() => {
+        if (!open) return;
+        const onDown = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (!panel.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
+        };
+        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+        document.addEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onDown);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    async function toggle() {
+        if (open) return setOpen(false);
+        // The bell sits in the header on phones and at the sidebar's foot on desktops.
+        const rect = button.current!.getBoundingClientRect();
+        const left = Math.min(Math.max(8, rect.right - PANEL_WIDTH), window.innerWidth - PANEL_WIDTH - 8);
+        setPosition(
+            rect.top > window.innerHeight / 2
+                ? { left, bottom: window.innerHeight - rect.top + 8 }
+                : { left, top: rect.bottom + 8 },
+        );
+        setOpen(true);
+        try {
+            const body = await requestJSON<{ data: NotificationItem[] }>(`${base}/notifications`);
+            setItems(body?.data.slice(0, PREVIEW) ?? []);
+        } catch {
+            setItems([]);
+            toast.error(t('Could not load notifications.'));
+        }
+    }
+
+    async function markRead(item: NotificationItem) {
+        if (item.read_at) return;
+        await requestJSON(`${base}/notifications/${item.id}/read`, { method: 'POST' });
+        setItems(
+            (list) => list?.map((n) => (n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)) ?? null,
+        );
+        setUnread((count) => Math.max(0, count - 1));
+    }
+
+    async function markAll() {
+        await requestJSON(`${base}/notifications/read-all`, { method: 'POST' });
+        setItems((list) => list?.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })) ?? null);
+        setUnread(0);
+    }
+
     return (
-        <Button asChild variant="ghost" size="sm" className="relative">
-            <Link href={`${base}/notifications`} aria-label={t('Notifications')}>
+        <>
+            <Button
+                ref={button}
+                variant="ghost"
+                size="sm"
+                className="relative"
+                aria-label={t('Notifications')}
+                aria-expanded={open}
+                onClick={toggle}
+            >
                 <Bell className="h-4 w-4" />
                 {unread > 0 ? (
                     <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-medium text-white">
                         {unread > 99 ? '99+' : unread}
                     </span>
                 ) : null}
-            </Link>
-        </Button>
+            </Button>
+            {open &&
+                createPortal(
+                    <div
+                        ref={panel}
+                        role="dialog"
+                        aria-label={t('Notifications')}
+                        style={{ ...position, width: PANEL_WIDTH }}
+                        className="fixed z-50 max-w-[calc(100vw-1rem)] rounded-xl border border-zinc-200 bg-white shadow-xl"
+                    >
+                        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2">
+                            <span className="text-sm font-medium">{t('Notifications')}</span>
+                            {unread > 0 ? (
+                                <button
+                                    type="button"
+                                    className="text-xs text-zinc-500 hover:text-zinc-900"
+                                    onClick={() =>
+                                        void markAll().catch(() => toast.error(t('Could not update notifications.')))
+                                    }
+                                >
+                                    {t('Mark all read')}
+                                </button>
+                            ) : null}
+                        </div>
+                        <ul className="max-h-80 overflow-y-auto">
+                            {items === null ? (
+                                <li className="px-4 py-6 text-center text-sm text-zinc-500">{t('Loading...')}</li>
+                            ) : items.length === 0 ? (
+                                <li className="px-4 py-6 text-center text-sm text-zinc-500">
+                                    {t('No notifications yet.')}
+                                </li>
+                            ) : (
+                                items.map((item) => (
+                                    <li key={item.id}>
+                                        <button
+                                            type="button"
+                                            className={cn(
+                                                'flex w-full gap-2 px-4 py-3 text-left hover:bg-zinc-50',
+                                                !item.read_at && 'bg-sky-50/50',
+                                            )}
+                                            onClick={() =>
+                                                void markRead(item).catch(() =>
+                                                    toast.error(t('Could not update notifications.')),
+                                                )
+                                            }
+                                        >
+                                            <span
+                                                aria-hidden
+                                                className={cn(
+                                                    'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                                                    item.read_at ? 'bg-transparent' : 'bg-sky-500',
+                                                )}
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate text-sm font-medium">
+                                                    {t(item.title)}
+                                                </span>
+                                                <span className="line-clamp-2 text-xs text-zinc-600">
+                                                    {t(item.body)}
+                                                </span>
+                                                <span className="mt-1 block text-[11px] text-zinc-400">
+                                                    {formatDateTime(item.created_at)}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))
+                            )}
+                        </ul>
+                        <div className="border-t border-zinc-100 px-4 py-2 text-center">
+                            <Link
+                                href={`${base}/notifications`}
+                                className="text-xs text-zinc-600 hover:text-zinc-900"
+                                onClick={() => setOpen(false)}
+                            >
+                                {t('View all notifications')}
+                            </Link>
+                        </div>
+                    </div>,
+                    document.body,
+                )}
+        </>
     );
 }

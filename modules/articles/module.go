@@ -51,9 +51,11 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "articles.update"}).Group(func(route *routing.Router) {
 		route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
 		route.Put("/articles/{article}", Update).Name("articles.update")
+		route.Post("/articles/bulk-publish", BulkPublish).Name("articles.bulk-publish")
 	})
 	route.Middleware(authz.Permission{Slug: "articles.delete"}).Group(func(route *routing.Router) {
 		route.Delete("/articles/{article}", Destroy).Name("articles.destroy")
+		route.Post("/articles/bulk-destroy", BulkDestroy).Name("articles.bulk-destroy")
 		route.Post("/articles/{article}/restore", Restore).Name("articles.restore")
 		route.Delete("/articles/{article}/force", ForceDestroy).Name("articles.force-destroy")
 	})

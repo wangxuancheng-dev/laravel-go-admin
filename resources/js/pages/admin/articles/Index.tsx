@@ -1,7 +1,9 @@
-import { Link, usePage } from '@inertiajs/react';
-import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
+import { useMemo, useState } from 'react';
 
+import { BulkBar } from '@/components/bulk-bar';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
@@ -41,11 +43,40 @@ export default function ArticlesIndex({
     const userId = usePage<SharedProps>().props.auth.user?.id;
     const canEdit = can('articles.update');
     const canDelete = can('articles.delete');
+    const confirm = useConfirm();
+    const selectable = !trash && (canEdit || canDelete);
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const selectedIds = Object.keys(rowSelection)
+        .filter((id) => rowSelection[id])
+        .map(Number);
     const list = useListQuery(
         '/articles',
         { q, published, sort, dir },
-        { sortable: SORTABLE, fixed: { trash: trash ? '1' : undefined } },
+        { sortable: SORTABLE, fixed: { trash: trash ? '1' : undefined }, onVisit: () => setRowSelection({}) },
     );
+
+    function bulkPublish(next: boolean) {
+        router.post(
+            '/articles/bulk-publish',
+            { ids: selectedIds, published: next },
+            { preserveScroll: true, onSuccess: () => setRowSelection({}) },
+        );
+    }
+
+    async function bulkTrash() {
+        const ok = await confirm({
+            title: t('Move {count} selected articles to trash?', { count: selectedIds.length }),
+            description: t('You can restore them later from the trash.'),
+            confirmLabel: t('Move to trash'),
+            destructive: true,
+        });
+        if (!ok) return;
+        router.post(
+            '/articles/bulk-destroy',
+            { ids: selectedIds },
+            { preserveScroll: true, onSuccess: () => setRowSelection({}) },
+        );
+    }
 
     const columns = useMemo(
         () => [
@@ -139,9 +170,32 @@ export default function ArticlesIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
+                {selectable && (
+                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+                        {canEdit && (
+                            <>
+                                <Button size="sm" variant="outline" onClick={() => bulkPublish(true)}>
+                                    {t('Publish')}
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => bulkPublish(false)}>
+                                    {t('Unpublish')}
+                                </Button>
+                            </>
+                        )}
+                        {canDelete && (
+                            <Button size="sm" variant="destructive" onClick={bulkTrash}>
+                                {t('Move to trash')}
+                            </Button>
+                        )}
+                    </BulkBar>
+                )}
                 <DataTable
                     columns={columns}
                     data={articles.data}
+                    getRowId={(row) => String(row.id)}
+                    enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
+                    rowSelection={selectable ? rowSelection : undefined}
+                    onRowSelectionChange={selectable ? setRowSelection : undefined}
                     {...list.tableSort}
                     empty={
                         list.active.length > 0

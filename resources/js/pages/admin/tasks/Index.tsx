@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
+import { BulkBar } from '@/components/bulk-bar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
@@ -179,11 +180,8 @@ export default function TasksIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
-                {selectable && selectedIds.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
-                        <span className="text-sm text-zinc-600">
-                            {t('{count} selected', { count: selectedIds.length })}
-                        </span>
+                {selectable && (
+                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
                         {canEdit && (
                             <>
                                 <Button size="sm" variant="outline" onClick={() => bulkStatus('open')}>
@@ -202,7 +200,7 @@ export default function TasksIndex({
                                 {t('Delete selected')}
                             </Button>
                         )}
-                    </div>
+                    </BulkBar>
                 )}
                 <DataTable
                     columns={columns}

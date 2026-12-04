@@ -10,6 +10,7 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { requestJSON } from '@/lib/http';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
@@ -115,17 +116,11 @@ export default function MediaIndex({
             formData.append('total', String(total));
             formData.append('name', file.name);
             formData.append('chunk', file.slice(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES), file.name);
-            const res = await fetch(`${base}/media/chunks`, {
+            const body = await requestJSON<{ complete?: boolean }>(`${base}/media/chunks`, {
                 method: 'POST',
                 body: formData,
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
-            if (!res.ok) {
-                throw new Error('chunk upload failed');
-            }
-            const body = (await res.json()) as { complete?: boolean };
-            if (body.complete) {
+            if (body?.complete) {
                 router.reload({ only: ['files'] });
                 return;
             }

@@ -717,11 +717,17 @@ export const zh: Record<string, string> = {
     'Every tenant on an affected plan gains or loses these features and quotas right away.':
         '受影响套餐下的所有租户将立即获得或失去这些功能和配额。',
     // Toasts, list filters, pagination and bulk actions
+    'Clear selection': '取消选择',
     'Copied to clipboard.': '已复制到剪贴板。',
     'Could not copy. Select the text and copy it manually.': '复制失败，请手动选中文本复制。',
     Copy: '复制',
     'Remove filter {name}': '移除筛选条件：{name}',
     'Clear all': '全部清除',
+    'Could not load notifications.': '无法加载通知。',
+    'Could not update notifications.': '无法更新通知。',
+    'Loading...': '加载中…',
+    'No notifications yet.': '暂无通知。',
+    'View all notifications': '查看全部通知',
     Newer: '较新',
     Older: '较早',
     Pagination: '分页',
@@ -735,10 +741,18 @@ export const zh: Record<string, string> = {
     'Leave without saving?': '不保存就离开？',
     'Your changes on this page will be lost.': '此页面上的修改将会丢失。',
     'Leave page': '离开页面',
+    'Move {count} selected articles to trash?': '将选中的 {count} 篇文章移到回收站？',
+    'You can restore them later from the trash.': '之后可以从回收站恢复。',
+    Publish: '发布',
+    Unpublish: '取消发布',
     'Code or name': '编码或名称',
     'No dictionaries.': '暂无字典。',
     'Send this invite link to the new user': '请将此邀请链接发送给新用户',
     'Invite link created.': '邀请链接已创建。',
+    'Articles updated.': '文章已更新。',
+    'Articles moved to trash.': '文章已移到回收站。',
+    'No matching articles to update.': '没有可更新的文章。',
+    'No matching articles to delete.': '没有可删除的文章。',
 };
 
 /** Field names as the server words them in validation messages. */

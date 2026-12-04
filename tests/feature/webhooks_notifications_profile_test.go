@@ -286,3 +286,25 @@ func TestWebhookDeliveryKeepsTheWholePayloadForRetries(t *testing.T) {
 		t.Fatalf("stored payload can't be replayed: err=%v len=%d", err, len(delivery.Payload))
 	}
 }
+
+func TestBellPanelReadsAndMarksNotificationsAsJSON(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	for _, title := range []string{"First", "Second"} {
+		if err := actions.NotifyUser(client.Context(), admin.ID, models.NotifySecurity, title, "Body"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&admin)
+
+	list := as.GetJSON("/notifications").AssertOK().JSON[struct {
+		Data []models.Notification `json:"data"`
+	}]()
+	if len(list.Data) != 2 || list.Data[0].Title != "Second" {
+		t.Fatalf("panel should list the newest first, got %+v", list.Data)
+	}
+
+	as.PostJSON("/notifications/"+strconv.FormatInt(list.Data[0].ID, 10)+"/read", nil).AssertNoContent()
+	as.Get("/dashboard").AssertProp("unread_notifications", 1)
+	as.PostJSON("/notifications/read-all", nil).AssertNoContent()
+	as.Get("/dashboard").AssertProp("unread_notifications", 0)
+}

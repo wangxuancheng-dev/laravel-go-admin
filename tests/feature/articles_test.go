@@ -167,3 +167,36 @@ func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
 		return job.Job.Event == "article.updated" && job.Job.Payload["slug"] == "hooked"
 	})
 }
+
+func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	a := client.Create(factories.Article)
+	b := client.Create(factories.Article)
+	as := client.ActingAs(&admin).From("/articles?q=x")
+
+	as.PostJSON("/articles/bulk-publish", map[string]any{"ids": []int64{a.ID, b.ID}, "published": false}).
+		AssertRedirect("/articles?q=x").
+		AssertFlash("status", "Articles updated.")
+	client.AssertDatabaseHas("articles", db.Values{"id": a.ID, "published": false})
+	client.AssertDatabaseHas("articles", db.Values{"id": b.ID, "published": false})
+
+	as.PostJSON("/articles/bulk-destroy", map[string]any{"ids": []int64{a.ID, b.ID}}).AssertRedirect("/articles?q=x")
+	client.AssertDatabaseMissing("articles", db.Values{"id": a.ID, "deleted_at": nil})
+	client.AssertDatabaseMissing("articles", db.Values{"id": b.ID, "deleted_at": nil})
+}
+
+func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
+	client, editor := seeded(t, "demo@example.com")
+	mine := client.Create(factories.Article.For("user", editor))
+	theirs := client.Create(factories.Article)
+	as := client.ActingAs(&editor).From("/articles")
+
+	as.PostJSON("/articles/bulk-publish", map[string]any{"ids": []int64{mine.ID, theirs.ID}, "published": !theirs.Published}).
+		AssertRedirect("/articles")
+	client.AssertDatabaseHas("articles", db.Values{"id": mine.ID, "published": !theirs.Published})
+	client.AssertDatabaseHas("articles", db.Values{"id": theirs.ID, "published": theirs.Published})
+
+	as.PostJSON("/articles/bulk-publish", map[string]any{"ids": []int64{theirs.ID}, "published": true}).
+		AssertFlash("error", "No matching articles to update.")
+	as.PostJSON("/articles/bulk-destroy", map[string]any{"ids": []int64{mine.ID}}).AssertForbidden()
+}
