@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/models"
 )
@@ -99,6 +100,31 @@ func TestSoftDeletedUserEmailCanBeReused(t *testing.T) {
 		"password": {"Password123"},
 	}).AssertRedirect("/users")
 	client.AssertDatabaseHas("users", db.Values{"email": "demo@example.com", "name": "Demo Again"})
+}
+
+func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	editor, err := model.Query[models.Role]().Where("slug", "=", "editor").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&admin)
+
+	as.Get("/users?q=demo").AssertOK().AssertInertia("admin/users/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("q", "demo")
+			props.Has("users.data")
+		})
+
+	as.Get("/users?role_id=" + strconv.FormatInt(editor.ID, 10)).AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("role_id", float64(editor.ID))
+		})
+
+	as.Get("/users?q=nobody-matches-this").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("users.total", float64(0))
+		})
 }
 
 func TestUserTrashRestoreAndForceDelete(t *testing.T) {

@@ -83,6 +83,10 @@ export const zh: Record<string, string> = {
     To: '结束时间',
     Filter: '筛选',
     Clear: '清除',
+    Search: '搜索',
+    'Name or email': '姓名或邮箱',
+    'All roles': '全部角色',
+    Role: '角色',
     'All methods': '全部方法',
     'Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.':
         '请使用日期或日期时间（精确到分钟），且开始时间不能晚于结束时间。',

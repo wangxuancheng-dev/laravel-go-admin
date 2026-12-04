@@ -2,6 +2,7 @@ package users
 
 import (
 	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
@@ -41,7 +42,15 @@ func (f *UserForm) input() actions.UserInput {
 }
 
 type IndexQuery struct {
-	Trash bool `json:"trash"`
+	Trash  bool   `json:"trash"`
+	Q      string `json:"q"`
+	RoleID int64  `json:"role_id"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+	)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -53,12 +62,37 @@ func Index(r *web.Request) *web.Response {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[models.User]
 	}
-	users, err := model.Query[models.User]().Scope(scope).With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
+	query := model.Query[models.User]().Scope(scope).With("roles")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + escapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
+			return g.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+	}
+	if q.RoleID > 0 {
+		query = query.WhereRelationEq("roles", "id", q.RoleID)
+	}
+	users, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
+	if err != nil {
+		return web.Fail(err)
+	}
+	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/users/Index", inertia.Props{"users": users, "trash": q.Trash})
+	return inertia.Render("admin/users/Index", inertia.Props{
+		"users":   users.WithQueryString(),
+		"trash":   q.Trash,
+		"q":       strings.TrimSpace(q.Q),
+		"role_id": q.RoleID,
+		"roles":   roles,
+	})
+}
+
+func escapeLike(value string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(value)
 }
 
 func Create(r *web.Request) *web.Response {
