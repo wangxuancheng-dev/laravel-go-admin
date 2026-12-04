@@ -1,0 +1,13 @@
+---
+description: Check Go and frontend formatting before committing
+alwaysApply: true
+---
+
+# Pre-commit formatting
+
+Before any `git commit`, format the files you changed (same bar as CI):
+
+1. Go: `gofmt -w` on edited `.go` files (or `gofmt -w .`).
+2. Frontend: `npm run check` on edited JS/TS files; if formatting fails, `npm run check:fix` then re-check.
+
+A Cursor `beforeShellExecution` hook also blocks `git commit` when staged Go/frontend files are still dirty. Do not use `--no-verify` to skip it.

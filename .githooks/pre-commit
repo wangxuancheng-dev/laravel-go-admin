@@ -1,8 +1,34 @@
 #!/usr/bin/env sh
 set -eu
 
-# Blocks commits that introduce unscoped cache/storage/rate usage in business packages.
+# Blocks commits that fail format/scope checks on staged files.
 # Enable once: git config core.hooksPath .githooks
 
+staged_go="$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' || true)"
+if [ -n "$staged_go" ]; then
+	bad_go=""
+	for f in $staged_go; do
+		[ -f "$f" ] || continue
+		tmp="$(mktemp)"
+		tr -d '\r' <"$f" >"$tmp"
+		if [ -n "$(gofmt -l "$tmp")" ]; then
+			bad_go="${bad_go}${f}"$'\n'
+		fi
+		rm -f "$tmp"
+	done
+	if [ -n "$bad_go" ]; then
+		echo "Run gofmt -w on:"
+		printf '%s' "$bad_go"
+		exit 1
+	fi
+fi
+
+staged_fe="$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.([cm]?[jt]sx?|css|json|mdx?)$' || true)"
+if [ -n "$staged_fe" ]; then
+	# shellcheck disable=SC2086
+	npm run check -- $staged_fe
+fi
+
+# Blocks commits that introduce unscoped cache/storage/rate usage in business packages.
 export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.27.1}"
 go test ./tests/lint -count=1
