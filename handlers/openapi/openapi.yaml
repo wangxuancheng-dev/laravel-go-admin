@@ -147,16 +147,50 @@ paths:
         get:
             summary: List operation logs
             parameters:
+                - $ref: '#/components/parameters/From'
+                - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
+                - in: query
+                  name: method
+                  schema: { type: string }
+                - in: query
+                  name: path
+                  schema: { type: string }
+                - in: query
+                  name: email
+                  schema: { type: string }
+                - in: query
+                  name: ip
+                  schema: { type: string }
+                - in: query
+                  name: status
+                  schema: { type: string }
             responses:
                 '200': { description: OK }
     /operation-logs/export:
         get:
             summary: Download operation logs as CSV
             parameters:
+                - $ref: '#/components/parameters/From'
+                - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
+                - in: query
+                  name: method
+                  schema: { type: string }
+                - in: query
+                  name: path
+                  schema: { type: string }
+                - in: query
+                  name: email
+                  schema: { type: string }
+                - in: query
+                  name: ip
+                  schema: { type: string }
+                - in: query
+                  name: status
+                  schema: { type: string }
             responses:
                 '200':
                     description: CSV
@@ -166,6 +200,8 @@ paths:
         get:
             summary: List security audit logs
             parameters:
+                - $ref: '#/components/parameters/From'
+                - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
@@ -173,6 +209,9 @@ paths:
                   schema: { type: string }
                 - in: query
                   name: email
+                  schema: { type: string }
+                - in: query
+                  name: ip
                   schema: { type: string }
             responses:
                 '200': { description: OK }
@@ -180,6 +219,8 @@ paths:
         get:
             summary: Download security audit logs as CSV
             parameters:
+                - $ref: '#/components/parameters/From'
+                - $ref: '#/components/parameters/To'
                 - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
@@ -187,6 +228,9 @@ paths:
                   schema: { type: string }
                 - in: query
                   name: email
+                  schema: { type: string }
+                - in: query
+                  name: ip
                   schema: { type: string }
             responses:
                 '200':
@@ -296,10 +340,21 @@ components:
             scheme: bearer
             description: Personal access token or API client key (`ck_…`)
     parameters:
+        From:
+            in: query
+            name: from
+            schema: { type: string }
+            description: Inclusive local start (YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS])
+        To:
+            in: query
+            name: to
+            schema: { type: string }
+            description: Inclusive local end (YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS])
         Day:
             in: query
             name: day
             schema: { type: string, format: date }
+            description: Legacy single-day filter when from/to are empty
         Tz:
             in: query
             name: tz

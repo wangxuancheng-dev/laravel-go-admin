@@ -17,10 +17,13 @@ import (
 )
 
 type Filter struct {
-	Day   string `query:"day"`
-	Tz    string `query:"tz"`
-	Event string `query:"event"`
-	Email string `query:"email"`
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Day   string `json:"day"`
+	Tz    string `json:"tz"`
+	Event string `json:"event"`
+	Email string `json:"email"`
+	IP    string `json:"ip"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -30,14 +33,17 @@ func Index(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return inertia.Render("admin/security/Index", inertia.Props{
 		"logs":  logs,
+		"from":  q.From,
+		"to":    q.To,
 		"day":   q.Day,
 		"tz":    string(clocktz.Parse(q.Tz)),
 		"event": q.Event,
 		"email": q.Email,
+		"ip":    q.IP,
 	})
 }
 
@@ -48,7 +54,7 @@ func APIIndex(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return web.JSON(logs)
 }
@@ -60,11 +66,11 @@ func Export(r *web.Request) *web.Response {
 	}
 	rows, err := exportRows(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	name := "security-logs.csv"
-	if q.Day != "" {
-		name = fmt.Sprintf("security-logs-%s.csv", q.Day)
+	if label := rangeLabel(q); label != "" {
+		name = fmt.Sprintf("security-logs-%s.csv", label)
 	}
 	return web.StreamDownload(name, func(w io.Writer) error {
 		cw := csv.NewWriter(w)
@@ -131,12 +137,49 @@ func applyFilter(q Filter) (*model.Builder[models.SecurityLog], error) {
 	if email := strings.TrimSpace(q.Email); email != "" {
 		query = query.Where("email", "like", "%"+email+"%")
 	}
-	if q.Day == "" {
-		return query, nil
+	if ip := strings.TrimSpace(q.IP); ip != "" {
+		query = query.Where("ip", "like", "%"+ip+"%")
 	}
-	from, to, err := clocktz.DayRange(clocktz.Parse(q.Tz), q.Day)
+	fromDay, toDay := q.From, q.To
+	if fromDay == "" && toDay == "" && strings.TrimSpace(q.Day) != "" {
+		fromDay, toDay = q.Day, q.Day
+	}
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), fromDay, toDay)
 	if err != nil {
-		return nil, fmt.Errorf("invalid day")
+		return nil, err
 	}
-	return query.Where("created_at", ">=", from).Where("created_at", "<", to), nil
+	if bounded {
+		if !from.IsZero() {
+			query = query.Where("created_at", ">=", from)
+		}
+		if !to.IsZero() {
+			query = query.Where("created_at", "<", to)
+		}
+	}
+	return query, nil
+}
+
+func rangeLabel(q Filter) string {
+	from, to := strings.TrimSpace(q.From), strings.TrimSpace(q.To)
+	if from == "" && to == "" {
+		return fileStamp(q.Day)
+	}
+	if from != "" && to != "" {
+		if from == to {
+			return fileStamp(from)
+		}
+		return fileStamp(from) + "_to_" + fileStamp(to)
+	}
+	if from != "" {
+		return "from_" + fileStamp(from)
+	}
+	return "to_" + fileStamp(to)
+}
+
+func fileStamp(raw string) string {
+	raw = strings.TrimSpace(raw)
+	raw = strings.ReplaceAll(raw, ":", "-")
+	raw = strings.ReplaceAll(raw, "T", "_")
+	raw = strings.ReplaceAll(raw, " ", "_")
+	return raw
 }

@@ -41,23 +41,30 @@ const EVENT_OPTIONS = [
 
 export default function SecurityLogsIndex({
     logs,
-    day = '',
+    from = '',
+    to = '',
     event = '',
     email = '',
+    ip = '',
 }: {
     logs: Paginator<SecurityLog>;
+    from?: string;
+    to?: string;
     day?: string;
     tz?: string;
     event?: string;
     email?: string;
+    ip?: string;
 }) {
     const t = useT();
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
-    const [filterDay, setFilterDay] = useState(day);
+    const [filterFrom, setFilterFrom] = useState(from);
+    const [filterTo, setFilterTo] = useState(to);
     const [filterEvent, setFilterEvent] = useState(event);
     const [filterEmail, setFilterEmail] = useState(email);
+    const [filterIP, setFilterIP] = useState(ip);
 
     const columns = useMemo(
         () => [
@@ -87,9 +94,11 @@ export default function SecurityLogsIndex({
 
     function filterParams() {
         return {
-            day: filterDay || undefined,
+            from: filterFrom || undefined,
+            to: filterTo || undefined,
             event: filterEvent || undefined,
             email: filterEmail || undefined,
+            ip: filterIP || undefined,
             tz: timezone,
         };
     }
@@ -100,18 +109,19 @@ export default function SecurityLogsIndex({
     }
 
     function clearFilter() {
-        setFilterDay('');
+        setFilterFrom('');
+        setFilterTo('');
         setFilterEvent('');
         setFilterEmail('');
+        setFilterIP('');
         router.get(`${base}/security-logs`, {}, { preserveState: true });
     }
 
     const exportHref = (() => {
         const params = new URLSearchParams();
-        if (filterDay) params.set('day', filterDay);
-        if (filterEvent) params.set('event', filterEvent);
-        if (filterEmail) params.set('email', filterEmail);
-        params.set('tz', timezone);
+        Object.entries(filterParams()).forEach(([key, value]) => {
+            if (value) params.set(key, String(value));
+        });
         const q = params.toString();
         return `${base}/security-logs/export${q ? `?${q}` : ''}`;
     })();
@@ -131,8 +141,24 @@ export default function SecurityLogsIndex({
                 </p>
                 <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
                     <div className="space-y-1">
-                        <Label htmlFor="day">{t('Day')}</Label>
-                        <Input id="day" type="date" value={filterDay} onChange={(e) => setFilterDay(e.target.value)} />
+                        <Label htmlFor="from">{t('From')}</Label>
+                        <Input
+                            id="from"
+                            type="datetime-local"
+                            step={60}
+                            value={filterFrom}
+                            onChange={(e) => setFilterFrom(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="to">{t('To')}</Label>
+                        <Input
+                            id="to"
+                            type="datetime-local"
+                            step={60}
+                            value={filterTo}
+                            onChange={(e) => setFilterTo(e.target.value)}
+                        />
                     </div>
                     <div className="space-y-1">
                         <Label htmlFor="event">{t('Event')}</Label>
@@ -157,6 +183,17 @@ export default function SecurityLogsIndex({
                             value={filterEmail}
                             onChange={(e) => setFilterEmail(e.target.value)}
                             placeholder="admin@"
+                            className="w-40"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="ip">IP</Label>
+                        <Input
+                            id="ip"
+                            type="search"
+                            value={filterIP}
+                            onChange={(e) => setFilterIP(e.target.value)}
+                            className="w-32"
                         />
                     </div>
                     <Button type="submit">{t('Filter')}</Button>

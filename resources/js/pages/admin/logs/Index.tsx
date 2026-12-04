@@ -16,12 +16,40 @@ import type { OperationLog, Paginator } from '@/types';
 
 const columnHelper = createColumnHelper<OperationLog>();
 
-export default function LogsIndex({ logs, day = '' }: { logs: Paginator<OperationLog>; day?: string; tz?: string }) {
+const METHOD_OPTIONS = ['', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+export default function LogsIndex({
+    logs,
+    from = '',
+    to = '',
+    method = '',
+    path = '',
+    email = '',
+    ip = '',
+    status = '',
+}: {
+    logs: Paginator<OperationLog>;
+    from?: string;
+    to?: string;
+    day?: string;
+    tz?: string;
+    method?: string;
+    path?: string;
+    email?: string;
+    ip?: string;
+    status?: string;
+}) {
     const t = useT();
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
-    const [filterDay, setFilterDay] = useState(day);
+    const [filterFrom, setFilterFrom] = useState(from);
+    const [filterTo, setFilterTo] = useState(to);
+    const [filterMethod, setFilterMethod] = useState(method);
+    const [filterPath, setFilterPath] = useState(path);
+    const [filterEmail, setFilterEmail] = useState(email);
+    const [filterIP, setFilterIP] = useState(ip);
+    const [filterStatus, setFilterStatus] = useState(status);
 
     const columns = useMemo(
         () => [
@@ -63,22 +91,42 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
         [t, formatDateTime],
     );
 
+    function filterParams() {
+        return {
+            from: filterFrom || undefined,
+            to: filterTo || undefined,
+            method: filterMethod || undefined,
+            path: filterPath || undefined,
+            email: filterEmail || undefined,
+            ip: filterIP || undefined,
+            status: filterStatus || undefined,
+            tz: timezone,
+        };
+    }
+
     function applyFilter(event: FormEvent) {
         event.preventDefault();
-        router.get(`${base}/operation-logs`, { day: filterDay || undefined, tz: timezone }, { preserveState: true });
+        router.get(`${base}/operation-logs`, filterParams(), { preserveState: true });
     }
 
     function clearFilter() {
-        setFilterDay('');
+        setFilterFrom('');
+        setFilterTo('');
+        setFilterMethod('');
+        setFilterPath('');
+        setFilterEmail('');
+        setFilterIP('');
+        setFilterStatus('');
         router.get(`${base}/operation-logs`, {}, { preserveState: true });
     }
 
-    const exportHref = (() => {
+    const queryString = (() => {
         const params = new URLSearchParams();
-        if (filterDay) params.set('day', filterDay);
-        params.set('tz', timezone);
+        Object.entries(filterParams()).forEach(([key, value]) => {
+            if (value) params.set(key, String(value));
+        });
         const q = params.toString();
-        return `${base}/operation-logs/export${q ? `?${q}` : ''}`;
+        return q ? `?${q}` : '';
     })();
 
     return (
@@ -87,15 +135,11 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
             actions={
                 <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline">
-                        <a href={exportHref}>{t('Export CSV')}</a>
+                        <a href={`${base}/operation-logs/export${queryString}`}>{t('Export CSV')}</a>
                     </Button>
                     <Button
                         variant="outline"
-                        onClick={() =>
-                            router.post(
-                                `${base}/operation-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`,
-                            )
-                        }
+                        onClick={() => router.post(`${base}/operation-logs/exports${queryString}`)}
                     >
                         {t('Queue export')}
                     </Button>
@@ -105,8 +149,83 @@ export default function LogsIndex({ logs, day = '' }: { logs: Paginator<Operatio
             <div className="space-y-4">
                 <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
                     <div className="space-y-1">
-                        <Label htmlFor="day">{t('Day')}</Label>
-                        <Input id="day" type="date" value={filterDay} onChange={(e) => setFilterDay(e.target.value)} />
+                        <Label htmlFor="from">{t('From')}</Label>
+                        <Input
+                            id="from"
+                            type="datetime-local"
+                            step={60}
+                            value={filterFrom}
+                            onChange={(e) => setFilterFrom(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="to">{t('To')}</Label>
+                        <Input
+                            id="to"
+                            type="datetime-local"
+                            step={60}
+                            value={filterTo}
+                            onChange={(e) => setFilterTo(e.target.value)}
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="method">{t('Method')}</Label>
+                        <select
+                            id="method"
+                            className="flex h-9 w-28 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            value={filterMethod}
+                            onChange={(e) => setFilterMethod(e.target.value)}
+                        >
+                            {METHOD_OPTIONS.map((value) => (
+                                <option key={value || 'all'} value={value}>
+                                    {value || t('All methods')}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="path">{t('Path')}</Label>
+                        <Input
+                            id="path"
+                            type="search"
+                            value={filterPath}
+                            onChange={(e) => setFilterPath(e.target.value)}
+                            placeholder="/users"
+                            className="w-40"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="email">{t('Email')}</Label>
+                        <Input
+                            id="email"
+                            type="search"
+                            value={filterEmail}
+                            onChange={(e) => setFilterEmail(e.target.value)}
+                            placeholder="admin@"
+                            className="w-40"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="ip">IP</Label>
+                        <Input
+                            id="ip"
+                            type="search"
+                            value={filterIP}
+                            onChange={(e) => setFilterIP(e.target.value)}
+                            className="w-32"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="status">{t('Status')}</Label>
+                        <Input
+                            id="status"
+                            type="search"
+                            inputMode="numeric"
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                            placeholder="200"
+                            className="w-24"
+                        />
                     </div>
                     <Button type="submit">{t('Filter')}</Button>
                     <Button type="button" variant="outline" onClick={clearFilter}>

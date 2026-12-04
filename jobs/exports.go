@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -23,8 +24,15 @@ import (
 type ExportOperationLogs struct {
 	tenancy.ConsoleJob
 	ExportID int64  `json:"export_id"`
-	Day      string `json:"day"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Day      string `json:"day"` // legacy single-day when from/to empty
 	Tz       string `json:"tz"`
+	Method   string `json:"method"`
+	Path     string `json:"path"`
+	Email    string `json:"email"`
+	IP       string `json:"ip"`
+	Status   string `json:"status"`
 }
 
 func (ExportOperationLogs) JobOptions() queue.Options {
@@ -53,12 +61,41 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	_ = model.Update(ctx, &exp, db.Values{"status": models.ExportRunning})
 
 	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id").Limit(50000)
-	if j.Day != "" {
-		from, to, err := clocktz.DayRange(clocktz.Parse(j.Tz), j.Day)
+	if method := strings.ToUpper(strings.TrimSpace(j.Method)); method != "" {
+		query = query.Where("method", "=", method)
+	}
+	if path := strings.TrimSpace(j.Path); path != "" {
+		query = query.Where("path", "like", "%"+path+"%")
+	}
+	if ip := strings.TrimSpace(j.IP); ip != "" {
+		query = query.Where("ip", "like", "%"+ip+"%")
+	}
+	if status := strings.TrimSpace(j.Status); status != "" {
+		n, err := strconv.ParseInt(status, 10, 64)
 		if err != nil {
-			return failExport(ctx, &exp, err)
+			return failExport(ctx, &exp, fmt.Errorf("invalid status"))
 		}
-		query = query.Where("created_at", ">=", from).Where("created_at", "<", to)
+		query = query.Where("status", "=", n)
+	}
+	if email := strings.TrimSpace(j.Email); email != "" {
+		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
+			Where("users.email", "like", "%"+email+"%")
+	}
+	fromDay, toDay := j.From, j.To
+	if fromDay == "" && toDay == "" && strings.TrimSpace(j.Day) != "" {
+		fromDay, toDay = j.Day, j.Day
+	}
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), fromDay, toDay)
+	if err != nil {
+		return failExport(ctx, &exp, err)
+	}
+	if bounded {
+		if !from.IsZero() {
+			query = query.Where("created_at", ">=", from)
+		}
+		if !to.IsZero() {
+			query = query.Where("created_at", "<", to)
+		}
 	}
 	rows, err := query.Get(ctx)
 	if err != nil {

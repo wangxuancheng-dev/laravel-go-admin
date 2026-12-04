@@ -31,8 +31,8 @@ func Index(r *web.Request) *web.Response {
 
 func StoreOperationLogs(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	day := r.URL.Query().Get("day")
-	tz := string(clocktz.Parse(r.URL.Query().Get("tz")))
+	q := r.URL.Query()
+	tz := string(clocktz.Parse(q.Get("tz")))
 	exp := models.Export{
 		UserID: user.ID,
 		Kind:   models.ExportKindOperationLogs,
@@ -41,7 +41,18 @@ func StoreOperationLogs(r *web.Request) *web.Response {
 	if err := model.Create(r, &exp); err != nil {
 		return web.Fail(err)
 	}
-	if _, err := queue.Dispatch(r, jobs.ExportOperationLogs{ExportID: exp.ID, Day: day, Tz: tz}); err != nil {
+	if _, err := queue.Dispatch(r, jobs.ExportOperationLogs{
+		ExportID: exp.ID,
+		From:     q.Get("from"),
+		To:       q.Get("to"),
+		Day:      q.Get("day"),
+		Tz:       tz,
+		Method:   q.Get("method"),
+		Path:     q.Get("path"),
+		Email:    q.Get("email"),
+		IP:       q.Get("ip"),
+		Status:   q.Get("status"),
+	}); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "Export queued. You will be notified when it is ready.")

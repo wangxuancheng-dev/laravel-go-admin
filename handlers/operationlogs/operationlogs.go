@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/inertia"
@@ -16,8 +17,15 @@ import (
 )
 
 type Filter struct {
-	Day string `query:"day"`
-	Tz  string `query:"tz"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Day    string `json:"day"` // legacy single-day; used when from/to empty
+	Tz     string `json:"tz"`
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Email  string `json:"email"`
+	IP     string `json:"ip"`
+	Status string `json:"status"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -27,12 +35,19 @@ func Index(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return inertia.Render("admin/logs/Index", inertia.Props{
-		"logs": logs,
-		"day":  q.Day,
-		"tz":   string(clocktz.Parse(q.Tz)),
+		"logs":   logs,
+		"from":   q.From,
+		"to":     q.To,
+		"day":    q.Day,
+		"tz":     string(clocktz.Parse(q.Tz)),
+		"method": q.Method,
+		"path":   q.Path,
+		"email":  q.Email,
+		"ip":     q.IP,
+		"status": q.Status,
 	})
 }
 
@@ -43,7 +58,7 @@ func APIIndex(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return web.JSON(logs)
 }
@@ -55,11 +70,11 @@ func Export(r *web.Request) *web.Response {
 	}
 	rows, err := exportRows(r, q)
 	if err != nil {
-		return web.Invalid("day", "The day must be YYYY-MM-DD.")
+		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	name := "operation-logs.csv"
-	if q.Day != "" {
-		name = fmt.Sprintf("operation-logs-%s.csv", q.Day)
+	if label := rangeLabel(q); label != "" {
+		name = fmt.Sprintf("operation-logs-%s.csv", label)
 	}
 	return web.StreamDownload(name, func(w io.Writer) error {
 		cw := csv.NewWriter(w)
@@ -93,25 +108,83 @@ func Export(r *web.Request) *web.Response {
 }
 
 func filtered(r *web.Request, q Filter) (any, error) {
-	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id")
-	if q.Day == "" {
-		return query.Paginate(r, r.Page(20))
-	}
-	from, to, err := clocktz.DayRange(clocktz.Parse(q.Tz), q.Day)
+	query, err := applyFilter(q)
 	if err != nil {
-		return nil, fmt.Errorf("invalid day")
+		return nil, err
 	}
-	return query.Where("created_at", ">=", from).Where("created_at", "<", to).Paginate(r, r.Page(20))
+	return query.Paginate(r, r.Page(20))
 }
 
 func exportRows(r *web.Request, q Filter) ([]models.OperationLog, error) {
-	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id").Limit(5000)
-	if q.Day == "" {
-		return query.Get(r)
-	}
-	from, to, err := clocktz.DayRange(clocktz.Parse(q.Tz), q.Day)
+	query, err := applyFilter(q)
 	if err != nil {
-		return nil, fmt.Errorf("invalid day")
+		return nil, err
 	}
-	return query.Where("created_at", ">=", from).Where("created_at", "<", to).Get(r)
+	return query.Limit(5000).Get(r)
+}
+
+func applyFilter(q Filter) (*model.Builder[models.OperationLog], error) {
+	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id")
+	if method := strings.ToUpper(strings.TrimSpace(q.Method)); method != "" {
+		query = query.Where("method", "=", method)
+	}
+	if path := strings.TrimSpace(q.Path); path != "" {
+		query = query.Where("path", "like", "%"+path+"%")
+	}
+	if ip := strings.TrimSpace(q.IP); ip != "" {
+		query = query.Where("ip", "like", "%"+ip+"%")
+	}
+	if status := strings.TrimSpace(q.Status); status != "" {
+		n, err := strconv.ParseInt(status, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid status")
+		}
+		query = query.Where("status", "=", n)
+	}
+	if email := strings.TrimSpace(q.Email); email != "" {
+		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
+			Where("users.email", "like", "%"+email+"%")
+	}
+	fromDay, toDay := q.From, q.To
+	if fromDay == "" && toDay == "" && strings.TrimSpace(q.Day) != "" {
+		fromDay, toDay = q.Day, q.Day
+	}
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), fromDay, toDay)
+	if err != nil {
+		return nil, err
+	}
+	if bounded {
+		if !from.IsZero() {
+			query = query.Where("created_at", ">=", from)
+		}
+		if !to.IsZero() {
+			query = query.Where("created_at", "<", to)
+		}
+	}
+	return query, nil
+}
+
+func rangeLabel(q Filter) string {
+	from, to := strings.TrimSpace(q.From), strings.TrimSpace(q.To)
+	if from == "" && to == "" {
+		return fileStamp(q.Day)
+	}
+	if from != "" && to != "" {
+		if from == to {
+			return fileStamp(from)
+		}
+		return fileStamp(from) + "_to_" + fileStamp(to)
+	}
+	if from != "" {
+		return "from_" + fileStamp(from)
+	}
+	return "to_" + fileStamp(to)
+}
+
+func fileStamp(raw string) string {
+	raw = strings.TrimSpace(raw)
+	raw = strings.ReplaceAll(raw, ":", "-")
+	raw = strings.ReplaceAll(raw, "T", "_")
+	raw = strings.ReplaceAll(raw, " ", "_")
+	return raw
 }

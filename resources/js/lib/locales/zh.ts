@@ -63,8 +63,14 @@ export const zh: Record<string, string> = {
     'This password reset token is invalid.': '密码重置令牌无效。',
     'Too many reset attempts. Please try again later.': '重置尝试过多，请稍后再试。',
     Day: '日期',
+    From: '开始时间',
+    To: '结束时间',
     Filter: '筛选',
     Clear: '清除',
+    'All methods': '全部方法',
+    'Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.':
+        '请使用日期或日期时间（精确到分钟），且开始时间不能晚于结束时间。',
+    'Use YYYY-MM-DD dates, with From on or before To.': '请使用日期或日期时间，且开始时间不能晚于结束时间。',
 
     // Menus
     Dashboard: '仪表盘',

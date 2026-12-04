@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
+	"go.laravel.com/webtest"
 
 	"app/internal/tenancy"
 	"app/jobs"
@@ -93,5 +94,112 @@ func TestQueuedOperationLogsExportRespectsDayFilter(t *testing.T) {
 	}
 	if strings.Contains(csv, "/drop") {
 		t.Fatalf("included out-of-range row: %s", csv)
+	}
+}
+
+func TestOperationLogsDateRangeAndFieldFilters(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	ipKeep := "203.0.113.10"
+	ipDrop := "198.51.100.9"
+
+	keep := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipKeep}
+	outside := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipKeep}
+	wrongMethod := models.OperationLog{Method: "GET", Path: "/roles", Status: 200, IP: &ipKeep}
+	wrongIP := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipDrop}
+	for _, row := range []*models.OperationLog{&keep, &outside, &wrongMethod, &wrongIP} {
+		if err := model.Create(ctx, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inRange := time.Date(2024, 6, 16, 10, 0, 0, 0, time.UTC)
+	outRange := time.Date(2024, 6, 10, 10, 0, 0, 0, time.UTC)
+	for id, at := range map[int64]time.Time{
+		keep.ID:        inRange,
+		outside.ID:     outRange,
+		wrongMethod.ID: inRange,
+		wrongIP.ID:     inRange,
+	} {
+		if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ? WHERE id = ?", at, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := client.ActingAs(&admin)
+	as.Get("/operation-logs?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&path=/roles&ip=203.0.113&status=201&tz=UTC").
+		AssertOK().
+		AssertInertia("admin/logs/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("from", "2024-06-16T09:00").
+				Equals("to", "2024-06-16T11:00").
+				Equals("method", "POST").
+				Equals("path", "/roles").
+				Equals("ip", "203.0.113").
+				Equals("status", "201")
+			props.Has("logs.data").Count("logs.data", 1).
+				First("logs.data", func(row *webtest.JSON) {
+					row.Equals("path", "/roles").Equals("method", "POST").Equals("status", float64(201)).Etc()
+				})
+		})
+
+	csv := as.Get("/operation-logs/export?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&ip=203.0.113&status=201&tz=UTC").
+		AssertOK().Body
+	if !strings.Contains(csv, "/roles") || strings.Contains(csv, "198.51.100.9") {
+		t.Fatalf("unexpected CSV: %s", csv)
+	}
+	as.Get("/operation-logs?from=2024-06-18T12:00&to=2024-06-15T12:00&tz=UTC").AssertInvalid("from")
+}
+
+func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+
+	keep := models.OperationLog{Method: "DELETE", Path: "/keep-range", Status: 204}
+	drop := models.OperationLog{Method: "DELETE", Path: "/drop-range", Status: 204}
+	if err := model.Create(ctx, &keep); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(ctx, &drop); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ? WHERE id = ?", time.Date(2024, 7, 2, 8, 0, 0, 0, time.UTC), keep.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ? WHERE id = ?", time.Date(2024, 7, 10, 8, 0, 0, 0, time.UTC), drop.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	exp := models.Export{
+		UserID: admin.ID,
+		Kind:   models.ExportKindOperationLogs,
+		Status: models.ExportQueued,
+	}
+	if err := model.Create(ctx, &exp); err != nil {
+		t.Fatal(err)
+	}
+
+	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{
+		ExportID: exp.ID,
+		From:     "2024-07-02T07:00",
+		To:       "2024-07-02T09:00",
+		Tz:       "UTC",
+		Method:   "DELETE",
+		Path:     "keep-range",
+	}).AssertSucceeded()
+
+	updated, err := model.Query[models.Export]().Find(ctx, exp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Rows != 1 {
+		t.Fatalf("rows=%d want 1 error=%v", updated.Rows, updated.Error)
+	}
+	data, err := storage.Use("local").Get(ctx, tenancy.FilePath(ctx, "exports/"+*updated.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csv := string(data)
+	if !strings.Contains(csv, "/keep-range") || strings.Contains(csv, "/drop-range") {
+		t.Fatalf("unexpected CSV: %s", csv)
 	}
 }
