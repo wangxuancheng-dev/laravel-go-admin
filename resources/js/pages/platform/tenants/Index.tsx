@@ -125,9 +125,9 @@ export default function TenantsIndex({
                             onChange={(e) => setFilterStatus(e.target.value)}
                         >
                             <option value="">{t('All statuses')}</option>
-                            <option value="pending">{t('pending')}</option>
-                            <option value="ready">{t('ready')}</option>
-                            <option value="suspended">{t('suspended')}</option>
+                            <option value="pending">{t('Pending')}</option>
+                            <option value="ready">{t('Ready')}</option>
+                            <option value="suspended">{t('Suspended')}</option>
                         </select>
                     </div>
                     <div className="space-y-1">
@@ -136,7 +136,7 @@ export default function TenantsIndex({
                             id="plan"
                             value={filterPlan}
                             onChange={(e) => setFilterPlan(e.target.value)}
-                            placeholder="free"
+                            placeholder={t('free')}
                             className="w-32"
                         />
                     </div>

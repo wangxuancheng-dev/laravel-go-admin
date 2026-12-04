@@ -155,7 +155,7 @@ export default function TenantShow({
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
-        [t('Plan'), tenant.plan || 'free'],
+        [t('Plan'), t(tenant.plan || 'free')],
         [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
         [t('Created'), formatDateTime(tenant.created_at)],
@@ -362,7 +362,7 @@ export default function TenantShow({
                                     >
                                         {plans.map((name) => (
                                             <option key={name} value={name}>
-                                                {name}
+                                                {t(name)}
                                             </option>
                                         ))}
                                     </select>

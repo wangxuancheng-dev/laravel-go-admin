@@ -27,10 +27,15 @@ export default function NotificationsIndex({ notifications }: { notifications: N
 
     const columns = useMemo(
         () => [
-            columnHelper.accessor('title', { header: t('Title') }),
+            columnHelper.accessor('title', {
+                header: t('Title'),
+                cell: (info) => t(info.getValue()),
+            }),
             columnHelper.accessor('body', {
                 header: t('Message'),
-                cell: (info) => <span className="line-clamp-2 text-sm text-zinc-600">{info.getValue()}</span>,
+                cell: (info) => (
+                    <span className="line-clamp-2 text-sm text-zinc-600">{t(info.getValue())}</span>
+                ),
             }),
             columnHelper.accessor('read_at', {
                 header: t('Status'),

@@ -68,9 +68,12 @@ export default function SecurityLogsIndex({
 
     const columns = useMemo(
         () => [
-            columnHelper.accessor('event', { header: t('Event') }),
+            columnHelper.accessor('event', {
+                header: t('Event'),
+                cell: (info) => t(info.getValue()),
+            }),
             columnHelper.accessor((row) => row.email || row.user?.email || '-', { id: 'email', header: t('Email') }),
-            columnHelper.accessor('ip', { header: 'IP', cell: (info) => info.getValue() || '-' }),
+            columnHelper.accessor('ip', { header: t('IP'), cell: (info) => info.getValue() || '-' }),
             columnHelper.accessor('created_at', {
                 header: t('Time'),
                 cell: (info) => formatDateTime(info.getValue()),
@@ -182,7 +185,7 @@ export default function SecurityLogsIndex({
                         >
                             {EVENT_OPTIONS.map((value) => (
                                 <option key={value || 'all'} value={value}>
-                                    {value || t('All events')}
+                                    {value ? t(value) : t('All events')}
                                 </option>
                             ))}
                         </select>
@@ -194,12 +197,12 @@ export default function SecurityLogsIndex({
                             type="search"
                             value={filterEmail}
                             onChange={(e) => setFilterEmail(e.target.value)}
-                            placeholder="admin@"
+                            placeholder={t('admin@')}
                             className="w-40"
                         />
                     </div>
                     <div className="space-y-1">
-                        <Label htmlFor="ip">IP</Label>
+                        <Label htmlFor="ip">{t('IP')}</Label>
                         <Input
                             id="ip"
                             type="search"

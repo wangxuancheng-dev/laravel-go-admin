@@ -27,7 +27,7 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
 
     const columns = useMemo(
         () => [
-            columnHelper.accessor('id', { header: 'ID' }),
+            columnHelper.accessor('id', { header: t('ID') }),
             columnHelper.accessor('name', { header: t('Name') }),
             columnHelper.accessor('slug', { header: t('Slug') }),
             columnHelper.accessor('description', {

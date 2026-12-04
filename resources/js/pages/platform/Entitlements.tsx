@@ -67,7 +67,7 @@ export default function Entitlements({
                                         <th className="py-2 pr-4">{t('Feature')}</th>
                                         {plans.map((plan) => (
                                             <th key={plan} className="py-2 pr-4 capitalize">
-                                                {plan}
+                                                {t(plan)}
                                             </th>
                                         ))}
                                     </tr>
@@ -75,7 +75,7 @@ export default function Entitlements({
                                 <tbody>
                                     {features.map((feature) => (
                                         <tr key={feature} className="border-t border-zinc-100">
-                                            <td className="py-2 pr-4 font-mono text-xs">{feature}</td>
+                                            <td className="py-2 pr-4 font-mono text-xs">{t(feature)}</td>
                                             {plans.map((plan) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <input
@@ -113,7 +113,7 @@ export default function Entitlements({
                                 <tbody>
                                     {plans.map((plan) => (
                                         <tr key={plan} className="border-t border-zinc-100">
-                                            <td className="py-2 pr-4 capitalize">{plan}</td>
+                                            <td className="py-2 pr-4 capitalize">{t(plan)}</td>
                                             <td className="py-2 pr-4">
                                                 <Input
                                                     type="number"

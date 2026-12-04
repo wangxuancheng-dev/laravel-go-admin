@@ -53,7 +53,7 @@ export default function LogsIndex({
 
     const columns = useMemo(
         () => [
-            columnHelper.accessor('id', { header: 'ID' }),
+            columnHelper.accessor('id', { header: t('ID') }),
             columnHelper.accessor('method', {
                 header: t('Method'),
                 cell: (info) => <Badge variant="secondary">{info.getValue()}</Badge>,
@@ -63,7 +63,7 @@ export default function LogsIndex({
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
             }),
             columnHelper.accessor((row) => row.user?.email ?? '-', { id: 'user', header: t('User') }),
-            columnHelper.accessor('ip', { header: 'IP', cell: (info) => info.getValue() || '-' }),
+            columnHelper.accessor('ip', { header: t('IP'), cell: (info) => info.getValue() || '-' }),
             columnHelper.accessor('status', {
                 header: t('Status'),
                 cell: (info) => (
@@ -206,7 +206,7 @@ export default function LogsIndex({
                         />
                     </div>
                     <div className="space-y-1">
-                        <Label htmlFor="ip">IP</Label>
+                        <Label htmlFor="ip">{t('IP')}</Label>
                         <Input
                             id="ip"
                             type="search"

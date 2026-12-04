@@ -4,7 +4,21 @@ import { StatCard } from '@/components/stat-card';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import type { TenantOperation } from '@/types';
+import type { TenantOperation, TenantOperationKind } from '@/types';
+
+const kindLabels: Record<TenantOperationKind, string> = {
+    migrate: 'Migrate',
+    backup: 'Back up',
+    restore: 'Restore',
+    delete: 'Delete',
+};
+
+const statusLabels: Record<string, string> = {
+    queued: 'Queued',
+    running: 'Running',
+    succeeded: 'Succeeded',
+    failed: 'Failed',
+};
 
 export default function PlatformDashboard({
     stats,
@@ -91,7 +105,9 @@ function OpsSection({
                                             {row.tenant_code}
                                         </Link>
                                     </td>
-                                    <td className="px-3 py-2">{t(row.kind)}</td>
+                                    <td className="px-3 py-2">
+                                        {t(kindLabels[row.kind as TenantOperationKind] ?? row.kind)}
+                                    </td>
                                     <td className="px-3 py-2">
                                         <Badge
                                             variant="secondary"
@@ -99,7 +115,7 @@ function OpsSection({
                                                 failed ? 'border-transparent bg-red-100 text-red-800' : undefined
                                             }
                                         >
-                                            {t(row.status)}
+                                            {t(statusLabels[row.status] ?? row.status)}
                                         </Badge>
                                     </td>
                                     <td className="max-w-xs truncate px-3 py-2 text-zinc-600">{row.message || '—'}</td>

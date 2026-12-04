@@ -7,6 +7,7 @@ import {
     type Row,
     type RowSelectionState,
     type SortingState,
+    type Table as TanstackTable,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -114,29 +115,39 @@ function selectionColumn<T>(): ColumnDef<T, unknown> {
     return {
         id: 'select',
         enableSorting: false,
-        header: ({ table }) => (
-            <input
-                type="checkbox"
-                className="size-4 rounded border-zinc-300"
-                aria-label="Select all"
-                checked={table.getIsAllPageRowsSelected()}
-                ref={(el) => {
-                    if (el) el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected();
-                }}
-                onChange={table.getToggleAllPageRowsSelectedHandler()}
-            />
-        ),
-        cell: ({ row }) => (
-            <input
-                type="checkbox"
-                className="size-4 rounded border-zinc-300 disabled:opacity-40"
-                aria-label="Select row"
-                checked={row.getIsSelected()}
-                disabled={!row.getCanSelect()}
-                onChange={row.getToggleSelectedHandler()}
-            />
-        ),
+        header: ({ table }) => <SelectAllCheckbox table={table} />,
+        cell: ({ row }) => <SelectRowCheckbox row={row} />,
     };
+}
+
+function SelectAllCheckbox<T>({ table }: { table: TanstackTable<T> }) {
+    const t = useT();
+    return (
+        <input
+            type="checkbox"
+            className="size-4 rounded border-zinc-300"
+            aria-label={t('Select all')}
+            checked={table.getIsAllPageRowsSelected()}
+            ref={(el) => {
+                if (el) el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected();
+            }}
+            onChange={table.getToggleAllPageRowsSelectedHandler()}
+        />
+    );
+}
+
+function SelectRowCheckbox<T>({ row }: { row: Row<T> }) {
+    const t = useT();
+    return (
+        <input
+            type="checkbox"
+            className="size-4 rounded border-zinc-300 disabled:opacity-40"
+            aria-label={t('Select row')}
+            checked={row.getIsSelected()}
+            disabled={!row.getCanSelect()}
+            onChange={row.getToggleSelectedHandler()}
+        />
+    );
 }
 
 function SortableHeader({

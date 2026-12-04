@@ -61,7 +61,7 @@ export default function ArticlesIndex({
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: 'ID', enableSorting: true }),
+            column.accessor('id', { header: t('ID'), enableSorting: true }),
             column.accessor('title', { header: t('Title'), enableSorting: true }),
             column.accessor('slug', {
                 header: t('Slug'),

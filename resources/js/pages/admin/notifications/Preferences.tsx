@@ -40,7 +40,7 @@ function PrefCard({ pref, base }: { pref: Pref; base: string }) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="text-base">{pref.event}</CardTitle>
+                <CardTitle className="text-base">{t(pref.event)}</CardTitle>
                 <CardDescription>{t('Choose how you want to be notified.')}</CardDescription>
             </CardHeader>
             <CardContent>

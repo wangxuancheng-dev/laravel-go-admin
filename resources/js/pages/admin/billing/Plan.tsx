@@ -26,7 +26,7 @@ export default function Plan({
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             {t('Current plan')}
-                            <Badge variant="secondary">{plan}</Badge>
+                            <Badge variant="secondary">{t(plan)}</Badge>
                         </CardTitle>
                         <CardDescription>{t('Features unlocked by your workspace plan.')}</CardDescription>
                     </CardHeader>
@@ -37,7 +37,7 @@ export default function Plan({
                                     <span className={enabled.has(feature) ? 'text-emerald-700' : 'text-zinc-400'}>
                                         {enabled.has(feature) ? '✓' : '–'}
                                     </span>
-                                    <span className="font-mono text-xs">{feature}</span>
+                                    <span className="font-mono text-xs">{t(feature)}</span>
                                 </li>
                             ))}
                         </ul>

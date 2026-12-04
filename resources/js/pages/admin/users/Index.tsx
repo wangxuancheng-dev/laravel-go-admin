@@ -49,7 +49,7 @@ export default function UsersIndex({
 
     const columns = useMemo(
         () => [
-            columnHelper.accessor('id', { header: 'ID' }),
+            columnHelper.accessor('id', { header: t('ID') }),
             columnHelper.accessor('name', { header: t('Name') }),
             columnHelper.accessor('email', { header: t('Email') }),
             columnHelper.display({

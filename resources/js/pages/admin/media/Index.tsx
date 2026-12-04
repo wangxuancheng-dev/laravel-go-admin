@@ -61,7 +61,7 @@ export default function MediaIndex({
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: 'ID' }),
+            column.accessor('id', { header: t('ID') }),
             column.accessor('name', {
                 header: t('Name'),
                 cell: (info) => (
