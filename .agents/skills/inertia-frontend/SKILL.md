@@ -37,6 +37,24 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 - If SSR is enabled, keep initial server and client renders identical—pass timestamps, locale, or random values from Go props, or initialize browser-only state inside `useEffect`.
 - If frontend changes aren't appearing or you hit a Vite manifest error, run `npm run build` (or ensure `npm run dev` is running).
 
+## UI Copy
+
+Do not add filler helper text. Titles, labels, buttons, empty states, and validation errors should carry the UI.
+
+**Do not add:**
+- `CardDescription` / intro paragraphs that only restate the page or card title
+- Blurbs like "Filter by…", "Basic settings for…", "Choose how…", "Welcome back…", "A short checklist…"
+- Narrating what the form or table already shows
+
+**Do add only when the user would miss a non-obvious constraint**, for example:
+- Secrets shown once (`It will not be shown again.`)
+- Destructive / scope limits (`Your current session stays signed in.`)
+- Required formats (`CSV with columns name,email,password.`)
+- Config blockers (`Set STRIPE_SECRET_KEY…`)
+- Domain rules (`Use 0 for unlimited daily requests.`)
+
+When unsure, omit the sentence. Prefer no description over decorative copy. Put new English strings through `t(...)` and add Chinese entries in `resources/js/lib/locales/zh.ts` only for strings that remain on screen.
+
 ## Verification Commands
 
 ```sh

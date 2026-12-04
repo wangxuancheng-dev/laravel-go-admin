@@ -1,0 +1,16 @@
+---
+description: No filler UI helper copy in the admin frontend
+globs: resources/js/**/*.{tsx,ts}
+alwaysApply: false
+---
+
+# UI copy
+
+Do not invent decorative helper text.
+
+- No `CardDescription` / intro lines that only restate the title.
+- No "Filter by…", "Welcome back…", "Choose how…", "Basic settings for…" style blurbs.
+- Keep copy only for non-obvious constraints (one-time secrets, destructive scope, required formats, config blockers, domain rules).
+- When unsure, omit the sentence.
+
+Frontend work should also follow `.agents/skills/inertia-frontend/SKILL.md` → **UI Copy**.
