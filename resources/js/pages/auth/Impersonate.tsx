@@ -25,7 +25,9 @@ export default function Impersonate({ code }: Props) {
                 <CardHeader>
                     <CardTitle>{t('Confirm impersonation')}</CardTitle>
                     <CardDescription>
-                        {t('Continue only if you started this from the platform console. This signs you in as the tenant user.')}
+                        {t(
+                            'Continue only if you started this from the platform console. This signs you in as the tenant user.',
+                        )}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

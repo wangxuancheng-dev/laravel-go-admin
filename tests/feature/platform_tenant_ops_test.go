@@ -337,7 +337,7 @@ func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	as.Delete(path + "/suspension").AssertRedirect(path).
+	as.Delete(path+"/suspension").AssertRedirect(path).
 		AssertFlash("error", "The database can't be reached or holds no tenant schema. Fix it or probe again before resuming.")
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
 }
@@ -373,7 +373,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 	provisionAcme(t, client)
 	as := client.ActingAs(&admin)
 
-	as.Get(platformURL+"/platform/notifications/preferences").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get(platformURL + "/platform/notifications/preferences").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("preferences", 6)
 		props.Equals("preferences.5.event", models.NotifyOperationFailed)
 		props.Etc()
@@ -409,7 +409,7 @@ func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 
 	expect := func(ending string, codes ...string) {
 		t.Helper()
-		as.Get(platformURL+"/platform/tenants?sort=code&dir=asc&ending="+ending).AssertInertiaMatches(func(props *webtest.JSON) {
+		as.Get(platformURL + "/platform/tenants?sort=code&dir=asc&ending=" + ending).AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("tenants.data", len(codes))
 			for i, code := range codes {
 				props.Equals("tenants.data."+strconv.Itoa(i)+".code", code)
