@@ -17,7 +17,7 @@ var Module = module.Module{
 			{Slug: "media.manage", Name: "Manage media", Group: "Media"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Media", Href: "/media", Icon: "Image", Permission: "media.view"},
+			{Title: "Media", Href: "/media", Icon: "Image", Permission: "media.view", Order: 230},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},
@@ -33,5 +33,7 @@ func routes(route *routing.Router) {
 		route.Post("/media", Store).Name("media.store")
 		route.Post("/media/chunks", ChunkStore).Name("media.chunks.store")
 		route.Delete("/media/{mediaFile}", Destroy).Name("media.destroy")
+		route.Post("/media/{mediaFile}/restore", Restore).Name("media.restore")
+		route.Delete("/media/{mediaFile}/force", ForceDestroy).Name("media.force-destroy")
 	})
 }

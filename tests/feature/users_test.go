@@ -79,3 +79,42 @@ func TestUserCannotDeleteThemselves(t *testing.T) {
 	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(admin.ID, 10)).AssertForbidden()
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID})
 }
+
+func TestSoftDeletedUserEmailCanBeReused(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10)).AssertRedirect("/users")
+	client.AssertDatabaseHas("users", db.Values{"id": demo.ID})
+	if gone, err := model.Query[models.User]().WhereNull("deleted_at").Where("email", "=", "demo@example.com").Exists(client.Context()); err != nil || gone {
+		t.Fatalf("soft-deleted user still appears alive: exists=%v err=%v", gone, err)
+	}
+
+	client.ActingAs(&admin).Post("/users", url.Values{
+		"name":     {"Demo Again"},
+		"email":    {"demo@example.com"},
+		"password": {"Password123"},
+	}).AssertRedirect("/users")
+	client.AssertDatabaseHas("users", db.Values{"email": "demo@example.com", "name": "Demo Again"})
+}
+
+func TestUserTrashRestoreAndForceDelete(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/users")
+	client.ActingAs(&admin).Get("/users?trash=1").AssertOK().AssertInertia("admin/users/Index").AssertProp("trash", true)
+	client.ActingAs(&admin).Post(path+"/restore", url.Values{}).AssertRedirect("/users?trash=1")
+	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "deleted_at": nil})
+
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/users")
+	client.ActingAs(&admin).Delete(path + "/force").AssertRedirect("/users?trash=1")
+	client.AssertDatabaseMissing("users", db.Values{"id": demo.ID})
+}

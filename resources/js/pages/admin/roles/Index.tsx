@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { RecordActions } from '@/components/record-actions';
+import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
@@ -13,7 +14,7 @@ import type { Role } from '@/types';
 
 const columnHelper = createColumnHelper<Role>();
 
-export default function RolesIndex({ roles }: { roles: Role[] }) {
+export default function RolesIndex({ roles, trash = false }: { roles: Role[]; trash?: boolean }) {
     const base = useBase();
     const t = useT();
     const manage = useCan()('roles.manage');
@@ -51,25 +52,30 @@ export default function RolesIndex({ roles }: { roles: Role[] }) {
                               <RecordActions
                                   href={`${base}/roles/${row.original.id}`}
                                   name={row.original.name}
+                                  canEdit={!trash}
                                   canDelete={row.original.slug !== 'admin'}
+                                  trash={trash}
                               />
                           ),
                       }),
                   ]
                 : []),
         ],
-        [base, t, manage],
+        [base, t, manage, trash],
     );
 
     return (
         <Page
-            title={t('Roles')}
+            title={trash ? t('Roles trash') : t('Roles')}
             actions={
-                manage && (
-                    <Button asChild>
-                        <Link href={`${base}/roles/create`}>{t('New role')}</Link>
-                    </Button>
-                )
+                <div className="flex gap-2">
+                    {manage && <TrashToggle href={`${base}/roles`} trash={trash} />}
+                    {manage && !trash && (
+                        <Button asChild>
+                            <Link href={`${base}/roles/create`}>{t('New role')}</Link>
+                        </Button>
+                    )}
+                </div>
             }
         >
             <DataTable columns={columns} data={roles} />

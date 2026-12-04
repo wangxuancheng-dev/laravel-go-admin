@@ -16,6 +16,7 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.BigInteger("size")
 		table.String("upload_id").Nullable()
 		table.Timestamps()
+		table.SoftDeletes()
 
 		table.Index("user_id")
 	})

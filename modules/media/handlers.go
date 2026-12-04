@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -33,13 +34,25 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 	return mediaPayload{MediaFile: file, URL: tenancy.PublicURL(r, file.Path)}
 }
 
+type IndexQuery struct {
+	Trash bool `json:"trash"`
+}
+
 func Index(r *web.Request) *web.Response {
-	page, err := model.Query[MediaFile]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	scope := softdelete.Alive[MediaFile]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[MediaFile]
+	}
+	page, err := model.Query[MediaFile]().Scope(scope).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 	files := page.Map(func(file MediaFile) mediaPayload { return present(r, file) })
-	return inertia.Render("admin/media/Index", inertia.Props{"files": files})
+	return inertia.Render("admin/media/Index", inertia.Props{"files": files, "trash": q.Trash})
 }
 
 type StoreForm struct {
@@ -158,25 +171,51 @@ func ChunkStore(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	file, err := model.FromRoute[MediaFile](r, "mediaFile")
+	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := softdelete.Delete(r, &file); err != nil {
+		return web.Fail(err)
+	}
+	if r.ExpectsJSON() {
+		return web.NoContent()
+	}
+	r.Session().Flash("status", "File moved to trash.")
+	return web.RedirectRoute("media.index")
+}
+
+// Restore brings back a soft-deleted media file.
+func Restore(r *web.Request) *web.Response {
+	file, err := model.Query[MediaFile]().Scope(softdelete.OnlyTrashed[MediaFile]).FromRoute(r, "mediaFile")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := softdelete.Restore(r, &file); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "File restored.")
+	return web.Redirect("/media?trash=1")
+}
+
+// ForceDestroy permanently removes a soft-deleted media file and its disk object.
+func ForceDestroy(r *web.Request) *web.Response {
+	file, err := model.Query[MediaFile]().Scope(softdelete.OnlyTrashed[MediaFile]).FromRoute(r, "mediaFile")
 	if err != nil {
 		return web.Fail(err)
 	}
 	if err := tenancy.DeletePublic(r, file.Path); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &file); err != nil {
+	if err := softdelete.ForceDelete(r, &file); err != nil {
 		return web.Fail(err)
 	}
-	if r.ExpectsJSON() {
-		return web.NoContent()
-	}
-	r.Session().Flash("status", "File deleted.")
-	return web.RedirectRoute("media.index")
+	r.Session().Flash("status", "File permanently deleted.")
+	return web.Redirect("/media?trash=1")
 }
 
 func APIIndex(r *web.Request) *web.Response {
-	page, err := model.Query[MediaFile]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	page, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
+import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
@@ -20,7 +21,13 @@ type Dictionary = {
 
 const column = createColumnHelper<Dictionary>();
 
-export default function DictionariesIndex({ dictionaries }: { dictionaries: Paginator<Dictionary> }) {
+export default function DictionariesIndex({
+    dictionaries,
+    trash = false,
+}: {
+    dictionaries: Paginator<Dictionary>;
+    trash?: boolean;
+}) {
     const t = useT();
     const base = useBase();
     const can = useCan();
@@ -30,14 +37,17 @@ export default function DictionariesIndex({ dictionaries }: { dictionaries: Pagi
         () => [
             column.accessor('code', {
                 header: t('Code'),
-                cell: (info) => (
-                    <Link
-                        href={`${base}/dictionaries/${info.row.original.id}`}
-                        className="font-mono text-xs underline-offset-4 hover:underline"
-                    >
-                        {info.getValue()}
-                    </Link>
-                ),
+                cell: (info) =>
+                    trash ? (
+                        <span className="font-mono text-xs">{info.getValue()}</span>
+                    ) : (
+                        <Link
+                            href={`${base}/dictionaries/${info.row.original.id}`}
+                            className="font-mono text-xs underline-offset-4 hover:underline"
+                        >
+                            {info.getValue()}
+                        </Link>
+                    ),
             }),
             column.accessor('name', { header: t('Name') }),
             column.accessor('description', {
@@ -53,26 +63,30 @@ export default function DictionariesIndex({ dictionaries }: { dictionaries: Pagi
                               <RecordActions
                                   href={`${base}/dictionaries/${row.original.id}`}
                                   name={row.original.name}
-                                  canEdit
+                                  canEdit={!trash}
                                   canDelete
+                                  trash={trash}
                               />
                           ),
                       }),
                   ]
                 : []),
         ],
-        [t, base, canManage],
+        [t, base, canManage, trash],
     );
 
     return (
         <Page
-            title={t('Dictionaries')}
+            title={trash ? t('Dictionaries trash') : t('Dictionaries')}
             actions={
-                canManage && (
-                    <Button asChild>
-                        <Link href={`${base}/dictionaries/create`}>{t('New dictionary')}</Link>
-                    </Button>
-                )
+                <div className="flex gap-2">
+                    {canManage && <TrashToggle href={`${base}/dictionaries`} trash={trash} />}
+                    {canManage && !trash && (
+                        <Button asChild>
+                            <Link href={`${base}/dictionaries/create`}>{t('New dictionary')}</Link>
+                        </Button>
+                    )}
+                </div>
             }
         >
             <DataTable columns={columns} data={dictionaries.data ?? []} />

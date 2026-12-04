@@ -10,6 +10,7 @@ import (
 
 	"app/authz"
 	"app/internal/passkeys"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -104,7 +105,7 @@ func LoginOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	user, err := model.Query[models.User]().Where("email", "=", form.Email).First(r)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", form.Email).First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return web.Invalid("email", "These credentials do not match our records.")
@@ -142,7 +143,7 @@ func LoginFinish(r *web.Request) *web.Response {
 	if !ok {
 		return web.Invalid("email", "Passkey login session expired.")
 	}
-	user, err := model.Query[models.User]().Find(r, userID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, userID)
 	if err != nil {
 		return web.Fail(err)
 	}

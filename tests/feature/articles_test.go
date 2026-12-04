@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/factory"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
@@ -76,7 +77,37 @@ func TestAdminChangesAnyonesArticle(t *testing.T) {
 
 	client.ActingAs(&admin).Get("/articles").AssertInertiaMatches(func(props *webtest.JSON) { props.Equals("manage_all", true) })
 	client.ActingAs(&admin).Delete(articlePath(theirs)).AssertRedirect("/articles")
-	client.AssertDatabaseMissing("articles", db.Values{"id": theirs.ID})
+	client.AssertDatabaseHas("articles", db.Values{"id": theirs.ID})
+	client.AssertDatabaseMissing("articles", db.Values{"id": theirs.ID, "deleted_at": nil})
+}
+
+func TestSoftDeletedArticleSlugCanBeReused(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	article := client.Create(factories.Article.State(func(_ *factory.Faker, a *articles.Article) {
+		a.Slug = "reusable-slug"
+	}))
+
+	client.ActingAs(&admin).Delete(articlePath(article)).AssertRedirect("/articles")
+	client.ActingAs(&admin).Post("/articles", url.Values{
+		"title": {"Reused"},
+		"slug":  {"reusable-slug"},
+	}).AssertRedirect("/articles")
+	client.AssertDatabaseHas("articles", db.Values{"slug": "reusable-slug", "title": "Reused"})
+}
+
+func TestArticleTrashRestoreAndForceDelete(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	article := client.Create(factories.Article)
+	path := articlePath(article)
+
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/articles")
+	client.ActingAs(&admin).Get("/articles?trash=1").AssertOK().AssertProp("trash", true)
+	client.ActingAs(&admin).Post(path+"/restore", url.Values{}).AssertRedirect("/articles?trash=1")
+	client.AssertDatabaseHas("articles", db.Values{"id": article.ID, "deleted_at": nil})
+
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/articles")
+	client.ActingAs(&admin).Delete(path + "/force").AssertRedirect("/articles?trash=1")
+	client.AssertDatabaseMissing("articles", db.Values{"id": article.ID})
 }
 
 func articlePath(article articles.Article) string {

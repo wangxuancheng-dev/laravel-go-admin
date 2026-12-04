@@ -15,10 +15,14 @@ import (
 	"app/handlers/notifications"
 	"app/handlers/operationlogs"
 	"app/handlers/profile"
+	"app/handlers/roleforcedestroys"
+	"app/handlers/rolerestores"
 	"app/handlers/roles"
 	"app/handlers/securitylogs"
 	"app/handlers/twofactor"
 	"app/handlers/usage"
+	"app/handlers/userforcedestroys"
+	"app/handlers/userrestores"
 	"app/handlers/users"
 	"app/handlers/webauthn"
 	"app/handlers/webhooks"
@@ -47,13 +51,13 @@ var Module = module.Module{
 			{Slug: "dashboard.view", Name: "View dashboard", Group: "Dashboard", Roles: []string{"editor"}},
 		}, accountPermissions...),
 		Menus: append([]module.MenuItem{
-			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view"},
-			{Title: "Notifications", Href: "/notifications", Icon: "Bell"},
-			{Title: "Profile", Href: "/profile", Icon: "UserRound"},
-			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view"},
-			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage"},
+			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view", Order: 100},
 		}, append(accountMenus(""), []module.MenuItem{
-			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage"},
+			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Order: 540},
+			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Order: 640},
+			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
+			{Title: "Notifications", Href: "/notifications", Icon: "Bell", Order: 910},
+			{Title: "Profile", Href: "/profile", Icon: "UserRound", Order: 920},
 		}...)...),
 		Routes: func(route *routing.Router) {
 			route.Middleware(authz.Permission{Slug: "dashboard.view"}).
@@ -66,22 +70,12 @@ var Module = module.Module{
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
 		Permissions: accountPermissions,
-		// Platform ops first (tenants come from the platform module), then
-		// console admin, API, audit, and personal items last.
-		Menus: []module.MenuItem{
-			{Title: "Users", Href: "/platform/users", Icon: "Users", Permission: "users.view"},
-			{Title: "Roles", Href: "/platform/roles", Icon: "Shield", Permission: "roles.view"},
-			{Title: "Login security", Href: "/platform/login-security", Icon: "ShieldCheck", Permission: "security.manage"},
-			{Title: "API tokens", Href: "/platform/api-tokens", Icon: "KeyRound", Permission: "api.manage"},
-			{Title: "API clients", Href: "/platform/api-clients", Icon: "Cable", Permission: "api.manage"},
-			{Title: "Usage", Href: "/platform/usage", Icon: "ChartColumn", Permission: "usage.view"},
-			{Title: "Operation logs", Href: "/platform/operation-logs", Icon: "ScrollText", Permission: "logs.view"},
-			{Title: "Security logs", Href: "/platform/security-logs", Icon: "ShieldAlert", Permission: "security.view"},
-			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view"},
-			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage"},
-			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell"},
-			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound"},
-		},
+		Menus: append(accountMenus("/platform"), []module.MenuItem{
+			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view", Order: 640},
+			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
+			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell", Order: 910},
+			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound", Order: 920},
+		}...),
 		Routes: func(route *routing.Router) {
 			accountRoutes(route, "/platform", "platform.")
 			profileRoutes(route, "/platform", "platform.")
@@ -91,14 +85,14 @@ var Module = module.Module{
 
 func accountMenus(prefix string) []module.MenuItem {
 	return []module.MenuItem{
-		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view"},
-		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view"},
-		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage"},
-		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage"},
-		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view"},
-		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view"},
-		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view"},
-		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage"},
+		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view", Order: 410},
+		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view", Order: 420},
+		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Order: 510},
+		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Order: 520},
+		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Order: 530},
+		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Order: 610},
+		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Order: 620},
+		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Order: 630},
 	}
 }
 
@@ -113,6 +107,8 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/users/{user}/edit", users.Edit).Name(name + "users.edit")
 		route.Put(prefix+"/users/{user}", users.Update).Name(name + "users.update")
 		route.Delete(prefix+"/users/{user}", users.Destroy).Name(name + "users.destroy")
+		route.Post(prefix+"/users/{user}/restore", userrestores.Store).Name(name + "users.restore")
+		route.Delete(prefix+"/users/{user}/force", userforcedestroys.Destroy).Name(name + "users.force-destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "roles.view"}).
@@ -123,6 +119,8 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/roles/{role}/edit", roles.Edit).Name(name + "roles.edit")
 		route.Put(prefix+"/roles/{role}", roles.Update).Name(name + "roles.update")
 		route.Delete(prefix+"/roles/{role}", roles.Destroy).Name(name + "roles.destroy")
+		route.Post(prefix+"/roles/{role}/restore", rolerestores.Store).Name(name + "roles.restore")
+		route.Delete(prefix+"/roles/{role}/force", roleforcedestroys.Destroy).Name(name + "roles.force-destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {

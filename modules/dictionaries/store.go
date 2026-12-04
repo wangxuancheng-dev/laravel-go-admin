@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 )
 
@@ -18,7 +19,7 @@ func ItemsByCode(ctx context.Context, code string) ([]DictionaryItem, error) {
 		return cached, nil
 	}
 
-	dict, err := model.Query[Dictionary]().Where("code", "=", code).First(ctx)
+	dict, err := model.Query[Dictionary]().Scope(softdelete.Alive[Dictionary]).Where("code", "=", code).First(ctx)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return []DictionaryItem{}, nil
@@ -26,6 +27,7 @@ func ItemsByCode(ctx context.Context, code string) ([]DictionaryItem, error) {
 		return nil, err
 	}
 	items, err := model.Query[DictionaryItem]().
+		Scope(softdelete.Alive[DictionaryItem]).
 		Where("dictionary_id", "=", dict.ID).
 		Where("enabled", "=", true).
 		OrderBy("sort").

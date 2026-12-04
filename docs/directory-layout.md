@@ -38,7 +38,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `resources/js/layouts/AdminLayout.tsx` | Shell for both consoles, mounted once across visits; menu comes from the server |
 | `resources/js/components/page.tsx` | `Page`: a page's `<Head>` title, header actions and flash message |
 | `resources/js/pages/` | `auth/`, `admin/` (tenant console), `platform/` |
-| `resources/js/components/` | Data table, pagination, form fields (which translate server errors), record actions; `ui/` holds shadcn-style primitives |
+| `resources/js/components/` | Data table (optional row selection + server-driven column sort; see Tasks index), pagination, form fields (which translate server errors), record actions; `ui/` holds shadcn-style primitives |
 | `resources/js/lib/utils.ts` | `cn`, `useCan` (hides UI only; routes enforce access) |
 | `resources/js/types/` | Shared prop and model types |
 

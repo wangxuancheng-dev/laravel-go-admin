@@ -5,11 +5,12 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/jobs"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	articles, err := model.Query[Article]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	articles, err := model.Query[Article]().Scope(softdelete.Alive[Article]).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -17,7 +18,7 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	article, err := model.FromRoute[Article](r, "article")
+	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).FromRoute(r, "article")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -75,7 +76,7 @@ func APIDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	id, title, slug := article.ID, article.Title, article.Slug
-	if err := model.Delete(r, &article); err != nil {
+	if err := softdelete.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
 	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{

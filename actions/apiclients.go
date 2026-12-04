@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/str"
 
 	"app/internal/apiscope"
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -47,7 +48,7 @@ func FindAPIClientActor(ctx context.Context, plain string) (*models.APIClient, *
 	if client.UserID == nil {
 		return &client, nil, nil
 	}
-	user, err := model.Query[models.User]().Find(ctx, *client.UserID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, *client.UserID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil, nil, nil

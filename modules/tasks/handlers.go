@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -14,6 +15,19 @@ import (
 	"app/authz"
 	"app/jobs"
 )
+
+type IndexQuery struct {
+	Sort string `json:"sort"`
+	Dir  string `json:"dir"`
+}
+
+var sortableColumns = map[string]bool{
+	"id":         true,
+	"title":      true,
+	"status":     true,
+	"due_at":     true,
+	"updated_at": true,
+}
 
 type TaskForm struct {
 	Title       string `json:"title"`
@@ -52,11 +66,39 @@ func (f *TaskForm) fill(task *Task) error {
 }
 
 func Index(r *web.Request) *web.Response {
-	tasks, err := model.Query[Task]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/tasks/Index", inertia.Props{"tasks": tasks})
+	sort, dir := normalizeSort(q.Sort, q.Dir)
+
+	query := model.Query[Task]().With("user")
+	if dir == "asc" {
+		query = query.OrderBy(sort).OrderBy("id")
+	} else {
+		query = query.OrderByDesc(sort).OrderByDesc("id")
+	}
+
+	tasks, err := query.Paginate(r, r.Page(15))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/tasks/Index", inertia.Props{
+		"tasks":      tasks.WithQueryString(),
+		"sort":       sort,
+		"dir":        dir,
+		"manage_all": authz.Can(r, "tasks.manage"),
+	})
+}
+
+func normalizeSort(sort, dir string) (string, string) {
+	if !sortableColumns[sort] {
+		return "id", "desc"
+	}
+	if strings.EqualFold(dir, "asc") {
+		return sort, "asc"
+	}
+	return sort, "desc"
 }
 
 func Create(r *web.Request) *web.Response {

@@ -11,13 +11,26 @@ func createUsersTable(ctx context.Context) error {
 	err := schema.Create(ctx, "users", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("name")
-		table.String("email").Unique()
+		table.String("email")
 		table.Timestamp("email_verified_at").Nullable()
 		table.String("password")
+		table.String("avatar").Nullable()
+		table.String("two_factor_secret").Nullable()
+		table.Text("two_factor_recovery_codes").Nullable()
+		table.Timestamp("two_factor_confirmed_at").Nullable()
+		table.String("provider").Nullable()
+		table.String("provider_id").Nullable()
 		table.RememberToken()
 		table.Timestamps()
+		table.SoftDeletes()
 	})
 	if err != nil {
+		return err
+	}
+	if err := uniqueAmongActive(ctx, "users_email_unique", "users", "email"); err != nil {
+		return err
+	}
+	if err := uniqueAmongActive(ctx, "users_provider_provider_id_unique", "users", "provider", "provider_id"); err != nil {
 		return err
 	}
 

@@ -9,7 +9,7 @@ internal/module/        Module type + registry
 modules/
   core/                 tenant dashboard; users, roles, operation logs, API, profile, notifications, webhooks
   articles/             sample business module, fully self-contained
-  tasks/                second sample module (tasks board)
+  tasks/                second sample module (sortable list + bulk actions)
   settings/             sample workspace settings (KV: site name, support email, timezone)
   platform/             platform console: tenants
 ```

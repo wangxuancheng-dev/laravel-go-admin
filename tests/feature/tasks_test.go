@@ -6,6 +6,11 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"app/models"
+	"app/modules/tasks"
 )
 
 func TestAdminCanCreateTask(t *testing.T) {
@@ -23,6 +28,82 @@ func TestAdminCanCreateTask(t *testing.T) {
 func TestEditorCanViewTasks(t *testing.T) {
 	client, editor := seeded(t, "demo@example.com")
 	client.ActingAs(&editor).Get("/tasks").AssertOK().AssertInertia("admin/tasks/Index")
+}
+
+func TestTasksIndexSortsByAllowlistedColumn(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	first := tasks.Task{UserID: admin.ID, Title: "Alpha task", Status: "open"}
+	second := tasks.Task{UserID: admin.ID, Title: "Zulu task", Status: "open"}
+	if err := model.Create(client.Context(), &first); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &second); err != nil {
+		t.Fatal(err)
+	}
+
+	as.Get("/tasks?sort=title&dir=asc").AssertOK().AssertInertia("admin/tasks/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("sort", "title")
+			props.Equals("dir", "asc")
+		})
+
+	as.Get("/tasks?sort=drop_table&dir=asc").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("sort", "id")
+			props.Equals("dir", "desc")
+		})
+}
+
+func TestAdminCanBulkUpdateAndDeleteTasks(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	a := tasks.Task{UserID: admin.ID, Title: "Bulk A", Status: "open"}
+	b := tasks.Task{UserID: admin.ID, Title: "Bulk B", Status: "open"}
+	if err := model.Create(client.Context(), &a); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &b); err != nil {
+		t.Fatal(err)
+	}
+
+	as.PostJSON("/tasks/bulk-status", map[string]any{
+		"ids": []int64{a.ID, b.ID}, "status": "done",
+	}).AssertRedirect("/tasks")
+	client.AssertDatabaseHas("tasks", db.Values{"id": a.ID, "status": "done"})
+	client.AssertDatabaseHas("tasks", db.Values{"id": b.ID, "status": "done"})
+
+	as.PostJSON("/tasks/bulk-destroy", map[string]any{
+		"ids": []int64{a.ID, b.ID},
+	}).AssertRedirect("/tasks")
+	client.AssertDatabaseMissing("tasks", db.Values{"id": a.ID})
+	client.AssertDatabaseMissing("tasks", db.Values{"id": b.ID})
+}
+
+func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
+	client, editor := seeded(t, "demo@example.com")
+	admin, err := model.Query[models.User]().Where("email", "=", "admin@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	own := tasks.Task{UserID: editor.ID, Title: "Mine", Status: "open"}
+	theirs := tasks.Task{UserID: admin.ID, Title: "Theirs", Status: "open"}
+	if err := model.Create(client.Context(), &own); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &theirs); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&editor).PostJSON("/tasks/bulk-status", map[string]any{
+		"ids": []int64{own.ID, theirs.ID}, "status": "doing",
+	}).AssertRedirect("/tasks")
+
+	client.AssertDatabaseHas("tasks", db.Values{"id": own.ID, "status": "doing"})
+	client.AssertDatabaseHas("tasks", db.Values{"id": theirs.ID, "status": "open"})
 }
 
 func TestAPITasksCRUD(t *testing.T) {

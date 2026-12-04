@@ -9,6 +9,7 @@ import (
 
 	"app/authz"
 	"app/internal/module"
+	"app/internal/softdelete"
 )
 
 var Module = module.Module{
@@ -19,7 +20,7 @@ var Module = module.Module{
 			{Slug: "dictionaries.manage", Name: "Manage dictionaries", Group: "Dictionaries"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view"},
+			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Order: 310},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_210000_create_dictionaries_table", Run: createDictionariesTable},
@@ -43,14 +44,18 @@ func routes(route *routing.Router) {
 		route.Get("/dictionaries/{dictionary}/edit", Edit).Name("dictionaries.edit")
 		route.Put("/dictionaries/{dictionary}", Update).Name("dictionaries.update")
 		route.Delete("/dictionaries/{dictionary}", Destroy).Name("dictionaries.destroy")
+		route.Post("/dictionaries/{dictionary}/restore", Restore).Name("dictionaries.restore")
+		route.Delete("/dictionaries/{dictionary}/force", ForceDestroy).Name("dictionaries.force-destroy")
 		route.Post("/dictionaries/{dictionary}/items", StoreItem).Name("dictionaries.items.store")
 		route.Put("/dictionaries/{dictionary}/items/{item}", UpdateItem).Name("dictionaries.items.update")
 		route.Delete("/dictionaries/{dictionary}/items/{item}", DestroyItem).Name("dictionaries.items.destroy")
+		route.Post("/dictionaries/{dictionary}/items/{item}/restore", RestoreItem).Name("dictionaries.items.restore")
+		route.Delete("/dictionaries/{dictionary}/items/{item}/force", ForceDestroyItem).Name("dictionaries.items.force-destroy")
 	})
 }
 
 func demo(ctx context.Context) error {
-	exists, err := model.Query[Dictionary]().Where("code", "=", "user_status").Exists(ctx)
+	exists, err := model.Query[Dictionary]().Scope(softdelete.Alive[Dictionary]).Where("code", "=", "user_status").Exists(ctx)
 	if err != nil || exists {
 		return err
 	}

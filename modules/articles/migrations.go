@@ -4,18 +4,25 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
 func createArticlesTable(ctx context.Context) error {
-	return schema.Create(ctx, "articles", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "articles", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.String("title")
-		table.String("slug").Unique()
+		table.String("slug")
 		table.Text("body").Nullable()
 		table.Boolean("published").Default(false)
 		table.Timestamps()
+		table.SoftDeletes()
 
 		table.Index("user_id")
 	})
+	if err != nil {
+		return err
+	}
+	return schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug")
 }

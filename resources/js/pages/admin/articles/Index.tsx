@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
+import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
@@ -17,9 +18,11 @@ const column = createColumnHelper<Article>();
 export default function ArticlesIndex({
     articles,
     manage_all: manageAll,
+    trash = false,
 }: {
     articles: Paginator<Article>;
     manage_all: boolean;
+    trash?: boolean;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -60,8 +63,9 @@ export default function ArticlesIndex({
                                   <RecordActions
                                       href={`/articles/${row.original.id}`}
                                       name={row.original.title}
-                                      canEdit={canEdit && mine}
+                                      canEdit={canEdit && mine && !trash}
                                       canDelete={canDelete && mine}
+                                      trash={trash}
                                   />
                               );
                           },
@@ -69,18 +73,21 @@ export default function ArticlesIndex({
                   ]
                 : []),
         ],
-        [t, formatDateTime, canEdit, canDelete, manageAll, userId],
+        [t, formatDateTime, canEdit, canDelete, manageAll, userId, trash],
     );
 
     return (
         <Page
-            title={t('Articles')}
+            title={trash ? t('Articles trash') : t('Articles')}
             actions={
-                can('articles.create') && (
-                    <Button asChild>
-                        <Link href="/articles/create">{t('New article')}</Link>
-                    </Button>
-                )
+                <div className="flex gap-2">
+                    {(canEdit || canDelete) && <TrashToggle href="/articles" trash={trash} />}
+                    {can('articles.create') && !trash && (
+                        <Button asChild>
+                            <Link href="/articles/create">{t('New article')}</Link>
+                        </Button>
+                    )}
+                </div>
             }
         >
             <div className="space-y-4">

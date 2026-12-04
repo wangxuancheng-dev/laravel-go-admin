@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -16,6 +15,7 @@ import (
 	"app/authz"
 	"app/internal/captcha"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -33,7 +33,7 @@ type SignUp struct {
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), model.Unique[models.User]()),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]()),
 		rule.Field(&f.Password, rule.Required, rule.Password, hash.Password, rule.Confirmed),
 		rule.Field(&f.Website, rule.Max(0)),
 		rule.Field(&f.CaptchaToken, rule.Max(2048)),

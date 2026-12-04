@@ -32,6 +32,19 @@ func TestRoleSlugMustBeUnique(t *testing.T) {
 		AssertInvalid("slug")
 }
 
+func TestSoftDeletedRoleSlugCanBeReused(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	editor, err := model.Query[models.Role]().Where("slug", "=", "editor").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Delete("/roles/" + strconv.FormatInt(editor.ID, 10)).AssertRedirect("/roles")
+	client.ActingAs(&admin).Post("/roles", url.Values{"name": {"Editor"}, "slug": {"editor"}}).
+		AssertRedirect("/roles")
+	client.AssertDatabaseHas("roles", db.Values{"slug": "editor", "name": "Editor"})
+}
+
 func TestNewModulePermissionsAreGrantedOnlyOnce(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.Role]().With("permissions").Where("slug", "=", "editor").First(client.Context())

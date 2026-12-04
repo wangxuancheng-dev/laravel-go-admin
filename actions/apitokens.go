@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -29,7 +30,7 @@ type IssueTokenInput struct {
 // IssueToken verifies email/password (and TOTP when enabled) and creates a personal access token.
 // The plain token is returned only once.
 func IssueToken(ctx context.Context, in IssueTokenInput) (plain string, token models.PersonalAccessToken, err error) {
-	user, err := model.Query[models.User]().Where("email", "=", in.Email).First(ctx)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", in.Email).First(ctx)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return "", models.PersonalAccessToken{}, errBadCredentials
@@ -134,7 +135,7 @@ func FindUserByPlainToken(ctx context.Context, plain string) (*models.User, *mod
 		return nil, nil, nil
 	}
 
-	user, err := model.Query[models.User]().Find(ctx, token.UserID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, token.UserID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil, nil, nil

@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/jobs"
 )
 
@@ -29,7 +30,7 @@ func (f *ArticleForm) Rules() validation.Rules {
 			rule.Required,
 			rule.Max(200),
 			rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`),
-			model.Unique[Article]().Ignore(f.articleID),
+			softdelete.Unique[Article]().Ignore(f.articleID),
 		),
 		rule.Field(&f.Body, rule.Max(20000)),
 	)
@@ -43,8 +44,20 @@ func (f *ArticleForm) fill(article *Article) {
 	article.Published = f.Published
 }
 
+type IndexQuery struct {
+	Trash bool `json:"trash"`
+}
+
 func Index(r *web.Request) *web.Response {
-	articles, err := model.Query[Article]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	scope := softdelete.Alive[Article]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[Article]
+	}
+	articles, err := model.Query[Article]().Scope(scope).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -52,6 +65,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("admin/articles/Index", inertia.Props{
 		"articles":   articles,
 		"manage_all": authz.Can(r, ManageAll),
+		"trash":      q.Trash,
 	})
 }
 
@@ -120,21 +134,21 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	id, title, slug := article.ID, article.Title, article.Slug
-	if err := model.Delete(r, &article); err != nil {
+	if err := softdelete.Delete(r, &article); err != nil {
 		return web.Fail(err)
 	}
 	_ = jobs.DispatchWebhooks(r, "article.deleted", map[string]any{
 		"id": id, "title": title, "slug": slug,
 	})
 
-	r.Session().Flash("status", "Article deleted.")
+	r.Session().Flash("status", "Article moved to trash.")
 	return web.RedirectRoute("articles.index")
 }
 
 // owned loads the route's article for its author, or for someone who may
 // manage every article. Service accounts skip ownership (route permission only).
 func owned(r *web.Request) (Article, error) {
-	article, err := model.FromRoute[Article](r, "article")
+	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).FromRoute(r, "article")
 	if err != nil {
 		return article, err
 	}

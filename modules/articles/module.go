@@ -11,6 +11,7 @@ import (
 
 	"app/authz"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -29,7 +30,7 @@ var Module = module.Module{
 			{Slug: ManageAll, Name: "Manage everyone's articles", Group: "Articles"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view"},
+			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Order: 210},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
@@ -50,17 +51,20 @@ func routes(route *routing.Router) {
 		route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
 		route.Put("/articles/{article}", Update).Name("articles.update")
 	})
-	route.Middleware(authz.Permission{Slug: "articles.delete"}).
-		Delete("/articles/{article}", Destroy).Name("articles.destroy")
+	route.Middleware(authz.Permission{Slug: "articles.delete"}).Group(func(route *routing.Router) {
+		route.Delete("/articles/{article}", Destroy).Name("articles.destroy")
+		route.Post("/articles/{article}/restore", Restore).Name("articles.restore")
+		route.Delete("/articles/{article}/force", ForceDestroy).Name("articles.force-destroy")
+	})
 }
 
 func demo(ctx context.Context) error {
-	exists, err := model.Query[Article]().Exists(ctx)
+	exists, err := model.Query[Article]().Scope(softdelete.Alive[Article]).Exists(ctx)
 	if err != nil || exists {
 		return err
 	}
 
-	author, err := model.Query[models.User]().OrderBy("id").First(ctx)
+	author, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).OrderBy("id").First(ctx)
 	if err != nil {
 		return err
 	}

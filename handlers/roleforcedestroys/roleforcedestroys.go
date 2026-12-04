@@ -1,0 +1,31 @@
+package roleforcedestroys
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/softdelete"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+// Destroy permanently removes a soft-deleted role.
+func Destroy(r *web.Request) *web.Response {
+	role, err := model.Query[models.Role]().Scope(softdelete.OnlyTrashed[models.Role]).With("permissions").FromRoute(r, "role")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !authz.User(r).CanGrantRole(role) {
+		return web.Fail(auth.Deny("You can only manage roles whose permissions you hold."))
+	}
+	if err := auth.Authorize(r, models.ForceDeleteRole(&role)); err != nil {
+		return web.Fail(err)
+	}
+	if err := softdelete.ForceDelete(r, &role); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Role permanently deleted.")
+	return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
+}

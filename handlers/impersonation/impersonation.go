@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/internal/features"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -51,7 +52,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	user, err := model.Query[models.User]().Where("email", "=", form.Email).First(tenantCtx)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", form.Email).First(tenantCtx)
 	if err != nil {
 		return web.Fail(auth.Deny("That user was not found in this tenant."))
 	}
@@ -117,7 +118,7 @@ func Consume(r *web.Request) *web.Response {
 		return web.Fail(auth.Deny("This impersonation link is invalid or expired."))
 	}
 
-	user, err := model.Query[models.User]().Find(r, userID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, userID)
 	if err != nil {
 		return web.Fail(err)
 	}

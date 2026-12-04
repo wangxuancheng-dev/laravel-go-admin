@@ -10,6 +10,7 @@ import (
 
 	"app/authz"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -24,7 +25,7 @@ var Module = module.Module{
 			{Slug: "tasks.manage", Name: "Manage everyone's tasks", Group: "Tasks"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view"},
+			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Order: 220},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},
@@ -44,9 +45,12 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "tasks.update"}).Group(func(route *routing.Router) {
 		route.Get("/tasks/{task}/edit", Edit).Name("tasks.edit")
 		route.Put("/tasks/{task}", Update).Name("tasks.update")
+		route.Post("/tasks/bulk-status", BulkStatus).Name("tasks.bulk-status")
 	})
-	route.Middleware(authz.Permission{Slug: "tasks.delete"}).
-		Delete("/tasks/{task}", Destroy).Name("tasks.destroy")
+	route.Middleware(authz.Permission{Slug: "tasks.delete"}).Group(func(route *routing.Router) {
+		route.Delete("/tasks/{task}", Destroy).Name("tasks.destroy")
+		route.Post("/tasks/bulk-destroy", BulkDestroy).Name("tasks.bulk-destroy")
+	})
 }
 
 func demo(ctx context.Context) error {
@@ -54,7 +58,7 @@ func demo(ctx context.Context) error {
 	if err != nil || exists {
 		return err
 	}
-	author, err := model.Query[models.User]().OrderBy("id").First(ctx)
+	author, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).OrderBy("id").First(ctx)
 	if err != nil {
 		return err
 	}

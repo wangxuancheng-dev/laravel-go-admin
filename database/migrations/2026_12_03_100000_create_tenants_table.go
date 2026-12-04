@@ -18,6 +18,9 @@ func createTenantsTable(ctx context.Context) error {
 		table.String("db_driver").Default("sqlite")
 		table.Text("database_url")
 		table.Timestamp("migrated_at").Nullable()
+		table.String("stripe_customer_id").Nullable()
+		table.String("stripe_subscription_id").Nullable()
+		table.String("stripe_status").Nullable()
 		table.Timestamps()
 	})
 }

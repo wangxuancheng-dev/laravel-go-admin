@@ -12,6 +12,7 @@ import (
 
 	"app/internal/apiscope"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -35,7 +36,7 @@ func (LoadUser) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r.WithContext(context.WithValue(r.Context(), contextKey{}, current)))
 	}
 
-	user, err := model.Query[models.User]().With("roles.permissions").Find(r, current.ID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").Find(r, current.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

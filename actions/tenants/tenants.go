@@ -17,6 +17,7 @@ import (
 	"app/actions"
 	"app/database/migrations"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -157,7 +158,7 @@ func provision(ctx context.Context, tenant *models.Tenant, dsn string, admin act
 	}
 
 	err = db.Transaction(tenantCtx, func(ctx context.Context) error {
-		role, err := model.Query[models.Role]().Where("slug", "=", models.AdminRole).First(ctx)
+		role, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Where("slug", "=", models.AdminRole).First(ctx)
 		if err != nil {
 			return err
 		}

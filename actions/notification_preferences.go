@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -86,7 +87,7 @@ func NotifyUserPreferred(ctx context.Context, userID int64, typ, title, body str
 	if !mailOn {
 		return nil
 	}
-	user, err := model.Query[models.User]().Find(ctx, userID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
 	if err != nil {
 		return nil
 	}

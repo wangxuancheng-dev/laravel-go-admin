@@ -4,11 +4,12 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/softdelete"
 	"app/models"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	users, err := model.Query[models.User]().With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
+	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -16,11 +17,8 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").FromRoute(r, "user")
 	if err != nil {
-		return web.Fail(err)
-	}
-	if err := model.Load(r, &user, "roles"); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(user)

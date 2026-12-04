@@ -5,6 +5,8 @@ import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { RecordActions } from '@/components/record-actions';
+import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
@@ -26,13 +28,14 @@ const CHUNK_THRESHOLD = 1024 * 1024;
 
 const column = createColumnHelper<MediaFile>();
 
-export default function MediaIndex({ files }: { files: Paginator<MediaFile> }) {
+export default function MediaIndex({ files, trash = false }: { files: Paginator<MediaFile>; trash?: boolean }) {
     const t = useT();
     const base = useBase();
     const can = useCan();
     const formatDateTime = useFormatDateTime();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const manage = can('media.manage');
 
     const columns = useMemo(
         () => [
@@ -60,25 +63,25 @@ export default function MediaIndex({ files }: { files: Paginator<MediaFile> }) {
                 header: t('Created'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
-            ...(can('media.manage')
+            ...(manage
                 ? [
                       column.display({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => router.delete(`${base}/media/${row.original.id}`)}
-                              >
-                                  {t('Delete')}
-                              </Button>
+                              <RecordActions
+                                  href={`${base}/media/${row.original.id}`}
+                                  name={row.original.name}
+                                  canEdit={false}
+                                  canDelete
+                                  trash={trash}
+                              />
                           ),
                       }),
                   ]
                 : []),
         ],
-        [base, can, formatDateTime, t],
+        [base, formatDateTime, manage, t, trash],
     );
 
     async function uploadChunks(file: File) {
@@ -138,9 +141,12 @@ export default function MediaIndex({ files }: { files: Paginator<MediaFile> }) {
     }
 
     return (
-        <Page title={t('Media')}>
+        <Page
+            title={trash ? t('Media trash') : t('Media')}
+            actions={manage ? <TrashToggle href={`${base}/media`} trash={trash} /> : undefined}
+        >
             <div className="space-y-4">
-                {can('media.manage') && (
+                {manage && !trash && (
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Upload')}</CardTitle>

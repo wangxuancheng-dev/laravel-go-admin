@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -23,7 +24,7 @@ func NotifyUser(ctx context.Context, userID int64, typ, title, body string) erro
 		return err
 	}
 
-	user, err := model.Query[models.User]().Find(ctx, userID)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
 	if err != nil {
 		return nil // in-app row exists; skip mail if user missing
 	}

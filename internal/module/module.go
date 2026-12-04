@@ -31,6 +31,9 @@ type MenuItem struct {
 	Href       string `json:"href"`
 	Icon       string `json:"icon"`
 	Permission string `json:"permission,omitempty"`
+	// Order sorts menus across modules. Bands: 100 overview, 200 content,
+	// 300 config, 400 people, 500 integrations, 600 audit, 700 billing, 900 personal.
+	Order int `json:"-"`
 }
 
 // Role is a default role a module seeds in a console.
@@ -109,6 +112,9 @@ func Menus(scope Scope) []MenuItem {
 	for _, m := range registered {
 		all = append(all, m.console(scope).Menus...)
 	}
+	slices.SortStableFunc(all, func(a, b MenuItem) int {
+		return a.Order - b.Order
+	})
 	return all
 }
 

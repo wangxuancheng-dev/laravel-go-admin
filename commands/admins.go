@@ -14,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -57,7 +58,7 @@ func (a *CreateAdmin) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 
-	taken, err := model.Query[models.User]().Where("email", "=", email).Exists(ctx)
+	taken, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", email).Exists(ctx)
 	if err != nil {
 		return err
 	}
@@ -72,7 +73,7 @@ func (a *CreateAdmin) Run(ctx context.Context, c *console.Console) error {
 	if err := actions.SyncPermissions(ctx, scope); err != nil {
 		return err
 	}
-	role, err := model.Query[models.Role]().Where("slug", "=", models.AdminRole).First(ctx)
+	role, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Where("slug", "=", models.AdminRole).First(ctx)
 	if err != nil {
 		return err
 	}

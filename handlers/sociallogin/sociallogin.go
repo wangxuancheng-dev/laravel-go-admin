@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -59,7 +60,7 @@ func Callback(r *web.Request) *web.Response {
 }
 
 func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.User, error) {
-	linked, err := model.Query[models.User]().
+	linked, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).
 		Where("provider", "=", string(profile.Provider)).
 		Where("provider_id", "=", profile.ID).
 		First(ctx)
@@ -75,7 +76,7 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 		return nil, nil
 	}
 
-	user, err := model.Query[models.User]().Where("email", "=", email).First(ctx)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", email).First(ctx)
 	if db.IsNotFound(err) {
 		now := date.Now(ctx)
 		secret, err := randomSecret()

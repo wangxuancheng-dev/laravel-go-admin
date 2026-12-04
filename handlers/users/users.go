@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -29,9 +30,9 @@ type UserForm struct {
 func (f *UserForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), model.Unique[models.User]().Ignore(f.userID)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]().Ignore(f.userID)),
 		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, hash.Password),
-		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(model.Exists[models.Role]())),
+		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(softdelete.Exists[models.Role]())),
 	)
 }
 
@@ -39,13 +40,25 @@ func (f *UserForm) input() actions.UserInput {
 	return actions.UserInput{Name: f.Name, Email: f.Email, Password: f.Password, RoleIDs: f.RoleIDs}
 }
 
+type IndexQuery struct {
+	Trash bool `json:"trash"`
+}
+
 func Index(r *web.Request) *web.Response {
-	users, err := model.Query[models.User]().With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	scope := softdelete.Alive[models.User]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[models.User]
+	}
+	users, err := model.Query[models.User]().Scope(scope).With("roles").OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/users/Index", inertia.Props{"users": users})
+	return inertia.Render("admin/users/Index", inertia.Props{"users": users, "trash": q.Trash})
 }
 
 func Create(r *web.Request) *web.Response {
@@ -113,21 +126,21 @@ func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.DeleteUser(&user)); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &user); err != nil {
+	if err := softdelete.Delete(r, &user); err != nil {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "User deleted.")
+	r.Session().Flash("status", "User moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
 // manageable loads the route's user with roles, refusing an admin to a non-admin.
 func manageable(r *web.Request) (models.User, error) {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).FromRoute(r, "user")
 	if err != nil {
 		return user, err
 	}
-	user, err = model.Query[models.User]().With("roles").Find(r, user.ID)
+	user, err = model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").Find(r, user.ID)
 	if err != nil {
 		return user, err
 	}
@@ -155,7 +168,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 	}
 
 	if len(added) > 0 {
-		roles, err := model.Query[models.Role]().With("permissions").WhereIn("id", added).Get(r)
+		roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).With("permissions").WhereIn("id", added).Get(r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -177,7 +190,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 }
 
 func form(r *web.Request, user *models.User) *web.Response {
-	roles, err := model.Query[models.Role]().OrderBy("id").Get(r)
+	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -40,17 +40,16 @@ import (
 	"app/services"
 )
 
-// Modules are registered in the order their menus appear: platform first, so
-// its dashboard leads the platform console as core's leads the tenant console.
+// Modules are registered for boot order; menu display order uses MenuItem.Order.
 func init() {
 	module.Register(
 		platform.Module,
 		core.Module,
-		settings.Module,
-		dictionaries.Module,
 		articles.Module,
 		tasks.Module,
 		media.Module,
+		dictionaries.Module,
+		settings.Module,
 		billing.Module,
 	)
 }
@@ -58,6 +57,7 @@ func init() {
 func Options() laravel.Options {
 	opts := laravel.Options{
 		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
+		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,

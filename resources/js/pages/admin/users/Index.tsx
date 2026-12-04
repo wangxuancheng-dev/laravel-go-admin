@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
+import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
@@ -14,7 +15,7 @@ import type { Paginator, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
 
-export default function UsersIndex({ users }: { users: Paginator<User> }) {
+export default function UsersIndex({ users, trash = false }: { users: Paginator<User>; trash?: boolean }) {
     const base = useBase();
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -51,25 +52,30 @@ export default function UsersIndex({ users }: { users: Paginator<User> }) {
                               <RecordActions
                                   href={`${base}/users/${row.original.id}`}
                                   name={row.original.name}
+                                  canEdit={!trash}
                                   canDelete={row.original.id !== currentUserId}
+                                  trash={trash}
                               />
                           ),
                       }),
                   ]
                 : []),
         ],
-        [base, t, formatDateTime, manage, currentUserId],
+        [base, t, formatDateTime, manage, currentUserId, trash],
     );
 
     return (
         <Page
-            title={t('Users')}
+            title={trash ? t('Users trash') : t('Users')}
             actions={
-                manage && (
-                    <Button asChild>
-                        <Link href={`${base}/users/create`}>{t('New user')}</Link>
-                    </Button>
-                )
+                <div className="flex gap-2">
+                    {manage && <TrashToggle href={`${base}/users`} trash={trash} />}
+                    {manage && !trash && (
+                        <Button asChild>
+                            <Link href={`${base}/users/create`}>{t('New user')}</Link>
+                        </Button>
+                    )}
+                </div>
             }
         >
             <div className="space-y-4">

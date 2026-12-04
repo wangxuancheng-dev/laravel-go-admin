@@ -6,16 +6,17 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/models"
 	"app/modules/settings"
 )
 
 func Show(r *web.Request) *web.Response {
-	users, err := model.Query[models.User]().Count(r)
+	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	roles, err := model.Query[models.Role]().Count(r)
+	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}

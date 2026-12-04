@@ -10,6 +10,7 @@ import (
 
 	"app/actions"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -60,7 +61,7 @@ func demoUsers(ctx context.Context, demoRole string) error {
 	}
 
 	for _, d := range demo {
-		exists, err := model.Query[models.User]().Where("email", "=", d.email).Exists(ctx)
+		exists, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", d.email).Exists(ctx)
 		if err != nil {
 			return err
 		}
@@ -68,7 +69,7 @@ func demoUsers(ctx context.Context, demoRole string) error {
 			continue
 		}
 
-		role, err := model.Query[models.Role]().Where("slug", "=", d.role).First(ctx)
+		role, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Where("slug", "=", d.role).First(ctx)
 		if err != nil {
 			return err
 		}

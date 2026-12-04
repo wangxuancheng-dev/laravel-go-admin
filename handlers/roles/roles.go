@@ -11,6 +11,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/module"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/oplog"
@@ -32,7 +33,7 @@ func (f *RoleForm) Rules() validation.Rules {
 			rule.Max(100),
 			rule.Regex(`^[a-z0-9]+([-_][a-z0-9]+)*$`),
 			rule.When(f.role.IsAdmin(), rule.In(models.AdminRole)),
-			model.Unique[models.Role]().Ignore(f.role.ID),
+			softdelete.Unique[models.Role]().Ignore(f.role.ID),
 		),
 		rule.Field(&f.Description, rule.Max(255)),
 		rule.Field(&f.PermissionIDs, rule.Max(200), rule.Each(model.Exists[models.Permission]())),
@@ -43,13 +44,25 @@ func (f *RoleForm) input() actions.RoleInput {
 	return actions.RoleInput{Name: f.Name, Slug: f.Slug, Description: f.Description, PermissionIDs: f.PermissionIDs}
 }
 
+type IndexQuery struct {
+	Trash bool `json:"trash"`
+}
+
 func Index(r *web.Request) *web.Response {
-	roles, err := model.Query[models.Role]().With("permissions").OrderBy("id").Get(r)
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	scope := softdelete.Alive[models.Role]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[models.Role]
+	}
+	roles, err := model.Query[models.Role]().Scope(scope).With("permissions").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/roles/Index", inertia.Props{"roles": roles})
+	return inertia.Render("admin/roles/Index", inertia.Props{"roles": roles, "trash": q.Trash})
 }
 
 func Create(r *web.Request) *web.Response {
@@ -121,22 +134,22 @@ func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.DeleteRole(&role)); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &role); err != nil {
+	if err := softdelete.Delete(r, &role); err != nil {
 		return web.Fail(err)
 	}
 
-	r.Session().Flash("status", "Role deleted.")
+	r.Session().Flash("status", "Role moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
 // manageable loads the route's role with permissions. Only an admin may edit
 // the admin role or a role with permissions they don't hold themselves.
 func manageable(r *web.Request) (models.Role, error) {
-	role, err := model.FromRoute[models.Role](r, "role")
+	role, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).FromRoute(r, "role")
 	if err != nil {
 		return role, err
 	}
-	role, err = model.Query[models.Role]().With("permissions").Find(r, role.ID)
+	role, err = model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).With("permissions").Find(r, role.ID)
 	if err != nil {
 		return role, err
 	}

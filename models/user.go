@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 type User struct {
@@ -23,7 +24,28 @@ type User struct {
 	ProviderID             *string    `json:"-"`
 	CreatedAt              time.Time  `json:"created_at"`
 	UpdatedAt              time.Time  `json:"updated_at"`
-	Roles                  []Role     `json:"roles,omitzero" model:"belongs_to_many"`
+	DeletedAt              *time.Time `json:"deleted_at,omitempty"`
+	Roles                  []Role     `json:"roles,omitzero" model:"belongs_to_many,scope=Active"`
+}
+
+// Active keeps users that have not been soft-deleted.
+func (User) Active(q *model.Builder[User]) *model.Builder[User] {
+	return q.WhereNull("deleted_at")
+}
+
+// Users finds accounts for auth, skipping soft-deleted rows.
+type Users struct {
+	auth.ModelUsers[User]
+}
+
+func (Users) Find(ctx context.Context, id string) (*User, error) {
+	user, err := model.Query[User]().WhereNull("deleted_at").Find(ctx, id)
+	return auth.Found(&user, err)
+}
+
+func (Users) FindForLogin(ctx context.Context, email string) (*User, error) {
+	user, err := model.Query[User]().WhereNull("deleted_at").Where("email", "=", email).First(ctx)
+	return auth.Found(&user, err)
 }
 
 // HasTwoFactor reports whether the user finished enabling TOTP.
@@ -110,4 +132,12 @@ func DeleteUser(target *User) auth.Ability[User] {
 		}
 		return nil
 	}
+}
+
+func RestoreUser(target *User) auth.Ability[User] {
+	return DeleteUser(target)
+}
+
+func ForceDeleteUser(target *User) auth.Ability[User] {
+	return DeleteUser(target)
 }

@@ -4,11 +4,12 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/softdelete"
 	"app/models"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	roles, err := model.Query[models.Role]().With("permissions").OrderBy("id").Get(r)
+	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).With("permissions").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -16,7 +17,7 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	role, err := model.FromRoute[models.Role](r, "role")
+	role, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).FromRoute(r, "role")
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -24,9 +24,9 @@ var Module = module.Module{
 			{Slug: "platform.tenants.manage", Name: "Manage tenants", Group: "Tenants"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view"},
-			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view"},
-			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage"},
+			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view", Order: 100},
+			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Order: 200},
+			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Order: 210},
 		},
 		Routes: routes,
 	},

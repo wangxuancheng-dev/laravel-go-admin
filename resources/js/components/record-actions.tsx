@@ -9,23 +9,55 @@ export function RecordActions({
     name,
     canEdit = true,
     canDelete = true,
+    trash = false,
 }: {
     href: string;
     name: string;
     canEdit?: boolean;
     canDelete?: boolean;
+    trash?: boolean;
 }) {
     const t = useT();
     const confirm = useConfirm();
 
     async function destroy() {
         const confirmed = await confirm({
-            title: t('Delete "{name}"?', { name }),
-            description: t("This can't be undone."),
-            confirmLabel: t('Delete'),
+            title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
+            description: trash
+                ? t("This can't be undone.")
+                : t('You can restore it later from the trash.'),
+            confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
             destructive: true,
         });
-        if (confirmed) router.delete(href, { preserveScroll: true });
+        if (!confirmed) return;
+        router.delete(trash ? `${href}/force` : href, { preserveScroll: true });
+    }
+
+    async function restore() {
+        const confirmed = await confirm({
+            title: t('Restore "{name}"?', { name }),
+            description: t('It will appear in the list again.'),
+            confirmLabel: t('Restore'),
+        });
+        if (!confirmed) return;
+        router.post(`${href}/restore`, {}, { preserveScroll: true });
+    }
+
+    if (trash) {
+        return (
+            <div className="flex gap-2">
+                {canDelete && (
+                    <>
+                        <Button size="sm" variant="outline" onClick={restore}>
+                            {t('Restore')}
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={destroy}>
+                            {t('Delete forever')}
+                        </Button>
+                    </>
+                )}
+            </div>
+        );
     }
 
     return (

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 // AdminRole is granted every permission and can't be renamed or deleted.
@@ -16,8 +17,14 @@ type Role struct {
 	Description *string      `json:"description"`
 	CreatedAt   time.Time    `json:"created_at"`
 	UpdatedAt   time.Time    `json:"updated_at"`
-	Users       []User       `json:"users,omitzero" model:"belongs_to_many"`
+	DeletedAt   *time.Time   `json:"deleted_at,omitempty"`
+	Users       []User       `json:"users,omitzero" model:"belongs_to_many,scope=Active"`
 	Permissions []Permission `json:"permissions,omitzero" model:"belongs_to_many"`
+}
+
+// Active keeps roles that have not been soft-deleted.
+func (Role) Active(q *model.Builder[Role]) *model.Builder[Role] {
+	return q.WhereNull("deleted_at")
 }
 
 func (r Role) IsAdmin() bool {
@@ -31,4 +38,12 @@ func DeleteRole(role *Role) auth.Ability[User] {
 		}
 		return nil
 	}
+}
+
+func RestoreRole(role *Role) auth.Ability[User] {
+	return DeleteRole(role)
+}
+
+func ForceDeleteRole(role *Role) auth.Ability[User] {
+	return DeleteRole(role)
 }

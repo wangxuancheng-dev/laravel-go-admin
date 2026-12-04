@@ -20,7 +20,13 @@ export function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTabl
 
 export function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
     return (
-        <tr className={cn('border-b border-zinc-100 transition-colors hover:bg-zinc-50/80', className)} {...props} />
+        <tr
+            className={cn(
+                'border-b border-zinc-100 transition-colors hover:bg-zinc-50/80 data-[state=selected]:bg-zinc-50',
+                className,
+            )}
+            {...props}
+        />
     );
 }
 

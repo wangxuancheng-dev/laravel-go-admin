@@ -3,6 +3,8 @@ package articles
 import (
 	"time"
 
+	"go.laravel.com/model"
+
 	"app/models"
 )
 
@@ -15,5 +17,11 @@ type Article struct {
 	Published bool         `json:"published"`
 	CreatedAt time.Time    `json:"created_at"`
 	UpdatedAt time.Time    `json:"updated_at"`
+	DeletedAt *time.Time   `json:"deleted_at,omitempty"`
 	User      *models.User `json:"user,omitzero" model:"belongs_to"`
+}
+
+// Active keeps articles that have not been soft-deleted.
+func (Article) Active(q *model.Builder[Article]) *model.Builder[Article] {
+	return q.WhereNull("deleted_at")
 }

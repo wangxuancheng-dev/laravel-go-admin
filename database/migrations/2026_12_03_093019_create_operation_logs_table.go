@@ -15,6 +15,7 @@ func createOperationLogsTable(ctx context.Context) error {
 		table.String("ip").Nullable()
 		table.Text("user_agent").Nullable()
 		table.Integer("status").Default(0)
+		table.Text("changes").Nullable()
 		table.Timestamps()
 
 		table.Index("user_id")

@@ -11,6 +11,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -45,7 +46,7 @@ func Verify(r *web.Request) *web.Response {
 	if !ok {
 		return web.RedirectRoute("login")
 	}
-	user, err := model.Query[models.User]().Find(r, id)
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, id)
 	if err != nil {
 		clearPending(r)
 		return web.RedirectRoute("login")

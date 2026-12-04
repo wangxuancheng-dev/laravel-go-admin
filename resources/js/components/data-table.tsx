@@ -1,21 +1,61 @@
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
+import {
+    flexRender,
+    getCoreRowModel,
+    useReactTable,
+    type ColumnDef,
+    type OnChangeFn,
+    type Row,
+    type RowSelectionState,
+    type SortingState,
+} from '@tanstack/react-table';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 type DataTableProps<T> = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     columns: ColumnDef<T, any>[];
     data: T[];
     empty?: string;
+    getRowId?: (originalRow: T, index: number) => string;
+    rowSelection?: RowSelectionState;
+    onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+    enableRowSelection?: boolean | ((row: Row<T>) => boolean);
+    sorting?: SortingState;
+    onSortingChange?: OnChangeFn<SortingState>;
 };
 
-export function DataTable<T>({ columns, data, empty = 'No results.' }: DataTableProps<T>) {
+export function DataTable<T>({
+    columns,
+    data,
+    empty = 'No results.',
+    getRowId,
+    rowSelection,
+    onRowSelectionChange,
+    enableRowSelection,
+    sorting,
+    onSortingChange,
+}: DataTableProps<T>) {
     const t = useT();
+    const selectable = Boolean(enableRowSelection);
+
     const table = useReactTable({
         data,
-        columns,
+        columns: selectable ? [selectionColumn<T>(), ...columns] : columns,
         getCoreRowModel: getCoreRowModel(),
+        getRowId,
+        enableRowSelection,
+        onRowSelectionChange,
+        manualSorting: Boolean(onSortingChange),
+        enableSortingRemoval: false,
+        onSortingChange,
+        state: {
+            ...(rowSelection !== undefined ? { rowSelection } : {}),
+            ...(sorting !== undefined ? { sorting } : {}),
+        },
     });
 
     return (
@@ -25,10 +65,16 @@ export function DataTable<T>({ columns, data, empty = 'No results.' }: DataTable
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id}>
                             {headerGroup.headers.map((header) => (
-                                <TableHead key={header.id}>
-                                    {header.isPlaceholder
-                                        ? null
-                                        : flexRender(header.column.columnDef.header, header.getContext())}
+                                <TableHead key={header.id} className={header.column.id === 'select' ? 'w-10' : undefined}>
+                                    {header.isPlaceholder ? null : (
+                                        <SortableHeader
+                                            canSort={header.column.getCanSort() && Boolean(onSortingChange)}
+                                            sorted={header.column.getIsSorted()}
+                                            onClick={header.column.getToggleSortingHandler()}
+                                        >
+                                            {flexRender(header.column.columnDef.header, header.getContext())}
+                                        </SortableHeader>
+                                    )}
                                 </TableHead>
                             ))}
                         </TableRow>
@@ -37,7 +83,7 @@ export function DataTable<T>({ columns, data, empty = 'No results.' }: DataTable
                 <TableBody>
                     {table.getRowModel().rows.length ? (
                         table.getRowModel().rows.map((row) => (
-                            <TableRow key={row.id}>
+                            <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
                                 {row.getVisibleCells().map((cell) => (
                                     <TableCell key={cell.id}>
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -47,7 +93,10 @@ export function DataTable<T>({ columns, data, empty = 'No results.' }: DataTable
                         ))
                     ) : (
                         <TableRow>
-                            <TableCell colSpan={columns.length} className="h-24 text-center text-zinc-500">
+                            <TableCell
+                                colSpan={table.getAllColumns().length}
+                                className="h-24 text-center text-zinc-500"
+                            >
                                 {t(empty)}
                             </TableCell>
                         </TableRow>
@@ -55,5 +104,66 @@ export function DataTable<T>({ columns, data, empty = 'No results.' }: DataTable
                 </TableBody>
             </Table>
         </div>
+    );
+}
+
+function selectionColumn<T>(): ColumnDef<T, unknown> {
+    return {
+        id: 'select',
+        enableSorting: false,
+        header: ({ table }) => (
+            <input
+                type="checkbox"
+                className="size-4 rounded border-zinc-300"
+                aria-label="Select all"
+                checked={table.getIsAllPageRowsSelected()}
+                ref={(el) => {
+                    if (el) el.indeterminate = table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected();
+                }}
+                onChange={table.getToggleAllPageRowsSelectedHandler()}
+            />
+        ),
+        cell: ({ row }) => (
+            <input
+                type="checkbox"
+                className="size-4 rounded border-zinc-300 disabled:opacity-40"
+                aria-label="Select row"
+                checked={row.getIsSelected()}
+                disabled={!row.getCanSelect()}
+                onChange={row.getToggleSelectedHandler()}
+            />
+        ),
+    };
+}
+
+function SortableHeader({
+    canSort,
+    sorted,
+    onClick,
+    children,
+}: {
+    canSort: boolean;
+    sorted: false | 'asc' | 'desc';
+    onClick?: (event: unknown) => void;
+    children: ReactNode;
+}) {
+    if (!canSort) {
+        return children;
+    }
+
+    const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ArrowUpDown;
+
+    return (
+        <button
+            type="button"
+            className={cn(
+                '-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-zinc-100 hover:text-zinc-800',
+                sorted && 'text-zinc-800',
+            )}
+            onClick={onClick}
+        >
+            {children}
+            <Icon className="size-3.5 shrink-0 opacity-60" aria-hidden />
+        </button>
     );
 }
