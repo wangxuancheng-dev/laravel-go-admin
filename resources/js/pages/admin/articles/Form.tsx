@@ -1,7 +1,8 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { TextareaField, TextField } from '@/components/form-fields';
+import { TextField } from '@/components/form-fields';
+import { MarkdownField } from '@/components/markdown-field';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -60,10 +61,10 @@ export default function ArticleForm({ article }: { article: Article | null }) {
                             }}
                             error={form.errors.slug}
                         />
-                        <TextareaField
+                        <MarkdownField
                             id="body"
                             label={t('Body')}
-                            rows={10}
+                            rows={12}
                             value={form.data.body}
                             onChange={(e) => form.setData('body', e.target.value)}
                             error={form.errors.body}
