@@ -27,6 +27,8 @@ type DataTableProps<T> = {
     enableRowSelection?: boolean | ((row: Row<T>) => boolean);
     sorting?: SortingState;
     onSortingChange?: OnChangeFn<SortingState>;
+    /** Columns the server can sort by; others show no sort control. Defaults to every column. */
+    sortableColumns?: string[];
 };
 
 export function DataTable<T>({
@@ -39,6 +41,7 @@ export function DataTable<T>({
     enableRowSelection,
     sorting,
     onSortingChange,
+    sortableColumns,
 }: DataTableProps<T>) {
     const t = useT();
     const selectable = Boolean(enableRowSelection);
@@ -72,7 +75,11 @@ export function DataTable<T>({
                                 >
                                     {header.isPlaceholder ? null : (
                                         <SortableHeader
-                                            canSort={header.column.getCanSort() && Boolean(onSortingChange)}
+                                            canSort={
+                                                header.column.getCanSort() &&
+                                                Boolean(onSortingChange) &&
+                                                (!sortableColumns || sortableColumns.includes(header.column.id))
+                                            }
                                             sorted={header.column.getIsSorted()}
                                             onClick={header.column.getToggleSortingHandler()}
                                         >

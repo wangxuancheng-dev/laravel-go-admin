@@ -1,18 +1,19 @@
 import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useTimezone } from '@/lib/timezone';
 import { useBase } from '@/lib/utils';
-import type { OperationLog, Paginator } from '@/types';
+import type { CursorPaginator, OperationLog } from '@/types';
 
 const columnHelper = createColumnHelper<OperationLog>();
 
@@ -28,7 +29,7 @@ export default function LogsIndex({
     ip = '',
     status = '',
 }: {
-    logs: Paginator<OperationLog>;
+    logs: CursorPaginator<OperationLog>;
     from?: string;
     to?: string;
     day?: string;
@@ -43,13 +44,11 @@ export default function LogsIndex({
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
-    const [filterFrom, setFilterFrom] = useState(from);
-    const [filterTo, setFilterTo] = useState(to);
-    const [filterMethod, setFilterMethod] = useState(method);
-    const [filterPath, setFilterPath] = useState(path);
-    const [filterEmail, setFilterEmail] = useState(email);
-    const [filterIP, setFilterIP] = useState(ip);
-    const [filterStatus, setFilterStatus] = useState(status);
+    const list = useListQuery(
+        `${base}/operation-logs`,
+        { from, to, method, path, email, ip, status },
+        { fixed: { tz: timezone } },
+    );
 
     const columns = useMemo(
         () => [
@@ -91,43 +90,7 @@ export default function LogsIndex({
         [t, formatDateTime],
     );
 
-    function filterParams() {
-        return {
-            from: filterFrom || undefined,
-            to: filterTo || undefined,
-            method: filterMethod || undefined,
-            path: filterPath || undefined,
-            email: filterEmail || undefined,
-            ip: filterIP || undefined,
-            status: filterStatus || undefined,
-            tz: timezone,
-        };
-    }
-
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        router.get(`${base}/operation-logs`, filterParams(), { preserveState: true });
-    }
-
-    function clearFilter() {
-        setFilterFrom('');
-        setFilterTo('');
-        setFilterMethod('');
-        setFilterPath('');
-        setFilterEmail('');
-        setFilterIP('');
-        setFilterStatus('');
-        router.get(`${base}/operation-logs`, {}, { preserveState: true });
-    }
-
-    const queryString = (() => {
-        const params = new URLSearchParams();
-        Object.entries(filterParams()).forEach(([key, value]) => {
-            if (value) params.set(key, String(value));
-        });
-        const q = params.toString();
-        return q ? `?${q}` : '';
-    })();
+    const queryString = `?${new URLSearchParams(list.params).toString()}`;
 
     return (
         <Page
@@ -147,34 +110,42 @@ export default function LogsIndex({
             }
         >
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="from">{t('From')}</Label>
+                <ListFilters
+                    list={list}
+                    fields={{
+                        from: { label: t('From') },
+                        to: { label: t('To') },
+                        method: { label: t('Method') },
+                        path: { label: t('Path') },
+                        email: { label: t('Email') },
+                        ip: { label: t('IP') },
+                        status: { label: t('Status') },
+                    }}
+                >
+                    <FilterField id="from" label={t('From')}>
                         <Input
                             id="from"
                             type="datetime-local"
                             step={60}
-                            value={filterFrom}
-                            onChange={(e) => setFilterFrom(e.target.value)}
+                            value={list.values.from}
+                            onChange={(e) => list.set({ from: e.target.value })}
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="to">{t('To')}</Label>
+                    </FilterField>
+                    <FilterField id="to" label={t('To')}>
                         <Input
                             id="to"
                             type="datetime-local"
                             step={60}
-                            value={filterTo}
-                            onChange={(e) => setFilterTo(e.target.value)}
+                            value={list.values.to}
+                            onChange={(e) => list.set({ to: e.target.value })}
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="method">{t('Method')}</Label>
+                    </FilterField>
+                    <FilterField id="method" label={t('Method')}>
                         <select
                             id="method"
                             className="flex h-9 w-28 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={filterMethod}
-                            onChange={(e) => setFilterMethod(e.target.value)}
+                            value={list.values.method}
+                            onChange={(e) => list.set({ method: e.target.value })}
                         >
                             {METHOD_OPTIONS.map((value) => (
                                 <option key={value || 'all'} value={value}>
@@ -182,57 +153,53 @@ export default function LogsIndex({
                                 </option>
                             ))}
                         </select>
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="path">{t('Path')}</Label>
+                    </FilterField>
+                    <FilterField id="path" label={t('Path')}>
                         <Input
                             id="path"
                             type="search"
-                            value={filterPath}
-                            onChange={(e) => setFilterPath(e.target.value)}
+                            value={list.values.path}
+                            onChange={(e) => list.set({ path: e.target.value }, true)}
                             placeholder="/users"
                             className="w-40"
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="email">{t('Email')}</Label>
+                    </FilterField>
+                    <FilterField id="email" label={t('Email')}>
                         <Input
                             id="email"
                             type="search"
-                            value={filterEmail}
-                            onChange={(e) => setFilterEmail(e.target.value)}
+                            value={list.values.email}
+                            onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder="admin@"
                             className="w-40"
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="ip">{t('IP')}</Label>
+                    </FilterField>
+                    <FilterField id="ip" label={t('IP')}>
                         <Input
                             id="ip"
                             type="search"
-                            value={filterIP}
-                            onChange={(e) => setFilterIP(e.target.value)}
+                            value={list.values.ip}
+                            onChange={(e) => list.set({ ip: e.target.value }, true)}
                             className="w-32"
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="status">{t('Status')}</Label>
+                    </FilterField>
+                    <FilterField id="status" label={t('Status')}>
                         <Input
                             id="status"
                             type="search"
                             inputMode="numeric"
-                            value={filterStatus}
-                            onChange={(e) => setFilterStatus(e.target.value)}
+                            value={list.values.status}
+                            onChange={(e) => list.set({ status: e.target.value }, true)}
                             placeholder="200"
                             className="w-24"
                         />
-                    </div>
-                    <Button type="submit">{t('Filter')}</Button>
-                    <Button type="button" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
-                <DataTable columns={columns} data={logs.data ?? []} />
+                    </FilterField>
+                </ListFilters>
+                <DataTable
+                    columns={columns}
+                    data={logs.data ?? []}
+                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No results.')}
+                />
                 <Pagination paginator={logs} />
             </div>
         </Page>

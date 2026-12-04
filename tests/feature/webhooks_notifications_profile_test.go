@@ -124,7 +124,8 @@ func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("status", "failed")
 			props.Has("deliveries.data")
-			props.Equals("deliveries.total", 1)
+			props.Count("deliveries.data", 1)
+			props.Missing("deliveries.total")
 		})
 }
 

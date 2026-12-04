@@ -119,7 +119,11 @@ func filtered(r *web.Request, q Filter) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return query.Paginate(r, r.Page(30))
+	page, err := query.CursorPaginate(r, r.Page(30))
+	if err != nil {
+		return nil, err
+	}
+	return page.WithQueryString(), nil
 }
 
 func exportRows(r *web.Request, q Filter) ([]models.SecurityLog, error) {

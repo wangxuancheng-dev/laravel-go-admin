@@ -1,0 +1,102 @@
+import { Search, X } from 'lucide-react';
+import type { PropsWithChildren, ReactNode } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useT } from '@/lib/i18n';
+import type { ListQuery } from '@/lib/list-query';
+
+type Field = { label: string; display?: (value: string) => string };
+
+/**
+ * A list page's filter bar: a search box that applies as you type, the page's
+ * own filter controls, and a chip per active filter that removes it.
+ */
+export function ListFilters({
+    list,
+    search,
+    searchPlaceholder,
+    fields = {},
+    children,
+}: PropsWithChildren<{
+    list: ListQuery;
+    /** The query key of the search box, usually `q`; leave out for lists without one. */
+    search?: string;
+    searchPlaceholder?: string;
+    /** How each filter key reads as a chip. */
+    fields?: Record<string, Field>;
+}>) {
+    const t = useT();
+    const chips = list.active.filter(([key]) => key in fields || key === search);
+
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-end gap-3">
+                {search ? (
+                    <div className="relative w-full sm:w-64">
+                        <Search
+                            aria-hidden
+                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                        />
+                        <Input
+                            type="search"
+                            aria-label={t('Search')}
+                            value={list.values[search] ?? ''}
+                            onChange={(event) => list.set({ [search]: event.target.value }, true)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    list.flush();
+                                }
+                            }}
+                            placeholder={searchPlaceholder ?? t('Search')}
+                            className="pl-8"
+                        />
+                    </div>
+                ) : null}
+                {children}
+            </div>
+            {chips.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    {chips.map(([key, value]) => {
+                        const field = key === search ? { label: t('Search') } : fields[key];
+                        return (
+                            <span
+                                key={key}
+                                className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs text-zinc-700"
+                            >
+                                {field.label}: {field.display ? field.display(value) : value}
+                                <button
+                                    type="button"
+                                    aria-label={t('Remove filter {name}', { name: field.label })}
+                                    className="rounded-full p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                                    onClick={() => list.set({ [key]: '' })}
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </span>
+                        );
+                    })}
+                    <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={list.clear}>
+                        {t('Clear all')}
+                    </Button>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/** A labelled control inside ListFilters. */
+export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+    return (
+        <div className="space-y-1">
+            <Label htmlFor={id} className="text-xs text-zinc-500">
+                {label}
+            </Label>
+            {children}
+        </div>
+    );
+}
+
+export const filterSelectClass = 'flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm';

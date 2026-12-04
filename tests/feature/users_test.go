@@ -16,6 +16,7 @@ import (
 
 	"app/database/factories"
 	"app/events"
+	"app/internal/queryutil"
 	"app/internal/totp"
 	"app/listeners"
 	"app/models"
@@ -283,4 +284,26 @@ func TestNewUserIsWelcomed(t *testing.T) {
 	}
 
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": user.ID, "type": "welcome"})
+}
+
+func TestUserListClampsDeepPages(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).Get("/users?page=1000000").AssertOK().
+		AssertProp("users.current_page", queryutil.MaxOffsetRows/15).
+		AssertProp("max_offset_rows", queryutil.MaxOffsetRows)
+}
+
+func TestUserListSortsByAllowedColumnsOnly(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Get("/users?sort=email&dir=asc").AssertOK().
+		AssertProp("sort", "email").
+		AssertProp("dir", "asc").
+		AssertProp("users.data.0.email", "admin@example.com")
+
+	as.Get("/users?sort=password&dir=asc").AssertOK().
+		AssertProp("sort", "id").
+		AssertProp("dir", "desc")
 }

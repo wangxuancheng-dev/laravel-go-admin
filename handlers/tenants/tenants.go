@@ -76,6 +76,8 @@ type IndexQuery struct {
 	Q      string `json:"q"`
 	Status string `json:"status"`
 	Plan   string `json:"plan"`
+	Sort   string `json:"sort"`
+	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -108,7 +110,8 @@ func Index(r *web.Request) *web.Response {
 	if plan := strings.TrimSpace(q.Plan); plan != "" {
 		query = query.Where("plan", "=", plan)
 	}
-	page, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
+	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -118,6 +121,8 @@ func Index(r *web.Request) *web.Response {
 		"q":       strings.TrimSpace(q.Q),
 		"status":  q.Status,
 		"plan":    strings.TrimSpace(q.Plan),
+		"sort":    sort.Column,
+		"dir":     sort.Dir,
 		"plans":   features.Plans(),
 	})
 }

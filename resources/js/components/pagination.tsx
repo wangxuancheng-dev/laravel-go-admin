@@ -1,28 +1,114 @@
-import { Link } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
-import type { Paginator } from '@/types';
+import { cn } from '@/lib/utils';
+import type { CursorPaginator, Paginator, SharedProps } from '@/types';
 
-export function Pagination<T>({ paginator }: { paginator: Paginator<T> }) {
+export function Pagination<T>({ paginator }: { paginator: Paginator<T> | CursorPaginator<T> }) {
+    return 'links' in paginator ? (
+        <NumberedPagination paginator={paginator} />
+    ) : (
+        <CursorPagination paginator={paginator} />
+    );
+}
+
+/** Previous and next only: log tables grow without bound, so they never count or skip rows. */
+function CursorPagination<T>({ paginator }: { paginator: CursorPaginator<T> }) {
     const t = useT();
-    if (paginator.last_page <= 1) {
-        return null;
+    if (!paginator.prev_page_url && !paginator.next_page_url) return null;
+
+    return (
+        <div className="flex justify-end gap-2">
+            <PageLink href={paginator.prev_page_url}>{t('Newer')}</PageLink>
+            <PageLink href={paginator.next_page_url}>{t('Older')}</PageLink>
+        </div>
+    );
+}
+
+function NumberedPagination<T>({ paginator }: { paginator: Paginator<T> }) {
+    const t = useT();
+    const { max_offset_rows } = usePage<SharedProps>().props;
+    const [jump, setJump] = useState('');
+    if (paginator.last_page <= 1) return null;
+
+    // The server clamps deeper pages, so links past the cap are hidden.
+    const reachable = Math.max(1, Math.min(paginator.last_page, Math.floor(max_offset_rows / paginator.per_page)));
+    const capped = reachable < paginator.last_page;
+    const numbers = paginator.links.slice(1, -1).filter((link) => !link.page || link.page <= reachable);
+    while (numbers.length > 0 && !numbers[numbers.length - 1].url) numbers.pop();
+
+    function goTo(event: FormEvent) {
+        event.preventDefault();
+        const page = Math.min(Math.max(Number(jump) || 1, 1), reachable);
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', String(page));
+        router.get(url.pathname + url.search, {}, { preserveScroll: true, preserveState: true });
+        setJump('');
     }
 
     return (
-        <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-zinc-500">
-                {t('Page {page} of {pages} · {total} total', {
-                    page: paginator.current_page,
-                    pages: paginator.last_page,
-                    total: paginator.total,
-                })}
-            </p>
-            <div className="flex gap-2">
-                <PageLink href={paginator.prev_page_url}>{t('Previous')}</PageLink>
-                <PageLink href={paginator.next_page_url}>{t('Next')}</PageLink>
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-zinc-500">
+                    {t('Page {page} of {pages} · {total} total', {
+                        page: paginator.current_page,
+                        pages: paginator.last_page,
+                        total: paginator.total,
+                    })}
+                </p>
+                <nav aria-label={t('Pagination')} className="flex flex-wrap items-center gap-1">
+                    <PageLink href={paginator.prev_page_url}>{t('Previous')}</PageLink>
+                    {numbers.map((link, index) =>
+                        link.url && link.page ? (
+                            <Button
+                                key={link.page}
+                                asChild
+                                size="sm"
+                                variant={link.active ? 'default' : 'outline'}
+                                className={cn('hidden min-w-9 sm:inline-flex', link.active && 'pointer-events-none')}
+                            >
+                                <Link href={link.url} preserveScroll aria-current={link.active ? 'page' : undefined}>
+                                    {link.page}
+                                </Link>
+                            </Button>
+                        ) : (
+                            <span key={`gap-${index}`} className="hidden px-1 text-sm text-zinc-400 sm:inline">
+                                …
+                            </span>
+                        ),
+                    )}
+                    <PageLink href={paginator.current_page < reachable ? paginator.next_page_url : null}>
+                        {t('Next')}
+                    </PageLink>
+                    {reachable > 7 ? (
+                        <form className="ml-2 flex items-center gap-1" onSubmit={goTo}>
+                            <Input
+                                aria-label={t('Go to page')}
+                                type="number"
+                                min={1}
+                                max={reachable}
+                                value={jump}
+                                onChange={(event) => setJump(event.target.value)}
+                                placeholder={t('Page')}
+                                className="h-8 w-20"
+                            />
+                            <Button type="submit" size="sm" variant="outline" disabled={!jump}>
+                                {t('Go')}
+                            </Button>
+                        </form>
+                    ) : null}
+                </nav>
             </div>
+            {capped ? (
+                <p className="text-right text-xs text-zinc-500">
+                    {t('Only the first {pages} pages can be opened. Narrow the filters to find older records.', {
+                        pages: reachable,
+                    })}
+                </p>
+            ) : null}
         </div>
     );
 }

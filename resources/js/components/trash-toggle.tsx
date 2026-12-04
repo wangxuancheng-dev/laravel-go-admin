@@ -18,7 +18,7 @@ export function TrashToggle({
     function link(toTrash: boolean) {
         const query = new URLSearchParams();
         Object.entries(params ?? {}).forEach(([key, value]) => {
-            if (value === undefined || value === null || value === '' || value === false) return;
+            if (key === 'trash' || value === undefined || value === null || value === '' || value === false) return;
             query.set(key, String(value));
         });
         if (toTrash) query.set('trash', '1');

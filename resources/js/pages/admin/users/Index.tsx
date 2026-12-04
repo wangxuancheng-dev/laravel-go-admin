@@ -1,18 +1,18 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator, Role, SharedProps, User } from '@/types';
 
@@ -24,29 +24,28 @@ export default function UsersIndex({
     q = '',
     role_id: roleID = 0,
     roles = [],
+    sort = 'id',
+    dir = 'desc',
 }: {
     users: Paginator<User>;
     trash?: boolean;
     q?: string;
     role_id?: number;
     roles?: Role[];
+    sort?: string;
+    dir?: string;
 }) {
     const base = useBase();
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('users.manage');
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
-    const [search, setSearch] = useState(q);
-    const [role, setRole] = useState(roleID ? String(roleID) : '');
-    const filtered = Boolean(q || roleID);
-
-    const filterParams = useMemo(
-        () => ({
-            q: search.trim() || undefined,
-            role_id: role || undefined,
-        }),
-        [search, role],
+    const list = useListQuery(
+        `${base}/users`,
+        { q, role_id: roleID ? String(roleID) : '', sort, dir },
+        { sortable: ['id', 'name', 'email', 'created_at'], fixed: { trash: trash ? '1' : undefined } },
     );
+    const roleName = (id: string) => roles.find((item) => String(item.id) === id)?.name ?? id;
 
     const columns = useMemo(
         () => [
@@ -91,30 +90,12 @@ export default function UsersIndex({
         [base, t, formatDateTime, manage, currentUserId, trash],
     );
 
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        router.get(
-            `${base}/users`,
-            {
-                ...filterParams,
-                trash: trash || undefined,
-            },
-            { preserveState: true },
-        );
-    }
-
-    function clearFilter() {
-        setSearch('');
-        setRole('');
-        router.get(`${base}/users`, { trash: trash || undefined }, { preserveState: true });
-    }
-
     return (
         <Page
             title={trash ? t('Users trash') : t('Users')}
             actions={
                 <div className="flex gap-2">
-                    {manage && <TrashToggle href={`${base}/users`} trash={trash} params={filterParams} />}
+                    {manage && <TrashToggle href={`${base}/users`} trash={trash} params={list.params} />}
                     {manage && !trash && (
                         <Button asChild>
                             <Link href={`${base}/users/create`}>{t('New user')}</Link>
@@ -124,42 +105,34 @@ export default function UsersIndex({
             }
         >
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="q">{t('Search')}</Label>
-                        <Input
-                            id="q"
-                            type="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={t('Name or email')}
-                            className="w-56"
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="role_id">{t('Role')}</Label>
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Name or email')}
+                    fields={{ role_id: { label: t('Role'), display: roleName } }}
+                >
+                    <FilterField id="role_id" label={t('Role')}>
                         <Combobox
                             id="role_id"
                             className="w-44"
                             clearable
                             placeholder={t('All roles')}
                             options={roles.map((item) => ({ value: String(item.id), label: item.name }))}
-                            value={role}
-                            onChange={setRole}
+                            value={list.values.role_id}
+                            onChange={(value) => list.set({ role_id: value })}
                         />
-                    </div>
-                    <Button type="submit" size="sm">
-                        {t('Filter')}
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
+                    </FilterField>
+                </ListFilters>
                 <DataTable
                     columns={columns}
                     data={users.data}
+                    {...list.tableSort}
                     empty={
-                        filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No users.')
+                        list.active.length > 0
+                            ? t('No results match your filters.')
+                            : trash
+                              ? t('Trash is empty.')
+                              : t('No users.')
                     }
                 />
                 <Pagination paginator={users} />

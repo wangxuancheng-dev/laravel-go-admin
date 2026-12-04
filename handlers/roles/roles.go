@@ -50,6 +50,8 @@ func (f *RoleForm) input() actions.RoleInput {
 type IndexQuery struct {
 	Trash bool   `json:"trash"`
 	Q     string `json:"q"`
+	Sort  string `json:"sort"`
+	Dir   string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -72,7 +74,8 @@ func Index(r *web.Request) *web.Response {
 			return g.WhereLike("name", pattern, false).OrWhereLike("slug", pattern, false)
 		})
 	}
-	roles, err := query.OrderBy("id").Get(r)
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Sort{Column: "id", Dir: "asc"}, "id", "name", "slug", "created_at")
+	roles, err := queryutil.ApplySort(query, sort).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -81,6 +84,8 @@ func Index(r *web.Request) *web.Response {
 		"roles": roles,
 		"trash": q.Trash,
 		"q":     strings.TrimSpace(q.Q),
+		"sort":  sort.Column,
+		"dir":   sort.Dir,
 	})
 }
 

@@ -47,6 +47,8 @@ type IndexQuery struct {
 	Trash  bool   `json:"trash"`
 	Q      string `json:"q"`
 	RoleID int64  `json:"role_id"`
+	Sort   string `json:"sort"`
+	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -74,7 +76,8 @@ func Index(r *web.Request) *web.Response {
 	if q.RoleID > 0 {
 		query = query.WhereRelationEq("roles", "id", q.RoleID)
 	}
-	users, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "name", "email", "created_at")
+	users, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -89,6 +92,8 @@ func Index(r *web.Request) *web.Response {
 		"q":       strings.TrimSpace(q.Q),
 		"role_id": q.RoleID,
 		"roles":   roles,
+		"sort":    sort.Column,
+		"dir":     sort.Dir,
 	})
 }
 

@@ -3,12 +3,14 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
@@ -24,14 +26,29 @@ const column = createColumnHelper<Dictionary>();
 export default function DictionariesIndex({
     dictionaries,
     trash = false,
+    q = '',
+    sort = 'code',
+    dir = 'asc',
 }: {
     dictionaries: Paginator<Dictionary>;
     trash?: boolean;
+    q?: string;
+    sort?: string;
+    dir?: string;
 }) {
     const t = useT();
     const base = useBase();
     const can = useCan();
     const canManage = can('dictionaries.manage');
+    const list = useListQuery(
+        `${base}/dictionaries`,
+        { q, sort, dir },
+        {
+            defaultSort: { column: 'code', dir: 'asc' },
+            sortable: ['code', 'name', 'created_at'],
+            fixed: { trash: trash ? '1' : undefined },
+        },
+    );
 
     const columns = useMemo(
         () => [
@@ -80,7 +97,7 @@ export default function DictionariesIndex({
             title={trash ? t('Dictionaries trash') : t('Dictionaries')}
             actions={
                 <div className="flex gap-2">
-                    {canManage && <TrashToggle href={`${base}/dictionaries`} trash={trash} />}
+                    {canManage && <TrashToggle href={`${base}/dictionaries`} trash={trash} params={list.params} />}
                     {canManage && !trash && (
                         <Button asChild>
                             <Link href={`${base}/dictionaries/create`}>{t('New dictionary')}</Link>
@@ -89,8 +106,22 @@ export default function DictionariesIndex({
                 </div>
             }
         >
-            <DataTable columns={columns} data={dictionaries.data ?? []} />
-            <Pagination paginator={dictionaries} />
+            <div className="space-y-4">
+                <ListFilters list={list} search="q" searchPlaceholder={t('Code or name')} />
+                <DataTable
+                    columns={columns}
+                    data={dictionaries.data ?? []}
+                    {...list.tableSort}
+                    empty={
+                        list.active.length > 0
+                            ? t('No results match your filters.')
+                            : trash
+                              ? t('Trash is empty.')
+                              : t('No dictionaries.')
+                    }
+                />
+                <Pagination paginator={dictionaries} />
+            </div>
         </Page>
     );
 }

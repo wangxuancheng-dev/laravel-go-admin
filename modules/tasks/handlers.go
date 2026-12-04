@@ -15,24 +15,21 @@ import (
 
 	"app/authz"
 	"app/events"
+	"app/internal/queryutil"
 )
 
 type IndexQuery struct {
+	Q      string `json:"q"`
 	Sort   string `json:"sort"`
 	Dir    string `json:"dir"`
 	Status string `json:"status"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
-	return validation.For(q, rule.Field(&q.Status, rule.In("", "open", "doing", "done")))
-}
-
-var sortableColumns = map[string]bool{
-	"id":         true,
-	"title":      true,
-	"status":     true,
-	"due_at":     true,
-	"updated_at": true,
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Status, rule.In("", "open", "doing", "done")),
+	)
 }
 
 type TaskForm struct {
@@ -85,39 +82,28 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort, dir := normalizeSort(q.Sort, q.Dir)
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "status", "due_at", "updated_at")
 
 	query := model.Query[Task]().With("user")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		query = query.WhereLike("title", "%"+queryutil.EscapeLike(term)+"%", false)
+	}
 	if q.Status != "" {
 		query = query.Where("status", "=", q.Status)
 	}
-	if dir == "asc" {
-		query = query.OrderBy(sort).OrderBy("id")
-	} else {
-		query = query.OrderByDesc(sort).OrderByDesc("id")
-	}
 
-	tasks, err := query.Paginate(r, r.Page(15))
+	tasks, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/tasks/Index", inertia.Props{
 		"tasks":      tasks.WithQueryString(),
-		"sort":       sort,
-		"dir":        dir,
+		"q":          strings.TrimSpace(q.Q),
+		"sort":       sort.Column,
+		"dir":        sort.Dir,
 		"status":     q.Status,
 		"manage_all": authz.Can(r, "tasks.manage"),
 	})
-}
-
-func normalizeSort(sort, dir string) (string, string) {
-	if !sortableColumns[sort] {
-		return "id", "desc"
-	}
-	if strings.EqualFold(dir, "asc") {
-		return sort, "asc"
-	}
-	return sort, "desc"
 }
 
 func Create(r *web.Request) *web.Response {

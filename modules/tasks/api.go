@@ -6,10 +6,11 @@ import (
 
 	"app/authz"
 	"app/events"
+	"app/internal/queryutil"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	tasks, err := model.Query[Task]().With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	tasks, err := model.Query[Task]().With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}

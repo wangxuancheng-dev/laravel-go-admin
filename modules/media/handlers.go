@@ -41,6 +41,8 @@ type IndexQuery struct {
 	Trash bool   `json:"trash"`
 	Q     string `json:"q"`
 	Kind  string `json:"kind"`
+	Sort  string `json:"sort"`
+	Dir   string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -70,7 +72,8 @@ func Index(r *web.Request) *web.Response {
 	case "other":
 		query = query.WhereNotLike("mime", "image/%", false)
 	}
-	page, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "name", "size", "created_at")
+	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,6 +83,8 @@ func Index(r *web.Request) *web.Response {
 		"trash": q.Trash,
 		"q":     strings.TrimSpace(q.Q),
 		"kind":  q.Kind,
+		"sort":  sort.Column,
+		"dir":   sort.Dir,
 	})
 }
 
@@ -264,7 +269,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 }
 
 func APIIndex(r *web.Request) *web.Response {
-	page, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	page, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}

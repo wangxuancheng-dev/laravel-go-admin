@@ -61,16 +61,12 @@ func (q *IndexQuery) Rules() validation.Rules {
 	)
 }
 
-var articleSortColumns = map[string]bool{
-	"id": true, "title": true, "slug": true, "published": true, "updated_at": true,
-}
-
 func Index(r *web.Request) *web.Response {
 	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort, dir := normalizeArticleSort(q.Sort, q.Dir)
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "slug", "published", "updated_at")
 	scope := softdelete.Alive[Article]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Article]
@@ -88,12 +84,7 @@ func Index(r *web.Request) *web.Response {
 	case "0", "false":
 		query = query.Where("published", "=", false)
 	}
-	if dir == "asc" {
-		query = query.OrderBy(sort).OrderBy("id")
-	} else {
-		query = query.OrderByDesc(sort).OrderByDesc("id")
-	}
-	articles, err := query.Paginate(r, r.Page(15))
+	articles, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -104,19 +95,9 @@ func Index(r *web.Request) *web.Response {
 		"trash":      q.Trash,
 		"q":          strings.TrimSpace(q.Q),
 		"published":  normalizePublished(q.Published),
-		"sort":       sort,
-		"dir":        dir,
+		"sort":       sort.Column,
+		"dir":        sort.Dir,
 	})
-}
-
-func normalizeArticleSort(sort, dir string) (string, string) {
-	if !articleSortColumns[sort] {
-		return "id", "desc"
-	}
-	if strings.EqualFold(dir, "asc") {
-		return sort, "asc"
-	}
-	return sort, "desc"
 }
 
 func normalizePublished(value string) string {

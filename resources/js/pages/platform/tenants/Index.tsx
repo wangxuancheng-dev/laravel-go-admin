@@ -1,16 +1,16 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { Combobox } from '@/components/combobox';
 import { DataTable } from '@/components/data-table';
+import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { Paginator, Tenant } from '@/types';
 
@@ -22,20 +22,25 @@ export default function TenantsIndex({
     status = '',
     plan = '',
     plans = [],
+    sort = 'id',
+    dir = 'desc',
 }: {
     tenants: Paginator<Tenant>;
     q?: string;
     status?: string;
     plan?: string;
     plans?: string[];
+    sort?: string;
+    dir?: string;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
-    const [search, setSearch] = useState(q);
-    const [filterStatus, setFilterStatus] = useState(status);
-    const [filterPlan, setFilterPlan] = useState(plan);
-    const filtered = Boolean(q || status || plan);
+    const list = useListQuery(
+        '/platform/tenants',
+        { q, status, plan, sort, dir },
+        { sortable: ['id', 'code', 'name', 'status', 'plan', 'created_at'] },
+    );
 
     const columns = useMemo(
         () => [
@@ -75,26 +80,6 @@ export default function TenantsIndex({
         [t, formatDateTime],
     );
 
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        router.get(
-            '/platform/tenants',
-            {
-                q: search.trim() || undefined,
-                status: filterStatus || undefined,
-                plan: filterPlan.trim() || undefined,
-            },
-            { preserveState: true },
-        );
-    }
-
-    function clearFilter() {
-        setSearch('');
-        setFilterStatus('');
-        setFilterPlan('');
-        router.get('/platform/tenants', {}, { preserveState: true });
-    }
-
     return (
         <Page
             title={t('Tenants')}
@@ -107,55 +92,48 @@ export default function TenantsIndex({
             }
         >
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="q">{t('Search')}</Label>
-                        <Input
-                            id="q"
-                            type="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={t('Code, name, or domain')}
-                            className="w-56"
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="status">{t('Status')}</Label>
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Code, name, or domain')}
+                    fields={{
+                        status: {
+                            label: t('Status'),
+                            display: (value) => t(value.charAt(0).toUpperCase() + value.slice(1)),
+                        },
+                        plan: { label: t('Plan'), display: (value) => t(value) },
+                    }}
+                >
+                    <FilterField id="status" label={t('Status')}>
                         <select
                             id="status"
-                            className="flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={filterStatus}
-                            onChange={(e) => setFilterStatus(e.target.value)}
+                            className={filterSelectClass}
+                            value={list.values.status}
+                            onChange={(e) => list.set({ status: e.target.value })}
                         >
                             <option value="">{t('All statuses')}</option>
                             <option value="pending">{t('Pending')}</option>
                             <option value="ready">{t('Ready')}</option>
                             <option value="suspended">{t('Suspended')}</option>
                         </select>
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="plan">{t('Plan')}</Label>
+                    </FilterField>
+                    <FilterField id="plan" label={t('Plan')}>
                         <Combobox
                             id="plan"
                             className="w-40"
                             clearable
                             placeholder={t('All plans')}
                             options={plans.map((name) => ({ value: name, label: t(name) }))}
-                            value={filterPlan}
-                            onChange={setFilterPlan}
+                            value={list.values.plan}
+                            onChange={(value) => list.set({ plan: value })}
                         />
-                    </div>
-                    <Button type="submit" size="sm">
-                        {t('Filter')}
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
+                    </FilterField>
+                </ListFilters>
                 <DataTable
                     columns={columns}
                     data={tenants.data}
-                    empty={filtered ? t('No results match your filters.') : t('No tenants.')}
+                    {...list.tableSort}
+                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No tenants.')}
                 />
                 <Pagination paginator={tenants} />
             </div>

@@ -1,29 +1,46 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Role } from '@/types';
 
 const columnHelper = createColumnHelper<Role>();
 
-export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Role[]; trash?: boolean; q?: string }) {
+export default function RolesIndex({
+    roles,
+    trash = false,
+    q = '',
+    sort = 'id',
+    dir = 'asc',
+}: {
+    roles: Role[];
+    trash?: boolean;
+    q?: string;
+    sort?: string;
+    dir?: string;
+}) {
     const base = useBase();
     const t = useT();
     const manage = useCan()('roles.manage');
-    const [search, setSearch] = useState(q);
-    const filtered = Boolean(q);
-
-    const filterParams = useMemo(() => ({ q: search.trim() || undefined }), [search]);
+    const list = useListQuery(
+        `${base}/roles`,
+        { q, sort, dir },
+        {
+            defaultSort: { column: 'id', dir: 'asc' },
+            sortable: ['id', 'name', 'slug', 'created_at'],
+            fixed: { trash: trash ? '1' : undefined },
+        },
+    );
 
     const columns = useMemo(
         () => [
@@ -71,26 +88,12 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
         [base, t, manage, trash],
     );
 
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        router.get(
-            `${base}/roles`,
-            { q: search.trim() || undefined, trash: trash || undefined },
-            { preserveState: true },
-        );
-    }
-
-    function clearFilter() {
-        setSearch('');
-        router.get(`${base}/roles`, { trash: trash || undefined }, { preserveState: true });
-    }
-
     return (
         <Page
             title={trash ? t('Roles trash') : t('Roles')}
             actions={
                 <div className="flex gap-2">
-                    {manage && <TrashToggle href={`${base}/roles`} trash={trash} params={filterParams} />}
+                    {manage && <TrashToggle href={`${base}/roles`} trash={trash} params={list.params} />}
                     {manage && !trash && (
                         <Button asChild>
                             <Link href={`${base}/roles/create`}>{t('New role')}</Link>
@@ -100,30 +103,17 @@ export default function RolesIndex({ roles, trash = false, q = '' }: { roles: Ro
             }
         >
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="q">{t('Search')}</Label>
-                        <Input
-                            id="q"
-                            type="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={t('Name or slug')}
-                            className="w-56"
-                        />
-                    </div>
-                    <Button type="submit" size="sm">
-                        {t('Filter')}
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
+                <ListFilters list={list} search="q" searchPlaceholder={t('Name or slug')} />
                 <DataTable
                     columns={columns}
                     data={roles}
+                    {...list.tableSort}
                     empty={
-                        filtered ? t('No results match your filters.') : trash ? t('Trash is empty.') : t('No roles.')
+                        list.active.length > 0
+                            ? t('No results match your filters.')
+                            : trash
+                              ? t('Trash is empty.')
+                              : t('No roles.')
                     }
                 />
             </div>

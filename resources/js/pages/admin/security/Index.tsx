@@ -1,17 +1,18 @@
 import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useTimezone } from '@/lib/timezone';
 import { useBase } from '@/lib/utils';
-import type { Paginator } from '@/types';
+import type { CursorPaginator } from '@/types';
 
 type SecurityLog = {
     id: number;
@@ -47,7 +48,7 @@ export default function SecurityLogsIndex({
     email = '',
     ip = '',
 }: {
-    logs: Paginator<SecurityLog>;
+    logs: CursorPaginator<SecurityLog>;
     from?: string;
     to?: string;
     day?: string;
@@ -60,11 +61,7 @@ export default function SecurityLogsIndex({
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
-    const [filterFrom, setFilterFrom] = useState(from);
-    const [filterTo, setFilterTo] = useState(to);
-    const [filterEvent, setFilterEvent] = useState(event);
-    const [filterEmail, setFilterEmail] = useState(email);
-    const [filterIP, setFilterIP] = useState(ip);
+    const list = useListQuery(`${base}/security-logs`, { from, to, event, email, ip }, { fixed: { tz: timezone } });
 
     const columns = useMemo(
         () => [
@@ -95,39 +92,7 @@ export default function SecurityLogsIndex({
         [t, formatDateTime],
     );
 
-    function filterParams() {
-        return {
-            from: filterFrom || undefined,
-            to: filterTo || undefined,
-            event: filterEvent || undefined,
-            email: filterEmail || undefined,
-            ip: filterIP || undefined,
-            tz: timezone,
-        };
-    }
-
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        router.get(`${base}/security-logs`, filterParams(), { preserveState: true });
-    }
-
-    function clearFilter() {
-        setFilterFrom('');
-        setFilterTo('');
-        setFilterEvent('');
-        setFilterEmail('');
-        setFilterIP('');
-        router.get(`${base}/security-logs`, {}, { preserveState: true });
-    }
-
-    const exportHref = (() => {
-        const params = new URLSearchParams();
-        Object.entries(filterParams()).forEach(([key, value]) => {
-            if (value) params.set(key, String(value));
-        });
-        const q = params.toString();
-        return `${base}/security-logs/export${q ? `?${q}` : ''}`;
-    })();
+    const exportHref = `${base}/security-logs/export?${new URLSearchParams(list.params).toString()}`;
 
     return (
         <Page
@@ -154,34 +119,40 @@ export default function SecurityLogsIndex({
                 <p className="text-sm text-zinc-600">
                     {t('Login, logout, 2FA, passkey, and impersonation events. Kept longer than operation logs.')}
                 </p>
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="from">{t('From')}</Label>
+                <ListFilters
+                    list={list}
+                    fields={{
+                        from: { label: t('From') },
+                        to: { label: t('To') },
+                        event: { label: t('Event'), display: (value) => t(value) },
+                        email: { label: t('Email') },
+                        ip: { label: t('IP') },
+                    }}
+                >
+                    <FilterField id="from" label={t('From')}>
                         <Input
                             id="from"
                             type="datetime-local"
                             step={60}
-                            value={filterFrom}
-                            onChange={(e) => setFilterFrom(e.target.value)}
+                            value={list.values.from}
+                            onChange={(e) => list.set({ from: e.target.value })}
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="to">{t('To')}</Label>
+                    </FilterField>
+                    <FilterField id="to" label={t('To')}>
                         <Input
                             id="to"
                             type="datetime-local"
                             step={60}
-                            value={filterTo}
-                            onChange={(e) => setFilterTo(e.target.value)}
+                            value={list.values.to}
+                            onChange={(e) => list.set({ to: e.target.value })}
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="event">{t('Event')}</Label>
+                    </FilterField>
+                    <FilterField id="event" label={t('Event')}>
                         <select
                             id="event"
                             className="flex h-9 w-44 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={filterEvent}
-                            onChange={(e) => setFilterEvent(e.target.value)}
+                            value={list.values.event}
+                            onChange={(e) => list.set({ event: e.target.value })}
                         >
                             {EVENT_OPTIONS.map((value) => (
                                 <option key={value || 'all'} value={value}>
@@ -189,34 +160,32 @@ export default function SecurityLogsIndex({
                                 </option>
                             ))}
                         </select>
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="email">{t('Email')}</Label>
+                    </FilterField>
+                    <FilterField id="email" label={t('Email')}>
                         <Input
                             id="email"
                             type="search"
-                            value={filterEmail}
-                            onChange={(e) => setFilterEmail(e.target.value)}
+                            value={list.values.email}
+                            onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder={t('admin@')}
                             className="w-40"
                         />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="ip">{t('IP')}</Label>
+                    </FilterField>
+                    <FilterField id="ip" label={t('IP')}>
                         <Input
                             id="ip"
                             type="search"
-                            value={filterIP}
-                            onChange={(e) => setFilterIP(e.target.value)}
+                            value={list.values.ip}
+                            onChange={(e) => list.set({ ip: e.target.value }, true)}
                             className="w-32"
                         />
-                    </div>
-                    <Button type="submit">{t('Filter')}</Button>
-                    <Button type="button" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
-                <DataTable columns={columns} data={logs.data ?? []} />
+                    </FilterField>
+                </ListFilters>
+                <DataTable
+                    columns={columns}
+                    data={logs.data ?? []}
+                    empty={list.active.length > 0 ? t('No results match your filters.') : t('No results.')}
+                />
                 <Pagination paginator={logs} />
             </div>
         </Page>

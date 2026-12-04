@@ -30,6 +30,8 @@ export type SharedProps = {
     console: 'platform' | 'tenant';
     base: string;
     demo: boolean;
+    /** Offset lists stop paging past this many rows; see queryutil.MaxOffsetRows. */
+    max_offset_rows: number;
     menus: MenuItem[];
     unread_notifications?: number;
     auth: SharedAuth;
@@ -40,6 +42,7 @@ export type PaginatorLink = {
     url: string | null;
     label: string;
     active: boolean;
+    page?: number;
 };
 
 export type Paginator<T> = {
@@ -49,6 +52,16 @@ export type Paginator<T> = {
     per_page: number;
     total: number;
     links: PaginatorLink[];
+    next_page_url: string | null;
+    prev_page_url: string | null;
+};
+
+/** A page of an ever-growing list, read after a cursor: no totals, only previous and next. */
+export type CursorPaginator<T> = {
+    data: T[];
+    per_page: number;
+    next_cursor: string | null;
+    prev_cursor: string | null;
     next_page_url: string | null;
     prev_page_url: string | null;
 };

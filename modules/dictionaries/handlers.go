@@ -3,6 +3,7 @@ package dictionaries
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 )
@@ -49,7 +51,14 @@ func (f *ItemForm) Rules() validation.Rules {
 }
 
 type IndexQuery struct {
-	Trash bool `json:"trash"`
+	Trash bool   `json:"trash"`
+	Q     string `json:"q"`
+	Sort  string `json:"sort"`
+	Dir   string `json:"dir"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Q, rule.Max(100)))
 }
 
 func Index(r *web.Request) *web.Response {
@@ -61,11 +70,25 @@ func Index(r *web.Request) *web.Response {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Dictionary]
 	}
-	rows, err := model.Query[Dictionary]().Scope(scope).OrderBy("code").Paginate(r, r.Page(20))
+	query := model.Query[Dictionary]().Scope(scope)
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[Dictionary]) *model.Builder[Dictionary] {
+			return g.WhereLike("code", pattern, false).OrWhereLike("name", pattern, false)
+		})
+	}
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Sort{Column: "code", Dir: "asc"}, "code", "name", "created_at")
+	rows, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 20))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/dictionaries/Index", inertia.Props{"dictionaries": rows, "trash": q.Trash})
+	return inertia.Render("admin/dictionaries/Index", inertia.Props{
+		"dictionaries": rows.WithQueryString(),
+		"trash":        q.Trash,
+		"q":            strings.TrimSpace(q.Q),
+		"sort":         sort.Column,
+		"dir":          sort.Dir,
+	})
 }
 
 func Create(r *web.Request) *web.Response {

@@ -1,22 +1,22 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import { createColumnHelper, type OnChangeFn, type SortingState } from '@tanstack/react-table';
-import { useMemo, useState, type FormEvent } from 'react';
+import { Link, usePage } from '@inertiajs/react';
+import { createColumnHelper } from '@tanstack/react-table';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import type { Article, Paginator, SharedProps } from '@/types';
 
 const column = createColumnHelper<Article>();
-const SORTABLE = new Set(['id', 'title', 'slug', 'published', 'updated_at']);
+const SORTABLE = ['id', 'title', 'slug', 'published', 'updated_at'];
 
 export default function ArticlesIndex({
     articles,
@@ -41,22 +41,10 @@ export default function ArticlesIndex({
     const userId = usePage<SharedProps>().props.auth.user?.id;
     const canEdit = can('articles.update');
     const canDelete = can('articles.delete');
-    const [search, setSearch] = useState(q);
-    const [status, setStatus] = useState(published);
-
-    const filterParams = useMemo(
-        () => ({
-            q: search.trim() || undefined,
-            published: status || undefined,
-            sort: sort !== 'id' || dir !== 'desc' ? sort : undefined,
-            dir: sort !== 'id' || dir !== 'desc' ? dir : undefined,
-        }),
-        [search, status, sort, dir],
-    );
-
-    const sorting = useMemo<SortingState>(
-        () => [{ id: SORTABLE.has(sort) ? sort : 'id', desc: dir !== 'asc' }],
-        [sort, dir],
+    const list = useListQuery(
+        '/articles',
+        { q, published, sort, dir },
+        { sortable: SORTABLE, fixed: { trash: trash ? '1' : undefined } },
     );
 
     const columns = useMemo(
@@ -112,45 +100,12 @@ export default function ArticlesIndex({
         [t, formatDateTime, canEdit, canDelete, manageAll, userId, trash],
     );
 
-    function visit(extra: Record<string, string | undefined> = {}) {
-        router.get(
-            '/articles',
-            {
-                q: search.trim() || undefined,
-                published: status || undefined,
-                trash: trash || undefined,
-                ...extra,
-            },
-            { preserveState: true },
-        );
-    }
-
-    function applyFilter(event: FormEvent) {
-        event.preventDefault();
-        visit({ sort, dir });
-    }
-
-    function clearFilter() {
-        setSearch('');
-        setStatus('');
-        router.get('/articles', { trash: trash || undefined }, { preserveState: true });
-    }
-
-    const onSortingChange: OnChangeFn<SortingState> = (updater) => {
-        const next = typeof updater === 'function' ? updater(sorting) : updater;
-        const first = next[0];
-        visit({
-            sort: first && SORTABLE.has(first.id) ? first.id : 'id',
-            dir: first?.desc === false ? 'asc' : 'desc',
-        });
-    };
-
     return (
         <Page
             title={trash ? t('Articles trash') : t('Articles')}
             actions={
                 <div className="flex gap-2">
-                    {(canEdit || canDelete) && <TrashToggle href="/articles" trash={trash} params={filterParams} />}
+                    {(canEdit || canDelete) && <TrashToggle href="/articles" trash={trash} params={list.params} />}
                     {can('articles.create') && !trash && (
                         <Button asChild>
                             <Link href="/articles/create">{t('New article')}</Link>
@@ -160,45 +115,36 @@ export default function ArticlesIndex({
             }
         >
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
-                    <div className="space-y-1">
-                        <Label htmlFor="q">{t('Search')}</Label>
-                        <Input
-                            id="q"
-                            type="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder={t('Title or slug')}
-                            className="w-56"
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="published">{t('Status')}</Label>
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Title or slug')}
+                    fields={{
+                        published: {
+                            label: t('Status'),
+                            display: (value) => (value === '1' ? t('Published') : t('Draft')),
+                        },
+                    }}
+                >
+                    <FilterField id="published" label={t('Status')}>
                         <select
                             id="published"
-                            className="flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value)}
+                            className={filterSelectClass}
+                            value={list.values.published}
+                            onChange={(e) => list.set({ published: e.target.value })}
                         >
                             <option value="">{t('All statuses')}</option>
                             <option value="1">{t('Published')}</option>
                             <option value="0">{t('Draft')}</option>
                         </select>
-                    </div>
-                    <Button type="submit" size="sm">
-                        {t('Filter')}
-                    </Button>
-                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
-                        {t('Clear')}
-                    </Button>
-                </form>
+                    </FilterField>
+                </ListFilters>
                 <DataTable
                     columns={columns}
                     data={articles.data}
-                    sorting={sorting}
-                    onSortingChange={onSortingChange}
+                    {...list.tableSort}
                     empty={
-                        q || published
+                        list.active.length > 0
                             ? t('No results match your filters.')
                             : trash
                               ? t('Trash is empty.')

@@ -50,7 +50,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	deliveries, err := actions.WebhookDeliveriesQuery(q.Status).Paginate(r, r.Page(20))
+	deliveries, err := actions.WebhookDeliveriesQuery(q.Status).CursorPaginate(r, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}

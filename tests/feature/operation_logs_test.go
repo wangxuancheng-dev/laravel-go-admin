@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/internal/tenancy"
 	"app/models"
@@ -86,4 +87,29 @@ func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
 			t.Errorf("CSP %q lacks %q", csp, want)
 		}
 	}
+}
+
+func TestOperationLogsPageByCursorAndKeepTheirFilters(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	for range 25 {
+		if err := model.Create(client.Context(), &models.OperationLog{Method: "POST", Path: "/roles", Status: 302}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&admin)
+
+	first := as.Get("/operation-logs?method=POST").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("logs.data", 20)
+			props.Missing("logs.total")
+			props.Where[string]("logs.next_page_url", func(next string) bool {
+				return strings.Contains(next, "method=POST") && strings.Contains(next, "cursor=")
+			})
+		})
+
+	next := first.Prop[string]("logs.next_page_url")
+	as.Get(next).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("logs.data", 5)
+		props.Equals("logs.next_page_url", nil)
+	})
 }

@@ -6,11 +6,12 @@ import (
 
 	"app/authz"
 	"app/events"
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	articles, err := model.Query[Article]().Scope(softdelete.Alive[Article]).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	articles, err := model.Query[Article]().Scope(softdelete.Alive[Article]).With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}

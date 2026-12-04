@@ -22,6 +22,7 @@ import (
 	"app/handlers/profile"
 	"app/handlers/sociallogin"
 	"app/internal/module"
+	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/listeners"
@@ -133,6 +134,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"console":              scope,
 		"base":                 tenancy.Path(r, ""),
 		"demo":                 config.From(r).App.Env == config.Local,
+		"max_offset_rows":      queryutil.MaxOffsetRows,
 		"menus":                []module.MenuItem{},
 		"unread_notifications": 0,
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
