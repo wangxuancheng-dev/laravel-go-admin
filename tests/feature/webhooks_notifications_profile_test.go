@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
@@ -56,6 +57,20 @@ func TestWebhookRejectsPrivateURLs(t *testing.T) {
 		"url":    {"http://127.0.0.1/hooks"},
 		"events": {"*"},
 	}).AssertInvalid("url")
+}
+
+func TestProductionWebhooksRequireHTTPS(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+		"APP_ENV": "production", "APP_URL": "https://example.com",
+	}))
+	client.ActingAs(&admin).Post("/webhooks", url.Values{
+		"url":    {"http://example.com/hooks"},
+		"events": {"*"},
+	}).AssertInvalid("url")
+	client.ActingAs(&admin).Post("/webhooks", url.Values{
+		"url":    {"https://example.com/hooks"},
+		"events": {"*"},
+	}).AssertRedirect("/webhooks")
 }
 
 func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {

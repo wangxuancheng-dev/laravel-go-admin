@@ -298,6 +298,27 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 	as.Get(path).AssertProp("stripe_url", "https://dashboard.stripe.com/customers/cus_9")
 }
 
+func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := tenantPath(tenant)
+	as := client.ActingAs(&admin)
+
+	as.Post(path+"/suspension", nil).AssertRedirect(path)
+	broken := "sqlite:" + filepath.ToSlash(tenancy.StoragePath(client.Context(), "tenants", "gone.sqlite"))
+	encrypted, err := crypt.EncryptString(client.Context(), broken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": encrypted}); err != nil {
+		t.Fatal(err)
+	}
+
+	as.Delete(path + "/suspension").AssertRedirect(path).
+		AssertFlash("error", "The database can't be reached or holds no tenant schema. Fix it or probe again before resuming.")
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
+}
+
 func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	ctx := client.Context()

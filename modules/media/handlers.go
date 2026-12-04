@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
@@ -185,6 +186,11 @@ func ChunkStore(r *web.Request) *web.Response {
 		if err := disk.Put(r, metaPath, meta); err != nil {
 			return web.Fail(err)
 		}
+	}
+	// Keep the upload directory fresh so hourly prune skips in-flight uploads.
+	active := tenancy.FilePath(r, chunkRel+"/.active")
+	if err := disk.Put(r, active, []byte(time.Now().UTC().Format(time.RFC3339))); err != nil {
+		return web.Fail(err)
 	}
 
 	for i := 0; i < form.Total; i++ {

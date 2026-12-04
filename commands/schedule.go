@@ -19,6 +19,7 @@ import (
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
+	"app/modules/media"
 	"app/oplog"
 	"app/seclog"
 )
@@ -30,6 +31,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("prune-security-logs", pruneSecurityLogs).Daily().OnOneRunner()
 	s.Call("backup-tenants", BackupTenants).DailyAt("03:00").OnOneRunner()
 	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
+	s.Call("prune-abandoned-media-chunks", pruneAbandonedMediaChunks).Hourly().OnOneRunner()
 	s.Call("roll-up-tenant-usage", metering.RollUp).Hourly().OnOneRunner()
 	s.Call("remind-ending-plans", RemindEndingPlans).DailyAt("09:00").OnOneRunner()
 }
@@ -70,6 +72,17 @@ func pruneOrphanTenantDatabases(ctx context.Context) error {
 	}
 	_, err := tenants.PruneOrphanDatabases(ctx)
 	return err
+}
+
+func pruneAbandonedMediaChunks(ctx context.Context) error {
+	if !tenancy.Enabled(ctx) {
+		_, err := media.PruneAbandonedChunks(ctx)
+		return err
+	}
+	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		_, err := media.PruneAbandonedChunks(ctx)
+		return err
+	})
 }
 
 // BackupTenants queues a backup of every ready tenant when TENANT_BACKUP_DAILY

@@ -2,8 +2,11 @@ package webhooks
 
 import (
 	"context"
+	"net/url"
+	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -31,14 +34,32 @@ type Form struct {
 
 func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.URL, rule.Required, rule.URLSchemes("https", "http"), rule.Max(500), rule.Func(func(_ context.Context, field validation.Field) error {
-			if err := safeurl.CheckHTTP(field.String()); err != nil {
-				return field.Fail(err.Error())
-			}
-			return nil
-		})),
+		rule.Field(&f.URL, rule.Required, rule.Max(500), rule.Func(validWebhookURL)),
 		rule.Field(&f.Events, rule.Max(255)),
 	)
+}
+
+func validWebhookURL(ctx context.Context, field validation.Field) error {
+	raw := strings.TrimSpace(field.String())
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return field.Fail("The url field must be a valid URL.")
+	}
+	cfg := config.From(ctx)
+	httpsOnly := cfg != nil && cfg.App.Env == config.Production
+	switch parsed.Scheme {
+	case "https":
+	case "http":
+		if httpsOnly {
+			return field.Fail("Use an HTTPS URL.")
+		}
+	default:
+		return field.Fail("The url field must be a valid URL.")
+	}
+	if err := safeurl.CheckHTTP(raw); err != nil {
+		return field.Fail(err.Error())
+	}
+	return nil
 }
 
 func Index(r *web.Request) *web.Response {

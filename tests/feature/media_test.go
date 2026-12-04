@@ -4,9 +4,14 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
+
+	"app/internal/tenancy"
+	"app/modules/media"
 )
 
 var pngBytes = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
@@ -46,4 +51,37 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	chunk("png-upload", 0, 2, pngBytes[:half]).AssertOK().AssertJSON(map[string]any{"complete": false})
 	chunk("png-upload", 1, 2, pngBytes[half:]).AssertOK().AssertJSON(map[string]any{"complete": true})
 	client.AssertDatabaseHas("media_files", db.Values{"name": "page.png", "mime": "image/png", "size": len(pngBytes)})
+}
+
+func TestAbandonedMediaChunksArePruned(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	disk := storage.Use("local")
+	abandoned := tenancy.FilePath(ctx, "media/chunks/"+strconv.FormatInt(admin.ID, 10)+"/stale-upload/0.part")
+	fresh := tenancy.FilePath(ctx, "media/chunks/"+strconv.FormatInt(admin.ID, 10)+"/live-upload/0.part")
+	for _, path := range []string{abandoned, fresh} {
+		if err := disk.Put(ctx, path, pngBytes); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	restore := media.SetChunkGraceForTest(24 * time.Hour)
+	defer restore()
+	if n, err := media.PruneAbandonedChunks(ctx); err != nil || n != 0 {
+		t.Fatalf("within grace: pruned=%d err=%v", n, err)
+	}
+	if ok, _ := disk.Exists(ctx, abandoned); !ok {
+		t.Fatal("expected abandoned upload kept within grace")
+	}
+
+	restore = media.SetChunkGraceForTest(-time.Hour)
+	defer restore()
+	if n, err := media.PruneAbandonedChunks(ctx); err != nil || n != 2 {
+		t.Fatalf("past grace: pruned=%d err=%v; want 2", n, err)
+	}
+	for _, path := range []string{abandoned, fresh} {
+		if ok, _ := disk.Exists(ctx, path); ok {
+			t.Fatalf("expected %s removed", path)
+		}
+	}
 }
