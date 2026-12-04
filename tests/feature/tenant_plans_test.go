@@ -366,6 +366,42 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 		AssertRedirect("https://stripe.test/session")
 }
 
+func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
+	_ = fakeStripe(t)
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	sub := "sub_live"
+	if err := model.Update(client.Context(), &tenant, db.Values{
+		"stripe_customer_id": "cus_1", "stripe_subscription_id": sub, "stripe_status": "active",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	acme := client.NewBrowser()
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/dashboard")
+	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertInvalid("plan")
+}
+
+func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := model.Update(client.Context(), &tenant, db.Values{
+		"plan": "pro", "stripe_customer_id": "cus_keep", "stripe_subscription_id": "sub_keep", "stripe_status": "active",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sendStripeEvent(t, client.NewBrowser(), "customer.subscription.deleted", map[string]any{
+		"id": "sub_stale", "customer": "cus_keep", "status": "canceled",
+		"items": map[string]any{"data": []any{}},
+	})
+	client.AssertDatabaseHas("tenants", db.Values{
+		"id": tenant.ID, "plan": "pro", "stripe_subscription_id": "sub_keep", "stripe_status": "active",
+	})
+}
+
 func TestStripePortalReturnsToBilling(t *testing.T) {
 	stripe := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))

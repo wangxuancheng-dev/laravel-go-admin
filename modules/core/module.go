@@ -41,6 +41,7 @@ var accountPermissions = []module.Permission{
 	{Slug: "roles.view", Name: "View roles", Group: "Roles"},
 	{Slug: "roles.manage", Name: "Manage roles", Group: "Roles"},
 	{Slug: "logs.view", Name: "View operation logs", Group: "System"},
+	{Slug: "logs.manage", Name: "Manage failed jobs", Group: "System"},
 	{Slug: "security.view", Name: "View security logs", Group: "System"},
 	{Slug: "security.manage", Name: "Manage login security", Group: "System"},
 	{Slug: "imports.manage", Name: "Import CSV data", Group: "System"},
@@ -155,6 +156,8 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
 		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
 		route.Get(prefix+"/failed-jobs", failedjobs.Index).Name(name + "failed-jobs.index")
+	})
+	route.Middleware(authz.Permission{Slug: "logs.manage"}).Group(func(route *routing.Router) {
 		route.Post(prefix+"/failed-jobs/{job}/retry", failedjobs.Retry).Name(name + "failed-jobs.retry")
 		route.Delete(prefix+"/failed-jobs/{job}", failedjobs.Destroy).Name(name + "failed-jobs.destroy")
 	})

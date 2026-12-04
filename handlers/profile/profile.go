@@ -1,8 +1,6 @@
 package profile
 
 import (
-	"strconv"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -12,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/internal/loginsec"
 	"app/internal/softdelete"
@@ -110,13 +109,6 @@ func Update(r *web.Request) *web.Response {
 	if emailChanged {
 		values["email_verified_at"] = nil
 	}
-	if form.Password != "" {
-		hashed, err := hash.Make(r, form.Password)
-		if err != nil {
-			return web.Fail(err)
-		}
-		values["password"] = hashed
-	}
 	oldAvatar := ""
 	if user.Avatar != nil {
 		oldAvatar = *user.Avatar
@@ -137,8 +129,12 @@ func Update(r *web.Request) *web.Response {
 	if emailChanged {
 		_ = auth.SendVerificationLink(r, user)
 	}
+	// UpdatePassword keeps this session, re-signs its fingerprint, and ends
+	// every other session plus remember-me cookies.
 	if form.Password != "" {
-		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+		if err := auth.UpdatePassword(r, form.Password); err != nil {
+			return web.Fail(err)
+		}
 	}
 	inertia.Flash(r, "status", "Profile updated.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
@@ -149,7 +145,9 @@ func DestroyOtherSessions(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Fail(auth.ErrUnauthenticated)
 	}
-	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	if err := actions.RevokeSessions(r, user); err != nil {
+		return web.Fail(err)
+	}
 	inertia.Flash(r, "status", "Other sessions have been signed out.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }

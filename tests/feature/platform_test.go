@@ -222,6 +222,15 @@ func TestFailedJobsStayInTheirConsole(t *testing.T) {
 	acme.Post(acmeURL+"/failed-jobs/other-job/retry", nil).AssertNotFound()
 }
 
+func TestFailedJobMutationsNeedManagePermission(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	viewer := userWith(t, client, "logs-viewer@example.com", "logs.view")
+	failJob(t, client, "viewer-job", `{}`)
+	client.ActingAs(&viewer).Get("/failed-jobs").AssertOK()
+	client.ActingAs(&viewer).Post("/failed-jobs/viewer-job/retry", nil).AssertForbidden()
+	client.ActingAs(&viewer).Delete("/failed-jobs/viewer-job").AssertForbidden()
+}
+
 func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
 	t.Helper()
 	payload := `{"id":"` + id + `","job":"unknown","data":{}`

@@ -161,7 +161,11 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 		t.Fatal("expected two-factor cleared")
 	}
 
+	if _, err := db.Table("users").Where("id", "=", demo.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
+		t.Fatal(err)
+	}
 	as.Post(path+"/sessions/revoke", url.Values{}).AssertRedirect(path + "/edit")
+	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "remember_token": nil})
 }
 
 func TestFailedJobsIndex(t *testing.T) {

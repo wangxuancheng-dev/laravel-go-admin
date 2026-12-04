@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -24,7 +25,9 @@ func Store(r *web.Request) *web.Response {
 	if !authz.User(r).CanManage(&user) {
 		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
 	}
-	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	if err := actions.RevokeSessions(r, &user); err != nil {
+		return web.Fail(err)
+	}
 	seclog.FromRequest(r, models.SecSessionsRevoked, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
 	inertia.Flash(r, "status", "All sessions for this user will be signed out.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))

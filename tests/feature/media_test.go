@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
@@ -51,6 +52,32 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	chunk("png-upload", 0, 2, pngBytes[:half]).AssertOK().AssertJSON(map[string]any{"complete": false})
 	chunk("png-upload", 1, 2, pngBytes[half:]).AssertOK().AssertJSON(map[string]any{"complete": true})
 	client.AssertDatabaseHas("media_files", db.Values{"name": "page.png", "mime": "image/png", "size": len(pngBytes)})
+}
+
+func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := file.Path
+	if ok, _ := storage.Use("public").Exists(client.Context(), public); !ok {
+		t.Fatal("expected public object before trash")
+	}
+	as.Delete("/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/media")
+	if ok, _ := storage.Use("public").Exists(client.Context(), public); ok {
+		t.Fatal("trashed media must leave the public disk")
+	}
+	fresh, err := model.Query[media.MediaFile]().Find(client.Context(), file.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := storage.Use("local").Exists(client.Context(), fresh.Path); !ok {
+		t.Fatal("expected quarantined object on the private disk")
+	}
 }
 
 func TestAbandonedMediaChunksArePruned(t *testing.T) {

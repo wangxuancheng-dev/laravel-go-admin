@@ -15,6 +15,7 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 	"github.com/google/uuid"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -247,6 +248,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := quarantine(r, &file); err != nil {
+		return web.Fail(err)
+	}
 	if err := softdelete.Delete(r, &file); err != nil {
 		return web.Fail(err)
 	}
@@ -263,6 +267,9 @@ func Restore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := unquarantine(r, &file); err != nil {
+		return web.Fail(err)
+	}
 	if err := softdelete.Restore(r, &file); err != nil {
 		return web.Fail(err)
 	}
@@ -276,14 +283,53 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := tenancy.DeletePublic(r, file.Path); err != nil {
-		return web.Fail(err)
-	}
+	_ = tenancy.PrivateDisk().Delete(r, file.Path)
+	_ = tenancy.DeletePublic(r, file.Path)
 	if err := softdelete.ForceDelete(r, &file); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "File permanently deleted.")
 	return web.Redirect("/media?trash=1")
+}
+
+// quarantine moves a public media object onto the private disk so the old
+// public URL stops serving it while the row sits in trash.
+func quarantine(r *web.Request, file *MediaFile) error {
+	data, err := tenancy.PublicDisk().Get(r, file.Path)
+	if err != nil {
+		return err
+	}
+	trash := tenancy.FilePath(r, path.Join("media/trash", strconv.FormatInt(file.ID, 10), filepath.Base(file.Path)))
+	if err := tenancy.PrivateDisk().Put(r, trash, data); err != nil {
+		return err
+	}
+	if err := tenancy.PublicDisk().Delete(r, file.Path); err != nil {
+		_ = tenancy.PrivateDisk().Delete(r, trash)
+		return err
+	}
+	return model.Update(r, file, db.Values{"path": trash})
+}
+
+func unquarantine(r *web.Request, file *MediaFile) error {
+	data, err := tenancy.PrivateDisk().Get(r, file.Path)
+	if err != nil {
+		return err
+	}
+	ext := strings.TrimPrefix(filepath.Ext(file.Path), ".")
+	if ext == "" {
+		ext = "bin"
+	}
+	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+ext))
+	if err := tenancy.PublicDisk().Put(r, stored, data); err != nil {
+		return err
+	}
+	old := file.Path
+	if err := model.Update(r, file, db.Values{"path": stored}); err != nil {
+		_ = tenancy.DeletePublic(r, stored)
+		return err
+	}
+	_ = tenancy.PrivateDisk().Delete(r, old)
+	return nil
 }
 
 func APIIndex(r *web.Request) *web.Response {

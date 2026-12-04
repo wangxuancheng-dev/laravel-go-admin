@@ -89,6 +89,7 @@ func Handle(r *web.Request) *web.Response {
 
 	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
 		var sub struct {
+			ID       string `json:"id"`
 			Customer string `json:"customer"`
 			Status   string `json:"status"`
 			Metadata struct {
@@ -119,6 +120,13 @@ func Handle(r *web.Request) *web.Response {
 			}
 			return web.Fail(err)
 		}
+		subID := strings.TrimSpace(sub.ID)
+		// Ignore events for a stale duplicate subscription so cancelling it
+		// cannot wipe an active one already linked on the tenant.
+		if tenant.StripeSubscriptionID != nil && *tenant.StripeSubscriptionID != "" &&
+			subID != "" && subID != *tenant.StripeSubscriptionID {
+			return web.JSON(map[string]string{"received": "true"})
+		}
 
 		plan := tenant.Plan
 		canceled := ev.Type == "customer.subscription.deleted" || sub.Status == "canceled" || sub.Status == "unpaid"
@@ -137,6 +145,9 @@ func Handle(r *web.Request) *web.Response {
 		}
 		if customer != "" && (tenant.StripeCustomerID == nil || *tenant.StripeCustomerID != customer) {
 			vals["stripe_customer_id"] = customer
+		}
+		if subID != "" && (tenant.StripeSubscriptionID == nil || *tenant.StripeSubscriptionID == "") {
+			vals["stripe_subscription_id"] = subID
 		}
 		if ev.Type == "customer.subscription.deleted" {
 			vals["stripe_subscription_id"] = nil

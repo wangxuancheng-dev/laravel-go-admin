@@ -264,6 +264,27 @@ func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
 	}).AssertRedirect("/profile")
 }
 
+func TestProfilePasswordChangeKeepsTheCurrentSession(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	browser := client.NewBrowser()
+	browser.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).
+		AssertRedirect("/dashboard")
+	browser.Post("/profile", url.Values{
+		"name": {"Admin"}, "email": {"admin@example.com"},
+		"password": {"NewerSecret123"}, "password_confirmation": {"NewerSecret123"}, "current_password": {"Admin123"},
+	}).AssertRedirect("/profile")
+	browser.Get("/profile").AssertOK().AssertInertia("admin/profile/Edit")
+}
+
+func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	if _, err := db.Table("users").Where("id", "=", admin.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&admin).Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "remember_token": nil})
+}
+
 func TestWebhookDeliveryForADeletedEndpointIsDropped(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	queuetest.Attempt(t, client.Context(), jobs.DeliverWebhook{

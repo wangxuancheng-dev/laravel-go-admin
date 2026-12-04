@@ -34,6 +34,10 @@ func checkoutOK(ctx context.Context, field validation.Field) error {
 	if !tenancy.Enabled(ctx) || tenancy.From(ctx).Tenant == nil {
 		return field.Fail("Billing requires tenancy")
 	}
+	tenant := tenancy.From(ctx).Tenant
+	if tenant.StripePaid() || (tenant.StripeSubscriptionID != nil && *tenant.StripeSubscriptionID != "") {
+		return field.Fail("This workspace already has a Stripe subscription. Manage it in the billing portal.")
+	}
 	cfg := stripebilling.FromEnv()
 	if !cfg.Enabled() {
 		return field.Fail("Stripe billing is not configured")
