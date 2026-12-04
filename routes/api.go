@@ -48,7 +48,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Middleware(features.Require{Flag: "api"}).Group(func(route *routing.Router) {
 			route.Post("/tokens", apitokens.Store)
 
-			route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, quota.Middleware{}, metering.Middleware{}).Group(func(route *routing.Router) {
+			route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, appmw.RequireVerifiedAPI{}, quota.Middleware{}, metering.Middleware{}).Group(func(route *routing.Router) {
 				apiV1Authenticated(route)
 			})
 		})

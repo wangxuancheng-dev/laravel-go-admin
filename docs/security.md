@@ -10,7 +10,8 @@ This document describes what the admin ships with out of the box. It is not a pe
 | CSRF | Framework session CSRF on mutating form routes |
 | RBAC | `authz.Permission` middleware; menus filtered server-side |
 | Cross-tenant sessions | Session bound to console/tenant; cookies do not cross hosts |
-| Login | Rate limited; honeypot field (`website`); optional Turnstile/hCaptcha (`CAPTCHA_*`); TOTP 2FA with recovery codes |
+| Login | Rate limited; honeypot field (`website`); optional Turnstile/hCaptcha (`CAPTCHA_*`); TOTP 2FA with recovery codes (password, social, and passkey) |
+| Email verification | Console modules and personal API tokens require a verified address; service accounts are exempt |
 | API tokens | Password (+ `otp` when 2FA enabled) |
 | Passkeys | WebAuthn credentials on profile; optional sign-in from login page |
 | Security audit | Separate `security_logs` for login/logout/2FA/passkey/impersonation (default 365-day retention, configurable) |
@@ -19,7 +20,7 @@ This document describes what the admin ships with out of the box. It is not a pe
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |
 | Trusted proxies | `TRUSTED_PROXIES` (comma-separated CIDRs or `*`) so `r.IP()`, Secure cookies, and HTTPS URLs honour `X-Forwarded-*` only from those peers |
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`). Set `PASSWORD_BREACH_CHECK=hibp` so create/reset/import reject passwords that appear in known breaches (k-anonymity; outbound HTTPS required; API failures fail open).
+Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Production boot (`prodguard`) refuses `APP_DEBUG=true`, empty `APP_KEY`, file/array cache or session drivers, and incomplete tenancy host settings. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`). Set `PASSWORD_BREACH_CHECK=hibp` so create/reset/import reject passwords that appear in known breaches (k-anonymity; outbound HTTPS required; API failures fail open).
 
 ## Binary deploy
 

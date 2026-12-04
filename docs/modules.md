@@ -51,7 +51,7 @@ Scaffold a starter with:
 go run . make:module --name=notes
 ```
 
-That writes `modules/<name>/` (module, handlers, migration, model) and `resources/js/pages/admin/<name>/Index.tsx`. Then:
+That writes `modules/<name>/` (module, handlers, `api.go` stubs, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
 1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.

@@ -146,6 +146,21 @@ func TestOpenAPIDocument(t *testing.T) {
 	if len(missing) > 0 {
 		t.Fatalf("OpenAPI missing operations:\n%s", strings.Join(missing, "\n"))
 	}
+
+	me, _ := paths["/me"].(map[string]any)
+	getMe, _ := me["get"].(map[string]any)
+	if getMe == nil || getMe["responses"] == nil {
+		t.Fatal("OpenAPI GET /me must declare responses")
+	}
+	tokens, _ := paths["/tokens"].(map[string]any)
+	postTokens, _ := tokens["post"].(map[string]any)
+	if postTokens == nil || postTokens["requestBody"] == nil {
+		t.Fatal("OpenAPI POST /tokens should declare a requestBody")
+	}
+	components, _ := body["components"].(map[string]any)
+	if components["securitySchemes"] == nil {
+		t.Fatal("OpenAPI components.securitySchemes required")
+	}
 }
 
 func TestAPIVersionIncludesApp(t *testing.T) {

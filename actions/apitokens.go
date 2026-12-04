@@ -40,6 +40,9 @@ func IssueToken(ctx context.Context, in IssueTokenInput) (plain string, token mo
 	if !hash.Check(in.Password, user.Password) {
 		return "", models.PersonalAccessToken{}, errBadCredentials
 	}
+	if user.EmailVerifiedAt == nil {
+		return "", models.PersonalAccessToken{}, errUnverifiedEmail
+	}
 	if user.HasTwoFactor() {
 		ok, vErr := VerifyTwoFactor(ctx, &user, in.OTP)
 		if vErr != nil {
@@ -163,7 +166,14 @@ func RevokeTokenByPlain(ctx context.Context, plain string) error {
 // ErrBadCredentials is returned when email/password do not match.
 var errBadCredentials = errors.New("bad credentials")
 
+var errUnverifiedEmail = errors.New("email not verified")
+
 // IsBadCredentials reports whether err is a failed API token login.
 func IsBadCredentials(err error) bool {
 	return errors.Is(err, errBadCredentials)
+}
+
+// IsUnverifiedEmail reports whether token issue was refused for an unverified address.
+func IsUnverifiedEmail(err error) bool {
+	return errors.Is(err, errUnverifiedEmail)
 }

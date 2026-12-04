@@ -75,6 +75,7 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	files := map[string]string{
 		"module.go":     moduleTpl,
 		"handlers.go":   handlersTpl,
+		"api.go":        apiTpl,
 		"migrations.go": migrationsTpl,
 		pkg + ".go":     modelTpl,
 	}
@@ -96,7 +97,8 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	c.Info("Register it in bootstrap/app.go:")
 	c.Line(fmt.Sprintf("  module.Register(..., %s.Module)", pkg))
 	c.Info(fmt.Sprintf(`  import "app/modules/%s"`, pkg))
-	c.Info("Then run: go run . migrate")
+	c.Info("Wire JSON routes from modules/" + pkg + "/api.go into routes/api.go when needed.")
+	c.Info("Add zh strings in resources/js/lib/locales/zh.ts, then: go run . migrate")
 	return nil
 }
 
@@ -163,7 +165,7 @@ var Module = module.Module{
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "{{.Permission}}.view", Name: "View {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
-			{Slug: "{{.Permission}}.manage", Name: "Manage {{.Title}}", Group: "{{.Title}}"},
+			{Slug: "{{.Permission}}.manage", Name: "Manage {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
 		},
 		Menus: []module.MenuItem{
 			{Title: "{{.Title}}", Href: "{{.RouteBase}}", Icon: "Layers", Permission: "{{.Permission}}.view", Section: "Content", Order: 250},
@@ -180,6 +182,7 @@ func routes(route *routing.Router) {
 		Get("{{.RouteBase}}", Index).Name("{{.Package}}.index")
 	route.Middleware(authz.Permission{Slug: "{{.Permission}}.manage"}).Group(func(route *routing.Router) {
 		route.Post("{{.RouteBase}}", Store).Name("{{.Package}}.store")
+		route.Put("{{.RouteBase}}/{{{.Package}}}", Update).Name("{{.Package}}.update")
 		route.Delete("{{.RouteBase}}/{{{.Package}}}", Destroy).Name("{{.Package}}.destroy")
 	})
 }
@@ -188,12 +191,26 @@ func routes(route *routing.Router) {
 const handlersTpl = `package {{.Package}}
 
 import (
+	"strings"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/internal/queryutil"
 )
+
+type IndexQuery struct {
+	Q    string ` + "`" + `json:"q"` + "`" + `
+	Sort string ` + "`" + `json:"sort"` + "`" + `
+	Dir  string ` + "`" + `json:"dir"` + "`" + `
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Q, rule.Max(100)))
+}
 
 type Form struct {
 	Title string ` + "`" + `json:"title"` + "`" + `
@@ -204,11 +221,25 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func Index(r *web.Request) *web.Response {
-	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").Paginate(r, r.Page(20))
+	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("{{.Page}}", inertia.Props{"items": rows.WithQueryString()})
+	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "updated_at")
+	query := model.Query[{{.Type}}]()
+	if term := strings.TrimSpace(q.Q); term != "" {
+		query = query.WhereLike("title", "%"+queryutil.EscapeLike(term)+"%", false)
+	}
+	rows, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("{{.Page}}", inertia.Props{
+		"items": rows.WithQueryString(),
+		"q":     q.Q,
+		"sort":  sort.Column,
+		"dir":   sort.Dir,
+	})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -224,6 +255,23 @@ func Store(r *web.Request) *web.Response {
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
+func Update(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	row.Title = form.Title
+	if err := model.Save(r, &row); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "{{.Title}} updated.")
+	return web.RedirectRoute("{{.Package}}.index")
+}
+
 func Destroy(r *web.Request) *web.Response {
 	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
 	if err != nil {
@@ -234,6 +282,61 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "status", "{{.Title}} deleted.")
 	return web.RedirectRoute("{{.Package}}.index")
+}
+`
+
+const apiTpl = `package {{.Package}}
+
+import (
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/internal/queryutil"
+)
+
+// Mount these from routes/api.go behind authz.Permission and (if needed) features.Require.
+// Example:
+//
+//	route.Middleware(authz.Permission{Slug: "{{.Permission}}.view"}).
+//		Get("/{{.Package}}", {{.Package}}.APIIndex)
+
+func APIIndex(r *web.Request) *web.Response {
+	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").Paginate(r, queryutil.Page(r, 50))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(rows.WithQueryString())
+}
+
+func APIShow(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(row)
+}
+
+func APIStore(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	row := {{.Type}}{Title: form.Title}
+	if err := model.Create(r, &row); err != nil {
+		return web.Fail(err)
+	}
+	return web.Created(row)
+}
+
+func APIDestroy(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &row); err != nil {
+		return web.Fail(err)
+	}
+	return web.NoContent()
 }
 `
 
@@ -267,52 +370,112 @@ type {{.Type}} struct {
 `
 
 const pageTpl = `import { router, useForm } from '@inertiajs/react';
+import { createColumnHelper } from '@tanstack/react-table';
 import type { FormEvent } from 'react';
+import { useMemo } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
+import { DataTable } from '@/components/data-table';
+import { TextField } from '@/components/form-fields';
+import { FilterField, ListFilters } from '@/components/list-filters';
+import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
+import { useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
-type Item = { id: number; title: string };
+type Item = { id: number; title: string; updated_at: string };
 
-export default function Index({ items }: { items: Paginator<Item> }) {
+const column = createColumnHelper<Item>();
+const SORTABLE = ['id', 'title', 'updated_at'];
+
+export default function Index({
+    items,
+    q = '',
+    sort = 'id',
+    dir = 'desc',
+}: {
+    items: Paginator<Item>;
+    q?: string;
+    sort?: string;
+    dir?: string;
+}) {
     const t = useT();
+    const confirm = useConfirm();
+    const can = useCan();
+    const canManage = can('{{.Permission}}.manage');
     const form = useForm({ title: '' });
+    const list = useListQuery('{{.RouteBase}}', { q, sort, dir }, { sortable: SORTABLE });
 
     function submit(event: FormEvent) {
         event.preventDefault();
         form.post('{{.RouteBase}}', { onSuccess: () => form.reset() });
     }
 
+    const columns = useMemo(
+        () => [
+            column.accessor('id', { header: t('ID'), enableSorting: true }),
+            column.accessor('title', { header: t('Title'), enableSorting: true }),
+            column.display({
+                id: 'actions',
+                header: '',
+                cell: ({ row }) =>
+                    canManage ? (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                                const ok = await confirm({
+                                    title: t('Delete "{name}"?', { name: row.original.title }),
+                                    confirmLabel: t('Delete'),
+                                    destructive: true,
+                                });
+                                if (ok) router.delete(` + "`" + `{{.RouteBase}}/${row.original.id}` + "`" + `);
+                            }}
+                        >
+                            {t('Delete')}
+                        </Button>
+                    ) : null,
+            }),
+        ],
+        [canManage, confirm, t],
+    );
+
     return (
         <Page title={t('{{.Title}}')}>
             <div className="space-y-4">
-                <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
-                    <Input
-                        value={form.data.title}
-                        onChange={(e) => form.setData('title', e.target.value)}
-                        placeholder={t('Title')}
-                        className="w-64"
-                    />
-                    <Button disabled={form.processing}>{t('Create')}</Button>
-                </form>
-                <ul className="divide-y rounded-md border border-zinc-200 bg-white">
-                    {items.data.length === 0 ? (
-                        <li className="px-3 py-4 text-sm text-zinc-500">{t('No results.')}</li>
-                    ) : (
-                        items.data.map((item) => (
-                            <li key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                                <span>{item.title}</span>
-                                <Button size="sm" variant="outline" onClick={() => router.delete(` + "`" + `{{.RouteBase}}/${item.id}` + "`" + `)}>
-                                    {t('Delete')}
-                                </Button>
-                            </li>
-                        ))
-                    )}
-                </ul>
+                {canManage ? (
+                    <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+                        <TextField
+                            id="title"
+                            label={t('Title')}
+                            value={form.data.title}
+                            onChange={(e) => form.setData('title', e.target.value)}
+                            error={form.errors.title}
+                            className="w-64"
+                        />
+                        <Button disabled={form.processing}>{t('Create')}</Button>
+                    </form>
+                ) : null}
+                <ListFilters>
+                    <FilterField label={t('Search')}>
+                        <input
+                            className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            value={list.values.q}
+                            onChange={(e) => list.set('q', e.target.value)}
+                            placeholder={t('Title')}
+                        />
+                    </FilterField>
+                </ListFilters>
+                <DataTable
+                    columns={columns}
+                    data={items.data}
+                    sorting={list.sorting}
+                    onSortingChange={list.onSortingChange}
+                    empty={listEmptyMessage(t, Boolean(q))}
+                />
                 <Pagination paginator={items} />
             </div>
         </Page>

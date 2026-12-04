@@ -70,6 +70,9 @@ func Store(r *web.Request) *web.Response {
 			_ = rate.Hit(r, key, limit)
 			return web.Invalid("email", "These credentials do not match our records.")
 		}
+		if actions.IsUnverifiedEmail(err) {
+			return web.Invalid("email", "Verify your email address before issuing an API token.")
+		}
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("otp", err.Error())
 		}

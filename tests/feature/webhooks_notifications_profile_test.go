@@ -61,7 +61,8 @@ func TestWebhookRejectsPrivateURLs(t *testing.T) {
 
 func TestProductionWebhooksRequireHTTPS(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"APP_ENV": "production", "APP_URL": "https://example.com",
+		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "https://example.com",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
 	}))
 	client.ActingAs(&admin).Post("/webhooks", url.Values{
 		"url":    {"http://example.com/hooks"},

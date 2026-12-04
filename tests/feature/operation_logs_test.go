@@ -156,7 +156,10 @@ func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
 	t.Setenv("CAPTCHA_DRIVER", "turnstile")
 	t.Setenv("CAPTCHA_SITE_KEY", "site")
 	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
-	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"APP_ENV": "production", "APP_URL": "http://example.com"}))
+	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
+	}))
 
 	csp := client.Get("/login").AssertOK().Header.Get("Content-Security-Policy")
 	for _, want := range []string{

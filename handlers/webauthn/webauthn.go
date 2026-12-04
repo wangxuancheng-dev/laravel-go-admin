@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/authz"
+	"app/handlers/loginflow"
 	"app/internal/passkeys"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -174,20 +174,8 @@ func LoginFinish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	_ = passkeys.UpdateCredential(r, cred)
-	if err := auth.Login(r, &user, true); err != nil {
-		return web.Fail(err)
-	}
-	tenancy.BindSession(r)
 	seclog.FromRequest(r, models.SecPasskeyLogin, &user.ID, user.Email, nil)
-	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"via": "passkey"})
-	home := tenancy.Path(r, "/dashboard")
-	if authz.HomeRoute(r) == "platform.dashboard" {
-		home = tenancy.Path(r, "/")
-	}
-	if r.ExpectsJSON() {
-		return web.JSON(map[string]string{"redirect": home})
-	}
-	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+	return loginflow.AfterCredential(r, &user, true, "passkey")
 }
 
 func sessionUserID(r *web.Request) (int64, bool) {

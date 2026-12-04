@@ -2,6 +2,7 @@
 
 ## Done
 
+- Passkey login shares TOTP challenge with password/social; email verification gates console modules + personal API tokens; API quota feature tests; production `prodguard`; OpenAPI single source; richer `make:module` scaffold
 - RBAC tenant console: users, roles, operation logs, server-filtered menus
 - Declarative in-process modules (`internal/module`), self-contained samples (articles, tasks, settings, media, billing, dictionaries)
 - Dual console + database-per-tenant lifecycle, backups, tenant-aware queues
@@ -12,7 +13,7 @@
 - Login security console (password/lockout policy + IP allowlist)
 - Editable plan entitlements (platform matrix + tenant “My plan”)
 - Social / OIDC login (`auth/social` + optional custom OIDC env)
-- OpenAPI 3 covering mounted `/api/v1` routes (`docs/openapi.yaml`)
+- OpenAPI 3 covering mounted `/api/v1` routes (`handlers/openapi/openapi.yaml`)
 - WebAuthn / passkeys (register on profile, sign-in on login)
 - Release quality: `VERSION`, `upgrade:check`, CI migrate+seed smoke, tag release workflow
 - Async operation-log exports honor `day`/`tz` filters

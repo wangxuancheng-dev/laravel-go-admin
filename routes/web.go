@@ -21,6 +21,7 @@ import (
 	"app/handlers/welcome"
 	"app/internal/module"
 	"app/internal/tenancy"
+	appmw "app/middleware"
 	"app/oplog"
 )
 
@@ -63,11 +64,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
 			Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
 
-		for _, scope := range []module.Scope{module.Tenant, module.Platform} {
-			route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
-				module.Mount(route, scope)
-			})
-		}
+		route.Middleware(appmw.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+			for _, scope := range []module.Scope{module.Tenant, module.Platform} {
+				route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
+					module.Mount(route, scope)
+				})
+			}
+		})
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

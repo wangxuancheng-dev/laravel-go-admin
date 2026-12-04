@@ -195,7 +195,7 @@ func TestInviteRegistersOneAccountOnTheTenantHost(t *testing.T) {
 		}
 	}
 
-	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("first@acme.test")).AssertRedirect(acmeURL + "/dashboard")
+	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("first@acme.test")).AssertRedirect(acmeURL + "/email/verify")
 	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("second@acme.test")).AssertInvalid("invite")
 }
 

@@ -7,7 +7,7 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 | Path | Role |
 |------|------|
 | `GET /api/version` | Framework + app (`VERSION` file) probe (unversioned) |
-| `GET /api/v1/openapi.json` | OpenAPI 3 document (unauthenticated; source `handlers/openapi/openapi.yaml`, mirrored in `docs/openapi.yaml`) |
+| `GET /api/v1/openapi.json` | OpenAPI 3 document (unauthenticated; single source `handlers/openapi/openapi.yaml`) |
 | `/api/v1/*` | Versioned application API |
 
 Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /docs/api-changelog.md`. See [api-changelog.md](api-changelog.md).

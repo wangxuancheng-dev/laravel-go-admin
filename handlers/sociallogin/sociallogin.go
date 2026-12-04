@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
@@ -19,11 +18,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/authz"
+	"app/handlers/loginflow"
 	"app/handlers/registrations"
-	"app/handlers/twofactor"
 	"app/internal/softdelete"
-	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
 )
@@ -66,18 +63,7 @@ func Callback(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", "We couldn't confirm your email address.")
 		return web.RedirectRoute("login")
 	}
-	if user.HasTwoFactor() {
-		twofactor.StartChallenge(r, user.ID, true)
-		seclog.FromRequest(r, models.SecTwoFactorChallenge, &user.ID, user.Email, map[string]any{"provider": string(provider)})
-		return web.RedirectRoute("two-factor.challenge")
-	}
-
-	if err := auth.Login(r, user, true); err != nil {
-		return web.Fail(err)
-	}
-	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"provider": string(provider)})
-	tenancy.BindSession(r)
-	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+	return loginflow.AfterCredential(r, user, true, string(provider))
 }
 
 var (

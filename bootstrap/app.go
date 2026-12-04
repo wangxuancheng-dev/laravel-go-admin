@@ -25,6 +25,7 @@ import (
 	"app/internal/features"
 	"app/internal/module"
 	_ "app/internal/oplogcfg"
+	"app/internal/prodguard"
 	"app/internal/pwned"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
@@ -82,6 +83,9 @@ func Options() laravel.Options {
 			pwned.ApplyEnv(env)
 		},
 		Register: func(app *laravel.Registrar) error {
+			if err := prodguard.Check(app.Env()); err != nil {
+				return err
+			}
 			// Read OIDC from config.Env so .env works without recompiling / without
 			// relying on App.Run's late os.Setenv export.
 			if name, provider, ok := sociallogin.OIDCProviderFrom(app.Env()); ok {

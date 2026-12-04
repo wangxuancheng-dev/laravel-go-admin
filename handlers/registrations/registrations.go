@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
-	"app/authz"
 	"app/internal/captcha"
 	"app/internal/loginsec"
 	"app/internal/module"
@@ -98,7 +97,7 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	_ = auth.SendVerificationLink(r, &user)
 	inertia.Flash(r, "status", "Account created. Please verify your email.")
-	return web.RedirectRoute(authz.HomeRoute(r))
+	return web.RedirectRoute("verification.notice")
 }
 
 // Open reports whether new accounts may sign up on this console: social
