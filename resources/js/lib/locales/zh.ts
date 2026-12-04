@@ -94,6 +94,8 @@ export const zh: Record<string, string> = {
     Write: '编辑',
     Split: '分栏',
     Preview: '预览',
+    Close: '关闭',
+    'Enlarge image': '放大图片',
     Bold: '加粗',
     Italic: '斜体',
     Heading: '标题',

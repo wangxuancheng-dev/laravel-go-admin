@@ -1,7 +1,10 @@
+import { useState, type ImgHTMLAttributes } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
+import { ImageLightbox, type LightboxImage } from '@/components/image-lightbox';
+import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 const previewClass = cn(
@@ -16,7 +19,6 @@ const previewClass = cn(
     '[&_li]:my-0.5',
     '[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-zinc-200 [&_blockquote]:pl-3 [&_blockquote]:text-zinc-600',
     '[&_a]:font-medium [&_a]:text-zinc-900 [&_a]:underline [&_a]:underline-offset-2',
-    '[&_img]:my-3 [&_img]:max-h-80 [&_img]:max-w-full [&_img]:rounded-lg [&_img]:border [&_img]:border-zinc-200',
     '[&_code]:rounded [&_code]:bg-zinc-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em]',
     '[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-zinc-900 [&_pre]:p-3 [&_pre]:text-zinc-50',
     '[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit',
@@ -28,11 +30,40 @@ const previewClass = cn(
 
 /** Safe Markdown → HTML preview used by MarkdownField and anywhere else we show body text. */
 export function MarkdownPreview({ value, className }: { value: string; className?: string }) {
+    const t = useT();
+    const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+
     return (
-        <div className={cn(previewClass, className)}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
-                {value}
-            </ReactMarkdown>
-        </div>
+        <>
+            <div className={cn(previewClass, className)}>
+                <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    rehypePlugins={[rehypeSanitize]}
+                    components={{
+                        img: ({ src, alt, ...props }: ImgHTMLAttributes<HTMLImageElement>) => {
+                            if (!src || typeof src !== 'string') return null;
+                            return (
+                                <button
+                                    type="button"
+                                    className="my-3 block max-w-full cursor-zoom-in rounded-lg border border-zinc-200 p-0 text-left"
+                                    onClick={() => setLightbox({ url: src, name: alt || t('Preview') })}
+                                    aria-label={t('Enlarge image')}
+                                >
+                                    <img
+                                        {...props}
+                                        src={src}
+                                        alt={alt ?? ''}
+                                        className="max-h-80 max-w-full rounded-lg"
+                                    />
+                                </button>
+                            );
+                        },
+                    }}
+                >
+                    {value}
+                </ReactMarkdown>
+            </div>
+            <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
+        </>
     );
 }

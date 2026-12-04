@@ -4,6 +4,7 @@ import { FileIcon, ImageIcon, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
+import { ImageLightbox, type LightboxImage } from '@/components/image-lightbox';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -54,18 +55,25 @@ function isImage(mime: string) {
     return mime.startsWith('image/');
 }
 
-function FilePreview({ file }: { file: MediaFile }) {
+function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void }) {
     if (isImage(file.mime)) {
         return (
-            <img
-                src={file.url}
-                alt=""
-                className="h-12 w-12 rounded-md border border-zinc-200 object-cover bg-zinc-50"
-            />
+            <button
+                type="button"
+                onClick={onOpen}
+                className="shrink-0 cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                aria-label={file.name}
+            >
+                <img
+                    src={file.url}
+                    alt=""
+                    className="h-12 w-12 rounded-md border border-zinc-200 bg-zinc-50 object-cover"
+                />
+            </button>
         );
     }
     return (
-        <div className="flex h-12 w-12 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400">
             <FileIcon className="h-5 w-5" />
         </div>
     );
@@ -96,12 +104,21 @@ export default function MediaIndex({
     const formatDateTime = useFormatDateTime();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
     const manage = can('media.manage');
     const list = useListQuery(
         `${base}/media`,
         { q, kind, source, used, sort, dir },
         { sortable: ['id', 'name', 'size', 'created_at'], fixed: { trash: trash ? '1' : undefined } },
     );
+
+    function openFile(file: MediaFile) {
+        if (isImage(file.mime)) {
+            setLightbox({ url: file.url, name: file.name });
+            return;
+        }
+        window.open(file.url, '_blank', 'noopener,noreferrer');
+    }
 
     const columns = useMemo(
         () => [
@@ -112,16 +129,15 @@ export default function MediaIndex({
                     const file = row.original;
                     return (
                         <div className="flex min-w-56 items-center gap-3 py-1">
-                            <FilePreview file={file} />
+                            <FilePreview file={file} onOpen={() => openFile(file)} />
                             <div className="min-w-0 space-y-0.5">
-                                <a
-                                    className="block truncate font-medium text-zinc-900 hover:underline"
-                                    href={file.url}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                <button
+                                    type="button"
+                                    className="block max-w-full truncate text-left font-medium text-zinc-900 hover:underline"
+                                    onClick={() => openFile(file)}
                                 >
                                     {file.name}
-                                </a>
+                                </button>
                                 <p className="truncate text-xs text-zinc-500">{file.mime}</p>
                             </div>
                         </div>
@@ -329,6 +345,7 @@ export default function MediaIndex({
                     }
                 />
                 <Pagination paginator={files} />
+                <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
             </div>
         </Page>
     );
