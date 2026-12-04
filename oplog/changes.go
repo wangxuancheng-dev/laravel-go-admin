@@ -23,7 +23,6 @@ func SetChanges(r *web.Request, before, after map[string]any) {
 }
 
 func changesFrom(r *web.Request) *string {
-	keys := redactKeys(r)
 	payload := map[string]any{}
 
 	if v, _ := r.Session().Get(changesSessionKey).(string); v != "" {
@@ -31,7 +30,8 @@ func changesFrom(r *web.Request) *string {
 		r.Session().Forget(changesSessionKey)
 	}
 	if input := stashedInput(r); len(input) > 0 {
-		payload["input"] = RedactMap(input, keys)
+		// Already redacted and size-capped in stashInput.
+		payload["input"] = input
 	}
 	if len(payload) == 0 {
 		return nil

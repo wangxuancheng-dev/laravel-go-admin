@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/web"
 )
@@ -31,12 +32,16 @@ var skipInputKeys = map[string]struct{}{
 const maxLoggedInputBytes = 32 << 10 // 32 KiB
 
 // stashInput reads and rewinds the body before the handler so multipart
-// ParseInput can still consume it, and stores a copy for the operation log.
+// ParseInput can still consume it, and stores a redacted, size-capped copy.
 func stashInput(r *web.Request) *web.Request {
 	input := captureInput(r)
 	if len(input) == 0 {
 		return r
 	}
+	// Redact before truncating so nested secrets are not frozen inside a
+	// clipped JSON string that RedactMap can no longer walk.
+	input = RedactMap(input, redactKeys(r))
+	input = fitToBudget(input, maxLoggedInputBytes)
 	return r.WithContext(context.WithValue(r.Context(), inputCtxKey{}, input))
 }
 
@@ -54,11 +59,10 @@ func captureInput(r *web.Request) map[string]any {
 		return nil
 	}
 	raw, err := io.ReadAll(r.Body)
-	if err != nil {
-		return nil
-	}
+	// Always restore what we read so a partial ReadAll failure does not leave
+	// the handler with a half-consumed body.
 	r.Body = io.NopCloser(bytes.NewReader(raw))
-	if len(bytes.TrimSpace(raw)) == 0 {
+	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
 		return nil
 	}
 
@@ -215,7 +219,7 @@ func scrubSkipped(data map[string]any) map[string]any {
 	if len(out) == 0 {
 		return nil
 	}
-	return fitToBudget(out, maxLoggedInputBytes)
+	return out
 }
 
 type sizedField struct {
@@ -246,8 +250,8 @@ func fitToBudget(data map[string]any, budget int) map[string]any {
 	for i, field := range fields {
 		remaining := budget - used
 		if remaining <= 0 {
-			for _, rest := range fields[i:] {
-				out[rest.key] = truncatedMarker(rest.size)
+			if omitted := len(fields) - i; omitted > 0 {
+				out["_omitted"] = omitted
 			}
 			break
 		}
@@ -258,8 +262,8 @@ func fitToBudget(data map[string]any, budget int) map[string]any {
 		}
 		out[field.key] = truncateValue(field.value, remaining)
 		used = budget
-		for _, rest := range fields[i+1:] {
-			out[rest.key] = truncatedMarker(rest.size)
+		if omitted := len(fields) - i - 1; omitted > 0 {
+			out["_omitted"] = omitted
 		}
 		break
 	}
@@ -284,18 +288,36 @@ func truncateValue(value any, budget int) any {
 	case map[string]any:
 		return fitToBudget(v, budget)
 	case []any:
-		raw, err := json.Marshal(v)
-		if err != nil || len(raw) <= budget {
-			return v
-		}
-		return clipField(string(raw), budget)
+		return truncateSlice(v, budget)
 	default:
 		raw, err := json.Marshal(v)
 		if err != nil || len(raw) <= budget {
 			return v
 		}
-		return clipField(string(raw), budget)
+		return truncatedMarker(len(raw))
 	}
+}
+
+func truncateSlice(values []any, budget int) any {
+	if valueSize(values) <= budget {
+		return values
+	}
+	out := make([]any, 0, len(values))
+	used := 2 // []
+	for i, item := range values {
+		size := valueSize(item)
+		extra := size
+		if i > 0 {
+			extra++ // comma
+		}
+		if used+extra > budget {
+			out = append(out, truncatedMarker(valueSize(values[i:])))
+			break
+		}
+		out = append(out, item)
+		used += extra
+	}
+	return out
 }
 
 func clipField(value string, budget int) string {
@@ -305,9 +327,14 @@ func clipField(value string, budget int) string {
 	if len(value) <= budget {
 		return value
 	}
-	// Leave room for the marker when possible.
 	marker := "…[truncated]"
 	keep := budget - len(marker)
+	if keep < 1 {
+		return marker
+	}
+	for keep > 0 && !utf8.ValidString(value[:keep]) {
+		keep--
+	}
 	if keep < 1 {
 		return marker
 	}

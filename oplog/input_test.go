@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"go.laravel.com/web"
 )
@@ -108,12 +109,31 @@ func TestFitToBudgetKeepsShortFieldsAndTruncatesLongest(t *testing.T) {
 	if got["slug"] != "pro" || got["name"] != "Acme" {
 		t.Fatalf("short fields should stay intact: %#v", got)
 	}
-	notes, _ := got["notes"].(string)
-	body, _ := got["body"].(string)
-	if notes == strings.Repeat("n", 200) && body == strings.Repeat("b", 500) {
+	if got["notes"] == strings.Repeat("n", 200) && got["body"] == strings.Repeat("b", 500) {
 		t.Fatalf("expected long fields to be truncated: %#v", got)
 	}
-	if !strings.Contains(body, "[truncated") {
-		t.Fatalf("longest field should be truncated last: body=%q", body)
+	if got["body"] == strings.Repeat("b", 500) && got["_omitted"] == nil {
+		t.Fatalf("longest field should be truncated or omitted: %#v", got)
+	}
+}
+
+func TestClipFieldDoesNotSplitUTF8(t *testing.T) {
+	got := clipField("你好世界", 8)
+	if !utf8.ValidString(got) {
+		t.Fatalf("invalid utf8: %q", got)
+	}
+}
+
+func TestTruncateSliceKeepsStructuredItems(t *testing.T) {
+	got, ok := truncateSlice([]any{
+		map[string]any{"password": Redacted},
+		map[string]any{"note": strings.Repeat("n", 200)},
+	}, 80).([]any)
+	if !ok {
+		t.Fatalf("expected slice, got %#v", got)
+	}
+	first, _ := got[0].(map[string]any)
+	if first["password"] != Redacted {
+		t.Fatalf("structured item should stay a map: %#v", got)
 	}
 }
