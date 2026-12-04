@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { SelectField, TextField } from '@/components/form-fields';
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
+import type { SharedProps } from '@/types';
 
 type SettingsMap = {
     site_name: string;
@@ -27,8 +28,10 @@ function coerceTimezone(value?: string) {
 export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
     const t = useT();
     const can = useCan();
+    const { props } = usePage<SharedProps>();
+    // Empty DB value falls back to the shared console name (APP_NAME) so the form matches the shell.
     const form = useForm({
-        site_name: settings.site_name ?? '',
+        site_name: settings.site_name || props.name || '',
         support_email: settings.support_email ?? '',
         default_timezone: coerceTimezone(settings.default_timezone),
     });
@@ -43,12 +46,12 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
 
     return (
         <Page title={t('Settings')}>
-            <Card>
-                <CardHeader>
-                    <CardTitle>{t('Workspace')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <form className="max-w-xl space-y-4" onSubmit={submit}>
+            <form className="space-y-6" onSubmit={submit}>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Branding')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="max-w-xl space-y-4">
                         <TextField
                             id="site_name"
                             label={t('Site name')}
@@ -58,6 +61,14 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             onChange={(e) => form.setData('site_name', e.target.value)}
                             error={form.errors.site_name}
                         />
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{t('Workspace')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="max-w-xl space-y-4">
                         <TextField
                             id="support_email"
                             label={t('Support email')}
@@ -76,12 +87,13 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                             error={form.errors.default_timezone}
                             options={[...timezoneOptions]}
                         />
-                        {editable ? (
-                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
-                        ) : null}
-                    </form>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
+
+                {editable ? (
+                    <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                ) : null}
+            </form>
         </Page>
     );
 }

@@ -524,6 +524,7 @@ export const zh: Record<string, string> = {
     'Delete tasks': '删除任务',
     "Manage everyone's tasks": '管理所有人的任务',
     Workspace: '工作区',
+    Branding: '品牌',
     'Site name': '站点名称',
     'Support email': '支持邮箱',
     'Default timezone': '默认时区',

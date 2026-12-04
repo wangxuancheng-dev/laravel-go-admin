@@ -24,7 +24,7 @@ func Map(ctx context.Context) (map[string]string, error) {
 		return nil, err
 	}
 	out := map[string]string{
-		KeySiteName:     "Laravel Go Admin",
+		KeySiteName:     "",
 		KeySupportEmail: "",
 		KeyDefaultTz:    "UTC",
 	}

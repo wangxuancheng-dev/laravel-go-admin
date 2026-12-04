@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/auth/social"
@@ -133,7 +135,7 @@ func scopedJobs() []any {
 func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
-		"name":                 config.From(r).App.Name,
+		"name":                 consoleName(r, scope),
 		"console":              scope,
 		"base":                 tenancy.Path(r, ""),
 		"demo":                 config.From(r).App.Env == config.Local,
@@ -174,4 +176,20 @@ func share(r *web.Request) (inertia.Props, error) {
 		props["impersonating"] = impersonating
 	}
 	return props, nil
+}
+
+// consoleName prefers the tenant workspace site name; platform stays on APP_NAME.
+func consoleName(r *web.Request, scope module.Scope) string {
+	fallback := config.From(r).App.Name
+	if scope != module.Tenant {
+		return fallback
+	}
+	site, err := settings.Get(r, settings.KeySiteName, "")
+	if err != nil {
+		return fallback
+	}
+	if site = strings.TrimSpace(site); site != "" {
+		return site
+	}
+	return fallback
 }
