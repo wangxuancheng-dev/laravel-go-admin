@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
-	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"app/internal/clocktz"
@@ -101,7 +100,7 @@ func Download(r *web.Request) *web.Response {
 	}
 	rel := path.Base(*exp.Path)
 	scoped := tenancy.FilePath(r, path.Join("exports", rel))
-	data, err := storage.Use("local").Get(r, scoped)
+	data, err := tenancy.PrivateDisk().Get(r, scoped)
 	if err != nil {
 		return web.Fail(err)
 	}

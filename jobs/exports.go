@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
-	"go.laravel.com/storage"
 
 	"app/actions"
 	"app/internal/clocktz"
@@ -141,7 +140,7 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 
 	name := fmt.Sprintf("operation-logs-%d.csv", exp.ID)
 	scoped := tenancy.FilePath(ctx, "exports/"+name)
-	if err := storage.Use("local").Put(ctx, scoped, buf.Bytes()); err != nil {
+	if err := tenancy.PrivateDisk().Put(ctx, scoped, buf.Bytes()); err != nil {
 		return failExport(ctx, &exp, err)
 	}
 
@@ -275,7 +274,7 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 
 	name := fmt.Sprintf("security-logs-%d.csv", exp.ID)
 	scoped := tenancy.FilePath(ctx, "exports/"+name)
-	if err := storage.Use("local").Put(ctx, scoped, buf.Bytes()); err != nil {
+	if err := tenancy.PrivateDisk().Put(ctx, scoped, buf.Bytes()); err != nil {
 		return failExport(ctx, &exp, err)
 	}
 	if err := model.Update(ctx, &exp, db.Values{

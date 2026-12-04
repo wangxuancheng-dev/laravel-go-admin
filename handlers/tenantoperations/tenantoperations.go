@@ -3,7 +3,6 @@ package tenantoperations
 import (
 	"errors"
 
-	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -40,7 +39,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if (form.Kind == models.OperationBackup || form.Kind == models.OperationRestore) &&
-		!features.TenantHas(&tenant, "backups", date.Now(r)) {
+		!features.TenantHas(r, &tenant, "backups") {
 		r.Session().Flash("status", "Backups are not enabled for this plan.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}

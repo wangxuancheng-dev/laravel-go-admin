@@ -59,6 +59,7 @@ func ShowMine(r *web.Request) *web.Response {
 			expires = t.PlanExpiresAt
 		}
 	}
+	features.EnsureLoaded(r)
 	quota.EnsureLoaded(r)
 	return inertia.Render("admin/billing/Plan", inertia.Props{
 		"plan":            plan,

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -40,7 +39,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !features.TenantHas(&tenant, "impersonation", date.Now(r)) {
+	if !features.TenantHas(r, &tenant, "impersonation") {
 		r.Session().Flash("status", "Impersonation is not enabled for this plan.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}

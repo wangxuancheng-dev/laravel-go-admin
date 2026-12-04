@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
-	"go.laravel.com/storage"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -60,7 +59,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		return failImport(ctx, &job, fmt.Errorf("missing upload path"))
 	}
 
-	raw, err := storage.Use("local").Get(ctx, tenancy.FilePath(ctx, "imports/"+pathBase(*job.Path)))
+	raw, err := tenancy.PrivateDisk().Get(ctx, tenancy.FilePath(ctx, "imports/"+pathBase(*job.Path)))
 	if err != nil {
 		return failImport(ctx, &job, err)
 	}
@@ -137,7 +136,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	}
 	if failCount > 0 {
 		errName := fmt.Sprintf("import-users-%d-errors.csv", job.ID)
-		if err := storage.Use("local").Put(ctx, tenancy.FilePath(ctx, "imports/"+errName), errBuf.Bytes()); err != nil {
+		if err := tenancy.PrivateDisk().Put(ctx, tenancy.FilePath(ctx, "imports/"+errName), errBuf.Bytes()); err != nil {
 			return failImport(ctx, &job, err)
 		}
 		values["error_path"] = errName

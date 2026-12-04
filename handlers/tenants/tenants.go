@@ -227,6 +227,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	cfg := tenancy.ConfigFrom(r)
+	features.EnsureLoaded(r)
 	return inertia.Render("platform/tenants/Show", inertia.Props{
 		"tenant":        tenant,
 		"database_url":  tenancy.MaskURL(dsn),

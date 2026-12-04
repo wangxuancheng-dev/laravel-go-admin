@@ -24,9 +24,14 @@ var defaults = map[string][]string{
 
 var knownFeatures = []string{"articles", "api", "backups", "impersonation", "metering"}
 
+// refreshEvery bounds how long a process serves a matrix another server (or
+// worker) has since changed.
+const refreshEvery = 30 * time.Second
+
 var (
-	mu    sync.RWMutex
-	cache map[string][]string
+	mu       sync.RWMutex
+	cache    map[string][]string
+	loadedAt time.Time
 )
 
 // Enabled reports whether the current tenant (or single-DB install) has flag.
@@ -37,19 +42,16 @@ func Enabled(ctx context.Context, flag string) bool {
 	if !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform {
 		return true
 	}
-	tenant := tenancy.From(ctx).Tenant
-	if tenant == nil {
-		return false
-	}
-	return TenantHas(tenant, flag, date.Now(ctx))
+	return TenantHas(ctx, tenancy.From(ctx).Tenant, flag)
 }
 
 // TenantHas reports whether tenant currently has flag (honours plan expiry / trial).
-func TenantHas(tenant *models.Tenant, flag string, now time.Time) bool {
+func TenantHas(ctx context.Context, tenant *models.Tenant, flag string) bool {
 	if tenant == nil {
 		return false
 	}
-	return PlanHas(tenant.EffectivePlan(now), flag)
+	EnsureLoaded(ctx)
+	return PlanHas(tenant.EffectivePlan(date.Now(ctx)), flag)
 }
 
 // PlanHas reports whether plan includes flag.
@@ -155,23 +157,29 @@ func Invalidate() {
 	mu.Unlock()
 }
 
-// EnsureLoaded hydrates the cache from plan_entitlements when present.
+// EnsureLoaded hydrates the cache from plan_entitlements, again once it is
+// older than refreshEvery. A failed read keeps the matrix it had.
 func EnsureLoaded(ctx context.Context) {
+	now := date.Now(ctx)
 	mu.RLock()
-	if cache != nil {
-		mu.RUnlock()
+	fresh := cache != nil && now.Sub(loadedAt) < refreshEvery
+	mu.RUnlock()
+	if fresh {
 		return
 	}
-	mu.RUnlock()
 
 	mu.Lock()
 	defer mu.Unlock()
-	if cache != nil {
+	if cache != nil && now.Sub(loadedAt) < refreshEvery {
 		return
 	}
 
-	out := clone(defaults)
 	rows, err := model.Query[models.PlanEntitlement]().Get(tenancy.Platform(ctx))
+	loadedAt = now
+	if err != nil && cache != nil {
+		return
+	}
+	out := clone(defaults)
 	if err == nil && len(rows) > 0 {
 		out = map[string][]string{}
 		for _, plan := range Plans() {

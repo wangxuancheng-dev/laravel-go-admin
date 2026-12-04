@@ -258,3 +258,55 @@ func TestSocialLoginMatchesAnExistingEmailWhateverItsCase(t *testing.T) {
 	client.AssertDatabaseCount("users", 2)
 	client.AssertDatabaseHas("users", db.Values{"email": "admin@example.com", "provider": "google"})
 }
+
+func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	tenant := &models.Tenant{Plan: "pro"}
+
+	// Another server saves a matrix without backups for pro.
+	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "articles"}); err != nil {
+		t.Fatal(err)
+	}
+	features.Invalidate()
+	if features.TenantHas(ctx, tenant, "backups") {
+		t.Fatal("a fresh process used the built-in defaults instead of the saved matrix")
+	}
+
+	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "backups"}); err != nil {
+		t.Fatal(err)
+	}
+	client.Travel(time.Minute)
+	if !features.TenantHas(client.Context(), tenant, "backups") {
+		t.Fatal("a change saved elsewhere never reached this process")
+	}
+}
+
+func TestImportsAndExportsUseTheConfiguredSharedDisk(t *testing.T) {
+	t.Setenv("FILES_DISK", "public")
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	exp := models.Export{UserID: admin.ID, Kind: models.ExportKindOperationLogs, Status: models.ExportQueued}
+	if err := model.Create(ctx, &exp); err != nil {
+		t.Fatal(err)
+	}
+
+	// Tests share the real storage directories, so start from neither disk holding the file.
+	path := tenancy.FilePath(ctx, "exports/operation-logs-"+strconv.FormatInt(exp.ID, 10)+".csv")
+	clear := func() {
+		_ = storage.Use("local").Delete(ctx, path)
+		_ = storage.Use("public").Delete(ctx, path)
+	}
+	clear()
+	t.Cleanup(clear)
+
+	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID, Tz: "UTC"}).AssertSucceeded()
+
+	if ok, _ := storage.Use("public").Exists(ctx, path); !ok {
+		t.Fatal("export not written to FILES_DISK")
+	}
+	if ok, _ := storage.Use("local").Exists(ctx, path); ok {
+		t.Fatal("export written to the machine-local disk")
+	}
+	client.ActingAs(&admin).Get("/exports/" + strconv.FormatInt(exp.ID, 10) + "/download").AssertOK()
+}

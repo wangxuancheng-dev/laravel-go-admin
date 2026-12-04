@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/schedule"
@@ -22,10 +21,12 @@ import (
 )
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
-	s.Call("prune-operation-logs", pruneOperationLogs).Daily()
-	s.Call("prune-security-logs", pruneSecurityLogs).Daily()
-	s.Call("backup-tenants", BackupTenants).DailyAt("03:00")
-	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily()
+	// OnOneRunner: with schedule:work on several servers, each task still
+	// runs once (the lock lives in the shared cache).
+	s.Call("prune-operation-logs", pruneOperationLogs).Daily().OnOneRunner()
+	s.Call("prune-security-logs", pruneSecurityLogs).Daily().OnOneRunner()
+	s.Call("backup-tenants", BackupTenants).DailyAt("03:00").OnOneRunner()
+	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
 }
 
 // pruneOperationLogs prunes the default database's logs here and queues one
@@ -79,7 +80,7 @@ func BackupTenants(ctx context.Context) error {
 
 	var errs []error
 	for _, tenant := range ready {
-		if !features.TenantHas(&tenant, "backups", date.Now(ctx)) {
+		if !features.TenantHas(ctx, &tenant, "backups") {
 			continue
 		}
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)

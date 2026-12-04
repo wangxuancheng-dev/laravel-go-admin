@@ -157,7 +157,7 @@ func ChunkStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	disk := storage.Use("local")
+	disk := tenancy.PrivateDisk()
 	chunkRel := "media/chunks/" + form.UploadID
 	if err := writeChunk(r, disk, chunkRel+"/"+strconv.Itoa(form.Index)+".part", form.Chunk); err != nil {
 		return web.Fail(err)
@@ -288,7 +288,7 @@ func APIDestroy(r *web.Request) *web.Response {
 }
 
 func saveUpload(r *web.Request, upload *web.Upload, name, mime string, size int64, uploadID *string) (MediaFile, error) {
-	stored, err := upload.Store(r, storage.Use("public"), tenancy.FilePath(r, "media"))
+	stored, err := upload.Store(r, tenancy.PublicDisk(), tenancy.FilePath(r, "media"))
 	if err != nil {
 		return MediaFile{}, err
 	}
@@ -298,7 +298,7 @@ func saveUpload(r *web.Request, upload *web.Upload, name, mime string, size int6
 // saveBytes stores data under a random name with the detected extension, so
 // the client's filename never decides how the file is served.
 func saveBytes(r *web.Request, data []byte, name, extension, mime string, uploadID *string) (MediaFile, error) {
-	disk := storage.Use("public")
+	disk := tenancy.PublicDisk()
 	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+extension))
 	if err := disk.Put(r, stored, data); err != nil {
 		return MediaFile{}, err

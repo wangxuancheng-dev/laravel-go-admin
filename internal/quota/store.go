@@ -3,7 +3,9 @@ package quota
 import (
 	"context"
 	"sync"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -18,9 +20,14 @@ var defaultQuotas = map[string]Limits{
 	"enterprise": {PerMinute: 600, PerDay: 0},
 }
 
+// refreshEvery bounds how long a process serves limits another server has
+// since changed.
+const refreshEvery = 30 * time.Second
+
 var (
-	quotaMu    sync.RWMutex
-	quotaCache map[string]Limits
+	quotaMu       sync.RWMutex
+	quotaCache    map[string]Limits
+	quotaLoadedAt time.Time
 )
 
 // ForPlan returns API limits for a plan (DB overrides or built-in defaults).
@@ -101,23 +108,29 @@ func Invalidate() {
 	quotaMu.Unlock()
 }
 
-// EnsureLoaded hydrates the cache from plan_quotas when present.
+// EnsureLoaded hydrates the cache from plan_quotas, again once it is older
+// than refreshEvery. A failed read keeps the limits it had.
 func EnsureLoaded(ctx context.Context) {
+	now := date.Now(ctx)
 	quotaMu.RLock()
-	if quotaCache != nil {
-		quotaMu.RUnlock()
+	fresh := quotaCache != nil && now.Sub(quotaLoadedAt) < refreshEvery
+	quotaMu.RUnlock()
+	if fresh {
 		return
 	}
-	quotaMu.RUnlock()
 
 	quotaMu.Lock()
 	defer quotaMu.Unlock()
-	if quotaCache != nil {
+	if quotaCache != nil && now.Sub(quotaLoadedAt) < refreshEvery {
 		return
 	}
 
-	out := cloneLimits(defaultQuotas)
 	rows, err := model.Query[models.PlanQuota]().Get(tenancy.Platform(ctx))
+	quotaLoadedAt = now
+	if err != nil && quotaCache != nil {
+		return
+	}
+	out := cloneLimits(defaultQuotas)
 	if err == nil && len(rows) > 0 {
 		out = map[string]Limits{}
 		for _, plan := range features.Plans() {

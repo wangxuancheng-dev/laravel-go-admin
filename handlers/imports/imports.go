@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
-	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -67,7 +66,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := storage.Use("local").Put(r, scoped, data); err != nil {
+	if err := tenancy.PrivateDisk().Put(r, scoped, data); err != nil {
 		return web.Fail(err)
 	}
 	if err := model.Update(r, &job, db.Values{"path": name}); err != nil {
@@ -104,7 +103,7 @@ func Download(r *web.Request) *web.Response {
 		rel = path.Base(*job.Path)
 	}
 	scoped := tenancy.FilePath(r, path.Join("imports", rel))
-	data, err := storage.Use("local").Get(r, scoped)
+	data, err := tenancy.PrivateDisk().Get(r, scoped)
 	if err != nil {
 		return web.Fail(err)
 	}
