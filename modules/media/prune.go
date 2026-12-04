@@ -2,9 +2,8 @@ package media
 
 import (
 	"context"
+	"path"
 	"time"
-
-	"go.laravel.com/storage"
 
 	"app/internal/tenancy"
 )
@@ -27,7 +26,8 @@ func SetChunkGraceForTest(d time.Duration) (restore func()) {
 // have not been touched within chunkGrace.
 func PruneAbandonedChunks(ctx context.Context) (int, error) {
 	disk := tenancy.PrivateDisk()
-	root := tenancy.FilePath(ctx, "media/chunks")
+	rootRel := "media/chunks"
+	root := tenancy.FilePath(ctx, rootRel)
 	exists, err := disk.DirectoryExists(ctx, root)
 	if err != nil || !exists {
 		return 0, err
@@ -35,22 +35,25 @@ func PruneAbandonedChunks(ctx context.Context) (int, error) {
 
 	cutoff := time.Now().Add(-chunkGraceForTest)
 	pruned := 0
-	for userDir, err := range disk.Directories(ctx, root) {
+	for userDir, err := range tenancy.PrivateDirectories(ctx, root) {
 		if err != nil {
 			return pruned, err
 		}
-		for uploadDir, err := range disk.Directories(ctx, userDir) {
+		userRel := path.Join(rootRel, path.Base(userDir))
+		userScoped := tenancy.FilePath(ctx, userRel)
+		for uploadDir, err := range tenancy.PrivateDirectories(ctx, userScoped) {
 			if err != nil {
 				return pruned, err
 			}
-			fresh, err := chunkDirFresh(ctx, disk, uploadDir, cutoff)
+			uploadScoped := tenancy.FilePath(ctx, path.Join(userRel, path.Base(uploadDir)))
+			fresh, err := chunkDirFresh(ctx, uploadScoped, cutoff)
 			if err != nil {
 				return pruned, err
 			}
 			if fresh {
 				continue
 			}
-			if err := disk.DeleteDirectory(ctx, uploadDir); err != nil {
+			if err := tenancy.DeletePrivateDirectory(ctx, uploadScoped); err != nil {
 				return pruned, err
 			}
 			pruned++
@@ -59,12 +62,12 @@ func PruneAbandonedChunks(ctx context.Context) (int, error) {
 	return pruned, nil
 }
 
-func chunkDirFresh(ctx context.Context, disk *storage.Disk, uploadDir string, cutoff time.Time) (bool, error) {
-	for file, err := range disk.Files(ctx, uploadDir) {
+func chunkDirFresh(ctx context.Context, uploadDir string, cutoff time.Time) (bool, error) {
+	for file, err := range tenancy.PrivateFiles(ctx, uploadDir) {
 		if err != nil {
 			return false, err
 		}
-		mod, err := disk.LastModified(ctx, file)
+		mod, err := tenancy.PrivateLastModified(ctx, file)
 		if err != nil {
 			continue
 		}

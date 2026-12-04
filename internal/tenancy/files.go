@@ -3,6 +3,7 @@ package tenancy
 import (
 	"cmp"
 	"context"
+	"iter"
 	"os"
 	"strings"
 	"time"
@@ -43,4 +44,49 @@ func DeletePublic(ctx context.Context, path string) error {
 		return nil
 	}
 	return PublicDisk().Delete(ctx, path)
+}
+
+// GetPublic reads a previously stored public-disk path (already tenant-scoped).
+func GetPublic(ctx context.Context, path string) ([]byte, error) {
+	return PublicDisk().Get(ctx, path)
+}
+
+// GetPrivate reads a previously stored private-disk path (already tenant-scoped).
+func GetPrivate(ctx context.Context, path string) ([]byte, error) {
+	return PrivateDisk().Get(ctx, path)
+}
+
+// DeletePrivate removes a previously stored private-disk path (already tenant-scoped).
+func DeletePrivate(ctx context.Context, path string) error {
+	if path == "" {
+		return nil
+	}
+	return PrivateDisk().Delete(ctx, path)
+}
+
+// DeletePrivateDirectory removes a previously stored private-disk directory
+// (already tenant-scoped).
+func DeletePrivateDirectory(ctx context.Context, path string) error {
+	if path == "" {
+		return nil
+	}
+	return PrivateDisk().DeleteDirectory(ctx, path)
+}
+
+// PrivateDirectories lists immediate child directories of an already
+// tenant-scoped private-disk path.
+func PrivateDirectories(ctx context.Context, path string) iter.Seq2[string, error] {
+	return PrivateDisk().Directories(ctx, path)
+}
+
+// PrivateFiles lists immediate files under an already tenant-scoped
+// private-disk path.
+func PrivateFiles(ctx context.Context, path string) iter.Seq2[string, error] {
+	return PrivateDisk().Files(ctx, path)
+}
+
+// PrivateLastModified returns the mtime of an already tenant-scoped
+// private-disk path.
+func PrivateLastModified(ctx context.Context, path string) (time.Time, error) {
+	return PrivateDisk().LastModified(ctx, path)
 }

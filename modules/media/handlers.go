@@ -283,7 +283,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	_ = tenancy.PrivateDisk().Delete(r, file.Path)
+	_ = tenancy.DeletePrivate(r, file.Path)
 	_ = tenancy.DeletePublic(r, file.Path)
 	if err := softdelete.ForceDelete(r, &file); err != nil {
 		return web.Fail(err)
@@ -295,7 +295,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 // quarantine moves a public media object onto the private disk so the old
 // public URL stops serving it while the row sits in trash.
 func quarantine(r *web.Request, file *MediaFile) error {
-	data, err := tenancy.PublicDisk().Get(r, file.Path)
+	data, err := tenancy.GetPublic(r, file.Path)
 	if err != nil {
 		return err
 	}
@@ -303,19 +303,19 @@ func quarantine(r *web.Request, file *MediaFile) error {
 	if err := tenancy.PrivateDisk().Put(r, trash, data); err != nil {
 		return err
 	}
-	if err := tenancy.PublicDisk().Delete(r, file.Path); err != nil {
-		_ = tenancy.PrivateDisk().Delete(r, trash)
+	if err := tenancy.DeletePublic(r, file.Path); err != nil {
+		_ = tenancy.DeletePrivate(r, trash)
 		return err
 	}
 	return model.Update(r, file, db.Values{"path": trash})
 }
 
 func unquarantine(r *web.Request, file *MediaFile) error {
-	data, err := tenancy.PrivateDisk().Get(r, file.Path)
+	data, err := tenancy.GetPrivate(r, file.Path)
 	fromPrivate := err == nil
 	if err != nil {
 		// Rows trashed before quarantine still live on the public disk.
-		data, err = tenancy.PublicDisk().Get(r, file.Path)
+		data, err = tenancy.GetPublic(r, file.Path)
 		if err != nil {
 			return err
 		}
@@ -334,7 +334,7 @@ func unquarantine(r *web.Request, file *MediaFile) error {
 		return err
 	}
 	if fromPrivate {
-		_ = tenancy.PrivateDisk().Delete(r, old)
+		_ = tenancy.DeletePrivate(r, old)
 	} else if old != stored {
 		_ = tenancy.DeletePublic(r, old)
 	}
