@@ -29,6 +29,17 @@ func (ImportUsers) JobOptions() queue.Options {
 	return queue.Options{Timeout: 10 * time.Minute, Tries: 2}
 }
 
+func (j ImportUsers) Failed(ctx context.Context, err error) error {
+	return tenancy.BindConsole(ctx, func(ctx context.Context) error {
+		job, findErr := model.Query[models.ImportJob]().Find(ctx, j.ImportID)
+		if findErr != nil {
+			return nil
+		}
+		_ = failImport(ctx, &job, err)
+		return nil
+	})
+}
+
 func (j ImportUsers) Handle(ctx context.Context) error {
 	job, err := model.Query[models.ImportJob]().Find(ctx, j.ImportID)
 	if err != nil {

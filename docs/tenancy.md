@@ -70,7 +70,7 @@ API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then 
 - imports `go.laravel.com/cache` (allowed only in `internal/tenancy` and cache migrations);
 - passes `rate.Check` / `Hit` / `Clear` / `Attempt` a key that isn't `tenancy.Key(…)` or a variable assigned from it in the same function;
 - passes a `storage` function or disk method a path that isn't `tenancy.FilePath(…)` or a variable assigned from it (`actions/tenants` stores backups under `tenants/{code}` itself; mark a path every tenant shares with `// tenancy:shared`);
-- registers a queued job that does not embed `tenancy.Job` or `tenancy.PlatformJob`.
+- registers a queued job that does not embed `tenancy.Job`, `tenancy.PlatformJob`, or `tenancy.ConsoleJob`.
 
 The check reads syntax, not types: it can't follow a key built in another function, so build scoped keys next to the call.
 
@@ -90,20 +90,26 @@ type RunTenantOperation struct {
     tenancy.PlatformJob  // platform data
     OperationID int64
 }
+
+type ImportUsers struct {
+    tenancy.ConsoleJob   // whichever console dispatched it
+    ImportID int64
+}
 ```
 
-`tenancy.Enter` puts the tenant id in the context as a hidden log value, and the queue carries hidden values into the job. On the worker, `tenancy.BindTenant` reads it back and binds the job to that tenant's database:
+`tenancy.Enter` puts the tenant id in the context as a hidden log value, and the queue carries hidden values into the job. On the worker, `tenancy.BindTenant` / `BindConsole` reads it back and binds the job:
 
-| Situation | Outcome |
-|-----------|---------|
-| Tenancy off | Runs on the default database |
-| No tenant id (dispatched from platform code or a command) | Fails with `tenancy.ErrNoTenant` |
-| Tenant deleted | Job deleted |
-| Tenant pending or suspended | Released for 5 minutes |
+| Situation | `Job` | `ConsoleJob` | `PlatformJob` |
+|-----------|-------|--------------|---------------|
+| Tenancy off | Default DB | Default DB | Platform DB |
+| Tenant id present | That tenant | That tenant | Platform DB |
+| No tenant id (platform console / unbound command) | Fails with `tenancy.ErrNoTenant` | Platform DB | Platform DB |
+| Tenant deleted | Job deleted | Job deleted | — |
+| Tenant pending or suspended | Released 5 minutes | Released 5 minutes | — |
 
 Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)` to dispatch per tenant (see `commands/schedule.go`). The queue tables live in the platform database, so one `laravel queue:work` serves every tenant.
 
-`bootstrap` refuses to start if a job in `jobs.All` embeds neither type, or overrides `Middleware()` without listing `BindTenant` / `BindPlatform` first; an unbound job would silently touch whichever database the worker started with.
+`bootstrap` refuses to start if a job in `jobs.All` embeds none of those types, or overrides `Middleware()` without listing `BindTenant` / `BindPlatform` / `BindConsole` first; an unbound job would silently touch whichever database the worker started with.
 
 ## Lifecycle (platform console)
 

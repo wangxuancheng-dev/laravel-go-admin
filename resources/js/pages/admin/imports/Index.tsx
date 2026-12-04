@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +25,7 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
     const locale = useLocale();
     const timezone = useTimezone();
     const form = useForm<{ file: File | null }>({ file: null });
+    const fileRef = useRef<HTMLInputElement>(null);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -42,18 +43,31 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+                        <form className="space-y-3" onSubmit={submit}>
                             <input
+                                ref={fileRef}
                                 type="file"
                                 accept=".csv,text/csv"
+                                className="hidden"
                                 onChange={(e) => form.setData('file', e.target.files?.[0] ?? null)}
                             />
-                            <Button disabled={form.processing || !form.data.file}>
-                                {form.processing ? t('Uploading...') : t('Queue import')}
-                            </Button>
-                            {form.errors.file ? (
-                                <p className="w-full text-sm text-red-600">{form.errors.file}</p>
-                            ) : null}
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={form.processing}
+                                    onClick={() => fileRef.current?.click()}
+                                >
+                                    {t('Choose CSV')}
+                                </Button>
+                                <span className="min-w-0 truncate text-sm text-zinc-600">
+                                    {form.data.file?.name ?? t('No file selected')}
+                                </span>
+                                <Button disabled={form.processing || !form.data.file}>
+                                    {form.processing ? t('Uploading...') : t('Queue import')}
+                                </Button>
+                            </div>
+                            {form.errors.file ? <p className="text-sm text-red-600">{form.errors.file}</p> : null}
                         </form>
                     </CardContent>
                 </Card>

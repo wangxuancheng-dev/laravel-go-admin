@@ -31,6 +31,17 @@ func (ExportOperationLogs) JobOptions() queue.Options {
 	return queue.Options{Timeout: 10 * time.Minute, Tries: 2}
 }
 
+func (j ExportOperationLogs) Failed(ctx context.Context, err error) error {
+	return tenancy.BindConsole(ctx, func(ctx context.Context) error {
+		exp, findErr := model.Query[models.Export]().Find(ctx, j.ExportID)
+		if findErr != nil {
+			return nil
+		}
+		_ = failExport(ctx, &exp, err)
+		return nil
+	})
+}
+
 func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	exp, err := model.Query[models.Export]().Find(ctx, j.ExportID)
 	if err != nil {

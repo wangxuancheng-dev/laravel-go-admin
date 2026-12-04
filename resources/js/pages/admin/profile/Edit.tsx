@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
@@ -33,6 +33,7 @@ export default function ProfileEdit({
     const base = useBase();
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [passkeyBusy, setPasskeyBusy] = useState(false);
+    const avatarRef = useRef<HTMLInputElement>(null);
     const form = useForm({
         name: user.name,
         email: user.email,
@@ -111,22 +112,35 @@ export default function ProfileEdit({
                                 error={form.errors.password_confirmation}
                             />
                             <div className="space-y-2">
-                                <label htmlFor="avatar" className="text-sm font-medium">
-                                    {t('Avatar')}
-                                </label>
-                                {avatar_url ? (
-                                    <img
-                                        src={avatar_url}
-                                        alt=""
-                                        className="h-16 w-16 rounded-full object-cover ring-1 ring-zinc-200"
+                                <span className="text-sm font-medium">{t('Avatar')}</span>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    {avatar_url ? (
+                                        <img
+                                            src={avatar_url}
+                                            alt=""
+                                            className="h-16 w-16 rounded-full object-cover ring-1 ring-zinc-200"
+                                        />
+                                    ) : null}
+                                    <input
+                                        ref={avatarRef}
+                                        id="avatar"
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
                                     />
-                                ) : null}
-                                <input
-                                    id="avatar"
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
-                                />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={form.processing}
+                                        onClick={() => avatarRef.current?.click()}
+                                    >
+                                        {t('Choose image')}
+                                    </Button>
+                                    <span className="min-w-0 truncate text-sm text-zinc-600">
+                                        {avatarFile?.name ?? t('No file selected')}
+                                    </span>
+                                </div>
                                 {form.errors.avatar ? (
                                     <p role="alert" className="text-sm text-red-600">
                                         {t(form.errors.avatar)}
