@@ -5,8 +5,12 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/metering"
 	"app/models"
 )
+
+// usageDays is the window the API usage ranking sums over.
+const usageDays = 7
 
 func Show(r *web.Request) *web.Response {
 	tenants, err := model.Query[models.Tenant]().Count(r)
@@ -43,6 +47,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	topUsage, err := metering.Top(r, usageDays, 10)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("platform/Dashboard", inertia.Props{
 		"stats": map[string]int{
 			"tenants":   tenants,
@@ -52,5 +61,7 @@ func Show(r *web.Request) *web.Response {
 		},
 		"active_ops": activeOps,
 		"failed_ops": failedOps,
+		"top_usage":  topUsage,
+		"usage_days": usageDays,
 	})
 }

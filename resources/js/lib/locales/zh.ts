@@ -787,6 +787,10 @@ export const zh: Record<string, string> = {
         '无法连接该数据库，或其中没有租户表结构。详情见服务器日志。',
     'The tenant no longer exists.': '该租户已不存在。',
     'Use a YYYY-MM-DD date.': '请使用 YYYY-MM-DD 格式的日期。',
+    'Top API usage, last {days} days': '近 {days} 天 API 调用量排行',
+    'Counted from tenants with metering, updated hourly.': '统计开启了用量计量的租户，每小时更新。',
+    'No API usage recorded yet.': '暂无 API 调用记录。',
+    'API calls': 'API 调用次数',
 };
 
 /** Field names as the server words them in validation messages. */

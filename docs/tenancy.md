@@ -121,6 +121,7 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Retry (`POST /platform/operations/{operation}/retry`) | Queues a failed operation again with the same kind (and, for a restore, the same backup), under the same rules. `/platform/operations` lists every tenant's operations, filterable by tenant code, kind and status. |
 | Change database (`PUT …/{tenant}/database`) | Suspended tenants only, with no operation running. Opens the new URL on a connection of its own and requires a `users` table there (a missing SQLite file is refused, not created), then stores the URL, closes the old pool and forgets the cached hosts. Nothing is copied: restore or replicate the data first. A previous SQLite file under `storage/tenants` is removed by the daily orphan cleanup. |
 | Plan (`PUT …/{tenant}/plan`) | `plan`, plus optional `trial_ends_at` / `plan_expires_at` as `YYYY-MM-DD` in `tz` (lasting through that day) or RFC 3339. An omitted date is cleared. |
+| Usage ranking | API calls are metered per tenant in its scoped cache (`metering`), so an hourly scheduled task (`roll-up-tenant-usage`) copies each ready tenant's last 14 days into `tenant_usage` on the platform database, keeping 90 days. The platform dashboard ranks the top 10 tenants over the last 7 days from there. |
 | Profile (`PUT …/{tenant}`) | Name, custom domains, internal `notes` and up to 10 `tags` (`tenant_tags`). The tenant list searches notes and filters by `tag`. |
 
 | Operation | Requires | Does |

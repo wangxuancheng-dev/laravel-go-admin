@@ -13,6 +13,7 @@ import (
 	"app/actions/tenants"
 	"app/internal/features"
 	"app/internal/logretention"
+	"app/internal/metering"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -27,6 +28,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("prune-security-logs", pruneSecurityLogs).Daily().OnOneRunner()
 	s.Call("backup-tenants", BackupTenants).DailyAt("03:00").OnOneRunner()
 	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
+	s.Call("roll-up-tenant-usage", metering.RollUp).Hourly().OnOneRunner()
 }
 
 // pruneOperationLogs prunes the default database's logs here and queues one

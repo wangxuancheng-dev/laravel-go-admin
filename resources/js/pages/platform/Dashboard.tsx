@@ -11,10 +11,14 @@ export default function PlatformDashboard({
     stats,
     active_ops: activeOps = [],
     failed_ops: failedOps = [],
+    top_usage: topUsage = [],
+    usage_days: usageDays = 7,
 }: {
     stats: { tenants: number; ready: number; pending: number; suspended: number };
     active_ops?: TenantOperation[];
     failed_ops?: TenantOperation[];
+    top_usage?: TenantCalls[];
+    usage_days?: number;
 }) {
     const t = useT();
 
@@ -32,6 +36,8 @@ export default function PlatformDashboard({
                     />
                 </div>
 
+                <TopUsage rows={topUsage} days={usageDays} />
+
                 <OpsSection
                     title={t('Active operations')}
                     empty={t('No queued or running operations.')}
@@ -46,6 +52,69 @@ export default function PlatformDashboard({
                 />
             </div>
         </Page>
+    );
+}
+
+type TenantCalls = { tenant_id: number; code: string; name: string; plan: string; calls: number };
+
+/** The tenants making the most API calls, to watch quotas and abuse. */
+function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
+    const t = useT();
+    const max = rows[0]?.calls ?? 0;
+
+    return (
+        <section className="space-y-3">
+            <div>
+                <h2 className="text-sm font-semibold text-zinc-800">
+                    {t('Top API usage, last {days} days', { days })}
+                </h2>
+                <p className="text-xs text-zinc-500">{t('Counted from tenants with metering, updated hourly.')}</p>
+            </div>
+            {rows.length === 0 ? (
+                <p className="text-sm text-zinc-500">{t('No API usage recorded yet.')}</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+                    <table className="w-full text-sm">
+                        <thead className="bg-zinc-50 text-left text-zinc-500">
+                            <tr>
+                                <th className="w-10 px-3 py-2">#</th>
+                                <th className="px-3 py-2">{t('Tenant')}</th>
+                                <th className="px-3 py-2">{t('Plan')}</th>
+                                <th className="px-3 py-2">{t('API calls')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row, index) => (
+                                <tr key={row.tenant_id} className="border-t border-zinc-100">
+                                    <td className="px-3 py-2 text-zinc-500">{index + 1}</td>
+                                    <td className="px-3 py-2">
+                                        <Link
+                                            className="font-medium underline-offset-4 hover:underline"
+                                            href={`/platform/tenants/${row.tenant_id}`}
+                                        >
+                                            {row.name || row.code}
+                                        </Link>
+                                        <span className="ml-2 font-mono text-xs text-zinc-500">{row.code}</span>
+                                    </td>
+                                    <td className="px-3 py-2">{t(row.plan || 'free')}</td>
+                                    <td className="px-3 py-2">
+                                        <div className="flex items-center gap-2">
+                                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-100">
+                                                <div
+                                                    className="h-full rounded-full bg-zinc-700"
+                                                    style={{ width: `${max > 0 ? (row.calls / max) * 100 : 0}%` }}
+                                                />
+                                            </div>
+                                            <span className="tabular-nums">{row.calls.toLocaleString()}</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
     );
 }
 

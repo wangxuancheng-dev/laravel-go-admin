@@ -36,6 +36,7 @@ var platform = []db.Migration{
 	{Name: "2026_12_04_220000_create_tenant_invites_table", Run: createTenantInvitesTable},
 	{Name: "2026_12_04_230000_create_plan_quotas_table", Run: createPlanQuotasTable},
 	{Name: "2026_12_05_090000_add_notes_and_tags_to_tenants", Run: addNotesAndTagsToTenants},
+	{Name: "2026_12_05_100000_create_tenant_usage_table", Run: createTenantUsageTable},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

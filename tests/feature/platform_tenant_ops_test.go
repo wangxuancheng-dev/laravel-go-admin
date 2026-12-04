@@ -14,7 +14,9 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
+	"app/actions"
 	"app/actions/tenants"
+	"app/internal/metering"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -190,4 +192,53 @@ func copyFile(t *testing.T, from, to string) {
 	if err := os.WriteFile(to, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	ctx := client.Context()
+	acme := provisionAcme(t, client)
+	globex, err := tenants.Create(ctx, tenants.Input{
+		Code:  "globex",
+		Name:  "Globex",
+		Admin: actions.UserInput{Name: "Owner", Email: "owner@globex.test", Password: "GlobexSecret1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tenant, calls := range map[*models.Tenant]int{&acme: 3, &globex: 5} {
+		if err := model.Update(ctx, tenant, db.Values{"plan": "enterprise"}); err != nil {
+			t.Fatal(err)
+		}
+		tenant.Plan = "enterprise"
+		tenantCtx, err := tenancy.Enter(ctx, *tenant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range calls {
+			metering.Hit(tenantCtx, "api")
+		}
+	}
+	stale := models.TenantUsage{TenantID: acme.ID, Day: "2020-01-01", APICalls: 99}
+	if err := model.Create(ctx, &stale); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := metering.RollUp(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.AssertDatabaseCount("tenant_usage", 2)
+	client.AssertDatabaseHas("tenant_usage", db.Values{"tenant_id": globex.ID, "api_calls": 5})
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/dashboard").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("top_usage", 2)
+			props.Equals("top_usage.0.code", "globex")
+			props.Equals("top_usage.0.calls", 5)
+			props.Equals("top_usage.1.code", "acme")
+			props.Equals("usage_days", 7)
+			props.Etc()
+		})
 }
