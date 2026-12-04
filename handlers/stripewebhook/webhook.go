@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -108,7 +109,7 @@ func Handle(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		customer := strings.TrimSpace(sub.Customer)
-		tenant, err := findSubscriptionTenant(platform, customer, strings.TrimSpace(sub.Metadata.TenantCode))
+		tenant, err := findSubscriptionTenant(platform, customer, strings.TrimSpace(sub.Metadata.TenantCode), ev.Created)
 		if err != nil {
 			if db.IsNotFound(err) {
 				// Customer may arrive before checkout links stripe_customer_id;
@@ -168,7 +169,7 @@ func Handle(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"received": "true"})
 }
 
-func findSubscriptionTenant(platform context.Context, customer, tenantCode string) (models.Tenant, error) {
+func findSubscriptionTenant(platform context.Context, customer, tenantCode string, eventCreated int64) (models.Tenant, error) {
 	var byCustomer *models.Tenant
 	if customer != "" {
 		tenant, err := model.Query[models.Tenant]().Where("stripe_customer_id", "=", customer).First(platform)
@@ -192,6 +193,12 @@ func findSubscriptionTenant(platform context.Context, customer, tenantCode strin
 			return models.Tenant{}, err
 		}
 		if byCustomer != nil && byCustomer.ID != tenant.ID {
+			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+		}
+		// Code-only match with a customer Stripe doesn't already link: refuse
+		// when the tenant was created after the event (reused tenant code).
+		if byCustomer == nil && customer != "" && eventCreated > 0 &&
+			tenant.CreatedAt.After(time.Unix(eventCreated, 0)) {
 			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
 		}
 		return tenant, nil

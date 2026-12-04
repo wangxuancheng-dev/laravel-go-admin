@@ -85,6 +85,34 @@ func TestNonAdminCannotTouchAnAdministrator(t *testing.T) {
 	as.Delete(path).AssertForbidden()
 }
 
+func TestUsersManageCannotTakeOverAMorePrivilegedUser(t *testing.T) {
+	client, _, managerUser := manager(t)
+	ctx := client.Context()
+	security, err := model.Query[models.Permission]().Where("slug", "=", "security.manage").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := actions.CreateRole(ctx, actions.RoleInput{
+		Name: "SecOps", Slug: "secops", PermissionIDs: []int64{security.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := actions.CreateUser(ctx, actions.UserInput{
+		Name: "SecOps", Email: "secops@example.com", Password: "Password123", RoleIDs: []int64{role.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(target.ID, 10)
+	as := client.ActingAs(&managerUser)
+	as.Get(path + "/edit").AssertForbidden()
+	as.Put(path, url.Values{"name": {"SecOps"}, "email": {"secops@example.com"}, "password": {"TakenOver1"}}).
+		AssertForbidden()
+	as.Post(path+"/sessions/revoke", url.Values{}).AssertForbidden()
+	as.Delete(path + "/two-factor").AssertForbidden()
+}
+
 func TestNonAdminCanOnlyGrantPermissionsTheyHold(t *testing.T) {
 	client, _, user := manager(t)
 	as := client.ActingAs(&user)

@@ -15,12 +15,12 @@ import (
 
 // Store restores a soft-deleted user.
 func Store(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.OnlyTrashed[models.User]).With("roles").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.OnlyTrashed[models.User]).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !authz.User(r).CanManage(&user) {
-		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
+		return web.Fail(auth.Deny("You can't manage a user who holds permissions you don't."))
 	}
 	if err := auth.Authorize(r, models.RestoreUser(&user)); err != nil {
 		return web.Fail(err)

@@ -167,18 +167,19 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
-// manageable loads the route's user with roles, refusing an admin to a non-admin.
+// manageable loads the route's user with roles.permissions, refusing anyone
+// the actor may not manage.
 func manageable(r *web.Request) (models.User, error) {
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).FromRoute(r, "user")
 	if err != nil {
 		return user, err
 	}
-	user, err = model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").Find(r, user.ID)
+	user, err = model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").Find(r, user.ID)
 	if err != nil {
 		return user, err
 	}
 	if !authz.User(r).CanManage(&user) {
-		return user, auth.Deny("Only an administrator can manage another administrator.")
+		return user, auth.Deny("You can't manage a user who holds permissions you don't.")
 	}
 	return user, nil
 }

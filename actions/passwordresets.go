@@ -113,6 +113,11 @@ func ResetPassword(ctx context.Context, email, token, password string) (*models.
 	if err := model.Update(ctx, &user, db.Values{"password": hashed, "remember_token": nil}); err != nil {
 		return nil, err
 	}
+	// Password change already invalidates session fingerprints; still drop
+	// bearer tokens so an attacker who minted an API key loses access too.
+	if err := RevokeAPIAccess(ctx, user.ID); err != nil {
+		return nil, err
+	}
 	return &user, nil
 }
 

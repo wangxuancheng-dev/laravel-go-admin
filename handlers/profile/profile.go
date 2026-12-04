@@ -135,6 +135,9 @@ func Update(r *web.Request) *web.Response {
 		if err := auth.UpdatePassword(r, form.Password); err != nil {
 			return web.Fail(err)
 		}
+		if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
+			return web.Fail(err)
+		}
 	}
 	inertia.Flash(r, "status", "Profile updated.")
 	return web.Redirect(tenancy.Path(r, "/profile"))

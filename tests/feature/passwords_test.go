@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 
+	"app/actions"
 	"app/tests"
 )
 
@@ -121,6 +122,10 @@ func TestAResetTokenWorksOnceAndEndsRememberedLogins(t *testing.T) {
 	if _, err := db.Table("users").Where("id", "=", user.ID).Update(client.Context(), db.Values{"remember_token": "stolen-cookie"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := actions.IssueTokenForUser(client.Context(), user.ID, "stolen", 0); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("personal_access_tokens", db.Values{"user_id": user.ID})
 
 	client.Post("/forgot-password", url.Values{"email": {user.Email}})
 	form := url.Values{
@@ -131,6 +136,7 @@ func TestAResetTokenWorksOnceAndEndsRememberedLogins(t *testing.T) {
 	}
 	client.Post("/reset-password", form).AssertRedirect("/login")
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "remember_token": nil})
+	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": user.ID})
 
 	form.Set("password", "Another123")
 	form.Set("password_confirmation", "Another123")

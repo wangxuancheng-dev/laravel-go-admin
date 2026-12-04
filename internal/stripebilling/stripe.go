@@ -146,9 +146,10 @@ func postForm(ctx context.Context, cfg Config, path string, form url.Values, out
 
 // Event is a minimal Stripe event envelope.
 type Event struct {
-	ID   string          `json:"id"`
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+	ID      string          `json:"id"`
+	Type    string          `json:"type"`
+	Created int64           `json:"created"`
+	Data    json.RawMessage `json:"data"`
 }
 
 type eventData struct {

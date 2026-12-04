@@ -3,6 +3,7 @@ package feature_test
 import (
 	"context"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -122,8 +123,15 @@ func TestTenantLifecycle(t *testing.T) {
 	client.AssertDatabaseMissing("tenant_domains", db.Values{"host": "acme.example.org"})
 	client.Get(acmeURL + "/login").AssertNotFound()
 
-	if backups, _ := tenants.ListBackups(client.Context(), "acme"); len(backups) != 2 {
-		t.Fatalf("got %d backups, want the final backup kept as well", len(backups))
+	if backups, _ := tenants.ListBackups(client.Context(), "acme"); len(backups) != 0 {
+		t.Fatalf("deleted tenant code must not list live backups, got %d", len(backups))
+	}
+	retired, err := filepath.Glob(filepath.Join(tenancy.StoragePath(client.Context(), "backups", "tenants"), "acme.retired.*", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(retired) < 2 {
+		t.Fatalf("got %d retired backup files, want the final backup kept aside", len(retired))
 	}
 }
 

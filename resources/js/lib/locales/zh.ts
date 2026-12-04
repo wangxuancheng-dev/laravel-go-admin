@@ -56,6 +56,9 @@ export const zh: Record<string, string> = {
 
     // Login
     'Sign in': '登录',
+    'Confirm impersonation': '确认模拟登录',
+    'Continue only if you started this from the platform console. This signs you in as the tenant user.':
+        '仅在你从平台控制台发起时继续。这将以租户用户身份登录。',
     'Signing in...': '登录中…',
     'Sign in to the admin console.': '登录管理后台。',
     'Sign in to the platform console.': '登录平台控制台。',

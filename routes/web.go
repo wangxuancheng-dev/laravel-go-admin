@@ -49,7 +49,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/reset-password", passwords.ResetPassword)
 	})
 
-	route.Get("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume")
+	route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")
+	route.Post("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume.submit")
 	route.Post("/stripe/webhook", stripewebhook.Handle).Name("stripe.webhook")
 
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {

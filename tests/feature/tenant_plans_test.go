@@ -71,7 +71,9 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	if !strings.HasPrefix(link.URL, acmeURL+"/impersonate/") {
 		t.Fatalf("session link %q should start with %s/impersonate/", link.URL, acmeURL)
 	}
-	client.NewBrowser().Get(link.URL).AssertRedirect(acmeURL + "/dashboard")
+	browser := client.NewBrowser()
+	browser.Get(link.URL).AssertOK().AssertInertia("auth/Impersonate")
+	browser.Post(link.URL, nil).AssertRedirect(acmeURL + "/dashboard")
 }
 
 func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {

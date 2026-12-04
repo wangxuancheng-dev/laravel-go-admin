@@ -44,6 +44,34 @@ func backupPath(code, name string) string {
 	return path.Join("tenants", code, name)
 }
 
+// RetireBackups moves a deleted tenant's backup files aside so a later tenant
+// that reuses the same code does not list or prune the old files.
+func RetireBackups(ctx context.Context, code string, tenantID int64) error {
+	disk, err := backupDisk(ctx)
+	if err != nil {
+		return err
+	}
+	from := path.Join("tenants", code)
+	exists, err := disk.DirectoryExists(ctx, from)
+	if err != nil || !exists {
+		return err
+	}
+	dest := path.Join("tenants", fmt.Sprintf("%s.retired.%d.%d", code, tenantID, date.Now(ctx).Unix()))
+	var errs []error
+	for file, err := range disk.Files(ctx, from) {
+		if err != nil {
+			return err
+		}
+		if err := disk.Move(ctx, file, path.Join(dest, path.Base(file))); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := disk.DeleteDirectory(ctx, from); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
 // ListBackups returns the tenant's backups, newest first.
 func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
 	disk, err := backupDisk(ctx)

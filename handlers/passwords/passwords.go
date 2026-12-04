@@ -2,7 +2,6 @@ package passwords
 
 import (
 	"errors"
-	"strconv"
 	"strings"
 
 	"go.laravel.com/hash"
@@ -78,7 +77,9 @@ func ResetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	if err := actions.RevokeSessions(r, user); err != nil {
+		return web.Fail(err)
+	}
 	inertia.Flash(r, "status", "Your password has been reset.")
 	return web.RedirectRoute("login")
 }
@@ -113,8 +114,11 @@ func APIResetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if r.HasSession() {
-		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	// API routes usually have no session; RevokeSessions still clears
+	// remember-me and bearer tokens. The new password hash invalidates
+	// any leftover browser session fingerprints.
+	if err := actions.RevokeSessions(r, user); err != nil {
+		return web.Fail(err)
 	}
 	return web.JSON(map[string]string{"status": "Your password has been reset."})
 }

@@ -18,12 +18,12 @@ import (
 
 // Destroy clears another user's TOTP without requiring their code.
 func Destroy(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !authz.User(r).CanManage(&user) {
-		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
+		return web.Fail(auth.Deny("You can't manage a user who holds permissions you don't."))
 	}
 	if user.ID == authz.User(r).ID {
 		return web.Invalid("user", "Disable two-factor from your profile instead.")
@@ -31,6 +31,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := actions.ClearTwoFactor(r, &user); err != nil {
 		return web.Fail(err)
 	}
+	_ = actions.RevokeAPIAccess(r, user.ID)
 	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
 	inertia.Flash(r, "status", "Two-factor authentication cleared.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))

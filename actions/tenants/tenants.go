@@ -187,6 +187,7 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 		return "", err
 	}
 
+	code, id := tenant.Code, tenant.ID
 	err = db.Transaction(tenancy.Platform(ctx), func(ctx context.Context) error {
 		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(ctx); err != nil {
 			return err
@@ -200,7 +201,10 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 		return "", err
 	}
 	if err := tenancy.ForgetHosts(ctx, hosts...); err != nil {
-		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", tenant.Code, "error", err)
+		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", code, "error", err)
+	}
+	if err := RetireBackups(ctx, code, id); err != nil {
+		slog.WarnContext(ctx, "Tenant backups couldn't be retired.", "tenant", code, "error", err)
 	}
 
 	path, ok := sqlitePath(dsn)

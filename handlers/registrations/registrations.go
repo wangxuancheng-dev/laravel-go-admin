@@ -69,12 +69,9 @@ func Store(r *web.Request) *web.Response {
 	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
 		return web.Invalid("captcha_token", err.Error())
 	}
-	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Tenant {
-		if ok, err := consumeInvite(r, form.Invite); err != nil {
-			return web.Fail(err)
-		} else if !ok && InviteRequired(r) {
-			return web.Invalid("invite", "A valid invite is required.")
-		}
+	needInvite := InviteRequired(r)
+	if needInvite && form.Invite == "" {
+		return web.Invalid("invite", "A valid invite is required.")
 	}
 
 	user, err := actions.CreateUser(r, actions.UserInput{
@@ -82,6 +79,17 @@ func Store(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Tenant && form.Invite != "" {
+		ok, inviteErr := consumeInvite(r, form.Invite)
+		if inviteErr != nil {
+			_ = actions.ForceDeleteUser(r, &user)
+			return web.Fail(inviteErr)
+		}
+		if !ok && needInvite {
+			_ = actions.ForceDeleteUser(r, &user)
+			return web.Invalid("invite", "A valid invite is required.")
+		}
 	}
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)

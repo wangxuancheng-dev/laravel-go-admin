@@ -102,10 +102,22 @@ func (u *User) PermissionSlugs() []string {
 // The checks below take the acting user with roles.permissions loaded
 // (authz.User), so a user can never hand out more than they hold.
 
-// CanManage reports whether u may edit or delete target: only an admin may
-// touch another admin.
+// CanManage reports whether u may edit or delete target. Admins may touch
+// anyone; others may only manage accounts whose every permission they hold,
+// so users.manage alone cannot take over a security.manage operator.
 func (u *User) CanManage(target *User) bool {
-	return u.IsAdmin() || !target.IsAdmin()
+	if u.IsAdmin() {
+		return true
+	}
+	if target.IsAdmin() {
+		return false
+	}
+	for _, slug := range target.PermissionSlugs() {
+		if !u.HasPermission(slug) {
+			return false
+		}
+	}
+	return true
 }
 
 // CanGrantRole reports whether u may give role to someone: an admin may grant
