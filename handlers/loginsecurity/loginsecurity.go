@@ -48,7 +48,7 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/security/Login", inertia.Props{
-		"policy": policy,
+		"policy":  policy,
 		"entries": entries,
 	})
 }
@@ -59,7 +59,7 @@ func UpdatePolicy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := settings.PutMany(r, map[string]string{
-		loginsec.KeyMinPasswordLen: strconv.Itoa(form.MinPasswordLength),
+		loginsec.KeyMinPasswordLen:  strconv.Itoa(form.MinPasswordLength),
 		loginsec.KeyLockoutAttempts: strconv.Itoa(form.LockoutAttempts),
 		loginsec.KeyLockoutMinutes:  strconv.Itoa(form.LockoutMinutes),
 	}); err != nil {

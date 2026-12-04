@@ -51,10 +51,10 @@ func ShowMine(r *web.Request) *web.Response {
 		}
 	}
 	return inertia.Render("admin/billing/Plan", inertia.Props{
-		"plan":         plan,
-		"features":     features.FeaturesFor(plan),
-		"all_features": features.KnownFeatures(),
-		"trial_ends_at": trial,
+		"plan":            plan,
+		"features":        features.FeaturesFor(plan),
+		"all_features":    features.KnownFeatures(),
+		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})
 }

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	KeyMinPasswordLen = "login_min_password_length"
+	KeyMinPasswordLen  = "login_min_password_length"
 	KeyLockoutAttempts = "login_lockout_attempts"
 	KeyLockoutMinutes  = "login_lockout_minutes"
 )

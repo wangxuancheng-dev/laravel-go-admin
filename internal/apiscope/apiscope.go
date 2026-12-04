@@ -8,22 +8,22 @@ import (
 // Catalog maps public API scopes to internal permission slugs.
 // Clients request scopes; handlers still authorize with permission middleware.
 var Catalog = map[string][]string{
-	"articles:read":   {"articles.view"},
-	"articles:write":  {"articles.view", "articles.create", "articles.update", "articles.delete", "articles.manage"},
-	"users:read":      {"users.view"},
-	"users:write":     {"users.view", "users.manage"},
-	"roles:read":      {"roles.view"},
-	"logs:read":       {"logs.view"},
-	"security:read":   {"security.view"},
-	"tasks:read":      {"tasks.view"},
-	"media:read":      {"media.view"},
-	"media:write":     {"media.view", "media.manage"},
-	"tasks:write":     {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
-	"usage:read":      {"usage.view"},
-	"settings:read":      {"settings.view"},
-	"settings:write":     {"settings.view", "settings.manage"},
-	"dictionaries:read":  {"dictionaries.view"},
-	"webhooks:manage":    {"webhooks.manage"},
+	"articles:read":     {"articles.view"},
+	"articles:write":    {"articles.view", "articles.create", "articles.update", "articles.delete", "articles.manage"},
+	"users:read":        {"users.view"},
+	"users:write":       {"users.view", "users.manage"},
+	"roles:read":        {"roles.view"},
+	"logs:read":         {"logs.view"},
+	"security:read":     {"security.view"},
+	"tasks:read":        {"tasks.view"},
+	"media:read":        {"media.view"},
+	"media:write":       {"media.view", "media.manage"},
+	"tasks:write":       {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
+	"usage:read":        {"usage.view"},
+	"settings:read":     {"settings.view"},
+	"settings:write":    {"settings.view", "settings.manage"},
+	"dictionaries:read": {"dictionaries.view"},
+	"webhooks:manage":   {"webhooks.manage"},
 }
 
 // All lists public scope names (excluding "*").

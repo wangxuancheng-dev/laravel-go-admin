@@ -61,9 +61,9 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	}
 
 	var (
-		okCount  int64
+		okCount   int64
 		failCount int64
-		errBuf   bytes.Buffer
+		errBuf    bytes.Buffer
 	)
 	ew := csv.NewWriter(&errBuf)
 	_ = ew.Write([]string{"row", "email", "error"})
