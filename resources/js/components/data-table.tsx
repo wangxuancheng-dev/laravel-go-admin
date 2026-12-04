@@ -63,15 +63,21 @@ export function DataTable<T>({
     });
 
     return (
-        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-            <Table>
+        <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+            {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
+            <Table containerClassName="max-h-[calc(100vh-14rem)] min-h-0">
                 <TableHeader>
                     {table.getHeaderGroups().map((headerGroup) => (
                         <TableRow key={headerGroup.id}>
                             {headerGroup.headers.map((header) => (
                                 <TableHead
                                     key={header.id}
-                                    className={header.column.id === 'select' ? 'w-10' : undefined}
+                                    className={cn(
+                                        'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
+                                        pinned(header.column.id),
+                                        header.column.id === 'select' && 'z-20 w-10',
+                                        header.column.id === 'actions' && 'z-20',
+                                    )}
                                 >
                                     {header.isPlaceholder ? null : (
                                         <SortableHeader
@@ -94,9 +100,20 @@ export function DataTable<T>({
                 <TableBody>
                     {table.getRowModel().rows.length ? (
                         table.getRowModel().rows.map((row) => (
-                            <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
+                            <TableRow
+                                key={row.id}
+                                className="group"
+                                data-state={row.getIsSelected() ? 'selected' : undefined}
+                            >
                                 {row.getVisibleCells().map((cell) => (
-                                    <TableCell key={cell.id}>
+                                    <TableCell
+                                        key={cell.id}
+                                        className={cn(
+                                            pinned(cell.column.id),
+                                            pinned(cell.column.id) &&
+                                                'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50',
+                                        )}
+                                    >
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                     </TableCell>
                                 ))}
@@ -116,6 +133,13 @@ export function DataTable<T>({
             </Table>
         </div>
     );
+}
+
+/** Keeps the checkbox and actions columns in view while a wide table scrolls sideways. */
+function pinned(columnId: string) {
+    if (columnId === 'select') return 'sticky left-0 z-[1]';
+    if (columnId === 'actions') return 'sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-zinc-100)]';
+    return undefined;
 }
 
 function selectionColumn<T>(): ColumnDef<T, unknown> {
