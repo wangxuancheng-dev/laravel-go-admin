@@ -27,7 +27,7 @@ export function TrashToggle({
     }
 
     return (
-        <Button asChild size="sm" variant={trash ? 'default' : 'outline'}>
+        <Button asChild variant={trash ? 'default' : 'outline'}>
             <Link href={trash ? link(false) : link(true)}>{trash ? t('Back to list') : t('Trash')}</Link>
         </Button>
     );
