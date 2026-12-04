@@ -92,7 +92,7 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="text-left text-zinc-500">
-                                    <th className="py-1">CIDR / IP</th>
+                                    <th className="py-1">{t('CIDR / IP')}</th>
                                     <th className="py-1">{t('Note')}</th>
                                     <th className="py-1">{t('Actions')}</th>
                                 </tr>
@@ -128,12 +128,12 @@ export default function LoginSecurity({ policy, entries }: { policy: Policy; ent
                         <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
                             <TextField
                                 id="cidr"
-                                label="CIDR / IP"
+                                label={t('CIDR / IP')}
                                 required
                                 value={allow.data.cidr}
                                 onChange={(e) => allow.setData('cidr', e.target.value)}
                                 error={allow.errors.cidr}
-                                hint="203.0.113.10 or 10.0.0.0/8"
+                                hint={t('203.0.113.10 or 10.0.0.0/8')}
                             />
                             <TextField
                                 id="note"

@@ -46,8 +46,8 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
                             ) : (
                                 rows.map((row) => (
                                     <tr key={row.id} className="border-t border-zinc-100">
-                                        <td className="px-3 py-2">{row.kind}</td>
-                                        <td className="px-3 py-2">{row.status}</td>
+                                        <td className="px-3 py-2">{t(row.kind)}</td>
+                                        <td className="px-3 py-2">{t(row.status)}</td>
                                         <td className="px-3 py-2">{row.rows}</td>
                                         <td className="px-3 py-2">
                                             {formatDateTime(locale, timezone, row.created_at)}

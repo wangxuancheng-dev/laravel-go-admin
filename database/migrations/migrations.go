@@ -30,6 +30,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_210100_create_ip_allowlist_entries_table", Run: createIPAllowlistEntriesTable},
 	{Name: "2026_12_04_210200_create_import_jobs_table", Run: createImportJobsTable},
 	{Name: "2026_12_04_210400_add_social_login_to_users_table", Run: addSocialLoginToUsersTable},
+	{Name: "2026_12_04_210500_add_user_id_to_api_clients_table", Run: addUserIDToAPIClientsTable},
 }
 
 var platform = []db.Migration{
