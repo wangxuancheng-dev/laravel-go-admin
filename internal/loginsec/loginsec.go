@@ -2,13 +2,17 @@ package loginsec
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 
 	"app/models"
 	"app/modules/settings"
@@ -46,6 +50,19 @@ func Load(ctx context.Context) Policy {
 	return p
 }
 
+// MinLength enforces the console's configured minimum password length, on top
+// of the app-wide password rule. Empty values are left to Required.
+var MinLength = rule.Func(func(ctx context.Context, field validation.Field) error {
+	value := field.String()
+	if value == "" {
+		return nil
+	}
+	if n := Load(ctx).MinPasswordLength; utf8.RuneCountInString(value) < n {
+		return field.Fail(fmt.Sprintf("The password must be at least %d characters.", n))
+	}
+	return nil
+})
+
 func LoginLimit(ctx context.Context) rate.Limit {
 	p := Load(ctx)
 	return rate.Per(p.LockoutAttempts, time.Duration(p.LockoutMinutes)*time.Minute)
@@ -60,16 +77,35 @@ func Allowed(ctx context.Context, clientIP string) (bool, error) {
 	if len(rows) == 0 {
 		return true, nil
 	}
+	entries := make([]string, len(rows))
+	for i, row := range rows {
+		entries[i] = row.CIDR
+	}
+	return Covers(entries, clientIP), nil
+}
+
+// Covers reports whether any entry (an IP or CIDR range) admits clientIP.
+func Covers(entries []string, clientIP string) bool {
 	ip := net.ParseIP(strings.TrimSpace(clientIP))
 	if ip == nil {
-		return false, nil
+		return false
 	}
-	for _, row := range rows {
-		if contains(row.CIDR, ip) {
-			return true, nil
+	for _, entry := range entries {
+		if contains(entry, ip) {
+			return true
 		}
 	}
-	return false, nil
+	return false
+}
+
+// ValidEntry reports whether entry is an IP address or a CIDR range.
+func ValidEntry(entry string) bool {
+	entry = strings.TrimSpace(entry)
+	if strings.Contains(entry, "/") {
+		_, _, err := net.ParseCIDR(entry)
+		return err == nil
+	}
+	return net.ParseIP(entry) != nil
 }
 
 func contains(cidr string, ip net.IP) bool {

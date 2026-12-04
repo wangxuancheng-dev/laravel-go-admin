@@ -39,6 +39,7 @@ export default function ProfileEdit({
         email: user.email,
         password: '',
         password_confirmation: '',
+        current_password: '',
         avatar: null as File | null,
     });
     const sessions = useForm({});
@@ -64,7 +65,10 @@ export default function ProfileEdit({
             ...data,
             avatar: avatarFile,
         }));
-        form.post(`${base}/profile`, { forceFormData: true });
+        form.post(`${base}/profile`, {
+            forceFormData: true,
+            onFinish: () => form.reset('current_password'),
+        });
     }
 
     return (
@@ -110,6 +114,16 @@ export default function ProfileEdit({
                                 value={form.data.password_confirmation}
                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
                                 error={form.errors.password_confirmation}
+                            />
+                            <TextField
+                                id="current_password"
+                                label={t('Current password')}
+                                type="password"
+                                autoComplete="current-password"
+                                value={form.data.current_password}
+                                onChange={(e) => form.setData('current_password', e.target.value)}
+                                error={form.errors.current_password}
+                                hint={t('Required to change your email or password.')}
                             />
                             <div className="space-y-2">
                                 <span className="text-sm font-medium">{t('Avatar')}</span>

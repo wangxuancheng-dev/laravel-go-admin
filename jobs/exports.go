@@ -16,6 +16,7 @@ import (
 
 	"app/actions"
 	"app/internal/clocktz"
+	"app/internal/csvsafe"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -120,7 +121,7 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 		if row.Changes != nil {
 			changes = *row.Changes
 		}
-		if err := cw.Write([]string{
+		if err := cw.Write(csvsafe.Row(
 			strconv.FormatInt(row.ID, 10),
 			row.Method,
 			row.Path,
@@ -129,7 +130,7 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 			ip,
 			row.CreatedAt.UTC().Format(time.RFC3339),
 			changes,
-		}); err != nil {
+		)); err != nil {
 			return failExport(ctx, &exp, err)
 		}
 	}
@@ -255,7 +256,7 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 		if row.Meta != nil {
 			meta = *row.Meta
 		}
-		if err := cw.Write([]string{
+		if err := cw.Write(csvsafe.Row(
 			strconv.FormatInt(row.ID, 10),
 			row.Event,
 			email,
@@ -263,7 +264,7 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 			ua,
 			meta,
 			row.CreatedAt.UTC().Format(time.RFC3339),
-		}); err != nil {
+		)); err != nil {
 			return failExport(ctx, &exp, err)
 		}
 	}

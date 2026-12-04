@@ -149,3 +149,10 @@ func TestAPITasksCRUD(t *testing.T) {
 	}).AssertOK()
 	api.DeleteJSON("/api/v1/tasks/" + strconv.FormatInt(id, 10)).AssertNoContent()
 }
+
+func TestBadTaskDueDateIsAValidationError(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Post("/tasks", url.Values{
+		"title": {"Bad date"}, "status": {"open"}, "due_at": {"next tuesday"},
+	}).AssertInvalid("due_at")
+}

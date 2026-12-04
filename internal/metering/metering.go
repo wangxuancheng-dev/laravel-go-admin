@@ -12,6 +12,9 @@ import (
 	"app/internal/tenancy"
 )
 
+// KeepDays is how many days of counters are kept, matching the usage page.
+const KeepDays = 14
+
 // Hit increments a daily counter for key when the metering feature is on
 // for the current tenant console (platform traffic is never metered here).
 func Hit(ctx context.Context, key string) {
@@ -20,7 +23,7 @@ func Hit(ctx context.Context, key string) {
 	}
 	day := time.Now().UTC().Format("2006-01-02")
 	cacheKey := fmt.Sprintf("meter:%s:%s", day, key)
-	_, _ = tenancy.Cache(ctx).IncrementOrAdd(ctx, cacheKey, 1, 48*time.Hour)
+	_, _ = tenancy.Cache(ctx).IncrementOrAdd(ctx, cacheKey, 1, (KeepDays+1)*24*time.Hour)
 }
 
 // Count returns the stored counter for day (UTC YYYY-MM-DD) and key.

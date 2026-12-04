@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/loginsec"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -35,7 +36,7 @@ func (f *NewPassword) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Token, rule.Required),
 		rule.Field(&f.Email, rule.Required, rule.Email),
-		rule.Field(&f.Password, rule.Required, rule.Password, hash.Password, rule.Confirmed),
+		rule.Field(&f.Password, rule.Required, rule.Password, loginsec.MinLength, hash.Password, rule.Confirmed),
 	)
 }
 

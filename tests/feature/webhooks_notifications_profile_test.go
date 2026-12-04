@@ -215,3 +215,22 @@ func TestServiceAccountWriteScopesCannotCreateButCanUpdate(t *testing.T) {
 
 	_ = admin // keep seeded user referenced for clarity
 }
+
+func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Post("/profile", url.Values{
+		"name": {"Admin"}, "email": {"taken-over@example.com"},
+	}).AssertInvalid("current_password")
+	as.Post("/profile", url.Values{
+		"name": {"Admin"}, "email": {"admin@example.com"},
+		"password": {"NewSecret123"}, "password_confirmation": {"NewSecret123"}, "current_password": {"wrong"},
+	}).AssertInvalid("current_password")
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "email": "admin@example.com"})
+
+	as.Post("/profile", url.Values{
+		"name": {"Admin"}, "email": {"admin@example.com"},
+		"password": {"NewSecret123"}, "password_confirmation": {"NewSecret123"}, "current_password": {"Admin123"},
+	}).AssertRedirect("/profile")
+}

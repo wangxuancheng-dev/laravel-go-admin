@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -46,8 +47,20 @@ func (f *TaskForm) Rules() validation.Rules {
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
 		rule.Field(&f.Description, rule.Max(5000)),
 		rule.Field(&f.Status, rule.Required, rule.In("open", "doing", "done")),
-		rule.Field(&f.DueAt, rule.Max(32)),
+		rule.Field(&f.DueAt, rule.Max(32), rule.Func(func(_ context.Context, field validation.Field) error {
+			if _, err := parseDue(field.String()); err != nil {
+				return field.Fail("The due date must be YYYY-MM-DD or an RFC 3339 time.")
+			}
+			return nil
+		})),
 	)
+}
+
+func parseDue(raw string) (time.Time, error) {
+	if parsed, err := time.Parse("2006-01-02", raw); err == nil {
+		return parsed, nil
+	}
+	return time.Parse(time.RFC3339, raw)
 }
 
 func (f *TaskForm) fill(task *Task) error {
@@ -59,12 +72,9 @@ func (f *TaskForm) fill(task *Task) error {
 		task.DueAt = nil
 		return nil
 	}
-	parsed, err := time.Parse("2006-01-02", f.DueAt)
+	parsed, err := parseDue(f.DueAt)
 	if err != nil {
-		parsed, err = time.Parse(time.RFC3339, f.DueAt)
-		if err != nil {
-			return err
-		}
+		return err
 	}
 	task.DueAt = &parsed
 	return nil

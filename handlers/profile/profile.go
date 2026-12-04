@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/loginsec"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -75,6 +76,7 @@ type UpdateForm struct {
 	Email                string      `json:"email" transform:"lowercase"`
 	Password             string      `json:"password"`
 	PasswordConfirmation string      `json:"password_confirmation"`
+	CurrentPassword      string      `json:"current_password"`
 	Avatar               *web.Upload `json:"avatar"`
 	userID               int64
 }
@@ -83,7 +85,8 @@ func (f *UpdateForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]().Ignore(f.userID)),
-		rule.Field(&f.Password, rule.Password, hash.Password, rule.Confirmed),
+		rule.Field(&f.Password, rule.Password, loginsec.MinLength, hash.Password, rule.Confirmed),
+		rule.Field(&f.CurrentPassword, rule.Max(255)),
 		rule.Field(&f.Avatar, rule.Image, rule.Max(2048)),
 	)
 }
@@ -99,6 +102,11 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	emailChanged := form.Email != user.Email
+	// Email and password are how the account is recovered, so changing either
+	// takes the current password, not just a live session.
+	if (emailChanged || form.Password != "") && !hash.Check(form.CurrentPassword, user.Password) {
+		return web.Invalid("current_password", "Enter your current password to change your email or password.")
+	}
 	values := db.Values{"name": form.Name, "email": form.Email}
 	if emailChanged {
 		values["email_verified_at"] = nil

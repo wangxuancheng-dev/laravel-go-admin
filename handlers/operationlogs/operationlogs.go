@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/clocktz"
+	"app/internal/csvsafe"
 	"app/models"
 )
 
@@ -90,7 +91,7 @@ func Export(r *web.Request) *web.Response {
 			if row.IP != nil {
 				ip = *row.IP
 			}
-			if err := cw.Write([]string{
+			if err := cw.Write(csvsafe.Row(
 				strconv.FormatInt(row.ID, 10),
 				row.Method,
 				row.Path,
@@ -98,7 +99,7 @@ func Export(r *web.Request) *web.Response {
 				email,
 				ip,
 				row.CreatedAt.UTC().Format(time.RFC3339),
-			}); err != nil {
+			)); err != nil {
 				return err
 			}
 		}

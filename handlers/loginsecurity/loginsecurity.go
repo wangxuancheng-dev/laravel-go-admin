@@ -1,7 +1,9 @@
 package loginsecurity
 
 import (
+	"context"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -41,7 +43,12 @@ type AllowForm struct {
 
 func (f *AllowForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.CIDR, rule.Required, rule.Max(64)),
+		rule.Field(&f.CIDR, rule.Required, rule.Max(64), rule.Func(func(_ context.Context, field validation.Field) error {
+			if !loginsec.ValidEntry(field.String()) {
+				return field.Fail("Enter an IP address or a CIDR range such as 203.0.113.0/24.")
+			}
+			return nil
+		})),
 		rule.Field(&f.Note, rule.Max(200)),
 	)
 }
@@ -88,7 +95,14 @@ func StoreAllow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	entry := models.IPAllowlistEntry{CIDR: form.CIDR}
+	existing, err := allowlist(r, 0)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !loginsec.Covers(append(existing, form.CIDR), r.IP()) {
+		return web.Invalid("cidr", "This would lock you out: allow your own address ("+r.IP()+") first.")
+	}
+	entry := models.IPAllowlistEntry{CIDR: strings.TrimSpace(form.CIDR)}
 	if form.Note != "" {
 		entry.Note = &form.Note
 	}
@@ -103,8 +117,28 @@ func DestroyAllow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	remaining, err := allowlist(r, entry.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(remaining) > 0 && !loginsec.Covers(remaining, r.IP()) {
+		return web.Invalid("cidr", "Removing this entry would lock you out ("+r.IP()+").")
+	}
 	if err := model.Delete(r, &entry); err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect(tenancy.Path(r, "/login-security"))
+}
+
+// allowlist returns the allowlist's entries, leaving out the one with exceptID.
+func allowlist(r *web.Request, exceptID int64) ([]string, error) {
+	rows, err := model.Query[models.IPAllowlistEntry]().Where("id", "!=", exceptID).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]string, len(rows))
+	for i, row := range rows {
+		entries[i] = row.CIDR
+	}
+	return entries, nil
 }

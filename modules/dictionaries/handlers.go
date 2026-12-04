@@ -1,8 +1,10 @@
 package dictionaries
 
 import (
+	"context"
 	"strconv"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -150,19 +152,19 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	code := dict.Code
-	items, err := model.Query[DictionaryItem]().
-		Scope(softdelete.Alive[DictionaryItem]).
-		Where("dictionary_id", "=", dict.ID).
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	for i := range items {
-		if err := softdelete.Delete(r, &items[i]); err != nil {
-			return web.Fail(err)
+	// The dictionary and its live items share one deleted_at, which is how
+	// Restore tells them from items that were trashed on their own earlier.
+	now := date.Now(r).UTC()
+	err = db.Transaction(r, func(tx context.Context) error {
+		if _, err := model.Query[DictionaryItem]().
+			Scope(softdelete.Alive[DictionaryItem]).
+			Where("dictionary_id", "=", dict.ID).
+			Update(tx, db.Values{"deleted_at": now}); err != nil {
+			return err
 		}
-	}
-	if err := softdelete.Delete(r, &dict); err != nil {
+		return model.Update(tx, &dict, db.Values{"deleted_at": now})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	ForgetCache(r, code)
@@ -176,24 +178,23 @@ func Restore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := softdelete.Restore(r, &dict); err != nil {
-		if db.IsUniqueViolation(err) {
-			r.Session().Flash("status", "Can't restore: that code is already in use.")
-			return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
+	deletedAt := *dict.DeletedAt
+	err = db.Transaction(r, func(tx context.Context) error {
+		if err := softdelete.Restore(tx, &dict); err != nil {
+			return err
 		}
-		return web.Fail(err)
+		_, err := model.Query[DictionaryItem]().
+			Where("dictionary_id", "=", dict.ID).
+			Where("deleted_at", "=", deletedAt).
+			Update(tx, db.Values{"deleted_at": nil})
+		return err
+	})
+	if db.IsUniqueViolation(err) {
+		r.Session().Flash("status", "Can't restore: that code is already in use.")
+		return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 	}
-	items, err := model.Query[DictionaryItem]().
-		Scope(softdelete.OnlyTrashed[DictionaryItem]).
-		Where("dictionary_id", "=", dict.ID).
-		Get(r)
 	if err != nil {
 		return web.Fail(err)
-	}
-	for i := range items {
-		if err := softdelete.Restore(r, &items[i]); err != nil {
-			return web.Fail(err)
-		}
 	}
 	ForgetCache(r, dict.Code)
 	r.Session().Flash("status", "Dictionary restored.")

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
@@ -47,7 +48,7 @@ func TestDictionariesCRUD(t *testing.T) {
 
 func TestLoginSecurityAllowlist(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
-	as := client.ActingAs(&admin)
+	as := client.ActingAs(&admin).WithIP("127.0.0.1")
 	as.Get("/login-security").AssertOK().AssertInertia("admin/security/Login")
 	as.Put("/login-security", url.Values{
 		"min_password_length": {"10"},
@@ -159,4 +160,54 @@ func TestSocialLoginWontCreateAccountsWhenRegistrationIsClosed(t *testing.T) {
 	}).Get("/auth/google/callback").AssertRedirect("/login")
 
 	client.AssertDatabaseMissing("users", db.Values{"email": "stranger@example.com"})
+}
+
+func TestRestoringADictionaryLeavesEarlierDeletedItemsInTheTrash(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Post("/dictionaries", url.Values{"code": {"priority"}, "name": {"Priority"}})
+	dict, err := model.Query[dictionaries.Dictionary]().Where("code", "=", "priority").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/dictionaries/" + strconv.FormatInt(dict.ID, 10)
+	for _, value := range []string{"high", "low"} {
+		as.Post(path+"/items", url.Values{"label": {value}, "value": {value}, "sort": {"1"}, "enabled": {"1"}}).
+			AssertRedirect(path)
+	}
+	low, err := model.Query[dictionaries.DictionaryItem]().Where("value", "=", "low").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	as.Delete(path + "/items/" + strconv.FormatInt(low.ID, 10)).AssertRedirect(path)
+	client.Travel(time.Second)
+	as.Delete(path).AssertRedirect("/dictionaries")
+	as.Post(path+"/restore", nil).AssertRedirect("/dictionaries?trash=1")
+
+	items, err := dictionaries.ItemsByCode(client.Context(), "priority")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Value != "high" {
+		t.Fatalf("want only high back, got %#v", items)
+	}
+}
+
+func TestAllowlistRefusesBadEntriesAndSelfLockout(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin).WithIP("198.51.100.5")
+
+	as.Post("/login-security/allowlist", url.Values{"cidr": {"not-an-ip"}}).AssertInvalid("cidr")
+	as.Post("/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertInvalid("cidr")
+	client.AssertDatabaseCount("ip_allowlist_entries", 0)
+
+	as.Post("/login-security/allowlist", url.Values{"cidr": {"198.51.100.0/24"}}).AssertRedirect("/login-security")
+	as.Post("/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertRedirect("/login-security")
+	mine, err := model.Query[models.IPAllowlistEntry]().Where("cidr", "=", "198.51.100.0/24").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Delete("/login-security/allowlist/" + strconv.FormatInt(mine.ID, 10)).AssertInvalid("cidr")
+	client.AssertDatabaseCount("ip_allowlist_entries", 2)
 }

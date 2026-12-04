@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -23,7 +24,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.ForceDeleteUser(&user)); err != nil {
 		return web.Fail(err)
 	}
-	if err := softdelete.ForceDelete(r, &user); err != nil {
+	if err := actions.ForceDeleteUser(r, &user); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Flash("status", "User permanently deleted.")

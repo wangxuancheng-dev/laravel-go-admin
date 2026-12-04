@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/clocktz"
+	"app/internal/csvsafe"
 	"app/models"
 )
 
@@ -96,7 +97,7 @@ func Export(r *web.Request) *web.Response {
 			if row.Meta != nil {
 				meta = *row.Meta
 			}
-			if err := cw.Write([]string{
+			if err := cw.Write(csvsafe.Row(
 				strconv.FormatInt(row.ID, 10),
 				row.Event,
 				email,
@@ -104,7 +105,7 @@ func Export(r *web.Request) *web.Response {
 				ua,
 				meta,
 				row.CreatedAt.UTC().Format(time.RFC3339),
-			}); err != nil {
+			)); err != nil {
 				return err
 			}
 		}

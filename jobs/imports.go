@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/str"
 
 	"app/actions"
+	"app/internal/csvsafe"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -89,7 +90,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		}
 		if err != nil {
 			failCount++
-			_ = ew.Write([]string{fmt.Sprintf("%d", rowNum), "", err.Error()})
+			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), "", err.Error()))
 			continue
 		}
 		email := cell(record, cols, "email")
@@ -107,7 +108,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		})
 		if err != nil {
 			failCount++
-			_ = ew.Write([]string{fmt.Sprintf("%d", rowNum), email, err.Error()})
+			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), email, err.Error()))
 			continue
 		}
 		okCount++

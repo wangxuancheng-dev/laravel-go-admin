@@ -211,3 +211,14 @@ func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
 	client.ActingAs(&auditor).Post("/security-logs/exports", nil).AssertForbidden()
 	client.ActingAs(&admin).Post("/security-logs/exports", nil).AssertRedirect("/exports")
 }
+
+func TestSecurityLogExportNeutralisesFormulas(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.WithHeader("User-Agent", `=HYPERLINK("http://evil.test")`).
+		Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"wrong"}})
+
+	res := client.ActingAs(&admin).Get("/security-logs/export").AssertOK()
+	if !strings.Contains(res.Body, `"'=HYPERLINK(""http://evil.test"")"`) {
+		t.Fatalf("formula cell not neutralised:\n%s", res.Body)
+	}
+}

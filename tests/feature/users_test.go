@@ -202,3 +202,37 @@ func TestUserTrashRestoreAndForceDelete(t *testing.T) {
 	client.ActingAs(&admin).Delete(path + "/force").AssertRedirect("/users?trash=1")
 	client.AssertDatabaseMissing("users", db.Values{"id": demo.ID})
 }
+
+func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	user := userWith(t, client, "integrator@example.com", "api.manage", "articles.view")
+	key := apiToken(t, client, "integrator@example.com", "Password123").
+		PostJSON("/api/v1/clients", map[string]any{"name": "mine", "scopes": "*"}).
+		AssertCreated().JSON[struct {
+		Key string `json:"key"`
+	}]().Key
+
+	path := "/users/" + strconv.FormatInt(user.ID, 10)
+	as := client.ActingAs(&admin)
+	as.Delete(path).AssertRedirect("/users")
+	as.Delete(path + "/force").AssertRedirect("/users?trash=1")
+
+	client.AssertDatabaseCount("api_clients", 0)
+	client.NewBrowser().WithToken(key).GetJSON("/api/v1/users").AssertUnauthorized()
+}
+
+func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Put("/login-security", url.Values{
+		"min_password_length": {"12"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
+		"operation_days": {"60"}, "security_days": {"180"},
+	}).AssertRedirect("/login-security")
+
+	as.Post("/users", url.Values{
+		"name": {"Short"}, "email": {"short@example.com"}, "password": {"Password123"},
+	}).AssertInvalid("password")
+	as.Post("/users", url.Values{
+		"name": {"Long"}, "email": {"long@example.com"}, "password": {"Password12345"},
+	}).AssertRedirect("/users")
+}

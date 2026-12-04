@@ -2,6 +2,7 @@ package tenants
 
 import (
 	"cmp"
+	"context"
 	"log/slog"
 	"slices"
 	"strings"
@@ -19,10 +20,24 @@ import (
 	"app/actions/tenants"
 	"app/handlers/invites"
 	"app/internal/features"
+	"app/internal/loginsec"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/models"
 )
+
+// notPlatformHost refuses hosts the platform already routes: its own host and
+// the base domain's subdomains. Custom domains are matched first, so one of
+// those would take over another tenant's subdomain.
+var notPlatformHost = rule.Func(func(ctx context.Context, field validation.Field) error {
+	host := strings.ToLower(field.String())
+	cfg := tenancy.ConfigFrom(ctx)
+	if host == cfg.PlatformHost ||
+		(cfg.BaseDomain != "" && (host == cfg.BaseDomain || strings.HasSuffix(host, "."+cfg.BaseDomain))) {
+		return field.Fail("Use a domain outside the platform's own domains.")
+	}
+	return nil
+})
 
 type TenantForm struct {
 	Code          string   `json:"code" transform:"lowercase"`
@@ -46,12 +61,13 @@ func (f *TenantForm) Rules() validation.Rules {
 		rule.Field(&f.Domains, rule.Max(10), rule.Each(
 			rule.Max(253),
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
+			notPlatformHost,
 			model.Unique[models.TenantDomain]("host"),
 		)),
 		rule.Field(&f.DatabaseURL, rule.Max(500), rule.Regex(`^(sqlite:|postgres://)`)),
 		rule.Field(&f.AdminName, rule.Required, rule.Max(100)),
 		rule.Field(&f.AdminEmail, rule.Required, rule.Email, rule.Max(150)),
-		rule.Field(&f.AdminPassword, rule.Required, rule.Password, hash.Password),
+		rule.Field(&f.AdminPassword, rule.Required, rule.Password, loginsec.MinLength, hash.Password),
 	)
 }
 
@@ -141,6 +157,7 @@ func (f *ProfileForm) Rules() validation.Rules {
 		rule.Field(&f.Domains, rule.Max(10), rule.Each(
 			rule.Max(253),
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
+			notPlatformHost,
 		)),
 	)
 }

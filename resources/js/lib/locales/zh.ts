@@ -382,6 +382,8 @@ export const zh: Record<string, string> = {
     'Update your name, email, password, and avatar.': '更新姓名、邮箱、密码和头像。',
     'New password': '新密码',
     'Leave blank to keep your current password.': '留空则保持当前密码。',
+    'Current password': '当前密码',
+    'Required to change your email or password.': '修改邮箱或密码时必填。',
     Avatar: '头像',
     Current: '当前',
     Sessions: '会话',

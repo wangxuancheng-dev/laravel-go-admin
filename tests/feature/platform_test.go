@@ -231,3 +231,16 @@ func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
 		t.Fatal(err)
 	}
 }
+
+func TestCustomDomainsCannotShadowPlatformHosts(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	for _, host := range []string{"globex.tenants.test", "platform.test"} {
+		client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{host}}).
+			AssertInvalid("domains.0")
+	}
+	client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{"acme.example.com"}}).
+		AssertRedirect(path)
+}
