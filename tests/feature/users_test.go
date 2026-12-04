@@ -5,8 +5,10 @@ import (
 	"strconv"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -100,6 +102,27 @@ func TestSoftDeletedUserEmailCanBeReused(t *testing.T) {
 		"password": {"Password123"},
 	}).AssertRedirect("/users")
 	client.AssertDatabaseHas("users", db.Values{"email": "demo@example.com", "name": "Demo Again"})
+}
+
+func TestAdminCanSendUserPasswordReset(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	emails := mailtest.New(client)
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).
+		Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/password-reset", url.Values{}).
+		AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+	if sent := emails.Queued[auth.ResetPasswordEmail](); len(sent) != 1 {
+		t.Fatalf("expected 1 reset email, got %d", len(sent))
+	}
+}
+
+func TestFailedJobsIndex(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index")
 }
 
 func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {

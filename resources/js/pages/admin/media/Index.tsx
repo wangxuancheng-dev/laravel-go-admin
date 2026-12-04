@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
@@ -9,6 +9,8 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
@@ -28,14 +30,33 @@ const CHUNK_THRESHOLD = 1024 * 1024;
 
 const column = createColumnHelper<MediaFile>();
 
-export default function MediaIndex({ files, trash = false }: { files: Paginator<MediaFile>; trash?: boolean }) {
+export default function MediaIndex({
+    files,
+    trash = false,
+    q = '',
+    kind = '',
+}: {
+    files: Paginator<MediaFile>;
+    trash?: boolean;
+    q?: string;
+    kind?: string;
+}) {
     const t = useT();
     const base = useBase();
     const can = useCan();
     const formatDateTime = useFormatDateTime();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [search, setSearch] = useState(q);
+    const [type, setType] = useState(kind);
     const manage = can('media.manage');
+    const filterParams = useMemo(
+        () => ({
+            q: search.trim() || undefined,
+            kind: type || undefined,
+        }),
+        [search, type],
+    );
 
     const columns = useMemo(
         () => [
@@ -140,10 +161,25 @@ export default function MediaIndex({ files, trash = false }: { files: Paginator<
         }
     }
 
+    function applyFilter(event: FormEvent) {
+        event.preventDefault();
+        router.get(
+            `${base}/media`,
+            { ...filterParams, trash: trash || undefined },
+            { preserveState: true },
+        );
+    }
+
+    function clearFilter() {
+        setSearch('');
+        setType('');
+        router.get(`${base}/media`, { trash: trash || undefined }, { preserveState: true });
+    }
+
     return (
         <Page
             title={trash ? t('Media trash') : t('Media')}
-            actions={manage ? <TrashToggle href={`${base}/media`} trash={trash} /> : undefined}
+            actions={manage ? <TrashToggle href={`${base}/media`} trash={trash} params={filterParams} /> : undefined}
         >
             <div className="space-y-4">
                 {manage && !trash && (
@@ -160,6 +196,38 @@ export default function MediaIndex({ files, trash = false }: { files: Paginator<
                         </CardContent>
                     </Card>
                 )}
+                <form className="flex flex-wrap items-end gap-3" onSubmit={applyFilter}>
+                    <div className="space-y-1">
+                        <Label htmlFor="q">{t('Search')}</Label>
+                        <Input
+                            id="q"
+                            type="search"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder={t('File name')}
+                            className="w-56"
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="kind">{t('Type')}</Label>
+                        <select
+                            id="kind"
+                            className="flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            value={type}
+                            onChange={(e) => setType(e.target.value)}
+                        >
+                            <option value="">{t('All types')}</option>
+                            <option value="image">{t('Images')}</option>
+                            <option value="other">{t('Other files')}</option>
+                        </select>
+                    </div>
+                    <Button type="submit" size="sm">
+                        {t('Filter')}
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={clearFilter}>
+                        {t('Clear')}
+                    </Button>
+                </form>
                 <DataTable columns={columns} data={files.data} />
                 <Pagination paginator={files} />
             </div>

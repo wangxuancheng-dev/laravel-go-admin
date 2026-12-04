@@ -14,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -64,7 +65,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	query := model.Query[models.User]().Scope(scope).With("roles")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := "%" + escapeLike(term) + "%"
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
 			return g.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
 		})
@@ -88,11 +89,6 @@ func Index(r *web.Request) *web.Response {
 		"role_id": q.RoleID,
 		"roles":   roles,
 	})
-}
-
-func escapeLike(value string) string {
-	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return replacer.Replace(value)
 }
 
 func Create(r *web.Request) *web.Response {

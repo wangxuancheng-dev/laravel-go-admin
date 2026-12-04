@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -35,7 +36,16 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 }
 
 type IndexQuery struct {
-	Trash bool `json:"trash"`
+	Trash bool   `json:"trash"`
+	Q     string `json:"q"`
+	Kind  string `json:"kind"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Kind, rule.In("", "image", "other")),
+	)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -47,12 +57,28 @@ func Index(r *web.Request) *web.Response {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[MediaFile]
 	}
-	page, err := model.Query[MediaFile]().Scope(scope).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	query := model.Query[MediaFile]().Scope(scope).With("user")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		query = query.WhereLike("name", pattern, false)
+	}
+	switch q.Kind {
+	case "image":
+		query = query.WhereLike("mime", "image/%", false)
+	case "other":
+		query = query.WhereNotLike("mime", "image/%", false)
+	}
+	page, err := query.OrderByDesc("id").Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
-	files := page.Map(func(file MediaFile) mediaPayload { return present(r, file) })
-	return inertia.Render("admin/media/Index", inertia.Props{"files": files, "trash": q.Trash})
+	files := page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) })
+	return inertia.Render("admin/media/Index", inertia.Props{
+		"files": files,
+		"trash": q.Trash,
+		"q":     strings.TrimSpace(q.Q),
+		"kind":  q.Kind,
+	})
 }
 
 type StoreForm struct {

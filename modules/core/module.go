@@ -10,6 +10,7 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/dashboard"
 	"app/handlers/exports"
+	"app/handlers/failedjobs"
 	"app/handlers/imports"
 	"app/handlers/loginsecurity"
 	"app/handlers/notifications"
@@ -22,6 +23,7 @@ import (
 	"app/handlers/twofactor"
 	"app/handlers/usage"
 	"app/handlers/userforcedestroys"
+	"app/handlers/userpasswordresets"
 	"app/handlers/userrestores"
 	"app/handlers/users"
 	"app/handlers/webauthn"
@@ -55,6 +57,7 @@ var Module = module.Module{
 		}, append(accountMenus(""), []module.MenuItem{
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Order: 540},
 			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Order: 640},
+			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Order: 645},
 			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
 			{Title: "Notifications", Href: "/notifications", Icon: "Bell", Order: 910},
 			{Title: "Profile", Href: "/profile", Icon: "UserRound", Order: 920},
@@ -72,6 +75,7 @@ var Module = module.Module{
 		Permissions: accountPermissions,
 		Menus: append(accountMenus("/platform"), []module.MenuItem{
 			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view", Order: 640},
+			{Title: "Failed jobs", Href: "/platform/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Order: 645},
 			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage", Order: 650},
 			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell", Order: 910},
 			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound", Order: 920},
@@ -109,6 +113,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Delete(prefix+"/users/{user}", users.Destroy).Name(name + "users.destroy")
 		route.Post(prefix+"/users/{user}/restore", userrestores.Store).Name(name + "users.restore")
 		route.Delete(prefix+"/users/{user}/force", userforcedestroys.Destroy).Name(name + "users.force-destroy")
+		route.Post(prefix+"/users/{user}/password-reset", userpasswordresets.Store).Name(name + "users.password-reset")
 	})
 
 	route.Middleware(authz.Permission{Slug: "roles.view"}).
@@ -141,6 +146,9 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Post(prefix+"/operation-logs/exports", exports.StoreOperationLogs).Name(name + "logs.exports.store")
 		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
 		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
+		route.Get(prefix+"/failed-jobs", failedjobs.Index).Name(name + "failed-jobs.index")
+		route.Post(prefix+"/failed-jobs/{job}/retry", failedjobs.Retry).Name(name + "failed-jobs.retry")
+		route.Delete(prefix+"/failed-jobs/{job}", failedjobs.Destroy).Name(name + "failed-jobs.destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {

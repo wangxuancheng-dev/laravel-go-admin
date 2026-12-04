@@ -1,0 +1,30 @@
+package userpasswordresets
+
+import (
+	"strconv"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/softdelete"
+	"app/internal/tenancy"
+	"app/models"
+)
+
+// Store emails a password-reset link for the route user.
+func Store(r *web.Request) *web.Response {
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").FromRoute(r, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !authz.User(r).CanManage(&user) {
+		return web.Fail(auth.Deny("Only an administrator can manage another administrator."))
+	}
+	if err := auth.SendResetLink[models.User](r, user.Email); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Flash("status", "Password reset link sent.")
+	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
+}

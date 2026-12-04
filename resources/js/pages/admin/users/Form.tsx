@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { IdCheckboxes, TextField } from '@/components/form-fields';
@@ -24,6 +24,11 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         event.preventDefault();
         if (user) form.put(`${base}/users/${user.id}`);
         else form.post(`${base}/users`);
+    }
+
+    function sendResetLink() {
+        if (!user) return;
+        router.post(`${base}/users/${user.id}/password-reset`, {}, { preserveScroll: true });
     }
 
     return (
@@ -66,8 +71,13 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
                             onChange={(ids) => form.setData('role_ids', ids)}
                             error={form.errors.role_ids}
                         />
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                            {user && (
+                                <Button type="button" variant="outline" onClick={sendResetLink}>
+                                    {t('Send password reset')}
+                                </Button>
+                            )}
                             <Button asChild variant="outline">
                                 <Link href={`${base}/users`}>{t('Cancel')}</Link>
                             </Button>

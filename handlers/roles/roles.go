@@ -1,6 +1,8 @@
 package roles
 
 import (
+	"strings"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -11,6 +13,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/module"
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -45,7 +48,12 @@ func (f *RoleForm) input() actions.RoleInput {
 }
 
 type IndexQuery struct {
-	Trash bool `json:"trash"`
+	Trash bool   `json:"trash"`
+	Q     string `json:"q"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Q, rule.Max(100)))
 }
 
 func Index(r *web.Request) *web.Response {
@@ -57,12 +65,23 @@ func Index(r *web.Request) *web.Response {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[models.Role]
 	}
-	roles, err := model.Query[models.Role]().Scope(scope).With("permissions").OrderBy("id").Get(r)
+	query := model.Query[models.Role]().Scope(scope).With("permissions")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[models.Role]) *model.Builder[models.Role] {
+			return g.WhereLike("name", pattern, false).OrWhereLike("slug", pattern, false)
+		})
+	}
+	roles, err := query.OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/roles/Index", inertia.Props{"roles": roles, "trash": q.Trash})
+	return inertia.Render("admin/roles/Index", inertia.Props{
+		"roles": roles,
+		"trash": q.Trash,
+		"q":     strings.TrimSpace(q.Q),
+	})
 }
 
 func Create(r *web.Request) *web.Response {

@@ -2,6 +2,7 @@ package articles
 
 import (
 	"errors"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/jobs"
 )
@@ -45,7 +47,22 @@ func (f *ArticleForm) fill(article *Article) {
 }
 
 type IndexQuery struct {
-	Trash bool `json:"trash"`
+	Trash     bool   `json:"trash"`
+	Q         string `json:"q"`
+	Published string `json:"published"`
+	Sort      string `json:"sort"`
+	Dir       string `json:"dir"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Published, rule.In("", "1", "0", "true", "false")),
+	)
+}
+
+var articleSortColumns = map[string]bool{
+	"id": true, "title": true, "slug": true, "published": true, "updated_at": true,
 }
 
 func Index(r *web.Request) *web.Response {
@@ -53,20 +70,64 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	sort, dir := normalizeArticleSort(q.Sort, q.Dir)
 	scope := softdelete.Alive[Article]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Article]
 	}
-	articles, err := model.Query[Article]().Scope(scope).With("user").OrderByDesc("id").Paginate(r, r.Page(15))
+	query := model.Query[Article]().Scope(scope).With("user")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[Article]) *model.Builder[Article] {
+			return g.WhereLike("title", pattern, false).OrWhereLike("slug", pattern, false)
+		})
+	}
+	switch strings.ToLower(strings.TrimSpace(q.Published)) {
+	case "1", "true":
+		query = query.Where("published", "=", true)
+	case "0", "false":
+		query = query.Where("published", "=", false)
+	}
+	if dir == "asc" {
+		query = query.OrderBy(sort).OrderBy("id")
+	} else {
+		query = query.OrderByDesc(sort).OrderByDesc("id")
+	}
+	articles, err := query.Paginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("admin/articles/Index", inertia.Props{
-		"articles":   articles,
+		"articles":   articles.WithQueryString(),
 		"manage_all": authz.Can(r, ManageAll),
 		"trash":      q.Trash,
+		"q":          strings.TrimSpace(q.Q),
+		"published":  normalizePublished(q.Published),
+		"sort":       sort,
+		"dir":        dir,
 	})
+}
+
+func normalizeArticleSort(sort, dir string) (string, string) {
+	if !articleSortColumns[sort] {
+		return "id", "desc"
+	}
+	if strings.EqualFold(dir, "asc") {
+		return sort, "asc"
+	}
+	return sort, "desc"
+}
+
+func normalizePublished(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true":
+		return "1"
+	case "0", "false":
+		return "0"
+	default:
+		return ""
+	}
 }
 
 func Create(r *web.Request) *web.Response {

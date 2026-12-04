@@ -7,9 +7,18 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/models"
 )
+
+func TestRolesIndexFiltersBySearch(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Get("/roles?q=edit").AssertOK().AssertInertia("admin/roles/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("q", "edit")
+		})
+}
 
 func TestAdministratorRoleCannotBeDeletedOrRenamed(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
