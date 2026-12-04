@@ -43,6 +43,7 @@ import (
 	"app/resources"
 	"app/routes"
 	"app/services"
+	"app/workflows"
 )
 
 // Modules are registered for boot order; menu display order uses MenuItem.Order.
@@ -135,6 +136,7 @@ func Options() laravel.Options {
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      scopedJobs(),
+		Workflows: workflows.All,
 
 		Services: laravel.BuildServices(services.New),
 	}

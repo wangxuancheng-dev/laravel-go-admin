@@ -66,6 +66,19 @@ TENANCY_BASE_DOMAIN=localhost
 
 Then migrate, seed, and `laravel dev`. Sign in at http://platform.localhost:8000/login (same seed passwords). `127.0.0.1` / bare `localhost` return **404** when tenancy is on. Details: [docs/tenancy.md](docs/tenancy.md).
 
+### Durable workflow sample
+
+Needs a worker that can delay jobs (`QUEUE_CONNECTION=database` / `redis` / `sqs`):
+
+```powershell
+laravel queue:work
+# other terminal
+laravel workflow:demo
+laravel workflow:show <run-id>
+```
+
+`demo.ping` logs, sleeps (default 5s), then logs again. Framework docs: https://laravel.com/go/docs (Workflows).
+
 ### Production checklist (security defaults)
 
 Before exposing the app: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, strong `APP_KEY`, shared cache (`CACHE_STORE=database` or `redis`), `PASSWORD_BREACH_CHECK=hibp`. Binary deploy needs the binary + `.env` + `public/` (with Vite `build/`) + writable `storage/`; set `SERVER_HOST=0.0.0.0` when needed and `TRUSTED_PROXIES` behind nginx/ALB. Run web, `queue:work`, and `schedule:run` as separate processes (workers scale out; keep one scheduler). Production enables HSTS + CSP via `SecurityHeaders`. Webhook URLs are SSRF-checked; API traffic is quota-limited by plan. Full notes: [docs/security.md](docs/security.md), multi-host queue/scheduler: [docs/tenancy.md](docs/tenancy.md#production-notes).
@@ -84,6 +97,7 @@ Before exposing the app: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL
 - Chinese / English UI, confirm dialogs, mobile navigation; forgot/reset password; email verification
 - Stateless `/api/v1` tokens, API client keys + scopes/service accounts, quotas, webhooks (HMAC + delivery log/retry)
 - Tenant plans, optional backup encryption, impersonation, notifications bell, profile/avatar/sessions
+- Durable workflow sample: `laravel workflow:demo` (`demo.ping` sleeps then logs; needs `queue:work`)
 - Feature tests + `npm test` (Vitest)
 
 ## Tenancy
@@ -156,6 +170,7 @@ laravel dev
 - 贡献与安全默认：[CONTRIBUTING.md](CONTRIBUTING.md)、[docs/security.md](docs/security.md)。
 - 多租户：在平台控制台创建租户时会建库、迁移、同步权限并创建首个管理员（表单里填的账号，不是上面的演示邮箱）。详见 [docs/tenancy.md](docs/tenancy.md)。
 - 队列多租户：任务嵌入 `tenancy.Job`（租户库）或 `tenancy.PlatformJob`（平台库），派发时自动携带租户，worker 端自动切库；未声明的任务启动时直接报错。
+- 持久化工作流样例：另开 `laravel queue:work`，再 `laravel workflow:demo` / `laravel workflow:show <run-id>`（`demo.ping`：打日志 → sleep → 再打日志）。
 - 平台运维：迁移 / 备份 / 恢复 / 删除租户都走队列并记录在租户详情页；恢复与删除要求先暂停租户，删除前自动做最终备份。备份可存本地或 S3/R2（`TENANT_BACKUP_DISK`），按 `TENANT_BACKUP_KEEP` 保留最近 N 份，`TENANT_BACKUP_DAILY=true` 时每天 03:00 自动备份所有正常租户。`laravel tenants:migrate` 批量迁移所有租户。
 - 租户解析缓存：按域名缓存租户 1 分钟，暂停 / 恢复 / 删除租户时自动清除；生产请用共享缓存（`CACHE_STORE=database` 或 `redis`），队列里的变更才能立即同步到 Web 进程。
 - 租户隔离：缓存用 `tenancy.Cache(ctx)`、限流等键用 `tenancy.Key(ctx, ...)`、文件路径用 `tenancy.FilePath(ctx, ...)`，避免不同租户互相覆盖。
