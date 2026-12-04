@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    Activity,
     Bell,
     BookMarked,
     Building2,
@@ -41,6 +42,7 @@ import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
 const icons: Record<string, LucideIcon> = {
+    Activity,
     Bell,
     BookMarked,
     Building2,

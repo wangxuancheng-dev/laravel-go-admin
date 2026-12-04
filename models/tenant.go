@@ -22,9 +22,11 @@ type Tenant struct {
 	DBDriver             string         `json:"db_driver"`
 	DatabaseURL          string         `json:"-"`
 	MigratedAt           *time.Time     `json:"migrated_at"`
+	Notes                *string        `json:"notes"`
 	CreatedAt            time.Time      `json:"created_at"`
 	UpdatedAt            time.Time      `json:"updated_at"`
 	Domains              []TenantDomain `json:"domains,omitzero" model:"has_many"`
+	Tags                 []TenantTag    `json:"tags,omitzero" model:"has_many"`
 }
 
 func (t Tenant) IsServing() bool {
@@ -63,4 +65,13 @@ type TenantDomain struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Tenant    *Tenant   `json:"tenant,omitzero" model:"belongs_to"`
+}
+
+// TenantTag is an operator's label on a tenant, such as "vip" or "migrating".
+type TenantTag struct {
+	ID        int64     `json:"id"`
+	TenantID  int64     `json:"tenant_id"`
+	Tag       string    `json:"tag"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }

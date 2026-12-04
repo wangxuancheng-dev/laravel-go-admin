@@ -753,6 +753,40 @@ export const zh: Record<string, string> = {
     'Articles moved to trash.': '文章已移到回收站。',
     'No matching articles to update.': '没有可更新的文章。',
     'No matching articles to delete.': '没有可删除的文章。',
+
+    // Platform: retries, operation history, tenant notes, plan dates and database moves
+    'Retry {kind} on {tenant}?': '在 {tenant} 上重试“{kind}”？',
+    "This runs the same {kind} again and can replace or remove the tenant's data.":
+        '将再次执行同样的“{kind}”，可能会覆盖或删除该租户的数据。',
+    'This queues the same operation again.': '将把同样的操作重新加入队列。',
+    'View all': '查看全部',
+    'Tenant code': '租户编码',
+    'All operations': '全部操作',
+    'Code, name, domain or notes': '编码、名称、域名或备注',
+    Tag: '标签',
+    Tags: '标签',
+    'All tags': '全部标签',
+    Notes: '备注',
+    'Internal notes': '内部备注',
+    'Only platform operators see these notes.': '仅平台运维人员可见。',
+    'Such as vip or migrating': '例如 VIP、迁库中',
+    'Trial ends': '试用结束',
+    'Plan expires': '套餐到期',
+    'The plan drops to free after the last day. Leave a date empty for no limit.':
+        '过了最后一天后套餐降为免费版。日期留空表示不限期。',
+    'Save the plan of "{name}" as {plan}?': '将“{name}”的套餐保存为 {plan}？',
+    'Point "{name}" at another database?': '将“{name}”切换到另一个数据库？',
+    'The tenant serves from the new database once resumed. Its current database is left as it is.':
+        '恢复租户后将使用新数据库提供服务，当前数据库保持不动。',
+    'Move to another database': '切换数据库',
+    "For a failover or a moved database: it must already hold this tenant's schema.":
+        '用于灾备切换或迁库：新数据库必须已包含该租户的表结构。',
+    'Change database': '切换数据库',
+    'Tenant database changed.': '租户数据库已切换。',
+    "That database can't be reached or holds no tenant schema. The details are in the server log.":
+        '无法连接该数据库，或其中没有租户表结构。详情见服务器日志。',
+    'The tenant no longer exists.': '该租户已不存在。',
+    'Use a YYYY-MM-DD date.': '请使用 YYYY-MM-DD 格式的日期。',
 };
 
 /** Field names as the server words them in validation messages. */

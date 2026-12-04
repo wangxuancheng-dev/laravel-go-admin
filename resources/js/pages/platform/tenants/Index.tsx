@@ -1,12 +1,13 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { Combobox } from '@/components/combobox';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -21,7 +22,9 @@ export default function TenantsIndex({
     q = '',
     status = '',
     plan = '',
+    tag = '',
     plans = [],
+    all_tags: allTags,
     sort = 'id',
     dir = 'desc',
 }: {
@@ -29,7 +32,9 @@ export default function TenantsIndex({
     q?: string;
     status?: string;
     plan?: string;
+    tag?: string;
     plans?: string[];
+    all_tags?: string[];
     sort?: string;
     dir?: string;
 }) {
@@ -38,9 +43,15 @@ export default function TenantsIndex({
     const manage = useCan()('platform.tenants.manage');
     const list = useListQuery(
         '/platform/tenants',
-        { q, status, plan, sort, dir },
+        { q, status, plan, tag, sort, dir },
         { sortable: ['id', 'code', 'name', 'status', 'plan', 'created_at'] },
     );
+
+    // Tags load after the list, so a large tag set never slows the first paint.
+    useEffect(() => {
+        if (allTags === undefined) router.reload({ only: ['all_tags'] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const columns = useMemo(
         () => [
@@ -51,12 +62,23 @@ export default function TenantsIndex({
             column.accessor('name', {
                 header: t('Name'),
                 cell: ({ row }) => (
-                    <Link
-                        className="font-medium underline-offset-4 hover:underline"
-                        href={`/platform/tenants/${row.original.id}`}
-                    >
-                        {row.original.name}
-                    </Link>
+                    <div className="space-y-1">
+                        <Link
+                            className="font-medium underline-offset-4 hover:underline"
+                            href={`/platform/tenants/${row.original.id}`}
+                        >
+                            {row.original.name}
+                        </Link>
+                        {row.original.tags && row.original.tags.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                                {row.original.tags.map((item) => (
+                                    <Badge key={item.id} variant="secondary" className="px-1.5 py-0 text-[11px]">
+                                        {item.tag}
+                                    </Badge>
+                                ))}
+                            </div>
+                        ) : null}
+                    </div>
                 ),
             }),
             column.accessor('status', {
@@ -95,13 +117,14 @@ export default function TenantsIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Code, name, or domain')}
+                    searchPlaceholder={t('Code, name, domain or notes')}
                     fields={{
                         status: {
                             label: t('Status'),
                             display: (value) => t(value.charAt(0).toUpperCase() + value.slice(1)),
                         },
                         plan: { label: t('Plan'), display: (value) => t(value) },
+                        tag: { label: t('Tag') },
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
@@ -126,6 +149,17 @@ export default function TenantsIndex({
                             options={plans.map((name) => ({ value: name, label: t(name) }))}
                             value={list.values.plan}
                             onChange={(value) => list.set({ plan: value })}
+                        />
+                    </FilterField>
+                    <FilterField id="tag" label={t('Tag')}>
+                        <Combobox
+                            id="tag"
+                            className="w-40"
+                            clearable
+                            placeholder={t('All tags')}
+                            options={(allTags ?? []).map((name) => ({ value: name, label: name }))}
+                            value={list.values.tag}
+                            onChange={(value) => list.set({ tag: value })}
                         />
                     </FilterField>
                 </ListFilters>

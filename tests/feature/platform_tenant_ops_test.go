@@ -1,0 +1,193 @@
+package feature_test
+
+import (
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
+
+	"app/actions/tenants"
+	"app/internal/tenancy"
+	"app/jobs"
+	"app/models"
+)
+
+func tenantPath(tenant models.Tenant) string {
+	return platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+}
+
+func TestFailedOperationsCanBeRetried(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	queued := queuetest.New(client)
+	backup := "acme-20260101.sqlite"
+	failed := models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationRestore,
+		Status: models.OperationFailed, Backup: &backup,
+	}
+	succeeded := models.TenantOperation{
+		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationMigrate, Status: models.OperationSucceeded,
+	}
+	for _, op := range []*models.TenantOperation{&failed, &succeeded} {
+		if err := model.Create(client.Context(), op); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&admin).From(platformURL + "/platform/operations?status=failed")
+	retry := func(op models.TenantOperation) string {
+		return platformURL + "/platform/operations/" + strconv.FormatInt(op.ID, 10) + "/retry"
+	}
+
+	as.Post(retry(failed), url.Values{}).AssertRedirect(platformURL+"/platform/operations?status=failed").
+		AssertFlash("error", "Suspend the tenant first.")
+
+	if err := tenants.SetStatus(client.Context(), &tenant, models.TenantSuspended); err != nil {
+		t.Fatal(err)
+	}
+	as.Post(retry(failed), url.Values{}).AssertFlash("status", "Operation queued.")
+	client.AssertDatabaseHas("tenant_operations", db.Values{
+		"kind": models.OperationRestore, "status": models.OperationQueued, "backup": backup,
+	})
+	queued.AssertPushedTimes[jobs.RunTenantOperation](1)
+
+	as.Post(retry(failed), url.Values{}).AssertFlash("error", "Another operation on this tenant hasn't finished yet.")
+	as.Post(retry(succeeded), url.Values{}).AssertStatus(409)
+}
+
+func TestOperationsHistoryFiltersAcrossTenants(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	for i, op := range []models.TenantOperation{
+		{TenantID: 1, TenantCode: "acme", Kind: models.OperationBackup, Status: models.OperationFailed},
+		{TenantID: 2, TenantCode: "globex", Kind: models.OperationBackup, Status: models.OperationFailed},
+		{TenantID: 2, TenantCode: "globex", Kind: models.OperationMigrate, Status: models.OperationSucceeded},
+	} {
+		op.OperatorName = "op" + strconv.Itoa(i)
+		if err := model.Create(client.Context(), &op); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/operations?status=failed&q=glob").AssertOK().
+		AssertInertia("platform/operations/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("operations.data", 1)
+			props.Equals("operations.data.0.tenant_code", "globex")
+			props.Equals("operations.data.0.kind", models.OperationBackup)
+			props.Missing("operations.total")
+			props.Etc()
+		})
+}
+
+func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	ctx := client.Context()
+	path := tenantPath(tenant)
+	as := client.ActingAs(&admin)
+
+	copyPath := tenancy.StoragePath(ctx, "tenants", "acme-failover.sqlite")
+	if err := tenancy.PoolFrom(ctx).CloseAll(); err != nil {
+		t.Fatal(err)
+	}
+	copyFile(t, tenancy.StoragePath(ctx, "tenants", "acme.sqlite"), copyPath)
+	target := "sqlite:" + filepath.ToSlash(copyPath)
+
+	as.Put(path+"/database", url.Values{"database_url": {target}}).AssertStatus(409)
+
+	if err := tenants.SetStatus(ctx, &tenant, models.TenantSuspended); err != nil {
+		t.Fatal(err)
+	}
+	missing := "sqlite:" + filepath.ToSlash(tenancy.StoragePath(ctx, "tenants", "nowhere.sqlite"))
+	as.Put(path+"/database", url.Values{"database_url": {missing}}).AssertInvalid("database_url")
+	if _, err := os.Stat(tenancy.StoragePath(ctx, "tenants", "nowhere.sqlite")); !os.IsNotExist(err) {
+		t.Fatal("checking a missing SQLite database created it")
+	}
+
+	as.Put(path+"/database", url.Values{"database_url": {target}}).AssertRedirect(path).
+		AssertFlash("status", "Tenant database changed.")
+	moved := findTenant(t, client, "acme")
+	if dsn, _ := crypt.DecryptString(ctx, moved.DatabaseURL); dsn != target {
+		t.Fatalf("database url = %q, want %q", dsn, target)
+	}
+	acme, err := tenancy.Enter(ctx, moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := model.Query[models.User]().Where("email", "=", "owner@acme.test").Exists(acme); !ok {
+		t.Fatal("the new database should serve the tenant's users")
+	}
+}
+
+func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	path := tenantPath(tenant)
+	as := client.ActingAs(&admin)
+
+	as.Put(path+"/plan", url.Values{
+		"plan": {"pro"}, "trial_ends_at": {"2026-12-31"}, "plan_expires_at": {"2027-01-31"}, "tz": {"Asia/Shanghai"},
+	}).AssertRedirect(path)
+	saved := findTenant(t, client, "acme")
+	if want := time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC); saved.TrialEndsAt == nil || !saved.TrialEndsAt.Equal(want) {
+		t.Fatalf("trial ends %v, want %v", saved.TrialEndsAt, want)
+	}
+	if want := time.Date(2027, 1, 31, 16, 0, 0, 0, time.UTC); saved.PlanExpiresAt == nil || !saved.PlanExpiresAt.Equal(want) {
+		t.Fatalf("plan expires %v, want %v", saved.PlanExpiresAt, want)
+	}
+
+	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {"31/12/2026"}}).AssertInvalid("trial_ends_at")
+	as.Put(path+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(path)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "trial_ends_at": nil, "plan_expires_at": nil})
+}
+
+func TestTenantNotesAndTagsAreSearchable(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, DatabaseURL: "unused"}
+	if err := model.Create(client.Context(), &other); err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&admin)
+
+	as.PutJSON(tenantPath(tenant), map[string]any{
+		"name":  "Acme",
+		"notes": "Moving to the Frankfurt cluster.",
+		"tags":  []string{"VIP", " migrating ", "vip"},
+	}).AssertRedirect(tenantPath(tenant))
+	client.AssertDatabaseCount("tenant_tags", 2)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "notes": "Moving to the Frankfurt cluster."})
+
+	as.Get(platformURL + "/platform/tenants?tag=VIP").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("tenants.total", 1)
+		props.Equals("tenants.data.0.code", "acme")
+		props.Equals("tenants.data.0.tags.1.tag", "migrating")
+		props.Etc()
+	})
+	as.Get(platformURL+"/platform/tenants?q=frankfurt").AssertProp("tenants.total", 1)
+	as.Get(platformURL+"/platform/tenants").AssertPropMissing("all_tags").
+		ReloadOnly("all_tags").
+		AssertProp("all_tags", []string{"VIP", "migrating"})
+
+	as.PutJSON(tenantPath(tenant), map[string]any{"name": "Acme", "tags": []string{}}).AssertRedirect(tenantPath(tenant))
+	client.AssertDatabaseCount("tenant_tags", 0)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "notes": nil})
+}
+
+func copyFile(t *testing.T, from, to string) {
+	t.Helper()
+	data, err := os.ReadFile(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(to, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

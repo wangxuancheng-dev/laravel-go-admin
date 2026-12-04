@@ -76,6 +76,7 @@ type IndexQuery struct {
 	Q      string `json:"q"`
 	Status string `json:"status"`
 	Plan   string `json:"plan"`
+	Tag    string `json:"tag"`
 	Sort   string `json:"sort"`
 	Dir    string `json:"dir"`
 }
@@ -85,6 +86,7 @@ func (q *IndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Status, rule.In("", models.TenantPending, models.TenantReady, models.TenantSuspended)),
 		rule.Field(&q.Plan, rule.Max(50)),
+		rule.Field(&q.Tag, rule.Max(30)),
 	)
 }
 
@@ -93,12 +95,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[models.Tenant]().With("domains")
+	query := model.Query[models.Tenant]().With("domains", "tags")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		pattern := "%" + queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
 			return g.WhereLike("code", pattern, false).
 				OrWhereLike("name", pattern, false).
+				OrWhereLike("notes", pattern, false).
 				OrWhereHas("domains", func(d *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
 					return d.WhereLike("host", pattern, false)
 				})
@@ -110,6 +113,11 @@ func Index(r *web.Request) *web.Response {
 	if plan := strings.TrimSpace(q.Plan); plan != "" {
 		query = query.Where("plan", "=", plan)
 	}
+	if tag := strings.TrimSpace(q.Tag); tag != "" {
+		query = query.WhereHas("tags", func(t *model.Builder[models.TenantTag]) *model.Builder[models.TenantTag] {
+			return t.Where("tag", "=", tag)
+		})
+	}
 	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
 	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
@@ -117,13 +125,15 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("platform/tenants/Index", inertia.Props{
-		"tenants": page.WithQueryString(),
-		"q":       strings.TrimSpace(q.Q),
-		"status":  q.Status,
-		"plan":    strings.TrimSpace(q.Plan),
-		"sort":    sort.Column,
-		"dir":     sort.Dir,
-		"plans":   features.Plans(),
+		"tenants":  page.WithQueryString(),
+		"q":        strings.TrimSpace(q.Q),
+		"status":   q.Status,
+		"plan":     strings.TrimSpace(q.Plan),
+		"tag":      strings.TrimSpace(q.Tag),
+		"sort":     sort.Column,
+		"dir":      sort.Dir,
+		"plans":    features.Plans(),
+		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 	})
 }
 
@@ -156,11 +166,15 @@ func Store(r *web.Request) *web.Response {
 type ProfileForm struct {
 	Name    string   `json:"name"`
 	Domains []string `json:"domains"`
+	Notes   string   `json:"notes"`
+	Tags    []string `json:"tags"`
 }
 
 func (f *ProfileForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.Notes, rule.Max(5000)),
+		rule.Field(&f.Tags, rule.Max(10), rule.Each(rule.Required, rule.Max(30))),
 		rule.Field(&f.Domains, rule.Max(10), rule.Each(
 			rule.Max(253),
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
@@ -191,7 +205,13 @@ func Update(r *web.Request) *web.Response {
 			return web.Invalid("domains", "That domain is already assigned to another tenant.")
 		}
 	}
-	if err := tenants.UpdateProfile(r, &tenant, form.Name, hosts); err != nil {
+	profile := tenants.Profile{
+		Name:    form.Name,
+		Domains: hosts,
+		Notes:   strings.TrimSpace(form.Notes),
+		Tags:    uniqueTags(form.Tags),
+	}
+	if err := tenants.UpdateProfile(r, &tenant, profile); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Tenant profile updated.")
@@ -204,7 +224,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	tenant, err = model.Query[models.Tenant]().With("domains").Find(r, tenant.ID)
+	tenant, err = model.Query[models.Tenant]().With("domains", "tags").Find(r, tenant.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -244,6 +264,7 @@ func Show(r *web.Request) *web.Response {
 		"plans":         features.Plans(),
 		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),
 		"impersonation": r.Session().Get("impersonation"),
+		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 		"tenant_users":  inertia.Optional(func(context.Context) ([]string, error) { return userEmails(r, tenant), nil }),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),
@@ -271,6 +292,23 @@ func userEmails(r *web.Request, tenant models.Tenant) []string {
 		return []string{}
 	}
 	return emails
+}
+
+// allTags lists the tags in use on any tenant, for the tag pickers.
+func allTags(ctx context.Context) ([]string, error) {
+	return model.Query[models.TenantTag]().Distinct().OrderBy("tag").Limit(500).Pluck[string](ctx, "tag")
+}
+
+// uniqueTags trims tags and drops repeats that differ only in case.
+func uniqueTags(tags []string) []string {
+	out := []string{}
+	for _, tag := range tags {
+		tag = strings.TrimSpace(tag)
+		if tag != "" && !slices.ContainsFunc(out, func(seen string) bool { return strings.EqualFold(seen, tag) }) {
+			out = append(out, tag)
+		}
+	}
+	return out
 }
 
 // uniqueHosts drops repeated hosts, keeping the first one as the primary domain.

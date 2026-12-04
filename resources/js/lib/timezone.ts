@@ -78,3 +78,13 @@ export function dayRangeUTC(timezone: Timezone, day: string): { from: string; to
         to: localInputToUTC(timezone, `${addCalendarDay(day)}T00:00:00`),
     };
 }
+
+/**
+ * The last local calendar day a deadline covers. The server stores a day's
+ * deadline as the instant the next day starts, so step back a moment first.
+ */
+export function lastLocalDay(timezone: Timezone, deadline: string | null | undefined): string {
+    if (!deadline) return '';
+    const shifted = new Date(new Date(deadline).getTime() - 1 + (timezone === 'UTC' ? 0 : 8 * 3600_000));
+    return shifted.toISOString().slice(0, 10);
+}

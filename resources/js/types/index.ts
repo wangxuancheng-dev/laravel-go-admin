@@ -104,10 +104,20 @@ export type Tenant = {
     name: string;
     status: TenantStatus;
     plan: string;
+    trial_ends_at?: string | null;
+    plan_expires_at?: string | null;
+    stripe_customer_id?: string | null;
     db_driver: string;
+    notes?: string | null;
     migrated_at: string | null;
     created_at: string;
     domains?: TenantDomain[];
+    tags?: TenantTag[];
+};
+
+export type TenantTag = {
+    id: number;
+    tag: string;
 };
 
 export type ImpersonationToken = {
@@ -125,6 +135,8 @@ export type TenantOperationKind = 'migrate' | 'backup' | 'restore' | 'delete';
 
 export type TenantOperation = {
     id: number;
+    tenant_id: number;
+    tenant_code: string;
     kind: TenantOperationKind;
     status: 'queued' | 'running' | 'succeeded' | 'failed';
     backup: string | null;

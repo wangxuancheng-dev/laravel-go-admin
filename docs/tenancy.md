@@ -118,6 +118,10 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Create (`POST /platform/tenants`) | Validates code (slug, unique), domains and DB URL; stores the URL encrypted with `APP_KEY`; creates the database (default `storage/tenants/{code}.sqlite`), runs `migrations.Tenant()`, syncs permissions and creates the first administrator from the form. On failure the tenant row is removed; the form shows a generic message and the cause goes to the server log. |
 | Suspend / resume (`POST` / `DELETE …/{tenant}/suspension`) | `ready` ⇄ `suspended`. |
 | Operations (`POST …/{tenant}/operations`, `kind=…`) | Queued as `RunTenantOperation`, recorded in `tenant_operations` and shown on the tenant page. One operation per tenant at a time (a lost one frees the tenant after an hour). |
+| Retry (`POST /platform/operations/{operation}/retry`) | Queues a failed operation again with the same kind (and, for a restore, the same backup), under the same rules. `/platform/operations` lists every tenant's operations, filterable by tenant code, kind and status. |
+| Change database (`PUT …/{tenant}/database`) | Suspended tenants only, with no operation running. Opens the new URL on a connection of its own and requires a `users` table there (a missing SQLite file is refused, not created), then stores the URL, closes the old pool and forgets the cached hosts. Nothing is copied: restore or replicate the data first. A previous SQLite file under `storage/tenants` is removed by the daily orphan cleanup. |
+| Plan (`PUT …/{tenant}/plan`) | `plan`, plus optional `trial_ends_at` / `plan_expires_at` as `YYYY-MM-DD` in `tz` (lasting through that day) or RFC 3339. An omitted date is cleared. |
+| Profile (`PUT …/{tenant}`) | Name, custom domains, internal `notes` and up to 10 `tags` (`tenant_tags`). The tenant list searches notes and filters by `tag`. |
 
 | Operation | Requires | Does |
 |-----------|----------|------|

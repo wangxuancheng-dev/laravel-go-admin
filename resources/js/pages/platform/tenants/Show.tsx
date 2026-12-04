@@ -1,9 +1,10 @@
 import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { Combobox } from '@/components/combobox';
+import { Combobox, MultiCombobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
+import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
+import { lastLocalDay, useTimezone } from '@/lib/timezone';
 import { useCan } from '@/lib/utils';
 import type {
     BackupPolicy,
@@ -41,26 +43,8 @@ type Props = {
     features?: string[];
     impersonation?: ImpersonationToken | null;
     tenant_users?: string[];
+    all_tags?: string[];
 };
-
-const kindLabels: Record<TenantOperationKind, string> = {
-    migrate: 'Migrate',
-    backup: 'Back up',
-    restore: 'Restore',
-    delete: 'Delete',
-};
-
-function OperationStatus({ status }: { status: TenantOperation['status'] }) {
-    const t = useT();
-    if (status === 'succeeded') return <Badge variant="success">{t('Succeeded')}</Badge>;
-    if (status === 'failed') return <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>;
-    return (
-        <Badge variant="secondary" className="gap-1">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500" />
-            {status === 'queued' ? t('Queued') : t('Running')}
-        </Badge>
-    );
-}
 
 export default function TenantShow({
     tenant,
@@ -73,13 +57,21 @@ export default function TenantShow({
     features = [],
     impersonation,
     tenant_users,
+    all_tags: allTags,
 }: Props) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
+    const timezone = useTimezone();
     const confirm = useConfirm();
     const manage = useCan()('platform.tenants.manage');
     const [busy, setBusy] = useState(false);
     const [plan, setPlan] = useState(tenant.plan || 'free');
+    const savedTrial = lastLocalDay(timezone, tenant.trial_ends_at);
+    const savedExpiry = lastLocalDay(timezone, tenant.plan_expires_at);
+    const [trialEnds, setTrialEnds] = useState(savedTrial);
+    const [planExpires, setPlanExpires] = useState(savedExpiry);
+    const [databaseURL, setDatabaseURL] = useState('');
+    const [databaseError, setDatabaseError] = useState('');
     const [impersonateEmail, setImpersonateEmail] = useState('');
     // Flash lasts one response; keep the link after the page polls.
     const flashedInvite = usePage().flash.invite_link;
@@ -97,7 +89,10 @@ export default function TenantShow({
 
     useEffect(() => {
         setPlan(tenant.plan || 'free');
-    }, [tenant.plan]);
+        setTrialEnds(savedTrial);
+        setPlanExpires(savedExpiry);
+    }, [tenant.plan, savedTrial, savedExpiry]);
+    const planChanged = plan !== (tenant.plan || 'free') || trialEnds !== savedTrial || planExpires !== savedExpiry;
 
     // Operations run on a queue worker; refresh while one is unfinished.
     const poll = usePoll(
@@ -121,6 +116,10 @@ export default function TenantShow({
         if (pickUsers && tenant_users === undefined) router.reload({ only: ['tenant_users'] });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pickUsers]);
+    useEffect(() => {
+        if (manage && allTags === undefined) router.reload({ only: ['all_tags'] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [manage]);
 
     async function migrate() {
         if (
@@ -199,21 +198,49 @@ export default function TenantShow({
         }
     }
 
-    const [editName, setEditName] = useState(tenant.name);
-    const [editDomains, setEditDomains] = useState((tenant.domains ?? []).map((d) => d.host).join('\n'));
-
     const savedDomains = (tenant.domains ?? []).map((d) => d.host).join('\n');
-    useUnsavedChanges(editName !== tenant.name || editDomains.trim() !== savedDomains);
+    const savedTags = (tenant.tags ?? []).map((tag) => tag.tag);
+    const [editName, setEditName] = useState(tenant.name);
+    const [editDomains, setEditDomains] = useState(savedDomains);
+    const [editNotes, setEditNotes] = useState(tenant.notes ?? '');
+    const [editTags, setEditTags] = useState(savedTags);
+    const profileChanged =
+        editName !== tenant.name ||
+        editDomains.trim() !== savedDomains ||
+        editNotes.trim() !== (tenant.notes ?? '') ||
+        editTags.join('\n') !== savedTags.join('\n');
+    useUnsavedChanges(profileChanged || planChanged || databaseURL !== '');
 
     useEffect(() => {
         setEditName(tenant.name);
         setEditDomains((tenant.domains ?? []).map((d) => d.host).join('\n'));
-    }, [tenant.name, tenant.domains]);
+        setEditNotes(tenant.notes ?? '');
+        setEditTags((tenant.tags ?? []).map((tag) => tag.tag));
+    }, [tenant.name, tenant.domains, tenant.notes, tenant.tags]);
 
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
         [t('Plan'), t(tenant.plan || 'free')],
+        ...(tenant.trial_ends_at ? [[t('Trial ends'), savedTrial] as [string, ReactNode]] : []),
+        ...(tenant.plan_expires_at ? [[t('Plan expires'), savedExpiry] as [string, ReactNode]] : []),
+        ...(savedTags.length > 0
+            ? [
+                  [
+                      t('Tags'),
+                      <span className="flex flex-wrap gap-1">
+                          {savedTags.map((tag) => (
+                              <Badge key={tag} variant="secondary">
+                                  {tag}
+                              </Badge>
+                          ))}
+                      </span>,
+                  ] as [string, ReactNode],
+              ]
+            : []),
+        ...(tenant.notes
+            ? [[t('Notes'), <span className="whitespace-pre-wrap">{tenant.notes}</span>] as [string, ReactNode]]
+            : []),
         [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
         [t('Created'), formatDateTime(tenant.created_at)],
@@ -228,6 +255,8 @@ export default function TenantShow({
                     .split('\n')
                     .map((line) => line.trim().toLowerCase())
                     .filter(Boolean),
+                notes: editNotes.trim(),
+                tags: editTags,
             },
             options,
         );
@@ -243,12 +272,43 @@ export default function TenantShow({
     async function savePlan() {
         if (
             await confirm({
-                title: t('Change the plan of "{name}" to {plan}?', { name: tenant.name, plan: t(plan) }),
+                title: t('Save the plan of "{name}" as {plan}?', { name: tenant.name, plan: t(plan) }),
                 description: t('Features not included in the new plan are turned off right away.'),
                 confirmLabel: t('Save plan'),
             })
         ) {
-            router.put(`${path}/plan`, { plan }, options);
+            router.put(
+                `${path}/plan`,
+                { plan, trial_ends_at: trialEnds, plan_expires_at: planExpires, tz: timezone },
+                options,
+            );
+        }
+    }
+
+    async function changeDatabase() {
+        if (
+            await confirm({
+                title: t('Point "{name}" at another database?', { name: tenant.name }),
+                description: t(
+                    'The tenant serves from the new database once resumed. Its current database is left as it is.',
+                ),
+                confirmLabel: t('Change database'),
+                destructive: true,
+                requireText: tenant.code,
+            })
+        ) {
+            router.put(
+                `${path}/database`,
+                { database_url: databaseURL.trim() },
+                {
+                    ...options,
+                    onSuccess: () => {
+                        setDatabaseURL('');
+                        setDatabaseError('');
+                    },
+                    onError: (errors) => setDatabaseError(errors.database_url ?? ''),
+                },
+            );
         }
     }
 
@@ -317,7 +377,38 @@ export default function TenantShow({
                                             placeholder={t('Custom domains (optional, one per line)')}
                                         />
                                     </div>
-                                    <Button size="sm" disabled={busy || !editName.trim()} onClick={saveProfile}>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="tenant-tags">{t('Tags')}</Label>
+                                        <MultiCombobox
+                                            id="tenant-tags"
+                                            creatable
+                                            disabled={busy}
+                                            placeholder={t('Such as vip or migrating')}
+                                            options={[...new Set([...(allTags ?? []), ...editTags])].map((tag) => ({
+                                                value: tag,
+                                                label: tag,
+                                            }))}
+                                            value={editTags}
+                                            onChange={setEditTags}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="tenant-notes">{t('Internal notes')}</Label>
+                                        <textarea
+                                            id="tenant-notes"
+                                            className="min-h-24 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm"
+                                            value={editNotes}
+                                            disabled={busy}
+                                            maxLength={5000}
+                                            onChange={(e) => setEditNotes(e.target.value)}
+                                            placeholder={t('Only platform operators see these notes.')}
+                                        />
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        disabled={busy || !editName.trim() || !profileChanged}
+                                        onClick={saveProfile}
+                                    >
                                         {t('Save profile')}
                                     </Button>
                                 </div>
@@ -396,14 +487,15 @@ export default function TenantShow({
                                                 <TableHead>{t('Queued')}</TableHead>
                                                 <TableHead>{t('Finished')}</TableHead>
                                                 <TableHead>{t('Result')}</TableHead>
+                                                {manage && <TableHead />}
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {operations.map((op) => (
                                                 <TableRow key={op.id}>
-                                                    <TableCell>{t(kindLabels[op.kind])}</TableCell>
+                                                    <TableCell>{t(operationKindLabels[op.kind])}</TableCell>
                                                     <TableCell>
-                                                        <OperationStatus status={op.status} />
+                                                        <OperationStatusBadge status={op.status} />
                                                     </TableCell>
                                                     <TableCell>{op.operator_name || t('System')}</TableCell>
                                                     <TableCell>{formatDateTime(op.created_at)}</TableCell>
@@ -411,6 +503,11 @@ export default function TenantShow({
                                                     <TableCell className="max-w-md text-xs break-words">
                                                         {op.message || '-'}
                                                     </TableCell>
+                                                    {manage && (
+                                                        <TableCell className="text-right">
+                                                            {!locked && <RetryOperationButton operation={op} />}
+                                                        </TableCell>
+                                                    )}
                                                 </TableRow>
                                             ))}
                                         </TableBody>
@@ -438,7 +535,32 @@ export default function TenantShow({
                                         onChange={setPlan}
                                     />
                                 </div>
-                                <Button disabled={busy || plan === (tenant.plan || 'free')} onClick={savePlan}>
+                                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="trial-ends">{t('Trial ends')}</Label>
+                                        <Input
+                                            id="trial-ends"
+                                            type="date"
+                                            value={trialEnds}
+                                            disabled={busy}
+                                            onChange={(e) => setTrialEnds(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="plan-expires">{t('Plan expires')}</Label>
+                                        <Input
+                                            id="plan-expires"
+                                            type="date"
+                                            value={planExpires}
+                                            disabled={busy}
+                                            onChange={(e) => setPlanExpires(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <p className="text-xs text-zinc-500">
+                                    {t('The plan drops to free after the last day. Leave a date empty for no limit.')}
+                                </p>
+                                <Button disabled={busy || !planChanged} onClick={savePlan}>
                                     {t('Save plan')}
                                 </Button>
                             </CardContent>
@@ -596,6 +718,34 @@ export default function TenantShow({
                                         <Button variant="destructive" disabled={locked} onClick={destroy}>
                                             {t('Delete tenant')}
                                         </Button>
+                                        <div className="mt-2 space-y-2 border-t border-zinc-100 pt-3">
+                                            <Label htmlFor="database-url">{t('Move to another database')}</Label>
+                                            <Input
+                                                id="database-url"
+                                                className="font-mono text-xs"
+                                                value={databaseURL}
+                                                disabled={locked}
+                                                aria-invalid={databaseError ? true : undefined}
+                                                placeholder="postgres://user:pass@host:5432/acme"
+                                                onChange={(e) => setDatabaseURL(e.target.value)}
+                                            />
+                                            {databaseError ? (
+                                                <p className="text-xs text-red-600">{t(databaseError)}</p>
+                                            ) : (
+                                                <p className="text-xs text-zinc-500">
+                                                    {t(
+                                                        "For a failover or a moved database: it must already hold this tenant's schema.",
+                                                    )}
+                                                </p>
+                                            )}
+                                            <Button
+                                                variant="outline"
+                                                disabled={locked || !databaseURL.trim()}
+                                                onClick={changeDatabase}
+                                            >
+                                                {t('Change database')}
+                                            </Button>
+                                        </div>
                                     </>
                                 ) : (
                                     <Button

@@ -8,7 +8,9 @@ import (
 	"app/handlers/entitlements"
 	"app/handlers/impersonation"
 	"app/handlers/invites"
+	"app/handlers/operationretries"
 	"app/handlers/platformdashboard"
+	"app/handlers/tenantdatabases"
 	"app/handlers/tenantoperations"
 	"app/handlers/tenantplans"
 	"app/handlers/tenants"
@@ -26,6 +28,7 @@ var Module = module.Module{
 		Menus: []module.MenuItem{
 			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view", Order: 100},
 			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Order: 200},
+			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Order: 205},
 			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Order: 210},
 		},
 		Routes: routes,
@@ -36,6 +39,7 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "platform.tenants.view"}).Group(func(route *routing.Router) {
 		route.Get("/platform/dashboard", platformdashboard.Show).Name("platform.dashboard")
 		route.Get("/platform/tenants", tenants.Index).Name("platform.tenants.index")
+		route.Get("/platform/operations", tenantoperations.Index).Name("platform.operations.index")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
@@ -47,6 +51,8 @@ func routes(route *routing.Router) {
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
 		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
+		route.Put("/platform/tenants/{tenant}/database", tenantdatabases.Update).Name("platform.tenants.database.update")
+		route.Post("/platform/operations/{operation}/retry", operationretries.Store).Name("platform.operations.retry.store")
 		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")
 		route.Post("/platform/tenants/{tenant}/impersonation", impersonation.Store).Name("platform.tenants.impersonation.store")
 		route.Post("/platform/tenants/{tenant}/invites", invites.Store).Name("platform.tenants.invites.store")

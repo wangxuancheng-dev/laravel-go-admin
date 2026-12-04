@@ -1,8 +1,11 @@
+import { Link } from '@inertiajs/react';
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-export function StatCard({ title, value }: { title: string; value: number }) {
-    return (
-        <Card>
+/** A headline number; with href it opens the list behind it. */
+export function StatCard({ title, value, href }: { title: string; value: number; href?: string }) {
+    const card = (
+        <Card className={href ? 'transition-colors hover:border-zinc-300 hover:bg-zinc-50' : undefined}>
             <CardHeader>
                 <CardTitle className="text-sm font-medium text-zinc-500">{title}</CardTitle>
             </CardHeader>
@@ -10,5 +13,15 @@ export function StatCard({ title, value }: { title: string; value: number }) {
                 <div className="text-3xl font-semibold tracking-tight">{value.toLocaleString()}</div>
             </CardContent>
         </Card>
+    );
+    return href ? (
+        <Link
+            href={href}
+            className="block rounded-xl focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+        >
+            {card}
+        </Link>
+    ) : (
+        card
     );
 }

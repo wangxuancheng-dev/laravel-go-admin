@@ -1,0 +1,65 @@
+import { router } from '@inertiajs/react';
+import { RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+
+import { useConfirm } from '@/components/confirm-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useT } from '@/lib/i18n';
+import type { TenantOperation, TenantOperationKind } from '@/types';
+
+export const operationKindLabels: Record<TenantOperationKind, string> = {
+    migrate: 'Migrate',
+    backup: 'Back up',
+    restore: 'Restore',
+    delete: 'Delete',
+};
+
+export function OperationStatusBadge({ status }: { status: TenantOperation['status'] }) {
+    const t = useT();
+    if (status === 'succeeded') return <Badge variant="success">{t('Succeeded')}</Badge>;
+    if (status === 'failed') return <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>;
+    return (
+        <Badge variant="secondary" className="gap-1">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500" />
+            {status === 'queued' ? t('Queued') : t('Running')}
+        </Badge>
+    );
+}
+
+/** Queues a failed operation again from where it stopped: same kind, same backup. */
+export function RetryOperationButton({ operation }: { operation: TenantOperation }) {
+    const t = useT();
+    const confirm = useConfirm();
+    const [busy, setBusy] = useState(false);
+    if (operation.status !== 'failed') return null;
+
+    async function retry() {
+        const kind = t(operationKindLabels[operation.kind] ?? operation.kind);
+        const destructive = operation.kind === 'restore' || operation.kind === 'delete';
+        if (
+            !(await confirm({
+                title: t('Retry {kind} on {tenant}?', { kind, tenant: operation.tenant_code }),
+                description: destructive
+                    ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
+                    : t('This queues the same operation again.'),
+                confirmLabel: t('Retry'),
+                destructive,
+            }))
+        ) {
+            return;
+        }
+        router.post(
+            `/platform/operations/${operation.id}/retry`,
+            {},
+            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
+        );
+    }
+
+    return (
+        <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t('Retry')}
+        </Button>
+    );
+}

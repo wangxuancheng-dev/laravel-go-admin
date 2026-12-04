@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { formatDateTime } from '@/lib/i18n';
-import { dayRangeUTC, localInputToUTC } from '@/lib/timezone';
+import { dayRangeUTC, lastLocalDay, localInputToUTC } from '@/lib/timezone';
 
 describe('timezone conversion', () => {
     it('maps a UTC+8 local input to the UTC instant', () => {
@@ -24,5 +24,11 @@ describe('timezone conversion', () => {
         const value = '2026-03-03T00:30:00.000Z';
         expect(formatDateTime('en', 'UTC', value)).toMatch(/03\/03\/2026.*00:30:00/);
         expect(formatDateTime('en', 'Asia/Shanghai', value)).toMatch(/03\/03\/2026.*08:30:00/);
+    });
+
+    it('shows a stored deadline as the last day it covers', () => {
+        expect(lastLocalDay('Asia/Shanghai', '2026-12-31T16:00:00Z')).toBe('2026-12-31');
+        expect(lastLocalDay('UTC', '2027-01-01T00:00:00Z')).toBe('2026-12-31');
+        expect(lastLocalDay('UTC', null)).toBe('');
     });
 });

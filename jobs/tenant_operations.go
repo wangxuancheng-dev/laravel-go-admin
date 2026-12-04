@@ -68,11 +68,7 @@ func claim(ctx context.Context, tenant models.Tenant, kind, backup string, opera
 	}
 
 	err := db.Transaction(tenancy.Platform(ctx), func(ctx context.Context) error {
-		busy, err := model.Query[models.TenantOperation]().
-			Where("tenant_id", "=", tenant.ID).
-			WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
-			Where("updated_at", ">", date.Now(ctx).Add(-staleAfter)).
-			Exists(ctx)
+		busy, err := TenantBusy(ctx, tenant.ID)
 		if err != nil {
 			return err
 		}
@@ -88,6 +84,15 @@ func claim(ctx context.Context, tenant models.Tenant, kind, backup string, opera
 		return then(ctx, op)
 	})
 	return op, err
+}
+
+// TenantBusy reports whether an operation on the tenant is queued or running.
+func TenantBusy(ctx context.Context, tenantID int64) (bool, error) {
+	return model.Query[models.TenantOperation]().
+		Where("tenant_id", "=", tenantID).
+		WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
+		Where("updated_at", ">", date.Now(ctx).Add(-staleAfter)).
+		Exists(ctx)
 }
 
 // RunTenantOperation performs a queued TenantOperation and records its outcome.

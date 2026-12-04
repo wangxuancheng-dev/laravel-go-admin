@@ -100,36 +100,61 @@ func SetStatus(ctx context.Context, tenant *models.Tenant, status string) error 
 	return nil
 }
 
-// UpdateProfile changes the display name and custom domains (code stays fixed).
-func UpdateProfile(ctx context.Context, tenant *models.Tenant, name string, domains []string) error {
+// Profile is what operators edit on a tenant; its code stays fixed.
+type Profile struct {
+	Name    string
+	Domains []string
+	Notes   string
+	Tags    []string
+}
+
+// UpdateProfile replaces the tenant's name, custom domains, notes and tags.
+func UpdateProfile(ctx context.Context, tenant *models.Tenant, profile Profile) error {
 	platform := tenancy.Platform(ctx)
 	oldHosts, err := tenancy.Hosts(ctx, *tenant)
 	if err != nil {
 		return err
 	}
+	var notes *string
+	if profile.Notes != "" {
+		notes = &profile.Notes
+	}
 	err = db.Transaction(platform, func(tx context.Context) error {
-		if err := model.Update(tx, tenant, db.Values{"name": name}); err != nil {
+		if err := model.Update(tx, tenant, db.Values{"name": profile.Name, "notes": notes}); err != nil {
 			return err
 		}
-		tenant.Name = name
+		tenant.Name, tenant.Notes = profile.Name, notes
 		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(tx); err != nil {
 			return err
 		}
-		var created []models.TenantDomain
-		for i, host := range domains {
+		var domains []models.TenantDomain
+		for i, host := range profile.Domains {
 			domain := models.TenantDomain{TenantID: tenant.ID, Host: host, IsPrimary: i == 0}
 			if err := model.Create(tx, &domain); err != nil {
 				return err
 			}
-			created = append(created, domain)
+			domains = append(domains, domain)
 		}
-		tenant.Domains = created
+		tenant.Domains = domains
+
+		if _, err := model.Query[models.TenantTag]().Where("tenant_id", "=", tenant.ID).Delete(tx); err != nil {
+			return err
+		}
+		var tags []models.TenantTag
+		for _, name := range profile.Tags {
+			tag := models.TenantTag{TenantID: tenant.ID, Tag: name}
+			if err := model.Create(tx, &tag); err != nil {
+				return err
+			}
+			tags = append(tags, tag)
+		}
+		tenant.Tags = tags
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	hosts := append(append([]string{}, oldHosts...), domains...)
+	hosts := append(append([]string{}, oldHosts...), profile.Domains...)
 	if err := tenancy.ForgetHosts(ctx, hosts...); err != nil {
 		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", tenant.Code, "error", err)
 	}
@@ -162,6 +187,9 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 
 	err = db.Transaction(tenancy.Platform(ctx), func(ctx context.Context) error {
 		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(ctx); err != nil {
+			return err
+		}
+		if _, err := model.Query[models.TenantTag]().Where("tenant_id", "=", tenant.ID).Delete(ctx); err != nil {
 			return err
 		}
 		return model.Delete(ctx, tenant)
