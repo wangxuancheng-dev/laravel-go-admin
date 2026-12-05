@@ -64,7 +64,7 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
             column.accessor('error', {
                 header: t('Error'),
                 cell: (info) => (
-                    <span className="block max-w-md truncate text-red-600" title={info.getValue()}>
+                    <span className="block max-w-md text-red-600 md:truncate" title={info.getValue() || undefined}>
                         {info.getValue() || '-'}
                     </span>
                 ),
@@ -77,7 +77,7 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(row.original)}>
                             {t('Retry')}
                         </Button>

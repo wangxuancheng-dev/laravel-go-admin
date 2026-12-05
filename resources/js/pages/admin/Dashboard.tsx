@@ -38,17 +38,24 @@ export default function Dashboard({
                         <h2 className="text-sm font-semibold">{t('Get started')}</h2>
                         <ul className="space-y-2">
                             {onboarding.map((item) => (
-                                <li key={item.key} className="flex items-center justify-between gap-3 text-sm">
-                                    <span className={item.done ? 'text-zinc-400 line-through' : ''}>
+                                <li
+                                    key={item.key}
+                                    className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                                >
+                                    <span
+                                        className={
+                                            item.done ? 'min-w-0 text-zinc-400 line-through' : 'min-w-0 break-words'
+                                        }
+                                    >
                                         {t(item.label)}
                                         {item.optional ? ` (${t('optional')})` : ''}
                                     </span>
                                     {!item.done ? (
-                                        <Button asChild variant="outline" size="sm">
+                                        <Button asChild variant="outline" size="sm" className="w-fit shrink-0">
                                             <Link href={`${base}${item.href}`}>{t('Open')}</Link>
                                         </Button>
                                     ) : (
-                                        <span className="text-xs text-emerald-700">{t('Done')}</span>
+                                        <span className="shrink-0 text-xs text-emerald-700">{t('Done')}</span>
                                     )}
                                 </li>
                             ))}

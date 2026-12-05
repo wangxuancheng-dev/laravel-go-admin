@@ -69,13 +69,15 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <div className="flex max-w-sm flex-col items-start gap-2">
+                    <div className="flex max-w-sm flex-col items-start gap-2 break-words">
                         {row.original.status === 'ready' ? (
                             <Button asChild variant="outline" size="sm">
                                 <a href={`${base}/exports/${row.original.id}/download`}>{t('Download')}</a>
                             </Button>
                         ) : null}
-                        {row.original.error ? <p className="text-sm text-red-700">{row.original.error}</p> : null}
+                        {row.original.error ? (
+                            <p className="text-sm break-words text-red-700">{row.original.error}</p>
+                        ) : null}
                     </div>
                 ),
             }),

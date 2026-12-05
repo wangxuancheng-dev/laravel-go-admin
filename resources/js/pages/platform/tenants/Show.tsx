@@ -361,8 +361,8 @@ export default function TenantShow({
                 </Button>
             }
         >
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-                <div className="space-y-6">
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+                <div className="min-w-0 space-y-6">
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Tenant details')}</CardTitle>
@@ -446,8 +446,8 @@ export default function TenantShow({
                             {backups.length === 0 ? (
                                 <p className="text-sm text-zinc-500">{t('No backups yet.')}</p>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <Table>
+                                <div className="overflow-x-auto overscroll-x-contain">
+                                    <Table containerClassName="overflow-visible">
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>{t('Name')}</TableHead>
@@ -498,8 +498,8 @@ export default function TenantShow({
                             {operations.length === 0 ? (
                                 <p className="text-sm text-zinc-500">{t('No operations yet.')}</p>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <Table>
+                                <div className="overflow-x-auto overscroll-x-contain">
+                                    <Table containerClassName="overflow-visible">
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>{t('Operation')}</TableHead>
@@ -540,7 +540,7 @@ export default function TenantShow({
                 </div>
 
                 {manage && (
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-6">
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t('Plan')}</CardTitle>

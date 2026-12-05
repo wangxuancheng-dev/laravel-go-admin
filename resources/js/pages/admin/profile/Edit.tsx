@@ -234,11 +234,15 @@ export default function ProfileEdit({
                                 <li className="text-zinc-500">{t('No passkeys yet.')}</li>
                             ) : (
                                 passkeys.map((key) => (
-                                    <li key={key.id} className="flex items-center justify-between gap-2">
-                                        <span>{key.name}</span>
+                                    <li
+                                        key={key.id}
+                                        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                                    >
+                                        <span className="min-w-0 break-words">{key.name}</span>
                                         <Button
                                             variant="outline"
                                             size="sm"
+                                            className="w-fit shrink-0"
                                             disabled={removePasskey.processing}
                                             onClick={() => deletePasskey(key)}
                                         >

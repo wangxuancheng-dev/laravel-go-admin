@@ -97,10 +97,12 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                 cell: ({ row }) => {
                     const failed = row.original.status === 'failed' || row.original.failed > 0;
                     return (
-                        <div className="flex max-w-md flex-col gap-2">
-                            {row.original.error ? <p className="text-sm text-red-700">{row.original.error}</p> : null}
+                        <div className="flex max-w-md flex-col gap-2 break-words">
+                            {row.original.error ? (
+                                <p className="text-sm break-words text-red-700">{row.original.error}</p>
+                            ) : null}
                             {failed && !row.original.error && row.original.error_path ? (
-                                <p className="text-sm text-amber-700">
+                                <p className="text-sm break-words text-amber-700">
                                     {t('Some rows failed. Download the error CSV for details.')}
                                 </p>
                             ) : null}

@@ -67,8 +67,8 @@ export default function Entitlements({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
+                        <div className="overflow-x-auto overscroll-x-contain">
+                            <table className="w-full min-w-[36rem] text-sm">
                                 <thead>
                                     <tr className="text-left text-zinc-500">
                                         <th className="py-2 pr-4">{t('Feature')}</th>
@@ -106,8 +106,8 @@ export default function Entitlements({
                         <CardDescription>{t('Use 0 for unlimited daily requests.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
+                        <div className="overflow-x-auto overscroll-x-contain">
+                            <table className="w-full min-w-[28rem] text-sm">
                                 <thead>
                                     <tr className="text-left text-zinc-500">
                                         <th className="py-2 pr-4">{t('Plan')}</th>
@@ -122,7 +122,7 @@ export default function Entitlements({
                                             <td className="py-2 pr-4">
                                                 <Input
                                                     type="number"
-                                                    className="w-28"
+                                                    className="w-full max-w-28"
                                                     value={form.data.quotas[plan]?.per_minute ?? 0}
                                                     onChange={(e) =>
                                                         setQuota(plan, 'per_minute', Number(e.target.value) || 0)
@@ -132,7 +132,7 @@ export default function Entitlements({
                                             <td className="py-2 pr-4">
                                                 <Input
                                                     type="number"
-                                                    className="w-36"
+                                                    className="w-full max-w-36"
                                                     value={form.data.quotas[plan]?.per_day ?? 0}
                                                     onChange={(e) =>
                                                         setQuota(plan, 'per_day', Number(e.target.value) || 0)

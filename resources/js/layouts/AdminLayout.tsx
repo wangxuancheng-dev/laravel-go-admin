@@ -396,11 +396,11 @@ export default function AdminLayout({ children }: PropsWithChildren) {
 
                     <div
                         className={cn(
-                            'mx-auto flex min-h-screen gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6 md:px-6 lg:px-8',
+                            'mx-auto flex items-start gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6 md:px-6 lg:px-8',
                             shellMax,
                         )}
                     >
-                        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-3 md:flex lg:w-60 lg:p-4">
+                        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col self-start overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3 md:flex lg:w-60 lg:p-4">
                             <div className="mb-6 px-2">
                                 <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
                                     {consoleName}
@@ -411,7 +411,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             <Account />
                         </aside>
 
-                        <main className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-6">{children}</main>
+                        <main className="flex min-w-0 flex-1 flex-col gap-4 pb-8 sm:gap-6">{children}</main>
                     </div>
                 </div>
             </ConfirmProvider>

@@ -14,7 +14,7 @@ export function Page({
         <>
             <Head title={title} />
             <PageHeader title={title} actions={actions} breadcrumbs={breadcrumbs} />
-            <div className="min-w-0 flex-1">{children}</div>
+            <div className="min-w-0 w-full">{children}</div>
         </>
     );
 }
