@@ -39,11 +39,15 @@ type usagePayload struct {
 
 type mediaPayload struct {
 	MediaFile
-	URL    string         `json:"url"`
-	Ref    string         `json:"ref"`
-	InUse  bool           `json:"in_use"`
-	Usages []usagePayload `json:"usages"`
+	URL        string         `json:"url"`
+	Ref        string         `json:"ref"`
+	InUse      bool           `json:"in_use"`
+	UsageCount int            `json:"usage_count"`
+	Usages     []usagePayload `json:"usages"`
 }
+
+// usagePreviewLimit caps related rows loaded for list cells; UsageCount is the full total.
+const usagePreviewLimit = 8
 
 func present(r *web.Request, file MediaFile) mediaPayload {
 	usages := make([]usagePayload, 0, len(file.Usages))
@@ -53,12 +57,17 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 	if file.Source == "" {
 		file.Source = SourceLibrary
 	}
+	count := len(usages)
+	if file.UsagesCount != nil {
+		count = *file.UsagesCount
+	}
 	return mediaPayload{
-		MediaFile: file,
-		URL:       tenancy.PublicURL(r, file.Path),
-		Ref:       Ref(file.ID),
-		InUse:     len(usages) > 0,
-		Usages:    usages,
+		MediaFile:  file,
+		URL:        tenancy.PublicURL(r, file.Path),
+		Ref:        Ref(file.ID),
+		InUse:      count > 0,
+		UsageCount: count,
+		Usages:     usages,
 	}
 }
 
@@ -125,7 +134,13 @@ func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[MediaFile]
 	}
-	query := model.Query[MediaFile]().Scope(scope).With("user", "usages").OrderByDesc("id")
+	query := model.Query[MediaFile]().Scope(scope).
+		With("user").
+		WithCount("usages").
+		WithQuery("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+			return u.OrderByDesc("id").Limit(usagePreviewLimit)
+		}).
+		OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		// Prefix match so the name index can be used at library scale.
 		query = query.WhereLike("name", queryutil.EscapeLike(term)+"%", false)

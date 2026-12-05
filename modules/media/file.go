@@ -16,19 +16,20 @@ const (
 )
 
 type MediaFile struct {
-	ID        int64        `json:"id"`
-	UserID    int64        `json:"user_id"`
-	Name      string       `json:"name"`
-	Path      string       `json:"path"`
-	Mime      string       `json:"mime"`
-	Size      int64        `json:"size"`
-	Source    string       `json:"source" db:",default"`
-	UploadID  *string      `json:"upload_id"`
-	CreatedAt time.Time    `json:"created_at"`
-	UpdatedAt time.Time    `json:"updated_at"`
-	DeletedAt *time.Time   `json:"deleted_at,omitempty"`
-	User      *models.User `json:"user,omitzero" model:"belongs_to"`
-	Usages    []MediaUsage `json:"usages,omitzero" model:"has_many"`
+	ID          int64        `json:"id"`
+	UserID      int64        `json:"user_id"`
+	Name        string       `json:"name"`
+	Path        string       `json:"path"`
+	Mime        string       `json:"mime"`
+	Size        int64        `json:"size"`
+	Source      string       `json:"source" db:",default"`
+	UploadID    *string      `json:"upload_id"`
+	CreatedAt   time.Time    `json:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+	DeletedAt   *time.Time   `json:"deleted_at,omitempty"`
+	User        *models.User `json:"user,omitzero" model:"belongs_to"`
+	Usages      []MediaUsage `json:"usages,omitzero" model:"has_many"`
+	UsagesCount *int         `json:"usages_count,omitzero" model:"count"`
 }
 
 // MediaUsage records that a live record still references a media file.

@@ -12,6 +12,7 @@ import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
@@ -35,6 +36,7 @@ type MediaFile = {
     url: string;
     source?: string;
     in_use?: boolean;
+    usage_count?: number;
     usages?: MediaUsage[];
     created_at: string;
     user?: { id: number; name: string } | null;
@@ -53,6 +55,80 @@ function sourceLabel(t: (key: string) => string, source?: string) {
 
 function isImage(mime: string) {
     return mime.startsWith('image/');
+}
+
+function usageLabel(t: (key: string) => string, usage: MediaUsage) {
+    const kind = usage.type === 'article' ? t('Article') : usage.type;
+    return `${kind}: ${usage.label}`;
+}
+
+/** Compact used-by cell: count badge, one preview link, the rest in a popover. */
+function UsedByCell({ usages, count }: { usages: MediaUsage[]; count: number }) {
+    const t = useT();
+    if (count < 1) {
+        return <span className="text-sm text-zinc-400 dark:text-zinc-500">{t('Unused')}</span>;
+    }
+    const preview = usages[0];
+    const rest = Math.max(count - 1, 0);
+
+    return (
+        <div className="flex min-w-0 flex-col gap-1 md:min-w-40">
+            <Badge variant="outline" className="w-fit">
+                {t('{count} uses', { count })}
+            </Badge>
+            {preview ? (
+                preview.href ? (
+                    <Link
+                        href={preview.href}
+                        className="truncate text-sm text-zinc-700 underline-offset-2 hover:underline dark:text-zinc-300"
+                        title={usageLabel(t, preview)}
+                    >
+                        {usageLabel(t, preview)}
+                    </Link>
+                ) : (
+                    <span className="truncate text-sm text-zinc-700 dark:text-zinc-300">{usageLabel(t, preview)}</span>
+                )
+            ) : null}
+            {rest > 0 ? (
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <button
+                            type="button"
+                            className="w-fit text-left text-xs text-zinc-500 underline-offset-2 hover:underline dark:text-zinc-400"
+                        >
+                            {t('+{count} more', { count: rest })}
+                        </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="max-h-64 w-64 overflow-y-auto p-2" align="start">
+                        <ul className="space-y-1">
+                            {usages.map((usage) => (
+                                <li key={`${usage.type}-${usage.id}`}>
+                                    {usage.href ? (
+                                        <Link
+                                            href={usage.href}
+                                            className="block truncate rounded px-2 py-1 text-sm text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                            title={usageLabel(t, usage)}
+                                        >
+                                            {usageLabel(t, usage)}
+                                        </Link>
+                                    ) : (
+                                        <span className="block truncate px-2 py-1 text-sm text-zinc-700 dark:text-zinc-300">
+                                            {usageLabel(t, usage)}
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        {usages.length < count ? (
+                            <p className="border-t border-zinc-100 px-2 py-1.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                                {t('Showing {shown} of {total}', { shown: usages.length, total: count })}
+                            </p>
+                        ) : null}
+                    </PopoverContent>
+                </Popover>
+            ) : null}
+        </div>
+    );
 }
 
 function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void }) {
@@ -151,35 +227,8 @@ export default function MediaIndex({
                 header: t('Used by'),
                 cell: ({ row }) => {
                     const usages = row.original.usages ?? [];
-                    if (!usages.length) {
-                        return <span className="text-sm text-zinc-400 dark:text-zinc-500">{t('Unused')}</span>;
-                    }
-                    return (
-                        <div className="flex min-w-0 flex-col gap-1.5 md:min-w-44">
-                            <Badge variant="outline" className="w-fit">
-                                {t('In use')}
-                            </Badge>
-                            {usages.map((usage) =>
-                                usage.href ? (
-                                    <Link
-                                        key={`${usage.type}-${usage.id}`}
-                                        href={usage.href}
-                                        className="truncate text-sm text-zinc-700 dark:text-zinc-300 underline-offset-2 hover:underline"
-                                        title={usage.label}
-                                    >
-                                        {usage.type === 'article' ? t('Article') : usage.type}: {usage.label}
-                                    </Link>
-                                ) : (
-                                    <span
-                                        key={`${usage.type}-${usage.id}`}
-                                        className="truncate text-sm text-zinc-700 dark:text-zinc-300"
-                                    >
-                                        {usage.label}
-                                    </span>
-                                ),
-                            )}
-                        </div>
-                    );
+                    const count = row.original.usage_count ?? usages.length;
+                    return <UsedByCell usages={usages} count={count} />;
                 },
             }),
             column.accessor('size', {
