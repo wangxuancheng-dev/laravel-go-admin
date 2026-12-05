@@ -1,7 +1,8 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useEffect } from 'react';
+import { useRef } from 'react';
 
+import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ type RegisterProps = SharedProps & {
 export default function Register() {
     const { props } = usePage<RegisterProps>();
     const t = useT();
+    const captchaRef = useRef<CaptchaWidgetHandle>(null);
     const form = useForm({
         name: '',
         email: '',
@@ -29,28 +31,15 @@ export default function Register() {
         captcha_token: '',
     });
 
-    useEffect(() => {
-        if (!props.captcha_enabled || !props.captcha_site_key) return;
-        const src =
-            props.captcha_driver === 'hcaptcha'
-                ? 'https://js.hcaptcha.com/1/api.js'
-                : 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-        const script = document.createElement('script');
-        script.src = src;
-        script.async = true;
-        document.body.appendChild(script);
-        return () => {
-            script.remove();
-        };
-    }, [props.captcha_enabled, props.captcha_driver, props.captcha_site_key]);
-
     function submit(event: FormEvent) {
         event.preventDefault();
-        const tokenInput = document.querySelector<HTMLInputElement>(
-            '[name="cf-turnstile-response"], [name="h-captcha-response"]',
-        );
-        if (tokenInput?.value) form.setData('captcha_token', tokenInput.value);
-        form.post('/register');
+        form.transform((data) => ({
+            ...data,
+            captcha_token: captchaRef.current?.token() ?? '',
+        }));
+        form.post('/register', {
+            onFinish: () => captchaRef.current?.reset(),
+        });
     }
 
     return (
@@ -108,9 +97,10 @@ export default function Register() {
                                 aria-hidden
                             />
                             {props.captcha_enabled && props.captcha_site_key ? (
-                                <div
-                                    className={props.captcha_driver === 'hcaptcha' ? 'h-captcha' : 'cf-turnstile'}
-                                    data-sitekey={props.captcha_site_key}
+                                <CaptchaWidget
+                                    ref={captchaRef}
+                                    driver={props.captcha_driver}
+                                    siteKey={props.captcha_site_key}
                                 />
                             ) : null}
                             {form.errors.captcha_token ? (

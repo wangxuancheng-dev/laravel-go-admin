@@ -1,8 +1,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
@@ -30,6 +31,7 @@ type LoginProps = SharedProps & {
 export default function Login() {
     const { props } = usePage<LoginProps>();
     const t = useT();
+    const captchaRef = useRef<CaptchaWidgetHandle>(null);
     const [passkeyBusy, setPasskeyBusy] = useState(false);
     const [passkeyError, setPasskeyError] = useState<string | null>(null);
     const form = useForm<Form>({
@@ -40,28 +42,18 @@ export default function Login() {
         captcha_token: '',
     });
 
-    useEffect(() => {
-        if (!props.captcha_enabled || !props.captcha_site_key) return;
-        const src =
-            props.captcha_driver === 'hcaptcha'
-                ? 'https://js.hcaptcha.com/1/api.js'
-                : 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-        const script = document.createElement('script');
-        script.src = src;
-        script.async = true;
-        document.body.appendChild(script);
-        return () => {
-            script.remove();
-        };
-    }, [props.captcha_enabled, props.captcha_driver, props.captcha_site_key]);
-
     function submit(event: FormEvent) {
         event.preventDefault();
-        const tokenInput = document.querySelector<HTMLInputElement>(
-            '[name="cf-turnstile-response"], [name="h-captcha-response"]',
-        );
-        if (tokenInput?.value) form.setData('captcha_token', tokenInput.value);
-        form.post('/login', { onFinish: () => form.reset('password') });
+        form.transform((data) => ({
+            ...data,
+            captcha_token: captchaRef.current?.token() ?? '',
+        }));
+        form.post('/login', {
+            onFinish: () => {
+                form.reset('password');
+                captchaRef.current?.reset();
+            },
+        });
     }
 
     return (
@@ -113,9 +105,10 @@ export default function Login() {
                                 aria-hidden
                             />
                             {props.captcha_enabled && props.captcha_site_key ? (
-                                <div
-                                    className={props.captcha_driver === 'hcaptcha' ? 'h-captcha' : 'cf-turnstile'}
-                                    data-sitekey={props.captcha_site_key}
+                                <CaptchaWidget
+                                    ref={captchaRef}
+                                    driver={props.captcha_driver}
+                                    siteKey={props.captcha_site_key}
                                 />
                             ) : null}
                             {form.errors.captcha_token ? (
