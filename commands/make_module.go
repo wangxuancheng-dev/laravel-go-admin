@@ -271,7 +271,7 @@ func Index(r *web.Request) *web.Response {
 	if term := strings.TrimSpace(q.Q); term != "" {
 		query = query.WhereLike("title", queryutil.EscapeLike(term)+"%", false)
 	}
-	rows, err := query.CursorPaginate(r, r.Page(15))
+	rows, err := query.Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -430,7 +430,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
-import type { CursorPaginator } from '@/types';
+import type { Paginator } from '@/types';
 
 type Item = { id: number; title: string; updated_at: string };
 
@@ -440,7 +440,7 @@ export default function Index({
     items,
     q = '',
 }: {
-    items: CursorPaginator<Item>;
+    items: Paginator<Item>;
     q?: string;
 }) {
     const t = useT();

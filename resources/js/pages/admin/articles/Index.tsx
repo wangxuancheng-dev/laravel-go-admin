@@ -16,7 +16,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Article, CursorPaginator, SharedProps } from '@/types';
+import type { Article, Paginator, SharedProps } from '@/types';
 
 const column = createColumnHelper<Article>();
 
@@ -27,7 +27,7 @@ export default function ArticlesIndex({
     q = '',
     published = '',
 }: {
-    articles: CursorPaginator<Article>;
+    articles: Paginator<Article>;
     manage_all: boolean;
     trash?: boolean;
     q?: string;

@@ -15,8 +15,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { CursorPaginator, SharedProps } from '@/types';
-
+import type { Paginator, SharedProps } from '@/types';
 type Task = {
     id: number;
     user_id: number;
@@ -36,7 +35,7 @@ export default function TasksIndex({
     status = '',
     manage_all: manageAll,
 }: {
-    tasks: CursorPaginator<Task>;
+    tasks: Paginator<Task>;
     q?: string;
     status?: string;
     manage_all: boolean;

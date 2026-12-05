@@ -195,7 +195,7 @@ func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
 	as.Get("/users?q=nobody-matches-this").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("users.data", 0)
-			props.Missing("users.total")
+			props.Equals("users.total", 0)
 		})
 }
 
@@ -291,7 +291,7 @@ func TestNewUserIsWelcomed(t *testing.T) {
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": user.ID, "type": "welcome"})
 }
 
-func TestUserListUsesCursorPagesAndPrefixSearch(t *testing.T) {
+func TestUserListUsesPrefixSearch(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	_ = client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) {

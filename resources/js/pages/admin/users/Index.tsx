@@ -14,7 +14,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
-import type { CursorPaginator, Role, SharedProps, User } from '@/types';
+import type { Paginator, Role, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -25,7 +25,7 @@ export default function UsersIndex({
     role_id: roleID = 0,
     roles = [],
 }: {
-    users: CursorPaginator<User>;
+    users: Paginator<User>;
     trash?: boolean;
     q?: string;
     role_id?: number;

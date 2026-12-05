@@ -196,7 +196,7 @@ func TestTenantNotesAndTagsAreSearchable(t *testing.T) {
 		props.Count("tenants.data", 1)
 		props.Equals("tenants.data.0.code", "acme")
 		props.Equals("tenants.data.0.tags.1.tag", "migrating")
-		props.Missing("tenants.total")
+		props.Equals("tenants.total", 1)
 		props.Etc()
 	})
 	as.Get(platformURL + "/platform/tenants?q=acm").AssertInertiaMatches(func(props *webtest.JSON) {

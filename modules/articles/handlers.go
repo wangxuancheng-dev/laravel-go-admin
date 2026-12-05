@@ -64,7 +64,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	articles, err := listArticles(r, q).CursorPaginate(r, r.Page(15))
+	articles, err := listArticles(r, q).Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}

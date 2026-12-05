@@ -104,7 +104,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page, err := q.filtered(date.Now(r)).With("domains", "tags").CursorPaginate(r, r.Page(15))
+	page, err := q.filtered(date.Now(r)).With("domains", "tags").Paginate(r, queryutil.Page(r, 15))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -13,7 +13,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
-import type { CursorPaginator, Tenant } from '@/types';
+import type { Paginator, Tenant } from '@/types';
 
 const column = createColumnHelper<Tenant>();
 
@@ -54,7 +54,7 @@ export default function TenantsIndex({
     plans = [],
     all_tags: allTags,
 }: {
-    tenants: CursorPaginator<Tenant>;
+    tenants: Paginator<Tenant>;
     q?: string;
     status?: string;
     plan?: string;
