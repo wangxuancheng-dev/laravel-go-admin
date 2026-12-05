@@ -23,9 +23,11 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			// through TEST_TENANT_POSTGRES_URL.
 			"DATABASE_URL":      "sqlite::memory:",
 			"FEATURE_STORE":     "memory",
+			"FILES_DISK":        "",
 			"INERTIA_SSR":       "false",
 			"MAIL_MAILER":       "log",
 			"OTEL_SDK_DISABLED": "true",
+			"PUBLIC_FILES_DISK": "",
 			"QUEUE_CONNECTION":  "sync",
 			"SEARCH_ENGINE":     "database",
 			"SESSION_DRIVER":    "memory",
@@ -41,6 +43,9 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"WORKFLOW_STORE":      "memory",
 		}),
 		laraveltest.RefreshDatabase,
+		// Uploads, exports and imports go to a temporary directory per test,
+		// never into the project's storage/.
+		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
