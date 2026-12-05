@@ -16,7 +16,6 @@ import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
-import { useShellWidth } from '@/lib/shell-width';
 import { setSidebarCollapsed, useSidebarCollapsed } from '@/lib/sidebar-collapsed';
 import { cn } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -29,9 +28,7 @@ import type { SharedProps } from '@/types';
 export default function AdminLayout({ children }: PropsWithChildren) {
     const { props, url } = usePage<SharedProps>();
     const t = useT();
-    const shellWidth = useShellWidth();
     const collapsed = useSidebarCollapsed();
-    const shellMax = shellWidth === 'full' ? 'max-w-none' : 'max-w-7xl';
     const [menuOpen, setMenuOpen] = useState(false);
     const { busy: leaving, run: leaveRun } = useVisitLock();
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
@@ -150,9 +147,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             />
 
                             <main className="min-h-0 flex-1 overflow-y-auto bg-zinc-50/50">
-                                <div className={cn('mx-auto flex w-full flex-col gap-4 p-4 md:gap-6 md:p-6', shellMax)}>
-                                    {children}
-                                </div>
+                                <div className="mx-auto flex w-full flex-col gap-4 p-4 md:gap-6 md:p-6">{children}</div>
                             </main>
                         </div>
                     </div>

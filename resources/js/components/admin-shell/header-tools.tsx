@@ -3,7 +3,6 @@ import { Search } from 'lucide-react';
 import { OPEN_COMMAND_PALETTE } from '@/components/command-palette';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
-import { ShellWidthSwitcher } from '@/components/shell-width-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -30,7 +29,6 @@ export function HeaderTools() {
                 <TooltipContent>{t('Press Ctrl+K to open')}</TooltipContent>
             </Tooltip>
             <NotificationBell />
-            <ShellWidthSwitcher />
             <TimezoneSwitcher />
             <LocaleSwitcher />
         </div>
