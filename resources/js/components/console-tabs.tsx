@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ChevronsUpDown, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, X } from 'lucide-react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -36,12 +36,17 @@ type Props = {
 
 type TabMenuState = { href: string; x: number; y: number };
 
+const stripScrollClass =
+    'min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden';
+
 export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Props) {
     const t = useT();
     const locale = useLocale();
     const tabs = useConsoleTabs(consoleKey);
     const [menu, setMenu] = useState<TabMenuState | null>(null);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [canScrollLeft, setCanScrollLeft] = useState(false);
+    const [canScrollRight, setCanScrollRight] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
     const stripRef = useRef<HTMLDivElement>(null);
 
@@ -74,10 +79,46 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         router.visit(fallback?.href ?? homeHref);
     }
 
+    function updateScrollState() {
+        const el = stripRef.current;
+        if (!el) {
+            setCanScrollLeft(false);
+            setCanScrollRight(false);
+            return;
+        }
+        const max = el.scrollWidth - el.clientWidth;
+        setCanScrollLeft(el.scrollLeft > 1);
+        setCanScrollRight(max > 1 && el.scrollLeft < max - 1);
+    }
+
+    function scrollStrip(direction: -1 | 1) {
+        const el = stripRef.current;
+        if (!el) return;
+        el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' });
+    }
+
     useEffect(() => {
         const active = stripRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
         active?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        updateScrollState();
     }, [path, tabKey]);
+
+    useEffect(() => {
+        const el = stripRef.current;
+        if (!el) return;
+
+        updateScrollState();
+        const onScroll = () => updateScrollState();
+        el.addEventListener('scroll', onScroll, { passive: true });
+
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollState) : null;
+        observer?.observe(el);
+
+        return () => {
+            el.removeEventListener('scroll', onScroll);
+            observer?.disconnect();
+        };
+    }, [tabKey]);
 
     useEffect(() => {
         function typingTarget(target: EventTarget | null) {
@@ -135,7 +176,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
 
     function tabClass(active: boolean) {
         return cn(
-            'group relative flex max-w-[11rem] shrink-0 items-center border-b-2 text-xs transition-colors',
+            'group relative flex h-full max-w-[11rem] shrink-0 items-center border-b-2 text-xs transition-colors',
             active
                 ? 'border-zinc-900 text-zinc-900 dark:border-zinc-50 dark:text-zinc-50'
                 : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
@@ -158,10 +199,10 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                     onClick={(event) => {
                         if (tab.href === path) event.preventDefault();
                     }}
-                    className="truncate px-2.5 py-2"
+                    className="flex h-full min-w-0 items-center px-2.5"
                     aria-current={active ? 'page' : undefined}
                 >
-                    {tab.title}
+                    <span className="truncate">{tab.title}</span>
                 </Link>
                 {showClose ? (
                     <button
@@ -184,9 +225,11 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         );
     }
 
+    const showScrollControls = canScrollLeft || canScrollRight;
+
     return (
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-950">
-            <div className="flex min-w-0 flex-1 items-end md:hidden">
+        <div className="flex h-10 shrink-0 items-stretch gap-1 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="flex min-w-0 flex-1 items-center md:hidden">
                 <DropdownMenu open={mobileOpen} onOpenChange={setMobileOpen}>
                     <DropdownMenuTrigger asChild>
                         <Button
@@ -227,9 +270,44 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                 </DropdownMenu>
             </div>
 
-            <div ref={stripRef} className="hidden min-w-0 flex-1 items-end gap-1 overflow-x-auto md:flex">
-                {visible.map((tab) => renderTab(tab))}
+            <div className="relative hidden min-w-0 flex-1 md:flex">
+                {canScrollLeft ? (
+                    <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-white to-transparent dark:from-zinc-950" />
+                ) : null}
+                {canScrollRight ? (
+                    <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-white to-transparent dark:from-zinc-950" />
+                ) : null}
+                <div ref={stripRef} className={cn('flex h-full items-stretch gap-1', stripScrollClass)}>
+                    {visible.map((tab) => renderTab(tab))}
+                </div>
             </div>
+
+            {showScrollControls ? (
+                <div className="hidden shrink-0 items-center gap-0.5 md:flex">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        disabled={!canScrollLeft}
+                        aria-label={t('Previous tab')}
+                        onClick={() => scrollStrip(-1)}
+                    >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        disabled={!canScrollRight}
+                        aria-label={t('Next tab')}
+                        onClick={() => scrollStrip(1)}
+                    >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                </div>
+            ) : null}
 
             {visible.length > 1 ? (
                 <DropdownMenu>
@@ -238,7 +316,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="hidden h-7 w-7 shrink-0 md:inline-flex"
+                            className="my-auto hidden h-7 w-7 shrink-0 md:inline-flex"
                             aria-label={t('Tabs')}
                             title={t('Tab shortcuts: Alt+[ / Alt+] switch, Alt+W close')}
                         >
