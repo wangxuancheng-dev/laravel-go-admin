@@ -43,6 +43,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
     const [menu, setMenu] = useState<TabMenuState | null>(null);
     const [mobileOpen, setMobileOpen] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
+    const stripRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         for (const tab of getConsoleTabs(consoleKey)) {
@@ -72,6 +73,11 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         const fallback = next[next.length - 1];
         router.visit(fallback?.href ?? homeHref);
     }
+
+    useEffect(() => {
+        const active = stripRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+        active?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }, [path, tabKey]);
 
     useEffect(() => {
         function typingTarget(target: EventTarget | null) {
@@ -221,7 +227,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                 </DropdownMenu>
             </div>
 
-            <div className="hidden min-w-0 flex-1 items-end gap-1 overflow-x-auto md:flex">
+            <div ref={stripRef} className="hidden min-w-0 flex-1 items-end gap-1 overflow-x-auto md:flex">
                 {visible.map((tab) => renderTab(tab))}
             </div>
 

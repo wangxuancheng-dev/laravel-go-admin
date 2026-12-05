@@ -32,6 +32,9 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const [menuOpen, setMenuOpen] = useState(false);
     const { busy: leaving, run: leaveRun } = useVisitLock();
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
+    useEffect(() => {
+        document.getElementById('console-page-title')?.focus({ preventScroll: true });
+    }, [url]);
     const path = url.split('?')[0];
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
     const homeItem = props.menus.find((item) => !item.account && item.href.endsWith('/dashboard'));

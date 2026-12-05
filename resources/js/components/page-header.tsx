@@ -50,7 +50,13 @@ export function PageHeader({
                 </Breadcrumb>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="min-w-0 text-2xl font-bold tracking-tight">{title}</h1>
+                <h1
+                    id="console-page-title"
+                    tabIndex={-1}
+                    className="min-w-0 text-2xl font-bold tracking-tight outline-none"
+                >
+                    {title}
+                </h1>
                 {actions ? (
                     <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
                         {actions}

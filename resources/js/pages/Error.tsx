@@ -1,7 +1,9 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -22,8 +24,9 @@ const titles: Record<number, string> = {
 
 export default function Error({ error }: Props) {
     const t = useT();
-    const { props } = usePage<SharedProps>();
+    const { props, url } = usePage<SharedProps>();
     const inShell = Boolean(props.auth.user);
+    const [copying, setCopying] = useState(false);
     const generic = !error.message || error.message === 'Forbidden' || error.message === 'This action is unauthorized.';
     const message = !generic
         ? error.message
@@ -33,6 +36,29 @@ export default function Error({ error }: Props) {
         homeItem?.href ??
         (props.auth.user ? (props.console === 'platform' ? '/platform/dashboard' : '/dashboard') : '/');
     const homeLabel = props.auth.user ? t('Back to dashboard') : t('Back to home');
+    const canRetry = error.status === 419 || error.status >= 500;
+
+    useEffect(() => {
+        if (inShell) return;
+        document.getElementById('console-page-title')?.focus({ preventScroll: true });
+    }, [inShell, url]);
+
+    async function copyDetails() {
+        const details = [
+            `HTTP ${error.status}`,
+            t(message),
+            typeof window !== 'undefined' ? window.location.href : url,
+        ].join('\n');
+        setCopying(true);
+        try {
+            await navigator.clipboard.writeText(details);
+            toast.success(t('Copied to clipboard.'));
+        } catch {
+            toast.error(t('Could not copy. Select the text and copy it manually.'));
+        } finally {
+            setCopying(false);
+        }
+    }
 
     return (
         <>
@@ -44,13 +70,27 @@ export default function Error({ error }: Props) {
                 )}
             >
                 <main className="max-w-md space-y-4 text-center">
-                    <p className="text-5xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    <p
+                        id="console-page-title"
+                        tabIndex={-1}
+                        className="text-5xl font-semibold tracking-tight text-zinc-900 outline-none dark:text-zinc-50"
+                    >
                         {error.status}
                     </p>
                     <p className="text-zinc-600 dark:text-zinc-400">{t(message)}</p>
-                    <Button asChild variant="outline">
-                        <Link href={homeHref}>{homeLabel}</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        {canRetry ? (
+                            <Button type="button" onClick={() => router.reload()}>
+                                {t('Retry')}
+                            </Button>
+                        ) : null}
+                        <Button asChild variant="outline">
+                            <Link href={homeHref}>{homeLabel}</Link>
+                        </Button>
+                        <Button type="button" variant="ghost" disabled={copying} onClick={copyDetails}>
+                            {t('Copy details')}
+                        </Button>
+                    </div>
                 </main>
             </div>
         </>

@@ -54,6 +54,7 @@ export const zh: Record<string, string> = {
     'Something went wrong on our side.': '服务器出错了，请稍后再试。',
     'Back to home': '返回首页',
     'Back to dashboard': '返回控制台',
+    'Copy details': '复制详情',
     'Keyboard shortcuts': '键盘快捷键',
     'Open command palette': '打开命令面板',
     'Previous tab': '上一个页签',
