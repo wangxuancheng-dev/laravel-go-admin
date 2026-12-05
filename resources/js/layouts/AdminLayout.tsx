@@ -276,7 +276,7 @@ function Account() {
                         {t('Log out')}
                     </Button>
                 </div>
-                <div className="flex items-center">
+                <div className="flex flex-wrap items-center">
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button
@@ -331,7 +331,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                         <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
                             <div
                                 className={cn(
-                                    'mx-auto flex flex-wrap items-center justify-between gap-2 lg:px-8',
+                                    'mx-auto flex flex-wrap items-center justify-between gap-2 md:px-6 lg:px-8',
                                     shellMax,
                                 )}
                             >
@@ -356,8 +356,8 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             </div>
                         </div>
                     ) : null}
-                    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white lg:hidden">
-                        <div className="flex items-center gap-2 px-2 py-2">
+                    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white md:hidden">
+                        <div className="flex items-center gap-1 px-2 py-2">
                             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                                 <SheetTrigger asChild>
                                     <Button variant="ghost" size="sm" aria-label={t('Open menu')}>
@@ -381,13 +381,26 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                 </div>
                                 <div className="truncate font-semibold">{current ? t(current.title) : consoleName}</div>
                             </div>
-                            <ShellWidthSwitcher />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={t('Search pages…')}
+                                onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}
+                            >
+                                <Search className="h-4 w-4" />
+                            </Button>
                             <NotificationBell />
                         </div>
                     </header>
 
-                    <div className={cn('mx-auto flex min-h-screen gap-6 px-4 py-6 lg:px-8', shellMax)}>
-                        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-4 lg:flex">
+                    <div
+                        className={cn(
+                            'mx-auto flex min-h-screen gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6 md:px-6 lg:px-8',
+                            shellMax,
+                        )}
+                    >
+                        <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-56 shrink-0 flex-col rounded-2xl border border-zinc-200 bg-white p-3 md:flex lg:w-60 lg:p-4">
                             <div className="mb-6 px-2">
                                 <div className="text-xs font-medium tracking-[0.2em] text-zinc-400 uppercase">
                                     {consoleName}
@@ -398,7 +411,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             <Account />
                         </aside>
 
-                        <main className="flex min-w-0 flex-1 flex-col gap-6">{children}</main>
+                        <main className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-6">{children}</main>
                     </div>
                 </div>
             </ConfirmProvider>

@@ -17,7 +17,7 @@ import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
-import { cn, useBase, useCan } from '@/lib/utils';
+import { useBase, useCan } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
 type MediaUsage = {
@@ -129,7 +129,7 @@ export default function MediaIndex({
                 cell: ({ row }) => {
                     const file = row.original;
                     return (
-                        <div className="flex min-w-56 items-center gap-3 py-1">
+                        <div className="flex min-w-0 items-center gap-3 py-1 md:min-w-56">
                             <FilePreview file={file} onOpen={() => openFile(file)} />
                             <div className="min-w-0 space-y-0.5">
                                 <button
@@ -159,7 +159,7 @@ export default function MediaIndex({
                         return <span className="text-sm text-zinc-400">{t('Unused')}</span>;
                     }
                     return (
-                        <div className="flex min-w-44 flex-col gap-1.5">
+                        <div className="flex min-w-0 flex-col gap-1.5 md:min-w-44">
                             <Badge variant="outline" className="w-fit">
                                 {t('In use')}
                             </Badge>
@@ -298,7 +298,7 @@ export default function MediaIndex({
                     <FilterField id="kind" label={t('Type')}>
                         <select
                             id="kind"
-                            className={cn(filterSelectClass, 'w-40')}
+                            className={filterSelectClass}
                             value={list.values.kind}
                             onChange={(e) => list.set({ kind: e.target.value })}
                         >
@@ -310,7 +310,7 @@ export default function MediaIndex({
                     <FilterField id="source" label={t('Source')}>
                         <select
                             id="source"
-                            className={cn(filterSelectClass, 'w-40')}
+                            className={filterSelectClass}
                             value={list.values.source}
                             onChange={(e) => list.set({ source: e.target.value })}
                         >
@@ -322,7 +322,7 @@ export default function MediaIndex({
                     <FilterField id="used" label={t('Usage status')}>
                         <select
                             id="used"
-                            className={cn(filterSelectClass, 'w-36')}
+                            className={filterSelectClass}
                             value={list.values.used}
                             onChange={(e) => list.set({ used: e.target.value })}
                         >

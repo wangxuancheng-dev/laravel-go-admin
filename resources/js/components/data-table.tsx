@@ -68,6 +68,14 @@ export function DataTable<T>({
         },
     });
 
+    const rows = table.getRowModel().rows;
+    const emptyState = (
+        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <p className="text-sm text-zinc-500">{t(empty)}</p>
+            {emptyAction}
+        </div>
+    );
+
     return (
         <div
             aria-busy={loading || undefined}
@@ -76,85 +84,168 @@ export function DataTable<T>({
                 loading && 'pointer-events-none opacity-60',
             )}
         >
-            {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
-            <Table containerClassName="max-h-[calc(100vh-14rem)] min-h-0">
-                <TableHeader>
-                    {table.getHeaderGroups().map((headerGroup) => (
-                        <TableRow key={headerGroup.id}>
-                            {headerGroup.headers.map((header) => {
-                                const canSort =
-                                    header.column.getCanSort() &&
-                                    Boolean(onSortingChange) &&
-                                    (!sortableColumns || sortableColumns.includes(header.column.id));
-                                const sorted = header.column.getIsSorted();
-                                return (
-                                    <TableHead
-                                        key={header.id}
-                                        aria-sort={
-                                            canSort
-                                                ? sorted === 'asc'
-                                                    ? 'ascending'
-                                                    : sorted === 'desc'
-                                                      ? 'descending'
-                                                      : 'none'
-                                                : undefined
-                                        }
-                                        className={cn(
-                                            'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
-                                            pinned(header.column.id),
-                                            header.column.id === 'select' && 'z-20 w-10',
-                                            header.column.id === 'actions' && 'z-20',
-                                        )}
-                                    >
-                                        {header.isPlaceholder ? null : (
-                                            <SortableHeader
-                                                canSort={canSort}
-                                                sorted={sorted}
-                                                onClick={header.column.getToggleSortingHandler()}
+            {!rows.length ? (
+                emptyState
+            ) : (
+                <>
+                    <div className="md:hidden">
+                        {selectable ? (
+                            <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500">
+                                <SelectAllCheckbox table={table} />
+                                {t('Select all')}
+                            </label>
+                        ) : null}
+                        <div className="divide-y divide-zinc-100">
+                            {rows.map((row) => (
+                                <MobileRow key={row.id} row={row} table={table} />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
+                    <Table containerClassName="hidden max-h-[calc(100vh-14rem)] min-h-0 md:block">
+                        <TableHeader>
+                            {table.getHeaderGroups().map((headerGroup) => (
+                                <TableRow key={headerGroup.id}>
+                                    {headerGroup.headers.map((header) => {
+                                        const canSort =
+                                            header.column.getCanSort() &&
+                                            Boolean(onSortingChange) &&
+                                            (!sortableColumns || sortableColumns.includes(header.column.id));
+                                        const sorted = header.column.getIsSorted();
+                                        return (
+                                            <TableHead
+                                                key={header.id}
+                                                aria-sort={
+                                                    canSort
+                                                        ? sorted === 'asc'
+                                                            ? 'ascending'
+                                                            : sorted === 'desc'
+                                                              ? 'descending'
+                                                              : 'none'
+                                                        : undefined
+                                                }
+                                                className={cn(
+                                                    'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
+                                                    pinned(header.column.id),
+                                                    header.column.id === 'select' && 'z-20 w-10',
+                                                    header.column.id === 'actions' && 'z-20',
+                                                )}
                                             >
-                                                {flexRender(header.column.columnDef.header, header.getContext())}
-                                            </SortableHeader>
-                                        )}
-                                    </TableHead>
-                                );
-                            })}
-                        </TableRow>
+                                                {header.isPlaceholder ? null : (
+                                                    <SortableHeader
+                                                        canSort={canSort}
+                                                        sorted={sorted}
+                                                        onClick={header.column.getToggleSortingHandler()}
+                                                    >
+                                                        {flexRender(
+                                                            header.column.columnDef.header,
+                                                            header.getContext(),
+                                                        )}
+                                                    </SortableHeader>
+                                                )}
+                                            </TableHead>
+                                        );
+                                    })}
+                                </TableRow>
+                            ))}
+                        </TableHeader>
+                        <TableBody>
+                            {rows.map((row) => (
+                                <TableRow
+                                    key={row.id}
+                                    className="group"
+                                    data-state={row.getIsSelected() ? 'selected' : undefined}
+                                >
+                                    {row.getVisibleCells().map((cell) => (
+                                        <TableCell
+                                            key={cell.id}
+                                            className={cn(
+                                                pinned(cell.column.id),
+                                                pinned(cell.column.id) &&
+                                                    'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50',
+                                            )}
+                                        >
+                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </>
+            )}
+        </div>
+    );
+}
+
+const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'endpoint', 'code', 'path'];
+
+function isActionColumn(columnId: string) {
+    return columnId === 'actions' || columnId === 'retry';
+}
+
+function pickPrimaryCell<T>(dataCells: ReturnType<Row<T>['getVisibleCells']>) {
+    for (const id of PRIMARY_COLUMN_IDS) {
+        const match = dataCells.find((cell) => cell.column.id === id);
+        if (match) return match;
+    }
+    if (dataCells.length > 1 && dataCells[0].column.id === 'id') return dataCells[1];
+    return dataCells[0];
+}
+
+function MobileRow<T>({ row, table }: { row: Row<T>; table: TanstackTable<T> }) {
+    const cells = row.getVisibleCells();
+    const selectCell = cells.find((cell) => cell.column.id === 'select');
+    const actionCells = cells.filter((cell) => isActionColumn(cell.column.id));
+    const dataCells = cells.filter((cell) => cell.column.id !== 'select' && !isActionColumn(cell.column.id));
+    const primary = pickPrimaryCell(dataCells);
+    const rest = dataCells.filter((cell) => cell.id !== primary?.id);
+    const headers = table.getHeaderGroups()[0]?.headers ?? [];
+
+    return (
+        <div
+            className="space-y-3 p-3 data-[state=selected]:bg-zinc-50"
+            data-state={row.getIsSelected() ? 'selected' : undefined}
+        >
+            <div className="flex items-start gap-2">
+                {selectCell ? (
+                    <div className="pt-0.5">
+                        {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
+                    </div>
+                ) : null}
+                <div className="min-w-0 flex-1 text-sm font-medium break-words">
+                    {primary ? flexRender(primary.column.columnDef.cell, primary.getContext()) : null}
+                </div>
+            </div>
+            {actionCells.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                    {actionCells.map((cell) => (
+                        <div key={cell.id} className="min-w-0">
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </div>
                     ))}
-                </TableHeader>
-                <TableBody>
-                    {table.getRowModel().rows.length ? (
-                        table.getRowModel().rows.map((row) => (
-                            <TableRow
-                                key={row.id}
-                                className="group"
-                                data-state={row.getIsSelected() ? 'selected' : undefined}
-                            >
-                                {row.getVisibleCells().map((cell) => (
-                                    <TableCell
-                                        key={cell.id}
-                                        className={cn(
-                                            pinned(cell.column.id),
-                                            pinned(cell.column.id) &&
-                                                'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50',
-                                        )}
-                                    >
-                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                    </TableCell>
-                                ))}
-                            </TableRow>
-                        ))
-                    ) : (
-                        <TableRow>
-                            <TableCell colSpan={table.getAllColumns().length} className="h-28 text-center">
-                                <div className="flex flex-col items-center justify-center gap-3 py-4">
-                                    <p className="text-sm text-zinc-500">{t(empty)}</p>
-                                    {emptyAction}
-                                </div>
-                            </TableCell>
-                        </TableRow>
-                    )}
-                </TableBody>
-            </Table>
+                </div>
+            ) : null}
+            {rest.length > 0 ? (
+                <dl className="grid grid-cols-[minmax(4.5rem,32%)_1fr] gap-x-3 gap-y-2 text-sm">
+                    {rest.map((cell) => {
+                        const header = headers.find((item) => item.column.id === cell.column.id);
+                        return (
+                            <div key={cell.id} className="contents">
+                                <dt className="text-zinc-500">
+                                    {header && !header.isPlaceholder
+                                        ? flexRender(header.column.columnDef.header, header.getContext())
+                                        : cell.column.id}
+                                </dt>
+                                <dd className="min-w-0 break-words text-zinc-900">
+                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                </dd>
+                            </div>
+                        );
+                    })}
+                </dl>
+            ) : null}
         </div>
     );
 }
@@ -162,7 +253,7 @@ export function DataTable<T>({
 /** Keeps the checkbox and actions columns in view while a wide table scrolls sideways. */
 function pinned(columnId: string) {
     if (columnId === 'select') return 'sticky left-0 z-[1]';
-    if (columnId === 'actions') return 'sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-zinc-100)]';
+    if (isActionColumn(columnId)) return 'sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-zinc-100)]';
     return undefined;
 }
 

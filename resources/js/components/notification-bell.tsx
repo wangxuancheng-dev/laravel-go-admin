@@ -15,6 +15,45 @@ type NotificationItem = { id: number; title: string; body: string; read_at: stri
 const PREVIEW = 5;
 const PANEL_WIDTH = 320;
 
+// One EventSource for every mounted bell (mobile header + desktop sidebar both render one).
+let sharedSource: EventSource | null = null;
+let sharedSourceBase = '';
+let sharedSourceUsers = 0;
+const unreadListeners = new Set<(count: number) => void>();
+
+function subscribeUnreadStream(base: string, onCount: (count: number) => void) {
+    if (typeof EventSource === 'undefined') return () => {};
+
+    unreadListeners.add(onCount);
+    if (!sharedSource || sharedSourceBase !== base) {
+        sharedSource?.close();
+        sharedSourceBase = base;
+        sharedSource = new EventSource(`${base}/notifications/stream`);
+        sharedSource.addEventListener('unread', ((event: MessageEvent) => {
+            try {
+                const data = JSON.parse(event.data) as { count?: number };
+                if (typeof data.count === 'number') {
+                    unreadListeners.forEach((listener) => listener(data.count!));
+                }
+            } catch {
+                /* ignore */
+            }
+        }) as EventListener);
+    }
+    sharedSourceUsers += 1;
+
+    return () => {
+        unreadListeners.delete(onCount);
+        sharedSourceUsers -= 1;
+        if (sharedSourceUsers <= 0) {
+            sharedSource?.close();
+            sharedSource = null;
+            sharedSourceBase = '';
+            sharedSourceUsers = 0;
+        }
+    };
+}
+
 /** The unread count, with a panel of the latest notifications that can be marked read in place. */
 export function NotificationBell() {
     const t = useT();
@@ -32,23 +71,7 @@ export function NotificationBell() {
         setUnread(initial);
     }, [initial]);
 
-    useEffect(() => {
-        if (typeof EventSource === 'undefined') return;
-        const source = new EventSource(`${base}/notifications/stream`);
-        const onUnread = (event: MessageEvent) => {
-            try {
-                const data = JSON.parse(event.data) as { count?: number };
-                if (typeof data.count === 'number') setUnread(data.count);
-            } catch {
-                /* ignore */
-            }
-        };
-        source.addEventListener('unread', onUnread as EventListener);
-        return () => {
-            source.removeEventListener('unread', onUnread as EventListener);
-            source.close();
-        };
-    }, [base]);
+    useEffect(() => subscribeUnreadStream(base, setUnread), [base]);
 
     useEffect(() => {
         if (!open) return;

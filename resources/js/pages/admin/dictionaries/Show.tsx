@@ -60,49 +60,53 @@ export default function DictionaryShow({
                         <CardTitle>{trash ? t('Trashed items') : t('Items')}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="text-left text-zinc-500">
-                                    <th className="py-1">{t('Label')}</th>
-                                    <th className="py-1">{t('Value')}</th>
-                                    <th className="py-1">{t('Sort')}</th>
-                                    <th className="py-1">{t('Status')}</th>
-                                    {canManage ? <th className="py-1">{t('Actions')}</th> : null}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {items.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={canManage ? 5 : 4}
-                                            className="py-8 text-center text-sm text-zinc-500"
-                                        >
-                                            {trash ? t('Trash is empty.') : t('No items.')}
-                                        </td>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[32rem] text-sm">
+                                <thead>
+                                    <tr className="text-left text-zinc-500">
+                                        <th className="py-1">{t('Label')}</th>
+                                        <th className="py-1">{t('Value')}</th>
+                                        <th className="py-1">{t('Sort')}</th>
+                                        <th className="py-1">{t('Status')}</th>
+                                        {canManage ? <th className="py-1">{t('Actions')}</th> : null}
                                     </tr>
-                                ) : (
-                                    items.map((item) => (
-                                        <tr key={item.id} className="border-t border-zinc-100">
-                                            <td className="py-2">{item.label}</td>
-                                            <td className="py-2 font-mono text-xs">{item.value}</td>
-                                            <td className="py-2">{item.sort}</td>
-                                            <td className="py-2">{item.enabled ? t('Enabled') : t('Disabled')}</td>
-                                            {canManage ? (
-                                                <td className="py-2">
-                                                    <RecordActions
-                                                        href={`${showPath}/items/${item.id}`}
-                                                        name={item.label}
-                                                        canEdit={false}
-                                                        canDelete
-                                                        trash={trash}
-                                                    />
-                                                </td>
-                                            ) : null}
+                                </thead>
+                                <tbody>
+                                    {items.length === 0 ? (
+                                        <tr>
+                                            <td
+                                                colSpan={canManage ? 5 : 4}
+                                                className="py-8 text-center text-sm text-zinc-500"
+                                            >
+                                                {trash ? t('Trash is empty.') : t('No items.')}
+                                            </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
+                                    ) : (
+                                        items.map((item) => (
+                                            <tr key={item.id} className="border-t border-zinc-100">
+                                                <td className="py-2">{item.label}</td>
+                                                <td className="max-w-[12rem] truncate py-2 font-mono text-xs">
+                                                    {item.value}
+                                                </td>
+                                                <td className="py-2">{item.sort}</td>
+                                                <td className="py-2">{item.enabled ? t('Enabled') : t('Disabled')}</td>
+                                                {canManage ? (
+                                                    <td className="py-2">
+                                                        <RecordActions
+                                                            href={`${showPath}/items/${item.id}`}
+                                                            name={item.label}
+                                                            canEdit={false}
+                                                            canDelete
+                                                            trash={trash}
+                                                        />
+                                                    </td>
+                                                ) : null}
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
 
                         {canManage && !trash ? (
                             <form className="grid max-w-2xl gap-3 sm:grid-cols-4" onSubmit={addItem}>

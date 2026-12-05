@@ -143,7 +143,7 @@ export default function SecurityLogsIndex({
                     <FilterField id="event" label={t('Event')}>
                         <select
                             id="event"
-                            className="flex h-9 w-44 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                            className="flex h-9 w-full min-w-0 rounded-md border border-zinc-200 bg-white px-3 text-sm sm:w-auto sm:min-w-36"
                             value={list.values.event}
                             onChange={(e) => list.set({ event: e.target.value })}
                         >
@@ -161,7 +161,7 @@ export default function SecurityLogsIndex({
                             value={list.values.email}
                             onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder={t('admin@')}
-                            className="w-40"
+                            className="w-full sm:w-40"
                         />
                     </FilterField>
                     <FilterField id="ip" label={t('IP')}>
@@ -170,7 +170,7 @@ export default function SecurityLogsIndex({
                             type="search"
                             value={list.values.ip}
                             onChange={(e) => list.set({ ip: e.target.value }, true)}
-                            className="w-32"
+                            className="w-full sm:w-32"
                         />
                     </FilterField>
                 </ListFilters>

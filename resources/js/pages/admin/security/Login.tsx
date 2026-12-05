@@ -168,41 +168,43 @@ export default function LoginSecurity({
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="text-left text-zinc-500">
-                                    <th className="py-1">{t('CIDR / IP')}</th>
-                                    <th className="py-1">{t('Note')}</th>
-                                    <th className="py-1">{t('Actions')}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {entries.length === 0 ? (
-                                    <tr>
-                                        <td className="py-3 text-zinc-500" colSpan={3}>
-                                            {t('No allowlist entries (open access).')}
-                                        </td>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[28rem] text-sm">
+                                <thead>
+                                    <tr className="text-left text-zinc-500">
+                                        <th className="py-1">{t('CIDR / IP')}</th>
+                                        <th className="py-1">{t('Note')}</th>
+                                        <th className="py-1">{t('Actions')}</th>
                                     </tr>
-                                ) : (
-                                    entries.map((entry) => (
-                                        <tr key={entry.id} className="border-t border-zinc-100">
-                                            <td className="py-2 font-mono text-xs">{entry.cidr}</td>
-                                            <td className="py-2">{entry.note || '-'}</td>
-                                            <td className="py-2">
-                                                <Button
-                                                    variant="destructive"
-                                                    size="sm"
-                                                    disabled={busy}
-                                                    onClick={() => removeAllow(entry)}
-                                                >
-                                                    {t('Delete')}
-                                                </Button>
+                                </thead>
+                                <tbody>
+                                    {entries.length === 0 ? (
+                                        <tr>
+                                            <td className="py-3 text-zinc-500" colSpan={3}>
+                                                {t('No allowlist entries (open access).')}
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
+                                    ) : (
+                                        entries.map((entry) => (
+                                            <tr key={entry.id} className="border-t border-zinc-100">
+                                                <td className="py-2 font-mono text-xs">{entry.cidr}</td>
+                                                <td className="py-2">{entry.note || '-'}</td>
+                                                <td className="py-2">
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        disabled={busy}
+                                                        onClick={() => removeAllow(entry)}
+                                                    >
+                                                        {t('Delete')}
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
                         <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
                             <TextField
                                 id="cidr"

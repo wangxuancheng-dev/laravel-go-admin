@@ -127,7 +127,7 @@ export default function UsersIndex({
                     <FilterField id="role_id" label={t('Role')}>
                         <Combobox
                             id="role_id"
-                            className="w-44"
+                            className="w-full sm:w-44"
                             clearable
                             placeholder={t('All roles')}
                             options={roles.map((item) => ({ value: String(item.id), label: item.name }))}

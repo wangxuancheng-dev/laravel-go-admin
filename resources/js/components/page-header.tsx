@@ -41,14 +41,14 @@ export function PageHeader({
     const showTrail = trail.length > 1;
 
     return (
-        <header className="space-y-3 rounded-2xl border border-zinc-200 bg-white px-6 py-4">
+        <header className="space-y-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 sm:px-6 sm:py-4">
             {showTrail ? (
                 <Breadcrumb>
-                    <BreadcrumbList>
+                    <BreadcrumbList className="flex-nowrap overflow-x-auto">
                         {trail.map((crumb, index) => (
                             <div key={`${crumb.label}-${index}`} className="contents">
                                 {index > 0 ? <BreadcrumbSeparator /> : null}
-                                <BreadcrumbItem>
+                                <BreadcrumbItem className="shrink-0">
                                     {crumb.href && index < trail.length - 1 ? (
                                         <BreadcrumbLink asChild>
                                             <Link href={crumb.href}>{crumb.label}</Link>
@@ -63,8 +63,12 @@ export function PageHeader({
                 </Breadcrumb>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-                {actions}
+                <h1 className="min-w-0 text-lg font-semibold tracking-tight sm:text-xl">{title}</h1>
+                {actions ? (
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+                        {actions}
+                    </div>
+                ) : null}
             </div>
         </header>
     );

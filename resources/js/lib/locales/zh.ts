@@ -759,6 +759,7 @@ export const zh: Record<string, string> = {
     Copy: '复制',
     'Remove filter {name}': '移除筛选条件：{name}',
     'Clear all': '全部清除',
+    Filters: '筛选',
     'Could not load notifications.': '无法加载通知。',
     'Could not update notifications.': '无法更新通知。',
     'Loading...': '加载中…',

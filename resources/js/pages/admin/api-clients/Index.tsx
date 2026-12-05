@@ -145,15 +145,17 @@ export default function ApiClientsIndex({
                     <CardContent>
                         <form className="flex flex-col gap-3" onSubmit={submit}>
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                                <TextField
-                                    id="name"
-                                    label={t('Name')}
-                                    required
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    error={form.errors.name}
-                                />
-                                <div className="space-y-2 sm:min-w-72 sm:flex-1">
+                                <div className="min-w-0 flex-1">
+                                    <TextField
+                                        id="name"
+                                        label={t('Name')}
+                                        required
+                                        value={form.data.name}
+                                        onChange={(e) => form.setData('name', e.target.value)}
+                                        error={form.errors.name}
+                                    />
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-2">
                                     <Label htmlFor="scopes">{t('Scopes')}</Label>
                                     <MultiCombobox
                                         id="scopes"

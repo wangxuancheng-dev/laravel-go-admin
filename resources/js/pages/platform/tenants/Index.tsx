@@ -180,7 +180,7 @@ export default function TenantsIndex({
                     <FilterField id="plan" label={t('Plan')}>
                         <Combobox
                             id="plan"
-                            className="w-40"
+                            className="w-full sm:w-40"
                             clearable
                             placeholder={t('All plans')}
                             options={plans.map((name) => ({ value: name, label: t(name) }))}
@@ -191,7 +191,7 @@ export default function TenantsIndex({
                     <FilterField id="tag" label={t('Tag')}>
                         <Combobox
                             id="tag"
-                            className="w-40"
+                            className="w-full sm:w-40"
                             clearable
                             placeholder={t('All tags')}
                             options={(allTags ?? []).map((name) => ({ value: name, label: name }))}

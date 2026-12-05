@@ -216,15 +216,17 @@ export default function WebhooksIndex({
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>
-                            <TextField
-                                id="url"
-                                label={t('URL')}
-                                required
-                                value={form.data.url}
-                                onChange={(e) => form.setData('url', e.target.value)}
-                                error={form.errors.url}
-                            />
-                            <div className="space-y-2 sm:min-w-72 sm:flex-1">
+                            <div className="min-w-0 flex-1">
+                                <TextField
+                                    id="url"
+                                    label={t('URL')}
+                                    required
+                                    value={form.data.url}
+                                    onChange={(e) => form.setData('url', e.target.value)}
+                                    error={form.errors.url}
+                                />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-2">
                                 <Label htmlFor="events">{t('Events')}</Label>
                                 <MultiCombobox
                                     id="events"

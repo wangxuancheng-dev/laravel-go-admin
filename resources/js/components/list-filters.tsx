@@ -1,11 +1,12 @@
-import { Search, X } from 'lucide-react';
-import type { PropsWithChildren, ReactNode } from 'react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Children, useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useT } from '@/lib/i18n';
 import type { ListQuery } from '@/lib/list-query';
+import { cn } from '@/lib/utils';
 
 type Field = { label: string; display?: (value: string) => string };
 
@@ -29,12 +30,20 @@ export function ListFilters({
 }>) {
     const t = useT();
     const chips = list.active.filter(([key]) => key in fields || key === search);
+    const extraActive = chips.filter(([key]) => key !== search).length;
+    const hasExtras = Children.count(children) > 0;
+    // No search box → open filters by default so the bar isn't just an empty toggle.
+    const [filtersOpen, setFiltersOpen] = useState(extraActive > 0 || !search);
+
+    useEffect(() => {
+        if (extraActive > 0) setFiltersOpen(true);
+    }, [extraActive]);
 
     return (
         <div className="space-y-2">
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-wrap items-end gap-2 sm:gap-3">
                 {search ? (
-                    <div className="relative w-full sm:w-64">
+                    <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                         <Search
                             aria-hidden
                             className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
@@ -55,7 +64,27 @@ export function ListFilters({
                         />
                     </div>
                 ) : null}
-                {children}
+                {hasExtras ? (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 md:hidden"
+                        aria-expanded={filtersOpen}
+                        onClick={() => setFiltersOpen((open) => !open)}
+                    >
+                        <SlidersHorizontal className="h-4 w-4" />
+                        {t('Filters')}
+                        {extraActive > 0 ? (
+                            <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] leading-none text-white">
+                                {extraActive}
+                            </span>
+                        ) : null}
+                    </Button>
+                ) : null}
+                <div className={cn('w-full flex-wrap items-end gap-3', filtersOpen ? 'flex' : 'hidden', 'md:flex')}>
+                    {children}
+                </div>
             </div>
             {chips.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +119,7 @@ export function ListFilters({
 /** A labelled control inside ListFilters. */
 export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
     return (
-        <div className="space-y-1">
+        <div className="w-full space-y-1 sm:w-auto">
             <Label htmlFor={id} className="text-xs text-zinc-500">
                 {label}
             </Label>
@@ -99,4 +128,5 @@ export function FilterField({ id, label, children }: { id: string; label: string
     );
 }
 
-export const filterSelectClass = 'flex h-9 min-w-36 rounded-md border border-zinc-200 bg-white px-3 text-sm';
+export const filterSelectClass =
+    'flex h-9 w-full min-w-0 rounded-md border border-zinc-200 bg-white px-3 text-sm sm:w-auto sm:min-w-36';

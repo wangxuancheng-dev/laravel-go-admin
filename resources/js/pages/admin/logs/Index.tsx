@@ -174,7 +174,7 @@ export default function LogsIndex({
                             value={list.values.method || '__all__'}
                             onValueChange={(method) => list.set({ method: method === '__all__' ? '' : method })}
                         >
-                            <SelectTrigger id="method" className="w-28">
+                            <SelectTrigger id="method" className="w-full sm:w-28">
                                 <SelectValue placeholder={t('All methods')} />
                             </SelectTrigger>
                             <SelectContent>
@@ -194,7 +194,7 @@ export default function LogsIndex({
                             value={list.values.path}
                             onChange={(e) => list.set({ path: e.target.value }, true)}
                             placeholder="/users"
-                            className="w-40"
+                            className="w-full sm:w-40"
                         />
                     </FilterField>
                     <FilterField id="email" label={t('Email')}>
@@ -204,7 +204,7 @@ export default function LogsIndex({
                             value={list.values.email}
                             onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder="admin@"
-                            className="w-40"
+                            className="w-full sm:w-40"
                         />
                     </FilterField>
                     <FilterField id="ip" label={t('IP')}>
@@ -213,7 +213,7 @@ export default function LogsIndex({
                             type="search"
                             value={list.values.ip}
                             onChange={(e) => list.set({ ip: e.target.value }, true)}
-                            className="w-32"
+                            className="w-full sm:w-32"
                         />
                     </FilterField>
                     <FilterField id="status" label={t('Status')}>
@@ -224,7 +224,7 @@ export default function LogsIndex({
                             value={list.values.status}
                             onChange={(e) => list.set({ status: e.target.value }, true)}
                             placeholder="200"
-                            className="w-24"
+                            className="w-full sm:w-24"
                         />
                     </FilterField>
                 </ListFilters>
