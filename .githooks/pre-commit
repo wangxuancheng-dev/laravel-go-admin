@@ -30,5 +30,5 @@ if [ -n "$staged_fe" ]; then
 fi
 
 # Blocks commits that introduce unscoped cache/storage/rate usage in business packages.
-export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.27.1}"
+export GOTOOLCHAIN="${GOTOOLCHAIN:-go1.27.4}"
 go test ./tests/lint -count=1

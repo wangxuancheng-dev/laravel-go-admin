@@ -71,7 +71,7 @@ jobs:
 
             - uses: actions/setup-go@v5
               with:
-                  # go.mod requires 1.27.1: 1.27.0's database/sql can deadlock closing rows (golang/go#81151).
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.4).
                   go-version-file: go.mod
 
             - name: Gofmt
@@ -88,7 +88,8 @@ jobs:
 
             - name: Vulnerability scan
               run: |
-                  go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+                  # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); use a current release.
+                  go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
                   govulncheck ./...
 
             - name: Tenancy scope guard

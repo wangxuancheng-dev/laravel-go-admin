@@ -5,7 +5,7 @@ Thanks for helping improve Laravel Go Admin. Small, focused changes with tests a
 ## Setup
 
 ```powershell
-$env:GOTOOLCHAIN = "go1.27.1"
+$env:GOTOOLCHAIN = "go1.27.4"
 $env:Path = "$env:USERPROFILE\.laravel\bin;$env:Path"
 copy .env.example .env   # if needed; keep APP_KEY
 laravel migrate

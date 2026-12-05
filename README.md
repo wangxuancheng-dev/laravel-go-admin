@@ -44,7 +44,7 @@ Seed creates these users only if missing — re-running seed never overwrites pa
 
 ## Requirements
 
-- Go **1.27.1+** (or `GOTOOLCHAIN=go1.27.1`)
+- Go **1.27.4+** (or `GOTOOLCHAIN=go1.27.4`)
 - Node.js 20+
 - Laravel CLI (`%USERPROFILE%\.laravel\bin`)
 
@@ -52,7 +52,7 @@ Seed creates these users only if missing — re-running seed never overwrites pa
 
 ```powershell
 cd F:\www\laravel-go-admin
-$env:GOTOOLCHAIN = "go1.27.1"
+$env:GOTOOLCHAIN = "go1.27.4"
 $env:Path = "$env:USERPROFILE\.laravel\bin;$env:Path"
 copy .env.example .env   # first clone only; keep APP_KEY stable
 

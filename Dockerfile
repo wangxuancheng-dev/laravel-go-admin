@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.27.1-bookworm AS backend
+FROM golang:1.27.4-bookworm AS backend
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
