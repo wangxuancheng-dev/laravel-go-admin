@@ -55,7 +55,7 @@ describe('Pagination', () => {
         expect(screen.getByText(/Only the first 10 pages/)).toBeTruthy();
     });
 
-    it('shows only newer and older for cursor pages', () => {
+    it('shows only previous and next for cursor pages', () => {
         render(
             <Pagination
                 paginator={{
@@ -68,7 +68,7 @@ describe('Pagination', () => {
                 }}
             />,
         );
-        expect(screen.getByRole('link', { name: 'Older' }).getAttribute('href')).toBe('/operation-logs?cursor=abc');
+        expect(screen.getByRole('link', { name: 'Next' }).getAttribute('href')).toBe('/operation-logs?cursor=abc');
         expect(screen.queryByText(/total/)).toBeNull();
     });
 });

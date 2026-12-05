@@ -22,8 +22,8 @@ function CursorPagination<T>({ paginator }: { paginator: CursorPaginator<T> }) {
 
     return (
         <div className="flex justify-end gap-2">
-            <PageLink href={paginator.prev_page_url}>{t('Newer')}</PageLink>
-            <PageLink href={paginator.next_page_url}>{t('Older')}</PageLink>
+            <PageLink href={paginator.prev_page_url}>{t('Previous')}</PageLink>
+            <PageLink href={paginator.next_page_url}>{t('Next')}</PageLink>
         </div>
     );
 }

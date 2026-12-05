@@ -141,7 +141,7 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                             disabled={!prevCursor || loading}
                             onClick={() => prevCursor && setCursor(prevCursor)}
                         >
-                            {t('Newer')}
+                            {t('Previous')}
                         </Button>
                         <Button
                             type="button"
@@ -150,7 +150,7 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                             disabled={!nextCursor || loading}
                             onClick={() => nextCursor && setCursor(nextCursor)}
                         >
-                            {t('Older')}
+                            {t('Next')}
                         </Button>
                     </div>
                 ) : null}

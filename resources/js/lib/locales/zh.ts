@@ -798,8 +798,6 @@ export const zh: Record<string, string> = {
     'Loading...': '加载中…',
     'No notifications yet.': '暂无通知。',
     'View all notifications': '查看全部通知',
-    Newer: '较新',
-    Older: '较早',
     Pagination: '分页',
     'Go to page': '跳转到页',
     Page: '页',
