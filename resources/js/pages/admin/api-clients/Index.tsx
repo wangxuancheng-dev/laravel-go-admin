@@ -2,16 +2,15 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
-import { MultiCombobox, splitList } from '@/components/combobox';
+import { splitList } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
-import { FieldError, TextField } from '@/components/form-fields';
+import { MultiComboboxField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -155,18 +154,16 @@ export default function ApiClientsIndex({
                                         error={form.errors.name}
                                     />
                                 </div>
-                                <div className="min-w-0 flex-1 space-y-2">
-                                    <Label htmlFor="scopes">{t('Scopes')}</Label>
-                                    <MultiCombobox
-                                        id="scopes"
-                                        creatable
-                                        options={scopeOptions}
-                                        value={splitList(form.data.scopes)}
-                                        onChange={setScopes}
-                                        invalid={Boolean(form.errors.scopes)}
-                                    />
-                                    <FieldError message={form.errors.scopes} />
-                                </div>
+                                <MultiComboboxField
+                                    id="scopes"
+                                    className="min-w-0 flex-1"
+                                    label={t('Scopes')}
+                                    creatable
+                                    options={scopeOptions}
+                                    value={splitList(form.data.scopes)}
+                                    onChange={setScopes}
+                                    error={form.errors.scopes}
+                                />
                                 <Button disabled={form.processing}>{t('Create')}</Button>
                             </div>
                             <label className="flex items-center gap-2 text-sm">

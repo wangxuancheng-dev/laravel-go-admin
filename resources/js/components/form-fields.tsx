@@ -1,6 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
 
+import { Combobox, MultiCombobox } from '@/components/combobox';
 import { DatePicker } from '@/components/date-picker';
+import { FileUpload } from '@/components/file-upload';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 /** Shows a validation message from the server, translated. */
 export function FieldError({ message }: { message?: string }) {
@@ -230,5 +233,78 @@ export function IdCheckboxes({
             })}
             <FieldError message={error} />
         </fieldset>
+    );
+}
+
+export function ComboboxField({
+    id,
+    label,
+    error,
+    hint,
+    className,
+    ...props
+}: FieldProps &
+    Omit<ComponentProps<typeof Combobox>, 'id' | 'invalid' | 'className'> & {
+        className?: string;
+    }) {
+    return (
+        <div className={cn('space-y-2', className)}>
+            <Label htmlFor={id}>{label}</Label>
+            <Combobox id={id} invalid={Boolean(error)} {...props} />
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
+    );
+}
+
+export function MultiComboboxField({
+    id,
+    label,
+    error,
+    hint,
+    className,
+    ...props
+}: FieldProps &
+    Omit<ComponentProps<typeof MultiCombobox>, 'id' | 'invalid' | 'className'> & {
+        className?: string;
+    }) {
+    return (
+        <div className={cn('space-y-2', className)}>
+            <Label htmlFor={id}>{label}</Label>
+            <MultiCombobox id={id} invalid={Boolean(error)} {...props} />
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
+    );
+}
+
+export function FileField({
+    id,
+    label,
+    error,
+    hint,
+    buttonLabel,
+    children,
+    ...props
+}: FieldProps &
+    Omit<ComponentProps<typeof FileUpload>, 'id' | 'label' | 'hint'> & {
+        buttonLabel?: string;
+        children?: ReactNode;
+    }) {
+    const upload = <FileUpload id={id} label={buttonLabel} {...props} />;
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            {children ? (
+                <div className="flex flex-wrap items-center gap-3">
+                    {children}
+                    {upload}
+                </div>
+            ) : (
+                upload
+            )}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
     );
 }

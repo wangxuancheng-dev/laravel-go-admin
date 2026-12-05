@@ -2,8 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
-import { FileUpload } from '@/components/file-upload';
-import { TextField } from '@/components/form-fields';
+import { FileField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -171,31 +170,24 @@ export default function ProfileEdit({
                                 error={form.errors.current_password}
                                 hint={t('Required to change your email or password.')}
                             />
-                            <div className="space-y-2">
-                                <span className="text-sm font-medium">{t('Avatar')}</span>
-                                <div className="flex flex-wrap items-center gap-3">
-                                    {avatar_url ? (
-                                        <img
-                                            src={avatar_url}
-                                            alt=""
-                                            className="h-16 w-16 rounded-full object-cover ring-1 ring-zinc-200"
-                                        />
-                                    ) : null}
-                                    <FileUpload
-                                        id="avatar"
-                                        accept="image/*"
-                                        disabled={form.processing}
-                                        label={t('Choose image')}
-                                        fileName={avatarFile?.name}
-                                        onChange={(files) => setAvatarFile(files?.[0] ?? null)}
+                            <FileField
+                                id="avatar"
+                                label={t('Avatar')}
+                                accept="image/*"
+                                disabled={form.processing}
+                                buttonLabel={t('Choose image')}
+                                fileName={avatarFile?.name}
+                                onChange={(files) => setAvatarFile(files?.[0] ?? null)}
+                                error={form.errors.avatar}
+                            >
+                                {avatar_url ? (
+                                    <img
+                                        src={avatar_url}
+                                        alt=""
+                                        className="h-16 w-16 rounded-full object-cover ring-1 ring-zinc-200"
                                     />
-                                </div>
-                                {form.errors.avatar ? (
-                                    <p role="alert" className="text-sm text-red-600">
-                                        {t(form.errors.avatar)}
-                                    </p>
                                 ) : null}
-                            </div>
+                            </FileField>
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                         </form>
                     </CardContent>

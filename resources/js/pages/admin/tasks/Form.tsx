@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { DateField, TextareaField, TextField } from '@/components/form-fields';
+import { DateField, SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -54,26 +54,18 @@ export default function TaskForm({ task }: { task: Task | null }) {
                             onChange={(e) => form.setData('description', e.target.value)}
                             error={form.errors.description}
                         />
-                        <div className="space-y-2">
-                            <label htmlFor="status" className="text-sm font-medium">
-                                {t('Status')}
-                            </label>
-                            <select
-                                id="status"
-                                className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-sm"
-                                value={form.data.status}
-                                onChange={(e) => form.setData('status', e.target.value)}
-                            >
-                                <option value="open">{t('open')}</option>
-                                <option value="doing">{t('doing')}</option>
-                                <option value="done">{t('done')}</option>
-                            </select>
-                            {form.errors.status ? (
-                                <p role="alert" className="text-sm text-red-600">
-                                    {t(form.errors.status)}
-                                </p>
-                            ) : null}
-                        </div>
+                        <SelectField
+                            id="status"
+                            label={t('Status')}
+                            value={form.data.status}
+                            onChange={(value) => form.setData('status', value)}
+                            options={[
+                                { value: 'open', label: t('open') },
+                                { value: 'doing', label: t('doing') },
+                                { value: 'done', label: t('done') },
+                            ]}
+                            error={form.errors.status}
+                        />
                         <DateField
                             id="due_at"
                             label={t('Due')}

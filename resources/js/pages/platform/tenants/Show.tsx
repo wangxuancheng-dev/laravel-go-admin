@@ -2,15 +2,14 @@ import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { Combobox, MultiCombobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
+import { ComboboxField, DateField, MultiComboboxField, TextField } from '@/components/form-fields';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { DatePicker } from '@/components/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -529,21 +528,19 @@ export default function TenantShow({
                                             placeholder={t('Custom domains (optional, one per line)')}
                                         />
                                     </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="tenant-tags">{t('Tags')}</Label>
-                                        <MultiCombobox
-                                            id="tenant-tags"
-                                            creatable
-                                            disabled={busy}
-                                            placeholder={t('Such as vip or migrating')}
-                                            options={[...new Set([...(allTags ?? []), ...editTags])].map((tag) => ({
-                                                value: tag,
-                                                label: tag,
-                                            }))}
-                                            value={editTags}
-                                            onChange={setEditTags}
-                                        />
-                                    </div>
+                                    <MultiComboboxField
+                                        id="tenant-tags"
+                                        label={t('Tags')}
+                                        creatable
+                                        disabled={busy}
+                                        placeholder={t('Such as vip or migrating')}
+                                        options={[...new Set([...(allTags ?? []), ...editTags])].map((tag) => ({
+                                            value: tag,
+                                            label: tag,
+                                        }))}
+                                        value={editTags}
+                                        onChange={setEditTags}
+                                    />
                                     <div className="space-y-1">
                                         <Label htmlFor="tenant-notes">{t('Internal notes')}</Label>
                                         <textarea
@@ -677,37 +674,31 @@ export default function TenantShow({
                                 <CardTitle>{t('Plan')}</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3">
-                                <div className="space-y-2">
-                                    <Label htmlFor="plan">{t('Plan')}</Label>
-                                    <Combobox
-                                        id="plan"
-                                        options={plans.map((name) => ({
-                                            value: name,
-                                            label: t(name),
-                                        }))}
-                                        value={plan}
-                                        onChange={setPlan}
-                                    />
-                                </div>
+                                <ComboboxField
+                                    id="plan"
+                                    label={t('Plan')}
+                                    options={plans.map((name) => ({
+                                        value: name,
+                                        label: t(name),
+                                    }))}
+                                    value={plan}
+                                    onChange={setPlan}
+                                />
                                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                                    <div className="space-y-1">
-                                        <Label htmlFor="trial-ends">{t('Trial ends')}</Label>
-                                        <DatePicker
-                                            id="trial-ends"
-                                            value={trialEnds}
-                                            disabled={busy}
-                                            onChange={setTrialEnds}
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="plan-expires">{t('Plan expires')}</Label>
-                                        <DatePicker
-                                            id="plan-expires"
-                                            value={planExpires}
-                                            disabled={busy}
-                                            onChange={setPlanExpires}
-                                        />
-                                    </div>
+                                    <DateField
+                                        id="trial-ends"
+                                        label={t('Trial ends')}
+                                        value={trialEnds}
+                                        disabled={busy}
+                                        onChange={setTrialEnds}
+                                    />
+                                    <DateField
+                                        id="plan-expires"
+                                        label={t('Plan expires')}
+                                        value={planExpires}
+                                        disabled={busy}
+                                        onChange={setPlanExpires}
+                                    />
                                 </div>
                                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                     {t('The plan drops to free after the last day. Leave a date empty for no limit.')}
@@ -736,31 +727,30 @@ export default function TenantShow({
                                         </p>
                                     </div>
                                 ) : null}
-                                <div className="space-y-2">
-                                    <Label htmlFor="impersonate-email">{t('Email')}</Label>
-                                    {tenant_users && tenant_users.length > 0 ? (
-                                        <Combobox
-                                            id="impersonate-email"
-                                            placeholder={t('Choose a user')}
-                                            disabled={!canImpersonate}
-                                            options={tenant_users.map((email) => ({
-                                                value: email,
-                                                label: email,
-                                            }))}
-                                            value={impersonateEmail}
-                                            onChange={setImpersonateEmail}
-                                        />
-                                    ) : (
-                                        <Input
-                                            id="impersonate-email"
-                                            type="email"
-                                            disabled={!canImpersonate}
-                                            value={impersonateEmail}
-                                            onChange={(e) => setImpersonateEmail(e.target.value)}
-                                            placeholder="owner@acme.test"
-                                        />
-                                    )}
-                                </div>
+                                {tenant_users && tenant_users.length > 0 ? (
+                                    <ComboboxField
+                                        id="impersonate-email"
+                                        label={t('Email')}
+                                        placeholder={t('Choose a user')}
+                                        disabled={!canImpersonate}
+                                        options={tenant_users.map((email) => ({
+                                            value: email,
+                                            label: email,
+                                        }))}
+                                        value={impersonateEmail}
+                                        onChange={setImpersonateEmail}
+                                    />
+                                ) : (
+                                    <TextField
+                                        id="impersonate-email"
+                                        label={t('Email')}
+                                        type="email"
+                                        disabled={!canImpersonate}
+                                        value={impersonateEmail}
+                                        onChange={(e) => setImpersonateEmail(e.target.value)}
+                                        placeholder="owner@acme.test"
+                                    />
+                                )}
                                 {!canImpersonate ? (
                                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
                                         {t('Tenant must be ready for impersonation.')}

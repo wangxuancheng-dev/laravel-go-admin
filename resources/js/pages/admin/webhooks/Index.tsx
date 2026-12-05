@@ -2,12 +2,12 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
-import { MultiCombobox, splitList } from '@/components/combobox';
+import { splitList } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { filterSelectClass } from '@/components/list-filters';
-import { FieldError, TextField } from '@/components/form-fields';
+import { MultiComboboxField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -230,17 +230,15 @@ export default function WebhooksIndex({
                                     error={form.errors.url}
                                 />
                             </div>
-                            <div className="min-w-0 flex-1 space-y-2">
-                                <Label htmlFor="events">{t('Events')}</Label>
-                                <MultiCombobox
-                                    id="events"
-                                    options={eventOptions}
-                                    value={splitList(form.data.events)}
-                                    onChange={setEvents}
-                                    invalid={Boolean(form.errors.events)}
-                                />
-                                <FieldError message={form.errors.events} />
-                            </div>
+                            <MultiComboboxField
+                                id="events"
+                                className="min-w-0 flex-1"
+                                label={t('Events')}
+                                options={eventOptions}
+                                value={splitList(form.data.events)}
+                                onChange={setEvents}
+                                error={form.errors.events}
+                            />
                             <Button disabled={form.processing}>{t('Create')}</Button>
                         </form>
                     </CardContent>

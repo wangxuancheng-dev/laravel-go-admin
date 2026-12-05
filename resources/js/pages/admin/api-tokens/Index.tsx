@@ -2,15 +2,13 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
-import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
-import { FieldError, TextField } from '@/components/form-fields';
+import { ComboboxField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -121,20 +119,18 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                                 onChange={(e) => form.setData('name', e.target.value)}
                                 error={form.errors.name}
                             />
-                            <div className="space-y-2 sm:w-44">
-                                <Label htmlFor="expires_in">{t('Expires')}</Label>
-                                <Combobox
-                                    id="expires_in"
-                                    options={lifetimes.map(({ days, label }) => ({
-                                        value: String(days * day),
-                                        label: t(label),
-                                    }))}
-                                    value={String(form.data.expires_in)}
-                                    onChange={(value) => form.setData('expires_in', Number(value) || 0)}
-                                    invalid={Boolean(form.errors.expires_in)}
-                                />
-                                <FieldError message={form.errors.expires_in} />
-                            </div>
+                            <ComboboxField
+                                id="expires_in"
+                                className="sm:w-44"
+                                label={t('Expires')}
+                                options={lifetimes.map(({ days, label }) => ({
+                                    value: String(days * day),
+                                    label: t(label),
+                                }))}
+                                value={String(form.data.expires_in)}
+                                onChange={(value) => form.setData('expires_in', Number(value) || 0)}
+                                error={form.errors.expires_in}
+                            />
                             <Button disabled={form.processing}>{t('Create')}</Button>
                         </form>
                     </CardContent>

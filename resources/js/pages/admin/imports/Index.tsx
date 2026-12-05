@@ -3,7 +3,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { FileUpload } from '@/components/file-upload';
+import { FileField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -142,18 +142,20 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                                     'CSV with columns name,email,password. Users with a blank password set one via "Forgot password".',
                                 )}
                             </p>
-                            <FileUpload
+                            <FileField
+                                id="file"
+                                label={t('File')}
                                 accept=".csv,text/csv"
                                 disabled={form.processing}
-                                label={t('Choose CSV')}
+                                buttonLabel={t('Choose CSV')}
                                 fileName={fileName}
                                 onChange={(files) => {
                                     const file = files?.[0] ?? null;
                                     form.setData('file', file);
                                     setFileName(file?.name ?? null);
                                 }}
+                                error={form.errors.file}
                             />
-                            {form.errors.file ? <p className="text-sm text-red-600">{form.errors.file}</p> : null}
                             <Button disabled={form.processing || !form.data.file}>
                                 {form.processing ? t('Uploading...') : t('Queue import')}
                             </Button>
