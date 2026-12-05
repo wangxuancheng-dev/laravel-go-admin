@@ -15,6 +15,7 @@ import (
 	"app/handlers/tenantplans"
 	"app/handlers/tenantprobes"
 	"app/handlers/tenants"
+	"app/handlers/tenantstorage"
 	"app/handlers/tenantsuspensions"
 	"app/internal/module"
 )
@@ -55,6 +56,9 @@ func routes(route *routing.Router) {
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
 		route.Post("/platform/tenants/{tenant}/probe", tenantprobes.Store).Name("platform.tenants.probe.store")
 		route.Put("/platform/tenants/{tenant}/database", tenantdatabases.Update).Name("platform.tenants.database.update")
+		route.Put("/platform/tenants/{tenant}/storage", tenantstorage.Update).Name("platform.tenants.storage.update")
+		route.Delete("/platform/tenants/{tenant}/storage", tenantstorage.Destroy).Name("platform.tenants.storage.destroy")
+		route.Post("/platform/tenants/{tenant}/storage/probe", tenantstorage.Probe).Name("platform.tenants.storage.probe")
 		route.Post("/platform/operations/{operation}/retry", operationretries.Store).Name("platform.operations.retry.store")
 		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")
 		route.Post("/platform/tenants/{tenant}/impersonation", impersonation.Store).Name("platform.tenants.impersonation.store")

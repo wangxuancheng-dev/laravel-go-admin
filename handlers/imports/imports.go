@@ -69,7 +69,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	if len(data) > jobs.MaxUsersCSVBytes {
 		return web.Invalid("file", "The file must not be greater than 10240 kilobytes.")
 	}
-	if err := tenancy.PrivateDisk().Put(r, scoped, data); err != nil {
+	if err := tenancy.PrivateDisk(r).Put(r, scoped, data); err != nil {
 		return web.Fail(err)
 	}
 	if err := model.Update(r, &job, db.Values{"path": name}); err != nil {
@@ -106,7 +106,7 @@ func Download(r *web.Request) *web.Response {
 		rel = path.Base(*job.Path)
 	}
 	scoped := tenancy.FilePath(r, path.Join("imports", rel))
-	data, err := tenancy.PrivateDisk().Get(r, scoped)
+	data, err := tenancy.PrivateDisk(r).Get(r, scoped)
 	if err != nil {
 		return web.Fail(err)
 	}

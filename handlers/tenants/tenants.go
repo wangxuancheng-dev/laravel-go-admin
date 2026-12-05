@@ -353,10 +353,15 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	cfg := tenancy.ConfigFrom(r)
+	storageSummary, err := tenancy.SummaryForTenant(r, tenant)
+	if err != nil {
+		return web.Fail(err)
+	}
 	features.EnsureLoaded(r)
 	return inertia.Render("platform/tenants/Show", inertia.Props{
 		"tenant":        tenant,
 		"database_url":  tenancy.MaskURL(dsn),
+		"storage":       storageSummary,
 		"operations":    operations,
 		"invites":       openInvites,
 		"backups":       backups,

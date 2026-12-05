@@ -3,10 +3,11 @@ package models
 import "time"
 
 const (
-	OperationMigrate = "migrate"
-	OperationBackup  = "backup"
-	OperationRestore = "restore"
-	OperationDelete  = "delete"
+	OperationMigrate        = "migrate"
+	OperationBackup         = "backup"
+	OperationRestore        = "restore"
+	OperationDelete         = "delete"
+	OperationMigrateStorage = "migrate_storage"
 
 	OperationQueued    = "queued"
 	OperationRunning   = "running"

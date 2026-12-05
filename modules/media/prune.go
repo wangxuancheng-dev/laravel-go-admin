@@ -25,7 +25,7 @@ func SetChunkGraceForTest(d time.Duration) (restore func()) {
 // PruneAbandonedChunks deletes incomplete media chunk upload directories that
 // have not been touched within chunkGrace.
 func PruneAbandonedChunks(ctx context.Context) (int, error) {
-	disk := tenancy.PrivateDisk()
+	disk := tenancy.PrivateDisk(ctx)
 	rootRel := "media/chunks"
 	root := tenancy.FilePath(ctx, rootRel)
 	exists, err := disk.DirectoryExists(ctx, root)

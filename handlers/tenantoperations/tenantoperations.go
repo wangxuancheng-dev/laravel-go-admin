@@ -17,7 +17,13 @@ import (
 	"app/models"
 )
 
-var kinds = []string{models.OperationMigrate, models.OperationBackup, models.OperationRestore, models.OperationDelete}
+var kinds = []string{
+	models.OperationMigrate,
+	models.OperationBackup,
+	models.OperationRestore,
+	models.OperationDelete,
+	models.OperationMigrateStorage,
+}
 
 var statuses = []string{models.OperationQueued, models.OperationRunning, models.OperationSucceeded, models.OperationFailed}
 

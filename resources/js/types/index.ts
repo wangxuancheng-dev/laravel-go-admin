@@ -134,7 +134,16 @@ export type ImpersonationToken = {
     host_hint: string;
 };
 
-export type TenantOperationKind = 'migrate' | 'backup' | 'restore' | 'delete';
+export type TenantOperationKind = 'migrate' | 'backup' | 'restore' | 'delete' | 'migrate_storage';
+
+export type TenantStorageSummary = {
+    configured: boolean;
+    endpoint: string;
+    region: string;
+    bucket: string;
+    url: string;
+    path_style: boolean;
+};
 
 export type TenantOperation = {
     id: number;

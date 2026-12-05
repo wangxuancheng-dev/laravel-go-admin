@@ -857,6 +857,31 @@ export const zh: Record<string, string> = {
     'Check database connection': '检测数据库连通性',
     "The database can't be reached or holds no tenant schema. The details are in the server log.":
         '无法连接数据库，或其中没有租户表结构。详情见服务器日志。',
+    'File storage': '文件存储',
+    'Shared platform disks': '平台共用磁盘',
+    'Tenant file storage': '租户文件存储',
+    'S3-compatible bucket for this tenant (MinIO, R2, AWS).': '该租户的 S3 兼容存储桶（MinIO、R2、AWS）。',
+    'Uses shared platform disks until a bucket is saved.': '保存存储桶前继续使用平台共用磁盘。',
+    'Endpoint (MinIO / R2)': 'Endpoint（MinIO / R2）',
+    Region: '区域',
+    Bucket: '存储桶',
+    'Access key': 'Access key',
+    'Secret key': 'Secret key',
+    'Public URL (optional)': '公网 URL（可选）',
+    'Path-style endpoint (MinIO)': 'Path-style（MinIO）',
+    'Probe storage': '探测存储',
+    'Save storage': '保存存储',
+    'Migrate storage': '迁移存储',
+    'Clear storage': '清除存储',
+    'Save storage for "{name}"?': '为「{name}」保存存储配置？',
+    'Existing files stay on the shared disks until you run migrate storage. New uploads use this bucket once resumed.':
+        '现有文件仍在共用磁盘上，需运行「迁移存储」后才会拷贝。恢复租户后新上传将写入该桶。',
+    'Clear storage for "{name}"?': '清除「{name}」的独立存储？',
+    'The tenant uses shared platform disks again. Objects in the tenant bucket are left as they are.':
+        '租户将重新使用平台共用磁盘；租户桶中的对象不会删除。',
+    'Copy shared-disk files for "{name}" onto its bucket?': '将「{name}」共用盘上的文件复制到其存储桶？',
+    'Objects under tenants/{id}/ on the shared disks are copied onto the tenant bucket. Shared copies are left in place.':
+        '会把共用盘上 tenants/{id}/ 下的对象复制到租户桶；共用盘上的原文件保留。',
 };
 
 /** Field names as the server words them in validation messages. */

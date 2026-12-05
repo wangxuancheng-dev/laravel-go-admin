@@ -13,6 +13,7 @@ export const operationKindLabels: Record<TenantOperationKind, string> = {
     backup: 'Back up',
     restore: 'Restore',
     delete: 'Delete',
+    migrate_storage: 'Migrate storage',
 };
 
 export function OperationStatusBadge({ status }: { status: TenantOperation['status'] }) {

@@ -241,7 +241,7 @@ func ChunkStore(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Abort(401)
 	}
-	disk := tenancy.PrivateDisk()
+	disk := tenancy.PrivateDisk(r)
 	// Scope by user so another operator in the same tenant cannot append to
 	// or finish someone else's upload_id.
 	chunkRel := "media/chunks/" + strconv.FormatInt(user.ID, 10) + "/" + form.UploadID
@@ -391,7 +391,7 @@ func quarantine(r *web.Request, file *MediaFile) error {
 		return err
 	}
 	trash := tenancy.FilePath(r, path.Join("media/trash", strconv.FormatInt(file.ID, 10), filepath.Base(file.Path)))
-	if err := tenancy.PrivateDisk().Put(r, trash, data); err != nil {
+	if err := tenancy.PrivateDisk(r).Put(r, trash, data); err != nil {
 		return err
 	}
 	if err := tenancy.DeletePublic(r, file.Path); err != nil {
@@ -416,7 +416,7 @@ func unquarantine(r *web.Request, file *MediaFile) error {
 		ext = "bin"
 	}
 	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+ext))
-	if err := tenancy.PublicDisk().Put(r, stored, data); err != nil {
+	if err := tenancy.PublicDisk(r).Put(r, stored, data); err != nil {
 		return err
 	}
 	old := file.Path
@@ -494,7 +494,7 @@ func saveUpload(r *web.Request, upload *web.Upload, name string, uploadID *strin
 // saveBytes stores data under a random name with the detected extension, so
 // the client's filename never decides how the file is served.
 func saveBytes(r *web.Request, data []byte, name, extension, mime string, uploadID *string, source string) (MediaFile, error) {
-	disk := tenancy.PublicDisk()
+	disk := tenancy.PublicDisk(r)
 	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+extension))
 	if err := disk.Put(r, stored, data); err != nil {
 		return MediaFile{}, err

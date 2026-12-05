@@ -78,7 +78,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		return failImport(ctx, &job, fmt.Errorf("missing upload path"))
 	}
 
-	raw, err := tenancy.PrivateDisk().Get(ctx, tenancy.FilePath(ctx, "imports/"+pathBase(*job.Path)))
+	raw, err := tenancy.PrivateDisk(ctx).Get(ctx, tenancy.FilePath(ctx, "imports/"+pathBase(*job.Path)))
 	if err != nil {
 		return failImport(ctx, &job, err)
 	}
@@ -162,7 +162,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	}
 	if failCount > 0 {
 		errName := fmt.Sprintf("import-users-%d-errors.csv", job.ID)
-		if err := tenancy.PrivateDisk().Put(ctx, tenancy.FilePath(ctx, "imports/"+errName), errBuf.Bytes()); err != nil {
+		if err := tenancy.PrivateDisk(ctx).Put(ctx, tenancy.FilePath(ctx, "imports/"+errName), errBuf.Bytes()); err != nil {
 			return failImport(ctx, &job, err)
 		}
 		values["error_path"] = errName

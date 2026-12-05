@@ -23,6 +23,7 @@
 - Platform: re-point a suspended tenant's database, plan trial/expiry dates, retry failed operations with a full history, tenant notes and tags, cross-tenant API usage top 10, Stripe customer links, database probes, tenant list CSV export, alerts on failed tenant operations, plan-ending filter and reminders
 - Plan feature gates: `articles` / `metering` / `api` hide menus and block routes; list empty-state helper; dictionary item actions via `RecordActions`
 - Durable workflow sample (`demo.ping`) + `workflow:demo` command and workflow tables migration
+- Per-tenant S3/MinIO disks (platform-configured, encrypted; `migrate_storage` copies shared-disk objects)
 
 ## Next
 
@@ -34,4 +35,3 @@
 
 - Optional Reverb fan-out beyond SSE
 - Generated SDKs from OpenAPI
-- Per-tenant storage disks (only if a customer needs bucket isolation; path scoping stays default)

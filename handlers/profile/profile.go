@@ -115,7 +115,7 @@ func Update(r *web.Request) *web.Response {
 		oldAvatar = *user.Avatar
 	}
 	if form.Avatar != nil {
-		path, err := form.Avatar.Store(r, tenancy.PublicDisk(), tenancy.FilePath(r, "avatars"))
+		path, err := form.Avatar.Store(r, tenancy.PublicDisk(r), tenancy.FilePath(r, "avatars"))
 		if err != nil {
 			return web.Fail(err)
 		}

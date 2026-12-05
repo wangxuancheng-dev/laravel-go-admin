@@ -209,6 +209,7 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 	if err := tenancy.ForgetHosts(ctx, hosts...); err != nil {
 		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "tenant", code, "error", err)
 	}
+	tenancy.InvalidateTenantDisk(id)
 	if err := RetireBackups(ctx, code, id); err != nil {
 		slog.WarnContext(ctx, "Tenant backups couldn't be retired.", "tenant", code, "error", err)
 	}

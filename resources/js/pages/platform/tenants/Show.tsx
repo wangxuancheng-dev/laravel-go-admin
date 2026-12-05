@@ -27,6 +27,7 @@ import type {
     TenantBackup,
     TenantOperation,
     TenantOperationKind,
+    TenantStorageSummary,
 } from '@/types';
 
 type InviteRow = {
@@ -38,6 +39,7 @@ type InviteRow = {
 type Props = {
     tenant: Tenant;
     database_url: string;
+    storage: TenantStorageSummary;
     operations: TenantOperation[];
     invites?: InviteRow[];
     backups: TenantBackup[];
@@ -53,6 +55,7 @@ type Props = {
 export default function TenantShow({
     tenant,
     database_url,
+    storage,
     operations,
     invites = [],
     backups,
@@ -77,6 +80,14 @@ export default function TenantShow({
     const [planExpires, setPlanExpires] = useState(savedExpiry);
     const [databaseURL, setDatabaseURL] = useState('');
     const [databaseError, setDatabaseError] = useState('');
+    const [storageEndpoint, setStorageEndpoint] = useState('');
+    const [storageRegion, setStorageRegion] = useState('');
+    const [storageBucket, setStorageBucket] = useState('');
+    const [storageAccessKey, setStorageAccessKey] = useState('');
+    const [storageSecretKey, setStorageSecretKey] = useState('');
+    const [storageURL, setStorageURL] = useState('');
+    const [storagePathStyle, setStoragePathStyle] = useState(true);
+    const [storageError, setStorageError] = useState('');
     const [impersonateEmail, setImpersonateEmail] = useState('');
     // Flash lasts one response; keep the link after the page polls.
     const flashedInvite = usePage().flash.invite_link;
@@ -102,7 +113,17 @@ export default function TenantShow({
     const poll = usePoll(
         3000,
         {
-            only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'impersonation', 'plans', 'features'],
+            only: [
+                'tenant',
+                'operations',
+                'invites',
+                'backups',
+                'database_url',
+                'storage',
+                'impersonation',
+                'plans',
+                'features',
+            ],
         },
         { autoStart: false },
     );
@@ -217,7 +238,14 @@ export default function TenantShow({
         editDomains.trim() !== savedDomains ||
         editNotes.trim() !== (tenant.notes ?? '') ||
         editTags.join('\n') !== savedTags.join('\n');
-    useUnsavedChanges(profileChanged || planChanged || databaseURL !== '');
+    const storageDirty =
+        storageEndpoint !== '' ||
+        storageRegion !== '' ||
+        storageBucket !== '' ||
+        storageAccessKey !== '' ||
+        storageSecretKey !== '' ||
+        storageURL !== '';
+    useUnsavedChanges(profileChanged || planChanged || databaseURL !== '' || storageDirty);
 
     useEffect(() => {
         setEditName(tenant.name);
@@ -266,6 +294,17 @@ export default function TenantShow({
             ? [[t('Notes'), <span className="whitespace-pre-wrap">{tenant.notes}</span>] as [string, ReactNode]]
             : []),
         [t('Database'), <span className="font-mono text-xs">{database_url}</span>],
+        [
+            t('File storage'),
+            storage.configured ? (
+                <span className="font-mono text-xs">
+                    {storage.bucket}
+                    {storage.endpoint ? ` @ ${storage.endpoint}` : ''}
+                </span>
+            ) : (
+                t('Shared platform disks')
+            ),
+        ],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
         [t('Created'), formatDateTime(tenant.created_at)],
     ];
@@ -342,6 +381,86 @@ export default function TenantShow({
                 },
                 onError: (errors) => setDatabaseError(errors.database_url ?? ''),
             },
+        );
+    }
+
+    function storagePayload() {
+        return {
+            endpoint: storageEndpoint.trim(),
+            region: storageRegion.trim(),
+            bucket: storageBucket.trim(),
+            access_key: storageAccessKey.trim(),
+            secret_key: storageSecretKey.trim(),
+            url: storageURL.trim(),
+            path_style: storagePathStyle,
+        };
+    }
+
+    function clearStorageForm() {
+        setStorageEndpoint('');
+        setStorageRegion('');
+        setStorageBucket('');
+        setStorageAccessKey('');
+        setStorageSecretKey('');
+        setStorageURL('');
+        setStoragePathStyle(true);
+        setStorageError('');
+    }
+
+    async function saveStorage() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Save storage for "{name}"?', { name: tenant.name }),
+                    description: t(
+                        'Existing files stay on the shared disks until you run migrate storage. New uploads use this bucket once resumed.',
+                    ),
+                    confirmLabel: t('Save storage'),
+                    destructive: true,
+                    requireText: tenant.code,
+                }),
+            (opts) => router.put(`${path}/storage`, storagePayload(), opts),
+            {
+                onSuccess: () => clearStorageForm(),
+                onError: (errors) => setStorageError(errors.bucket ?? errors.endpoint ?? ''),
+            },
+        );
+    }
+
+    async function clearStorage() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Clear storage for "{name}"?', { name: tenant.name }),
+                    description: t(
+                        'The tenant uses shared platform disks again. Objects in the tenant bucket are left as they are.',
+                    ),
+                    confirmLabel: t('Clear storage'),
+                    destructive: true,
+                    requireText: tenant.code,
+                }),
+            (opts) => router.delete(`${path}/storage`, opts),
+        );
+    }
+
+    function probeStorage() {
+        run((opts) => router.post(`${path}/storage/probe`, storagePayload(), opts));
+    }
+
+    async function migrateStorage() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Copy shared-disk files for "{name}" onto its bucket?', {
+                        name: tenant.name,
+                    }),
+                    description: t(
+                        'Objects under tenants/{id}/ on the shared disks are copied onto the tenant bucket. Shared copies are left in place.',
+                    ),
+                    confirmLabel: t('Migrate storage'),
+                    requireText: tenant.code,
+                }),
+            (opts) => operate('migrate_storage', '', opts),
         );
     }
 
@@ -790,6 +909,114 @@ export default function TenantShow({
                                             >
                                                 {t('Change database')}
                                             </Button>
+                                        </div>
+                                        <div className="mt-2 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+                                            <Label>{t('Tenant file storage')}</Label>
+                                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                                {storage.configured
+                                                    ? t('S3-compatible bucket for this tenant (MinIO, R2, AWS).')
+                                                    : t('Uses shared platform disks until a bucket is saved.')}
+                                            </p>
+                                            <Input
+                                                className="font-mono text-xs"
+                                                placeholder={t('Endpoint (MinIO / R2)')}
+                                                value={storageEndpoint}
+                                                disabled={locked}
+                                                onChange={(e) => setStorageEndpoint(e.target.value)}
+                                            />
+                                            <Input
+                                                className="font-mono text-xs"
+                                                placeholder={t('Region')}
+                                                value={storageRegion}
+                                                disabled={locked}
+                                                onChange={(e) => setStorageRegion(e.target.value)}
+                                            />
+                                            <Input
+                                                className="font-mono text-xs"
+                                                placeholder={t('Bucket')}
+                                                value={storageBucket}
+                                                disabled={locked}
+                                                aria-invalid={storageError ? true : undefined}
+                                                onChange={(e) => setStorageBucket(e.target.value)}
+                                            />
+                                            <Input
+                                                className="font-mono text-xs"
+                                                placeholder={t('Access key')}
+                                                value={storageAccessKey}
+                                                disabled={locked}
+                                                onChange={(e) => setStorageAccessKey(e.target.value)}
+                                            />
+                                            <Input
+                                                type="password"
+                                                className="font-mono text-xs"
+                                                placeholder={t('Secret key')}
+                                                value={storageSecretKey}
+                                                disabled={locked}
+                                                onChange={(e) => setStorageSecretKey(e.target.value)}
+                                            />
+                                            <Input
+                                                className="font-mono text-xs"
+                                                placeholder={t('Public URL (optional)')}
+                                                value={storageURL}
+                                                disabled={locked}
+                                                onChange={(e) => setStorageURL(e.target.value)}
+                                            />
+                                            <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={storagePathStyle}
+                                                    disabled={locked}
+                                                    onChange={(e) => setStoragePathStyle(e.target.checked)}
+                                                />
+                                                {t('Path-style endpoint (MinIO)')}
+                                            </label>
+                                            {storageError ? (
+                                                <p className="text-xs text-red-600">{t(storageError)}</p>
+                                            ) : null}
+                                            <div className="flex flex-wrap gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    disabled={
+                                                        locked ||
+                                                        !storageBucket.trim() ||
+                                                        !storageAccessKey.trim() ||
+                                                        !storageSecretKey.trim()
+                                                    }
+                                                    onClick={probeStorage}
+                                                >
+                                                    {t('Probe storage')}
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    disabled={
+                                                        locked ||
+                                                        !storageBucket.trim() ||
+                                                        !storageAccessKey.trim() ||
+                                                        !storageSecretKey.trim()
+                                                    }
+                                                    onClick={saveStorage}
+                                                >
+                                                    {t('Save storage')}
+                                                </Button>
+                                                {storage.configured ? (
+                                                    <>
+                                                        <Button
+                                                            variant="outline"
+                                                            disabled={locked}
+                                                            onClick={migrateStorage}
+                                                        >
+                                                            {t('Migrate storage')}
+                                                        </Button>
+                                                        <Button
+                                                            variant="destructive"
+                                                            disabled={locked}
+                                                            onClick={clearStorage}
+                                                        >
+                                                            {t('Clear storage')}
+                                                        </Button>
+                                                    </>
+                                                ) : null}
+                                            </div>
                                         </div>
                                     </>
                                 ) : (

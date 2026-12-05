@@ -55,7 +55,7 @@ func RunTenantOperationNow(ctx context.Context, tenant models.Tenant, kind strin
 // claim creates the operation unless the tenant is busy, and calls then, if
 // any, in the same transaction.
 func claim(ctx context.Context, tenant models.Tenant, kind, backup string, operator *models.User, then func(context.Context, models.TenantOperation) error) (models.TenantOperation, error) {
-	if (kind == models.OperationRestore || kind == models.OperationDelete) && tenant.Status != models.TenantSuspended {
+	if (kind == models.OperationRestore || kind == models.OperationDelete || kind == models.OperationMigrateStorage) && tenant.Status != models.TenantSuspended {
 		return models.TenantOperation{}, ErrTenantNotSuspended
 	}
 
@@ -186,7 +186,7 @@ func run(ctx context.Context, op *models.TenantOperation) (string, error) {
 		return "", err
 	}
 	// The tenant may have been resumed while the operation sat in the queue.
-	if (op.Kind == models.OperationRestore || op.Kind == models.OperationDelete) && tenant.Status != models.TenantSuspended {
+	if (op.Kind == models.OperationRestore || op.Kind == models.OperationDelete || op.Kind == models.OperationMigrateStorage) && tenant.Status != models.TenantSuspended {
 		return "", ErrTenantNotSuspended
 	}
 
@@ -213,6 +213,9 @@ func run(ctx context.Context, op *models.TenantOperation) (string, error) {
 		op.Backup = &name
 		message, err := tenants.Delete(ctx, &tenant)
 		return message + " Final backup: " + name + ".", err
+
+	case models.OperationMigrateStorage:
+		return tenants.MigrateStorage(ctx, &tenant)
 	}
 	return "", fmt.Errorf("unknown operation %q", op.Kind)
 }

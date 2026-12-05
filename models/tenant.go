@@ -21,6 +21,7 @@ type Tenant struct {
 	StripeStatus         *string        `json:"stripe_status"`
 	DBDriver             string         `json:"db_driver"`
 	DatabaseURL          string         `json:"-"`
+	StorageConfig        *string        `json:"-"`
 	MigratedAt           *time.Time     `json:"migrated_at"`
 	Notes                *string        `json:"notes"`
 	CreatedAt            time.Time      `json:"created_at"`

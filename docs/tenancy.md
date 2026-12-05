@@ -57,10 +57,10 @@ API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then 
 
 - Tenant data: query with the request or job `ctx`; it is already bound to the tenant database.
 - Platform tables from tenant code: `tenancy.Platform(ctx)`.
-- The cache, rate limiter and storage disks are shared by every tenant. Scope what tenant code writes:
+- The cache and rate limiter are shared by every tenant. File disks default to shared `FILES_DISK` / `PUBLIC_FILES_DISK`, unless the tenant has platform-configured `storage_config` (then `tenancy.PrivateDisk` / `PublicDisk` open that S3 bucket). Scope what tenant code writes:
   - cache: `tenancy.Cache(ctx).Put(ctx, "plan", v, ttl)` instead of `cache.Put`;
   - rate limits and other raw keys: `tenancy.Key(ctx, "login:"+email)`;
-  - files: `storage.Put(ctx, tenancy.FilePath(ctx, "avatars/1.png"), b)` writes `tenants/{id}/avatars/1.png`.
+  - files: `tenancy.PublicDisk(ctx).Put(ctx, tenancy.FilePath(ctx, "avatars/1.png"), b)` writes `tenants/{id}/avatars/1.png`.
 - Background goroutines started from a request must keep the bound context (`context.WithoutCancel(ctx)`).
 
 ### Guarding against unscoped shared stores
@@ -120,6 +120,8 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Operations (`POST …/{tenant}/operations`, `kind=…`) | Queued as `RunTenantOperation`, recorded in `tenant_operations` and shown on the tenant page. One operation per tenant at a time (a lost one frees the tenant after an hour). |
 | Retry (`POST /platform/operations/{operation}/retry`) | Queues a failed operation again with the same kind (and, for a restore, the same backup), under the same rules. `/platform/operations` lists every tenant's operations, filterable by tenant code, kind and status. A failure publishes `events.TenantOperationFailed`, which notifies every operator with `platform.tenants.manage` (`tenant_operation.failed`, a platform-only notification preference). |
 | Change database (`PUT …/{tenant}/database`) | Suspended tenants only, with no operation running. Opens the new URL on a connection of its own and requires a `users` table there (a missing SQLite file is refused, not created), then stores the URL, closes the old pool and forgets the cached hosts. Nothing is copied: restore or replicate the data first. A previous SQLite file under `storage/tenants` is removed by the daily orphan cleanup. |
+| Change storage (`PUT …/{tenant}/storage`) | Suspended tenants only, with no operation running. Probes the S3-compatible bucket (MinIO / R2 / AWS), then stores encrypted settings in `tenants.storage_config`. Both private and public file ops for that tenant use that disk; paths stay `tenants/{id}/…`. Empty / `DELETE …/storage` returns the tenant to shared `FILES_DISK` / `PUBLIC_FILES_DISK`. Saving does not copy objects — run `migrate_storage`. |
+| Probe storage (`POST …/{tenant}/storage/probe`) | Same fields as change storage; checks put/get/delete without saving. |
 | Plan (`PUT …/{tenant}/plan`) | `plan`, plus optional `trial_ends_at` / `plan_expires_at` as `YYYY-MM-DD` in `tz` (lasting through that day) or RFC 3339. An omitted date is cleared. |
 | Plan deadline | A paid plan drops to free at `plan_expires_at` or, with none set, at `trial_ends_at`. The tenant list filters by `ending=7`, `30` or `expired`, and the dashboard counts plans ending within 7 days. A daily task (`remind-ending-plans`, 09:00 UTC) sends a `plan.ending` notification 7 days and 1 day ahead: to every operator with `platform.tenants.manage`, and inside each ready tenant to users with `billing.manage`. |
 | Usage ranking | API calls are metered per tenant in its scoped cache (`metering`), so an hourly scheduled task (`roll-up-tenant-usage`) copies each ready tenant's last 14 days into `tenant_usage` on the platform database, keeping 90 days. The platform dashboard ranks the top 10 tenants over the last 7 days from there. |
@@ -133,8 +135,20 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
 | `restore` | suspended | Decrypts `.enc` when needed. SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql`. |
 | `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres database is left for you to drop. |
+| `migrate_storage` | suspended | Copies `tenants/{id}/` from the shared private and public disks onto the tenant's configured bucket (same relative paths). Requires `storage_config` already saved. |
 
 Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`.
+
+### Per-tenant file storage (S3 / MinIO)
+
+By default every tenant shares `FILES_DISK` / `PUBLIC_FILES_DISK` with path isolation. For bucket isolation, suspend the tenant and set storage on the platform tenant page:
+
+- **Endpoint** — required for MinIO / R2 (e.g. `http://minio:9000`); leave empty for Amazon S3.
+- **Path-style** — enable for MinIO (`AWS_USE_PATH_STYLE_ENDPOINT` equivalent).
+- **Bucket / keys / region** — tenant-owned credentials, encrypted with `APP_KEY` like `database_url`.
+- **Public URL** — optional CDN or public base for `Disk.URL`; otherwise `PublicURL` falls back to temporary (presigned) URLs.
+
+After save, queue **Migrate storage** so existing objects under `tenants/{id}/` are **copied** onto the new disk (shared-disk originals are left in place). Article bodies store `media:{id}` refs, so URLs resolve against whatever disk the tenant uses after the copy.
 
 ### Backups on S3 / R2
 
@@ -160,12 +174,12 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 - On more than one machine, everything shared must live off the machine:
   - `CACHE_STORE=database` or `redis`, never `memory`: tenant lookups, password reset tokens, impersonation links, rate limits, API quotas and the scheduler's `OnOneRunner` locks all live in the cache.
   - `SESSION_DRIVER=database` or `redis`.
-  - `FILES_DISK` (imports, exports, upload chunks) and `PUBLIC_FILES_DISK` (avatars, media) name a shared disk such as `s3`. They default to the framework's `local` and `public` disks, which are directories on one machine: a worker couldn't read an import a web server received, and other web servers would 404 on uploaded media.
+  - `FILES_DISK` (imports, exports, upload chunks) and `PUBLIC_FILES_DISK` (avatars, media) name a shared disk such as `s3`. They default to the framework's `local` and `public` disks, which are directories on one machine: a worker couldn't read an import a web server received, and other web servers would 404 on uploaded media. Tenants with their own `storage_config` use that S3 bucket instead; tenants without one still need the shared disks.
   - `TENANT_BACKUP_DISK` names a shared disk too, or each machine keeps its own backups.
   - The plan feature matrix and API quotas are read from the platform database and cached in each process for 30 seconds, so an edit reaches every server within that time.
 - Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres `max_connections` for (active tenants × that cap × processes).
 - SQLite tenants only suit a single server; use Postgres once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies; `GuardSession` protects you either way.
 - Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` to that proxy's CIDR (see `.env.example`); otherwise IP allowlists, rate limits, and Secure cookies see the proxy address, not the visitor.
-- Rotating `APP_KEY` makes stored tenant URLs undecryptable; re-encrypt them first.
+- Rotating `APP_KEY` makes stored tenant URLs and `storage_config` undecryptable; re-encrypt them first.
 - Point `TENANT_BACKUP_DISK` at object storage in production; backups on the server's disk don't survive losing it.
