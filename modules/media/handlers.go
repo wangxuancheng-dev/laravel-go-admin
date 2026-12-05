@@ -32,6 +32,7 @@ import (
 
 type usagePayload struct {
 	Type  string `json:"type"`
+	Kind  string `json:"kind"`
 	ID    int64  `json:"id"`
 	Label string `json:"label"`
 	Href  string `json:"href"`
@@ -72,13 +73,16 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 }
 
 func presentUsage(usage MediaUsage) usagePayload {
-	href := ""
-	switch usage.UsableType {
-	case UsableArticle:
-		href = "/articles/" + strconv.FormatInt(usage.UsableID, 10) + "/edit"
+	kind, href := usage.UsableType, ""
+	if usable, ok := findUsable(usage.UsableType); ok {
+		kind = usable.Label
+		if usable.Href != nil {
+			href = usable.Href(usage.UsableID)
+		}
 	}
 	return usagePayload{
 		Type:  usage.UsableType,
+		Kind:  kind,
 		ID:    usage.UsableID,
 		Label: usage.Label,
 		Href:  href,
@@ -97,7 +101,7 @@ func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Kind, rule.In("", "image", "other")),
-		rule.Field(&q.Source, rule.In("", SourceLibrary, SourceArticle)),
+		rule.Field(&q.Source, rule.In(sources()...)),
 		rule.Field(&q.Used, rule.In("", "1", "0")),
 	)
 }
@@ -118,13 +122,28 @@ func Index(r *web.Request) *web.Response {
 		return web.JSON(files)
 	}
 	return inertia.Render("admin/media/Index", inertia.Props{
-		"files":  files,
-		"trash":  q.Trash,
-		"q":      strings.TrimSpace(q.Q),
-		"kind":   q.Kind,
-		"source": q.Source,
-		"used":   q.Used,
+		"files":   files,
+		"trash":   q.Trash,
+		"q":       strings.TrimSpace(q.Q),
+		"kind":    q.Kind,
+		"source":  q.Source,
+		"used":    q.Used,
+		"sources": sourceOptions(),
 	})
+}
+
+type sourceOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// sourceOptions lists the registered editors for the media library's source filter.
+func sourceOptions() []sourceOption {
+	options := make([]sourceOption, len(usables))
+	for i, u := range usables {
+		options[i] = sourceOption{Value: u.Type, Label: u.SourceLabel}
+	}
+	return options
 }
 
 // listMedia builds the shared media index query: newest-first, filterable, and
@@ -152,10 +171,13 @@ func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
 		query = query.WhereNotLike("mime", "image/%", false)
 	}
 	switch q.Source {
-	case SourceArticle:
-		query = query.Where("source", "=", SourceArticle)
+	case "":
 	case SourceLibrary:
-		query = query.Where("source", "!=", SourceArticle)
+		if types := usableTypes(); len(types) > 0 {
+			query = query.WhereNotIn("source", types)
+		}
+	default:
+		query = query.Where("source", "=", q.Source)
 	}
 	switch q.Used {
 	case "1":
@@ -190,7 +212,7 @@ type StoreForm struct {
 func (f *StoreForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
-		rule.Field(&f.Source, rule.Max(32), rule.In("", SourceLibrary, SourceArticle)),
+		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 	)
 }
 
@@ -221,7 +243,7 @@ func (f *ChunkForm) Rules() validation.Rules {
 		rule.Field(&f.Index, rule.Required, rule.Min(0), rule.Func(chunkIndexOK)),
 		rule.Field(&f.Total, rule.Required, rule.Min(1), rule.Max(maxChunks)),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
-		rule.Field(&f.Source, rule.Max(32), rule.In("", SourceLibrary, SourceArticle)),
+		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 		rule.Field(&f.Chunk, rule.Required, rule.File, rule.Max(maxChunkKB)),
 	)
 }

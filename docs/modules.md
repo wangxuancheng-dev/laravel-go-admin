@@ -10,7 +10,7 @@ modules/
   core/                 foundation: dashboard; users, roles, logs, API, profile, notifications, webhooks
   articles/             sample business module (plan feature: articles)
   tasks/                second sample module (sortable list + bulk actions)
-  media/                uploads, soft-delete, usage links from articles
+  media/                foundation: uploads, soft-delete, "used by" links for registered usables
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
   billing/              Stripe checkout / portal / “My plan”
@@ -69,10 +69,32 @@ Web and API handlers of one resource share its write path: persisting, syncing a
 
 | Kind | Modules | Handlers live in | Who may import it |
 |------|---------|------------------|-------------------|
-| Foundation | `core`, `platform`, `settings` | `handlers/` (settings keeps its own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`. |
-| Feature | `articles`, `tasks`, `media`, `dictionaries`, `billing`, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
+| Foundation | `core`, `platform`, `settings`, `media` | `handlers/` (settings and media keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`. |
+| Feature | `articles`, `tasks`, `dictionaries`, `billing`, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
 
-Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment; `articles` needs `media` for the usage links in article bodies, so registering `articles` without `media` breaks article writes.
+Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment.
+
+A foundation module never imports the modules that use it; they register with it instead. Media is the example.
+
+### Using media from a module
+
+Media tracks which records use each file, so the library can show "used by" links and refuse to trash a file in use. It knows nothing about those records: each consumer registers its kind once, from its own package:
+
+```go
+// modules/articles/media.go
+func init() {
+	media.RegisterUsable(media.Usable{
+		Type:        "article",        // media_usages.usable_type, and the upload source
+		Label:       "Article",        // "used by" chip
+		SourceLabel: "Article editor", // media library source filter
+		Href:        func(id int64) string { return "/articles/" + strconv.FormatInt(id, 10) + "/edit" },
+	})
+}
+```
+
+Then, whenever the record is saved, call `media.SyncUsages(ctx, "article", article.ID, article.Title, body)` (it reads `media:{id}` refs from Markdown), and `media.ClearUsages` when the record is deleted for good. Pass `mediaSource="article"` to `MarkdownField` so its uploads are filed under that source. Labels are English UI strings; add their Chinese entries to `resources/js/lib/locales/zh.ts`.
+
+Media is tenant-console only: its routes and storage live in each tenant. A platform-console feature can't reference tenant media files.
 
 ## Domain events
 

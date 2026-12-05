@@ -67,7 +67,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if file.Source != media.SourceArticle {
+	if file.Source != "article" {
 		t.Fatalf("source=%q", file.Source)
 	}
 
@@ -76,7 +76,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 		"title": {"With image"}, "slug": {"with-image"}, "body": {body}, "published": {"1"},
 	}).AssertRedirect("/articles")
 	client.AssertDatabaseHas("media_usages", db.Values{
-		"media_file_id": file.ID, "usable_type": media.UsableArticle, "label": "With image",
+		"media_file_id": file.ID, "usable_type": "article", "label": "With image",
 	})
 
 	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
@@ -125,9 +125,20 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 			file.Equals("name", "art.png").Equals("source", "article").Etc()
 		})
 	})
+	article, err := model.Query[articles.Article]().Where("slug", "=", "uses-art").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	as.Get("/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("sources", 1).First("sources", func(option *webtest.JSON) {
+			option.Equals("value", "article").Equals("label", "Article editor")
+		})
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
-			file.Equals("name", "art.png").Equals("in_use", true).Etc()
+			file.Equals("name", "art.png").Equals("in_use", true).First("usages", func(usage *webtest.JSON) {
+				usage.Equals("kind", "Article").
+					Equals("href", "/articles/"+strconv.FormatInt(article.ID, 10)+"/edit").
+					Etc()
+			}).Etc()
 		})
 	})
 	as.Get("/media?used=0&source=library").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
@@ -135,6 +146,18 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 			file.Equals("name", "lib.png").Etc()
 		})
 	})
+}
+
+func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).
+		Upload("/media", url.Values{"source": {"announcement"}}, webtest.File{Field: "file", Name: "x.png", Content: pngBytes}).
+		AssertInvalid("source")
+
+	if err := media.SyncUsages(client.Context(), "announcement", 1, "Unregistered", ""); err == nil {
+		t.Fatal("expected an error for an unregistered usable type")
+	}
 }
 
 func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {

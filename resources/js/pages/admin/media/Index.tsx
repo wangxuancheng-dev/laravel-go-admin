@@ -23,6 +23,8 @@ import type { CursorPaginator } from '@/types';
 
 type MediaUsage = {
     type: string;
+    /** English label of the record kind, from the module's media usable registration. */
+    kind: string;
     id: number;
     label: string;
     href: string;
@@ -44,13 +46,13 @@ type MediaFile = {
 
 const column = createColumnHelper<MediaFile>();
 
-function sourceLabel(t: (key: string) => string, source?: string) {
-    switch (source) {
-        case 'article':
-            return t('Article editor');
-        default:
-            return t('Media library');
-    }
+type SourceOption = { value: string; label: string };
+
+const noSources: SourceOption[] = [];
+
+function sourceLabel(t: (key: string) => string, sources: SourceOption[], source?: string) {
+    const match = sources.find((option) => option.value === source);
+    return match ? t(match.label) : t('Media library');
 }
 
 function isImage(mime: string) {
@@ -58,8 +60,7 @@ function isImage(mime: string) {
 }
 
 function usageLabel(t: (key: string) => string, usage: MediaUsage) {
-    const kind = usage.type === 'article' ? t('Article') : usage.type;
-    return `${kind}: ${usage.label}`;
+    return `${t(usage.kind)}: ${usage.label}`;
 }
 
 /** Compact used-by cell: count badge, one preview link, the rest in a popover. */
@@ -162,6 +163,7 @@ export default function MediaIndex({
     kind = '',
     source = '',
     used = '',
+    sources = noSources,
 }: {
     files: CursorPaginator<MediaFile>;
     trash?: boolean;
@@ -169,6 +171,7 @@ export default function MediaIndex({
     kind?: string;
     source?: string;
     used?: string;
+    sources?: SourceOption[];
 }) {
     const t = useT();
     const base = useBase();
@@ -220,7 +223,7 @@ export default function MediaIndex({
             column.accessor((row) => row.source ?? 'library', {
                 id: 'source',
                 header: t('Source'),
-                cell: (info) => <Badge variant="secondary">{sourceLabel(t, info.getValue())}</Badge>,
+                cell: (info) => <Badge variant="secondary">{sourceLabel(t, sources, info.getValue())}</Badge>,
             }),
             column.display({
                 id: 'used_by',
@@ -270,7 +273,7 @@ export default function MediaIndex({
                   ]
                 : []),
         ],
-        [base, formatDateTime, manage, t, trash],
+        [base, formatDateTime, manage, sources, t, trash],
     );
 
     async function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
@@ -337,7 +340,7 @@ export default function MediaIndex({
                         },
                         source: {
                             label: t('Source'),
-                            display: (value) => sourceLabel(t, value),
+                            display: (value) => sourceLabel(t, sources, value),
                         },
                         used: {
                             label: t('Usage status'),
@@ -366,7 +369,11 @@ export default function MediaIndex({
                         >
                             <option value="">{t('All sources')}</option>
                             <option value="library">{t('Media library')}</option>
-                            <option value="article">{t('Article editor')}</option>
+                            {sources.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {t(option.label)}
+                                </option>
+                            ))}
                         </select>
                     </FilterField>
                     <FilterField id="used" label={t('Usage status')}>

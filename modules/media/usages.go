@@ -2,8 +2,10 @@ package media
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,19 +38,71 @@ func ParseRef(raw string) (int64, bool) {
 	return id, true
 }
 
+// Usable is a kind of record that references media files, such as an article.
+// The module that owns the record registers it, so media never imports its
+// consumers and a new consumer needs no change here.
+type Usable struct {
+	// Type is stored as media_usages.usable_type, and as media_files.source
+	// for files uploaded from that record's editor.
+	Type string
+	// Label names the record kind next to a usage ("Article"); SourceLabel
+	// names its editor in the source filter ("Article editor"). Both are
+	// English UI strings the frontend translates.
+	Label       string
+	SourceLabel string
+	// Href returns the record's console page, or "" when there is none.
+	Href func(id int64) string
+}
+
+var usables []Usable
+
+// RegisterUsable is called from the consuming module's init.
+func RegisterUsable(u Usable) {
+	if u.Type == "" || u.Type == SourceLibrary {
+		panic(fmt.Sprintf("media: invalid usable type %q", u.Type))
+	}
+	if _, ok := findUsable(u.Type); ok {
+		panic(fmt.Sprintf("media: usable %q registered twice", u.Type))
+	}
+	usables = append(usables, u)
+}
+
+func findUsable(usableType string) (Usable, bool) {
+	i := slices.IndexFunc(usables, func(u Usable) bool { return u.Type == usableType })
+	if i < 0 {
+		return Usable{}, false
+	}
+	return usables[i], true
+}
+
+func usableTypes() []string {
+	types := make([]string, len(usables))
+	for i, u := range usables {
+		types[i] = u.Type
+	}
+	return types
+}
+
+// sources lists every accepted upload source, blank meaning the library.
+func sources() []string {
+	return append([]string{"", SourceLibrary}, usableTypes()...)
+}
+
 // NormalizeSource maps free-form upload sources onto the allowed set.
 func NormalizeSource(source string) string {
-	switch strings.ToLower(strings.TrimSpace(source)) {
-	case SourceArticle:
-		return SourceArticle
-	default:
-		return SourceLibrary
+	source = strings.ToLower(strings.TrimSpace(source))
+	if _, ok := findUsable(source); ok {
+		return source
 	}
+	return SourceLibrary
 }
 
 // SyncUsages replaces every usage row for usableType/usableID with references
 // found in body (stable media:{id} refs, or legacy absolute / path URLs).
 func SyncUsages(ctx context.Context, usableType string, usableID int64, label, body string) error {
+	if _, ok := findUsable(usableType); !ok {
+		return fmt.Errorf("media: usable type %q is not registered", usableType)
+	}
 	if err := ClearUsages(ctx, usableType, usableID); err != nil {
 		return err
 	}

@@ -4,7 +4,8 @@ import type { CursorPaginator } from '@/types';
 const CHUNK_BYTES = 512 * 1024;
 const CHUNK_THRESHOLD = 1024 * 1024;
 
-export type MediaSource = 'library' | 'article';
+/** `library`, or the type a module registered with `media.RegisterUsable` (e.g. `article`). */
+export type MediaSource = string;
 
 export type UploadedMedia = {
     id: number;

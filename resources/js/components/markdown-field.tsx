@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
+import { type MediaSource, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { cn, useBase, useCan } from '@/lib/utils';
 
@@ -26,6 +26,8 @@ type MarkdownFieldProps = {
     className?: string;
     /** Existing `media:{id}` → public URL map from the server (edit form). */
     mediaUrls?: Record<string, string>;
+    /** Upload source recorded on images added here: the record's registered media usable type. */
+    mediaSource?: MediaSource;
 };
 
 function wrapSelection(value: string, start: number, end: number, before: string, after: string, placeholder: string) {
@@ -47,6 +49,7 @@ export function MarkdownField({
     rows = 14,
     className,
     mediaUrls,
+    mediaSource = 'library',
 }: MarkdownFieldProps) {
     const t = useT();
     const base = useBase();
@@ -105,9 +108,7 @@ export function MarkdownField({
         setUploading(true);
         try {
             for (const file of images) {
-                const uploaded = await uploadMediaFile(base, file, {
-                    source: 'article',
-                });
+                const uploaded = await uploadMediaFile(base, file, { source: mediaSource });
                 insertMedia(uploaded);
             }
         } catch {

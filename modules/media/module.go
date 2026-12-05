@@ -1,4 +1,6 @@
-// Package media is a tenant media library with single-file and chunked uploads.
+// Package media is the tenant media library: single-file and chunked uploads,
+// and the "used by" record of every file. It is a foundation module; modules
+// that embed its files register a Usable rather than being imported here.
 package media
 
 import (

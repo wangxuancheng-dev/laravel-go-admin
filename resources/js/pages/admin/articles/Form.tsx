@@ -75,6 +75,7 @@ export default function ArticleForm({
                             onChange={(value) => form.setData('body', value)}
                             error={form.errors.body}
                             mediaUrls={media_urls}
+                            mediaSource="article"
                         />
                         <label className="flex items-center gap-2 text-sm">
                             <input

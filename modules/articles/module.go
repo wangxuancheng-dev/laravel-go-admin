@@ -1,6 +1,5 @@
 // Package articles is a sample business module: it owns its model, table,
-// handlers, permissions and menu, and plugs into the tenant console. It needs
-// the media module, which tracks the files an article body links to.
+// handlers, permissions and menu, and plugs into the tenant console.
 package articles
 
 import (

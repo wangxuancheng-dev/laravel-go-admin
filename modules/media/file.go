@@ -8,12 +8,9 @@ import (
 	"app/models"
 )
 
-const (
-	SourceLibrary = "library"
-	SourceArticle = "article"
-
-	UsableArticle = "article"
-)
+// SourceLibrary marks a file uploaded in the media library itself; files
+// uploaded from a record's editor carry that record's Usable type instead.
+const SourceLibrary = "library"
 
 type MediaFile struct {
 	ID          int64        `json:"id"`
