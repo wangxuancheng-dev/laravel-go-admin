@@ -25,8 +25,8 @@ export function LocaleSwitcher({ className }: { className?: string }) {
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className={cn('px-2', className)}
+                    size="icon"
+                    className={cn('h-8 w-8', className)}
                     aria-label={locale === 'zh' ? t('Chinese') : t('English')}
                     title={locale === 'zh' ? t('Chinese') : t('English')}
                 >

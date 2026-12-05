@@ -21,8 +21,8 @@ export function TimezoneSwitcher({ className }: { className?: string }) {
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className={cn('px-2', className)}
+                    size="icon"
+                    className={cn('h-8 w-8', className)}
                     aria-label={t('Timezone') + ': ' + timezoneLabel(timezone)}
                     title={t('Timezone') + ': ' + timezoneLabel(timezone)}
                 >

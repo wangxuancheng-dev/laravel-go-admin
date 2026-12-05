@@ -15,7 +15,7 @@ type NotificationItem = { id: number; title: string; body: string; read_at: stri
 const PREVIEW = 5;
 const PANEL_WIDTH = 320;
 
-// One EventSource for every mounted bell (mobile header + desktop sidebar both render one).
+// One EventSource for every mounted bell (header may remount across breakpoints).
 let sharedSource: EventSource | null = null;
 let sharedSourceBase = '';
 let sharedSourceUsers = 0;
@@ -90,7 +90,7 @@ export function NotificationBell() {
 
     async function toggle() {
         if (open) return setOpen(false);
-        // The bell sits in the header on phones and at the sidebar's foot on desktops.
+        // The bell sits in the top header toolbar.
         const rect = button.current!.getBoundingClientRect();
         const left = Math.min(Math.max(8, rect.right - PANEL_WIDTH), window.innerWidth - PANEL_WIDTH - 8);
         setPosition(
@@ -128,8 +128,8 @@ export function NotificationBell() {
             <Button
                 ref={button}
                 variant="ghost"
-                size="sm"
-                className="relative"
+                size="icon"
+                className="relative h-8 w-8"
                 aria-label={t('Notifications')}
                 aria-expanded={open}
                 onClick={toggle}

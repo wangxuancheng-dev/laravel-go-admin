@@ -19,8 +19,8 @@ export function ShellWidthSwitcher({ className }: { className?: string }) {
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className={cn('px-2', className)}
+                    size="icon"
+                    className={cn('h-8 w-8', className)}
                     aria-label={label}
                     aria-pressed={full}
                     onClick={() => setShellWidth(full ? 'comfortable' : 'full')}

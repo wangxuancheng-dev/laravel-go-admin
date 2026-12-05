@@ -9,6 +9,7 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import { matchMenu } from '@/lib/console-tabs';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
@@ -26,8 +27,8 @@ export function PageHeader({
     const t = useT();
     const { props, url } = usePage<SharedProps>();
     const path = url.split('?')[0];
-    const home = props.console === 'platform' ? '/platform' : '/';
-    const current = props.menus.find((item) => path === item.href || path.startsWith(`${item.href}/`));
+    const home = props.console === 'platform' ? '/platform/dashboard' : '/dashboard';
+    const current = matchMenu(path, props.menus);
     const crumbs =
         breadcrumbs ??
         ([
@@ -41,7 +42,7 @@ export function PageHeader({
     const showTrail = trail.length > 1;
 
     return (
-        <header className="space-y-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 sm:px-6 sm:py-4">
+        <header className="space-y-1">
             {showTrail ? (
                 <Breadcrumb>
                     <BreadcrumbList className="flex-nowrap overflow-x-auto">
@@ -63,7 +64,7 @@ export function PageHeader({
                 </Breadcrumb>
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="min-w-0 text-lg font-semibold tracking-tight sm:text-xl">{title}</h1>
+                <h1 className="min-w-0 text-2xl font-bold tracking-tight">{title}</h1>
                 {actions ? (
                     <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
                         {actions}
