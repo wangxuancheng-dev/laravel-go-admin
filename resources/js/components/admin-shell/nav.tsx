@@ -279,7 +279,10 @@ export function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; c
     }, [url, collapsed]);
 
     return (
-        <nav ref={navRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
+        <nav
+            ref={navRef}
+            className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-y-contain px-2 py-2"
+        >
             {sections.map((section, index) => (
                 <div key={`${section.title}-${index}`} className="flex flex-col gap-0.5">
                     {section.title && !collapsed ? (

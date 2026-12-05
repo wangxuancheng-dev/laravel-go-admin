@@ -36,8 +36,7 @@ type Props = {
 
 type TabMenuState = { href: string; x: number; y: number };
 
-const stripScrollClass =
-    'min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden';
+const stripScrollClass = 'scrollbar-none min-w-0 flex-1 overflow-x-auto overscroll-x-contain';
 
 export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Props) {
     const t = useT();
