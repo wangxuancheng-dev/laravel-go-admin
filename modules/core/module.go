@@ -1,5 +1,6 @@
-// Package core registers the built-in pages: the tenant dashboard, and users,
-// roles and operation logs in both consoles. Their handlers live under handlers/.
+// Package core registers the built-in pages and /api/v1 routes: the tenant
+// dashboard, and users, roles and operation logs in both consoles. Their
+// handlers live under handlers/.
 package core
 
 import (
@@ -74,6 +75,7 @@ var Module = module.Module{
 			profileRoutes(route, "", "")
 			webhookRoutes(route)
 		},
+		API:           webhookAPIRoutes,
 		WebhookEvents: []string{events.UserCreated{}.WebhookEvent()},
 	},
 	Platform: module.Console{
@@ -91,6 +93,7 @@ var Module = module.Module{
 			profileRoutes(route, "/platform", "platform.")
 		},
 	},
+	SharedAPI: accountAPIRoutes,
 }
 
 func accountMenus(prefix string) []module.MenuItem {
@@ -207,5 +210,56 @@ func webhookRoutes(route *routing.Router) {
 		route.Post("/webhooks/{webhook}/rotate-secret", webhooks.RotateSecret).Name("webhooks.rotate-secret")
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Name("webhooks.destroy")
 		route.Post("/webhooks/deliveries/{delivery}/retry", webhooks.RetryDelivery).Name("webhooks.deliveries.retry")
+	})
+}
+
+// accountAPIRoutes serves the caller's own account and the console's people,
+// logs and API clients; the token's host decides which console's data it sees.
+func accountAPIRoutes(route *routing.Router) {
+	route.Get("/me", profile.Me)
+
+	route.Get("/tokens", apitokens.Index)
+	route.Delete("/tokens/current", apitokens.Destroy)
+	route.Delete("/tokens/{token}", apitokens.DestroyOne)
+
+	route.Get("/notifications", notifications.Index)
+	route.Post("/notifications/{notification}/read", notifications.Update)
+	route.Post("/notifications/read-all", notifications.MarkAll)
+
+	route.Middleware(authz.Permission{Slug: "users.view"}).Group(func(route *routing.Router) {
+		route.Get("/users", users.APIIndex)
+		route.Get("/users/{user}", users.APIShow)
+	})
+
+	route.Middleware(authz.Permission{Slug: "roles.view"}).Group(func(route *routing.Router) {
+		route.Get("/roles", roles.APIIndex)
+		route.Get("/roles/{role}", roles.APIShow)
+	})
+
+	route.Middleware(authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
+		route.Get("/clients", apiclients.Index)
+		route.Post("/clients", apiclients.Store)
+		route.Delete("/clients/{client}", apiclients.Destroy)
+	})
+
+	route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
+		route.Get("/operation-logs", operationlogs.APIIndex)
+		route.Get("/operation-logs/export", operationlogs.Export)
+	})
+
+	route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {
+		route.Get("/security-logs", securitylogs.APIIndex)
+		route.Get("/security-logs/export", securitylogs.Export)
+	})
+
+	route.Middleware(features.Require{Flag: "metering"}, authz.Permission{Slug: "usage.view"}).
+		Get("/usage", usage.Show)
+}
+
+func webhookAPIRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
+		route.Get("/webhooks", webhooks.Index)
+		route.Post("/webhooks", webhooks.Store)
+		route.Delete("/webhooks/{webhook}", webhooks.Destroy)
 	})
 }

@@ -59,8 +59,8 @@ type Console struct {
 	Menus       []MenuItem
 	Migrations  []db.Migration
 	Routes      func(route *routing.Router)
-	// API registers the module's /api/v1 routes; the router has already
-	// authenticated the token and checked the console scope.
+	// API registers the module's /api/v1 routes for this console only; the
+	// router has already authenticated the token and checked the console scope.
 	API func(route *routing.Router)
 	// WebhookEvents names the outgoing webhook events the module publishes.
 	WebhookEvents []string
@@ -70,6 +70,10 @@ type Module struct {
 	Name     string
 	Tenant   Console
 	Platform Console
+	// SharedAPI registers /api/v1 routes served in every console. API paths
+	// carry no console prefix, so a route both consoles need is registered
+	// once here rather than in each Console.API.
+	SharedAPI func(route *routing.Router)
 	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
 	Demo func(ctx context.Context) error
 }
@@ -162,6 +166,15 @@ func MountAPI(route *routing.Router, scope Scope) {
 	for _, m := range registered {
 		if routes := m.console(scope).API; routes != nil {
 			routes(route)
+		}
+	}
+}
+
+// MountSharedAPI registers every module's console-independent API routes.
+func MountSharedAPI(route *routing.Router) {
+	for _, m := range registered {
+		if m.SharedAPI != nil {
+			m.SharedAPI(route)
 		}
 	}
 }

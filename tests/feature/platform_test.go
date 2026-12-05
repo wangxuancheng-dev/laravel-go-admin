@@ -261,3 +261,16 @@ func TestCustomDomainsCannotShadowPlatformHosts(t *testing.T) {
 	client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{"acme.example.com"}}).
 		AssertRedirect(path)
 }
+
+func TestPlatformAPIServesAccountRoutesButNotWebhooks(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+
+	platform := apiTokenAt(t, client, platformURL+"/api/v1/tokens", "admin@example.com", "Admin123")
+	platform.GetJSON(platformURL + "/api/v1/me").AssertOK()
+	platform.GetJSON(platformURL + "/api/v1/users").AssertOK()
+	platform.GetJSON(platformURL + "/api/v1/webhooks").AssertNotFound()
+
+	tenant := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
+	tenant.GetJSON(acmeURL + "/api/v1/webhooks").AssertOK()
+}
