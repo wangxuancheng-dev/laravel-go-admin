@@ -129,6 +129,26 @@ export function closeAllConsoleTabs(consoleKey: string) {
     notify();
 }
 
+export function closeConsoleTabsToLeft(consoleKey: string, href: string) {
+    ensureStorage(consoleKey);
+    const path = stripQuery(href);
+    const index = tabs.findIndex((tab) => tab.href === path);
+    if (index <= 0) return;
+    tabs = tabs.slice(index);
+    writeStorage(storageKey, tabs);
+    notify();
+}
+
+export function closeConsoleTabsToRight(consoleKey: string, href: string) {
+    ensureStorage(consoleKey);
+    const path = stripQuery(href);
+    const index = tabs.findIndex((tab) => tab.href === path);
+    if (index < 0 || index >= tabs.length - 1) return;
+    tabs = tabs.slice(0, index + 1);
+    writeStorage(storageKey, tabs);
+    notify();
+}
+
 function subscribe(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);

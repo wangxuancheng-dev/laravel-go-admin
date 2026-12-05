@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchMenu, menuActive, tabTitleFor } from '@/lib/console-tabs';
+import {
+    closeConsoleTabsToLeft,
+    closeConsoleTabsToRight,
+    getConsoleTabs,
+    matchMenu,
+    menuActive,
+    tabTitleFor,
+    touchConsoleTab,
+} from '@/lib/console-tabs';
 import type { MenuItem } from '@/types';
 
 const menus: MenuItem[] = [
@@ -33,5 +41,16 @@ describe('console tabs', () => {
         expect(tabTitleFor('/users/create', menus, translate)).toBe('Create · Users');
         expect(tabTitleFor('/users/3/edit', menus, translate)).toBe('Edit · Users');
         expect(tabTitleFor('/dictionaries/3', menus, translate)).toBe('Dictionaries');
+    });
+
+    it('closes tabs to the left and right of a pivot', () => {
+        const key = `test-${Math.random()}`;
+        touchConsoleTab(key, '/a', 'A');
+        touchConsoleTab(key, '/b', 'B');
+        touchConsoleTab(key, '/c', 'C');
+        closeConsoleTabsToLeft(key, '/b');
+        expect(getConsoleTabs(key).map((tab) => tab.href)).toEqual(['/b', '/c']);
+        closeConsoleTabsToRight(key, '/b');
+        expect(getConsoleTabs(key).map((tab) => tab.href)).toEqual(['/b']);
     });
 });

@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import {
@@ -9,12 +9,11 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-import { matchMenu } from '@/lib/console-tabs';
-import { useT } from '@/lib/i18n';
-import type { SharedProps } from '@/types';
+import type { Crumb } from '@/lib/crumbs';
 
-export type Crumb = { label: string; href?: string };
+export type { Crumb };
 
+/** Page title and actions. Shell header already shows the default trail; pass breadcrumbs only for custom trails. */
 export function PageHeader({
     title,
     actions,
@@ -24,35 +23,22 @@ export function PageHeader({
     actions?: ReactNode;
     breadcrumbs?: Crumb[];
 }) {
-    const t = useT();
-    const { props, url } = usePage<SharedProps>();
-    const path = url.split('?')[0];
-    const home = props.console === 'platform' ? '/platform/dashboard' : '/dashboard';
-    const current = matchMenu(path, props.menus);
-    const crumbs =
-        breadcrumbs ??
-        ([
-            { label: props.console === 'platform' ? t('Platform') : t('Admin'), href: home },
-            current && current.href !== home ? { label: t(current.title), href: current.href } : null,
-            current?.href !== path && path !== home ? { label: title } : null,
-        ].filter(Boolean) as Crumb[]);
-
-    // Drop a trailing crumb that repeats the page title; hide a lone home crumb.
-    const trail = crumbs.filter((crumb, index) => !(index === crumbs.length - 1 && crumb.label === title));
-    const showTrail = trail.length > 1;
+    const showTrail = Boolean(breadcrumbs && breadcrumbs.length > 1);
 
     return (
         <header className="space-y-1">
-            {showTrail ? (
+            {showTrail && breadcrumbs ? (
                 <Breadcrumb>
                     <BreadcrumbList className="flex-nowrap overflow-x-auto">
-                        {trail.map((crumb, index) => (
+                        {breadcrumbs.map((crumb, index) => (
                             <div key={`${crumb.label}-${index}`} className="contents">
                                 {index > 0 ? <BreadcrumbSeparator /> : null}
                                 <BreadcrumbItem className="shrink-0">
-                                    {crumb.href && index < trail.length - 1 ? (
+                                    {crumb.href && index < breadcrumbs.length - 1 ? (
                                         <BreadcrumbLink asChild>
-                                            <Link href={crumb.href}>{crumb.label}</Link>
+                                            <Link href={crumb.href} prefetch>
+                                                {crumb.label}
+                                            </Link>
                                         </BreadcrumbLink>
                                     ) : (
                                         <BreadcrumbPage>{crumb.label}</BreadcrumbPage>

@@ -1,22 +1,26 @@
 import { Link, router } from '@inertiajs/react';
 import { ChevronsUpDown, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
     closeAllConsoleTabs,
     closeConsoleTab,
+    closeConsoleTabsToLeft,
+    closeConsoleTabsToRight,
     closeOtherConsoleTabs,
     getConsoleTabs,
     tabTitleFor,
     touchConsoleTab,
     useConsoleTabs,
+    type ConsoleTab,
 } from '@/lib/console-tabs';
 import { useLocale, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -30,10 +34,15 @@ type Props = {
     homeTitle: string;
 };
 
+type TabMenuState = { href: string; x: number; y: number };
+
 export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Props) {
     const t = useT();
     const locale = useLocale();
     const tabs = useConsoleTabs(consoleKey);
+    const [menu, setMenu] = useState<TabMenuState | null>(null);
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const anchor = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         for (const tab of getConsoleTabs(consoleKey)) {
@@ -42,11 +51,13 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         }
         const title = path === homeHref ? homeTitle : tabTitleFor(path, menus, t);
         touchConsoleTab(consoleKey, path === homeHref ? homeHref : path, title);
-        // menus identity changes every Inertia render; locale/path are the real triggers.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [consoleKey, homeHref, homeTitle, locale, path]);
 
     const visible = tabs.length > 0 ? tabs : [{ href: homeHref, title: homeTitle }];
+    const current = visible.find((tab) => tab.href === path) ?? visible[0];
+    const menuHref = menu?.href ?? path;
+    const menuIndex = visible.findIndex((tab) => tab.href === menuHref);
 
     function activate(href: string) {
         if (href === path) return;
@@ -60,52 +71,121 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         router.visit(fallback?.href ?? homeHref);
     }
 
+    function refresh(href: string) {
+        if (href === path) {
+            router.reload();
+            return;
+        }
+        router.visit(href);
+    }
+
+    function openMenu(event: MouseEvent, href: string) {
+        event.preventDefault();
+        setMenu({ href, x: event.clientX, y: event.clientY });
+    }
+
+    function onAuxClick(event: MouseEvent, href: string) {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        if (visible.length > 1) close(href);
+    }
+
+    function tabClass(active: boolean) {
+        return cn(
+            'group relative flex max-w-[11rem] shrink-0 items-center border-b-2 text-xs transition-colors',
+            active ? 'border-zinc-900 text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800',
+        );
+    }
+
+    function renderTab(tab: ConsoleTab, opts?: { showClose?: boolean }) {
+        const active = tab.href === path;
+        const showClose = opts?.showClose ?? visible.length > 1;
+        return (
+            <div
+                key={tab.href}
+                className={tabClass(active)}
+                onContextMenu={(event) => openMenu(event, tab.href)}
+                onAuxClick={(event) => onAuxClick(event, tab.href)}
+            >
+                <Link
+                    href={tab.href}
+                    prefetch
+                    onClick={(event) => {
+                        if (tab.href === path) event.preventDefault();
+                    }}
+                    className="truncate px-2.5 py-2"
+                    aria-current={active ? 'page' : undefined}
+                >
+                    {tab.title}
+                </Link>
+                {showClose ? (
+                    <button
+                        type="button"
+                        className={cn(
+                            'mr-1 rounded-sm p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700',
+                            !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                        )}
+                        aria-label={t('Close tab')}
+                        onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            close(tab.href);
+                        }}
+                    >
+                        <X className="h-3 w-3" />
+                    </button>
+                ) : null}
+            </div>
+        );
+    }
+
     return (
         <div className="flex h-10 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-3">
-            <div className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
-                {visible.map((tab) => {
-                    const active = tab.href === path;
-                    return (
-                        <div
-                            key={tab.href}
-                            className={cn(
-                                'group relative flex max-w-[11rem] shrink-0 items-center border-b-2 text-xs transition-colors',
-                                active
-                                    ? 'border-zinc-900 text-zinc-900'
-                                    : 'border-transparent text-zinc-500 hover:text-zinc-800',
-                            )}
+            <div className="flex min-w-0 flex-1 items-end md:hidden">
+                <DropdownMenu open={mobileOpen} onOpenChange={setMobileOpen}>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 max-w-full justify-between gap-2 px-2 text-xs"
                         >
-                            <Link
-                                href={tab.href}
-                                onClick={(event) => {
-                                    if (tab.href === path) event.preventDefault();
-                                }}
-                                className="truncate px-2.5 py-2"
-                                aria-current={active ? 'page' : undefined}
+                            <span className="truncate">{current?.title ?? homeTitle}</span>
+                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-48">
+                        {visible.map((tab) => (
+                            <DropdownMenuItem
+                                key={tab.href}
+                                className={cn(tab.href === path && 'bg-zinc-100 font-medium')}
+                                onSelect={() => activate(tab.href)}
                             >
-                                {tab.title}
-                            </Link>
-                            {visible.length > 1 ? (
-                                <button
-                                    type="button"
-                                    className={cn(
-                                        'mr-1 rounded-sm p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700',
-                                        !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
-                                    )}
-                                    aria-label={t('Close tab')}
-                                    onClick={(event) => {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        close(tab.href);
-                                    }}
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            ) : null}
-                        </div>
-                    );
-                })}
+                                <span className="flex-1 truncate">{tab.title}</span>
+                                {visible.length > 1 ? (
+                                    <button
+                                        type="button"
+                                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                                        aria-label={t('Close tab')}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            close(tab.href);
+                                        }}
+                                    >
+                                        <X className="h-3 w-3" />
+                                    </button>
+                                ) : null}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
+
+            <div className="hidden min-w-0 flex-1 items-end gap-1 overflow-x-auto md:flex">
+                {visible.map((tab) => renderTab(tab))}
+            </div>
+
             {visible.length > 1 ? (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -113,7 +193,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 shrink-0"
+                            className="hidden h-7 w-7 shrink-0 md:inline-flex"
                             aria-label={t('Tabs')}
                         >
                             <ChevronsUpDown className="h-3.5 w-3.5" />
@@ -144,6 +224,73 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                     </DropdownMenuContent>
                 </DropdownMenu>
             ) : null}
+
+            <DropdownMenu open={Boolean(menu)} onOpenChange={(open) => !open && setMenu(null)}>
+                <DropdownMenuTrigger asChild>
+                    <button
+                        ref={anchor}
+                        type="button"
+                        aria-hidden="true"
+                        tabIndex={-1}
+                        className="pointer-events-none fixed h-0 w-0 opacity-0"
+                        style={menu ? { left: menu.x, top: menu.y } : undefined}
+                    />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-44">
+                    <DropdownMenuItem onSelect={() => refresh(menuHref)}>{t('Refresh')}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem disabled={visible.length <= 1} onSelect={() => close(menuHref)}>
+                        {t('Close tab')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        disabled={menuIndex <= 0}
+                        onSelect={() => {
+                            closeConsoleTabsToLeft(consoleKey, menuHref);
+                            if (path !== menuHref && menuIndex > 0) {
+                                const left = visible.slice(0, menuIndex).some((tab) => tab.href === path);
+                                if (left) activate(menuHref);
+                            }
+                        }}
+                    >
+                        {t('Close left')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        disabled={menuIndex < 0 || menuIndex >= visible.length - 1}
+                        onSelect={() => {
+                            closeConsoleTabsToRight(consoleKey, menuHref);
+                            if (path !== menuHref && menuIndex >= 0) {
+                                const right = visible.slice(menuIndex + 1).some((tab) => tab.href === path);
+                                if (right) activate(menuHref);
+                            }
+                        }}
+                    >
+                        {t('Close right')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        disabled={visible.length <= 1}
+                        onSelect={() => {
+                            const title = menuHref === homeHref ? homeTitle : tabTitleFor(menuHref, menus, t);
+                            touchConsoleTab(consoleKey, menuHref, title);
+                            closeOtherConsoleTabs(consoleKey, menuHref);
+                            if (path !== menuHref) activate(menuHref);
+                        }}
+                    >
+                        {t('Close others')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        onSelect={() => {
+                            closeAllConsoleTabs(consoleKey);
+                            if (path !== homeHref) {
+                                activate(homeHref);
+                                return;
+                            }
+                            touchConsoleTab(consoleKey, homeHref, homeTitle);
+                        }}
+                    >
+                        {t('Close all')}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
     );
 }
