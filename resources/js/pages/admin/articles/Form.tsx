@@ -11,7 +11,13 @@ import { useT } from '@/lib/i18n';
 import { slugify } from '@/lib/utils';
 import type { Article } from '@/types';
 
-export default function ArticleForm({ article }: { article: Article | null }) {
+export default function ArticleForm({
+    article,
+    media_urls = {},
+}: {
+    article: Article | null;
+    media_urls?: Record<string, string>;
+}) {
     const t = useT();
     const title = article ? t('Edit article') : t('New article');
     const form = useForm({
@@ -68,6 +74,7 @@ export default function ArticleForm({ article }: { article: Article | null }) {
                             value={form.data.body}
                             onChange={(value) => form.setData('body', value)}
                             error={form.errors.body}
+                            mediaUrls={media_urls}
                         />
                         <label className="flex items-center gap-2 text-sm">
                             <input

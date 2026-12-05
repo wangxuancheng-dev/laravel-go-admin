@@ -8,6 +8,7 @@ import (
 	"app/events"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
+	"app/modules/media"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -15,7 +16,7 @@ func APIIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(articles)
+	return web.JSON(articles.Map(func(article Article) Article { return presentAPI(r, article) }))
 }
 
 func APIShow(r *web.Request) *web.Response {
@@ -26,7 +27,7 @@ func APIShow(r *web.Request) *web.Response {
 	if err := model.Load(r, &article, "user"); err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(article)
+	return web.JSON(presentAPI(r, article))
 }
 
 func APIStore(r *web.Request) *web.Response {
@@ -48,7 +49,7 @@ func APIStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	events.Publish(r, Created{Article: article})
-	return web.Created(article)
+	return web.Created(presentAPI(r, article))
 }
 
 func APIUpdate(r *web.Request) *web.Response {
@@ -70,7 +71,17 @@ func APIUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	events.Publish(r, Updated{Article: article})
-	return web.JSON(article)
+	return web.JSON(presentAPI(r, article))
+}
+
+// presentAPI rewrites media:{id} refs to the current public URL for readers.
+func presentAPI(r *web.Request, article Article) Article {
+	if article.Body == nil {
+		return article
+	}
+	resolved := media.ResolveBody(r, *article.Body)
+	article.Body = &resolved
+	return article
 }
 
 func APIDestroy(r *web.Request) *web.Response {

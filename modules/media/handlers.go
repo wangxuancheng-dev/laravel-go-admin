@@ -40,6 +40,7 @@ type usagePayload struct {
 type mediaPayload struct {
 	MediaFile
 	URL    string         `json:"url"`
+	Ref    string         `json:"ref"`
 	InUse  bool           `json:"in_use"`
 	Usages []usagePayload `json:"usages"`
 }
@@ -55,6 +56,7 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 	return mediaPayload{
 		MediaFile: file,
 		URL:       tenancy.PublicURL(r, file.Path),
+		Ref:       Ref(file.ID),
 		InUse:     len(usages) > 0,
 		Usages:    usages,
 	}

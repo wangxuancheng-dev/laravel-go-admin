@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/model"
@@ -12,7 +13,28 @@ import (
 	"app/internal/tenancy"
 )
 
-var markdownURLPattern = regexp.MustCompile(`!\[[^\]]*]\(([^)\s]+)\)|\[[^\]]*]\(([^)\s]+)\)`)
+var (
+	markdownURLPattern = regexp.MustCompile(`!\[[^\]]*]\(([^)\s]+)\)|\[[^\]]*]\(([^)\s]+)\)`)
+	mediaRefPattern    = regexp.MustCompile(`^media:(\d+)$`)
+)
+
+// Ref is the stable Markdown URL for a media file (disk-independent).
+func Ref(id int64) string {
+	return "media:" + strconv.FormatInt(id, 10)
+}
+
+// ParseRef extracts a media file id from a media:{id} URL.
+func ParseRef(raw string) (int64, bool) {
+	match := mediaRefPattern.FindStringSubmatch(strings.TrimSpace(raw))
+	if match == nil {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(match[1], 10, 64)
+	if err != nil || id < 1 {
+		return 0, false
+	}
+	return id, true
+}
 
 // NormalizeSource maps free-form upload sources onto the allowed set.
 func NormalizeSource(source string) string {
@@ -25,7 +47,7 @@ func NormalizeSource(source string) string {
 }
 
 // SyncUsages replaces every usage row for usableType/usableID with references
-// found in body (Markdown image/link URLs pointing at media library files).
+// found in body (stable media:{id} refs, or legacy absolute / path URLs).
 func SyncUsages(ctx context.Context, usableType string, usableID int64, label, body string) error {
 	if err := ClearUsages(ctx, usableType, usableID); err != nil {
 		return err
@@ -61,6 +83,41 @@ func ClearUsages(ctx context.Context, usableType string, usableID int64) error {
 	return err
 }
 
+// PublicURLsForBody returns browser URLs keyed by media id string for every
+// media:{id} reference in body (for editor previews).
+func PublicURLsForBody(ctx context.Context, body string) (map[string]string, error) {
+	ids := mediaRefIDs(body)
+	if len(ids) == 0 {
+		return map[string]string{}, nil
+	}
+	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(files))
+	for _, file := range files {
+		if url := tenancy.PublicURL(ctx, file.Path); url != "" {
+			out[strconv.FormatInt(file.ID, 10)] = url
+		}
+	}
+	return out, nil
+}
+
+// ResolveBody rewrites media:{id} Markdown URLs to the current public-disk URL
+// so API consumers and other readers get a working absolute address without
+// storing one in the database.
+func ResolveBody(ctx context.Context, body string) string {
+	urls, err := PublicURLsForBody(ctx, body)
+	if err != nil || len(urls) == 0 {
+		return body
+	}
+	out := body
+	for id, url := range urls {
+		out = strings.ReplaceAll(out, "(media:"+id+")", "("+url+")")
+	}
+	return out
+}
+
 func usageCount(ctx context.Context, mediaFileID int64) (int, error) {
 	return model.Query[MediaUsage]().Where("media_file_id", "=", mediaFileID).Count(ctx)
 }
@@ -70,22 +127,75 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 	if len(urls) == 0 {
 		return nil, nil
 	}
+
+	var ids []int64
+	seen := map[int64]struct{}{}
+	var legacy []string
+	for _, raw := range urls {
+		if id, ok := ParseRef(raw); ok {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+			continue
+		}
+		legacy = append(legacy, raw)
+	}
+
+	if len(ids) > 0 {
+		alive, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("id", ids).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ids = ids[:0]
+		seen = map[int64]struct{}{}
+		for _, file := range alive {
+			seen[file.ID] = struct{}{}
+			ids = append(ids, file.ID)
+		}
+	}
+
+	if len(legacy) == 0 {
+		return ids, nil
+	}
+
 	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var ids []int64
 	for _, file := range files {
+		if _, ok := seen[file.ID]; ok {
+			continue
+		}
 		pub := tenancy.PublicURL(ctx, file.Path)
 		base := filepath.Base(file.Path)
-		for _, raw := range urls {
+		for _, raw := range legacy {
 			if referencesMedia(raw, pub, file.Path, base) {
+				seen[file.ID] = struct{}{}
 				ids = append(ids, file.ID)
 				break
 			}
 		}
 	}
 	return ids, nil
+}
+
+func mediaRefIDs(body string) []int64 {
+	var ids []int64
+	seen := map[int64]struct{}{}
+	for _, raw := range extractMarkdownURLs(body) {
+		id, ok := ParseRef(raw)
+		if !ok {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 func extractMarkdownURLs(body string) []string {

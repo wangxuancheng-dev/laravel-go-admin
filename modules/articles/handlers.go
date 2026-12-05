@@ -15,6 +15,7 @@ import (
 	"app/events"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
+	"app/modules/media"
 )
 
 type ArticleForm struct {
@@ -112,7 +113,10 @@ func normalizePublished(value string) string {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("admin/articles/Form", inertia.Props{"article": nil})
+	return inertia.Render("admin/articles/Form", inertia.Props{
+		"article":    nil,
+		"media_urls": map[string]string{},
+	})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -144,8 +148,17 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	return inertia.Render("admin/articles/Form", inertia.Props{"article": article})
+	mediaURLs := map[string]string{}
+	if article.Body != nil {
+		mediaURLs, err = media.PublicURLsForBody(r, *article.Body)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	return inertia.Render("admin/articles/Form", inertia.Props{
+		"article":    article,
+		"media_urls": mediaURLs,
+	})
 }
 
 func Update(r *web.Request) *web.Response {

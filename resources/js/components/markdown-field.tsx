@@ -23,6 +23,8 @@ type MarkdownFieldProps = {
     disabled?: boolean;
     rows?: number;
     className?: string;
+    /** Existing `media:{id}` → public URL map from the server (edit form). */
+    mediaUrls?: Record<string, string>;
 };
 
 function wrapSelection(value: string, start: number, end: number, before: string, after: string, placeholder: string) {
@@ -43,6 +45,7 @@ export function MarkdownField({
     disabled,
     rows = 14,
     className,
+    mediaUrls,
 }: MarkdownFieldProps) {
     const t = useT();
     const base = useBase();
@@ -52,6 +55,8 @@ export function MarkdownField({
     const fileRef = useRef<HTMLInputElement>(null);
     const [mode, setMode] = useState<Mode>('split');
     const [uploading, setUploading] = useState(false);
+    const [uploadedUrls, setUploadedUrls] = useState<Record<string, string>>({});
+    const resolvedMediaUrls = { ...mediaUrls, ...uploadedUrls };
 
     function applyWrap(before: string, after: string, placeholder: string) {
         const el = textareaRef.current;
@@ -92,7 +97,11 @@ export function MarkdownField({
                     source: 'article',
                 });
                 const alt = uploaded.name.replace(/\.[^.]+$/, '');
-                insertAtCursor(`\n![${alt}](${uploaded.url})\n`);
+                const ref = uploaded.ref || `media:${uploaded.id}`;
+                if (uploaded.url) {
+                    setUploadedUrls((prev) => ({ ...prev, [String(uploaded.id)]: uploaded.url }));
+                }
+                insertAtCursor(`\n![${alt}](${ref})\n`);
             }
         } catch {
             toast.error(t('Upload failed.'));
@@ -258,7 +267,7 @@ export function MarkdownField({
                             )}
                         >
                             {value.trim() ? (
-                                <MarkdownPreview value={value} />
+                                <MarkdownPreview value={value} mediaUrls={resolvedMediaUrls} />
                             ) : (
                                 <p className="text-sm text-zinc-400 dark:text-zinc-500">
                                     {t('Nothing to preview yet.')}

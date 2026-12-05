@@ -11,6 +11,8 @@ export type UploadedMedia = {
     mime: string;
     size: number;
     url: string;
+    /** Stable Markdown URL (`media:{id}`); survives storage-disk changes. */
+    ref: string;
     source?: string;
 };
 
@@ -30,10 +32,13 @@ export async function uploadMediaFile(
     body.append('source', source);
     const result = await requestJSON<UploadedMedia>(`${base}/media`, { method: 'POST', body });
     options?.onProgress?.(100);
-    if (!result?.url) {
-        throw new Error('Upload did not return a URL.');
+    if (!result?.ref && !result?.id) {
+        throw new Error('Upload did not return a media ref.');
     }
-    return result;
+    return {
+        ...result,
+        ref: result.ref || `media:${result.id}`,
+    };
 }
 
 async function uploadMediaChunks(
@@ -58,10 +63,13 @@ async function uploadMediaChunks(
         });
         onProgress?.(Math.round(((index + 1) / total) * 100));
         if (result?.complete) {
-            if (!result.file?.url) {
-                throw new Error('Chunk upload did not return a URL.');
+            if (!result.file?.id) {
+                throw new Error('Chunk upload did not return a media file.');
             }
-            return result.file;
+            return {
+                ...result.file,
+                ref: result.file.ref || `media:${result.file.id}`,
+            };
         }
     }
     throw new Error('Chunk upload finished without a complete response.');

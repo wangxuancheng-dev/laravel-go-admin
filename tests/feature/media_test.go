@@ -2,7 +2,9 @@ package feature_test
 
 import (
 	"net/url"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,8 +71,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 		t.Fatalf("source=%q", file.Source)
 	}
 
-	pub := tenancy.PublicURL(client.Context(), file.Path)
-	body := "Intro\n\n![hero](" + pub + ")\n"
+	body := "Intro\n\n![hero](" + media.Ref(file.ID) + ")"
 	as.Post("/articles", url.Values{
 		"title": {"With image"}, "slug": {"with-image"}, "body": {body}, "published": {"1"},
 	}).AssertRedirect("/articles")
@@ -115,9 +116,8 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub := tenancy.PublicURL(client.Context(), art.Path)
 	as.Post("/articles", url.Values{
-		"title": {"Uses art"}, "slug": {"uses-art"}, "body": {"![x](" + pub + ")"}, "published": {"0"},
+		"title": {"Uses art"}, "slug": {"uses-art"}, "body": {"![x](" + media.Ref(art.ID) + ")"}, "published": {"0"},
 	}).AssertRedirect("/articles")
 
 	as.Get("/media?source=article").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
@@ -161,6 +161,56 @@ func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 	if ok, _ := storage.Use("local").Exists(client.Context(), fresh.Path); !ok {
 		t.Fatal("expected quarantined object on the private disk")
 	}
+}
+
+func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ref := media.Ref(file.ID)
+	body := "Look:\n\n![hero](" + ref + ")"
+	as.Post("/articles", url.Values{
+		"title": {"Stable ref"}, "slug": {"stable-ref"}, "body": {body}, "published": {"1"},
+	}).AssertRedirect("/articles")
+
+	article, err := model.Query[articles.Article]().Where("slug", "=", "stable-ref").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if article.Body == nil || *article.Body != body {
+		t.Fatalf("stored body=%q want %q", deref(article.Body), body)
+	}
+
+	base := filepath.Base(file.Path)
+	as.Get("/articles/" + strconv.FormatInt(article.ID, 10) + "/edit").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("article.body", body)
+		props.Where("media_urls."+strconv.FormatInt(file.ID, 10), func(url string) bool {
+			return strings.Contains(url, base)
+		})
+	})
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	shown := api.GetJSON("/api/v1/articles/" + strconv.FormatInt(article.ID, 10)).AssertOK()
+	got := shown.JSON[struct {
+		Body string `json:"body"`
+	}]().Body
+	if strings.Contains(got, ref) || !strings.Contains(got, base) {
+		t.Fatalf("API body should resolve %s, got %q", ref, got)
+	}
+}
+
+func deref(v *string) string {
+	if v == nil {
+		return "<nil>"
+	}
+	return *v
 }
 
 func TestAbandonedMediaChunksArePruned(t *testing.T) {

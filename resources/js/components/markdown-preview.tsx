@@ -28,10 +28,31 @@ const previewClass = cn(
     '[&_td]:border [&_td]:border-zinc-200 dark:border-zinc-800 [&_td]:px-2 [&_td]:py-1 dark:[&_td]:border-zinc-700',
 );
 
+/** Rewrite media:{id} Markdown URLs before sanitize (it drops unknown schemes). */
+function withResolvedMediaUrls(value: string, mediaUrls?: Record<string, string>) {
+    if (!mediaUrls || Object.keys(mediaUrls).length === 0) {
+        return value;
+    }
+    return value.replace(/\(media:(\d+)\)/g, (match, id: string) => {
+        const url = mediaUrls[id];
+        return url ? `(${url})` : match;
+    });
+}
+
 /** Safe Markdown → HTML preview used by MarkdownField and anywhere else we show body text. */
-export function MarkdownPreview({ value, className }: { value: string; className?: string }) {
+export function MarkdownPreview({
+    value,
+    className,
+    mediaUrls,
+}: {
+    value: string;
+    className?: string;
+    /** Maps media file id → current public URL for `media:{id}` refs. */
+    mediaUrls?: Record<string, string>;
+}) {
     const t = useT();
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+    const rendered = withResolvedMediaUrls(value, mediaUrls);
 
     return (
         <>
@@ -41,7 +62,7 @@ export function MarkdownPreview({ value, className }: { value: string; className
                     rehypePlugins={[rehypeSanitize]}
                     components={{
                         img: ({ src, alt, ...props }: ImgHTMLAttributes<HTMLImageElement>) => {
-                            if (!src || typeof src !== 'string') return null;
+                            if (!src || typeof src !== 'string' || src.startsWith('media:')) return null;
                             return (
                                 <button
                                     type="button"
@@ -60,7 +81,7 @@ export function MarkdownPreview({ value, className }: { value: string; className
                         },
                     }}
                 >
-                    {value}
+                    {rendered}
                 </ReactMarkdown>
             </div>
             <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
