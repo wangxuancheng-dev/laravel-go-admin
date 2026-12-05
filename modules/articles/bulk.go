@@ -73,10 +73,9 @@ func BulkDestroy(r *web.Request) *web.Response {
 	}
 
 	for i := range articles {
-		if err := softdelete.Delete(r, &articles[i]); err != nil {
+		if err := trash(r, &articles[i]); err != nil {
 			return web.Fail(err)
 		}
-		events.Publish(r, Deleted{Article: articles[i]})
 	}
 
 	inertia.Flash(r, "status", "Articles moved to trash.")

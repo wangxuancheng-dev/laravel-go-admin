@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"context"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -33,6 +34,28 @@ func (f *Form) normalize() *web.Response {
 	return nil
 }
 
+func (f *Form) values() map[string]string {
+	return map[string]string{
+		KeySiteName:     f.SiteName,
+		KeySupportEmail: f.SupportEmail,
+		KeyDefaultTz:    f.DefaultTimezone,
+	}
+}
+
+// save is shared by the web and API handlers; it returns the values it replaced.
+func save(ctx context.Context, form *Form) (map[string]string, error) {
+	before, _ := Map(ctx)
+	return before, PutMany(ctx, form.values())
+}
+
+func anyValues(values map[string]string) map[string]any {
+	out := make(map[string]any, len(values))
+	for k, v := range values {
+		out[k] = v
+	}
+	return out
+}
+
 func Edit(r *web.Request) *web.Response {
 	values, err := Map(r)
 	if err != nil {
@@ -49,22 +72,11 @@ func Update(r *web.Request) *web.Response {
 	if resp := form.normalize(); resp != nil {
 		return resp
 	}
-	before, _ := Map(r)
-	if err := PutMany(r, map[string]string{
-		KeySiteName:     form.SiteName,
-		KeySupportEmail: form.SupportEmail,
-		KeyDefaultTz:    form.DefaultTimezone,
-	}); err != nil {
+	before, err := save(r, &form)
+	if err != nil {
 		return web.Fail(err)
 	}
-	after := map[string]any{
-		KeySiteName: form.SiteName, KeySupportEmail: form.SupportEmail, KeyDefaultTz: form.DefaultTimezone,
-	}
-	beforeAny := map[string]any{}
-	for k, v := range before {
-		beforeAny[k] = v
-	}
-	oplog.SetChanges(r, beforeAny, after)
+	oplog.SetChanges(r, anyValues(before), anyValues(form.values()))
 	inertia.Flash(r, "status", "Settings saved.")
 	return web.RedirectRoute("settings.edit")
 }
@@ -85,16 +97,8 @@ func APIUpdate(r *web.Request) *web.Response {
 	if resp := form.normalize(); resp != nil {
 		return resp
 	}
-	if err := PutMany(r, map[string]string{
-		KeySiteName:     form.SiteName,
-		KeySupportEmail: form.SupportEmail,
-		KeyDefaultTz:    form.DefaultTimezone,
-	}); err != nil {
+	if _, err := save(r, &form); err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]string{
-		KeySiteName:     form.SiteName,
-		KeySupportEmail: form.SupportEmail,
-		KeyDefaultTz:    form.DefaultTimezone,
-	})
+	return web.JSON(form.values())
 }

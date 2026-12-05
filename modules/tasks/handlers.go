@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/events"
 	"app/internal/queryutil"
 )
 
@@ -119,14 +118,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	task := Task{UserID: authorID, Status: "open"}
-	if err := form.fill(&task); err != nil {
+	if _, err := create(r, authorID, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Create(r, &task); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Created{Task: task})
 	inertia.Flash(r, "status", "Task created.")
 	return web.RedirectRoute("tasks.index")
 }
@@ -148,13 +142,9 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := form.fill(&task); err != nil {
+	if err := update(r, &task, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Save(r, &task); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Updated{Task: task})
 	inertia.Flash(r, "status", "Task updated.")
 	return web.RedirectRoute("tasks.index")
 }
@@ -164,10 +154,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &task); err != nil {
+	if err := destroy(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	events.Publish(r, Deleted{Task: task})
 	inertia.Flash(r, "status", "Task deleted.")
 	return web.RedirectRoute("tasks.index")
 }

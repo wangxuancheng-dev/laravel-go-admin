@@ -25,6 +25,7 @@ var Module = module.Module{
 			{Name: "2026_12_04_170000_create_settings_table", Run: createSettingsTable},
 		},
 		Routes: routes,
+		API:    apiRoutes,
 	},
 	Demo: demo,
 }
@@ -42,4 +43,11 @@ func demo(ctx context.Context) error {
 		KeySupportEmail: "support@example.com",
 		KeyDefaultTz:    "UTC",
 	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "settings.view"}).
+		Get("/settings", APIShow)
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).
+		Put("/settings", APIUpdate)
 }

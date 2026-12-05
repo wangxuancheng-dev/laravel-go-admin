@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/events"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/modules/media"
@@ -129,15 +128,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	article := Article{UserID: authorID}
-	form.fill(&article)
-	if err := model.Create(r, &article); err != nil {
+	if _, err := create(r, authorID, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := syncArticleMedia(r, article); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Created{Article: article})
 
 	inertia.Flash(r, "status", "Article created.")
 	return web.RedirectRoute("articles.index")
@@ -172,14 +165,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form.fill(&article)
-	if err := model.Save(r, &article); err != nil {
+	if err := update(r, &article, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := syncArticleMedia(r, article); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Updated{Article: article})
 
 	inertia.Flash(r, "status", "Article updated.")
 	return web.RedirectRoute("articles.index")
@@ -190,10 +178,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := softdelete.Delete(r, &article); err != nil {
+	if err := trash(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	events.Publish(r, Deleted{Article: article})
 
 	inertia.Flash(r, "status", "Article moved to trash.")
 	return web.RedirectRoute("articles.index")

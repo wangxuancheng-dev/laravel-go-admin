@@ -59,6 +59,9 @@ type Console struct {
 	Menus       []MenuItem
 	Migrations  []db.Migration
 	Routes      func(route *routing.Router)
+	// API registers the module's /api/v1 routes; the router has already
+	// authenticated the token and checked the console scope.
+	API func(route *routing.Router)
 	// WebhookEvents names the outgoing webhook events the module publishes.
 	WebhookEvents []string
 }
@@ -149,6 +152,15 @@ func Migrations(scope Scope) []db.Migration {
 func Mount(route *routing.Router, scope Scope) {
 	for _, m := range registered {
 		if routes := m.console(scope).Routes; routes != nil {
+			routes(route)
+		}
+	}
+}
+
+// MountAPI registers every module's API routes for scope on route.
+func MountAPI(route *routing.Router, scope Scope) {
+	for _, m := range registered {
+		if routes := m.console(scope).API; routes != nil {
 			routes(route)
 		}
 	}

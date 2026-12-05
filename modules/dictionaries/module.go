@@ -27,6 +27,7 @@ var Module = module.Module{
 			{Name: "2026_12_04_210001_create_dictionary_items_table", Run: createDictionaryItemsTable},
 		},
 		Routes: routes,
+		API:    apiRoutes,
 	},
 	Demo: demo,
 }
@@ -66,4 +67,9 @@ func demo(ctx context.Context) error {
 	return model.Create(ctx, &DictionaryItem{
 		DictionaryID: dict.ID, Label: "Active", Value: "active", Sort: 1, Enabled: true,
 	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "dictionaries.view"}).
+		Get("/dictionaries/{code}", APIByCode)
 }

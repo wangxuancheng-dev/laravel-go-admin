@@ -5,7 +5,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/events"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/modules/media"
@@ -40,15 +39,10 @@ func APIStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	article := Article{UserID: authorID}
-	form.fill(&article)
-	if err := model.Create(r, &article); err != nil {
+	article, err := create(r, authorID, &form)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := syncArticleMedia(r, article); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Created{Article: article})
 	return web.Created(presentAPI(r, article))
 }
 
@@ -63,14 +57,9 @@ func APIUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form.fill(&article)
-	if err := model.Save(r, &article); err != nil {
+	if err := update(r, &article, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := syncArticleMedia(r, article); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Updated{Article: article})
 	return web.JSON(presentAPI(r, article))
 }
 
@@ -89,9 +78,8 @@ func APIDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := softdelete.Delete(r, &article); err != nil {
+	if err := trash(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	events.Publish(r, Deleted{Article: article})
 	return web.NoContent()
 }

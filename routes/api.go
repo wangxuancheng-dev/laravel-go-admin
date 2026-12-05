@@ -30,11 +30,6 @@ import (
 	"app/internal/quota"
 	"app/internal/tenancy"
 	appmw "app/middleware"
-	"app/modules/articles"
-	"app/modules/dictionaries"
-	"app/modules/media"
-	"app/modules/settings"
-	"app/modules/tasks"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -101,46 +96,11 @@ func apiV1Authenticated(route *routing.Router) {
 	route.Middleware(features.Require{Flag: "metering"}, authz.Permission{Slug: "usage.view"}).
 		Get("/usage", usage.Show)
 
-	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}).Group(func(route *routing.Router) {
-		route.Middleware(authz.Permission{Slug: "settings.view"}).
-			Get("/settings", settings.APIShow)
-		route.Middleware(authz.Permission{Slug: "settings.manage"}).
-			Put("/settings", settings.APIUpdate)
-
-		route.Middleware(authz.Permission{Slug: "dictionaries.view"}).
-			Get("/dictionaries/{code}", dictionaries.APIByCode)
-
-		route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
-			route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
-				route.Get("/articles", articles.APIIndex)
-				route.Get("/articles/{article}", articles.APIShow)
-			})
-			route.Middleware(authz.Permission{Slug: "articles.create"}).
-				Post("/articles", articles.APIStore)
-			route.Middleware(authz.Permission{Slug: "articles.update"}).
-				Put("/articles/{article}", articles.APIUpdate)
-			route.Middleware(authz.Permission{Slug: "articles.delete"}).
-				Delete("/articles/{article}", articles.APIDestroy)
+	for _, scope := range []module.Scope{module.Tenant, module.Platform} {
+		route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
+			module.MountAPI(route, scope)
 		})
-
-		route.Middleware(authz.Permission{Slug: "tasks.view"}).Group(func(route *routing.Router) {
-			route.Get("/tasks", tasks.APIIndex)
-			route.Get("/tasks/{task}", tasks.APIShow)
-		})
-		route.Middleware(authz.Permission{Slug: "tasks.create"}).
-			Post("/tasks", tasks.APIStore)
-		route.Middleware(authz.Permission{Slug: "tasks.update"}).
-			Put("/tasks/{task}", tasks.APIUpdate)
-		route.Middleware(authz.Permission{Slug: "tasks.delete"}).
-			Delete("/tasks/{task}", tasks.APIDestroy)
-
-		route.Middleware(authz.Permission{Slug: "media.view"}).
-			Get("/media", media.APIIndex)
-		route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
-			route.Post("/media", media.APIStore)
-			route.Delete("/media/{mediaFile}", media.APIDestroy)
-		})
-	})
+	}
 }
 
 func version(*web.Request) *web.Response {

@@ -182,19 +182,9 @@ func (f *StoreForm) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[StoreForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	file, err := saveUpload(r, form.File, form.File.Name, nil, NormalizeSource(form.Source))
-	if err == errDisallowedType {
-		return web.Invalid("file", "This file type is not allowed.")
-	}
-	if err == errTooLarge {
-		return web.Invalid("file", "The file is too large.")
-	}
-	if err != nil {
-		return web.Fail(err)
+	file, failed := storeUpload(r)
+	if failed != nil {
+		return failed
 	}
 	if r.ExpectsJSON() {
 		return web.Created(present(r, file))
@@ -441,21 +431,30 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIStore(r *web.Request) *web.Response {
+	file, failed := storeUpload(r)
+	if failed != nil {
+		return failed
+	}
+	return web.Created(present(r, file))
+}
+
+// storeUpload validates and saves a single-request upload for the web and API handlers.
+func storeUpload(r *web.Request) (MediaFile, *web.Response) {
 	form, err := r.Validate[StoreForm]()
 	if err != nil {
-		return web.Fail(err)
+		return MediaFile{}, web.Fail(err)
 	}
 	file, err := saveUpload(r, form.File, form.File.Name, nil, NormalizeSource(form.Source))
 	if err == errDisallowedType {
-		return web.Invalid("file", "This file type is not allowed.")
+		return file, web.Invalid("file", "This file type is not allowed.")
 	}
 	if err == errTooLarge {
-		return web.Invalid("file", "The file is too large.")
+		return file, web.Invalid("file", "The file is too large.")
 	}
 	if err != nil {
-		return web.Fail(err)
+		return file, web.Fail(err)
 	}
-	return web.Created(present(r, file))
+	return file, nil
 }
 
 func APIDestroy(r *web.Request) *web.Response {

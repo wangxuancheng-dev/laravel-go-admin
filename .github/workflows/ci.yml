@@ -86,6 +86,11 @@ jobs:
             - name: Go vet
               run: go vet ./...
 
+            - name: Vulnerability scan
+              run: |
+                  go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+                  govulncheck ./...
+
             - name: Tenancy scope guard
               run: go test ./tests/lint -count=1
 

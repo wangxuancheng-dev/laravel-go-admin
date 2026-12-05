@@ -24,6 +24,7 @@ var Module = module.Module{
 			{Name: "2026_12_05_130000_add_media_source_and_usages", Run: addMediaSourceAndUsages},
 		},
 		Routes: routes,
+		API:    apiRoutes,
 	},
 }
 
@@ -36,5 +37,14 @@ func routes(route *routing.Router) {
 		route.Delete("/media/{mediaFile}", Destroy).Name("media.destroy")
 		route.Post("/media/{mediaFile}/restore", Restore).Name("media.restore")
 		route.Delete("/media/{mediaFile}/force", ForceDestroy).Name("media.force-destroy")
+	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "media.view"}).
+		Get("/media", APIIndex)
+	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
+		route.Post("/media", APIStore)
+		route.Delete("/media/{mediaFile}", APIDestroy)
 	})
 }

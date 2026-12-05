@@ -37,6 +37,7 @@ var Module = module.Module{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
 		},
 		Routes:        routes,
+		API:           apiRoutes,
 		WebhookEvents: []string{Created{}.WebhookEvent(), Updated{}.WebhookEvent(), Deleted{}.WebhookEvent()},
 	},
 	Demo: demo,
@@ -82,5 +83,20 @@ func demo(ctx context.Context) error {
 		Slug:      "hello-laravel-go-admin",
 		Body:      &body,
 		Published: true,
+	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
+		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
+			route.Get("/articles", APIIndex)
+			route.Get("/articles/{article}", APIShow)
+		})
+		route.Middleware(authz.Permission{Slug: "articles.create"}).
+			Post("/articles", APIStore)
+		route.Middleware(authz.Permission{Slug: "articles.update"}).
+			Put("/articles/{article}", APIUpdate)
+		route.Middleware(authz.Permission{Slug: "articles.delete"}).
+			Delete("/articles/{article}", APIDestroy)
 	})
 }

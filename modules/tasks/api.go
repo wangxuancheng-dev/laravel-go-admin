@@ -5,7 +5,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/events"
 	"app/internal/queryutil"
 )
 
@@ -37,14 +36,10 @@ func APIStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	task := Task{UserID: authorID, Status: "open"}
-	if err := form.fill(&task); err != nil {
+	task, err := create(r, authorID, &form)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Create(r, &task); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Created{Task: task})
 	return web.Created(task)
 }
 
@@ -57,13 +52,9 @@ func APIUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := form.fill(&task); err != nil {
+	if err := update(r, &task, &form); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Save(r, &task); err != nil {
-		return web.Fail(err)
-	}
-	events.Publish(r, Updated{Task: task})
 	return web.JSON(task)
 }
 
@@ -72,9 +63,8 @@ func APIDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &task); err != nil {
+	if err := destroy(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	events.Publish(r, Deleted{Task: task})
 	return web.NoContent()
 }

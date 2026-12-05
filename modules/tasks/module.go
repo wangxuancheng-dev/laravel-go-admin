@@ -31,6 +31,7 @@ var Module = module.Module{
 			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},
 		},
 		Routes:        routes,
+		API:           apiRoutes,
 		WebhookEvents: []string{Created{}.WebhookEvent(), Updated{}.WebhookEvent(), Deleted{}.WebhookEvent()},
 	},
 	Demo: demo,
@@ -70,4 +71,17 @@ func demo(ctx context.Context) error {
 		Description: &desc,
 		Status:      "open",
 	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "tasks.view"}).Group(func(route *routing.Router) {
+		route.Get("/tasks", APIIndex)
+		route.Get("/tasks/{task}", APIShow)
+	})
+	route.Middleware(authz.Permission{Slug: "tasks.create"}).
+		Post("/tasks", APIStore)
+	route.Middleware(authz.Permission{Slug: "tasks.update"}).
+		Put("/tasks/{task}", APIUpdate)
+	route.Middleware(authz.Permission{Slug: "tasks.delete"}).
+		Delete("/tasks/{task}", APIDestroy)
 }
