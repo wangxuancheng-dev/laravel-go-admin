@@ -4,6 +4,16 @@ Open-source **SaaS admin base** on [Laravel Go](https://laravel.com/go/) (0.x) +
 
 Capability tiers: **core** (RBAC admin) / **modules** (in-process plugins) / **tenancy** (DB-per-tenant dual console).
 
+## Screenshots
+
+| Login | Platform console |
+|-------|------------------|
+| ![Login](docs/screenshots/login.png) | ![Platform console](docs/screenshots/console.png) |
+
+| Tenants | Users |
+|---------|-------|
+| ![Tenants](docs/screenshots/tenants.png) | ![Users](docs/screenshots/users.png) |
+
 ## Login (after `laravel db:seed`)
 
 | Email | Password | Role |
