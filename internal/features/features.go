@@ -32,11 +32,11 @@ func (m Require) Handle(r *web.Request, next web.Next) *web.Response {
 // Built-in defaults used until (and as fallback when) plan_entitlements is empty.
 var defaults = map[string][]string{
 	"free":       {"articles", "api"},
-	"pro":        {"articles", "api", "backups", "impersonation"},
-	"enterprise": {"articles", "api", "backups", "impersonation", "metering"},
+	"pro":        {"articles", "api", "backups"},
+	"enterprise": {"articles", "api", "backups", "metering"},
 }
 
-var knownFeatures = []string{"articles", "api", "backups", "impersonation", "metering"}
+var knownFeatures = []string{"articles", "api", "backups", "metering"}
 
 // refreshEvery bounds how long a process serves a matrix another server (or
 // worker) has since changed.
@@ -216,6 +216,9 @@ func EnsureLoaded(ctx context.Context) {
 			out[plan] = []string{}
 		}
 		for _, row := range rows {
+			if !slices.Contains(knownFeatures, row.Feature) {
+				continue
+			}
 			out[row.Plan] = append(out[row.Plan], row.Feature)
 		}
 	}

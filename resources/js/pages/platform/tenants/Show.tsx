@@ -89,7 +89,7 @@ export default function TenantShow({
     const suspended = tenant.status === 'suspended';
     const locked = busy || active;
     const canBackup = features.includes('backups');
-    const canImpersonate = features.includes('impersonation');
+    const canImpersonate = tenant.status === 'ready';
 
     useEffect(() => {
         setPlan(tenant.plan || 'free');
@@ -115,7 +115,7 @@ export default function TenantShow({
         router.post(`${path}/operations`, { kind, backup }, opts);
 
     // The user list opens the tenant's database, so it loads only when the picker can be used.
-    const pickUsers = manage && canImpersonate && tenant.status === 'ready';
+    const pickUsers = manage && canImpersonate;
     useEffect(() => {
         if (pickUsers && tenant_users === undefined) router.reload({ only: ['tenant_users'] });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -587,9 +587,6 @@ export default function TenantShow({
                         <Card>
                             <CardHeader>
                                 <CardTitle>{t('Impersonation')}</CardTitle>
-                                <CardDescription>
-                                    {t('Issue a one-hour API token for a tenant user (pro+ plans).')}
-                                </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3">
                                 {impersonation?.token || impersonation?.url ? (
@@ -620,6 +617,7 @@ export default function TenantShow({
                                         <Input
                                             id="impersonate-email"
                                             type="email"
+                                            disabled={!canImpersonate}
                                             value={impersonateEmail}
                                             onChange={(e) => setImpersonateEmail(e.target.value)}
                                             placeholder="owner@acme.test"
@@ -628,7 +626,7 @@ export default function TenantShow({
                                 </div>
                                 {!canImpersonate ? (
                                     <p className="text-sm text-zinc-500">
-                                        {t('Impersonation is not enabled for this plan.')}
+                                        {t('Tenant must be ready for impersonation.')}
                                     </p>
                                 ) : null}
                                 <div className="flex flex-col gap-2">

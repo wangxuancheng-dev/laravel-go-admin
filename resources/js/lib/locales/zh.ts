@@ -389,12 +389,10 @@ export const zh: Record<string, string> = {
     'Save plan': '保存套餐',
     'Tenant plan updated.': '租户套餐已更新。',
     Impersonation: '模拟登录',
-    'Issue a one-hour API token for a tenant user (pro+ plans).':
-        '为租户用户签发一小时有效的 API 令牌（专业版及以上）。',
     'Copy this token now': '请立即复制此令牌',
     'Issue token': '签发令牌',
     'Impersonation token issued. Copy it now; it is shown once.': '已签发模拟令牌，请立即复制，仅显示一次。',
-    'Impersonation is not enabled for this plan.': '当前套餐未开启模拟登录。',
+    'Tenant must be ready for impersonation.': '租户就绪后才能模拟登录。',
     'Backups are not enabled for this plan.': '当前套餐未开启备份。',
     'That user was not found in this tenant.': '该租户中未找到此用户。',
     'encrypted at rest': '应用层加密存储',

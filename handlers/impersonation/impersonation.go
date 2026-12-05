@@ -15,7 +15,6 @@ import (
 
 	"app/actions"
 	"app/authz"
-	"app/internal/features"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -41,8 +40,8 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !features.TenantHas(r, &tenant, "impersonation") {
-		inertia.Flash(r, "error", "Impersonation is not enabled for this plan.")
+	if !tenant.IsServing() {
+		inertia.Flash(r, "error", "Tenant must be ready for impersonation.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	form, err := r.Validate[Form]()

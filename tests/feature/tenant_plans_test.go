@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/actions/tenants"
 	"app/internal/features"
 	"app/internal/tenancy"
 	"app/models"
@@ -39,14 +40,7 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	tenant := findTenant(t, client, "acme")
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 
-	platform.PostJSON(path+"/impersonation", map[string]string{"email": "owner@acme.test"}).
-		AssertRedirect(path)
-	platform.Post(path+"/operations", url.Values{"kind": {models.OperationBackup}}).
-		AssertRedirect(path)
-
-	platform.Put(path+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(path)
-	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro"})
-
+	// Impersonation is a platform ops tool — not a plan feature (works on free).
 	issued := platform.PostJSON(path+"/impersonation", map[string]string{"email": "owner@acme.test"}).
 		AssertCreated()
 	token := issued.JSON[struct {
@@ -75,6 +69,27 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	browser := client.NewBrowser()
 	browser.Get(link.URL).AssertOK().AssertInertia("auth/Impersonate")
 	browser.Post(link.URL, nil).AssertRedirect(acmeURL + "/dashboard")
+
+	platform.Post(path+"/operations", url.Values{"kind": {models.OperationBackup}}).
+		AssertRedirect(path)
+
+	platform.Put(path+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(path)
+	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro"})
+}
+
+func TestImpersonationRequiresReadyTenant(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	tenant := provisionAcme(t, client)
+	if err := tenants.SetStatus(client.Context(), &tenant, models.TenantSuspended); err != nil {
+		t.Fatal(err)
+	}
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	client.ActingAs(&admin).
+		PostJSON(path+"/impersonation", map[string]string{"email": "owner@acme.test"}).
+		AssertRedirect(path).
+		AssertFlash("error", "Tenant must be ready for impersonation.")
 }
 
 func TestTenantPlanUpdateRecordsOperationLogChanges(t *testing.T) {
@@ -342,7 +357,7 @@ func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
 		"free":       {"articles"},
 		"pro":        {"articles", "backups"},
-		"enterprise": {"articles", "backups", "impersonation", "metering"},
+		"enterprise": {"articles", "backups", "metering"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +376,7 @@ func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
 		"free":       {"api"},
 		"pro":        {"articles", "api", "backups"},
-		"enterprise": {"articles", "api", "backups", "impersonation", "metering"},
+		"enterprise": {"articles", "api", "backups", "metering"},
 	}); err != nil {
 		t.Fatal(err)
 	}

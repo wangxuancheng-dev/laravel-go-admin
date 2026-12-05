@@ -120,7 +120,7 @@ func TestEntitlementsDefaults(t *testing.T) {
 	matrix := map[string][]string{
 		"free":       {"articles"},
 		"pro":        {"articles", "api", "backups"},
-		"enterprise": {"articles", "api", "backups", "impersonation", "metering"},
+		"enterprise": {"articles", "api", "backups", "metering"},
 	}
 	if err := features.SaveMatrix(client.Context(), matrix); err != nil {
 		t.Fatal(err)
