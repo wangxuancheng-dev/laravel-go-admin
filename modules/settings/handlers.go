@@ -2,7 +2,6 @@ package settings
 
 import (
 	"context"
-	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -24,14 +23,6 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai")),
 	)
-}
-
-func (f *Form) normalize() *web.Response {
-	f.SiteName = strings.TrimSpace(f.SiteName)
-	if f.SiteName == "" {
-		return web.Invalid("site_name", "The site name field is required.")
-	}
-	return nil
 }
 
 func (f *Form) values() map[string]string {
@@ -69,9 +60,6 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if resp := form.normalize(); resp != nil {
-		return resp
-	}
 	before, err := save(r, &form)
 	if err != nil {
 		return web.Fail(err)
@@ -93,9 +81,6 @@ func APIUpdate(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
 		return web.Fail(err)
-	}
-	if resp := form.normalize(); resp != nil {
-		return resp
 	}
 	if _, err := save(r, &form); err != nil {
 		return web.Fail(err)

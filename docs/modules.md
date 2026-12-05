@@ -29,6 +29,7 @@ var Module = module.Module{
 		Menus:       []module.MenuItem{{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view"}},
 		Migrations:  []db.Migration{{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable}},
 		Routes:      routes,
+		API:         apiRoutes,
 	},
 	Demo: demo, // sample data for `db:seed` only
 }
@@ -41,6 +42,7 @@ var Module = module.Module{
 | `Menus` | Shared Inertia prop `menus`, filtered on the server by `Permission` and optional `Feature` (plan flag via `features.Enabled`). Optional `Section` (sidebar heading), `Group` (collapsible parent such as API / System), and `Account` (hide from sidebar; keep for palette / Profile). |
 | `Migrations` | Merged into `migrations.Tenant()` / `migrations.All()`; `migrate` runs everything in name order. |
 | `Routes` | Mounted inside the authenticated, operation-logged group of the console, behind `tenancy.RequireScope`. Guard each route with `authz.Permission`; for record-level rules, load the record through a check like `articles.owned` (authors change their own articles, `articles.manage` changes anyone's). Handlers shared by both consoles redirect with `tenancy.Path(r, "/users")` and pages link with `useBase()`. |
+| `API` | Mounted under `/api/v1` after token auth, quota and metering, behind `tenancy.RequireScope`. Guard each route with `authz.Permission` (and `features.Require` for plan-gated modules); `routes/api.go` never imports a module. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 
 ## Adding a module
@@ -51,14 +53,16 @@ Scaffold a starter with:
 go run . make:module --name=notes
 ```
 
-That writes `modules/<name>/` (module, handlers, `api.go` stubs, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
+That writes `modules/<name>/` (module with web and API routes, `actions.go`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
 1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
-3. If the module exposes JSON, add routes under `/api/v1` in `routes/api.go` and map public scopes in `internal/apiscope` when clients should request them by name.
+3. The JSON routes are already in `apiRoutes`; map public scopes in `internal/apiscope` when clients should request them by name.
 4. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.
 
 Or create the package by hand from `modules/articles` / `modules/tasks`.
+
+Web and API handlers of one resource share its write path: persisting, syncing and publishing events live in the module's `actions.go` (`create`, `update`, `destroy`), and both handlers only validate input and shape the response.
 
 A module depends on core (`models`, `authz`, `actions`), never the reverse: core pages must not query a module's tables.
 

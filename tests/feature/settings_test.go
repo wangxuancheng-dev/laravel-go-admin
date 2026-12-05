@@ -73,6 +73,15 @@ func TestAPISettingsRoundTrip(t *testing.T) {
 	if body["site_name"] != "API Site" {
 		t.Fatalf("got %#v", body)
 	}
+
+	api.PutJSON("/api/v1/settings", map[string]string{
+		"site_name": "  Trimmed API  ", "support_email": "api@example.com", "default_timezone": "UTC",
+	}).AssertOK()
+	client.AssertDatabaseHas("settings", db.Values{"key": "site_name", "value": "Trimmed API"})
+
+	api.PutJSON("/api/v1/settings", map[string]string{
+		"site_name": "   ", "support_email": "api@example.com", "default_timezone": "UTC",
+	}).AssertInvalid("site_name")
 }
 
 func TestPlatformConsoleKeepsAppName(t *testing.T) {

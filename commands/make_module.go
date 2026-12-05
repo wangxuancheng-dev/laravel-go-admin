@@ -35,14 +35,27 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 			return err
 		}
 	}
-	name := strings.ToLower(strings.TrimSpace(m.name))
+	pkg, err := scaffoldModule(m.name)
+	if err != nil {
+		return err
+	}
+
+	c.Info(fmt.Sprintf("Created modules/%s and resources/js/pages/admin/%s/Index.tsx", pkg, pkg))
+	c.Info("Register it in bootstrap/app.go:")
+	c.Line(fmt.Sprintf("  module.Register(..., %s.Module)", pkg))
+	c.Info(fmt.Sprintf(`  import "app/modules/%s"`, pkg))
+	c.Info("Add zh strings in resources/js/lib/locales/zh.ts, then: go run . migrate")
+	return nil
+}
+
+// scaffoldModule writes modules/<pkg> and its Inertia page under the working
+// directory and returns the package name.
+func scaffoldModule(rawName string) (string, error) {
+	name := strings.ToLower(strings.TrimSpace(rawName))
 	if !isModuleSlug(name) {
-		return fmt.Errorf("name must be a lowercase slug like notes or team-notes")
+		return "", fmt.Errorf("name must be a lowercase slug like notes or team-notes")
 	}
 	pkg := strings.ReplaceAll(name, "-", "")
-	if pkg == "" {
-		return fmt.Errorf("invalid module name")
-	}
 	title := titleCaseSlug(name)
 	singular := strings.TrimSuffix(pkg, "s")
 	if singular == pkg {
@@ -51,12 +64,12 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	typeName := exportIdent(singular)
 	dir := filepath.Join("modules", pkg)
 	if _, err := os.Stat(dir); err == nil {
-		return fmt.Errorf("modules/%s already exists", pkg)
+		return "", fmt.Errorf("modules/%s already exists", pkg)
 	} else if !os.IsNotExist(err) {
-		return err
+		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return "", err
 	}
 
 	stamp := time.Now().UTC().Format("2006_01_02_150405")
@@ -68,38 +81,30 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 		"Table":      pkg,
 		"Migration":  stamp + "_create_" + pkg + "_table",
 		"RouteBase":  "/" + pkg,
+		"Param":      "{" + pkg + "}",
 		"Permission": pkg,
 		"Page":       "admin/" + pkg + "/Index",
 	}
 
 	files := map[string]string{
 		"module.go":     moduleTpl,
+		"actions.go":    actionsTpl,
 		"handlers.go":   handlersTpl,
 		"api.go":        apiTpl,
 		"migrations.go": migrationsTpl,
 		pkg + ".go":     modelTpl,
 	}
-	for name, body := range files {
-		if err := writeTemplate(filepath.Join(dir, name), body, data); err != nil {
-			return err
+	for file, body := range files {
+		if err := writeTemplate(filepath.Join(dir, file), body, data); err != nil {
+			return "", err
 		}
 	}
 
 	pageDir := filepath.Join("resources", "js", "pages", "admin", pkg)
 	if err := os.MkdirAll(pageDir, 0o755); err != nil {
-		return err
+		return "", err
 	}
-	if err := writeTemplate(filepath.Join(pageDir, "Index.tsx"), pageTpl, data); err != nil {
-		return err
-	}
-
-	c.Info(fmt.Sprintf("Created modules/%s and resources/js/pages/admin/%s/Index.tsx", pkg, pkg))
-	c.Info("Register it in bootstrap/app.go:")
-	c.Line(fmt.Sprintf("  module.Register(..., %s.Module)", pkg))
-	c.Info(fmt.Sprintf(`  import "app/modules/%s"`, pkg))
-	c.Info("Wire JSON routes from modules/" + pkg + "/api.go into routes/api.go when needed.")
-	c.Info("Add zh strings in resources/js/lib/locales/zh.ts, then: go run . migrate")
-	return nil
+	return pkg, writeTemplate(filepath.Join(pageDir, "Index.tsx"), pageTpl, data)
 }
 
 func isModuleSlug(s string) bool {
@@ -174,6 +179,7 @@ var Module = module.Module{
 			{Name: "{{.Migration}}", Run: create{{.Type}}Table},
 		},
 		Routes: routes,
+		API:    apiRoutes,
 	},
 }
 
@@ -182,9 +188,47 @@ func routes(route *routing.Router) {
 		Get("{{.RouteBase}}", Index).Name("{{.Package}}.index")
 	route.Middleware(authz.Permission{Slug: "{{.Permission}}.manage"}).Group(func(route *routing.Router) {
 		route.Post("{{.RouteBase}}", Store).Name("{{.Package}}.store")
-		route.Put("{{.RouteBase}}/{{{.Package}}}", Update).Name("{{.Package}}.update")
-		route.Delete("{{.RouteBase}}/{{{.Package}}}", Destroy).Name("{{.Package}}.destroy")
+		route.Put("{{.RouteBase}}/{{.Param}}", Update).Name("{{.Package}}.update")
+		route.Delete("{{.RouteBase}}/{{.Param}}", Destroy).Name("{{.Package}}.destroy")
 	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "{{.Permission}}.view"}).Group(func(route *routing.Router) {
+		route.Get("{{.RouteBase}}", APIIndex)
+		route.Get("{{.RouteBase}}/{{.Param}}", APIShow)
+	})
+	route.Middleware(authz.Permission{Slug: "{{.Permission}}.manage"}).Group(func(route *routing.Router) {
+		route.Post("{{.RouteBase}}", APIStore)
+		route.Put("{{.RouteBase}}/{{.Param}}", APIUpdate)
+		route.Delete("{{.RouteBase}}/{{.Param}}", APIDestroy)
+	})
+}
+`
+
+const actionsTpl = `package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+)
+
+// The web and API handlers both go through these, so a side effect added here
+// reaches every entry point.
+
+func create(ctx context.Context, form *Form) ({{.Type}}, error) {
+	row := {{.Type}}{Title: form.Title}
+	return row, model.Create(ctx, &row)
+}
+
+func update(ctx context.Context, row *{{.Type}}, form *Form) error {
+	row.Title = form.Title
+	return model.Save(ctx, row)
+}
+
+func destroy(ctx context.Context, row *{{.Type}}) error {
+	return model.Delete(ctx, row)
 }
 `
 
@@ -247,8 +291,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	row := {{.Type}}{Title: form.Title}
-	if err := model.Create(r, &row); err != nil {
+	if _, err := create(r, &form); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "{{.Title}} created.")
@@ -264,8 +307,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	row.Title = form.Title
-	if err := model.Save(r, &row); err != nil {
+	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "{{.Title}} updated.")
@@ -277,7 +319,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &row); err != nil {
+	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "{{.Title}} deleted.")
@@ -293,12 +335,6 @@ import (
 
 	"app/internal/queryutil"
 )
-
-// Mount these from routes/api.go behind authz.Permission and (if needed) features.Require.
-// Example:
-//
-//	route.Middleware(authz.Permission{Slug: "{{.Permission}}.view"}).
-//		Get("/{{.Package}}", {{.Package}}.APIIndex)
 
 func APIIndex(r *web.Request) *web.Response {
 	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").Paginate(r, queryutil.Page(r, 50))
@@ -321,11 +357,26 @@ func APIStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	row := {{.Type}}{Title: form.Title}
-	if err := model.Create(r, &row); err != nil {
+	row, err := create(r, &form)
+	if err != nil {
 		return web.Fail(err)
 	}
 	return web.Created(row)
+}
+
+func APIUpdate(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := update(r, &row, &form); err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(row)
 }
 
 func APIDestroy(r *web.Request) *web.Response {
@@ -333,7 +384,7 @@ func APIDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &row); err != nil {
+	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
 	return web.NoContent()
@@ -367,6 +418,8 @@ type {{.Type}} struct {
 	CreatedAt time.Time ` + "`" + `json:"created_at"` + "`" + `
 	UpdatedAt time.Time ` + "`" + `json:"updated_at"` + "`" + `
 }
+
+func ({{.Type}}) TableName() string { return "{{.Table}}" }
 `
 
 const pageTpl = `import { router, useForm } from '@inertiajs/react';
@@ -377,7 +430,7 @@ import { useMemo } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { TextField } from '@/components/form-fields';
-import { FilterField, ListFilters } from '@/components/list-filters';
+import { ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
@@ -459,22 +512,13 @@ export default function Index({
                         <Button disabled={form.processing}>{t('Create')}</Button>
                     </form>
                 ) : null}
-                <ListFilters>
-                    <FilterField label={t('Search')}>
-                        <input
-                            className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm"
-                            value={list.values.q}
-                            onChange={(e) => list.set('q', e.target.value)}
-                            placeholder={t('Title')}
-                        />
-                    </FilterField>
-                </ListFilters>
+                <ListFilters list={list} search="q" searchPlaceholder={t('Title')} />
                 <DataTable
                     columns={columns}
                     data={items.data}
                     sorting={list.sorting}
                     onSortingChange={list.onSortingChange}
-                    empty={listEmptyMessage(t, Boolean(q))}
+                    empty={listEmptyMessage(t, list, { empty: t('No results.') })}
                 />
                 <Pagination paginator={items} />
             </div>
