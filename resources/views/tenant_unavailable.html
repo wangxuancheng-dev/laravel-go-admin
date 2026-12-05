@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{{.Title}} · {{.TenantName}}</title>
+        <script>
+            (function () {
+                try {
+                    var theme = localStorage.getItem('theme');
+                    var dark =
+                        theme === 'dark' ||
+                        ((theme === 'system' || theme === null) &&
+                            window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    if (dark) document.documentElement.classList.add('dark');
+                } catch (e) {}
+            })();
+        </script>
+        <link rel="icon" href="/favicon.ico">
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600">
+        <style>
+            :root {
+                color-scheme: light dark;
+                --bg: #fafafa;
+                --fg: #18181b;
+                --muted: #71717a;
+                --card: #ffffff;
+                --ring: #e4e4e7;
+            }
+            html.dark {
+                --bg: #18181b;
+                --fg: #fafafa;
+                --muted: #a1a1aa;
+                --card: #27272a;
+                --ring: #3f3f46;
+            }
+            * { box-sizing: border-box; }
+            body {
+                margin: 0;
+                min-height: 100dvh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 1.5rem;
+                font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+                background: var(--bg);
+                color: var(--fg);
+            }
+            main {
+                width: 100%;
+                max-width: 28rem;
+                padding: 2rem 1.5rem;
+                text-align: center;
+                background: var(--card);
+                border: 1px solid var(--ring);
+                border-radius: 1rem;
+            }
+            .eyebrow {
+                margin: 0 0 0.75rem;
+                font-size: 0.75rem;
+                font-weight: 600;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: var(--muted);
+            }
+            h1 {
+                margin: 0 0 0.75rem;
+                font-size: 1.375rem;
+                font-weight: 600;
+                letter-spacing: -0.02em;
+                line-height: 1.3;
+            }
+            p {
+                margin: 0;
+                font-size: 0.95rem;
+                line-height: 1.55;
+                color: var(--muted);
+            }
+            .tenant {
+                margin-top: 1.25rem;
+                font-size: 0.875rem;
+                color: var(--muted);
+            }
+            .tenant strong {
+                color: var(--fg);
+                font-weight: 500;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <p class="eyebrow">{{.Eyebrow}}</p>
+            <h1>{{.Title}}</h1>
+            <p>{{.Message}}</p>
+            <p class="tenant"><strong>{{.TenantName}}</strong> · {{.TenantCode}}</p>
+        </main>
+    </body>
+</html>

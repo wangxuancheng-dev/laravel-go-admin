@@ -44,7 +44,7 @@ API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then 
 
 1. `tenancy.Resolve` reads the host:
    - `PLATFORM_HOST` → platform scope on the default database;
-   - a `tenant_domains.host`, or `{code}.TENANCY_BASE_DOMAIN` → tenant scope on that tenant's database (only when status is `ready`; `pending`/`suspended` answer 503);
+   - a `tenant_domains.host`, or `{code}.TENANCY_BASE_DOMAIN` → tenant scope on that tenant's database (only when status is `ready`; `pending`/`suspended` answer HTTP 503 with a calm unavailable page, not a debug stack);
    - anything else → 404.
 
    Lookups cache only the tenant id for a minute under `tenancy:host:{host}` (unknown hosts aren't; the encrypted `DatabaseURL` is never cached), then load the tenant row from the platform database. `tenants.SetStatus`, `Restore` and `Delete` (in `actions/tenants`) clear the tenant's hosts with `tenancy.Forget`; anything else that changes a tenant's status, database URL or domains must call it too. Use a cache store that all processes share (`CACHE_STORE=database` or `redis`) so a change made by a queue worker reaches the web servers at once; with `memory` each process may serve the old host→id mapping for up to a minute.

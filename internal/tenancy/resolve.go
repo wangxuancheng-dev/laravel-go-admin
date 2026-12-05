@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/module"
+	"app/models"
 )
 
 // Resolve binds the console scope, and for tenant hosts the tenant's database,
@@ -34,7 +35,7 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
-		return web.Abort(http.StatusServiceUnavailable)
+		return unavailable(r, tenant)
 	}
 
 	ctx, err := Enter(r.Context(), tenant)
@@ -42,6 +43,39 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	return next(r.WithContext(ctx))
+}
+
+// unavailable answers 503 with a calm status page (or JSON) instead of Abort,
+// so APP_DEBUG does not turn a suspended tenant into a stack-trace error page.
+func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
+	title, message, eyebrow := unavailableCopy(tenant.Status)
+	if r.ExpectsJSON() {
+		return web.JSON(map[string]any{
+			"message": message,
+			"reason":  tenant.Status,
+			"tenant":  map[string]any{"name": tenant.Name, "code": tenant.Code},
+		}).WithStatus(http.StatusServiceUnavailable)
+	}
+	return web.View("tenant_unavailable", map[string]any{
+		"Title":      title,
+		"Message":    message,
+		"Eyebrow":    eyebrow,
+		"TenantName": tenant.Name,
+		"TenantCode": tenant.Code,
+	}).WithStatus(http.StatusServiceUnavailable)
+}
+
+func unavailableCopy(status string) (title, message, eyebrow string) {
+	switch status {
+	case models.TenantPending:
+		return "This workspace is being prepared",
+			"Provisioning is still in progress. Please check back in a few minutes.",
+			"Not ready yet"
+	default:
+		return "This workspace is temporarily unavailable",
+			"Access is paused right now. If you need it restored, contact the site administrator.",
+			"Unavailable"
+	}
 }
 
 // TrustHosts replaces Laravel's global host check. With tenancy on, tenants

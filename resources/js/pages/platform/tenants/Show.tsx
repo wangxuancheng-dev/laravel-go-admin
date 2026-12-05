@@ -910,7 +910,11 @@ export default function TenantShow({
                                                 {t('Change database')}
                                             </Button>
                                         </div>
-                                        <div className="mt-2 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
+                                        <form
+                                            className="mt-2 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-3"
+                                            autoComplete="off"
+                                            onSubmit={(e) => e.preventDefault()}
+                                        >
                                             <Label>{t('Tenant file storage')}</Label>
                                             <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                                 {storage.configured
@@ -920,6 +924,8 @@ export default function TenantShow({
                                             <Input
                                                 className="font-mono text-xs"
                                                 placeholder={t('Endpoint (MinIO / R2)')}
+                                                name="tenant-storage-endpoint"
+                                                autoComplete="off"
                                                 value={storageEndpoint}
                                                 disabled={locked}
                                                 onChange={(e) => setStorageEndpoint(e.target.value)}
@@ -927,6 +933,8 @@ export default function TenantShow({
                                             <Input
                                                 className="font-mono text-xs"
                                                 placeholder={t('Region')}
+                                                name="tenant-storage-region"
+                                                autoComplete="off"
                                                 value={storageRegion}
                                                 disabled={locked}
                                                 onChange={(e) => setStorageRegion(e.target.value)}
@@ -934,6 +942,8 @@ export default function TenantShow({
                                             <Input
                                                 className="font-mono text-xs"
                                                 placeholder={t('Bucket')}
+                                                name="tenant-storage-bucket"
+                                                autoComplete="off"
                                                 value={storageBucket}
                                                 disabled={locked}
                                                 aria-invalid={storageError ? true : undefined}
@@ -942,6 +952,10 @@ export default function TenantShow({
                                             <Input
                                                 className="font-mono text-xs"
                                                 placeholder={t('Access key')}
+                                                name="tenant-storage-access-key"
+                                                autoComplete="off"
+                                                data-1p-ignore
+                                                data-lpignore="true"
                                                 value={storageAccessKey}
                                                 disabled={locked}
                                                 onChange={(e) => setStorageAccessKey(e.target.value)}
@@ -950,6 +964,10 @@ export default function TenantShow({
                                                 type="password"
                                                 className="font-mono text-xs"
                                                 placeholder={t('Secret key')}
+                                                name="tenant-storage-secret-key"
+                                                autoComplete="new-password"
+                                                data-1p-ignore
+                                                data-lpignore="true"
                                                 value={storageSecretKey}
                                                 disabled={locked}
                                                 onChange={(e) => setStorageSecretKey(e.target.value)}
@@ -957,6 +975,8 @@ export default function TenantShow({
                                             <Input
                                                 className="font-mono text-xs"
                                                 placeholder={t('Public URL (optional)')}
+                                                name="tenant-storage-url"
+                                                autoComplete="off"
                                                 value={storageURL}
                                                 disabled={locked}
                                                 onChange={(e) => setStorageURL(e.target.value)}
@@ -975,6 +995,7 @@ export default function TenantShow({
                                             ) : null}
                                             <div className="flex flex-wrap gap-2">
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     disabled={
                                                         locked ||
@@ -987,6 +1008,7 @@ export default function TenantShow({
                                                     {t('Probe storage')}
                                                 </Button>
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     disabled={
                                                         locked ||
@@ -1001,6 +1023,7 @@ export default function TenantShow({
                                                 {storage.configured ? (
                                                     <>
                                                         <Button
+                                                            type="button"
                                                             variant="outline"
                                                             disabled={locked}
                                                             onClick={migrateStorage}
@@ -1008,6 +1031,7 @@ export default function TenantShow({
                                                             {t('Migrate storage')}
                                                         </Button>
                                                         <Button
+                                                            type="button"
                                                             variant="destructive"
                                                             disabled={locked}
                                                             onClick={clearStorage}
@@ -1017,7 +1041,7 @@ export default function TenantShow({
                                                     </>
                                                 ) : null}
                                             </div>
-                                        </div>
+                                        </form>
                                     </>
                                 ) : (
                                     <Button
