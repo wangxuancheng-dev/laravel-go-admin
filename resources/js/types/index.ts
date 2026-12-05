@@ -179,6 +179,7 @@ export type Article = {
     slug: string;
     body?: string | null;
     published: boolean;
+    watermark_images?: boolean;
     created_at: string;
     updated_at: string;
     user?: AuthUser | null;

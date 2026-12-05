@@ -96,6 +96,19 @@ Then, whenever the record is saved, call `media.SyncUsages(ctx, "article", artic
 
 Media is tenant-console only: its routes and storage live in each tenant. A platform-console feature can't reference tenant media files.
 
+### Private files and watermarks
+
+An upload is public (the default) or private (`visibility=private`). Public files sit on the public disk at a stable URL. Private files go to the private disk and are only served through `GET /media/{id}/file` (or `/api/v1/media/{id}/file`), which needs `media.view`. Their `url` points at that route, and links to it in Markdown count as usages just like `media:{id}` refs.
+
+Uploads are never changed. A record that wants its images watermarked asks for stamped copies where it shows them: an article with `watermark_images` gets `media.ResolveBody(ctx, body, true)`, and calls `media.PrepareWatermarks(ctx, body)` before saving so a failure stops the save. A copy is a row in `media_variants` that points back at its file, keyed by a fingerprint of the watermark settings. Saving or reading the same body again reuses it, and changing the settings makes a new one on next use. Pasting a copy's URL into a body or the library search leads back to the original. Trashing a file deletes its copies.
+
+Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
+
+- jpeg, png, bmp, webp and still gifs are stamped. webp comes out as png, since Go can't encode it. avif, animated gifs and images over 40 megapixels are served as they are.
+- Copies made with old settings stay until their file is trashed.
+- Set `WATERMARK_FONT` to a CJK font for Chinese text. The Docker image ships WenQuanYi Micro Hei.
+- With a tenant S3 storage config, both disks are the same bucket. Private files are then protected only by their unguessable names, unless the bucket policy keeps `media/private/` from being read publicly. Don't make the whole bucket public-read.
+
 ## Domain events
 
 A module announces its changes as plain structs next to its model (`modules/articles/events.go`), and handlers call `events.Publish(r, articles.Created{Article: article})` once the change is saved. `Publish` reports a failing listener instead of failing the request. Side effects live in `listeners/`, never in the handler:

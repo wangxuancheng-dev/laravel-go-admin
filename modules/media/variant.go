@@ -1,0 +1,168 @@
+package media
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"path"
+	"time"
+
+	"github.com/google/uuid"
+
+	"go.laravel.com/model"
+
+	"app/internal/softdelete"
+	"app/internal/tenancy"
+)
+
+// VariantWatermark is a public image's copy stamped with the tenant's watermark.
+const VariantWatermark = "watermark"
+
+// MediaVariant is a copy derived from a media file. The file itself is never
+// changed: the copy points back at it, and Fingerprint records what it was
+// made with, so asking again with the same settings reuses it instead of
+// stamping again.
+type MediaVariant struct {
+	ID          int64     `json:"id"`
+	MediaFileID int64     `json:"media_file_id"`
+	Kind        string    `json:"kind"`
+	Fingerprint string    `json:"fingerprint"`
+	Path        string    `json:"-"`
+	Mime        string    `json:"mime"`
+	Size        int64     `json:"size"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// stampVersion changes when drawing changes, so old copies aren't reused.
+const stampVersion = "v1"
+
+func (s stamp) fingerprint() string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s|%s|%t|%.2f", stampVersion, s.Text, s.Tiled, s.Opacity))
+	return hex.EncodeToString(sum[:8])
+}
+
+// PrepareWatermarks makes the watermarked copies of the public images body
+// refers to, so a record that publishes stamped images learns of a failure
+// when it is saved rather than when it is read. Copies that already exist are
+// reused, so saving the same body again stamps nothing.
+func PrepareWatermarks(ctx context.Context, body string) error {
+	files, err := aliveFiles(ctx, mediaRefIDs(body))
+	if err != nil {
+		return err
+	}
+	_, err = watermarkedCopies(ctx, files)
+	return err
+}
+
+// watermarkedCopies returns, by file id, the copy of each public image
+// stamped with the tenant's current watermark, making the missing ones. Files
+// that aren't public images, or that can't be stamped, have no entry.
+func watermarkedCopies(ctx context.Context, files []MediaFile) (map[int64]MediaVariant, error) {
+	var wanted []MediaFile
+	for _, file := range files {
+		if !file.Private() && isImage(file.Mime) {
+			wanted = append(wanted, file)
+		}
+	}
+	if len(wanted) == 0 {
+		return map[int64]MediaVariant{}, nil
+	}
+
+	s, err := tenantStamp(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fp := s.fingerprint()
+	ids := make([]int64, len(wanted))
+	for i, file := range wanted {
+		ids[i] = file.ID
+	}
+	existing, err := model.Query[MediaVariant]().
+		WhereIn("media_file_id", ids).
+		Where("kind", "=", VariantWatermark).
+		Where("fingerprint", "=", fp).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]MediaVariant, len(wanted))
+	for _, variant := range existing {
+		out[variant.MediaFileID] = variant
+	}
+	for _, file := range wanted {
+		if _, ok := out[file.ID]; ok {
+			continue
+		}
+		variant, ok, err := makeWatermarkedCopy(ctx, file, s, fp)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out[file.ID] = variant
+		}
+	}
+	return out, nil
+}
+
+func makeWatermarkedCopy(ctx context.Context, file MediaFile, s stamp, fp string) (MediaVariant, bool, error) {
+	data, err := tenancy.GetPublic(ctx, file.Path)
+	if err != nil {
+		return MediaVariant{}, false, err
+	}
+	stamped, ext, mime, err := watermark(data, s)
+	if errors.Is(err, errNotStampable) {
+		return MediaVariant{}, false, nil
+	}
+	if err != nil {
+		return MediaVariant{}, false, err
+	}
+
+	variant := MediaVariant{
+		MediaFileID: file.ID,
+		Kind:        VariantWatermark,
+		Fingerprint: fp,
+		Path:        tenancy.FilePath(ctx, path.Join("media/variants", uuid.New().String()+"."+ext)),
+		Mime:        mime,
+		Size:        int64(len(stamped)),
+	}
+	if err := tenancy.PublicDisk(ctx).Put(ctx, variant.Path, stamped); err != nil {
+		return MediaVariant{}, false, err
+	}
+	if err := model.Create(ctx, &variant); err != nil {
+		_ = tenancy.DeletePublic(ctx, variant.Path)
+		// Another request made the same copy first; the unique key kept one.
+		if winner, findErr := model.Query[MediaVariant]().
+			Where("media_file_id", "=", file.ID).
+			Where("kind", "=", VariantWatermark).
+			Where("fingerprint", "=", fp).
+			First(ctx); findErr == nil {
+			return winner, true, nil
+		}
+		return MediaVariant{}, false, err
+	}
+	return variant, true, nil
+}
+
+// dropVariants deletes every copy made from a file. They can be made again,
+// so trashing the file needn't keep them.
+func dropVariants(ctx context.Context, fileID int64) error {
+	variants, err := model.Query[MediaVariant]().Where("media_file_id", "=", fileID).Get(ctx)
+	if err != nil || len(variants) == 0 {
+		return err
+	}
+	for _, variant := range variants {
+		_ = tenancy.DeletePublic(ctx, variant.Path)
+	}
+	_, err = model.Query[MediaVariant]().Where("media_file_id", "=", fileID).Delete(ctx)
+	return err
+}
+
+func aliveFiles(ctx context.Context, ids []int64) ([]MediaFile, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("id", ids).Get(ctx)
+}

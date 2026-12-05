@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"path"
 	"regexp"
@@ -20,6 +21,7 @@ import (
 var (
 	markdownURLPattern = regexp.MustCompile(`!\[[^\]]*]\(([^)\s]+)\)|\[[^\]]*]\(([^)\s]+)\)`)
 	mediaRefPattern    = regexp.MustCompile(`^media:(\d+)$`)
+	fileRoutePattern   = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/file$`)
 )
 
 // Ref is the stable Markdown URL for a media file (disk-independent).
@@ -90,6 +92,21 @@ func sources() []string {
 	return append([]string{"", SourceLibrary}, usableTypes()...)
 }
 
+// fileRouteID reads the file id from a link to ShowFile, which is how a
+// private file appears in a body an API client read and sent back.
+func fileRouteID(raw string) (int64, bool) {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, false
+	}
+	match := fileRoutePattern.FindStringSubmatch(parsed.Path)
+	if match == nil {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(match[1], 10, 64)
+	return id, err == nil && id > 0
+}
+
 // NormalizeSource maps free-form upload sources onto the allowed set.
 func NormalizeSource(source string) string {
 	source = strings.ToLower(strings.TrimSpace(source))
@@ -100,7 +117,7 @@ func NormalizeSource(source string) string {
 }
 
 // SyncUsages replaces every usage row for usableType/usableID with references
-// found in body (stable media:{id} refs, or legacy absolute / path URLs).
+// found in body: media:{id} refs, and pasted URLs of files or their copies.
 func SyncUsages(ctx context.Context, usableType string, usableID int64, label, body string) error {
 	if _, ok := findUsable(usableType); !ok {
 		return fmt.Errorf("media: usable type %q is not registered", usableType)
@@ -139,31 +156,47 @@ func ClearUsages(ctx context.Context, usableType string, usableID int64) error {
 }
 
 // PublicURLsForBody returns browser URLs keyed by media id string for every
-// media:{id} reference in body (for editor previews).
+// media:{id} reference in body (for editor previews, which show originals).
 func PublicURLsForBody(ctx context.Context, body string) (map[string]string, error) {
-	ids := mediaRefIDs(body)
-	if len(ids) == 0 {
-		return map[string]string{}, nil
+	return urlsForBody(ctx, body, false, false)
+}
+
+func urlsForBody(ctx context.Context, body string, api, watermarked bool) (map[string]string, error) {
+	files, err := aliveFiles(ctx, mediaRefIDs(body))
+	if err != nil || len(files) == 0 {
+		return map[string]string{}, err
 	}
-	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("id", ids).Get(ctx)
-	if err != nil {
-		return nil, err
+	copies := map[int64]MediaVariant{}
+	if watermarked {
+		if copies, err = watermarkedCopies(ctx, files); err != nil {
+			return nil, err
+		}
 	}
 	out := make(map[string]string, len(files))
 	for _, file := range files {
-		if url := tenancy.PublicURL(ctx, file.Path); url != "" {
-			out[strconv.FormatInt(file.ID, 10)] = url
+		link := fileURL(ctx, file, api)
+		if variant, ok := copies[file.ID]; ok {
+			link = tenancy.PublicURL(ctx, variant.Path)
+		}
+		if link != "" {
+			out[strconv.FormatInt(file.ID, 10)] = link
 		}
 	}
 	return out, nil
 }
 
-// ResolveBody rewrites media:{id} Markdown URLs to the current public-disk URL
-// so API consumers and other readers get a working absolute address without
-// storing one in the database.
-func ResolveBody(ctx context.Context, body string) string {
-	urls, err := PublicURLsForBody(ctx, body)
-	if err != nil || len(urls) == 0 {
+// ResolveBody rewrites media:{id} Markdown URLs for API readers: public files
+// to their current public URL, private ones to the token-authorized API route,
+// so nothing location-specific is stored in the database. With watermarked,
+// public images point at their stamped copy instead; if a copy can't be made
+// the refs stay unresolved rather than exposing the originals.
+func ResolveBody(ctx context.Context, body string, watermarked bool) string {
+	urls, err := urlsForBody(ctx, body, true, watermarked)
+	if err != nil {
+		slog.ErrorContext(ctx, "Resolving media refs failed.", "error", err)
+		return body
+	}
+	if len(urls) == 0 {
 		return body
 	}
 	out := body
@@ -171,6 +204,19 @@ func ResolveBody(ctx context.Context, body string) string {
 		out = strings.ReplaceAll(out, "(media:"+id+")", "("+publicURL+")")
 	}
 	return out
+}
+
+// fileURL is where a browser, or with api an API client, fetches the file.
+// Private files are only reachable through the app's authorized route.
+func fileURL(ctx context.Context, file MediaFile, api bool) string {
+	if !file.Private() {
+		return tenancy.PublicURL(ctx, file.Path)
+	}
+	prefix := "/media/"
+	if api {
+		prefix = "/api/v1/media/"
+	}
+	return prefix + strconv.FormatInt(file.ID, 10) + "/file"
 }
 
 func usageCount(ctx context.Context, mediaFileID int64) (int, error) {
@@ -185,7 +231,7 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 
 	var ids []int64
 	seen := map[int64]struct{}{}
-	var legacy []string
+	var pasted []string
 	for _, raw := range urls {
 		if id, ok := ParseRef(raw); ok {
 			if _, dup := seen[id]; dup {
@@ -195,11 +241,11 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 			ids = append(ids, id)
 			continue
 		}
-		legacy = append(legacy, raw)
+		pasted = append(pasted, raw)
 	}
 
 	if len(ids) > 0 {
-		alive, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("id", ids).Get(ctx)
+		alive, err := aliveFiles(ctx, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -211,38 +257,77 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 		}
 	}
 
-	paths := storedPathCandidates(ctx, legacy)
-	if len(paths) == 0 {
-		return ids, nil
-	}
-
-	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("path", paths).Get(ctx)
+	found, err := fileIDsForURLs(ctx, pasted)
 	if err != nil {
 		return nil, err
 	}
-	for _, file := range files {
-		if _, ok := seen[file.ID]; ok {
+	for _, id := range found {
+		if _, ok := seen[id]; ok {
 			continue
 		}
-		seen[file.ID] = struct{}{}
-		ids = append(ids, file.ID)
+		seen[id] = struct{}{}
+		ids = append(ids, id)
 	}
 	return ids, nil
 }
 
-// storedPathCandidates turns pasted media URLs into the stored paths they may
-// name, for one indexed lookup. Bodies hold such URLs when an API client sends
-// back a body it read (the API resolves media:{id} refs to public URLs), or
-// from before refs existed. Every upload, restored ones included, is stored
-// directly under tenancy.FilePath(ctx, "media"), so a URL's last segment is
-// enough. The host is ignored, so a CDN URL for the same file counts; stored
-// names are random, so links to anything else simply match nothing.
-func storedPathCandidates(ctx context.Context, urls []string) []string {
-	dir := tenancy.FilePath(ctx, "media")
+// fileIDsForURLs finds the live files that pasted URLs point at: a file's own
+// public URL, the URL of a copy made from it (which leads back to the
+// original), or a private file's route. Bodies hold such URLs when an API
+// client sends back a body it read.
+func fileIDsForURLs(ctx context.Context, urls []string) ([]int64, error) {
+	var ids []int64
+	var rest []string
+	for _, raw := range urls {
+		if id, ok := fileRouteID(raw); ok {
+			ids = append(ids, id)
+			continue
+		}
+		rest = append(rest, raw)
+	}
+
+	if paths := storedPathCandidates(rest, tenancy.FilePath(ctx, "media/variants")); len(paths) > 0 {
+		variants, err := model.Query[MediaVariant]().WhereIn("path", paths).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, variant := range variants {
+			ids = append(ids, variant.MediaFileID)
+		}
+	}
+	if len(ids) > 0 {
+		files, err := aliveFiles(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		ids = ids[:0]
+		for _, file := range files {
+			ids = append(ids, file.ID)
+		}
+	}
+
+	if paths := storedPathCandidates(rest, tenancy.FilePath(ctx, "media")); len(paths) > 0 {
+		files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("path", paths).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, file := range files {
+			ids = append(ids, file.ID)
+		}
+	}
+	return ids, nil
+}
+
+// storedPathCandidates turns pasted URLs into the stored paths under dir they
+// may name, for one indexed lookup. Uploads (restored ones included) and
+// copies are each stored directly under one directory, so a URL's last
+// segment is enough. The host is ignored, so a CDN URL for the same file
+// counts; stored names are random, so links to anything else match nothing.
+func storedPathCandidates(urls []string, dir string) []string {
 	seen := map[string]struct{}{}
 	var paths []string
 	for _, raw := range urls {
-		parsed, err := url.Parse(raw)
+		parsed, err := url.Parse(strings.TrimSpace(raw))
 		if err != nil {
 			continue
 		}

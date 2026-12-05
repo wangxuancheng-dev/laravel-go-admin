@@ -37,6 +37,9 @@ type MediaFile = {
     size: number;
     url: string;
     source?: string;
+    visibility?: 'public' | 'private';
+    /** Copies made from this file, such as watermarked ones; the file itself is unchanged. */
+    variants?: { kind: string; url: string; created_at: string }[];
     in_use?: boolean;
     usage_count?: number;
     usages?: MediaUsage[];
@@ -49,6 +52,8 @@ const column = createColumnHelper<MediaFile>();
 type SourceOption = { value: string; label: string };
 
 const noSources: SourceOption[] = [];
+
+type UploadMode = 'public' | 'private';
 
 function sourceLabel(t: (key: string) => string, sources: SourceOption[], source?: string) {
     const match = sources.find((option) => option.value === source);
@@ -179,6 +184,7 @@ export default function MediaIndex({
     const formatDateTime = useFormatDateTime();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
+    const [uploadMode, setUploadMode] = useState<UploadMode>('public');
     const [progress, setProgress] = useState<number | null>(null);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
     const manage = can('media.manage');
@@ -203,6 +209,7 @@ export default function MediaIndex({
                 header: t('File'),
                 cell: ({ row }) => {
                     const file = row.original;
+                    const stamped = file.variants?.findLast((variant) => variant.kind === 'watermark');
                     return (
                         <div className="flex min-w-0 items-center gap-3 py-1 md:min-w-56">
                             <FilePreview file={file} onOpen={() => openFile(file)} />
@@ -215,6 +222,26 @@ export default function MediaIndex({
                                     {file.name}
                                 </button>
                                 <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{file.mime}</p>
+                                {file.visibility === 'private' || stamped ? (
+                                    <div className="flex gap-1">
+                                        {file.visibility === 'private' ? (
+                                            <Badge variant="outline">{t('Private')}</Badge>
+                                        ) : null}
+                                        {stamped ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setLightbox({
+                                                        url: stamped.url,
+                                                        name: `${file.name} · ${t('Watermarked copy')}`,
+                                                    })
+                                                }
+                                            >
+                                                <Badge variant="outline">{t('Watermarked copy')}</Badge>
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                ) : null}
                             </div>
                         </div>
                     );
@@ -289,6 +316,7 @@ export default function MediaIndex({
                 const file = list[i];
                 await uploadMediaFile(base, file, {
                     source: 'library',
+                    visibility: uploadMode,
                     onProgress: (percent) => {
                         const baseProgress = (i / list.length) * 100;
                         setProgress(Math.round(baseProgress + percent / list.length));
@@ -310,6 +338,16 @@ export default function MediaIndex({
         manage && !trash ? (
             <>
                 <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
+                <select
+                    aria-label={t('Upload as')}
+                    className={filterSelectClass}
+                    value={uploadMode}
+                    disabled={uploading}
+                    onChange={(e) => setUploadMode(e.target.value as UploadMode)}
+                >
+                    <option value="public">{t('Public')}</option>
+                    <option value="private">{t('Private')}</option>
+                </select>
                 <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
                     <Upload className="h-4 w-4" />
                     {uploading ? t('Uploading…') : t('Upload')}
@@ -332,7 +370,7 @@ export default function MediaIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Name starts with…')}
+                    searchPlaceholder={t('Name starts with, or a file URL…')}
                     fields={{
                         kind: {
                             label: t('Type'),

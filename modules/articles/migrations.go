@@ -16,21 +16,17 @@ func createArticlesTable(ctx context.Context) error {
 		table.String("slug")
 		table.Text("body").Nullable()
 		table.Boolean("published").Default(false)
+		table.Boolean("watermark_images").Default(false)
 		table.Timestamps()
 		table.SoftDeletes()
 
 		table.Index("user_id")
+		table.Index("deleted_at", "id")
+		table.Index("title")
+		table.Index("published")
 	})
 	if err != nil {
 		return err
 	}
 	return schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug")
-}
-
-func addArticlesListIndexes(ctx context.Context) error {
-	return schemautil.EnsureIndexes(ctx, "articles",
-		[]string{"deleted_at", "id"},
-		[]string{"title"},
-		[]string{"published"},
-	)
 }

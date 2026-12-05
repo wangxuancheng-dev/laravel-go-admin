@@ -62,12 +62,13 @@ func APIUpdate(r *web.Request) *web.Response {
 	return web.JSON(presentAPI(r, article))
 }
 
-// presentAPI rewrites media:{id} refs to the current public URL for readers.
+// presentAPI rewrites media:{id} refs to the current public URL for readers,
+// or to watermarked copies when the article asks for them.
 func presentAPI(r *web.Request, article Article) Article {
 	if article.Body == nil {
 		return article
 	}
-	resolved := media.ResolveBody(r, *article.Body)
+	resolved := media.ResolveBody(r, *article.Body, article.WatermarkImages)
 	article.Body = &resolved
 	return article
 }

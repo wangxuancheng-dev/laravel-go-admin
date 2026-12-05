@@ -16,7 +16,21 @@ export type UploadedMedia = {
     /** Stable Markdown URL (`media:{id}`); survives storage-disk changes. */
     ref: string;
     source?: string;
+    visibility?: MediaVisibility;
 };
+
+export type MediaVisibility = 'public' | 'private';
+
+export type UploadOptions = {
+    source?: MediaSource;
+    visibility?: MediaVisibility;
+    onProgress?: (percent: number) => void;
+};
+
+function appendUploadFields(body: FormData, options: UploadOptions) {
+    body.append('source', options.source ?? 'library');
+    body.append('visibility', options.visibility ?? 'public');
+}
 
 export type MediaListQuery = {
     q?: string;
@@ -43,21 +57,16 @@ export async function listMediaFiles(
 }
 
 /** Uploads a file to the tenant media library and returns the stored record (JSON). */
-export async function uploadMediaFile(
-    base: string,
-    file: File,
-    options?: { source?: MediaSource; onProgress?: (percent: number) => void },
-): Promise<UploadedMedia> {
-    const source = options?.source ?? 'library';
+export async function uploadMediaFile(base: string, file: File, options: UploadOptions = {}): Promise<UploadedMedia> {
     if (file.size > CHUNK_THRESHOLD) {
-        return uploadMediaChunks(base, file, source, options?.onProgress);
+        return uploadMediaChunks(base, file, options);
     }
-    options?.onProgress?.(10);
+    options.onProgress?.(10);
     const body = new FormData();
     body.append('file', file);
-    body.append('source', source);
+    appendUploadFields(body, options);
     const result = await requestJSON<UploadedMedia>(`${base}/media`, { method: 'POST', body });
-    options?.onProgress?.(100);
+    options.onProgress?.(100);
     if (!result?.ref && !result?.id) {
         throw new Error('Upload did not return a media ref.');
     }
@@ -67,12 +76,7 @@ export async function uploadMediaFile(
     };
 }
 
-async function uploadMediaChunks(
-    base: string,
-    file: File,
-    source: MediaSource,
-    onProgress?: (percent: number) => void,
-): Promise<UploadedMedia> {
+async function uploadMediaChunks(base: string, file: File, options: UploadOptions): Promise<UploadedMedia> {
     const uploadId = crypto.randomUUID();
     const total = Math.ceil(file.size / CHUNK_BYTES);
     for (let index = 0; index < total; index += 1) {
@@ -81,13 +85,13 @@ async function uploadMediaChunks(
         body.append('index', String(index));
         body.append('total', String(total));
         body.append('name', file.name);
-        body.append('source', source);
+        appendUploadFields(body, options);
         body.append('chunk', file.slice(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES), file.name);
         const result = await requestJSON<{ complete?: boolean; file?: UploadedMedia }>(`${base}/media/chunks`, {
             method: 'POST',
             body,
         });
-        onProgress?.(Math.round(((index + 1) / total) * 100));
+        options.onProgress?.(Math.round(((index + 1) / total) * 100));
         if (result?.complete) {
             if (!result.file?.id) {
                 throw new Error('Chunk upload did not return a media file.');

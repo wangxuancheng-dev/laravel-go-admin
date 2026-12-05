@@ -891,6 +891,27 @@ export const zh: Record<string, string> = {
     'Copy shared-disk files for "{name}" onto its bucket?': '将「{name}」共用盘上的文件复制到其存储桶？',
     'Objects under tenants/{id}/ on the shared disks are copied onto the tenant bucket. Shared copies are left in place.':
         '会把共用盘上 tenants/{id}/ 下的对象复制到租户桶；共用盘上的原文件保留。',
+
+    // Media visibility and watermark
+    Private: '私有',
+    Public: '公开',
+    'Watermarked copy': '水印版',
+    'Upload as': '上传方式',
+    'Name starts with, or a file URL…': '名称开头，或粘贴文件地址…',
+    'Image watermark': '图片水印',
+    'Used where a record asks for watermarked images, such as an article.': '在要求图片加水印的地方使用，例如文章。',
+    'Watermark images': '图片加水印',
+    'Readers get stamped copies; the originals stay unchanged.': '读者看到的是水印版，原图不变。',
+    'Stamp private images with the viewer': '私有图片显示查看人水印',
+    "Every view of a private image carries the viewer's name, email and time.":
+        '每次查看私有图片都会印上查看人的姓名、邮箱和时间。',
+    'Watermark text': '水印文字',
+    'Leave empty to use the site name.': '留空则使用站点名称。',
+    Position: '位置',
+    'Bottom right': '右下角',
+    Tiled: '平铺',
+    'Opacity (%)': '不透明度（%）',
+    'Watermark saved.': '水印设置已保存。',
 };
 
 /** Field names as the server words them in validation messages. */
@@ -915,6 +936,11 @@ export const zhFields: Record<string, string> = {
     domains: '域名',
     backup: '备份',
     kind: '操作类型',
+    text: '文字',
+    position: '位置',
+    opacity: '不透明度',
+    visibility: '可见性',
+    viewer: '查看人水印',
 };
 
 /** The framework's English validation and operation messages; $1, $2 are the captured parts. */

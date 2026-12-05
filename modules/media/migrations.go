@@ -4,10 +4,10 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
-
-	"app/internal/schemautil"
 )
 
+// The list indexes keep cursor pages, prefix name search and mime filters fast
+// on large libraries; path backs the lookup from a pasted URL to its file.
 func createMediaFilesTable(ctx context.Context) error {
 	return schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
 		table.ID()
@@ -16,27 +16,22 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.String("path")
 		table.String("mime")
 		table.BigInteger("size")
+		table.String("source").Default(SourceLibrary)
+		table.String("visibility").Default(VisibilityPublic)
 		table.String("upload_id").Nullable()
 		table.Timestamps()
 		table.SoftDeletes()
 
 		table.Index("user_id")
+		table.Index("deleted_at", "id")
+		table.Index("name")
+		table.Index("mime")
+		table.Index("path")
+		table.Index("source")
 	})
 }
 
-func addMediaSourceAndUsages(ctx context.Context) error {
-	hasSource, err := schema.HasColumn(ctx, "media_files", "source")
-	if err != nil {
-		return err
-	}
-	if !hasSource {
-		if err := schema.Alter(ctx, "media_files", func(table *schema.Blueprint) {
-			table.String("source").Default(SourceLibrary)
-			table.Index("source")
-		}); err != nil {
-			return err
-		}
-	}
+func createMediaUsagesTable(ctx context.Context) error {
 	return schema.Create(ctx, "media_usages", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("media_file_id").Constrained().CascadeOnDelete()
@@ -50,18 +45,21 @@ func addMediaSourceAndUsages(ctx context.Context) error {
 	})
 }
 
-// addMediaListIndexes speeds cursor listing, prefix name search, and mime filters
-// on large libraries (hundreds of thousands of rows).
-func addMediaListIndexes(ctx context.Context) error {
-	return schemautil.EnsureIndexes(ctx, "media_files",
-		[]string{"deleted_at", "id"},
-		[]string{"name"},
-		[]string{"mime"},
-	)
-}
+// createMediaVariantsTable holds copies derived from a file, such as
+// watermarked ones. The unique key is what makes asking for the same copy
+// twice reuse it.
+func createMediaVariantsTable(ctx context.Context) error {
+	return schema.Create(ctx, "media_variants", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("media_file_id").Constrained().CascadeOnDelete()
+		table.String("kind")
+		table.String("fingerprint")
+		table.String("path")
+		table.String("mime")
+		table.BigInteger("size")
+		table.Timestamps()
 
-// addMediaPathIndex backs the exact path lookup that maps pasted media URLs
-// in article bodies to their files.
-func addMediaPathIndex(ctx context.Context) error {
-	return schemautil.EnsureIndexes(ctx, "media_files", []string{"path"})
+		table.Unique("media_file_id", "kind", "fingerprint")
+		table.Index("path")
+	})
 }

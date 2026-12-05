@@ -35,7 +35,6 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
-			{Name: "2026_12_05_231000_add_articles_list_indexes", Run: addArticlesListIndexes},
 		},
 		Routes:        routes,
 		API:           apiRoutes,

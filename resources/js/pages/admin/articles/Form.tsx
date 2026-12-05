@@ -25,6 +25,7 @@ export default function ArticleForm({
         slug: article?.slug ?? '',
         body: article?.body ?? '',
         published: article?.published ?? false,
+        watermark_images: article?.watermark_images ?? false,
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     // A new article's slug follows its title until the user edits the slug.
@@ -84,6 +85,17 @@ export default function ArticleForm({
                                 onChange={(e) => form.setData('published', e.target.checked)}
                             />
                             {t('Published')}
+                        </label>
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={form.data.watermark_images}
+                                onChange={(e) => form.setData('watermark_images', e.target.checked)}
+                            />
+                            {t('Watermark images')}
+                            <span className="text-zinc-500 dark:text-zinc-400">
+                                {t('Readers get stamped copies; the originals stay unchanged.')}
+                            </span>
                         </label>
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>

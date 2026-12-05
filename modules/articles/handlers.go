@@ -18,11 +18,12 @@ import (
 )
 
 type ArticleForm struct {
-	Title     string `json:"title"`
-	Slug      string `json:"slug" transform:"lowercase"`
-	Body      string `json:"body"`
-	Published bool   `json:"published"`
-	articleID int64
+	Title           string `json:"title"`
+	Slug            string `json:"slug" transform:"lowercase"`
+	Body            string `json:"body"`
+	Published       bool   `json:"published"`
+	WatermarkImages bool   `json:"watermark_images"`
+	articleID       int64
 }
 
 func (f *ArticleForm) Rules() validation.Rules {
@@ -44,6 +45,7 @@ func (f *ArticleForm) fill(article *Article) {
 	article.Slug = f.Slug
 	article.Body = &body
 	article.Published = f.Published
+	article.WatermarkImages = f.WatermarkImages
 }
 
 type IndexQuery struct {

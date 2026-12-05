@@ -18,6 +18,9 @@ import (
 func create(ctx context.Context, authorID int64, form *ArticleForm) (Article, error) {
 	article := Article{UserID: authorID}
 	form.fill(&article)
+	if err := prepareArticleMedia(ctx, form); err != nil {
+		return article, err
+	}
 	err := db.Transaction(ctx, func(tx context.Context) error {
 		if err := model.Create(tx, &article); err != nil {
 			return err
@@ -31,6 +34,9 @@ func create(ctx context.Context, authorID int64, form *ArticleForm) (Article, er
 }
 
 func update(ctx context.Context, article *Article, form *ArticleForm) error {
+	if err := prepareArticleMedia(ctx, form); err != nil {
+		return err
+	}
 	form.fill(article)
 	return db.Transaction(ctx, func(tx context.Context) error {
 		if err := model.Save(tx, article); err != nil {

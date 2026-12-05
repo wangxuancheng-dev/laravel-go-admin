@@ -1,7 +1,7 @@
 import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { SelectField, TextField } from '@/components/form-fields';
+import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +25,14 @@ function coerceTimezone(value?: string) {
     return timezoneOptions.some((option) => option.value === value) ? value! : 'UTC';
 }
 
-export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
+type Watermark = {
+    text: string;
+    position: 'bottom-right' | 'tiled';
+    opacity: number;
+    viewer: boolean;
+};
+
+export default function SettingsEdit({ settings, watermark }: { settings: SettingsMap; watermark: Watermark }) {
     const t = useT();
     const can = useCan();
     const { props } = usePage<SharedProps>();
@@ -94,6 +101,78 @@ export default function SettingsEdit({ settings }: { settings: SettingsMap }) {
                     <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                 ) : null}
             </form>
+
+            <WatermarkForm watermark={watermark} editable={editable} />
         </Page>
+    );
+}
+
+function WatermarkForm({ watermark, editable }: { watermark: Watermark; editable: boolean }) {
+    const t = useT();
+    const form = useForm({ ...watermark });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (!editable) return;
+        form.put('/settings/watermark', { preserveScroll: true, onSuccess: () => form.setDefaults() });
+    }
+
+    return (
+        <form className="mt-6 space-y-6" onSubmit={submit}>
+            <Card>
+                <CardHeader>
+                    <CardTitle>{t('Image watermark')}</CardTitle>
+                </CardHeader>
+                <CardContent className="max-w-xl space-y-4">
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                        {t('Used where a record asks for watermarked images, such as an article.')}
+                    </p>
+                    <TextField
+                        id="watermark_text"
+                        label={t('Watermark text')}
+                        hint={t('Leave empty to use the site name.')}
+                        maxLength={60}
+                        disabled={!editable}
+                        value={form.data.text}
+                        onChange={(e) => form.setData('text', e.target.value)}
+                        error={form.errors.text}
+                    />
+                    <SelectField
+                        id="watermark_position"
+                        label={t('Position')}
+                        disabled={!editable}
+                        value={form.data.position}
+                        onChange={(value) => form.setData('position', value as Watermark['position'])}
+                        error={form.errors.position}
+                        options={[
+                            { value: 'bottom-right', label: t('Bottom right') },
+                            { value: 'tiled', label: t('Tiled') },
+                        ]}
+                    />
+                    <TextField
+                        id="watermark_opacity"
+                        label={t('Opacity (%)')}
+                        type="number"
+                        min={10}
+                        max={90}
+                        disabled={!editable}
+                        value={String(form.data.opacity)}
+                        onChange={(e) => form.setData('opacity', Number(e.target.value))}
+                        error={form.errors.opacity}
+                    />
+                    <SwitchField
+                        id="watermark_viewer"
+                        label={t('Stamp private images with the viewer')}
+                        description={t("Every view of a private image carries the viewer's name, email and time.")}
+                        disabled={!editable}
+                        checked={form.data.viewer}
+                        onCheckedChange={(checked) => form.setData('viewer', checked)}
+                    />
+                </CardContent>
+            </Card>
+            {editable ? (
+                <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+            ) : null}
+        </form>
     );
 }

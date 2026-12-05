@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path"
@@ -40,11 +41,18 @@ type usagePayload struct {
 
 type mediaPayload struct {
 	MediaFile
-	URL        string         `json:"url"`
-	Ref        string         `json:"ref"`
-	InUse      bool           `json:"in_use"`
-	UsageCount int            `json:"usage_count"`
-	Usages     []usagePayload `json:"usages"`
+	URL        string           `json:"url"`
+	Ref        string           `json:"ref"`
+	InUse      bool             `json:"in_use"`
+	UsageCount int              `json:"usage_count"`
+	Usages     []usagePayload   `json:"usages"`
+	Variants   []variantPayload `json:"variants,omitzero"`
+}
+
+type variantPayload struct {
+	Kind      string    `json:"kind"`
+	URL       string    `json:"url"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // usagePreviewLimit caps related rows loaded for list cells; UsageCount is the full total.
@@ -62,14 +70,30 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 	if file.UsagesCount != nil {
 		count = *file.UsagesCount
 	}
+	var variants []variantPayload
+	for _, variant := range file.Variants {
+		variants = append(variants, variantPayload{
+			Kind:      variant.Kind,
+			URL:       tenancy.PublicURL(r, variant.Path),
+			CreatedAt: variant.CreatedAt,
+		})
+	}
 	return mediaPayload{
 		MediaFile:  file,
-		URL:        tenancy.PublicURL(r, file.Path),
+		URL:        fileURL(r, file, false),
 		Ref:        Ref(file.ID),
 		InUse:      count > 0,
 		UsageCount: count,
 		Usages:     usages,
+		Variants:   variants,
 	}
+}
+
+// presentAPI points a private file's URL at the token-authorized API route.
+func presentAPI(r *web.Request, file MediaFile) mediaPayload {
+	payload := present(r, file)
+	payload.URL = fileURL(r, file, true)
+	return payload
 }
 
 func presentUsage(usage MediaUsage) usagePayload {
@@ -99,7 +123,7 @@ type IndexQuery struct {
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
-		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Q, rule.Max(500)),
 		rule.Field(&q.Kind, rule.In("", "image", "other")),
 		rule.Field(&q.Source, rule.In(sources()...)),
 		rule.Field(&q.Used, rule.In("", "1", "0")),
@@ -113,7 +137,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	page, err := listMedia(r, q).CursorPaginate(r, r.Page(mediaPageSize))
+	query, err := listMedia(r, q)
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, err := query.CursorPaginate(r, r.Page(mediaPageSize))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -147,8 +175,10 @@ func sourceOptions() []sourceOption {
 }
 
 // listMedia builds the shared media index query: newest-first, filterable, and
-// safe for large libraries (cursor pages + prefix name search + EXISTS usage checks).
-func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
+// safe for large libraries (cursor pages + prefix name search + EXISTS usage
+// checks). A search that is a file URL finds that file, or for the URL of a
+// watermarked copy the original it was made from.
+func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) {
 	scope := softdelete.Alive[MediaFile]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[MediaFile]
@@ -159,8 +189,15 @@ func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
 		WithQuery("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
 			return u.OrderByDesc("id").Limit(usagePreviewLimit)
 		}).
+		With("variants").
 		OrderByDesc("id")
-	if term := strings.TrimSpace(q.Q); term != "" {
+	if term := strings.TrimSpace(q.Q); strings.Contains(term, "/") {
+		ids, err := fileIDsForURLs(r, []string{term})
+		if err != nil {
+			return nil, err
+		}
+		query = query.WhereIn("id", append(ids, 0))
+	} else if term != "" {
 		// Prefix match so the name index can be used at library scale.
 		query = query.WhereLike("name", queryutil.EscapeLike(term)+"%", false)
 	}
@@ -185,7 +222,7 @@ func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
 	case "0":
 		query = query.DoesntHave("usages")
 	}
-	return query
+	return query, nil
 }
 
 // allowedTypes is what the media library accepts, matched on the detected file
@@ -205,14 +242,16 @@ const (
 )
 
 type StoreForm struct {
-	File   *web.Upload `json:"file"`
-	Source string      `json:"source"`
+	File       *web.Upload `json:"file"`
+	Source     string      `json:"source"`
+	Visibility string      `json:"visibility"`
 }
 
 func (f *StoreForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
+		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
 	)
 }
 
@@ -229,12 +268,13 @@ func Store(r *web.Request) *web.Response {
 }
 
 type ChunkForm struct {
-	UploadID string      `json:"upload_id"`
-	Index    int         `json:"index"`
-	Total    int         `json:"total"`
-	Name     string      `json:"name"`
-	Source   string      `json:"source"`
-	Chunk    *web.Upload `json:"chunk"`
+	UploadID   string      `json:"upload_id"`
+	Index      int         `json:"index"`
+	Total      int         `json:"total"`
+	Name       string      `json:"name"`
+	Source     string      `json:"source"`
+	Visibility string      `json:"visibility"`
+	Chunk      *web.Upload `json:"chunk"`
 }
 
 func (f *ChunkForm) Rules() validation.Rules {
@@ -244,6 +284,7 @@ func (f *ChunkForm) Rules() validation.Rules {
 		rule.Field(&f.Total, rule.Required, rule.Min(1), rule.Max(maxChunks)),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
+		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
 		rule.Field(&f.Chunk, rule.Required, rule.File, rule.Max(maxChunkKB)),
 	)
 }
@@ -276,8 +317,9 @@ func ChunkStore(r *web.Request) *web.Response {
 	if form.Index == 0 {
 		metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
 		meta, _ := json.Marshal(map[string]string{
-			"name":   form.Name,
-			"source": NormalizeSource(form.Source),
+			"name":       form.Name,
+			"source":     NormalizeSource(form.Source),
+			"visibility": form.Visibility,
 		})
 		if err := disk.Put(r, metaPath, meta); err != nil {
 			return web.Fail(err)
@@ -301,7 +343,10 @@ func ChunkStore(r *web.Request) *web.Response {
 	}
 
 	name := form.Name
-	source := NormalizeSource(form.Source)
+	opts := uploadOptions{
+		Source:  form.Source,
+		Private: form.Visibility == VisibilityPrivate,
+	}
 	metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
 	if raw, err := disk.Get(r, metaPath); err == nil {
 		var meta map[string]string
@@ -310,8 +355,9 @@ func ChunkStore(r *web.Request) *web.Response {
 				name = meta["name"]
 			}
 			if meta["source"] != "" {
-				source = NormalizeSource(meta["source"])
+				opts.Source = meta["source"]
 			}
+			opts.Private = meta["visibility"] == VisibilityPrivate
 		}
 	}
 
@@ -337,7 +383,8 @@ func ChunkStore(r *web.Request) *web.Response {
 	}
 	mime, _, _ := strings.Cut(detected.String(), ";")
 	uploadID := form.UploadID
-	file, err := saveBytes(r, assembled, name, extension, mime, &uploadID, source)
+	opts.UploadID = &uploadID
+	file, err := saveBytes(r, assembled, name, extension, mime, opts)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -358,8 +405,13 @@ func Destroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", "This file is still in use and can't be moved to trash.")
 		return web.RedirectRoute("media.index")
 	}
-	if err := quarantine(r, &file); err != nil {
+	if err := dropVariants(r, file.ID); err != nil {
 		return web.Fail(err)
+	}
+	if !file.Private() {
+		if err := quarantine(r, &file); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if err := softdelete.Delete(r, &file); err != nil {
 		return web.Fail(err)
@@ -371,14 +423,53 @@ func Destroy(r *web.Request) *web.Response {
 	return web.RedirectRoute("media.index")
 }
 
+// ShowFile serves a file through the app, so private files reach only users
+// who may view media. When the tenant asks for it, a private image is stamped
+// with the viewer; the browser may keep that copy for a few minutes so
+// list thumbnails aren't redrawn on every visit. Public files redirect to
+// their public URL, so one link works for any file.
+func ShowFile(r *web.Request) *web.Response {
+	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !file.Private() {
+		return web.Redirect(tenancy.PublicURL(r, file.Path))
+	}
+
+	if s, ok, err := viewerStamp(r); err != nil {
+		return web.Fail(err)
+	} else if ok && isImage(file.Mime) {
+		data, err := tenancy.GetPrivate(r, file.Path)
+		if err != nil {
+			return web.Fail(err)
+		}
+		stamped, _, mime, err := watermark(data, s)
+		switch {
+		case err == nil:
+			return web.Stream(func(w io.Writer) error {
+				_, err := w.Write(stamped)
+				return err
+			}).WithHeader("Content-Type", mime).WithHeader("Cache-Control", privateFileCache)
+		case !errors.Is(err, errNotStampable):
+			return web.Fail(err)
+		}
+	}
+	return web.DiskFile(tenancy.PrivateDisk(r), file.Path).WithHeader("Cache-Control", privateFileCache)
+}
+
+const privateFileCache = "private, max-age=300"
+
 // Restore brings back a soft-deleted media file.
 func Restore(r *web.Request) *web.Response {
 	file, err := model.Query[MediaFile]().Scope(softdelete.OnlyTrashed[MediaFile]).FromRoute(r, "mediaFile")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := unquarantine(r, &file); err != nil {
-		return web.Fail(err)
+	if !file.Private() {
+		if err := unquarantine(r, &file); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if err := softdelete.Restore(r, &file); err != nil {
 		return web.Fail(err)
@@ -399,11 +490,13 @@ func ForceDestroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", "This file is still in use and can't be permanently deleted.")
 		return web.Redirect("/media?trash=1")
 	}
-	_ = tenancy.DeletePrivate(r, file.Path)
-	_ = tenancy.DeletePublic(r, file.Path)
+	if err := dropVariants(r, file.ID); err != nil {
+		return web.Fail(err)
+	}
 	if err := softdelete.ForceDelete(r, &file); err != nil {
 		return web.Fail(err)
 	}
+	removeObjects(r, file)
 	inertia.Flash(r, "status", "File permanently deleted.")
 	return web.Redirect("/media?trash=1")
 }
@@ -428,13 +521,8 @@ func quarantine(r *web.Request, file *MediaFile) error {
 
 func unquarantine(r *web.Request, file *MediaFile) error {
 	data, err := tenancy.GetPrivate(r, file.Path)
-	fromPrivate := err == nil
 	if err != nil {
-		// Rows trashed before quarantine still live on the public disk.
-		data, err = tenancy.GetPublic(r, file.Path)
-		if err != nil {
-			return err
-		}
+		return err
 	}
 	ext := strings.TrimPrefix(filepath.Ext(file.Path), ".")
 	if ext == "" {
@@ -444,16 +532,12 @@ func unquarantine(r *web.Request, file *MediaFile) error {
 	if err := tenancy.PublicDisk(r).Put(r, stored, data); err != nil {
 		return err
 	}
-	old := file.Path
+	trash := file.Path
 	if err := model.Update(r, file, db.Values{"path": stored}); err != nil {
 		_ = tenancy.DeletePublic(r, stored)
 		return err
 	}
-	if fromPrivate {
-		_ = tenancy.DeletePrivate(r, old)
-	} else if old != stored {
-		_ = tenancy.DeletePublic(r, old)
-	}
+	_ = tenancy.DeletePrivate(r, trash)
 	return nil
 }
 
@@ -463,11 +547,15 @@ func APIIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	q.Trash = false
-	page, err := listMedia(r, q).CursorPaginate(r, r.Page(mediaPageSize))
+	query, err := listMedia(r, q)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) }))
+	page, err := query.CursorPaginate(r, r.Page(mediaPageSize))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(page.WithQueryString().Map(func(file MediaFile) mediaPayload { return presentAPI(r, file) }))
 }
 
 func APIStore(r *web.Request) *web.Response {
@@ -475,7 +563,7 @@ func APIStore(r *web.Request) *web.Response {
 	if failed != nil {
 		return failed
 	}
-	return web.Created(present(r, file))
+	return web.Created(presentAPI(r, file))
 }
 
 // storeUpload validates and saves a single-request upload for the web and API handlers.
@@ -484,7 +572,10 @@ func storeUpload(r *web.Request) (MediaFile, *web.Response) {
 	if err != nil {
 		return MediaFile{}, web.Fail(err)
 	}
-	file, err := saveUpload(r, form.File, form.File.Name, nil, NormalizeSource(form.Source))
+	file, err := saveUpload(r, form.File, form.File.Name, uploadOptions{
+		Source:  form.Source,
+		Private: form.Visibility == VisibilityPrivate,
+	})
 	if err == errDisallowedType {
 		return file, web.Invalid("file", "This file type is not allowed.")
 	}
@@ -508,7 +599,7 @@ var (
 
 // saveUpload reads the upload, detects its type from contents (not the client
 // Content-Type), and stores it under a random name with the detected extension.
-func saveUpload(r *web.Request, upload *web.Upload, name string, uploadID *string, source string) (MediaFile, error) {
+func saveUpload(r *web.Request, upload *web.Upload, name string, opts uploadOptions) (MediaFile, error) {
 	src, err := upload.Open()
 	if err != nil {
 		return MediaFile{}, err
@@ -527,42 +618,7 @@ func saveUpload(r *web.Request, upload *web.Upload, name string, uploadID *strin
 		return MediaFile{}, errDisallowedType
 	}
 	mime, _, _ := strings.Cut(detected.String(), ";")
-	return saveBytes(r, data, name, extension, mime, uploadID, source)
-}
-
-// saveBytes stores data under a random name with the detected extension, so
-// the client's filename never decides how the file is served.
-func saveBytes(r *web.Request, data []byte, name, extension, mime string, uploadID *string, source string) (MediaFile, error) {
-	disk := tenancy.PublicDisk(r)
-	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+extension))
-	if err := disk.Put(r, stored, data); err != nil {
-		return MediaFile{}, err
-	}
-	return createRecord(r, stored, name, mime, int64(len(data)), uploadID, source)
-}
-
-func createRecord(r *web.Request, storedPath, name, mime string, size int64, uploadID *string, source string) (MediaFile, error) {
-	userID, err := authorID(r)
-	if err != nil {
-		return MediaFile{}, err
-	}
-	if mime == "" {
-		mime = "application/octet-stream"
-	}
-	file := MediaFile{
-		UserID:   userID,
-		Name:     filepath.Base(name),
-		Path:     storedPath,
-		Mime:     mime,
-		Size:     size,
-		Source:   NormalizeSource(source),
-		UploadID: uploadID,
-	}
-	if err := model.Create(r, &file); err != nil {
-		_ = tenancy.DeletePublic(r, storedPath)
-		return MediaFile{}, err
-	}
-	return file, nil
+	return saveBytes(r, data, name, extension, mime, opts)
 }
 
 func authorID(r *web.Request) (int64, error) {

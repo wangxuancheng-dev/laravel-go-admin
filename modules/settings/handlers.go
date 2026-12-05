@@ -52,7 +52,11 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/settings/Edit", inertia.Props{"settings": values})
+	watermark, err := LoadWatermark(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/settings/Edit", inertia.Props{"settings": values, "watermark": watermark})
 }
 
 func Update(r *web.Request) *web.Response {

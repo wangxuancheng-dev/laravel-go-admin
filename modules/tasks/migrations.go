@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
-
-	"app/internal/schemautil"
 )
 
 func createTasksTable(ctx context.Context) error {
@@ -17,14 +15,9 @@ func createTasksTable(ctx context.Context) error {
 		table.String("status").Default("open")
 		table.Timestamp("due_at").Nullable()
 		table.Timestamps()
-		table.Index("user_id")
-		table.Index("status")
-	})
-}
 
-func addTasksListIndexes(ctx context.Context) error {
-	return schemautil.EnsureIndexes(ctx, "tasks",
-		[]string{"title"},
-		[]string{"status", "id"},
-	)
+		table.Index("user_id")
+		table.Index("title")
+		table.Index("status", "id")
+	})
 }

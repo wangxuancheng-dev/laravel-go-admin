@@ -23,9 +23,8 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},
-			{Name: "2026_12_05_130000_add_media_source_and_usages", Run: addMediaSourceAndUsages},
-			{Name: "2026_12_05_230000_add_media_list_indexes", Run: addMediaListIndexes},
-			{Name: "2026_12_06_120000_add_media_path_index", Run: addMediaPathIndex},
+			{Name: "2026_12_04_190100_create_media_usages", Run: createMediaUsagesTable},
+			{Name: "2026_12_04_190200_create_media_variants", Run: createMediaVariantsTable},
 		},
 		Routes: routes,
 		API:    apiRoutes,
@@ -33,8 +32,10 @@ var Module = module.Module{
 }
 
 func routes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "media.view"}).
-		Get("/media", Index).Name("media.index")
+	route.Middleware(authz.Permission{Slug: "media.view"}).Group(func(route *routing.Router) {
+		route.Get("/media", Index).Name("media.index")
+		route.Get("/media/{mediaFile}/file", ShowFile).Name("media.file")
+	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", Store).Name("media.store")
 		route.Post("/media/chunks", ChunkStore).Name("media.chunks.store")
@@ -45,8 +46,10 @@ func routes(route *routing.Router) {
 }
 
 func apiRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "media.view"}).
-		Get("/media", APIIndex)
+	route.Middleware(authz.Permission{Slug: "media.view"}).Group(func(route *routing.Router) {
+		route.Get("/media", APIIndex)
+		route.Get("/media/{mediaFile}/file", ShowFile)
+	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", APIStore)
 		route.Delete("/media/{mediaFile}", APIDestroy)

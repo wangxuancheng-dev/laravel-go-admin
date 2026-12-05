@@ -26,6 +26,16 @@ func syncArticleMedia(ctx context.Context, article Article) error {
 	return media.SyncUsages(ctx, usableType, article.ID, article.Title, body)
 }
 
+// prepareArticleMedia makes the watermarked copies an article will serve,
+// before it is saved: stamping writes files, which a rolled-back save
+// couldn't take back, and a failure should stop the save rather than a read.
+func prepareArticleMedia(ctx context.Context, form *ArticleForm) error {
+	if !form.WatermarkImages {
+		return nil
+	}
+	return media.PrepareWatermarks(ctx, form.Body)
+}
+
 func clearArticleMedia(ctx context.Context, article Article) error {
 	return media.ClearUsages(ctx, usableType, article.ID)
 }

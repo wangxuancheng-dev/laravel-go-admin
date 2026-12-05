@@ -33,8 +33,10 @@ var Module = module.Module{
 func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.view"}).
 		Get("/settings", Edit).Name("settings.edit")
-	route.Middleware(authz.Permission{Slug: "settings.manage"}).
-		Put("/settings", Update).Name("settings.update")
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
+		route.Put("/settings", Update).Name("settings.update")
+		route.Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
+	})
 }
 
 func demo(ctx context.Context) error {
@@ -46,8 +48,12 @@ func demo(ctx context.Context) error {
 }
 
 func apiRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "settings.view"}).
-		Get("/settings", APIShow)
-	route.Middleware(authz.Permission{Slug: "settings.manage"}).
-		Put("/settings", APIUpdate)
+	route.Middleware(authz.Permission{Slug: "settings.view"}).Group(func(route *routing.Router) {
+		route.Get("/settings", APIShow)
+		route.Get("/settings/watermark", APIShowWatermark)
+	})
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
+		route.Put("/settings", APIUpdate)
+		route.Put("/settings/watermark", APIUpdateWatermark)
+	})
 }
