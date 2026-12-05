@@ -313,3 +313,38 @@ func TestAbandonedMediaChunksArePruned(t *testing.T) {
 		}
 	}
 }
+
+func TestArticleBodiesWrittenBackByAPIKeepTheirMediaUsages(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).
+		Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	created := api.PostJSON("/api/v1/articles", map[string]any{
+		"title": "Round trip", "slug": "round-trip", "published": true,
+		"body": "![hero](" + media.Ref(file.ID) + ")",
+	}).AssertCreated().JSON[struct {
+		ID   int64  `json:"id"`
+		Body string `json:"body"`
+	}]()
+	if strings.Contains(created.Body, "media:") {
+		t.Fatalf("API should return resolved URLs, got %q", created.Body)
+	}
+
+	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), map[string]any{
+		"title": "Round trip", "slug": "round-trip", "published": true,
+		"body": created.Body + " [docs](https://example.com/guide)",
+	}).AssertOK()
+	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
+
+	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), map[string]any{
+		"title": "Round trip", "slug": "round-trip", "published": true,
+		"body": "[docs](https://example.com/guide)",
+	}).AssertOK()
+	client.AssertDatabaseCount("media_usages", 0)
+}

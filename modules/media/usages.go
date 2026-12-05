@@ -3,12 +3,14 @@ package media
 import (
 	"context"
 	"fmt"
-	"path/filepath"
+	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/internal/softdelete"
@@ -103,29 +105,28 @@ func SyncUsages(ctx context.Context, usableType string, usableID int64, label, b
 	if _, ok := findUsable(usableType); !ok {
 		return fmt.Errorf("media: usable type %q is not registered", usableType)
 	}
-	if err := ClearUsages(ctx, usableType, usableID); err != nil {
-		return err
-	}
 	ids, err := referencedMediaIDs(ctx, body)
-	if err != nil || len(ids) == 0 {
+	if err != nil {
 		return err
 	}
-	seen := map[int64]struct{}{}
-	for _, id := range ids {
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		if err := model.Create(ctx, &MediaUsage{
-			MediaFileID: id,
-			UsableType:  usableType,
-			UsableID:    usableID,
-			Label:       label,
-		}); err != nil {
+	// One transaction, so a failure can't leave a used file without its usage
+	// row (and thus deletable) halfway through the swap.
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := ClearUsages(tx, usableType, usableID); err != nil {
 			return err
 		}
-	}
-	return nil
+		for _, id := range ids {
+			if err := model.Create(tx, &MediaUsage{
+				MediaFileID: id,
+				UsableType:  usableType,
+				UsableID:    usableID,
+				Label:       label,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // ClearUsages drops every usage row for a usable record (e.g. permanent article delete).
@@ -166,8 +167,8 @@ func ResolveBody(ctx context.Context, body string) string {
 		return body
 	}
 	out := body
-	for id, url := range urls {
-		out = strings.ReplaceAll(out, "(media:"+id+")", "("+url+")")
+	for id, publicURL := range urls {
+		out = strings.ReplaceAll(out, "(media:"+id+")", "("+publicURL+")")
 	}
 	return out
 }
@@ -210,11 +211,12 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 		}
 	}
 
-	if len(legacy) == 0 {
+	paths := storedPathCandidates(ctx, legacy)
+	if len(paths) == 0 {
 		return ids, nil
 	}
 
-	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Get(ctx)
+	files, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).WhereIn("path", paths).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -222,17 +224,40 @@ func referencedMediaIDs(ctx context.Context, body string) ([]int64, error) {
 		if _, ok := seen[file.ID]; ok {
 			continue
 		}
-		pub := tenancy.PublicURL(ctx, file.Path)
-		base := filepath.Base(file.Path)
-		for _, raw := range legacy {
-			if referencesMedia(raw, pub, file.Path, base) {
-				seen[file.ID] = struct{}{}
-				ids = append(ids, file.ID)
-				break
-			}
-		}
+		seen[file.ID] = struct{}{}
+		ids = append(ids, file.ID)
 	}
 	return ids, nil
+}
+
+// storedPathCandidates turns pasted media URLs into the stored paths they may
+// name, for one indexed lookup. Bodies hold such URLs when an API client sends
+// back a body it read (the API resolves media:{id} refs to public URLs), or
+// from before refs existed. Every upload, restored ones included, is stored
+// directly under tenancy.FilePath(ctx, "media"), so a URL's last segment is
+// enough. The host is ignored, so a CDN URL for the same file counts; stored
+// names are random, so links to anything else simply match nothing.
+func storedPathCandidates(ctx context.Context, urls []string) []string {
+	dir := tenancy.FilePath(ctx, "media")
+	seen := map[string]struct{}{}
+	var paths []string
+	for _, raw := range urls {
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		base := path.Base(parsed.Path)
+		if base == "." || base == "/" {
+			continue
+		}
+		stored := path.Join(dir, base)
+		if _, dup := seen[stored]; dup {
+			continue
+		}
+		seen[stored] = struct{}{}
+		paths = append(paths, stored)
+	}
+	return paths
 }
 
 func mediaRefIDs(body string) []int64 {
@@ -266,17 +291,4 @@ func extractMarkdownURLs(body string) []string {
 		}
 	}
 	return out
-}
-
-func referencesMedia(raw, publicURL, storedPath, base string) bool {
-	if raw == "" {
-		return false
-	}
-	if publicURL != "" && (raw == publicURL || strings.Contains(raw, publicURL)) {
-		return true
-	}
-	if storedPath != "" && strings.Contains(raw, storedPath) {
-		return true
-	}
-	return base != "" && strings.Contains(raw, "/"+base)
 }

@@ -25,6 +25,7 @@ var Module = module.Module{
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},
 			{Name: "2026_12_05_130000_add_media_source_and_usages", Run: addMediaSourceAndUsages},
 			{Name: "2026_12_05_230000_add_media_list_indexes", Run: addMediaListIndexes},
+			{Name: "2026_12_06_120000_add_media_path_index", Run: addMediaPathIndex},
 		},
 		Routes: routes,
 		API:    apiRoutes,

@@ -36,10 +36,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := clearArticleMedia(r, article); err != nil {
-		return web.Fail(err)
-	}
-	if err := softdelete.ForceDelete(r, &article); err != nil {
+	if err := forceDelete(r, &article); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Article permanently deleted.")

@@ -59,3 +59,9 @@ func addMediaListIndexes(ctx context.Context) error {
 		[]string{"mime"},
 	)
 }
+
+// addMediaPathIndex backs the exact path lookup that maps pasted media URLs
+// in article bodies to their files.
+func addMediaPathIndex(ctx context.Context) error {
+	return schemautil.EnsureIndexes(ctx, "media_files", []string{"path"})
+}
