@@ -76,7 +76,7 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/me` | authenticated (service accounts return `service: true`) |
 | `GET` | `/api/v1/notifications` | authenticated |
 | `POST` | `/api/v1/notifications/{id}/read`, `/notifications/read-all` | authenticated |
-| `GET` | `/api/v1/users`, `/users/{id}` | `users.view` |
+| `GET` | `/api/v1/users`, `/users/{id}` | `users.view` (`GET` list is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
 | `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` (needs plan feature `api`) |
@@ -86,9 +86,9 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/security-logs?day=&tz=&event=&email=` | `security.view` |
 | `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
-| CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`) |
-| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`) |
-| `GET`/`POST`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` |
+| CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated) |
+| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`; list is cursor-paginated) |
+| `GET`/`POST`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` (tenant only; live enabled items) |
 
 ## Curl examples

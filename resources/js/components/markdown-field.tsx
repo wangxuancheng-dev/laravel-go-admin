@@ -1,13 +1,14 @@
-import { Bold, Heading2, ImagePlus, Italic, Link2 } from 'lucide-react';
+import { Bold, Heading2, ImagePlus, Images, Italic, Link2 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
 
 import { FieldError } from '@/components/form-fields';
 import { MarkdownPreview } from '@/components/markdown-preview';
+import { MediaPicker } from '@/components/media-picker';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { uploadMediaFile } from '@/lib/media-upload';
+import { uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { cn, useBase, useCan } from '@/lib/utils';
 
@@ -51,10 +52,12 @@ export function MarkdownField({
     const base = useBase();
     const can = useCan();
     const canUpload = can('media.manage');
+    const canBrowse = can('media.view');
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const [mode, setMode] = useState<Mode>('split');
     const [uploading, setUploading] = useState(false);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [uploadedUrls, setUploadedUrls] = useState<Record<string, string>>({});
     const resolvedMediaUrls = { ...mediaUrls, ...uploadedUrls };
 
@@ -83,6 +86,15 @@ export function MarkdownField({
         });
     }
 
+    function insertMedia(file: UploadedMedia) {
+        const alt = file.name.replace(/\.[^.]+$/, '');
+        const ref = file.ref || `media:${file.id}`;
+        if (file.url) {
+            setUploadedUrls((prev) => ({ ...prev, [String(file.id)]: file.url }));
+        }
+        insertAtCursor(`\n![${alt}](${ref})\n`);
+    }
+
     async function handleImageFiles(files: FileList | File[] | null) {
         if (!files || !canUpload || disabled) return;
         const images = [...files].filter((file) => file.type.startsWith('image/'));
@@ -96,12 +108,7 @@ export function MarkdownField({
                 const uploaded = await uploadMediaFile(base, file, {
                     source: 'article',
                 });
-                const alt = uploaded.name.replace(/\.[^.]+$/, '');
-                const ref = uploaded.ref || `media:${uploaded.id}`;
-                if (uploaded.url) {
-                    setUploadedUrls((prev) => ({ ...prev, [String(uploaded.id)]: uploaded.url }));
-                }
-                insertAtCursor(`\n![${alt}](${ref})\n`);
+                insertMedia(uploaded);
             }
         } catch {
             toast.error(t('Upload failed.'));
@@ -233,6 +240,20 @@ export function MarkdownField({
                                 </Button>
                             </>
                         ) : null}
+                        {canBrowse ? (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 px-2"
+                                disabled={disabled}
+                                aria-label={t('From library')}
+                                onClick={() => setPickerOpen(true)}
+                            >
+                                <Images className="h-4 w-4" />
+                                <span className="text-xs">{t('Library')}</span>
+                            </Button>
+                        ) : null}
                     </div>
                 ) : null}
 
@@ -285,6 +306,7 @@ export function MarkdownField({
                 </p>
             ) : null}
             <FieldError message={error} />
+            {canBrowse ? <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={insertMedia} /> : null}
         </div>
     );
 }

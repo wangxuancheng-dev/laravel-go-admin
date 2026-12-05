@@ -87,8 +87,6 @@ type IndexQuery struct {
 	Plan   string `json:"plan"`
 	Tag    string `json:"tag"`
 	Ending string `json:"ending"`
-	Sort   string `json:"sort"`
-	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -106,8 +104,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "code", "name", "status", "plan", "created_at")
-	page, err := queryutil.ApplySort(q.filtered(date.Now(r)), sort).With("domains", "tags").Paginate(r, queryutil.Page(r, 15))
+	page, err := q.filtered(date.Now(r)).With("domains", "tags").CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -119,8 +116,6 @@ func Index(r *web.Request) *web.Response {
 		"plan":     strings.TrimSpace(q.Plan),
 		"tag":      strings.TrimSpace(q.Tag),
 		"ending":   q.Ending,
-		"sort":     sort.Column,
-		"dir":      sort.Dir,
 		"plans":    features.Plans(),
 		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 	})
@@ -128,13 +123,12 @@ func Index(r *web.Request) *web.Response {
 
 // filtered applies q's filters, shared by the list and its export.
 func (q IndexQuery) filtered(now time.Time) *model.Builder[models.Tenant] {
-	query := model.Query[models.Tenant]()
+	query := model.Query[models.Tenant]().OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := "%" + queryutil.EscapeLike(term) + "%"
+		pattern := queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
 			return g.WhereLike("code", pattern, false).
 				OrWhereLike("name", pattern, false).
-				OrWhereLike("notes", pattern, false).
 				OrWhereHas("domains", func(d *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
 					return d.WhereLike("host", pattern, false)
 				})

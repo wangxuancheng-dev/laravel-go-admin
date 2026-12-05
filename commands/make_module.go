@@ -247,9 +247,7 @@ import (
 )
 
 type IndexQuery struct {
-	Q    string ` + "`" + `json:"q"` + "`" + `
-	Sort string ` + "`" + `json:"sort"` + "`" + `
-	Dir  string ` + "`" + `json:"dir"` + "`" + `
+	Q string ` + "`" + `json:"q"` + "`" + `
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -269,20 +267,17 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "updated_at")
-	query := model.Query[{{.Type}}]()
+	query := model.Query[{{.Type}}]().OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		query = query.WhereLike("title", "%"+queryutil.EscapeLike(term)+"%", false)
+		query = query.WhereLike("title", queryutil.EscapeLike(term)+"%", false)
 	}
-	rows, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	rows, err := query.CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("{{.Page}}", inertia.Props{
 		"items": rows.WithQueryString(),
 		"q":     q.Q,
-		"sort":  sort.Column,
-		"dir":   sort.Dir,
 	})
 }
 
@@ -332,12 +327,10 @@ const apiTpl = `package {{.Package}}
 import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
-
-	"app/internal/queryutil"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").Paginate(r, queryutil.Page(r, 50))
+	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -437,30 +430,25 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
-import type { Paginator } from '@/types';
+import type { CursorPaginator } from '@/types';
 
 type Item = { id: number; title: string; updated_at: string };
 
 const column = createColumnHelper<Item>();
-const SORTABLE = ['id', 'title', 'updated_at'];
 
 export default function Index({
     items,
     q = '',
-    sort = 'id',
-    dir = 'desc',
 }: {
-    items: Paginator<Item>;
+    items: CursorPaginator<Item>;
     q?: string;
-    sort?: string;
-    dir?: string;
 }) {
     const t = useT();
     const confirm = useConfirm();
     const can = useCan();
     const canManage = can('{{.Permission}}.manage');
     const form = useForm({ title: '' });
-    const list = useListQuery('{{.RouteBase}}', { q, sort, dir }, { sortable: SORTABLE });
+    const list = useListQuery('{{.RouteBase}}', { q });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -469,8 +457,8 @@ export default function Index({
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: t('ID'), enableSorting: true }),
-            column.accessor('title', { header: t('Title'), enableSorting: true }),
+            column.accessor('id', { header: t('ID') }),
+            column.accessor('title', { header: t('Title') }),
             column.display({
                 id: 'actions',
                 header: '',
@@ -512,12 +500,10 @@ export default function Index({
                         <Button disabled={form.processing}>{t('Create')}</Button>
                     </form>
                 ) : null}
-                <ListFilters list={list} search="q" searchPlaceholder={t('Title')} />
+                <ListFilters list={list} search="q" searchPlaceholder={t('Name starts with…')} />
                 <DataTable
                     columns={columns}
                     data={items.data}
-                    sorting={list.sorting}
-                    onSortingChange={list.onSortingChange}
                     empty={listEmptyMessage(t, list, { empty: t('No results.') })}
                 />
                 <Pagination paginator={items} />

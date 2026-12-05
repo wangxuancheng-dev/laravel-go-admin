@@ -29,6 +29,7 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},
+			{Name: "2026_12_05_231100_add_tasks_list_indexes", Run: addTasksListIndexes},
 		},
 		Routes:        routes,
 		API:           apiRoutes,

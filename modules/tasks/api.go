@@ -5,15 +5,14 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/internal/queryutil"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	tasks, err := model.Query[Task]().With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
+	tasks, err := listTasks(r, IndexQuery{}).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(tasks)
+	return web.JSON(tasks.WithQueryString())
 }
 
 func APIShow(r *web.Request) *web.Response {

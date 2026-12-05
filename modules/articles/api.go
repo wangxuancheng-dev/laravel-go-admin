@@ -5,17 +5,16 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/modules/media"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	articles, err := model.Query[Article]().Scope(softdelete.Alive[Article]).With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
+	articles, err := listArticles(r, IndexQuery{}).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(articles.Map(func(article Article) Article { return presentAPI(r, article) }))
+	return web.JSON(articles.WithQueryString().Map(func(article Article) Article { return presentAPI(r, article) }))
 }
 
 func APIShow(r *web.Request) *web.Response {

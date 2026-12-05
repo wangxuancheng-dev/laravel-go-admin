@@ -13,7 +13,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
-import type { Paginator, Tenant } from '@/types';
+import type { CursorPaginator, Tenant } from '@/types';
 
 const column = createColumnHelper<Tenant>();
 
@@ -53,10 +53,8 @@ export default function TenantsIndex({
     ending = '',
     plans = [],
     all_tags: allTags,
-    sort = 'id',
-    dir = 'desc',
 }: {
-    tenants: Paginator<Tenant>;
+    tenants: CursorPaginator<Tenant>;
     q?: string;
     status?: string;
     plan?: string;
@@ -64,17 +62,11 @@ export default function TenantsIndex({
     ending?: string;
     plans?: string[];
     all_tags?: string[];
-    sort?: string;
-    dir?: string;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
-    const list = useListQuery(
-        '/platform/tenants',
-        { q, status, plan, tag, ending, sort, dir },
-        { sortable: ['id', 'code', 'name', 'status', 'plan', 'created_at'] },
-    );
+    const list = useListQuery('/platform/tenants', { q, status, plan, tag, ending });
 
     // Tags load after the list, so a large tag set never slows the first paint.
     useEffect(() => {
@@ -153,7 +145,7 @@ export default function TenantsIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Code, name, domain or notes')}
+                    searchPlaceholder={t('Code, name or domain starts with…')}
                     fields={{
                         status: {
                             label: t('Status'),
@@ -225,7 +217,6 @@ export default function TenantsIndex({
                     columns={columns}
                     data={tenants.data}
                     loading={list.pending}
-                    {...list.tableSort}
                     empty={listEmptyMessage(t, list, { empty: t('No tenants.') })}
                     emptyAction={
                         list.active.length === 0 && manage ? (

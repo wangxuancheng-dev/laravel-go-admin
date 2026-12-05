@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
 func createMediaFilesTable(ctx context.Context) error {
@@ -46,4 +48,14 @@ func addMediaSourceAndUsages(ctx context.Context) error {
 		table.Unique("media_file_id", "usable_type", "usable_id")
 		table.Index("usable_type", "usable_id")
 	})
+}
+
+// addMediaListIndexes speeds cursor listing, prefix name search, and mime filters
+// on large libraries (hundreds of thousands of rows).
+func addMediaListIndexes(ctx context.Context) error {
+	return schemautil.EnsureIndexes(ctx, "media_files",
+		[]string{"deleted_at", "id"},
+		[]string{"name"},
+		[]string{"mime"},
+	)
 }

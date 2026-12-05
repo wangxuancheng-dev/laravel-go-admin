@@ -75,7 +75,7 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Sort{Column: "id", Dir: "asc"}, "id", "name", "slug", "created_at")
-	roles, err := queryutil.ApplySort(query, sort).Get(r)
+	roles, err := queryutil.ApplySort(query, sort).Limit(500).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

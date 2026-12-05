@@ -82,8 +82,6 @@ type IndexQuery struct {
 	Kind   string `json:"kind"`
 	Source string `json:"source"`
 	Used   string `json:"used"`
-	Sort   string `json:"sort"`
-	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -95,19 +93,42 @@ func (q *IndexQuery) Rules() validation.Rules {
 	)
 }
 
+const mediaPageSize = 24
+
 func Index(r *web.Request) *web.Response {
 	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
+	page, err := listMedia(r, q).CursorPaginate(r, r.Page(mediaPageSize))
+	if err != nil {
+		return web.Fail(err)
+	}
+	files := page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) })
+	if r.ExpectsJSON() {
+		return web.JSON(files)
+	}
+	return inertia.Render("admin/media/Index", inertia.Props{
+		"files":  files,
+		"trash":  q.Trash,
+		"q":      strings.TrimSpace(q.Q),
+		"kind":   q.Kind,
+		"source": q.Source,
+		"used":   q.Used,
+	})
+}
+
+// listMedia builds the shared media index query: newest-first, filterable, and
+// safe for large libraries (cursor pages + prefix name search + EXISTS usage checks).
+func listMedia(r *web.Request, q IndexQuery) *model.Builder[MediaFile] {
 	scope := softdelete.Alive[MediaFile]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[MediaFile]
 	}
-	query := model.Query[MediaFile]().Scope(scope).With("user", "usages")
+	query := model.Query[MediaFile]().Scope(scope).With("user", "usages").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := "%" + queryutil.EscapeLike(term) + "%"
-		query = query.WhereLike("name", pattern, false)
+		// Prefix match so the name index can be used at library scale.
+		query = query.WhereLike("name", queryutil.EscapeLike(term)+"%", false)
 	}
 	switch q.Kind {
 	case "image":
@@ -123,34 +144,11 @@ func Index(r *web.Request) *web.Response {
 	}
 	switch q.Used {
 	case "1":
-		query = query.WhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
-			return u
-		})
+		query = query.Has("usages")
 	case "0":
-		usedIDs, err := model.Query[MediaUsage]().Distinct().Pluck[int64](r, "media_file_id")
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(usedIDs) > 0 {
-			query = query.WhereNotIn("id", usedIDs)
-		}
+		query = query.DoesntHave("usages")
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "name", "size", "created_at")
-	page, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
-	if err != nil {
-		return web.Fail(err)
-	}
-	files := page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) })
-	return inertia.Render("admin/media/Index", inertia.Props{
-		"files":  files,
-		"trash":  q.Trash,
-		"q":      strings.TrimSpace(q.Q),
-		"kind":   q.Kind,
-		"source": q.Source,
-		"used":   q.Used,
-		"sort":   sort.Column,
-		"dir":    sort.Dir,
-	})
+	return query
 }
 
 // allowedTypes is what the media library accepts, matched on the detected file
@@ -423,11 +421,16 @@ func unquarantine(r *web.Request, file *MediaFile) error {
 }
 
 func APIIndex(r *web.Request) *web.Response {
-	page, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).With("user").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
+	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(page.Map(func(file MediaFile) mediaPayload { return present(r, file) }))
+	q.Trash = false
+	page, err := listMedia(r, q).CursorPaginate(r, r.Page(mediaPageSize))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(page.WithQueryString().Map(func(file MediaFile) mediaPayload { return present(r, file) }))
 }
 
 func APIStore(r *web.Request) *web.Response {

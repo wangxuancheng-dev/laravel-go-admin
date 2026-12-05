@@ -1,4 +1,5 @@
 import { requestJSON } from '@/lib/http';
+import type { CursorPaginator } from '@/types';
 
 const CHUNK_BYTES = 512 * 1024;
 const CHUNK_THRESHOLD = 1024 * 1024;
@@ -15,6 +16,30 @@ export type UploadedMedia = {
     ref: string;
     source?: string;
 };
+
+export type MediaListQuery = {
+    q?: string;
+    kind?: 'image' | 'other' | '';
+    /** Opaque cursor from a previous page (`next_cursor` / `prev_cursor`). */
+    cursor?: string;
+};
+
+/** Lists media files from the session-authenticated media index (JSON, cursor pages). */
+export async function listMediaFiles(
+    base: string,
+    query: MediaListQuery = {},
+): Promise<CursorPaginator<UploadedMedia>> {
+    const params = new URLSearchParams();
+    if (query.q?.trim()) params.set('q', query.q.trim());
+    if (query.kind) params.set('kind', query.kind);
+    if (query.cursor) params.set('cursor', query.cursor);
+    const qs = params.toString();
+    const result = await requestJSON<CursorPaginator<UploadedMedia>>(`${base}/media${qs ? `?${qs}` : ''}`);
+    if (!result?.data) {
+        throw new Error('Media list did not return a page.');
+    }
+    return result;
+}
 
 /** Uploads a file to the tenant media library and returns the stored record (JSON). */
 export async function uploadMediaFile(

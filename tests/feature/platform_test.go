@@ -79,7 +79,10 @@ func TestPlatformTenantsIndexFilters(t *testing.T) {
 			props.Equals("q", "ready")
 			props.Equals("status", "ready")
 			props.Equals("plan", "pro")
-			props.Equals("tenants.total", 1)
+			props.Count("tenants.data", 1).First("tenants.data", func(row *webtest.JSON) {
+				row.Equals("code", "readyco").Etc()
+			})
+			props.Missing("tenants.total")
 		})
 }
 

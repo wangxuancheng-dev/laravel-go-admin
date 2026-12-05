@@ -193,12 +193,17 @@ func TestTenantNotesAndTagsAreSearchable(t *testing.T) {
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "notes": "Moving to the Frankfurt cluster."})
 
 	as.Get(platformURL + "/platform/tenants?tag=VIP").AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Equals("tenants.total", 1)
+		props.Count("tenants.data", 1)
 		props.Equals("tenants.data.0.code", "acme")
 		props.Equals("tenants.data.0.tags.1.tag", "migrating")
+		props.Missing("tenants.total")
 		props.Etc()
 	})
-	as.Get(platformURL+"/platform/tenants?q=frankfurt").AssertProp("tenants.total", 1)
+	as.Get(platformURL + "/platform/tenants?q=acm").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("tenants.data", 1).First("tenants.data", func(row *webtest.JSON) {
+			row.Equals("code", "acme").Etc()
+		})
+	})
 	as.Get(platformURL+"/platform/tenants").AssertPropMissing("all_tags").
 		ReloadOnly("all_tags").
 		AssertProp("all_tags", []string{"VIP", "migrating"})
@@ -409,7 +414,8 @@ func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 
 	expect := func(ending string, codes ...string) {
 		t.Helper()
-		as.Get(platformURL + "/platform/tenants?sort=code&dir=asc&ending=" + ending).AssertInertiaMatches(func(props *webtest.JSON) {
+		// Newest-first cursor order: later inserts appear first within the filter.
+		as.Get(platformURL + "/platform/tenants?ending=" + ending).AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("tenants.data", len(codes))
 			for i, code := range codes {
 				props.Equals("tenants.data."+strconv.Itoa(i)+".code", code)
@@ -418,9 +424,11 @@ func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 		})
 	}
 	expect("7", "acme")
-	expect("30", "acme", "globex")
+	expect("30", "globex", "acme")
 	expect("expired", "initech")
-	as.Get(platformURL+"/platform/tenants?ending=90").AssertProp("ending", "").AssertProp("tenants.total", 4)
+	as.Get(platformURL + "/platform/tenants?ending=90").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("ending", "").Count("tenants.data", 4).Etc()
+	})
 	as.Get(platformURL+"/platform/dashboard").AssertProp("stats.ending", 1)
 }
 

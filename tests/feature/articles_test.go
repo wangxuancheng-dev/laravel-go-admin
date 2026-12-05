@@ -31,16 +31,14 @@ func TestAdminCanCreateArticle(t *testing.T) {
 	client.AssertDatabaseHas("articles", db.Values{"title": "Quality Base", "slug": "quality-base"})
 }
 
-func TestArticlesIndexFiltersAndSorts(t *testing.T) {
+func TestArticlesIndexFilters(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Get("/articles?q=hello&published=1&sort=title&dir=asc").AssertOK().AssertInertia("admin/articles/Index").
+	as.Get("/articles?q=hello&published=1").AssertOK().AssertInertia("admin/articles/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("q", "hello")
 			props.Equals("published", "1")
-			props.Equals("sort", "title")
-			props.Equals("dir", "asc")
 		})
 }
 

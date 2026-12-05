@@ -18,7 +18,7 @@ import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
-import type { Paginator } from '@/types';
+import type { CursorPaginator } from '@/types';
 
 type MediaUsage = {
     type: string;
@@ -86,17 +86,13 @@ export default function MediaIndex({
     kind = '',
     source = '',
     used = '',
-    sort = 'id',
-    dir = 'desc',
 }: {
-    files: Paginator<MediaFile>;
+    files: CursorPaginator<MediaFile>;
     trash?: boolean;
     q?: string;
     kind?: string;
     source?: string;
     used?: string;
-    sort?: string;
-    dir?: string;
 }) {
     const t = useT();
     const base = useBase();
@@ -109,11 +105,8 @@ export default function MediaIndex({
     const manage = can('media.manage');
     const list = useListQuery(
         `${base}/media`,
-        { q, kind, source, used, sort, dir },
-        {
-            sortable: ['id', 'name', 'size', 'created_at'],
-            fixed: { trash: trash ? '1' : undefined },
-        },
+        { q, kind, source, used },
+        { fixed: { trash: trash ? '1' : undefined } },
     );
 
     function openFile(file: MediaFile) {
@@ -287,7 +280,7 @@ export default function MediaIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('File name')}
+                    searchPlaceholder={t('Name starts with…')}
                     fields={{
                         kind: {
                             label: t('Type'),
@@ -345,7 +338,6 @@ export default function MediaIndex({
                     columns={columns}
                     data={files.data}
                     loading={list.pending}
-                    {...list.tableSort}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No media.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && manage ? (

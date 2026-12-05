@@ -93,7 +93,7 @@ export default function OperationsIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Tenant code')}
+                    searchPlaceholder={t('Tenant code starts with…')}
                     fields={{
                         kind: {
                             label: t('Operation'),

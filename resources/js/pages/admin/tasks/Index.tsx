@@ -15,7 +15,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Paginator, SharedProps } from '@/types';
+import type { CursorPaginator, SharedProps } from '@/types';
 
 type Task = {
     id: number;
@@ -30,20 +30,14 @@ type Task = {
 
 const column = createColumnHelper<Task>();
 
-const SORTABLE = ['id', 'title', 'status', 'due_at', 'updated_at'];
-
 export default function TasksIndex({
     tasks,
     q = '',
-    sort = 'id',
-    dir = 'desc',
     status = '',
     manage_all: manageAll,
 }: {
-    tasks: Paginator<Task>;
+    tasks: CursorPaginator<Task>;
     q?: string;
-    sort?: string;
-    dir?: string;
     status?: string;
     manage_all: boolean;
 }) {
@@ -57,18 +51,13 @@ export default function TasksIndex({
     const canDelete = can('tasks.delete');
     const selectable = canEdit || canDelete;
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const list = useListQuery(
-        '/tasks',
-        { q, status, sort, dir },
-        { sortable: SORTABLE, onVisit: () => setRowSelection({}) },
-    );
+    const list = useListQuery('/tasks', { q, status }, { onVisit: () => setRowSelection({}) });
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: t('ID'), enableSorting: true }),
+            column.accessor('id', { header: t('ID') }),
             column.accessor('title', {
                 header: t('Title'),
-                enableSorting: true,
                 cell: ({ row }) => {
                     const mine = manageAll || row.original.user_id === userId;
                     return canEdit && mine ? (
@@ -86,28 +75,23 @@ export default function TasksIndex({
             column.accessor((row) => row.user?.name ?? '-', {
                 id: 'owner',
                 header: t('Owner'),
-                enableSorting: false,
             }),
             column.accessor('status', {
                 header: t('Status'),
-                enableSorting: true,
                 cell: (info) => <Badge variant="secondary">{t(info.getValue())}</Badge>,
             }),
             column.accessor('due_at', {
                 header: t('Due'),
-                enableSorting: true,
                 cell: (info) => formatDateTime(info.getValue()),
             }),
             column.accessor('updated_at', {
                 header: t('Updated'),
-                enableSorting: true,
                 cell: (info) => formatDateTime(info.getValue()),
             }),
             ...(canEdit || canDelete
                 ? [
                       column.display({
                           id: 'actions',
-                          enableSorting: false,
                           header: t('Actions'),
                           cell: ({ row }) => {
                               const mine = manageAll || row.original.user_id === userId;
@@ -183,7 +167,7 @@ export default function TasksIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Title')}
+                    searchPlaceholder={t('Name starts with…')}
                     fields={{
                         status: { label: t('Status'), display: (value) => t(value) },
                     }}
@@ -240,7 +224,6 @@ export default function TasksIndex({
                     enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
-                    {...list.tableSort}
                 />
                 <Pagination paginator={tasks} />
             </div>

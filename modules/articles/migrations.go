@@ -26,3 +26,11 @@ func createArticlesTable(ctx context.Context) error {
 	}
 	return schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug")
 }
+
+func addArticlesListIndexes(ctx context.Context) error {
+	return schemautil.EnsureIndexes(ctx, "articles",
+		[]string{"deleted_at", "id"},
+		[]string{"title"},
+		[]string{"published"},
+	)
+}

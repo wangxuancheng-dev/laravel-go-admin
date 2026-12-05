@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
 func createTasksTable(ctx context.Context) error {
@@ -18,4 +20,11 @@ func createTasksTable(ctx context.Context) error {
 		table.Index("user_id")
 		table.Index("status")
 	})
+}
+
+func addTasksListIndexes(ctx context.Context) error {
+	return schemautil.EnsureIndexes(ctx, "tasks",
+		[]string{"title"},
+		[]string{"status", "id"},
+	)
 }

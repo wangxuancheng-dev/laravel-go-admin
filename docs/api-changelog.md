@@ -9,10 +9,15 @@ Responses under `/api/v1` include:
 
 ## v1 (current)
 
+### 2026-12-05
+
+- **Breaking — media pagination**: `GET /api/v1/media` pages by cursor, newest first (same shape as operation logs). `page` / numbered totals are ignored; follow `next_page_url` or pass `cursor=<next_cursor>`. Optional filters: `q` (name prefix), `kind=image|other`, `source=library|article`, `used=0|1`.
+- **Breaking — users / articles / tasks pagination**: `GET /api/v1/users`, `/articles`, and `/tasks` also page by cursor (newest first). The previous 10 000-row offset cap no longer applies; use `cursor` / `next_page_url` instead of deep `page` numbers.
+
 ### 2026-12-04
 
 - **Breaking — log pagination**: `GET /api/v1/operation-logs` and `GET /api/v1/security-logs` page by cursor, newest first. Responses carry `data`, `per_page`, `next_cursor`, `next_page_url`, `prev_cursor` and `prev_page_url`; `total`, `last_page`, `current_page` and `links` are gone, and `page` is ignored. Follow `next_page_url` (or pass `cursor=<next_cursor>`) until it is `null`. CSV exports are unchanged.
-- **Deep pages**: `page` on `/api/v1/users`, `/articles` and `/tasks` stops at the first 10,000 rows; a larger `page` returns the last reachable page. Narrow the filters to reach older rows.
+- **Deep pages** (superseded 2026-12-05 for users/articles/tasks): `page` on offset-paginated lists stopped at the first 10,000 rows.
 - **OpenAPI coverage**: `GET /api/v1/openapi.json` documents every mounted `/api/v1` path (feature test asserts path+method parity).
 - **Security logs API**: `GET /api/v1/security-logs` and `/security-logs/export` with `day`/`tz`/`event`/`email` filters (`security.view` / scope `security:read`).
 - **Scopes contract**: API client keys accept public scopes (`articles:read`, `tasks:write`, …) mapped to permissions; raw permission slugs and `*` still work.

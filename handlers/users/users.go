@@ -48,8 +48,6 @@ type IndexQuery struct {
 	Trash  bool   `json:"trash"`
 	Q      string `json:"q"`
 	RoleID int64  `json:"role_id"`
-	Sort   string `json:"sort"`
-	Dir    string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -63,22 +61,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	scope := softdelete.Alive[models.User]
-	if q.Trash {
-		scope = softdelete.OnlyTrashed[models.User]
-	}
-	query := model.Query[models.User]().Scope(scope).With("roles")
-	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := "%" + queryutil.EscapeLike(term) + "%"
-		query = query.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
-			return g.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
-		})
-	}
-	if q.RoleID > 0 {
-		query = query.WhereRelationEq("roles", "id", q.RoleID)
-	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "name", "email", "created_at")
-	users, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	users, err := listUsers(r, q).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -93,9 +76,25 @@ func Index(r *web.Request) *web.Response {
 		"q":       strings.TrimSpace(q.Q),
 		"role_id": q.RoleID,
 		"roles":   roles,
-		"sort":    sort.Column,
-		"dir":     sort.Dir,
 	})
+}
+
+func listUsers(_ *web.Request, q IndexQuery) *model.Builder[models.User] {
+	scope := softdelete.Alive[models.User]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[models.User]
+	}
+	query := model.Query[models.User]().Scope(scope).With("roles").OrderByDesc("id")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
+			return g.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+	}
+	if q.RoleID > 0 {
+		query = query.WhereRelationEq("roles", "id", q.RoleID)
+	}
+	return query
 }
 
 func Create(r *web.Request) *web.Response {

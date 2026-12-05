@@ -50,7 +50,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	query := model.Query[models.TenantOperation]().OrderByDesc("id")
 	if code := strings.TrimSpace(q.Q); code != "" {
-		query = query.WhereLike("tenant_code", "%"+queryutil.EscapeLike(code)+"%", false)
+		query = query.WhereLike("tenant_code", queryutil.EscapeLike(code)+"%", false)
 	}
 	if q.Kind != "" {
 		query = query.Where("kind", "=", q.Kind)

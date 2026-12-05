@@ -19,8 +19,6 @@ import (
 
 type IndexQuery struct {
 	Q      string `json:"q"`
-	Sort   string `json:"sort"`
-	Dir    string `json:"dir"`
 	Status string `json:"status"`
 }
 
@@ -81,28 +79,27 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "status", "due_at", "updated_at")
-
-	query := model.Query[Task]().With("user")
-	if term := strings.TrimSpace(q.Q); term != "" {
-		query = query.WhereLike("title", "%"+queryutil.EscapeLike(term)+"%", false)
-	}
-	if q.Status != "" {
-		query = query.Where("status", "=", q.Status)
-	}
-
-	tasks, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	tasks, err := listTasks(r, q).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/tasks/Index", inertia.Props{
 		"tasks":      tasks.WithQueryString(),
 		"q":          strings.TrimSpace(q.Q),
-		"sort":       sort.Column,
-		"dir":        sort.Dir,
 		"status":     q.Status,
 		"manage_all": authz.Can(r, "tasks.manage"),
 	})
+}
+
+func listTasks(_ *web.Request, q IndexQuery) *model.Builder[Task] {
+	query := model.Query[Task]().With("user").OrderByDesc("id")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		query = query.WhereLike("title", queryutil.EscapeLike(term)+"%", false)
+	}
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	return query
 }
 
 func Create(r *web.Request) *web.Response {

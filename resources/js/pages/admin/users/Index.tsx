@@ -14,7 +14,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
-import type { Paginator, Role, SharedProps, User } from '@/types';
+import type { CursorPaginator, Role, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -24,16 +24,12 @@ export default function UsersIndex({
     q = '',
     role_id: roleID = 0,
     roles = [],
-    sort = 'id',
-    dir = 'desc',
 }: {
-    users: Paginator<User>;
+    users: CursorPaginator<User>;
     trash?: boolean;
     q?: string;
     role_id?: number;
     roles?: Role[];
-    sort?: string;
-    dir?: string;
 }) {
     const base = useBase();
     const t = useT();
@@ -42,9 +38,8 @@ export default function UsersIndex({
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
     const list = useListQuery(
         `${base}/users`,
-        { q, role_id: roleID ? String(roleID) : '', sort, dir },
+        { q, role_id: roleID ? String(roleID) : '' },
         {
-            sortable: ['id', 'name', 'email', 'created_at'],
             fixed: { trash: trash ? '1' : undefined },
         },
     );
@@ -124,7 +119,7 @@ export default function UsersIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Name or email')}
+                    searchPlaceholder={t('Name or email starts with…')}
                     fields={{ role_id: { label: t('Role'), display: roleName } }}
                 >
                     <FilterField id="role_id" label={t('Role')}>
@@ -146,7 +141,6 @@ export default function UsersIndex({
                     columns={columns}
                     data={users.data}
                     loading={list.pending}
-                    {...list.tableSort}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No users.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && manage ? (

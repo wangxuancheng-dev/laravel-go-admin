@@ -137,6 +137,51 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 	})
 }
 
+func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().Where("name", "=", "hero.png").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	page := as.GetJSON("/media?kind=image").AssertOK().JSON[struct {
+		Data []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+			Ref  string `json:"ref"`
+			URL  string `json:"url"`
+		} `json:"data"`
+		NextCursor *string `json:"next_cursor"`
+		PrevCursor *string `json:"prev_cursor"`
+	}]()
+	if len(page.Data) != 1 || page.Data[0].ID != file.ID || page.Data[0].Ref != media.Ref(file.ID) || page.Data[0].URL == "" {
+		t.Fatalf("picker JSON page = %+v", page.Data)
+	}
+}
+
+func TestMediaIndexSearchesByNamePrefix(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "logo.png", Content: pngBytes}).
+		AssertRedirect("/media")
+
+	as.Get("/media?q=her").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "hero.png").Etc()
+		})
+	})
+	as.Get("/media?q=ero").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 0)
+	})
+}
+
 func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)

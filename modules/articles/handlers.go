@@ -50,8 +50,6 @@ type IndexQuery struct {
 	Trash     bool   `json:"trash"`
 	Q         string `json:"q"`
 	Published string `json:"published"`
-	Sort      string `json:"sort"`
-	Dir       string `json:"dir"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -66,25 +64,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	sort := queryutil.SortBy(q.Sort, q.Dir, queryutil.Newest, "id", "title", "slug", "published", "updated_at")
-	scope := softdelete.Alive[Article]
-	if q.Trash {
-		scope = softdelete.OnlyTrashed[Article]
-	}
-	query := model.Query[Article]().Scope(scope).With("user")
-	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := "%" + queryutil.EscapeLike(term) + "%"
-		query = query.WhereGroup(func(g *model.Builder[Article]) *model.Builder[Article] {
-			return g.WhereLike("title", pattern, false).OrWhereLike("slug", pattern, false)
-		})
-	}
-	switch strings.ToLower(strings.TrimSpace(q.Published)) {
-	case "1", "true":
-		query = query.Where("published", "=", true)
-	case "0", "false":
-		query = query.Where("published", "=", false)
-	}
-	articles, err := queryutil.ApplySort(query, sort).Paginate(r, queryutil.Page(r, 15))
+	articles, err := listArticles(r, q).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -95,9 +75,28 @@ func Index(r *web.Request) *web.Response {
 		"trash":      q.Trash,
 		"q":          strings.TrimSpace(q.Q),
 		"published":  normalizePublished(q.Published),
-		"sort":       sort.Column,
-		"dir":        sort.Dir,
 	})
+}
+
+func listArticles(_ *web.Request, q IndexQuery) *model.Builder[Article] {
+	scope := softdelete.Alive[Article]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[Article]
+	}
+	query := model.Query[Article]().Scope(scope).With("user").OrderByDesc("id")
+	if term := strings.TrimSpace(q.Q); term != "" {
+		pattern := queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[Article]) *model.Builder[Article] {
+			return g.WhereLike("title", pattern, false).OrWhereLike("slug", pattern, false)
+		})
+	}
+	switch strings.ToLower(strings.TrimSpace(q.Published)) {
+	case "1", "true":
+		query = query.Where("published", "=", true)
+	case "0", "false":
+		query = query.Where("published", "=", false)
+	}
+	return query
 }
 
 func normalizePublished(value string) string {

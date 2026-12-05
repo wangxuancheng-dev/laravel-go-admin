@@ -32,7 +32,7 @@ func TestEditorCanViewTasks(t *testing.T) {
 	client.ActingAs(&editor).Get("/tasks").AssertOK().AssertInertia("admin/tasks/Index")
 }
 
-func TestTasksIndexSortsByAllowlistedColumn(t *testing.T) {
+func TestTasksIndexFiltersByPrefix(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -45,16 +45,13 @@ func TestTasksIndexSortsByAllowlistedColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	as.Get("/tasks?sort=title&dir=asc").AssertOK().AssertInertia("admin/tasks/Index").
+	as.Get("/tasks?q=Alpha&status=open").AssertOK().AssertInertia("admin/tasks/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Equals("sort", "title")
-			props.Equals("dir", "asc")
-		})
-
-	as.Get("/tasks?sort=drop_table&dir=asc").AssertOK().
-		AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Equals("sort", "id")
-			props.Equals("dir", "desc")
+			props.Equals("q", "Alpha")
+			props.Equals("status", "open")
+			props.Count("tasks.data", 1).First("tasks.data", func(row *webtest.JSON) {
+				row.Equals("title", "Alpha task").Etc()
+			})
 		})
 }
 

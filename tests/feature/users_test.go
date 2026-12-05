@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/factory"
 	"go.laravel.com/hash"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
@@ -16,7 +17,6 @@ import (
 
 	"app/database/factories"
 	"app/events"
-	"app/internal/queryutil"
 	"app/internal/totp"
 	"app/listeners"
 	"app/models"
@@ -194,7 +194,8 @@ func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
 
 	as.Get("/users?q=nobody-matches-this").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
-			props.Equals("users.total", float64(0))
+			props.Count("users.data", 0)
+			props.Missing("users.total")
 		})
 }
 
@@ -290,24 +291,20 @@ func TestNewUserIsWelcomed(t *testing.T) {
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": user.ID, "type": "welcome"})
 }
 
-func TestUserListClampsDeepPages(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
-
-	client.ActingAs(&admin).Get("/users?page=1000000").AssertOK().
-		AssertProp("users.current_page", queryutil.MaxOffsetRows/15).
-		AssertProp("max_offset_rows", queryutil.MaxOffsetRows)
-}
-
-func TestUserListSortsByAllowedColumnsOnly(t *testing.T) {
+func TestUserListUsesCursorPagesAndPrefixSearch(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
+	_ = client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) {
+		u.Name = "PrefixMatch"
+		u.Email = "prefix-match@example.com"
+	}))
 
-	as.Get("/users?sort=email&dir=asc").AssertOK().
-		AssertProp("sort", "email").
-		AssertProp("dir", "asc").
-		AssertProp("users.data.0.email", "admin@example.com")
-
-	as.Get("/users?sort=password&dir=asc").AssertOK().
-		AssertProp("sort", "id").
-		AssertProp("dir", "desc")
+	as.Get("/users?q=Prefix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("users.data", 1).First("users.data", func(row *webtest.JSON) {
+			row.Equals("name", "PrefixMatch").Etc()
+		})
+	})
+	as.Get("/users?q=refix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("users.data", 0)
+	})
 }

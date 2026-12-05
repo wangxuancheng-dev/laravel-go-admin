@@ -4,17 +4,16 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/models"
 )
 
 func APIIndex(r *web.Request) *web.Response {
-	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").OrderByDesc("id").Paginate(r, queryutil.Page(r, 15))
+	users, err := listUsers(r, IndexQuery{}).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(users)
+	return web.JSON(users.WithQueryString())
 }
 
 func APIShow(r *web.Request) *web.Response {

@@ -16,10 +16,9 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Article, Paginator, SharedProps } from '@/types';
+import type { Article, CursorPaginator, SharedProps } from '@/types';
 
 const column = createColumnHelper<Article>();
-const SORTABLE = ['id', 'title', 'slug', 'published', 'updated_at'];
 
 export default function ArticlesIndex({
     articles,
@@ -27,16 +26,12 @@ export default function ArticlesIndex({
     trash = false,
     q = '',
     published = '',
-    sort = 'id',
-    dir = 'desc',
 }: {
-    articles: Paginator<Article>;
+    articles: CursorPaginator<Article>;
     manage_all: boolean;
     trash?: boolean;
     q?: string;
     published?: string;
-    sort?: string;
-    dir?: string;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -53,9 +48,8 @@ export default function ArticlesIndex({
         .map(Number);
     const list = useListQuery(
         '/articles',
-        { q, published, sort, dir },
+        { q, published },
         {
-            sortable: SORTABLE,
             fixed: { trash: trash ? '1' : undefined },
             onVisit: () => setRowSelection({}),
         },
@@ -97,10 +91,9 @@ export default function ArticlesIndex({
 
     const columns = useMemo(
         () => [
-            column.accessor('id', { header: t('ID'), enableSorting: true }),
+            column.accessor('id', { header: t('ID') }),
             column.accessor('title', {
                 header: t('Title'),
-                enableSorting: true,
                 cell: ({ row }) => {
                     const mine = manageAll || row.original.user_id === userId;
                     return canEdit && mine && !trash ? (
@@ -117,17 +110,14 @@ export default function ArticlesIndex({
             }),
             column.accessor('slug', {
                 header: t('Slug'),
-                enableSorting: true,
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
             }),
             column.accessor((row) => row.user?.name ?? '-', {
                 id: 'author',
                 header: t('Author'),
-                enableSorting: false,
             }),
             column.accessor('published', {
                 header: t('Status'),
-                enableSorting: true,
                 cell: (info) => (
                     <Badge variant={info.getValue() ? 'success' : 'secondary'}>
                         {info.getValue() ? t('Published') : t('Draft')}
@@ -136,14 +126,12 @@ export default function ArticlesIndex({
             }),
             column.accessor('updated_at', {
                 header: t('Updated'),
-                enableSorting: true,
                 cell: (info) => formatDateTime(info.getValue()),
             }),
             ...(canEdit || canDelete
                 ? [
                       column.display({
                           id: 'actions',
-                          enableSorting: false,
                           header: t('Actions'),
                           cell: ({ row }) => {
                               const mine = manageAll || row.original.user_id === userId;
@@ -182,7 +170,7 @@ export default function ArticlesIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Title or slug')}
+                    searchPlaceholder={t('Title or slug starts with…')}
                     fields={{
                         published: {
                             label: t('Status'),
@@ -230,7 +218,6 @@ export default function ArticlesIndex({
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
                     loading={list.pending}
-                    {...list.tableSort}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No articles.') })}
                     emptyAction={
                         list.active.length === 0 && !trash && can('articles.create') ? (
