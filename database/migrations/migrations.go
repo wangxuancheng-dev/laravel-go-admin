@@ -26,23 +26,18 @@ var tenant = []db.Migration{
 	{Name: "2026_12_04_200100_create_webauthn_credentials_table", Run: createWebAuthnCredentialsTable},
 	{Name: "2026_12_04_210100_create_ip_allowlist_entries_table", Run: createIPAllowlistEntriesTable},
 	{Name: "2026_12_04_210200_create_import_jobs_table", Run: createImportJobsTable},
-	{Name: "2026_12_05_110000_add_soft_deletes_if_missing", Run: addSoftDeletesIfMissing},
-	{Name: "2026_12_05_120000_replace_full_unique_indexes_among_active", Run: replaceFullUniqueIndexesAmongActive},
-	{Name: "2026_12_05_231200_add_users_list_indexes", Run: addUsersListIndexes},
 }
 
 var platform = []db.Migration{
 	{Name: "2026_12_03_100000_create_tenants_table", Run: createTenantsTable},
 	{Name: "2026_12_03_100001_create_tenant_domains_table", Run: createTenantDomainsTable},
+	{Name: "2026_12_03_100002_create_tenant_tags_table", Run: createTenantTagsTable},
 	{Name: "2026_12_04_090000_create_tenant_operations_table", Run: createTenantOperationsTable},
 	{Name: "2026_12_04_210300_create_plan_entitlements_table", Run: createPlanEntitlementsTable},
 	{Name: "2026_12_04_220000_create_tenant_invites_table", Run: createTenantInvitesTable},
 	{Name: "2026_12_04_230000_create_plan_quotas_table", Run: createPlanQuotasTable},
-	{Name: "2026_12_05_090000_add_notes_and_tags_to_tenants", Run: addNotesAndTagsToTenants},
 	{Name: "2026_12_05_100000_create_tenant_usage_table", Run: createTenantUsageTable},
 	{Name: "2026_12_05_130000_create_workflow_tables", Run: createWorkflowTables},
-	{Name: "2026_12_05_140000_add_storage_config_to_tenants", Run: addStorageConfigToTenants},
-	{Name: "2026_12_05_231300_add_tenants_list_indexes", Run: addTenantsListIndexes},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

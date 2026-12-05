@@ -1,6 +1,7 @@
 package apiclients
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -27,8 +28,15 @@ type Issue struct {
 func (f *Issue) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Scopes, rule.Max(255)),
+		rule.Field(&f.Scopes, rule.Max(255), rule.Func(knownScopes)),
 	)
+}
+
+func knownScopes(_ context.Context, field validation.Field) error {
+	if !apiscope.Valid(field.String()) {
+		return field.Fail("Use scopes from the list, or *.")
+	}
+	return nil
 }
 
 func Index(r *web.Request) *web.Response {

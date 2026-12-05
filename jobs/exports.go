@@ -26,7 +26,6 @@ type ExportOperationLogs struct {
 	ExportID int64  `json:"export_id"`
 	From     string `json:"from"`
 	To       string `json:"to"`
-	Day      string `json:"day"` // legacy single-day when from/to empty
 	Tz       string `json:"tz"`
 	Method   string `json:"method"`
 	Path     string `json:"path"`
@@ -81,11 +80,7 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
 			Where("users.email", "like", "%"+email+"%")
 	}
-	fromDay, toDay := j.From, j.To
-	if fromDay == "" && toDay == "" && strings.TrimSpace(j.Day) != "" {
-		fromDay, toDay = j.Day, j.Day
-	}
-	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), fromDay, toDay)
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), j.From, j.To)
 	if err != nil {
 		return failExport(ctx, &exp, err)
 	}
@@ -168,7 +163,6 @@ type ExportSecurityLogs struct {
 	ExportID int64  `json:"export_id"`
 	From     string `json:"from"`
 	To       string `json:"to"`
-	Day      string `json:"day"`
 	Tz       string `json:"tz"`
 	Event    string `json:"event"`
 	Email    string `json:"email"`
@@ -210,11 +204,7 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 	if ip := strings.TrimSpace(j.IP); ip != "" {
 		query = query.Where("ip", "like", "%"+ip+"%")
 	}
-	fromDay, toDay := j.From, j.To
-	if fromDay == "" && toDay == "" && strings.TrimSpace(j.Day) != "" {
-		fromDay, toDay = j.Day, j.Day
-	}
-	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), fromDay, toDay)
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), j.From, j.To)
 	if err != nil {
 		return failExport(ctx, &exp, err)
 	}

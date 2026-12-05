@@ -20,7 +20,6 @@ import (
 type Filter struct {
 	From  string `json:"from"`
 	To    string `json:"to"`
-	Day   string `json:"day"`
 	Tz    string `json:"tz"`
 	Event string `json:"event"`
 	Email string `json:"email"`
@@ -40,7 +39,6 @@ func Index(r *web.Request) *web.Response {
 		"logs":  logs,
 		"from":  q.From,
 		"to":    q.To,
-		"day":   q.Day,
 		"tz":    string(clocktz.Parse(q.Tz)),
 		"event": q.Event,
 		"email": q.Email,
@@ -145,11 +143,7 @@ func applyFilter(q Filter) (*model.Builder[models.SecurityLog], error) {
 	if ip := strings.TrimSpace(q.IP); ip != "" {
 		query = query.Where("ip", "like", "%"+ip+"%")
 	}
-	fromDay, toDay := q.From, q.To
-	if fromDay == "" && toDay == "" && strings.TrimSpace(q.Day) != "" {
-		fromDay, toDay = q.Day, q.Day
-	}
-	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), fromDay, toDay)
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), q.From, q.To)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +161,7 @@ func applyFilter(q Filter) (*model.Builder[models.SecurityLog], error) {
 func rangeLabel(q Filter) string {
 	from, to := strings.TrimSpace(q.From), strings.TrimSpace(q.To)
 	if from == "" && to == "" {
-		return fileStamp(q.Day)
+		return ""
 	}
 	if from != "" && to != "" {
 		if from == to {

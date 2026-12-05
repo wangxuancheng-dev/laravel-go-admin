@@ -53,7 +53,6 @@ export default function SecurityLogsIndex({
     logs: CursorPaginator<SecurityLog>;
     from?: string;
     to?: string;
-    day?: string;
     tz?: string;
     event?: string;
     email?: string;

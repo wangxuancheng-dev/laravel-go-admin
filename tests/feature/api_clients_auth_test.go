@@ -18,7 +18,7 @@ func TestAPIClientKeyAuthenticatesWithScopes(t *testing.T) {
 	api := client.WithToken(userToken)
 
 	created := api.PostJSON("/api/v1/clients", map[string]string{
-		"name": "reader", "scopes": "articles.view",
+		"name": "reader", "scopes": "articles:read",
 	}).AssertCreated()
 	key := created.JSON[struct {
 		Key string `json:"key"`
@@ -34,6 +34,9 @@ func TestAPIClientKeyAuthenticatesWithScopes(t *testing.T) {
 
 	api.GetJSON("/api/v1/clients").AssertOK()
 	client.AssertDatabaseHas("api_clients", db.Values{"name": "reader"})
+
+	api.PostJSON("/api/v1/clients", map[string]string{"name": "typo", "scopes": "articles:read,articles.view"}).
+		AssertInvalid("scopes")
 }
 
 func TestAPIClientCanBeRevoked(t *testing.T) {

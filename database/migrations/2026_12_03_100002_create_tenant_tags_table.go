@@ -6,12 +6,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-func addNotesAndTagsToTenants(ctx context.Context) error {
-	if err := schema.Alter(ctx, "tenants", func(table *schema.Blueprint) {
-		table.Text("notes").Nullable()
-	}); err != nil {
-		return err
-	}
+func createTenantTagsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tenant_tags", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("tenant_id").Constrained().CascadeOnDelete()

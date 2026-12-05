@@ -20,7 +20,6 @@ import (
 type Filter struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
-	Day    string `json:"day"` // legacy single-day; used when from/to empty
 	Tz     string `json:"tz"`
 	Method string `json:"method"`
 	Path   string `json:"path"`
@@ -42,7 +41,6 @@ func Index(r *web.Request) *web.Response {
 		"logs":   logs,
 		"from":   q.From,
 		"to":     q.To,
-		"day":    q.Day,
 		"tz":     string(clocktz.Parse(q.Tz)),
 		"method": q.Method,
 		"path":   q.Path,
@@ -155,11 +153,7 @@ func applyFilter(q Filter) (*model.Builder[models.OperationLog], error) {
 		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
 			Where("users.email", "like", "%"+email+"%")
 	}
-	fromDay, toDay := q.From, q.To
-	if fromDay == "" && toDay == "" && strings.TrimSpace(q.Day) != "" {
-		fromDay, toDay = q.Day, q.Day
-	}
-	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), fromDay, toDay)
+	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), q.From, q.To)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +171,7 @@ func applyFilter(q Filter) (*model.Builder[models.OperationLog], error) {
 func rangeLabel(q Filter) string {
 	from, to := strings.TrimSpace(q.From), strings.TrimSpace(q.To)
 	if from == "" && to == "" {
-		return fileStamp(q.Day)
+		return ""
 	}
 	if from != "" && to != "" {
 		if from == to {

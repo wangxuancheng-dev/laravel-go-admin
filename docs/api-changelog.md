@@ -19,8 +19,8 @@ Responses under `/api/v1` include:
 - **Breaking — log pagination**: `GET /api/v1/operation-logs` and `GET /api/v1/security-logs` page by cursor, newest first. Responses carry `data`, `per_page`, `next_cursor`, `next_page_url`, `prev_cursor` and `prev_page_url`; `total`, `last_page`, `current_page` and `links` are gone, and `page` is ignored. Follow `next_page_url` (or pass `cursor=<next_cursor>`) until it is `null`. CSV exports are unchanged.
 - **Deep pages** (superseded 2026-12-05 for users/articles/tasks): `page` on offset-paginated lists stopped at the first 10,000 rows.
 - **OpenAPI coverage**: `GET /api/v1/openapi.json` documents every mounted `/api/v1` path (feature test asserts path+method parity).
-- **Security logs API**: `GET /api/v1/security-logs` and `/security-logs/export` with `day`/`tz`/`event`/`email` filters (`security.view` / scope `security:read`).
-- **Scopes contract**: API client keys accept public scopes (`articles:read`, `tasks:write`, …) mapped to permissions; raw permission slugs and `*` still work.
+- **Security logs API**: `GET /api/v1/security-logs` and `/security-logs/export` with `from`/`to`/`tz`/`event`/`email` filters (`security.view` / scope `security:read`).
+- **Scopes contract**: API client keys accept public scopes (`articles:read`, `tasks:write`, …) mapped to permissions, or `*`. Unknown scopes are rejected.
 - **Service accounts**: `POST /api/v1/clients` with `service: true` creates a key with no user; authorization is scopes-only.
 - **Webhooks**: `GET/POST/DELETE /api/v1/webhooks` (`webhooks.manage`). Deliveries are HMAC-SHA256 signed (`X-Webhook-Signature: sha256=…`), logged with retry UI, and blocked from private/metadata URLs.
 - **Quotas**: Authenticated `/api/v1` traffic is rate-limited per tenant plan (free 60/min + 5k/day, pro 120/min + 50k/day, enterprise 600/min).

@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
+
+	"app/internal/schemautil"
 )
 
 func createUsersTable(ctx context.Context) error {
@@ -23,14 +25,17 @@ func createUsersTable(ctx context.Context) error {
 		table.RememberToken()
 		table.Timestamps()
 		table.SoftDeletes()
+
+		table.Index("deleted_at", "id")
+		table.Index("name")
 	})
 	if err != nil {
 		return err
 	}
-	if err := uniqueAmongActive(ctx, "users_email_unique", "users", "email"); err != nil {
+	if err := schemautil.UniqueAmongActive(ctx, "users_email_unique", "users", "email"); err != nil {
 		return err
 	}
-	if err := uniqueAmongActive(ctx, "users_provider_provider_id_unique", "users", "provider", "provider_id"); err != nil {
+	if err := schemautil.UniqueAmongActive(ctx, "users_provider_provider_id_unique", "users", "provider", "provider_id"); err != nil {
 		return err
 	}
 

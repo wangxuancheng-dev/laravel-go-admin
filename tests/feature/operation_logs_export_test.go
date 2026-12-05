@@ -66,7 +66,8 @@ func TestQueuedOperationLogsExportRespectsDayFilter(t *testing.T) {
 
 	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{
 		ExportID: exp.ID,
-		Day:      "2024-06-15",
+		From:     "2024-06-15",
+		To:       "2024-06-15",
 		Tz:       "UTC",
 	}).AssertSucceeded()
 

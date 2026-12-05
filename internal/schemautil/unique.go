@@ -23,24 +23,3 @@ func UniqueAmongActive(ctx context.Context, name, table string, columns ...strin
 	_, err := db.Exec(ctx, query)
 	return err
 }
-
-// EnsureUniqueAmongActive replaces any existing index of the same name (such as
-// a full unique index from an older create_* migration) with UniqueAmongActive.
-func EnsureUniqueAmongActive(ctx context.Context, name, table string, columns ...string) error {
-	switch db.From(ctx).Dialect() {
-	case db.Postgres:
-		if _, err := db.Exec(ctx, fmt.Sprintf("drop index if exists %s", name)); err != nil {
-			return err
-		}
-	case db.SQLite:
-		if _, err := db.Exec(ctx, fmt.Sprintf("drop index if exists %s", name)); err != nil {
-			return err
-		}
-	default:
-		if _, err := db.Exec(ctx, fmt.Sprintf("drop index %s on %s", name, table)); err != nil {
-			// Index may not exist yet.
-			_ = err
-		}
-	}
-	return UniqueAmongActive(ctx, name, table, columns...)
-}

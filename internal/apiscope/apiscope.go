@@ -36,8 +36,18 @@ func All() []string {
 	return out
 }
 
-// Normalize validates and rewrites a comma-separated scope list.
-// Empty / whitespace becomes "*". Catalog scopes and raw permission slugs are kept.
+// Valid reports whether every scope in a comma-separated list is "*" or in the Catalog.
+func Valid(scopes string) bool {
+	for _, p := range split(scopes) {
+		if _, ok := Catalog[p]; !ok && p != "*" {
+			return false
+		}
+	}
+	return true
+}
+
+// Normalize rewrites a comma-separated scope list without duplicates; empty
+// or any "*" becomes "*". Check it with Valid first.
 func Normalize(scopes string) string {
 	parts := split(scopes)
 	if len(parts) == 0 {
@@ -67,11 +77,7 @@ func Allows(scopes []string, permission string) bool {
 		return true
 	}
 	for _, scope := range scopes {
-		if perms, ok := Catalog[scope]; ok && slices.Contains(perms, permission) {
-			return true
-		}
-		// Backward compatible: raw permission slugs still accepted.
-		if scope == permission {
+		if slices.Contains(Catalog[scope], permission) {
 			return true
 		}
 	}

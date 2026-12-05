@@ -22,5 +22,6 @@ func createTenantOperationsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Index("tenant_id", "status")
+		table.Index("tenant_code")
 	})
 }

@@ -21,6 +21,12 @@ func createTenantsTable(ctx context.Context) error {
 		table.String("stripe_customer_id").Nullable()
 		table.String("stripe_subscription_id").Nullable()
 		table.String("stripe_status").Nullable()
+		table.Text("notes").Nullable()
+		table.Text("storage_config").Nullable()
 		table.Timestamps()
+
+		table.Index("name")
+		table.Index("status", "id")
+		table.Index("plan", "id")
 	})
 }

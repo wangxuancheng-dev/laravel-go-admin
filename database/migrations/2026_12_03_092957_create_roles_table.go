@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
 func createRolesTable(ctx context.Context) error {
@@ -18,5 +20,5 @@ func createRolesTable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return uniqueAmongActive(ctx, "roles_slug_unique", "roles", "slug")
+	return schemautil.UniqueAmongActive(ctx, "roles_slug_unique", "roles", "slug")
 }

@@ -26,7 +26,7 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 2. Plain key (`ck_…`) is returned **once**
 3. Call with `Authorization: Bearer ck_…` or `X-API-Key: ck_…`
 4. `service: true` creates a **tenant service account** (no human user); otherwise the client acts as its owning user
-5. `scopes` is a comma-separated list of public scopes (below), permission slugs, or `*`
+5. `scopes` is a comma-separated list of public scopes (below), or `*`
 6. Service accounts may **update/delete** user-owned records when their scopes allow it, but **cannot create** them (no `user_id`); use a user-linked client for creates
 7. `DELETE /api/v1/clients/{id}` revokes the key
 
@@ -81,9 +81,9 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
 | `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` (needs plan feature `api`) |
 | `GET` | `/api/v1/usage` | `usage.view` + plan feature `metering` |
-| `GET` | `/api/v1/operation-logs?day=&tz=` | `logs.view` |
-| `GET` | `/api/v1/operation-logs/export?day=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
-| `GET` | `/api/v1/security-logs?day=&tz=&event=&email=` | `security.view` |
+| `GET` | `/api/v1/operation-logs?from=&to=&tz=` | `logs.view` |
+| `GET` | `/api/v1/operation-logs/export?from=&to=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
+| `GET` | `/api/v1/security-logs?from=&to=&tz=&event=&email=` | `security.view` |
 | `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
 | CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated) |

@@ -68,7 +68,6 @@ export default function LogsIndex({
     logs: CursorPaginator<OperationLog>;
     from?: string;
     to?: string;
-    day?: string;
     tz?: string;
     method?: string;
     path?: string;
