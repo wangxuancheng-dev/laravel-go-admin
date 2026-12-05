@@ -27,7 +27,7 @@ export function TextField({ id, label, error, hint, ...props }: ComponentProps<t
         <div className="space-y-2">
             <Label htmlFor={id}>{label}</Label>
             <Input id={id} aria-invalid={Boolean(error)} {...props} />
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </div>
     );
@@ -59,7 +59,7 @@ export function DateField({
                 required={required}
                 aria-invalid={Boolean(error)}
             />
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </div>
     );
@@ -120,7 +120,7 @@ export function SelectField({
                         ))}
                 </SelectContent>
             </Select>
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </div>
     );
@@ -142,7 +142,7 @@ export function SwitchField({
     disabled?: boolean;
 }) {
     return (
-        <div className="flex items-center justify-between gap-4 rounded-md border border-zinc-200 px-3 py-2">
+        <div className="flex items-center justify-between gap-4 rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-800">
             <div className="min-w-0 space-y-0.5">
                 <Label htmlFor={id}>{label}</Label>
                 {description ? <p className="text-xs text-zinc-500">{description}</p> : null}
@@ -192,7 +192,7 @@ export function RadioField({
                     );
                 })}
             </RadioGroup>
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </fieldset>
     );

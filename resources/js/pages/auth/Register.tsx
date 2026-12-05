@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -45,7 +46,7 @@ export default function Register() {
     return (
         <>
             <Head title={t('Create account')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 px-4">
+            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Create account')}</CardTitle>
@@ -112,14 +113,20 @@ export default function Register() {
                                 {form.processing ? t('Creating...') : t('Create account')}
                             </Button>
                             <p className="text-center text-sm">
-                                <Link href="/login" className="text-zinc-600 underline-offset-4 hover:underline">
+                                <Link
+                                    href="/login"
+                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
+                                >
                                     {t('Back to sign in')}
                                 </Link>
                             </p>
                         </form>
                     </CardContent>
                 </Card>
-                <LocaleSwitcher />
+                <div className="flex items-center gap-1">
+                    <LocaleSwitcher />
+                    <ThemeSwitcher />
+                </div>
             </div>
         </>
     );

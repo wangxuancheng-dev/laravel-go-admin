@@ -88,7 +88,9 @@ export function MarkdownField({
         setUploading(true);
         try {
             for (const file of images) {
-                const uploaded = await uploadMediaFile(base, file, { source: 'article' });
+                const uploaded = await uploadMediaFile(base, file, {
+                    source: 'article',
+                });
                 const alt = uploaded.name.replace(/\.[^.]+$/, '');
                 insertAtCursor(`\n![${alt}](${uploaded.url})\n`);
             }
@@ -123,7 +125,7 @@ export function MarkdownField({
         <div className={cn('space-y-2', className)}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label htmlFor={id}>{label}</Label>
-                <div className="flex rounded-lg bg-zinc-100 p-1">
+                <div className="flex rounded-lg bg-zinc-100 dark:bg-zinc-800 p-1">
                     {(
                         [
                             ['write', t('Write')],
@@ -137,8 +139,8 @@ export function MarkdownField({
                             className={cn(
                                 'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
                                 mode === valueMode
-                                    ? 'bg-white text-zinc-900 shadow-sm'
-                                    : 'text-zinc-500 hover:text-zinc-800',
+                                    ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 shadow-sm'
+                                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200',
                             )}
                             onClick={() => setMode(valueMode)}
                         >
@@ -148,9 +150,9 @@ export function MarkdownField({
                 </div>
             </div>
 
-            <div className="overflow-hidden rounded-md border border-zinc-200 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm">
                 {showWrite ? (
-                    <div className="flex flex-wrap items-center gap-1 border-b border-zinc-200 bg-zinc-50 px-2 py-1.5">
+                    <div className="flex flex-wrap items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1.5">
                         <Button
                             type="button"
                             variant="ghost"
@@ -242,28 +244,34 @@ export function MarkdownField({
                             onPaste={onPaste}
                             className={cn(
                                 'min-h-64 rounded-none border-0 font-mono text-sm shadow-none focus-visible:ring-0',
-                                mode === 'split' && 'md:border-r md:border-zinc-200',
+                                mode === 'split' &&
+                                    'md:border-r md:border-zinc-200 dark:border-zinc-800 dark:md:border-zinc-800',
                             )}
                             placeholder={t('Write Markdown…')}
                         />
                     ) : null}
                     {showPreview ? (
                         <div
-                            className={cn('min-h-64 overflow-auto bg-zinc-50/60 p-4', mode === 'preview' && 'bg-white')}
+                            className={cn(
+                                'min-h-64 overflow-auto bg-zinc-50 dark:bg-zinc-900/60 p-4',
+                                mode === 'preview' && 'bg-white dark:bg-zinc-950',
+                            )}
                         >
                             {value.trim() ? (
                                 <MarkdownPreview value={value} />
                             ) : (
-                                <p className="text-sm text-zinc-400">{t('Nothing to preview yet.')}</p>
+                                <p className="text-sm text-zinc-400 dark:text-zinc-500">
+                                    {t('Nothing to preview yet.')}
+                                </p>
                             )}
                         </div>
                     ) : null}
                 </div>
             </div>
 
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             {canUpload && !hint ? (
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {t('Paste or drop images to upload them to the media library.')}
                 </p>
             ) : null}

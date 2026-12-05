@@ -130,7 +130,9 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
     function tabClass(active: boolean) {
         return cn(
             'group relative flex max-w-[11rem] shrink-0 items-center border-b-2 text-xs transition-colors',
-            active ? 'border-zinc-900 text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-800',
+            active
+                ? 'border-zinc-900 text-zinc-900 dark:border-zinc-50 dark:text-zinc-50'
+                : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200',
         );
     }
 
@@ -159,7 +161,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                     <button
                         type="button"
                         className={cn(
-                            'mr-1 rounded-sm p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700',
+                            'mr-1 rounded-sm p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-300',
                             !active && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
                         )}
                         aria-label={t('Close tab')}
@@ -177,7 +179,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
     }
 
     return (
-        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-3">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-950">
             <div className="flex min-w-0 flex-1 items-end md:hidden">
                 <DropdownMenu open={mobileOpen} onOpenChange={setMobileOpen}>
                     <DropdownMenuTrigger asChild>
@@ -188,21 +190,21 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                             className="h-8 max-w-full justify-between gap-2 px-2 text-xs"
                         >
                             <span className="truncate">{current?.title ?? homeTitle}</span>
-                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="min-w-48">
                         {visible.map((tab) => (
                             <DropdownMenuItem
                                 key={tab.href}
-                                className={cn(tab.href === path && 'bg-zinc-100 font-medium')}
+                                className={cn(tab.href === path && 'bg-zinc-100 font-medium dark:bg-zinc-800')}
                                 onSelect={() => activate(tab.href)}
                             >
                                 <span className="flex-1 truncate">{tab.title}</span>
                                 {visible.length > 1 ? (
                                     <button
                                         type="button"
-                                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-700 dark:hover:text-zinc-300"
                                         aria-label={t('Close tab')}
                                         onClick={(event) => {
                                             event.preventDefault();

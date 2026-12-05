@@ -69,7 +69,10 @@ export default function ProfileEdit({
             confirmLabel: t('Remove'),
             destructive: true,
         });
-        if (ok) removePasskey.delete(`${base}/profile/passkeys/${key.id}`, { preserveScroll: true });
+        if (ok)
+            removePasskey.delete(`${base}/profile/passkeys/${key.id}`, {
+                preserveScroll: true,
+            });
     }
 
     async function signOutOthers() {
@@ -79,7 +82,10 @@ export default function ProfileEdit({
             confirmLabel: t('Sign out other sessions'),
             destructive: true,
         });
-        if (ok) sessions.post(`${base}/profile/sessions/logout-others`, { preserveScroll: true });
+        if (ok)
+            sessions.post(`${base}/profile/sessions/logout-others`, {
+                preserveScroll: true,
+            });
     }
 
     async function addPasskey() {
@@ -231,7 +237,7 @@ export default function ProfileEdit({
                     <CardContent className="space-y-3">
                         <ul className="space-y-2 text-sm">
                             {passkeys.length === 0 ? (
-                                <li className="text-zinc-500">{t('No passkeys yet.')}</li>
+                                <li className="text-zinc-500 dark:text-zinc-400">{t('No passkeys yet.')}</li>
                             ) : (
                                 passkeys.map((key) => (
                                     <li

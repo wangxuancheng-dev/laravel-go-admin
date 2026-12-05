@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { OPEN_COMMAND_PALETTE } from '@/components/command-palette';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -31,6 +32,7 @@ export function HeaderTools() {
             <NotificationBell />
             <TimezoneSwitcher />
             <LocaleSwitcher />
+            <ThemeSwitcher />
         </div>
     );
 }

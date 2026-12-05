@@ -161,7 +161,10 @@ export default function TenantsIndex({
                         },
                         plan: { label: t('Plan'), display: (value) => t(value) },
                         tag: { label: t('Tag') },
-                        ending: { label: t('Plan ends'), display: (value) => t(endingLabels[value] ?? value) },
+                        ending: {
+                            label: t('Plan ends'),
+                            display: (value) => t(endingLabels[value] ?? value),
+                        },
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
@@ -194,7 +197,10 @@ export default function TenantsIndex({
                             className="w-full sm:w-40"
                             clearable
                             placeholder={t('All tags')}
-                            options={(allTags ?? []).map((name) => ({ value: name, label: name }))}
+                            options={(allTags ?? []).map((name) => ({
+                                value: name,
+                                label: name,
+                            }))}
                             value={list.values.tag}
                             onChange={(value) => list.set({ tag: value })}
                         />

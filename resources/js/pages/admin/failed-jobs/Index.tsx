@@ -95,7 +95,9 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
     return (
         <Page title={t('Failed jobs')}>
             {!enabled ? (
-                <p className="text-sm text-zinc-500">{t('Failed job storage is not enabled for this queue driver.')}</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                    {t('Failed job storage is not enabled for this queue driver.')}
+                </p>
             ) : (
                 <DataTable columns={columns} data={jobs} />
             )}

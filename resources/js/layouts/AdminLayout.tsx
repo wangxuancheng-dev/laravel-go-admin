@@ -44,14 +44,14 @@ export default function AdminLayout({ children }: PropsWithChildren) {
             <ConfirmProvider>
                 <Toaster />
                 <CommandPalette />
-                <div className="flex h-dvh flex-col overflow-hidden bg-white text-zinc-900">
+                <div className="flex h-dvh flex-col overflow-hidden bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
                     {impersonating ? (
-                        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+                        <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p>
                                     {t('Viewing as {email}', { email: impersonating.email })}
                                     {impersonating.tenant ? (
-                                        <span className="text-amber-800">
+                                        <span className="text-amber-800 dark:text-amber-200">
                                             {' '}
                                             ({t('tenant')} {impersonating.tenant})
                                         </span>
@@ -60,7 +60,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="border-amber-300 bg-white"
+                                    className="border-amber-300 bg-white dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
                                     disabled={leaving}
                                     onClick={() => leaveRun((opts) => router.post('/impersonation/leave', {}, opts))}
                                 >
@@ -73,20 +73,20 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                     <div className="flex min-h-0 flex-1">
                         <aside
                             className={cn(
-                                'hidden h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-zinc-50/40 transition-[width] duration-200 ease-linear md:flex',
+                                'hidden h-full min-h-0 shrink-0 flex-col overflow-hidden border-r border-zinc-200 bg-zinc-50/40 transition-[width] duration-200 ease-linear md:flex dark:border-zinc-800 dark:bg-zinc-900/40',
                                 collapsed ? 'w-14' : 'w-64',
                             )}
                         >
                             <Brand collapsed={collapsed} consoleName={consoleName} name={props.name} />
                             <Separator />
                             <NavLinks collapsed={collapsed} />
-                            <div className="mt-auto shrink-0 border-t border-zinc-200 p-2">
+                            <div className="mt-auto shrink-0 border-t border-zinc-200 p-2 dark:border-zinc-800">
                                 <NavUser collapsed={collapsed} />
                             </div>
                         </aside>
 
-                        <div className="flex min-w-0 flex-1 flex-col bg-white">
-                            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 px-3">
+                        <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-950">
+                            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 px-3 dark:border-zinc-800">
                                 <div className="flex min-w-0 flex-1 items-center gap-2">
                                     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
                                         <SheetTrigger asChild>
@@ -100,13 +100,13 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                             </Button>
                                         </SheetTrigger>
                                         <SheetContent className="w-72 p-0">
-                                            <div className="shrink-0 border-b border-zinc-200">
+                                            <div className="shrink-0 border-b border-zinc-200 dark:border-zinc-800">
                                                 <Brand consoleName={consoleName} name={props.name} />
                                                 <SheetTitle className="sr-only">{props.name}</SheetTitle>
                                             </div>
                                             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                                                 <NavLinks onNavigate={() => setMenuOpen(false)} />
-                                                <div className="mt-auto shrink-0 border-t border-zinc-200 p-2">
+                                                <div className="mt-auto shrink-0 border-t border-zinc-200 p-2 dark:border-zinc-800">
                                                     <NavUser side="top" />
                                                 </div>
                                             </div>
@@ -146,7 +146,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                 homeTitle={homeTitle}
                             />
 
-                            <main className="min-h-0 flex-1 overflow-y-auto bg-zinc-50/50">
+                            <main className="min-h-0 flex-1 overflow-y-auto bg-zinc-50/50 dark:bg-zinc-900/40">
                                 <div className="mx-auto flex w-full flex-col gap-4 p-4 md:gap-6 md:p-6">{children}</div>
                             </main>
                         </div>

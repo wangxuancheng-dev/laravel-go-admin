@@ -61,19 +61,19 @@ function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void })
             <button
                 type="button"
                 onClick={onOpen}
-                className="shrink-0 cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                className="shrink-0 cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 dark:ring-zinc-600"
                 aria-label={file.name}
             >
                 <img
                     src={file.url}
                     alt=""
-                    className="h-12 w-12 rounded-md border border-zinc-200 bg-zinc-50 object-cover"
+                    className="h-12 w-12 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 object-cover"
                 />
             </button>
         );
     }
     return (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-400">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-400 dark:text-zinc-500">
             <FileIcon className="h-5 w-5" />
         </div>
     );
@@ -110,7 +110,10 @@ export default function MediaIndex({
     const list = useListQuery(
         `${base}/media`,
         { q, kind, source, used, sort, dir },
-        { sortable: ['id', 'name', 'size', 'created_at'], fixed: { trash: trash ? '1' : undefined } },
+        {
+            sortable: ['id', 'name', 'size', 'created_at'],
+            fixed: { trash: trash ? '1' : undefined },
+        },
     );
 
     function openFile(file: MediaFile) {
@@ -134,12 +137,12 @@ export default function MediaIndex({
                             <div className="min-w-0 space-y-0.5">
                                 <button
                                     type="button"
-                                    className="block max-w-full truncate text-left font-medium text-zinc-900 underline-offset-4 hover:underline"
+                                    className="block max-w-full truncate text-left font-medium text-zinc-900 dark:text-zinc-50 underline-offset-4 hover:underline"
                                     onClick={() => openFile(file)}
                                 >
                                     {file.name}
                                 </button>
-                                <p className="truncate text-xs text-zinc-500">{file.mime}</p>
+                                <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{file.mime}</p>
                             </div>
                         </div>
                     );
@@ -156,7 +159,7 @@ export default function MediaIndex({
                 cell: ({ row }) => {
                     const usages = row.original.usages ?? [];
                     if (!usages.length) {
-                        return <span className="text-sm text-zinc-400">{t('Unused')}</span>;
+                        return <span className="text-sm text-zinc-400 dark:text-zinc-500">{t('Unused')}</span>;
                     }
                     return (
                         <div className="flex min-w-0 flex-col gap-1.5 md:min-w-44">
@@ -168,13 +171,16 @@ export default function MediaIndex({
                                     <Link
                                         key={`${usage.type}-${usage.id}`}
                                         href={usage.href}
-                                        className="truncate text-sm text-zinc-700 underline-offset-2 hover:underline"
+                                        className="truncate text-sm text-zinc-700 dark:text-zinc-300 underline-offset-2 hover:underline"
                                         title={usage.label}
                                     >
                                         {usage.type === 'article' ? t('Article') : usage.type}: {usage.label}
                                     </Link>
                                 ) : (
-                                    <span key={`${usage.type}-${usage.id}`} className="truncate text-sm text-zinc-700">
+                                    <span
+                                        key={`${usage.type}-${usage.id}`}
+                                        className="truncate text-sm text-zinc-700 dark:text-zinc-300"
+                                    >
                                         {usage.label}
                                     </span>
                                 ),
@@ -195,7 +201,9 @@ export default function MediaIndex({
             column.accessor('created_at', {
                 header: t('Created'),
                 cell: (info) => (
-                    <span className="whitespace-nowrap text-sm text-zinc-600">{formatDateTime(info.getValue())}</span>
+                    <span className="whitespace-nowrap text-sm text-zinc-600 dark:text-zinc-400">
+                        {formatDateTime(info.getValue())}
+                    </span>
                 ),
             }),
             ...(manage

@@ -21,7 +21,7 @@ export function OperationStatusBadge({ status }: { status: TenantOperation['stat
     if (status === 'failed') return <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>;
     return (
         <Badge variant="secondary" className="gap-1">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-zinc-500 dark:bg-zinc-400" />
             {status === 'queued' ? t('Queued') : t('Running')}
         </Badge>
     );
@@ -40,7 +40,10 @@ export function RetryOperationButton({ operation }: { operation: TenantOperation
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Retry {kind} on {tenant}?', { kind, tenant: operation.tenant_code }),
+                    title: t('Retry {kind} on {tenant}?', {
+                        kind,
+                        tenant: operation.tenant_code,
+                    }),
                     description: destructive
                         ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
                         : t('This queues the same operation again.'),

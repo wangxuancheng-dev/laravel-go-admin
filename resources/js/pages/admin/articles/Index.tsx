@@ -54,7 +54,11 @@ export default function ArticlesIndex({
     const list = useListQuery(
         '/articles',
         { q, published, sort, dir },
-        { sortable: SORTABLE, fixed: { trash: trash ? '1' : undefined }, onVisit: () => setRowSelection({}) },
+        {
+            sortable: SORTABLE,
+            fixed: { trash: trash ? '1' : undefined },
+            onVisit: () => setRowSelection({}),
+        },
     );
 
     async function bulkPublish(next: boolean) {
@@ -62,8 +66,12 @@ export default function ArticlesIndex({
             () =>
                 confirm({
                     title: next
-                        ? t('Publish {count} selected articles?', { count: selectedIds.length })
-                        : t('Unpublish {count} selected articles?', { count: selectedIds.length }),
+                        ? t('Publish {count} selected articles?', {
+                              count: selectedIds.length,
+                          })
+                        : t('Unpublish {count} selected articles?', {
+                              count: selectedIds.length,
+                          }),
                     confirmLabel: next ? t('Publish') : t('Unpublish'),
                 }),
             (opts) => router.post('/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
@@ -75,7 +83,9 @@ export default function ArticlesIndex({
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Move {count} selected articles to trash?', { count: selectedIds.length }),
+                    title: t('Move {count} selected articles to trash?', {
+                        count: selectedIds.length,
+                    }),
                     description: t('You can restore them later from the trash.'),
                     confirmLabel: t('Move to trash'),
                     destructive: true,

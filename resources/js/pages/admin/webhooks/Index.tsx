@@ -77,7 +77,9 @@ export default function WebhooksIndex({
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Rotate the signing secret for {url}?', { url: webhook.url }),
+                    title: t('Rotate the signing secret for {url}?', {
+                        url: webhook.url,
+                    }),
                     description: t(
                         'Deliveries are signed with the new secret right away; the receiver must be updated.',
                     ),
@@ -168,7 +170,9 @@ export default function WebhooksIndex({
             deliveryHelper.accessor('error', {
                 header: t('Error'),
                 cell: (info) => (
-                    <span className="line-clamp-2 max-w-xs text-xs text-zinc-500">{info.getValue() ?? '—'}</span>
+                    <span className="line-clamp-2 max-w-xs text-xs text-zinc-500 dark:text-zinc-400">
+                        {info.getValue() ?? '—'}
+                    </span>
                 ),
             }),
             deliveryHelper.accessor('created_at', {
@@ -248,7 +252,7 @@ export default function WebhooksIndex({
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <h2 className="text-lg font-semibold">{t('Recent deliveries')}</h2>
                         <div className="space-y-1">
-                            <Label htmlFor="delivery-status" className="text-xs text-zinc-500">
+                            <Label htmlFor="delivery-status" className="text-xs text-zinc-500 dark:text-zinc-400">
                                 {t('Status')}
                             </Label>
                             <select
@@ -266,7 +270,9 @@ export default function WebhooksIndex({
                     <DataTable
                         columns={deliveryColumns}
                         data={deliveries.data}
-                        empty={listEmptyMessage(t, deliveryFilter, { empty: t('No deliveries yet.') })}
+                        empty={listEmptyMessage(t, deliveryFilter, {
+                            empty: t('No deliveries yet.'),
+                        })}
                     />
                     <Pagination paginator={deliveries} />
                 </div>

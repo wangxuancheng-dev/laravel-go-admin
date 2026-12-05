@@ -6,6 +6,7 @@ import { AuthNotice } from '@/components/auth-notice';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,7 +60,7 @@ export default function Login() {
     return (
         <>
             <Head title={t('Sign in')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 px-4">
+            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{props.name}</CardTitle>
@@ -88,7 +89,7 @@ export default function Login() {
                                 onChange={(event) => form.setData('password', event.target.value)}
                                 error={form.errors.password}
                             />
-                            <label className="flex items-center gap-2 text-sm text-zinc-600">
+                            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
                                 <input
                                     type="checkbox"
                                     checked={form.data.remember}
@@ -150,13 +151,15 @@ export default function Login() {
                             <p className="text-center text-sm">
                                 <Link
                                     href="/forgot-password"
-                                    className="text-zinc-600 underline-offset-4 hover:underline"
+                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
                                 >
                                     {t('Forgot password')}
                                 </Link>
                             </p>
                             {props.demo && (
-                                <p className="text-xs text-zinc-500">{t('Demo')}: admin@example.com / Admin123</p>
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                    {t('Demo')}: admin@example.com / Admin123
+                                </p>
                             )}
                         </form>
                     </CardContent>
@@ -164,6 +167,7 @@ export default function Login() {
                 <div className="flex items-center gap-1">
                     <TimezoneSwitcher />
                     <LocaleSwitcher />
+                    <ThemeSwitcher />
                 </div>
             </div>
         </>

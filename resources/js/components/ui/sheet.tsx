@@ -16,7 +16,7 @@ export function SheetContent({ className, children, ...props }: ComponentProps<t
             <DialogPrimitive.Content
                 aria-describedby={undefined}
                 className={cn(
-                    'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white p-4 shadow-xl focus:outline-none',
+                    'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-white p-4 shadow-xl focus:outline-none dark:bg-zinc-900',
                     className,
                 )}
                 {...props}

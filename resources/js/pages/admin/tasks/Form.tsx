@@ -60,7 +60,7 @@ export default function TaskForm({ task }: { task: Task | null }) {
                             </label>
                             <select
                                 id="status"
-                                className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm"
+                                className="flex h-10 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-sm"
                                 value={form.data.status}
                                 onChange={(e) => form.setData('status', e.target.value)}
                             >

@@ -10,7 +10,13 @@ import { toast } from '@/lib/toast';
 import { cn, useBase } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-type NotificationItem = { id: number; title: string; body: string; read_at: string | null; created_at: string };
+type NotificationItem = {
+    id: number;
+    title: string;
+    body: string;
+    read_at: string | null;
+    created_at: string;
+};
 
 const PREVIEW = 5;
 const PANEL_WIDTH = 320;
@@ -110,7 +116,9 @@ export function NotificationBell() {
 
     async function markRead(item: NotificationItem) {
         if (item.read_at) return;
-        await requestJSON(`${base}/notifications/${item.id}/read`, { method: 'POST' });
+        await requestJSON(`${base}/notifications/${item.id}/read`, {
+            method: 'POST',
+        });
         setItems(
             (list) => list?.map((n) => (n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)) ?? null,
         );
@@ -119,7 +127,13 @@ export function NotificationBell() {
 
     async function markAll() {
         await requestJSON(`${base}/notifications/read-all`, { method: 'POST' });
-        setItems((list) => list?.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })) ?? null);
+        setItems(
+            (list) =>
+                list?.map((n) => ({
+                    ...n,
+                    read_at: n.read_at ?? new Date().toISOString(),
+                })) ?? null,
+        );
         setUnread(0);
     }
 
@@ -148,14 +162,14 @@ export function NotificationBell() {
                         role="dialog"
                         aria-label={t('Notifications')}
                         style={{ ...position, width: PANEL_WIDTH }}
-                        className="fixed z-50 max-w-[calc(100vw-1rem)] rounded-xl border border-zinc-200 bg-white shadow-xl"
+                        className="fixed z-50 max-w-[calc(100vw-1rem)] rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900"
                     >
-                        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2">
+                        <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2 dark:border-zinc-800">
                             <span className="text-sm font-medium">{t('Notifications')}</span>
                             {unread > 0 ? (
                                 <button
                                     type="button"
-                                    className="text-xs text-zinc-500 hover:text-zinc-900"
+                                    className="text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
                                     onClick={() =>
                                         void markAll().catch(() => toast.error(t('Could not update notifications.')))
                                     }
@@ -166,9 +180,11 @@ export function NotificationBell() {
                         </div>
                         <ul className="max-h-80 overflow-y-auto">
                             {items === null ? (
-                                <li className="px-4 py-6 text-center text-sm text-zinc-500">{t('Loading...')}</li>
+                                <li className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                    {t('Loading...')}
+                                </li>
                             ) : items.length === 0 ? (
-                                <li className="px-4 py-6 text-center text-sm text-zinc-500">
+                                <li className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                                     {t('No notifications yet.')}
                                 </li>
                             ) : (
@@ -177,8 +193,8 @@ export function NotificationBell() {
                                         <button
                                             type="button"
                                             className={cn(
-                                                'flex w-full gap-2 px-4 py-3 text-left hover:bg-zinc-50',
-                                                !item.read_at && 'bg-sky-50/50',
+                                                'flex w-full gap-2 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800',
+                                                !item.read_at && 'bg-sky-50/50 dark:bg-sky-950/30',
                                             )}
                                             onClick={() =>
                                                 void markRead(item).catch(() =>
@@ -197,10 +213,10 @@ export function NotificationBell() {
                                                 <span className="block truncate text-sm font-medium">
                                                     {t(item.title)}
                                                 </span>
-                                                <span className="line-clamp-2 text-xs text-zinc-600">
+                                                <span className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
                                                     {t(item.body)}
                                                 </span>
-                                                <span className="mt-1 block text-[11px] text-zinc-400">
+                                                <span className="mt-1 block text-[11px] text-zinc-400 dark:text-zinc-500">
                                                     {formatDateTime(item.created_at)}
                                                 </span>
                                             </span>
@@ -209,10 +225,10 @@ export function NotificationBell() {
                                 ))
                             )}
                         </ul>
-                        <div className="border-t border-zinc-100 px-4 py-2 text-center">
+                        <div className="border-t border-zinc-100 px-4 py-2 text-center dark:border-zinc-800">
                             <Link
                                 href={`${base}/notifications`}
-                                className="text-xs text-zinc-600 hover:text-zinc-900"
+                                className="text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
                                 onClick={() => setOpen(false)}
                             >
                                 {t('View all notifications')}

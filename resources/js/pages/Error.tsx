@@ -28,10 +28,12 @@ export default function Error({ error }: Props) {
     return (
         <>
             <Head title={String(error.status)} />
-            <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-6">
+            <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-900 px-6">
                 <main className="max-w-md space-y-4 text-center">
-                    <p className="text-5xl font-semibold tracking-tight text-zinc-900">{error.status}</p>
-                    <p className="text-zinc-600">{t(message)}</p>
+                    <p className="text-5xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+                        {error.status}
+                    </p>
+                    <p className="text-zinc-600 dark:text-zinc-400">{t(message)}</p>
                     <Button asChild variant="outline">
                         <Link href="/">{t('Back to home')}</Link>
                     </Button>

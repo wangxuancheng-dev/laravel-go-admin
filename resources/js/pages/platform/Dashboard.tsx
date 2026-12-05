@@ -14,7 +14,13 @@ export default function PlatformDashboard({
     top_usage: topUsage = [],
     usage_days: usageDays = 7,
 }: {
-    stats: { tenants: number; ready: number; pending: number; suspended: number; ending: number };
+    stats: {
+        tenants: number;
+        ready: number;
+        pending: number;
+        suspended: number;
+        ending: number;
+    };
     active_ops?: TenantOperation[];
     failed_ops?: TenantOperation[];
     top_usage?: TenantCalls[];
@@ -60,7 +66,13 @@ export default function PlatformDashboard({
     );
 }
 
-type TenantCalls = { tenant_id: number; code: string; name: string; plan: string; calls: number };
+type TenantCalls = {
+    tenant_id: number;
+    code: string;
+    name: string;
+    plan: string;
+    calls: number;
+};
 
 /** The tenants making the most API calls, to watch quotas and abuse. */
 function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
@@ -70,16 +82,16 @@ function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
     return (
         <section className="space-y-3">
             <div>
-                <h2 className="text-sm font-semibold text-zinc-800">
+                <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                     {t('Top API usage, last {days} days', { days })}
                 </h2>
             </div>
             {rows.length === 0 ? (
-                <p className="text-sm text-zinc-500">{t('No API usage recorded yet.')}</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No API usage recorded yet.')}</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+                <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
                     <table className="w-full text-sm">
-                        <thead className="bg-zinc-50 text-left text-zinc-500">
+                        <thead className="bg-zinc-50 dark:bg-zinc-900 text-left text-zinc-500 dark:text-zinc-400">
                             <tr>
                                 <th className="w-10 px-3 py-2">#</th>
                                 <th className="px-3 py-2">{t('Tenant')}</th>
@@ -89,8 +101,8 @@ function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
                         </thead>
                         <tbody>
                             {rows.map((row, index) => (
-                                <tr key={row.tenant_id} className="border-t border-zinc-100">
-                                    <td className="px-3 py-2 text-zinc-500">{index + 1}</td>
+                                <tr key={row.tenant_id} className="border-t border-zinc-100 dark:border-zinc-800">
+                                    <td className="px-3 py-2 text-zinc-500 dark:text-zinc-400">{index + 1}</td>
                                     <td className="px-3 py-2">
                                         <Link
                                             className="font-medium underline-offset-4 hover:underline"
@@ -98,15 +110,19 @@ function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
                                         >
                                             {row.name || row.code}
                                         </Link>
-                                        <span className="ml-2 font-mono text-xs text-zinc-500">{row.code}</span>
+                                        <span className="ml-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                                            {row.code}
+                                        </span>
                                     </td>
                                     <td className="px-3 py-2">{t(row.plan || 'free')}</td>
                                     <td className="px-3 py-2">
                                         <div className="flex items-center gap-2">
-                                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-100">
+                                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
                                                 <div
                                                     className="h-full rounded-full bg-zinc-700"
-                                                    style={{ width: `${max > 0 ? (row.calls / max) * 100 : 0}%` }}
+                                                    style={{
+                                                        width: `${max > 0 ? (row.calls / max) * 100 : 0}%`,
+                                                    }}
                                                 />
                                             </div>
                                             <span className="tabular-nums">{row.calls.toLocaleString()}</span>
@@ -140,20 +156,20 @@ function OpsSection({
     return (
         <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-zinc-800">{title}</h2>
+                <h2 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{title}</h2>
                 <Link
                     href={viewAll}
-                    className="text-sm text-zinc-500 underline-offset-4 hover:text-zinc-800 hover:underline"
+                    className="text-sm text-zinc-500 underline-offset-4 hover:text-zinc-800 hover:underline dark:text-zinc-400 dark:hover:text-zinc-200"
                 >
                     {t('View all')}
                 </Link>
             </div>
             {rows.length === 0 ? (
-                <p className="text-sm text-zinc-500">{empty}</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">{empty}</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+                <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
                     <table className="w-full text-sm">
-                        <thead className="bg-zinc-50 text-left text-zinc-500">
+                        <thead className="bg-zinc-50 dark:bg-zinc-900 text-left text-zinc-500 dark:text-zinc-400">
                             <tr>
                                 <th className="px-3 py-2">{t('Tenant')}</th>
                                 <th className="px-3 py-2">{t('Kind')}</th>
@@ -165,7 +181,7 @@ function OpsSection({
                         </thead>
                         <tbody>
                             {rows.map((row) => (
-                                <tr key={row.id} className="border-t border-zinc-100">
+                                <tr key={row.id} className="border-t border-zinc-100 dark:border-zinc-800">
                                     <td className="px-3 py-2">
                                         <Link
                                             className="font-mono text-xs underline-offset-4 hover:underline"
@@ -179,7 +195,7 @@ function OpsSection({
                                         <OperationStatusBadge status={row.status} />
                                     </td>
                                     <td
-                                        className="max-w-xs truncate px-3 py-2 text-zinc-600"
+                                        className="max-w-xs truncate px-3 py-2 text-zinc-600 dark:text-zinc-400"
                                         title={row.message ?? undefined}
                                     >
                                         {row.message || '—'}

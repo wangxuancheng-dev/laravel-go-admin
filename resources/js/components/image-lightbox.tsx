@@ -29,7 +29,7 @@ export function ImageLightbox({ image, onClose }: { image: LightboxImage | null;
                     <DialogClose asChild>
                         <button
                             type="button"
-                            className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                            className="rounded-md p-1.5 text-zinc-400 dark:text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100"
                             aria-label={t('Close')}
                         >
                             <X className="h-4 w-4" />

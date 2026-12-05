@@ -52,7 +52,7 @@ function NumberedPagination<T>({ paginator }: { paginator: Paginator<T> }) {
     return (
         <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-zinc-500">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
                     {t('Page {page} of {pages} · {total} total', {
                         page: paginator.current_page,
                         pages: paginator.last_page,
@@ -75,7 +75,10 @@ function NumberedPagination<T>({ paginator }: { paginator: Paginator<T> }) {
                                 </Link>
                             </Button>
                         ) : (
-                            <span key={`gap-${index}`} className="hidden px-1 text-sm text-zinc-400 sm:inline">
+                            <span
+                                key={`gap-${index}`}
+                                className="hidden px-1 text-sm text-zinc-400 sm:inline dark:text-zinc-500"
+                            >
                                 …
                             </span>
                         ),
@@ -103,7 +106,7 @@ function NumberedPagination<T>({ paginator }: { paginator: Paginator<T> }) {
                 </nav>
             </div>
             {capped ? (
-                <p className="text-right text-xs text-zinc-500">
+                <p className="text-right text-xs text-zinc-500 dark:text-zinc-400">
                     {t('Only the first {pages} pages can be opened. Narrow the filters to find older records.', {
                         pages: reachable,
                     })}

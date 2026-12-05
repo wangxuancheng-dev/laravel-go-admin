@@ -41,11 +41,17 @@ describe('ConfirmProvider', () => {
     });
 
     it('waits for the required text before confirming', async () => {
-        const results = open({ title: 'Delete tenant?', confirmLabel: 'Delete tenant', requireText: 'acme' });
+        const results = open({
+            title: 'Delete tenant?',
+            confirmLabel: 'Delete tenant',
+            requireText: 'acme',
+        });
         const button = await screen.findByRole('button', { name: 'Delete tenant' });
 
         expect(button).toHaveProperty('disabled', true);
-        fireEvent.change(screen.getByLabelText('Type acme to confirm'), { target: { value: 'acme' } });
+        fireEvent.change(screen.getByLabelText('Type acme to confirm'), {
+            target: { value: 'acme' },
+        });
         expect(button).toHaveProperty('disabled', false);
 
         await act(async () => fireEvent.click(button));

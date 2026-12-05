@@ -156,7 +156,9 @@ export default function TasksIndex({
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Delete {count} selected tasks?', { count: selectedIds.length }),
+                    title: t('Delete {count} selected tasks?', {
+                        count: selectedIds.length,
+                    }),
                     description: t("This can't be undone."),
                     confirmLabel: t('Delete'),
                     destructive: true,
@@ -182,7 +184,9 @@ export default function TasksIndex({
                     list={list}
                     search="q"
                     searchPlaceholder={t('Title')}
-                    fields={{ status: { label: t('Status'), display: (value) => t(value) } }}
+                    fields={{
+                        status: { label: t('Status'), display: (value) => t(value) },
+                    }}
                 >
                     <FilterField id="status" label={t('Status')}>
                         <select

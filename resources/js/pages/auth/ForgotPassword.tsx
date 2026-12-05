@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { AuthNotice } from '@/components/auth-notice';
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,7 +22,7 @@ export default function ForgotPassword() {
     return (
         <>
             <Head title={t('Forgot password')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 px-4">
+            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Forgot password')}</CardTitle>
@@ -44,7 +45,10 @@ export default function ForgotPassword() {
                                 {form.processing ? t('Sending...') : t('Email password reset link')}
                             </Button>
                             <p className="text-center text-sm">
-                                <Link href="/login" className="text-zinc-600 underline-offset-4 hover:underline">
+                                <Link
+                                    href="/login"
+                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
+                                >
                                     {t('Back to sign in')}
                                 </Link>
                             </p>
@@ -54,6 +58,7 @@ export default function ForgotPassword() {
                 <div className="flex items-center gap-1">
                     <TimezoneSwitcher />
                     <LocaleSwitcher />
+                    <ThemeSwitcher />
                 </div>
             </div>
         </>

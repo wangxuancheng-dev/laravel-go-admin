@@ -34,7 +34,9 @@ export function CopyButton({ value, label }: { value: string; label?: string }) 
 export function SecretValue({ value }: { value: string }) {
     return (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-            <p className="min-w-0 flex-1 break-all rounded-md bg-white/70 px-3 py-2 font-mono text-sm">{value}</p>
+            <p className="min-w-0 flex-1 break-all rounded-md bg-white dark:bg-zinc-950/70 px-3 py-2 font-mono text-sm">
+                {value}
+            </p>
             <CopyButton value={value} />
         </div>
     );

@@ -31,9 +31,9 @@ export default function TwoFactorSetup({ secret, uri, recovery }: { secret: stri
                     <CardContent className="space-y-3 text-sm">
                         <p>
                             <span className="font-medium">{t('Secret')}: </span>
-                            <code className="rounded bg-zinc-100 px-1">{secret}</code>
+                            <code className="rounded bg-zinc-100 dark:bg-zinc-800 px-1">{secret}</code>
                         </p>
-                        <p className="break-all text-zinc-600">{uri}</p>
+                        <p className="break-all text-zinc-600 dark:text-zinc-400">{uri}</p>
                         <form className="space-y-3" onSubmit={submit}>
                             <TextField
                                 id="code"

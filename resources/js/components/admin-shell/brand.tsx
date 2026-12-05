@@ -20,7 +20,7 @@ export function Brand({ collapsed, consoleName, name }: { collapsed?: boolean; c
             </div>
             <div className="min-w-0 leading-tight">
                 <div className="truncate text-sm font-semibold">{name}</div>
-                <div className="truncate text-xs text-zinc-500">{consoleName}</div>
+                <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{consoleName}</div>
             </div>
         </div>
     );

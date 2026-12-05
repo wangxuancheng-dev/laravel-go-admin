@@ -72,8 +72,14 @@ export default function SecurityLogsIndex({
                 header: t('Event'),
                 cell: (info) => t(info.getValue()),
             }),
-            columnHelper.accessor((row) => row.email || row.user?.email || '-', { id: 'email', header: t('Email') }),
-            columnHelper.accessor('ip', { header: t('IP'), cell: (info) => info.getValue() || '-' }),
+            columnHelper.accessor((row) => row.email || row.user?.email || '-', {
+                id: 'email',
+                header: t('Email'),
+            }),
+            columnHelper.accessor('ip', {
+                header: t('IP'),
+                cell: (info) => info.getValue() || '-',
+            }),
             columnHelper.accessor('created_at', {
                 header: t('Time'),
                 cell: (info) => formatDateTime(info.getValue()),
@@ -85,7 +91,10 @@ export default function SecurityLogsIndex({
                     const value = info.getValue();
                     if (!value) return '-';
                     return (
-                        <span className="block max-w-xs truncate font-mono text-[11px] text-zinc-500" title={value}>
+                        <span
+                            className="block max-w-xs truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400"
+                            title={value}
+                        >
                             {value}
                         </span>
                     );
@@ -143,7 +152,7 @@ export default function SecurityLogsIndex({
                     <FilterField id="event" label={t('Event')}>
                         <select
                             id="event"
-                            className="flex h-9 w-full min-w-0 rounded-md border border-zinc-200 bg-white px-3 text-sm sm:w-auto sm:min-w-36"
+                            className="flex h-9 w-full min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-sm sm:w-auto sm:min-w-36"
                             value={list.values.event}
                             onChange={(e) => list.set({ event: e.target.value })}
                         >

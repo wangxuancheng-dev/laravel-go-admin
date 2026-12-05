@@ -150,8 +150,8 @@ function NavLink({
                 collapsed ? 'justify-center px-2' : 'gap-2 px-2',
                 nested && !collapsed && 'font-normal',
                 active
-                    ? 'bg-zinc-900/5 font-medium text-zinc-900'
-                    : 'text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-900',
+                    ? 'bg-zinc-900/5 font-medium text-zinc-900 dark:bg-white/5 dark:text-zinc-50'
+                    : 'text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-50',
             )}
         >
             {Icon ? <Icon aria-hidden="true" className="h-4 w-4 shrink-0" /> : null}
@@ -207,7 +207,9 @@ function NavGroup({
                         title={label}
                         className={cn(
                             'h-8 w-full justify-center px-2',
-                            active ? 'bg-zinc-900/5 text-zinc-900' : 'text-zinc-600',
+                            active
+                                ? 'bg-zinc-900/5 text-zinc-900 dark:bg-white/5 dark:text-zinc-50'
+                                : 'text-zinc-600 dark:text-zinc-400',
                         )}
                     >
                         {Icon ? <Icon aria-hidden="true" className="h-4 w-4" /> : <span>{label[0]}</span>}
@@ -233,7 +235,9 @@ function NavGroup({
             <CollapsibleTrigger
                 className={cn(
                     'flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors',
-                    active ? 'text-zinc-900' : 'text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-900',
+                    active
+                        ? 'text-zinc-900 dark:text-zinc-50'
+                        : 'text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-50',
                 )}
             >
                 {Icon ? <Icon aria-hidden="true" className="h-4 w-4 shrink-0" /> : null}
@@ -241,12 +245,12 @@ function NavGroup({
                 <ChevronRight
                     aria-hidden="true"
                     className={cn(
-                        'h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200',
+                        'h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 dark:text-zinc-500',
                         open && 'rotate-90',
                     )}
                 />
             </CollapsibleTrigger>
-            <CollapsibleContent className="mx-3.5 mt-0.5 flex flex-col gap-0.5 border-l border-zinc-200 px-2.5 py-0.5">
+            <CollapsibleContent className="mx-3.5 mt-0.5 flex flex-col gap-0.5 border-l border-zinc-200 px-2.5 py-0.5 dark:border-zinc-800">
                 {items.map((item) => (
                     <NavLink key={item.href} item={item} onNavigate={onNavigate} nested />
                 ))}
@@ -265,7 +269,9 @@ export function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; c
             {sections.map((section, index) => (
                 <div key={`${section.title}-${index}`} className="flex flex-col gap-0.5">
                     {section.title && !collapsed ? (
-                        <div className="px-2 pb-1 text-xs font-medium text-zinc-500">{t(section.title)}</div>
+                        <div className="px-2 pb-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            {t(section.title)}
+                        </div>
                     ) : null}
                     {section.entries.map((entry) =>
                         entry.kind === 'link' ? (

@@ -43,13 +43,13 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                         <div className="flex items-center gap-2">
                             <Badge variant="secondary">{t(plan)}</Badge>
                             {!tenant_managed && (
-                                <span className="text-sm text-zinc-500">
+                                <span className="text-sm text-zinc-500 dark:text-zinc-400">
                                     {t('Connect a tenant to subscribe via Stripe.')}
                                 </span>
                             )}
                         </div>
                         {!tenant_managed && (
-                            <ul className="list-inside list-disc text-sm text-zinc-600">
+                            <ul className="list-inside list-disc text-sm text-zinc-600 dark:text-zinc-400">
                                 {plans.map((name) => (
                                     <li key={name}>{t(name)}</li>
                                 ))}

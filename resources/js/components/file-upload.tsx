@@ -57,9 +57,9 @@ export function FileUpload({
                     <Upload className="h-4 w-4" />
                     {label ?? t('Upload')}
                 </Button>
-                <span className="text-sm text-zinc-500">{fileName || t('No file selected')}</span>
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">{fileName || t('No file selected')}</span>
             </div>
-            {hint ? <p className="text-xs text-zinc-500">{hint}</p> : null}
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             {typeof progress === 'number' ? <Progress value={progress} /> : null}
         </div>
     );

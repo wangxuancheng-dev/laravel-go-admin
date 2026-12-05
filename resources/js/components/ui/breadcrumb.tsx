@@ -12,7 +12,7 @@ export function BreadcrumbList({ className, ...props }: React.ComponentProps<'ol
     return (
         <ol
             className={cn(
-                'flex flex-wrap items-center gap-1.5 text-sm break-words text-zinc-500 sm:gap-2.5',
+                'flex flex-wrap items-center gap-1.5 text-sm break-words text-zinc-500 sm:gap-2.5 dark:text-zinc-400',
                 className,
             )}
             {...props}
@@ -26,7 +26,9 @@ export function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li
 
 export function BreadcrumbLink({ asChild, className, ...props }: React.ComponentProps<'a'> & { asChild?: boolean }) {
     const Comp = asChild ? Slot : 'a';
-    return <Comp className={cn('transition-colors hover:text-zinc-900', className)} {...props} />;
+    return (
+        <Comp className={cn('transition-colors hover:text-zinc-900 dark:hover:text-zinc-50', className)} {...props} />
+    );
 }
 
 export function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>) {
@@ -35,7 +37,7 @@ export function BreadcrumbPage({ className, ...props }: React.ComponentProps<'sp
             role="link"
             aria-current="page"
             aria-disabled="true"
-            className={cn('font-medium text-zinc-900', className)}
+            className={cn('font-medium text-zinc-900 dark:text-zinc-50', className)}
             {...props}
         />
     );

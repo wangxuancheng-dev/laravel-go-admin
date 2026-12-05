@@ -34,7 +34,7 @@ export default function Dashboard({
                     <StatCard title={t('Roles')} value={stats.roles} href={`${base}/roles`} />
                 </div>
                 {show_onboarding && onboarding ? (
-                    <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
+                    <div className="space-y-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
                         <h2 className="text-sm font-semibold">{t('Get started')}</h2>
                         <ul className="space-y-2">
                             {onboarding.map((item) => (
@@ -44,7 +44,9 @@ export default function Dashboard({
                                 >
                                     <span
                                         className={
-                                            item.done ? 'min-w-0 text-zinc-400 line-through' : 'min-w-0 break-words'
+                                            item.done
+                                                ? 'min-w-0 text-zinc-400 dark:text-zinc-500 line-through'
+                                                : 'min-w-0 break-words'
                                         }
                                     >
                                         {t(item.label)}

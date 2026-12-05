@@ -101,7 +101,9 @@ export default function TenantShow({
     // Operations run on a queue worker; refresh while one is unfinished.
     const poll = usePoll(
         3000,
-        { only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'impersonation', 'plans', 'features'] },
+        {
+            only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'impersonation', 'plans', 'features'],
+        },
         { autoStart: false },
     );
     useEffect(() => {
@@ -297,14 +299,22 @@ export default function TenantShow({
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Save the plan of "{name}" as {plan}?', { name: tenant.name, plan: t(plan) }),
+                    title: t('Save the plan of "{name}" as {plan}?', {
+                        name: tenant.name,
+                        plan: t(plan),
+                    }),
                     description: t('Features not included in the new plan are turned off right away.'),
                     confirmLabel: t('Save plan'),
                 }),
             (opts) =>
                 router.put(
                     `${path}/plan`,
-                    { plan, trial_ends_at: trialEnds, plan_expires_at: planExpires, tz: timezone },
+                    {
+                        plan,
+                        trial_ends_at: trialEnds,
+                        plan_expires_at: planExpires,
+                        tz: timezone,
+                    },
                     opts,
                 ),
         );
@@ -314,7 +324,9 @@ export default function TenantShow({
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Point "{name}" at another database?', { name: tenant.name }),
+                    title: t('Point "{name}" at another database?', {
+                        name: tenant.name,
+                    }),
                     description: t(
                         'The tenant serves from the new database once resumed. Its current database is left as it is.',
                     ),
@@ -371,13 +383,13 @@ export default function TenantShow({
                             <dl className="space-y-3 text-sm">
                                 {details.map(([label, value]) => (
                                     <div key={label} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
-                                        <dt className="font-medium text-zinc-500">{label}</dt>
+                                        <dt className="font-medium text-zinc-500 dark:text-zinc-400">{label}</dt>
                                         <dd className="break-all">{value}</dd>
                                     </div>
                                 ))}
                             </dl>
                             {manage ? (
-                                <div className="space-y-3 border-t border-zinc-100 pt-4">
+                                <div className="space-y-3 border-t border-zinc-100 dark:border-zinc-800 pt-4">
                                     <div className="space-y-1">
                                         <Label htmlFor="tenant-name">{t('Name')}</Label>
                                         <Input
@@ -391,7 +403,7 @@ export default function TenantShow({
                                         <Label htmlFor="tenant-domains">{t('Domains')}</Label>
                                         <textarea
                                             id="tenant-domains"
-                                            className="min-h-24 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 font-mono text-sm"
+                                            className="min-h-24 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 font-mono text-sm"
                                             value={editDomains}
                                             disabled={busy}
                                             onChange={(e) => setEditDomains(e.target.value)}
@@ -417,7 +429,7 @@ export default function TenantShow({
                                         <Label htmlFor="tenant-notes">{t('Internal notes')}</Label>
                                         <textarea
                                             id="tenant-notes"
-                                            className="min-h-24 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm"
+                                            className="min-h-24 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
                                             value={editNotes}
                                             disabled={busy}
                                             maxLength={5000}
@@ -444,7 +456,7 @@ export default function TenantShow({
                         </CardHeader>
                         <CardContent>
                             {backups.length === 0 ? (
-                                <p className="text-sm text-zinc-500">{t('No backups yet.')}</p>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No backups yet.')}</p>
                             ) : (
                                 <div className="overflow-x-auto overscroll-x-contain">
                                     <Table containerClassName="overflow-visible">
@@ -496,7 +508,7 @@ export default function TenantShow({
                         </CardHeader>
                         <CardContent>
                             {operations.length === 0 ? (
-                                <p className="text-sm text-zinc-500">{t('No operations yet.')}</p>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No operations yet.')}</p>
                             ) : (
                                 <div className="overflow-x-auto overscroll-x-contain">
                                     <Table containerClassName="overflow-visible">
@@ -550,7 +562,10 @@ export default function TenantShow({
                                     <Label htmlFor="plan">{t('Plan')}</Label>
                                     <Combobox
                                         id="plan"
-                                        options={plans.map((name) => ({ value: name, label: t(name) }))}
+                                        options={plans.map((name) => ({
+                                            value: name,
+                                            label: t(name),
+                                        }))}
                                         value={plan}
                                         onChange={setPlan}
                                     />
@@ -575,7 +590,7 @@ export default function TenantShow({
                                         />
                                     </div>
                                 </div>
-                                <p className="text-xs text-zinc-500">
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                     {t('The plan drops to free after the last day. Leave a date empty for no limit.')}
                                 </p>
                                 <Button disabled={busy || !planChanged} onClick={savePlan}>
@@ -597,7 +612,7 @@ export default function TenantShow({
                                                 : t('Copy this token now')}
                                         </p>
                                         <SecretValue value={impersonation.url || impersonation.token || ''} />
-                                        <p className="text-zinc-600">
+                                        <p className="text-zinc-600 dark:text-zinc-400">
                                             {impersonation.email} @ {impersonation.host_hint}
                                         </p>
                                     </div>
@@ -609,7 +624,10 @@ export default function TenantShow({
                                             id="impersonate-email"
                                             placeholder={t('Choose a user')}
                                             disabled={!canImpersonate}
-                                            options={tenant_users.map((email) => ({ value: email, label: email }))}
+                                            options={tenant_users.map((email) => ({
+                                                value: email,
+                                                label: email,
+                                            }))}
                                             value={impersonateEmail}
                                             onChange={setImpersonateEmail}
                                         />
@@ -625,7 +643,7 @@ export default function TenantShow({
                                     )}
                                 </div>
                                 {!canImpersonate ? (
-                                    <p className="text-sm text-zinc-500">
+                                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
                                         {t('Tenant must be ready for impersonation.')}
                                     </p>
                                 ) : null}
@@ -656,16 +674,18 @@ export default function TenantShow({
                                 ) : null}
                                 {invites.length > 0 ? (
                                     <div className="mt-4 space-y-2">
-                                        <p className="text-xs font-medium text-zinc-500">{t('Open invites')}</p>
+                                        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                            {t('Open invites')}
+                                        </p>
                                         <ul className="space-y-2">
                                             {invites.map((invite) => (
                                                 <li
                                                     key={invite.id}
-                                                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm"
+                                                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm"
                                                 >
                                                     <div className="min-w-0">
                                                         <p className="truncate font-mono text-xs">{invite.code}</p>
-                                                        <p className="text-xs text-zinc-500">
+                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                                             {t('Expires')} {formatDateTime(invite.expires_at)}
                                                         </p>
                                                     </div>
@@ -682,7 +702,9 @@ export default function TenantShow({
                                         </ul>
                                     </div>
                                 ) : (
-                                    <p className="mt-3 text-xs text-zinc-500">{t('No open invites.')}</p>
+                                    <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                                        {t('No open invites.')}
+                                    </p>
                                 )}
                             </CardContent>
                         </Card>
@@ -716,7 +738,7 @@ export default function TenantShow({
                                     {t('Back up now')}
                                 </Button>
                                 {!canBackup ? (
-                                    <p className="text-xs text-zinc-500">
+                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                         {t('Backups are not enabled for this plan.')}
                                     </p>
                                 ) : null}
@@ -741,7 +763,7 @@ export default function TenantShow({
                                         <Button variant="destructive" disabled={locked} onClick={destroy}>
                                             {t('Delete tenant')}
                                         </Button>
-                                        <div className="mt-2 space-y-2 border-t border-zinc-100 pt-3">
+                                        <div className="mt-2 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
                                             <Label htmlFor="database-url">{t('Move to another database')}</Label>
                                             <Input
                                                 id="database-url"
@@ -755,7 +777,7 @@ export default function TenantShow({
                                             {databaseError ? (
                                                 <p className="text-xs text-red-600">{t(databaseError)}</p>
                                             ) : (
-                                                <p className="text-xs text-zinc-500">
+                                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                                     {t(
                                                         "For a failover or a moved database: it must already hold this tenant's schema.",
                                                     )}

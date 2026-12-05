@@ -98,12 +98,20 @@ export default function LogsIndex({
                 header: t('Path'),
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
             }),
-            columnHelper.accessor((row) => row.user?.email ?? '-', { id: 'user', header: t('User') }),
-            columnHelper.accessor('ip', { header: t('IP'), cell: (info) => info.getValue() || '-' }),
+            columnHelper.accessor((row) => row.user?.email ?? '-', {
+                id: 'user',
+                header: t('User'),
+            }),
+            columnHelper.accessor('ip', {
+                header: t('IP'),
+                cell: (info) => info.getValue() || '-',
+            }),
             columnHelper.accessor('status', {
                 header: t('Status'),
                 cell: (info) => (
-                    <span className={info.getValue() >= 400 ? 'text-red-600' : 'text-zinc-700'}>{info.getValue()}</span>
+                    <span className={info.getValue() >= 400 ? 'text-red-600' : 'text-zinc-700 dark:text-zinc-300'}>
+                        {info.getValue()}
+                    </span>
                 ),
             }),
             columnHelper.accessor('created_at', {
@@ -118,7 +126,10 @@ export default function LogsIndex({
                     if (!value) return '-';
                     const summary = summarizeChanges(value);
                     return (
-                        <span className="block max-w-sm truncate font-mono text-[11px] text-zinc-600" title={value}>
+                        <span
+                            className="block max-w-sm truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400"
+                            title={value}
+                        >
                             {summary}
                         </span>
                     );

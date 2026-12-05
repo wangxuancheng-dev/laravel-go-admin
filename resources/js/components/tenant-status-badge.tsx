@@ -2,7 +2,11 @@ import { Badge } from '@/components/ui/badge';
 import { useT } from '@/lib/i18n';
 import type { TenantStatus } from '@/types';
 
-const labels: Record<TenantStatus, string> = { pending: 'Pending', ready: 'Ready', suspended: 'Suspended' };
+const labels: Record<TenantStatus, string> = {
+    pending: 'Pending',
+    ready: 'Ready',
+    suspended: 'Suspended',
+};
 
 export function TenantStatusBadge({ status }: { status: TenantStatus }) {
     const t = useT();

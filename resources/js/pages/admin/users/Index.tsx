@@ -43,7 +43,10 @@ export default function UsersIndex({
     const list = useListQuery(
         `${base}/users`,
         { q, role_id: roleID ? String(roleID) : '', sort, dir },
-        { sortable: ['id', 'name', 'email', 'created_at'], fixed: { trash: trash ? '1' : undefined } },
+        {
+            sortable: ['id', 'name', 'email', 'created_at'],
+            fixed: { trash: trash ? '1' : undefined },
+        },
     );
     const roleName = (id: string) => roles.find((item) => String(item.id) === id)?.name ?? id;
 
@@ -130,7 +133,10 @@ export default function UsersIndex({
                             className="w-full sm:w-44"
                             clearable
                             placeholder={t('All roles')}
-                            options={roles.map((item) => ({ value: String(item.id), label: item.name }))}
+                            options={roles.map((item) => ({
+                                value: String(item.id),
+                                label: item.name,
+                            }))}
                             value={list.values.role_id}
                             onChange={(value) => list.set({ role_id: value })}
                         />

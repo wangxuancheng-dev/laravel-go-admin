@@ -18,7 +18,7 @@ export default function TwoFactorChallenge() {
     return (
         <>
             <Head title={t('Two-factor authentication')} />
-            <div className="flex min-h-screen items-center justify-center bg-zinc-100 px-4">
+            <div className="flex min-h-screen items-center justify-center bg-zinc-100 dark:bg-zinc-800 px-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Two-factor authentication')}</CardTitle>

@@ -137,7 +137,7 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
                     </CardHeader>
                     <CardContent>
                         <form className="max-w-xl space-y-3" onSubmit={submit}>
-                            <p className="text-sm text-zinc-500">
+                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
                                 {t(
                                     'CSV with columns name,email,password. Users with a blank password set one via "Forgot password".',
                                 )}

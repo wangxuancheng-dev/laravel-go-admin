@@ -3,6 +3,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 
 import AdminLayout from '@/layouts/AdminLayout';
 import { focusFirstError } from '@/lib/form-guards';
+import '@/lib/theme';
 import { toast } from '@/lib/toast';
 
 router.on('error', focusFirstError);

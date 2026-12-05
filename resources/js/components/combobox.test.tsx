@@ -38,7 +38,9 @@ describe('Combobox', () => {
     it('filters options by the search text and picks one', () => {
         render(<Single />);
         fireEvent.click(screen.getByRole('combobox'));
-        fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'ent' } });
+        fireEvent.change(screen.getByLabelText('Search'), {
+            target: { value: 'ent' },
+        });
 
         expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Enterprise']);
 
@@ -75,7 +77,9 @@ describe('MultiCombobox', () => {
     it('adds a typed value when creatable', () => {
         render(<Multi creatable />);
         fireEvent.click(screen.getByRole('combobox'));
-        fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'users.manage' } });
+        fireEvent.change(screen.getByLabelText('Search'), {
+            target: { value: 'users.manage' },
+        });
         fireEvent.click(screen.getByRole('option', { name: 'Add "users.manage"' }));
 
         expect(screen.getByRole('status').textContent).toBe('users.manage');

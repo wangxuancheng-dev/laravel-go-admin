@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,13 +20,15 @@ export default function ResetPassword({ token, email }: { token: string; email: 
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post('/reset-password', { onFinish: () => form.reset('password', 'password_confirmation') });
+        form.post('/reset-password', {
+            onFinish: () => form.reset('password', 'password_confirmation'),
+        });
     }
 
     return (
         <>
             <Head title={t('Reset password')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 px-4">
+            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <CardTitle>{t('Reset password')}</CardTitle>
@@ -74,6 +77,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                 <div className="flex items-center gap-1">
                     <TimezoneSwitcher />
                     <LocaleSwitcher />
+                    <ThemeSwitcher />
                 </div>
             </div>
         </>

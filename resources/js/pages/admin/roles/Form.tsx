@@ -69,7 +69,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             error={form.errors.description}
                         />
                         {isAdmin ? (
-                            <p className="rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+                            <p className="rounded-lg bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">
                                 {t('The admin role always has every permission.')}
                             </p>
                         ) : (
@@ -78,7 +78,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                                 <Accordion
                                     type="multiple"
                                     defaultValue={groups.map(([group]) => group)}
-                                    className="rounded-lg border border-zinc-200 px-3"
+                                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3"
                                 >
                                     {groups.map(([group, options = []]) => {
                                         const ids = options.map(({ id }) => id);
@@ -101,7 +101,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                                                         {options.map((permission) => (
                                                             <label
                                                                 key={permission.id}
-                                                                className="flex items-center gap-2 text-sm text-zinc-700"
+                                                                className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
                                                                 title={permission.slug}
                                                             >
                                                                 <Checkbox

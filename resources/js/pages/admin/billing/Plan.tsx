@@ -36,18 +36,26 @@ export default function Plan({
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {deadline ? (
-                            <p className={ended ? 'text-sm text-red-600' : 'text-sm text-zinc-600'}>
+                            <p className={ended ? 'text-sm text-red-600' : 'text-sm text-zinc-600 dark:text-zinc-400'}>
                                 {ended
                                     ? t('Ended {date}', { date: formatDateTime(deadline) })
                                     : planExpiresAt
                                       ? t('Expires {date}', { date: formatDateTime(deadline) })
-                                      : t('Trial ends {date}', { date: formatDateTime(deadline) })}
+                                      : t('Trial ends {date}', {
+                                            date: formatDateTime(deadline),
+                                        })}
                             </p>
                         ) : null}
                         <ul className="space-y-2 text-sm">
                             {allFeatures.map((feature) => (
                                 <li key={feature} className="flex items-center gap-2">
-                                    <span className={enabled.has(feature) ? 'text-emerald-700' : 'text-zinc-400'}>
+                                    <span
+                                        className={
+                                            enabled.has(feature)
+                                                ? 'text-emerald-700'
+                                                : 'text-zinc-400 dark:text-zinc-500'
+                                        }
+                                    >
                                         {enabled.has(feature) ? '✓' : '–'}
                                     </span>
                                     <span className="font-mono text-xs">{t(feature)}</span>

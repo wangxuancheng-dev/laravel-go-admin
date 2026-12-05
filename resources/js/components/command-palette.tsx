@@ -42,15 +42,15 @@ export function CommandPalette() {
                     label={t('Search')}
                     filter={(value, search) => (value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0)}
                 >
-                    <div className="flex items-center gap-2 border-b border-zinc-200 px-3">
-                        <Search className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
+                    <div className="flex items-center gap-2 border-b border-zinc-200 px-3 dark:border-zinc-800">
+                        <Search className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" aria-hidden />
                         <Command.Input
                             placeholder={t('Search pages…')}
-                            className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-zinc-400"
+                            className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                         />
                     </div>
                     <Command.List className="overflow-y-auto p-2">
-                        <Command.Empty className="px-2 py-6 text-center text-sm text-zinc-500">
+                        <Command.Empty className="px-2 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                             {t('No pages found.')}
                         </Command.Empty>
                         {(() => {
@@ -71,20 +71,22 @@ export function CommandPalette() {
                                 <Command.Group
                                     key={heading}
                                     heading={heading}
-                                    className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500"
+                                    className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500 dark:[&_[cmdk-group-heading]]:text-zinc-400"
                                 >
                                     {items.map((item) => (
                                         <Command.Item
                                             key={item.href}
                                             value={`${t(item.title)} ${item.href} ${heading}`}
-                                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100"
+                                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
                                             onSelect={() => {
                                                 setOpen(false);
                                                 router.visit(item.href);
                                             }}
                                         >
                                             {t(item.title)}
-                                            <span className="ml-auto text-xs text-zinc-400">{item.href}</span>
+                                            <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                                                {item.href}
+                                            </span>
                                         </Command.Item>
                                     ))}
                                 </Command.Group>
@@ -92,7 +94,7 @@ export function CommandPalette() {
                         })()}
                     </Command.List>
                 </Command>
-                <div className="border-t border-zinc-100 px-3 py-2 text-xs text-zinc-400">
+                <div className="border-t border-zinc-100 px-3 py-2 text-xs text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
                     {t('Press Ctrl+K to open')}
                 </div>
             </DialogContent>

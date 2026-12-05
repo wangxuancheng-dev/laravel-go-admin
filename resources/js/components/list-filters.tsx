@@ -46,7 +46,7 @@ export function ListFilters({
                     <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
                         <Search
                             aria-hidden
-                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400"
+                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
                         />
                         <Input
                             type="search"
@@ -76,7 +76,7 @@ export function ListFilters({
                         <SlidersHorizontal className="h-4 w-4" />
                         {t('Filters')}
                         {extraActive > 0 ? (
-                            <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] leading-none text-white">
+                            <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] leading-none text-white dark:bg-zinc-50 dark:text-zinc-900">
                                 {extraActive}
                             </span>
                         ) : null}
@@ -93,13 +93,13 @@ export function ListFilters({
                         return (
                             <span
                                 key={key}
-                                className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs text-zinc-700"
+                                className="inline-flex items-center gap-1 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                             >
                                 {field.label}: {field.display ? field.display(value) : value}
                                 <button
                                     type="button"
                                     aria-label={t('Remove filter {name}', { name: field.label })}
-                                    className="rounded-full p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                                    className="rounded-full p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-700 dark:hover:text-zinc-300"
                                     onClick={() => list.set({ [key]: '' })}
                                 >
                                     <X className="h-3 w-3" />
@@ -120,7 +120,7 @@ export function ListFilters({
 export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
     return (
         <div className="w-full space-y-1 sm:w-auto">
-            <Label htmlFor={id} className="text-xs text-zinc-500">
+            <Label htmlFor={id} className="text-xs text-zinc-500 dark:text-zinc-400">
                 {label}
             </Label>
             {children}
@@ -129,4 +129,4 @@ export function FilterField({ id, label, children }: { id: string; label: string
 }
 
 export const filterSelectClass =
-    'flex h-9 w-full min-w-0 rounded-md border border-zinc-200 bg-white px-3 text-sm sm:w-auto sm:min-w-36';
+    'flex h-9 w-full min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-sm sm:w-auto sm:min-w-36';

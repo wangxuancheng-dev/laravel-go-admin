@@ -68,7 +68,9 @@ export default function LoginSecurity({
         ) {
             return;
         }
-        allow.post(`${base}/login-security/allowlist`, { onSuccess: () => allow.reset() });
+        allow.post(`${base}/login-security/allowlist`, {
+            onSuccess: () => allow.reset(),
+        });
     }
 
     async function removeAllow(entry: Entry) {
@@ -171,7 +173,7 @@ export default function LoginSecurity({
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[28rem] text-sm">
                                 <thead>
-                                    <tr className="text-left text-zinc-500">
+                                    <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-1">{t('CIDR / IP')}</th>
                                         <th className="py-1">{t('Note')}</th>
                                         <th className="py-1">{t('Actions')}</th>
@@ -180,13 +182,16 @@ export default function LoginSecurity({
                                 <tbody>
                                     {entries.length === 0 ? (
                                         <tr>
-                                            <td className="py-3 text-zinc-500" colSpan={3}>
+                                            <td className="py-3 text-zinc-500 dark:text-zinc-400" colSpan={3}>
                                                 {t('No allowlist entries (open access).')}
                                             </td>
                                         </tr>
                                     ) : (
                                         entries.map((entry) => (
-                                            <tr key={entry.id} className="border-t border-zinc-100">
+                                            <tr
+                                                key={entry.id}
+                                                className="border-t border-zinc-100 dark:border-zinc-800"
+                                            >
                                                 <td className="py-2 font-mono text-xs">{entry.cidr}</td>
                                                 <td className="py-2">{entry.note || '-'}</td>
                                                 <td className="py-2">

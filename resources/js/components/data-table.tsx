@@ -71,7 +71,7 @@ export function DataTable<T>({
     const rows = table.getRowModel().rows;
     const emptyState = (
         <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <p className="text-sm text-zinc-500">{t(empty)}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(empty)}</p>
             {emptyAction}
         </div>
     );
@@ -80,7 +80,7 @@ export function DataTable<T>({
         <div
             aria-busy={loading || undefined}
             className={cn(
-                'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity',
+                'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity dark:border-zinc-800 dark:bg-zinc-900',
                 loading && 'pointer-events-none opacity-60',
             )}
         >
@@ -90,12 +90,12 @@ export function DataTable<T>({
                 <>
                     <div className="md:hidden">
                         {selectable ? (
-                            <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500">
+                            <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                                 <SelectAllCheckbox table={table} />
                                 {t('Select all')}
                             </label>
                         ) : null}
-                        <div className="divide-y divide-zinc-100">
+                        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
                             {rows.map((row) => (
                                 <MobileRow key={row.id} row={row} table={table} />
                             ))}
@@ -126,7 +126,7 @@ export function DataTable<T>({
                                                         : undefined
                                                 }
                                                 className={cn(
-                                                    'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)]',
+                                                    'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)] dark:bg-zinc-900 dark:shadow-[inset_0_-1px_0_var(--color-zinc-800)]',
                                                     pinned(header.column.id),
                                                     header.column.id === 'select' && 'z-20 w-10',
                                                     header.column.id === 'actions' && 'z-20',
@@ -163,7 +163,7 @@ export function DataTable<T>({
                                             className={cn(
                                                 pinned(cell.column.id),
                                                 pinned(cell.column.id) &&
-                                                    'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50',
+                                                    'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/50 dark:group-data-[state=selected]:bg-zinc-800/50',
                                             )}
                                         >
                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -205,7 +205,7 @@ function MobileRow<T>({ row, table }: { row: Row<T>; table: TanstackTable<T> }) 
 
     return (
         <div
-            className="space-y-3 p-3 data-[state=selected]:bg-zinc-50"
+            className="space-y-3 p-3 data-[state=selected]:bg-zinc-50 dark:data-[state=selected]:bg-zinc-800/50"
             data-state={row.getIsSelected() ? 'selected' : undefined}
         >
             <div className="flex items-start gap-2">
@@ -233,12 +233,12 @@ function MobileRow<T>({ row, table }: { row: Row<T>; table: TanstackTable<T> }) 
                         const header = headers.find((item) => item.column.id === cell.column.id);
                         return (
                             <div key={cell.id} className="contents">
-                                <dt className="text-zinc-500">
+                                <dt className="text-zinc-500 dark:text-zinc-400">
                                     {header && !header.isPlaceholder
                                         ? flexRender(header.column.columnDef.header, header.getContext())
                                         : cell.column.id}
                                 </dt>
-                                <dd className="min-w-0 break-words text-zinc-900">
+                                <dd className="min-w-0 break-words text-zinc-900 dark:text-zinc-50">
                                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                 </dd>
                             </div>
@@ -271,7 +271,7 @@ function SelectAllCheckbox<T>({ table }: { table: TanstackTable<T> }) {
     return (
         <input
             type="checkbox"
-            className="size-4 rounded border-zinc-300"
+            className="size-4 rounded border-zinc-300 dark:border-zinc-600"
             aria-label={t('Select all')}
             checked={table.getIsAllPageRowsSelected()}
             ref={(el) => {
@@ -287,7 +287,7 @@ function SelectRowCheckbox<T>({ row }: { row: Row<T> }) {
     return (
         <input
             type="checkbox"
-            className="size-4 rounded border-zinc-300 disabled:opacity-40"
+            className="size-4 rounded border-zinc-300 disabled:opacity-40 dark:border-zinc-600"
             aria-label={t('Select row')}
             checked={row.getIsSelected()}
             disabled={!row.getCanSelect()}
@@ -317,8 +317,8 @@ function SortableHeader({
         <button
             type="button"
             className={cn(
-                '-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-zinc-100 hover:text-zinc-800',
-                sorted && 'text-zinc-800',
+                '-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-200',
+                sorted && 'text-zinc-800 dark:text-zinc-200',
             )}
             onClick={onClick}
         >

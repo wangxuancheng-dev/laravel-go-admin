@@ -10,8 +10,19 @@ import { Page } from '@/components/page';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
-type Dictionary = { id: number; code: string; name: string; description?: string | null };
-type Item = { id: number; label: string; value: string; sort: number; enabled: boolean };
+type Dictionary = {
+    id: number;
+    code: string;
+    name: string;
+    description?: string | null;
+};
+type Item = {
+    id: number;
+    label: string;
+    value: string;
+    sort: number;
+    enabled: boolean;
+};
 
 export default function DictionaryShow({
     dictionary,
@@ -50,7 +61,7 @@ export default function DictionaryShow({
             }
         >
             <div className="space-y-6">
-                <p className="text-sm text-zinc-600">
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     <span className="font-mono text-xs">{dictionary.code}</span>
                     {dictionary.description ? ` — ${dictionary.description}` : ''}
                 </p>
@@ -63,7 +74,7 @@ export default function DictionaryShow({
                         <div className="overflow-x-auto">
                             <table className="w-full min-w-[32rem] text-sm">
                                 <thead>
-                                    <tr className="text-left text-zinc-500">
+                                    <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-1">{t('Label')}</th>
                                         <th className="py-1">{t('Value')}</th>
                                         <th className="py-1">{t('Sort')}</th>
@@ -76,14 +87,14 @@ export default function DictionaryShow({
                                         <tr>
                                             <td
                                                 colSpan={canManage ? 5 : 4}
-                                                className="py-8 text-center text-sm text-zinc-500"
+                                                className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400"
                                             >
                                                 {trash ? t('Trash is empty.') : t('No items.')}
                                             </td>
                                         </tr>
                                     ) : (
                                         items.map((item) => (
-                                            <tr key={item.id} className="border-t border-zinc-100">
+                                            <tr key={item.id} className="border-t border-zinc-100 dark:border-zinc-800">
                                                 <td className="py-2">{item.label}</td>
                                                 <td className="max-w-[12rem] truncate py-2 font-mono text-xs">
                                                     {item.value}

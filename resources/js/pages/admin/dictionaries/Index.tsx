@@ -126,7 +126,10 @@ export default function DictionariesIndex({
                     data={dictionaries.data ?? []}
                     loading={list.pending}
                     {...list.tableSort}
-                    empty={listEmptyMessage(t, list, { trash, empty: t('No dictionaries.') })}
+                    empty={listEmptyMessage(t, list, {
+                        trash,
+                        empty: t('No dictionaries.'),
+                    })}
                     emptyAction={
                         list.active.length === 0 && !trash && canManage ? (
                             <Button asChild size="sm">

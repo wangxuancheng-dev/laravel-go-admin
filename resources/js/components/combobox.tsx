@@ -16,7 +16,7 @@ type BaseProps = {
 };
 
 const triggerClass =
-    'flex min-h-9 w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-1 text-left text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-red-400';
+    'flex min-h-9 w-full items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-1 text-left text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-red-400 dark:border-zinc-800 dark:bg-zinc-950 dark:focus-visible:ring-zinc-600';
 
 /** A dropdown with a search box that picks one value. */
 export function Combobox({
@@ -24,7 +24,11 @@ export function Combobox({
     onChange,
     clearable = false,
     ...base
-}: BaseProps & { value: string; onChange: (value: string) => void; clearable?: boolean }) {
+}: BaseProps & {
+    value: string;
+    onChange: (value: string) => void;
+    clearable?: boolean;
+}) {
     const selected = base.options.find((option) => option.value === value);
 
     return (
@@ -52,7 +56,11 @@ export function MultiCombobox({
     onChange,
     creatable = false,
     ...base
-}: BaseProps & { value: string[]; onChange: (value: string[]) => void; creatable?: boolean }) {
+}: BaseProps & {
+    value: string[];
+    onChange: (value: string[]) => void;
+    creatable?: boolean;
+}) {
     const labels = new Map(base.options.map((option) => [option.value, option.label]));
     const toggle = (item: string) =>
         onChange(value.includes(item) ? value.filter((v) => v !== item) : [...value, item]);
@@ -70,13 +78,13 @@ export function MultiCombobox({
                     {value.map((item) => (
                         <span
                             key={item}
-                            className="inline-flex items-center gap-1 rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700"
+                            className="inline-flex items-center gap-1 rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-700 dark:text-zinc-300"
                         >
                             {labels.get(item) ?? item}
                             {!base.disabled && (
                                 <X
                                     aria-hidden
-                                    className="h-3 w-3 cursor-pointer text-zinc-400 hover:text-zinc-700"
+                                    className="h-3 w-3 cursor-pointer text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         toggle(item);
@@ -127,7 +135,13 @@ function Picker({
             : options;
         const exact = options.some((option) => option.value === query.trim());
         return creatable && term && !exact
-            ? [...found, { value: query.trim(), label: t('Add "{value}"', { value: query.trim() }) }]
+            ? [
+                  ...found,
+                  {
+                      value: query.trim(),
+                      label: t('Add "{value}"', { value: query.trim() }),
+                  },
+              ]
             : found;
     }, [creatable, options, query, t]);
 
@@ -194,26 +208,28 @@ function Picker({
                 }}
             >
                 <span className="min-w-0 flex-1">
-                    {children ?? <span className="text-zinc-400">{placeholder ?? t('Select...')}</span>}
+                    {children ?? (
+                        <span className="text-zinc-400 dark:text-zinc-500">{placeholder ?? t('Select...')}</span>
+                    )}
                 </span>
                 {onClear && !disabled ? (
                     <X
                         aria-label={t('Clear')}
-                        className="h-4 w-4 shrink-0 text-zinc-400 hover:text-zinc-700"
+                        className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                         onClick={(event) => {
                             event.stopPropagation();
                             onClear();
                         }}
                     />
                 ) : null}
-                <ChevronsUpDown aria-hidden className="h-4 w-4 shrink-0 text-zinc-400" />
+                <ChevronsUpDown aria-hidden className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
             </button>
             {open && (
-                <div className="absolute z-40 mt-1 w-full min-w-48 rounded-md border border-zinc-200 bg-white shadow-lg">
+                <div className="absolute z-40 mt-1 w-full min-w-48 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-lg">
                     <input
                         autoFocus
                         aria-label={t('Search')}
-                        className="w-full border-b border-zinc-100 px-3 py-2 text-sm outline-none placeholder:text-zinc-400"
+                        className="w-full border-b border-zinc-100 dark:border-zinc-800 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-500 dark:text-zinc-500"
                         placeholder={t('Search...')}
                         value={query}
                         onChange={(event) => {
@@ -224,7 +240,7 @@ function Picker({
                     />
                     <ul id={listId} role="listbox" className="max-h-60 overflow-y-auto py-1">
                         {matches.length === 0 ? (
-                            <li className="px-3 py-2 text-sm text-zinc-500">{t('No matches.')}</li>
+                            <li className="px-3 py-2 text-sm text-zinc-500 dark:text-zinc-400">{t('No matches.')}</li>
                         ) : (
                             matches.map((option, index) => {
                                 const chosen = isSelected(option);
@@ -235,7 +251,7 @@ function Picker({
                                         aria-selected={chosen}
                                         className={cn(
                                             'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm',
-                                            index === active && 'bg-zinc-100',
+                                            index === active && 'bg-zinc-100 dark:bg-zinc-800',
                                         )}
                                         onMouseEnter={() => setActive(index)}
                                         onMouseDown={(event) => event.preventDefault()}
@@ -247,7 +263,9 @@ function Picker({
                                         />
                                         <span className="min-w-0 flex-1 truncate">{option.label}</span>
                                         {option.hint ? (
-                                            <span className="shrink-0 text-xs text-zinc-400">{option.hint}</span>
+                                            <span className="shrink-0 text-xs text-zinc-400 dark:text-zinc-500">
+                                                {option.hint}
+                                            </span>
                                         ) : null}
                                     </li>
                                 );

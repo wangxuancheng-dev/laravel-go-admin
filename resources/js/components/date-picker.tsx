@@ -69,11 +69,11 @@ export function DatePicker({
                     aria-required={required || undefined}
                     className={cn(
                         'h-9 w-full justify-start px-3 font-normal shadow-sm',
-                        !selected && 'text-zinc-400',
+                        !selected && 'text-zinc-400 dark:text-zinc-500',
                         className,
                     )}
                 >
-                    <CalendarIcon className="h-4 w-4 text-zinc-500" />
+                    <CalendarIcon className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
                     {selected ? displayDate(locale, selected) : (placeholder ?? t('Pick a date'))}
                 </Button>
             </PopoverTrigger>
@@ -92,7 +92,7 @@ export function DatePicker({
                     }}
                 />
                 {!required ? (
-                    <div className="border-t border-zinc-100 p-2">
+                    <div className="border-t border-zinc-100 dark:border-zinc-800 p-2">
                         <Button
                             type="button"
                             variant="ghost"
@@ -153,11 +153,11 @@ export function DateTimePicker({
                     aria-required={required || undefined}
                     className={cn(
                         'h-9 w-full justify-start px-3 font-normal shadow-sm',
-                        !parts.date && 'text-zinc-400',
+                        !parts.date && 'text-zinc-400 dark:text-zinc-500',
                         className,
                     )}
                 >
-                    <CalendarIcon className="h-4 w-4 text-zinc-500" />
+                    <CalendarIcon className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
                     {label}
                 </Button>
             </PopoverTrigger>
@@ -176,11 +176,11 @@ export function DateTimePicker({
                         emit(date, hour, minute);
                     }}
                 />
-                <div className="flex items-center gap-2 border-t border-zinc-100 px-3 py-2">
-                    <label className="flex items-center gap-1 text-xs text-zinc-500">
+                <div className="flex items-center gap-2 border-t border-zinc-100 dark:border-zinc-800 px-3 py-2">
+                    <label className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
                         <span>{t('Hour')}</span>
                         <select
-                            className="h-8 rounded-md border border-zinc-200 bg-white px-1 text-sm"
+                            className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 text-sm"
                             value={parts.hour}
                             disabled={disabled || !parts.date}
                             onChange={(e) => emit(parts.date, e.target.value, parts.minute || '00')}
@@ -196,11 +196,11 @@ export function DateTimePicker({
                             })}
                         </select>
                     </label>
-                    <span className="text-zinc-400">:</span>
-                    <label className="flex items-center gap-1 text-xs text-zinc-500">
+                    <span className="text-zinc-400 dark:text-zinc-500">:</span>
+                    <label className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
                         <span>{t('Minute')}</span>
                         <select
-                            className="h-8 rounded-md border border-zinc-200 bg-white px-1 text-sm"
+                            className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 text-sm"
                             value={parts.minute}
                             disabled={disabled || !parts.date}
                             onChange={(e) => emit(parts.date, parts.hour || '00', e.target.value)}

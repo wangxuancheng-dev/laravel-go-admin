@@ -6,7 +6,9 @@ import { DataTable } from '@/components/data-table';
 import { useListQuery } from '@/lib/list-query';
 
 const get = vi.fn();
-vi.mock('@inertiajs/react', () => ({ router: { get: (...args: unknown[]) => get(...args) } }));
+vi.mock('@inertiajs/react', () => ({
+    router: { get: (...args: unknown[]) => get(...args) },
+}));
 
 type Row = { id: number; name: string; email: string };
 const column = createColumnHelper<Row>();

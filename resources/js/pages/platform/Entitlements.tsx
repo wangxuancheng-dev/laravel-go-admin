@@ -36,7 +36,10 @@ export default function Entitlements({
         const current = new Set(form.data.matrix[plan] ?? []);
         if (current.has(feature)) current.delete(feature);
         else current.add(feature);
-        form.setData('matrix', { ...form.data.matrix, [plan]: Array.from(current) });
+        form.setData('matrix', {
+            ...form.data.matrix,
+            [plan]: Array.from(current),
+        });
     }
 
     function setQuota(plan: string, field: keyof Quota, value: number) {
@@ -53,7 +56,10 @@ export default function Entitlements({
             description: t('Every tenant on an affected plan gains or loses these features and quotas right away.'),
             confirmLabel: t('Save'),
         });
-        if (ok) form.put('/platform/entitlements', { onSuccess: () => form.setDefaults() });
+        if (ok)
+            form.put('/platform/entitlements', {
+                onSuccess: () => form.setDefaults(),
+            });
     }
 
     return (
@@ -70,7 +76,7 @@ export default function Entitlements({
                         <div className="overflow-x-auto overscroll-x-contain">
                             <table className="w-full min-w-[36rem] text-sm">
                                 <thead>
-                                    <tr className="text-left text-zinc-500">
+                                    <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-2 pr-4">{t('Feature')}</th>
                                         {plans.map((plan) => (
                                             <th key={plan} className="py-2 pr-4 capitalize">
@@ -81,7 +87,7 @@ export default function Entitlements({
                                 </thead>
                                 <tbody>
                                     {features.map((feature) => (
-                                        <tr key={feature} className="border-t border-zinc-100">
+                                        <tr key={feature} className="border-t border-zinc-100 dark:border-zinc-800">
                                             <td className="py-2 pr-4 font-mono text-xs">{t(feature)}</td>
                                             {plans.map((plan) => (
                                                 <td key={plan} className="py-2 pr-4">
@@ -109,7 +115,7 @@ export default function Entitlements({
                         <div className="overflow-x-auto overscroll-x-contain">
                             <table className="w-full min-w-[28rem] text-sm">
                                 <thead>
-                                    <tr className="text-left text-zinc-500">
+                                    <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-2 pr-4">{t('Plan')}</th>
                                         <th className="py-2 pr-4">{t('Per minute')}</th>
                                         <th className="py-2 pr-4">{t('Per day')}</th>
@@ -117,7 +123,7 @@ export default function Entitlements({
                                 </thead>
                                 <tbody>
                                     {plans.map((plan) => (
-                                        <tr key={plan} className="border-t border-zinc-100">
+                                        <tr key={plan} className="border-t border-zinc-100 dark:border-zinc-800">
                                             <td className="py-2 pr-4 capitalize">{t(plan)}</td>
                                             <td className="py-2 pr-4">
                                                 <Input

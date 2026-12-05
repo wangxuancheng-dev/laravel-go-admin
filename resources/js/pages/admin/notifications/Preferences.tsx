@@ -37,7 +37,9 @@ function PrefCard({ pref, base }: { pref: Pref; base: string }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.put(`${base}/notifications/preferences`, { onSuccess: () => form.setDefaults() });
+        form.put(`${base}/notifications/preferences`, {
+            onSuccess: () => form.setDefaults(),
+        });
     }
 
     return (

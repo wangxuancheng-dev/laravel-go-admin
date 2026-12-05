@@ -30,15 +30,15 @@ function TreeItem({
         <div>
             <div
                 className={cn(
-                    'flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-zinc-50',
-                    selected && 'bg-zinc-100 font-medium text-zinc-900',
+                    'flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-900 dark:bg-zinc-900',
+                    selected && 'bg-zinc-100 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-50',
                 )}
                 style={{ paddingLeft: `${depth * 12 + 8}px` }}
             >
                 {hasChildren ? (
                     <button
                         type="button"
-                        className="rounded p-0.5 text-zinc-400 hover:text-zinc-700"
+                        className="rounded p-0.5 text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
                         aria-expanded={open}
                         onClick={() => setOpen((value) => !value)}
                     >
@@ -82,7 +82,12 @@ export function Tree({
     className?: string;
 }) {
     return (
-        <div className={cn('rounded-md border border-zinc-200 bg-white py-1', className)}>
+        <div
+            className={cn(
+                'rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 py-1',
+                className,
+            )}
+        >
             {nodes.map((node) => (
                 <TreeItem
                     key={node.id}

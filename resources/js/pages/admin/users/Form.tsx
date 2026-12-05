@@ -39,7 +39,9 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         await confirmThen(
             () =>
                 confirm({
-                    title: t('Send a password reset link to {email}?', { email: user.email }),
+                    title: t('Send a password reset link to {email}?', {
+                        email: user.email,
+                    }),
                     description: t('They can choose a new password from the link in the email.'),
                     confirmLabel: t('Send password reset'),
                 }),

@@ -9,7 +9,11 @@ export function Page({
     actions,
     breadcrumbs,
     children,
-}: PropsWithChildren<{ title: string; actions?: ReactNode; breadcrumbs?: Crumb[] }>) {
+}: PropsWithChildren<{
+    title: string;
+    actions?: ReactNode;
+    breadcrumbs?: Crumb[];
+}>) {
     return (
         <>
             <Head title={title} />

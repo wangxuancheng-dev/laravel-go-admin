@@ -51,9 +51,9 @@ export function NavUser({ collapsed, side = 'right' }: { collapsed?: boolean; si
                         <>
                             <div className="min-w-0 flex-1 text-left text-sm leading-tight">
                                 <div className="truncate font-medium">{name}</div>
-                                <div className="truncate text-xs text-zinc-500">{email}</div>
+                                <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{email}</div>
                             </div>
-                            <ChevronsUpDown className="h-4 w-4 shrink-0 text-zinc-400" />
+                            <ChevronsUpDown className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                         </>
                     ) : (
                         <span className="sr-only">{name}</span>
@@ -71,7 +71,7 @@ export function NavUser({ collapsed, side = 'right' }: { collapsed?: boolean; si
                         </Avatar>
                         <div className="min-w-0 flex-1 leading-tight">
                             <div className="truncate font-medium">{name}</div>
-                            <div className="truncate text-xs text-zinc-500">{email}</div>
+                            <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{email}</div>
                         </div>
                     </div>
                 </DropdownMenuLabel>

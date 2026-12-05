@@ -58,9 +58,18 @@ export default function OperationsIndex({
                 header: t('Status'),
                 cell: (info) => <OperationStatusBadge status={info.getValue()} />,
             }),
-            column.accessor('operator_name', { header: t('By'), cell: (info) => info.getValue() || t('System') }),
-            column.accessor('created_at', { header: t('Queued'), cell: (info) => formatDateTime(info.getValue()) }),
-            column.accessor('finished_at', { header: t('Finished'), cell: (info) => formatDateTime(info.getValue()) }),
+            column.accessor('operator_name', {
+                header: t('By'),
+                cell: (info) => info.getValue() || t('System'),
+            }),
+            column.accessor('created_at', {
+                header: t('Queued'),
+                cell: (info) => formatDateTime(info.getValue()),
+            }),
+            column.accessor('finished_at', {
+                header: t('Finished'),
+                cell: (info) => formatDateTime(info.getValue()),
+            }),
             column.accessor('message', {
                 header: t('Result'),
                 cell: (info) => <span className="block max-w-md text-xs break-words">{info.getValue() || '-'}</span>,
