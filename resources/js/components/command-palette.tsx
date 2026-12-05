@@ -1,10 +1,14 @@
 import { router, usePage } from '@inertiajs/react';
 import { Command } from 'cmdk';
-import { Search } from 'lucide-react';
+import { Clock, Languages, Monitor, Moon, RefreshCw, Search, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { useT } from '@/lib/i18n';
+import { useConsoleTabs } from '@/lib/console-tabs';
+import { getLocale, setLocale, useT } from '@/lib/i18n';
+import { getTheme, setTheme, useTheme } from '@/lib/theme';
+import { getTimezone, setTimezone, timezoneLabel } from '@/lib/timezone';
 import type { SharedProps } from '@/types';
 
 export const OPEN_COMMAND_PALETTE = 'open-command-palette';
@@ -12,8 +16,15 @@ export const OPEN_COMMAND_PALETTE = 'open-command-palette';
 /** Ctrl/Cmd+K jump-to-page palette over the current console's menu. */
 export function CommandPalette() {
     const t = useT();
-    const { props } = usePage<SharedProps>();
+    const { props, url } = usePage<SharedProps>();
+    const theme = useTheme();
+    const tabs = useConsoleTabs(props.console);
     const [open, setOpen] = useState(false);
+    const path = url.split('?')[0];
+    const recent = tabs
+        .filter((tab) => tab.href !== path)
+        .slice(-8)
+        .reverse();
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {
@@ -32,6 +43,13 @@ export function CommandPalette() {
             window.removeEventListener(OPEN_COMMAND_PALETTE, onOpen);
         };
     }, []);
+
+    function run(action: () => void) {
+        setOpen(false);
+        action();
+    }
+
+    const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -53,6 +71,83 @@ export function CommandPalette() {
                         <Command.Empty className="px-2 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                             {t('No pages found.')}
                         </Command.Empty>
+
+                        <Command.Group
+                            heading={t('Actions')}
+                            className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500 dark:[&_[cmdk-group-heading]]:text-zinc-400"
+                        >
+                            <Command.Item
+                                value={`${t('Refresh page')} reload`}
+                                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                                onSelect={() => run(() => router.reload())}
+                            >
+                                <RefreshCw className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                                {t('Refresh page')}
+                            </Command.Item>
+                            <Command.Item
+                                value={`${t('Theme')} ${t('Light')} ${t('Dark')} ${t('System')}`}
+                                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                                onSelect={() =>
+                                    run(() => {
+                                        const order = ['light', 'dark', 'system'] as const;
+                                        const next = order[(order.indexOf(getTheme()) + 1) % order.length]!;
+                                        setTheme(next);
+                                    })
+                                }
+                            >
+                                <ThemeIcon className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                                {t('Cycle theme')}
+                                <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                                    {t(theme === 'light' ? 'Light' : theme === 'dark' ? 'Dark' : 'System')}
+                                </span>
+                            </Command.Item>
+                            <Command.Item
+                                value={`${t('Language')} English Chinese locale`}
+                                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                                onSelect={() => run(() => setLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
+                            >
+                                <Languages className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                                {t('Toggle language')}
+                                <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                                    {getLocale() === 'zh' ? t('Chinese') : t('English')}
+                                </span>
+                            </Command.Item>
+                            <Command.Item
+                                value={`${t('Timezone')} UTC UTC+8`}
+                                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                                onSelect={() =>
+                                    run(() => setTimezone(getTimezone() === 'UTC' ? 'Asia/Shanghai' : 'UTC'))
+                                }
+                            >
+                                <Clock className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
+                                {t('Toggle timezone')}
+                                <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                                    {timezoneLabel(getTimezone())}
+                                </span>
+                            </Command.Item>
+                        </Command.Group>
+
+                        {recent.length > 0 ? (
+                            <Command.Group
+                                heading={t('Recent')}
+                                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-zinc-500 dark:[&_[cmdk-group-heading]]:text-zinc-400"
+                            >
+                                {recent.map((tab) => (
+                                    <Command.Item
+                                        key={tab.href}
+                                        value={`${tab.title} ${tab.href} recent`}
+                                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
+                                        onSelect={() => run(() => router.visit(tab.href))}
+                                    >
+                                        {tab.title}
+                                        <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                                            {tab.href}
+                                        </span>
+                                    </Command.Item>
+                                ))}
+                            </Command.Group>
+                        ) : null}
+
                         {(() => {
                             const groups = new Map<string, typeof props.menus>();
                             for (const item of props.menus) {
@@ -78,10 +173,7 @@ export function CommandPalette() {
                                             key={item.href}
                                             value={`${t(item.title)} ${item.href} ${heading}`}
                                             className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
-                                            onSelect={() => {
-                                                setOpen(false);
-                                                router.visit(item.href);
-                                            }}
+                                            onSelect={() => run(() => router.visit(item.href))}
                                         >
                                             {t(item.title)}
                                             <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
@@ -94,8 +186,18 @@ export function CommandPalette() {
                         })()}
                     </Command.List>
                 </Command>
-                <div className="border-t border-zinc-100 px-3 py-2 text-xs text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
-                    {t('Press Ctrl+K to open')}
+                <div className="flex items-center justify-between gap-2 border-t border-zinc-100 px-3 py-2 text-xs text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
+                    <span>{t('Press Ctrl+K to open')}</span>
+                    <button
+                        type="button"
+                        className="underline-offset-2 hover:text-zinc-600 hover:underline dark:hover:text-zinc-300"
+                        onClick={() => {
+                            setOpen(false);
+                            window.dispatchEvent(new Event(OPEN_KEYBOARD_SHORTCUTS));
+                        }}
+                    >
+                        {t('Keyboard shortcuts')}
+                    </button>
                 </div>
             </DialogContent>
         </Dialog>

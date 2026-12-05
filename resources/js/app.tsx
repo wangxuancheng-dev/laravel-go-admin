@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
 import AdminLayout from '@/layouts/AdminLayout';
+import ErrorLayout from '@/layouts/ErrorLayout';
 import { focusFirstError } from '@/lib/form-guards';
 import '@/lib/theme';
 import { toast } from '@/lib/toast';
@@ -17,7 +18,11 @@ router.on('flash', (event) => {
 
 void createInertiaApp({
     serverHead: true,
-    layout: (name) => (name.startsWith('admin/') || name.startsWith('platform/') ? AdminLayout : undefined),
+    layout: (name) => {
+        if (name.startsWith('admin/') || name.startsWith('platform/')) return AdminLayout;
+        if (name === 'Error') return ErrorLayout;
+        return undefined;
+    },
     progress: {
         color: '#F53003',
     },

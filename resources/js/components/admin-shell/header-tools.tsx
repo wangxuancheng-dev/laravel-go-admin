@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 
 import { OPEN_COMMAND_PALETTE } from '@/components/command-palette';
+import { KeyboardShortcutsButton } from '@/components/keyboard-shortcuts';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { NotificationBell } from '@/components/notification-bell';
 import { ThemeSwitcher } from '@/components/theme-switcher';
@@ -33,6 +34,7 @@ export function HeaderTools() {
             <TimezoneSwitcher />
             <LocaleSwitcher />
             <ThemeSwitcher />
+            <KeyboardShortcutsButton />
         </div>
     );
 }

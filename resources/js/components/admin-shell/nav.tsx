@@ -27,7 +27,7 @@ import {
     Webhook,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -42,6 +42,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { menuActive } from '@/lib/console-tabs';
 import { useT } from '@/lib/i18n';
+import { setSidebarGroupOpen, sidebarGroupOpen } from '@/lib/sidebar-groups';
 import { cn } from '@/lib/utils';
 import type { MenuItem, SharedProps } from '@/types';
 
@@ -187,13 +188,20 @@ function NavGroup({
     const t = useT();
     const path = url.split('?')[0];
     const active = items.some((item) => menuActive(path, item.href, props.menus));
-    const [open, setOpen] = useState(active);
+    const [open, setOpen] = useState(() => sidebarGroupOpen(props.console, title, active));
     const Icon = groupIcons[title];
     const label = t(title);
 
     useEffect(() => {
-        if (active) setOpen(true);
-    }, [active]);
+        if (!active) return;
+        setOpen(true);
+        setSidebarGroupOpen(props.console, title, true);
+    }, [active, props.console, title]);
+
+    function onOpenChange(next: boolean) {
+        setOpen(next);
+        setSidebarGroupOpen(props.console, title, next);
+    }
 
     if (collapsed) {
         return (
@@ -231,7 +239,7 @@ function NavGroup({
     }
 
     return (
-        <Collapsible open={open} onOpenChange={setOpen}>
+        <Collapsible open={open} onOpenChange={onOpenChange}>
             <CollapsibleTrigger
                 className={cn(
                     'flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm transition-colors',
@@ -260,12 +268,18 @@ function NavGroup({
 }
 
 export function NavLinks({ onNavigate, collapsed }: { onNavigate?: () => void; collapsed?: boolean }) {
-    const { props } = usePage<SharedProps>();
+    const { props, url } = usePage<SharedProps>();
     const t = useT();
     const sections = buildNav(props.menus);
+    const navRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+        active?.scrollIntoView({ block: 'nearest' });
+    }, [url, collapsed]);
 
     return (
-        <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
+        <nav ref={navRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
             {sections.map((section, index) => (
                 <div key={`${section.title}-${index}`} className="flex flex-col gap-0.5">
                     {section.title && !collapsed ? (

@@ -53,6 +53,18 @@ export const zh: Record<string, string> = {
     'This workspace is unavailable right now.': '该工作区暂时不可用。',
     'Something went wrong on our side.': '服务器出错了，请稍后再试。',
     'Back to home': '返回首页',
+    'Back to dashboard': '返回控制台',
+    'Keyboard shortcuts': '键盘快捷键',
+    'Open command palette': '打开命令面板',
+    'Previous tab': '上一个页签',
+    'Next tab': '下一个页签',
+    'Close current tab': '关闭当前页签',
+    Recent: '最近',
+    'Refresh page': '刷新页面',
+    'Cycle theme': '切换主题',
+    'Toggle language': '切换语言',
+    'Toggle timezone': '切换时区',
+    Language: '语言',
 
     // Login
     'Sign in': '登录',
