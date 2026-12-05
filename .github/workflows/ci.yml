@@ -4,8 +4,50 @@ on:
     push:
     pull_request:
 
+permissions:
+    contents: read
+    pull-requests: read
+
 jobs:
+    changes:
+        runs-on: ubuntu-24.04
+        outputs:
+            go: ${{ steps.filter.outputs.go }}
+            frontend: ${{ steps.filter.outputs.frontend }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  # Need history so push diffs can compare against the previous commit.
+                  fetch-depth: 0
+
+            - uses: dorny/paths-filter@v3
+              id: filter
+              with:
+                  filters: |
+                      go:
+                        - '**/*.go'
+                        - 'go.mod'
+                        - 'go.sum'
+                        - 'database/**'
+                        - 'resources/views/**'
+                        - '.github/workflows/ci.yml'
+                      frontend:
+                        - 'resources/js/**'
+                        - 'resources/css/**'
+                        - 'package.json'
+                        - 'package-lock.json'
+                        - 'tsconfig.json'
+                        - 'vite.config.ts'
+                        - '.github/workflows/ci.yml'
+
     go:
+        needs: changes
+        # Full CI on PR / main so cross-stack contracts can't slip through path skips.
+        # Feature-branch pushes stay path-filtered for speed.
+        if: >-
+            github.event_name == 'pull_request' ||
+            github.ref == 'refs/heads/main' ||
+            needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         services:
             # Matches the PostgreSQL 16 client tools preinstalled on ubuntu-24.04;
@@ -69,6 +111,11 @@ jobs:
                   go run . upgrade:check
 
     frontend:
+        needs: changes
+        if: >-
+            github.event_name == 'pull_request' ||
+            github.ref == 'refs/heads/main' ||
+            needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v4
@@ -91,3 +138,22 @@ jobs:
 
             - name: Build
               run: npm run build
+
+    # Required check for branch protection. On feature-branch pushes, unrelated
+    # jobs may be skipped; on PR/main both must succeed.
+    ci:
+        needs: [changes, go, frontend]
+        if: always()
+        runs-on: ubuntu-24.04
+        steps:
+            - name: Require relevant jobs
+              run: |
+                  go_result='${{ needs.go.result }}'
+                  frontend_result='${{ needs.frontend.result }}'
+                  echo "go=$go_result frontend=$frontend_result"
+                  if [ "$go_result" != success ] && [ "$go_result" != skipped ]; then
+                    exit 1
+                  fi
+                  if [ "$frontend_result" != success ] && [ "$frontend_result" != skipped ]; then
+                    exit 1
+                  fi
