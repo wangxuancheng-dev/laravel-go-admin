@@ -53,4 +53,13 @@ describe('console tabs', () => {
         closeConsoleTabsToRight(key, '/b');
         expect(getConsoleTabs(key).map((tab) => tab.href)).toEqual(['/b']);
     });
+
+    it('keeps list filters on the tab href without opening a second tab', () => {
+        const key = `test-${Math.random()}`;
+        touchConsoleTab(key, '/users', 'Users');
+        touchConsoleTab(key, '/users?q=ada&role_id=3', 'Users');
+        expect(getConsoleTabs(key)).toEqual([{ href: '/users?q=ada&role_id=3', title: 'Users' }]);
+        touchConsoleTab(key, '/roles?status=active', 'Roles');
+        expect(getConsoleTabs(key).map((tab) => tab.href)).toEqual(['/users?q=ada&role_id=3', '/roles?status=active']);
+    });
 });

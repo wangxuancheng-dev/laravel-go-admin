@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { useConsoleTabs } from '@/lib/console-tabs';
+import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
 import { getLocale, setLocale, useT } from '@/lib/i18n';
 import { getTheme, setTheme, useTheme } from '@/lib/theme';
 import { getTimezone, setTimezone, timezoneLabel } from '@/lib/timezone';
@@ -20,9 +20,8 @@ export function CommandPalette() {
     const theme = useTheme();
     const tabs = useConsoleTabs(props.console);
     const [open, setOpen] = useState(false);
-    const path = url.split('?')[0];
     const recent = tabs
-        .filter((tab) => tab.href !== path)
+        .filter((tab) => !sameTab(tab.href, url))
         .slice(-8)
         .reverse();
 

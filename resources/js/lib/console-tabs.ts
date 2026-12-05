@@ -38,17 +38,23 @@ function writeStorage(key: string, next: ConsoleTab[]) {
     window.sessionStorage.setItem(key, JSON.stringify(next));
 }
 
-function stripQuery(url: string) {
+/** Pathname used as the tab's identity (filters stay on `href`). */
+export function tabPath(url: string) {
     return url.split('?')[0];
+}
+
+export function sameTab(a: string, b: string) {
+    return tabPath(a) === tabPath(b);
 }
 
 /** Longest menu prefix match for a path (list pages and nested create/edit). */
 export function matchMenu(path: string, menus: MenuItem[]): MenuItem | undefined {
+    const bare = tabPath(path);
     return menus
         .filter((item) => {
-            if (path === item.href) return true;
+            if (bare === item.href) return true;
             if (item.href === '/') return false;
-            return path.startsWith(`${item.href}/`);
+            return bare.startsWith(`${item.href}/`);
         })
         .sort((a, b) => b.href.length - a.href.length)[0];
 }
@@ -59,16 +65,17 @@ export function menuActive(path: string, href: string, menus: MenuItem[]): boole
 }
 
 export function tabTitleFor(path: string, menus: MenuItem[], translate: (key: string) => string): string {
-    const exact = menus.find((item) => item.href === path);
+    const bare = tabPath(path);
+    const exact = menus.find((item) => item.href === bare);
     if (exact) return translate(exact.title);
 
-    const match = matchMenu(path, menus);
-    if (!match) return path;
+    const match = matchMenu(bare, menus);
+    if (!match) return bare;
 
-    if (path.endsWith('/create')) {
+    if (bare.endsWith('/create')) {
         return `${translate('Create')} · ${translate(match.title)}`;
     }
-    if (path.endsWith('/edit')) {
+    if (bare.endsWith('/edit')) {
         return `${translate('Edit')} · ${translate(match.title)}`;
     }
     return translate(match.title);
@@ -86,27 +93,31 @@ export function getConsoleTabs(consoleKey: string): ConsoleTab[] {
     return tabs;
 }
 
+/**
+ * Open or refresh a tab. Identity is the pathname; `href` keeps the latest
+ * query string so list filters survive switching away and back.
+ */
 export function touchConsoleTab(consoleKey: string, href: string, title: string) {
     ensureStorage(consoleKey);
-    const path = stripQuery(href);
-    const existing = tabs.find((tab) => tab.href === path);
+    const path = tabPath(href);
+    const existing = tabs.find((tab) => tabPath(tab.href) === path);
     if (existing) {
-        if (existing.title !== title) {
-            tabs = tabs.map((tab) => (tab.href === path ? { href: path, title } : tab));
+        if (existing.href !== href || existing.title !== title) {
+            tabs = tabs.map((tab) => (tabPath(tab.href) === path ? { href, title } : tab));
             writeStorage(storageKey, tabs);
             notify();
         }
         return;
     }
-    tabs = [...tabs, { href: path, title }].slice(-maxTabs);
+    tabs = [...tabs, { href, title }].slice(-maxTabs);
     writeStorage(storageKey, tabs);
     notify();
 }
 
 export function closeConsoleTab(consoleKey: string, href: string): ConsoleTab[] {
     ensureStorage(consoleKey);
-    const path = stripQuery(href);
-    const next = tabs.filter((tab) => tab.href !== path);
+    const path = tabPath(href);
+    const next = tabs.filter((tab) => tabPath(tab.href) !== path);
     tabs = next.length === 0 ? emptyTabs : next;
     writeStorage(storageKey, tabs);
     notify();
@@ -115,8 +126,8 @@ export function closeConsoleTab(consoleKey: string, href: string): ConsoleTab[] 
 
 export function closeOtherConsoleTabs(consoleKey: string, href: string) {
     ensureStorage(consoleKey);
-    const path = stripQuery(href);
-    const next = tabs.filter((tab) => tab.href === path);
+    const path = tabPath(href);
+    const next = tabs.filter((tab) => tabPath(tab.href) === path);
     tabs = next.length === 0 ? emptyTabs : next;
     writeStorage(storageKey, tabs);
     notify();
@@ -131,8 +142,8 @@ export function closeAllConsoleTabs(consoleKey: string) {
 
 export function closeConsoleTabsToLeft(consoleKey: string, href: string) {
     ensureStorage(consoleKey);
-    const path = stripQuery(href);
-    const index = tabs.findIndex((tab) => tab.href === path);
+    const path = tabPath(href);
+    const index = tabs.findIndex((tab) => tabPath(tab.href) === path);
     if (index <= 0) return;
     tabs = tabs.slice(index);
     writeStorage(storageKey, tabs);
@@ -141,8 +152,8 @@ export function closeConsoleTabsToLeft(consoleKey: string, href: string) {
 
 export function closeConsoleTabsToRight(consoleKey: string, href: string) {
     ensureStorage(consoleKey);
-    const path = stripQuery(href);
-    const index = tabs.findIndex((tab) => tab.href === path);
+    const path = tabPath(href);
+    const index = tabs.findIndex((tab) => tabPath(tab.href) === path);
     if (index < 0 || index >= tabs.length - 1) return;
     tabs = tabs.slice(0, index + 1);
     writeStorage(storageKey, tabs);

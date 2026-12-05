@@ -35,7 +35,6 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     useEffect(() => {
         document.getElementById('console-page-title')?.focus({ preventScroll: true });
     }, [url]);
-    const path = url.split('?')[0];
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
     const homeItem = props.menus.find((item) => !item.account && item.href.endsWith('/dashboard'));
     const homeHref = homeItem?.href ?? (props.console === 'platform' ? '/platform/dashboard' : '/dashboard');
@@ -143,7 +142,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
 
                             <ConsoleTabs
                                 consoleKey={props.console}
-                                path={path}
+                                url={url}
                                 menus={props.menus}
                                 homeHref={homeHref}
                                 homeTitle={homeTitle}
