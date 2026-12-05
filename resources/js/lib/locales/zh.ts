@@ -107,6 +107,7 @@ export const zh: Record<string, string> = {
     'No pages found.': '未找到页面。',
     Pages: '页面',
     'Press Ctrl+K to open': '按 Ctrl+K 打开',
+    'Tab shortcuts: Alt+[ / Alt+] switch, Alt+W close': '标签快捷键：Alt+[ / Alt+] 切换，Alt+W 关闭',
     'Full width': '全宽',
     'Comfortable width': '适中宽度',
     'Collapse menu': '折叠菜单',

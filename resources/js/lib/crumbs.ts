@@ -3,6 +3,14 @@ import type { MenuItem } from '@/types';
 
 export type Crumb = { label: string; href?: string };
 
+function leafLabel(path: string, menuHref: string, translate: (key: string) => string): string | null {
+    if (path === menuHref) return null;
+    if (path.endsWith('/create')) return translate('Create');
+    if (path.endsWith('/edit')) return translate('Edit');
+    if (path.startsWith(`${menuHref}/`)) return translate('Details');
+    return null;
+}
+
 /** Shared trail for the shell header and optional page overrides. */
 export function buildCrumbs({
     path,
@@ -24,10 +32,13 @@ export function buildCrumbs({
     if (breadcrumbs) return breadcrumbs;
 
     const current = matchMenu(path, menus);
+    const autoLeaf = current ? leafLabel(path, current.href, translate) : null;
+    const leaf = title && current?.href !== path && path !== homeHref ? title : autoLeaf;
+
     const crumbs = [
         { label: consoleLabel, href: homeHref },
         current && current.href !== homeHref ? { label: translate(current.title), href: current.href } : null,
-        title && current?.href !== path && path !== homeHref ? { label: title } : null,
+        leaf ? { label: leaf } : null,
     ].filter(Boolean) as Crumb[];
 
     if (title) {

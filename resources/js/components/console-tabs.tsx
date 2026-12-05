@@ -55,9 +55,11 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
     }, [consoleKey, homeHref, homeTitle, locale, path]);
 
     const visible = tabs.length > 0 ? tabs : [{ href: homeHref, title: homeTitle }];
+    const tabKey = visible.map((tab) => tab.href).join('\0');
     const current = visible.find((tab) => tab.href === path) ?? visible[0];
     const menuHref = menu?.href ?? path;
     const menuIndex = visible.findIndex((tab) => tab.href === menuHref);
+    const activeIndex = visible.findIndex((tab) => tab.href === path);
 
     function activate(href: string) {
         if (href === path) return;
@@ -70,6 +72,41 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
         const fallback = next[next.length - 1];
         router.visit(fallback?.href ?? homeHref);
     }
+
+    useEffect(() => {
+        function typingTarget(target: EventTarget | null) {
+            if (!(target instanceof HTMLElement)) return false;
+            const tag = target.tagName;
+            return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+        }
+
+        function onKeyDown(event: KeyboardEvent) {
+            if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (typingTarget(event.target)) return;
+
+            if (event.key === '[' || event.key === 'ArrowLeft') {
+                if (activeIndex <= 0) return;
+                event.preventDefault();
+                activate(visible[activeIndex - 1].href);
+                return;
+            }
+            if (event.key === ']' || event.key === 'ArrowRight') {
+                if (activeIndex < 0 || activeIndex >= visible.length - 1) return;
+                event.preventDefault();
+                activate(visible[activeIndex + 1].href);
+                return;
+            }
+            if (event.key === 'w' || event.key === 'W') {
+                if (visible.length <= 1) return;
+                event.preventDefault();
+                close(path);
+            }
+        }
+
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- tabKey is the stable identity for tab order
+    }, [activeIndex, path, tabKey]);
 
     function refresh(href: string) {
         if (href === path) {
@@ -195,6 +232,7 @@ export function ConsoleTabs({ consoleKey, path, menus, homeHref, homeTitle }: Pr
                             size="icon"
                             className="hidden h-7 w-7 shrink-0 md:inline-flex"
                             aria-label={t('Tabs')}
+                            title={t('Tab shortcuts: Alt+[ / Alt+] switch, Alt+W close')}
                         >
                             <ChevronsUpDown className="h-3.5 w-3.5" />
                         </Button>
