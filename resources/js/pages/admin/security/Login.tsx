@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type Policy = {
     min_password_length: number;
@@ -43,14 +44,17 @@ export default function LoginSecurity({
     useUnsavedChanges(form.isDirty && !form.processing);
     const allow = useForm({ cidr: '', note: '' });
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
 
     function savePolicy(event: FormEvent) {
         event.preventDefault();
+        if (form.processing) return;
         form.put(`${base}/login-security`, { onSuccess: () => form.setDefaults() });
     }
 
     async function addAllow(event: FormEvent) {
         event.preventDefault();
+        if (allow.processing) return;
         if (
             entries.length === 0 &&
             !(await confirm({
@@ -68,16 +72,19 @@ export default function LoginSecurity({
     }
 
     async function removeAllow(entry: Entry) {
-        const ok = await confirm({
-            title: t('Delete allowlist entry {cidr}?', { cidr: entry.cidr }),
-            description:
-                entries.length === 1
-                    ? t('This is the last entry; sign-ins will be allowed from any address.')
-                    : t('Sign-ins from this address are blocked unless another entry covers it.'),
-            confirmLabel: t('Delete'),
-            destructive: true,
-        });
-        if (ok) router.delete(`${base}/login-security/allowlist/${entry.id}`, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Delete allowlist entry {cidr}?', { cidr: entry.cidr }),
+                    description:
+                        entries.length === 1
+                            ? t('This is the last entry; sign-ins will be allowed from any address.')
+                            : t('Sign-ins from this address are blocked unless another entry covers it.'),
+                    confirmLabel: t('Delete'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/login-security/allowlist/${entry.id}`, opts),
+        );
     }
 
     return (
@@ -185,6 +192,7 @@ export default function LoginSecurity({
                                                 <Button
                                                     variant="destructive"
                                                     size="sm"
+                                                    disabled={busy}
                                                     onClick={() => removeAllow(entry)}
                                                 >
                                                     {t('Delete')}

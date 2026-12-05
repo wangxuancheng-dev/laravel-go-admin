@@ -19,6 +19,7 @@ import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { lastLocalDay, useTimezone } from '@/lib/timezone';
 import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type {
     BackupPolicy,
     ImpersonationToken,
@@ -68,7 +69,7 @@ export default function TenantShow({
     const timezone = useTimezone();
     const confirm = useConfirm();
     const manage = useCan()('platform.tenants.manage');
-    const [busy, setBusy] = useState(false);
+    const { busy, visit, run, confirmThen } = useVisitLock();
     const [plan, setPlan] = useState(tenant.plan || 'free');
     const savedTrial = lastLocalDay(timezone, tenant.trial_ends_at);
     const savedExpiry = lastLocalDay(timezone, tenant.plan_expires_at);
@@ -84,7 +85,6 @@ export default function TenantShow({
         if (flashedInvite) setInviteLink(flashedInvite);
     }, [flashedInvite]);
     const path = `/platform/tenants/${tenant.id}`;
-    const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) };
     const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
     const suspended = tenant.status === 'suspended';
     const locked = busy || active;
@@ -111,8 +111,8 @@ export default function TenantShow({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active]);
 
-    const operate = (kind: TenantOperationKind, backup = '') =>
-        router.post(`${path}/operations`, { kind, backup }, options);
+    const operate = (kind: TenantOperationKind, backup = '', opts = visit()) =>
+        router.post(`${path}/operations`, { kind, backup }, opts);
 
     // The user list opens the tenant's database, so it loads only when the picker can be used.
     const pickUsers = manage && canImpersonate && tenant.status === 'ready';
@@ -126,80 +126,82 @@ export default function TenantShow({
     }, [manage]);
 
     async function migrate() {
-        if (
-            await confirm({
-                title: t('Run migrations for "{name}"?', { name: tenant.name }),
-                description: t('Pending schema changes are applied to its database. Take a backup first if unsure.'),
-                confirmLabel: t('Run migrations'),
-            })
-        ) {
-            operate('migrate');
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Run migrations for "{name}"?', { name: tenant.name }),
+                    description: t(
+                        'Pending schema changes are applied to its database. Take a backup first if unsure.',
+                    ),
+                    confirmLabel: t('Run migrations'),
+                }),
+            (opts) => operate('migrate', '', opts),
+        );
     }
 
     async function resume() {
-        if (
-            await confirm({
-                title: t('Resume "{name}"?', { name: tenant.name }),
-                description: t('Its users can sign in again and queued jobs continue.'),
-                confirmLabel: t('Resume'),
-            })
-        ) {
-            router.delete(`${path}/suspension`, options);
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Resume "{name}"?', { name: tenant.name }),
+                    description: t('Its users can sign in again and queued jobs continue.'),
+                    confirmLabel: t('Resume'),
+                }),
+            (opts) => router.delete(`${path}/suspension`, opts),
+        );
     }
 
     async function revokeInvite(invite: InviteRow) {
-        if (
-            await confirm({
-                title: t('Revoke invite {code}?', { code: invite.code }),
-                description: t('The invite link stops working immediately.'),
-                confirmLabel: t('Revoke'),
-                destructive: true,
-            })
-        ) {
-            router.delete(`${path}/invites/${invite.id}`, options);
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Revoke invite {code}?', { code: invite.code }),
+                    description: t('The invite link stops working immediately.'),
+                    confirmLabel: t('Revoke'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${path}/invites/${invite.id}`, opts),
+        );
     }
 
     async function suspend() {
-        if (
-            await confirm({
-                title: t('Suspend "{name}"?', { name: tenant.name }),
-                description: t('Its users lose access until you resume it. Queued jobs wait.'),
-                confirmLabel: t('Suspend'),
-                destructive: true,
-            })
-        ) {
-            router.post(`${path}/suspension`, {}, options);
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Suspend "{name}"?', { name: tenant.name }),
+                    description: t('Its users lose access until you resume it. Queued jobs wait.'),
+                    confirmLabel: t('Suspend'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${path}/suspension`, {}, opts),
+        );
     }
 
     async function restore(backup: TenantBackup) {
-        if (
-            await confirm({
-                title: t('Restore {backup}?', { backup: backup.name }),
-                description: t("All of {name}'s current data is replaced by this backup.", { name: tenant.name }),
-                confirmLabel: t('Restore'),
-                destructive: true,
-            })
-        ) {
-            operate('restore', backup.name);
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Restore {backup}?', { backup: backup.name }),
+                    description: t("All of {name}'s current data is replaced by this backup.", { name: tenant.name }),
+                    confirmLabel: t('Restore'),
+                    destructive: true,
+                }),
+            (opts) => operate('restore', backup.name, opts),
+        );
     }
 
     async function destroy() {
-        if (
-            await confirm({
-                title: t('Delete "{name}"?', { name: tenant.name }),
-                description: t('The tenant, its domains and its database are removed. A final backup is kept.'),
-                confirmLabel: t('Delete tenant'),
-                destructive: true,
-                requireText: tenant.code,
-            })
-        ) {
-            operate('delete');
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Delete "{name}"?', { name: tenant.name }),
+                    description: t('The tenant, its domains and its database are removed. A final backup is kept.'),
+                    confirmLabel: t('Delete tenant'),
+                    destructive: true,
+                    requireText: tenant.code,
+                }),
+            (opts) => operate('delete', '', opts),
+        );
     }
 
     const savedDomains = (tenant.domains ?? []).map((d) => d.host).join('\n');
@@ -267,18 +269,20 @@ export default function TenantShow({
     ];
 
     function saveProfile() {
-        router.put(
-            path,
-            {
-                name: editName.trim(),
-                domains: editDomains
-                    .split('\n')
-                    .map((line) => line.trim().toLowerCase())
-                    .filter(Boolean),
-                notes: editNotes.trim(),
-                tags: editTags,
-            },
-            options,
+        run((opts) =>
+            router.put(
+                path,
+                {
+                    name: editName.trim(),
+                    domains: editDomains
+                        .split('\n')
+                        .map((line) => line.trim().toLowerCase())
+                        .filter(Boolean),
+                    notes: editNotes.trim(),
+                    tags: editTags,
+                },
+                opts,
+            ),
         );
     }
 
@@ -290,65 +294,62 @@ export default function TenantShow({
     ].join(t(', '));
 
     async function savePlan() {
-        if (
-            await confirm({
-                title: t('Save the plan of "{name}" as {plan}?', { name: tenant.name, plan: t(plan) }),
-                description: t('Features not included in the new plan are turned off right away.'),
-                confirmLabel: t('Save plan'),
-            })
-        ) {
-            router.put(
-                `${path}/plan`,
-                { plan, trial_ends_at: trialEnds, plan_expires_at: planExpires, tz: timezone },
-                options,
-            );
-        }
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Save the plan of "{name}" as {plan}?', { name: tenant.name, plan: t(plan) }),
+                    description: t('Features not included in the new plan are turned off right away.'),
+                    confirmLabel: t('Save plan'),
+                }),
+            (opts) =>
+                router.put(
+                    `${path}/plan`,
+                    { plan, trial_ends_at: trialEnds, plan_expires_at: planExpires, tz: timezone },
+                    opts,
+                ),
+        );
     }
 
     async function changeDatabase() {
-        if (
-            await confirm({
-                title: t('Point "{name}" at another database?', { name: tenant.name }),
-                description: t(
-                    'The tenant serves from the new database once resumed. Its current database is left as it is.',
-                ),
-                confirmLabel: t('Change database'),
-                destructive: true,
-                requireText: tenant.code,
-            })
-        ) {
-            router.put(
-                `${path}/database`,
-                { database_url: databaseURL.trim() },
-                {
-                    ...options,
-                    onSuccess: () => {
-                        setDatabaseURL('');
-                        setDatabaseError('');
-                    },
-                    onError: (errors) => setDatabaseError(errors.database_url ?? ''),
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Point "{name}" at another database?', { name: tenant.name }),
+                    description: t(
+                        'The tenant serves from the new database once resumed. Its current database is left as it is.',
+                    ),
+                    confirmLabel: t('Change database'),
+                    destructive: true,
+                    requireText: tenant.code,
+                }),
+            (opts) => router.put(`${path}/database`, { database_url: databaseURL.trim() }, opts),
+            {
+                onSuccess: () => {
+                    setDatabaseURL('');
+                    setDatabaseError('');
                 },
-            );
-        }
+                onError: (errors) => setDatabaseError(errors.database_url ?? ''),
+            },
+        );
     }
 
     async function issueImpersonation(mode: 'token' | 'session' = 'token') {
-        if (
-            await confirm({
-                title: t('Sign in as {email}?', { email: impersonateEmail }),
-                description: t('You act with this user\'s permissions in "{name}". The access is logged.', {
-                    name: tenant.name,
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Sign in as {email}?', { email: impersonateEmail }),
+                    description: t('You act with this user\'s permissions in "{name}". The access is logged.', {
+                        name: tenant.name,
+                    }),
+                    confirmLabel: mode === 'session' ? t('Open session link') : t('Issue token'),
+                    destructive: true,
                 }),
-                confirmLabel: mode === 'session' ? t('Open session link') : t('Issue token'),
-                destructive: true,
-            })
-        ) {
-            router.post(`${path}/impersonation`, { email: impersonateEmail, mode }, options);
-        }
+            (opts) => router.post(`${path}/impersonation`, { email: impersonateEmail, mode }, opts),
+        );
     }
 
     function createInvite() {
-        router.post(`${path}/invites`, {}, options);
+        run((opts) => router.post(`${path}/invites`, {}, opts));
     }
 
     return (
@@ -704,7 +705,7 @@ export default function TenantShow({
                                 <Button
                                     variant="outline"
                                     disabled={busy}
-                                    onClick={() => router.post(`${path}/probe`, {}, options)}
+                                    onClick={() => run((opts) => router.post(`${path}/probe`, {}, opts))}
                                 >
                                     {t('Check database connection')}
                                 </Button>
@@ -712,7 +713,7 @@ export default function TenantShow({
                                     variant="outline"
                                     disabled={locked || !canBackup}
                                     title={canBackup ? undefined : t('Backups are not enabled for this plan.')}
-                                    onClick={() => operate('backup')}
+                                    onClick={() => run((opts) => operate('backup', '', opts))}
                                 >
                                     {t('Back up now')}
                                 </Button>

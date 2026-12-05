@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { Role, User } from '@/types';
 
 export default function UserForm({ user, roles }: { user: User | null; roles: Role[] }) {
@@ -24,43 +25,54 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
     useUnsavedChanges(form.isDirty && !form.processing);
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        if (form.processing) return;
         if (user) form.put(`${base}/users/${user.id}`);
         else form.post(`${base}/users`);
     }
 
     async function sendResetLink() {
         if (!user) return;
-        const ok = await confirm({
-            title: t('Send a password reset link to {email}?', { email: user.email }),
-            description: t('They can choose a new password from the link in the email.'),
-            confirmLabel: t('Send password reset'),
-        });
-        if (ok) router.post(`${base}/users/${user.id}/password-reset`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Send a password reset link to {email}?', { email: user.email }),
+                    description: t('They can choose a new password from the link in the email.'),
+                    confirmLabel: t('Send password reset'),
+                }),
+            (opts) => router.post(`${base}/users/${user.id}/password-reset`, {}, opts),
+        );
     }
 
     async function clearTwoFactor() {
         if (!user) return;
-        const ok = await confirm({
-            title: t('Clear two-factor for {name}?', { name: user.name }),
-            description: t('They can sign in with only a password until they set it up again.'),
-            confirmLabel: t('Clear two-factor'),
-            destructive: true,
-        });
-        if (ok) router.delete(`${base}/users/${user.id}/two-factor`, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Clear two-factor for {name}?', { name: user.name }),
+                    description: t('They can sign in with only a password until they set it up again.'),
+                    confirmLabel: t('Clear two-factor'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/users/${user.id}/two-factor`, opts),
+        );
     }
 
     async function revokeSessions() {
         if (!user) return;
-        const ok = await confirm({
-            title: t('Sign out all sessions for {name}?', { name: user.name }),
-            description: t('Every browser and device signed in as this user is signed out.'),
-            confirmLabel: t('Sign out all sessions'),
-            destructive: true,
-        });
-        if (ok) router.post(`${base}/users/${user.id}/sessions/revoke`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Sign out all sessions for {name}?', { name: user.name }),
+                    description: t('Every browser and device signed in as this user is signed out.'),
+                    confirmLabel: t('Sign out all sessions'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${base}/users/${user.id}/sessions/revoke`, {}, opts),
+        );
     }
 
     return (
@@ -107,14 +119,19 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             {user && (
                                 <>
-                                    <Button type="button" variant="outline" onClick={sendResetLink}>
+                                    <Button type="button" variant="outline" disabled={busy} onClick={sendResetLink}>
                                         {t('Send password reset')}
                                     </Button>
-                                    <Button type="button" variant="outline" onClick={revokeSessions}>
+                                    <Button type="button" variant="outline" disabled={busy} onClick={revokeSessions}>
                                         {t('Sign out all sessions')}
                                     </Button>
                                     {hasTwoFactor && (
-                                        <Button type="button" variant="outline" onClick={clearTwoFactor}>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={clearTwoFactor}
+                                        >
                                             {t('Clear two-factor')}
                                         </Button>
                                     )}

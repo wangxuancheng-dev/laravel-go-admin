@@ -8,6 +8,7 @@ import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type FailedJob = {
     id: string;
@@ -25,6 +26,32 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
     const base = useBase();
     const confirm = useConfirm();
     const formatDateTime = useFormatDateTime();
+    const { busy, confirmThen } = useVisitLock();
+
+    async function retry(job: FailedJob) {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Retry this failed job?'),
+                    description: t('It is pushed back onto the queue and runs again.'),
+                    confirmLabel: t('Retry'),
+                }),
+            (opts) => router.post(`${base}/failed-jobs/${encodeURIComponent(job.id)}/retry`, {}, opts),
+        );
+    }
+
+    async function discard(job: FailedJob) {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Discard this failed job?'),
+                    description: t("This can't be undone."),
+                    confirmLabel: t('Discard'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/failed-jobs/${encodeURIComponent(job.id)}`, opts),
+        );
+    }
 
     const columns = useMemo(
         () => [
@@ -51,60 +78,27 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex gap-2">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={async () => {
-                                const ok = await confirm({
-                                    title: t('Retry this failed job?'),
-                                    description: t('It is pushed back onto the queue and runs again.'),
-                                    confirmLabel: t('Retry'),
-                                });
-                                if (ok) {
-                                    router.post(
-                                        `${base}/failed-jobs/${encodeURIComponent(row.original.id)}/retry`,
-                                        {},
-                                        { preserveScroll: true },
-                                    );
-                                }
-                            }}
-                        >
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(row.original)}>
                             {t('Retry')}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={async () => {
-                                const ok = await confirm({
-                                    title: t('Discard this failed job?'),
-                                    description: t("This can't be undone."),
-                                    confirmLabel: t('Discard'),
-                                    destructive: true,
-                                });
-                                if (ok) {
-                                    router.delete(`${base}/failed-jobs/${encodeURIComponent(row.original.id)}`, {
-                                        preserveScroll: true,
-                                    });
-                                }
-                            }}
-                        >
+                        <Button size="sm" variant="destructive" disabled={busy} onClick={() => discard(row.original)}>
                             {t('Discard')}
                         </Button>
                     </div>
                 ),
             }),
         ],
-        [base, confirm, formatDateTime, t],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [busy, formatDateTime, t],
     );
 
     return (
         <Page title={t('Failed jobs')}>
-            <div className="space-y-4">
-                {!enabled ? (
-                    <p className="text-sm text-zinc-600">{t('Failed job storage is disabled for this app.')}</p>
-                ) : null}
-                <DataTable columns={columns} data={jobs} empty={t('No failed jobs.')} />
-            </div>
+            {!enabled ? (
+                <p className="text-sm text-zinc-500">{t('Failed job storage is not enabled for this queue driver.')}</p>
+            ) : (
+                <DataTable columns={columns} data={jobs} />
+            )}
         </Page>
     );
 }

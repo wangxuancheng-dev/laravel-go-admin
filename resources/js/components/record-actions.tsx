@@ -11,6 +11,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
+import { useVisitLock } from '@/lib/visit-lock';
 
 export function RecordActions({
     href,
@@ -33,27 +34,32 @@ export function RecordActions({
 }) {
     const t = useT();
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const restoreAllowed = canRestore ?? canDelete;
 
     async function destroy() {
-        const confirmed = await confirm({
-            title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
-            description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
-            confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
-            destructive: true,
-        });
-        if (!confirmed) return;
-        router.delete(trash ? `${href}/force` : href, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
+                    description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
+                    confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(trash ? `${href}/force` : href, opts),
+        );
     }
 
     async function restore() {
-        const confirmed = await confirm({
-            title: t('Restore "{name}"?', { name }),
-            description: t('It will appear in the list again.'),
-            confirmLabel: t('Restore'),
-        });
-        if (!confirmed) return;
-        router.post(`${href}/restore`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Restore "{name}"?', { name }),
+                    description: t('It will appear in the list again.'),
+                    confirmLabel: t('Restore'),
+                }),
+            (opts) => router.post(`${href}/restore`, {}, opts),
+        );
     }
 
     if (!canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason) return null;
@@ -61,7 +67,7 @@ export function RecordActions({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" aria-label={t('Actions')}>
+                <Button size="sm" variant="outline" disabled={busy} aria-label={t('Actions')}>
                     <MoreHorizontal className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
@@ -70,6 +76,7 @@ export function RecordActions({
                     <>
                         {restoreAllowed ? (
                             <DropdownMenuItem
+                                disabled={busy}
                                 onSelect={(event) => {
                                     event.preventDefault();
                                     void restore();
@@ -83,6 +90,7 @@ export function RecordActions({
                                 {restoreAllowed ? <DropdownMenuSeparator /> : null}
                                 <DropdownMenuItem
                                     destructive
+                                    disabled={busy}
                                     onSelect={(event) => {
                                         event.preventDefault();
                                         void destroy();
@@ -110,6 +118,7 @@ export function RecordActions({
                                 {canEdit ? <DropdownMenuSeparator /> : null}
                                 <DropdownMenuItem
                                     destructive
+                                    disabled={busy}
                                     onSelect={(event) => {
                                         event.preventDefault();
                                         void destroy();

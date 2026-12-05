@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator } from '@/types';
 
 type Webhook = {
@@ -59,6 +60,7 @@ export default function WebhooksIndex({
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const form = useForm({ url: '', events: '*' });
     const eventOptions = useMemo(
         () => [{ value: '*', label: t('All events') }, ...events.map((e) => ({ value: e, label: e }))],
@@ -72,32 +74,43 @@ export default function WebhooksIndex({
     }
 
     async function rotateSecret(webhook: Webhook) {
-        const ok = await confirm({
-            title: t('Rotate the signing secret for {url}?', { url: webhook.url }),
-            description: t('Deliveries are signed with the new secret right away; the receiver must be updated.'),
-            confirmLabel: t('Rotate secret'),
-            destructive: true,
-        });
-        if (ok) router.post(`${base}/webhooks/${webhook.id}/rotate-secret`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Rotate the signing secret for {url}?', { url: webhook.url }),
+                    description: t(
+                        'Deliveries are signed with the new secret right away; the receiver must be updated.',
+                    ),
+                    confirmLabel: t('Rotate secret'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${base}/webhooks/${webhook.id}/rotate-secret`, {}, opts),
+        );
     }
 
     async function destroy(webhook: Webhook) {
-        const ok = await confirm({
-            title: t('Delete the webhook for {url}?', { url: webhook.url }),
-            description: t("It stops receiving events. This can't be undone."),
-            confirmLabel: t('Delete'),
-            destructive: true,
-        });
-        if (ok) router.delete(`${base}/webhooks/${webhook.id}`, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Delete the webhook for {url}?', { url: webhook.url }),
+                    description: t("It stops receiving events. This can't be undone."),
+                    confirmLabel: t('Delete'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/webhooks/${webhook.id}`, opts),
+        );
     }
 
     async function retry(delivery: Delivery) {
-        const ok = await confirm({
-            title: t('Send {event} again?', { event: delivery.event }),
-            description: t('The receiver gets the same payload a second time.'),
-            confirmLabel: t('Retry'),
-        });
-        if (ok) router.post(`${base}/webhooks/deliveries/${delivery.id}/retry`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Send {event} again?', { event: delivery.event }),
+                    description: t('The receiver gets the same payload a second time.'),
+                    confirmLabel: t('Retry'),
+                }),
+            (opts) => router.post(`${base}/webhooks/deliveries/${delivery.id}/retry`, {}, opts),
+        );
     }
     const deliveryFilter = useListQuery(`${base}/webhooks`, { status });
 
@@ -117,10 +130,10 @@ export default function WebhooksIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => rotateSecret(row.original)}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => rotateSecret(row.original)}>
                             {t('Rotate secret')}
                         </Button>
-                        <Button size="sm" variant="destructive" onClick={() => destroy(row.original)}>
+                        <Button size="sm" variant="destructive" disabled={busy} onClick={() => destroy(row.original)}>
                             {t('Delete')}
                         </Button>
                     </div>
@@ -128,7 +141,7 @@ export default function WebhooksIndex({
             }),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [base, formatDateTime, t],
+        [base, busy, formatDateTime, t],
     );
 
     const deliveryColumns = useMemo(
@@ -167,14 +180,14 @@ export default function WebhooksIndex({
                 header: t('Actions'),
                 cell: ({ row }) =>
                     row.original.status === 'failed' ? (
-                        <Button size="sm" variant="outline" onClick={() => retry(row.original)}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => retry(row.original)}>
                             {t('Retry')}
                         </Button>
                     ) : null,
             }),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [base, formatDateTime, t],
+        [base, busy, formatDateTime, t],
     );
 
     function submit(event: FormEvent) {

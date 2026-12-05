@@ -15,6 +15,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useTimezone } from '@/lib/timezone';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator, OperationLog } from '@/types';
 
 const columnHelper = createColumnHelper<OperationLog>();
@@ -79,6 +80,7 @@ export default function LogsIndex({
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
+    const { busy, run } = useVisitLock();
     const list = useListQuery(
         `${base}/operation-logs`,
         { from, to, method, path, email, ip, status },
@@ -138,7 +140,10 @@ export default function LogsIndex({
                     </Button>
                     <Button
                         variant="outline"
-                        onClick={() => router.post(`${base}/operation-logs/exports${queryString}`)}
+                        disabled={busy}
+                        onClick={() =>
+                            run((opts) => router.post(`${base}/operation-logs/exports${queryString}`, {}, opts))
+                        }
                     >
                         {t('Queue export')}
                     </Button>

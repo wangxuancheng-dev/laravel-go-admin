@@ -13,6 +13,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useTimezone } from '@/lib/timezone';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator } from '@/types';
 
 type SecurityLog = {
@@ -62,6 +63,7 @@ export default function SecurityLogsIndex({
     const base = useBase();
     const timezone = useTimezone();
     const formatDateTime = useFormatDateTime();
+    const { busy, run } = useVisitLock();
     const list = useListQuery(`${base}/security-logs`, { from, to, event, email, ip }, { fixed: { tz: timezone } });
 
     const columns = useMemo(
@@ -102,9 +104,14 @@ export default function SecurityLogsIndex({
                 <div className="flex flex-wrap gap-2">
                     <Button
                         variant="outline"
+                        disabled={busy}
                         onClick={() =>
-                            router.post(
-                                `${base}/security-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`,
+                            run((opts) =>
+                                router.post(
+                                    `${base}/security-logs/exports${exportHref.includes('?') ? exportHref.slice(exportHref.indexOf('?')) : ''}`,
+                                    {},
+                                    opts,
+                                ),
                             )
                         }
                     >

@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type Token = {
     id: number;
@@ -40,16 +41,20 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const form = useForm({ name: '', expires_in: 30 * day });
 
     async function revoke(token: Token) {
-        const ok = await confirm({
-            title: t('Revoke "{name}"?', { name: token.name }),
-            description: t("Requests with this token are rejected immediately. This can't be undone."),
-            confirmLabel: t('Revoke'),
-            destructive: true,
-        });
-        if (ok) router.delete(`${base}/api-tokens/${token.id}`, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Revoke "{name}"?', { name: token.name }),
+                    description: t("Requests with this token are rejected immediately. This can't be undone."),
+                    confirmLabel: t('Revoke'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/api-tokens/${token.id}`, opts),
+        );
     }
 
     const columns = useMemo(
@@ -71,18 +76,19 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                 id: 'actions',
                 header: t('Actions'),
                 cell: ({ row }) => (
-                    <Button size="sm" variant="destructive" onClick={() => revoke(row.original)}>
+                    <Button size="sm" variant="destructive" disabled={busy} onClick={() => revoke(row.original)}>
                         {t('Revoke')}
                     </Button>
                 ),
             }),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [base, formatDateTime, t],
+        [base, busy, formatDateTime, t],
     );
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        if (form.processing) return;
         form.post(`${base}/api-tokens`, { onSuccess: () => form.reset() });
     }
 

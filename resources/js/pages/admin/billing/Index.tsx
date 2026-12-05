@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type Props = {
     plan: string;
@@ -22,8 +23,10 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
     const base = useBase();
     const canManage = useCan()('billing.manage');
     const checkout = useForm({ plan: 'pro' });
+    const { busy, run } = useVisitLock();
 
     function startCheckout(target: string) {
+        if (checkout.processing) return;
         checkout.setData('plan', target);
         checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
     }
@@ -88,7 +91,8 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                         <CardContent>
                             <Button
                                 variant="outline"
-                                onClick={() => router.post(`${base}/billing/portal`, {}, { preserveScroll: true })}
+                                disabled={busy}
+                                onClick={() => run((opts) => router.post(`${base}/billing/portal`, {}, opts))}
                             >
                                 {t('Open billing portal')}
                             </Button>

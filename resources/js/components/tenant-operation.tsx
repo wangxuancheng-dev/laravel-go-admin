@@ -1,11 +1,11 @@
 import { router } from '@inertiajs/react';
 import { RotateCcw } from 'lucide-react';
-import { useState } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { TenantOperation, TenantOperationKind } from '@/types';
 
 export const operationKindLabels: Record<TenantOperationKind, string> = {
@@ -31,28 +31,23 @@ export function OperationStatusBadge({ status }: { status: TenantOperation['stat
 export function RetryOperationButton({ operation }: { operation: TenantOperation }) {
     const t = useT();
     const confirm = useConfirm();
-    const [busy, setBusy] = useState(false);
+    const { busy, confirmThen } = useVisitLock();
     if (operation.status !== 'failed') return null;
 
     async function retry() {
         const kind = t(operationKindLabels[operation.kind] ?? operation.kind);
         const destructive = operation.kind === 'restore' || operation.kind === 'delete';
-        if (
-            !(await confirm({
-                title: t('Retry {kind} on {tenant}?', { kind, tenant: operation.tenant_code }),
-                description: destructive
-                    ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
-                    : t('This queues the same operation again.'),
-                confirmLabel: t('Retry'),
-                destructive,
-            }))
-        ) {
-            return;
-        }
-        router.post(
-            `/platform/operations/${operation.id}/retry`,
-            {},
-            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Retry {kind} on {tenant}?', { kind, tenant: operation.tenant_code }),
+                    description: destructive
+                        ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
+                        : t('This queues the same operation again.'),
+                    confirmLabel: t('Retry'),
+                    destructive,
+                }),
+            (opts) => router.post(`/platform/operations/${operation.id}/retry`, {}, opts),
         );
     }
 

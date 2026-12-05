@@ -15,6 +15,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { Article, Paginator, SharedProps } from '@/types';
 
 const column = createColumnHelper<Article>();
@@ -44,6 +45,7 @@ export default function ArticlesIndex({
     const canEdit = can('articles.update');
     const canDelete = can('articles.delete');
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const selectable = !trash && (canEdit || canDelete);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const selectedIds = Object.keys(rowSelection)
@@ -56,32 +58,30 @@ export default function ArticlesIndex({
     );
 
     async function bulkPublish(next: boolean) {
-        const ok = await confirm({
-            title: next
-                ? t('Publish {count} selected articles?', { count: selectedIds.length })
-                : t('Unpublish {count} selected articles?', { count: selectedIds.length }),
-            confirmLabel: next ? t('Publish') : t('Unpublish'),
-        });
-        if (!ok) return;
-        router.post(
-            '/articles/bulk-publish',
-            { ids: selectedIds, published: next },
-            { preserveScroll: true, onSuccess: () => setRowSelection({}) },
+        await confirmThen(
+            () =>
+                confirm({
+                    title: next
+                        ? t('Publish {count} selected articles?', { count: selectedIds.length })
+                        : t('Unpublish {count} selected articles?', { count: selectedIds.length }),
+                    confirmLabel: next ? t('Publish') : t('Unpublish'),
+                }),
+            (opts) => router.post('/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
+            { onSuccess: () => setRowSelection({}) },
         );
     }
 
     async function bulkTrash() {
-        const ok = await confirm({
-            title: t('Move {count} selected articles to trash?', { count: selectedIds.length }),
-            description: t('You can restore them later from the trash.'),
-            confirmLabel: t('Move to trash'),
-            destructive: true,
-        });
-        if (!ok) return;
-        router.post(
-            '/articles/bulk-destroy',
-            { ids: selectedIds },
-            { preserveScroll: true, onSuccess: () => setRowSelection({}) },
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Move {count} selected articles to trash?', { count: selectedIds.length }),
+                    description: t('You can restore them later from the trash.'),
+                    confirmLabel: t('Move to trash'),
+                    destructive: true,
+                }),
+            (opts) => router.post('/articles/bulk-destroy', { ids: selectedIds }, opts),
+            { onSuccess: () => setRowSelection({}) },
         );
     }
 
@@ -197,16 +197,16 @@ export default function ArticlesIndex({
                     <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
                         {canEdit && (
                             <>
-                                <Button size="sm" variant="outline" onClick={() => bulkPublish(true)}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkPublish(true)}>
                                     {t('Publish')}
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => bulkPublish(false)}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkPublish(false)}>
                                     {t('Unpublish')}
                                 </Button>
                             </>
                         )}
                         {canDelete && (
-                            <Button size="sm" variant="destructive" onClick={bulkTrash}>
+                            <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
                                 {t('Move to trash')}
                             </Button>
                         )}

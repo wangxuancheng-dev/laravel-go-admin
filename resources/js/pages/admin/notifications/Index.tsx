@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type NotificationItem = {
     id: number;
@@ -24,6 +25,7 @@ export default function NotificationsIndex({ notifications }: { notifications: N
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
+    const { busy, run } = useVisitLock();
 
     const columns = useMemo(
         () => [
@@ -55,21 +57,28 @@ export default function NotificationsIndex({ notifications }: { notifications: N
                         <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => router.post(`${base}/notifications/${row.original.id}/read`)}
+                            disabled={busy}
+                            onClick={() =>
+                                run((opts) => router.post(`${base}/notifications/${row.original.id}/read`, {}, opts))
+                            }
                         >
                             {t('Mark read')}
                         </Button>
                     ),
             }),
         ],
-        [base, formatDateTime, t],
+        [base, busy, formatDateTime, run, t],
     );
 
     return (
         <Page
             title={t('Notifications')}
             actions={
-                <Button variant="outline" onClick={() => router.post(`${base}/notifications/read-all`)}>
+                <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => run((opts) => router.post(`${base}/notifications/read-all`, {}, opts))}
+                >
                     {t('Mark all read')}
                 </Button>
             }

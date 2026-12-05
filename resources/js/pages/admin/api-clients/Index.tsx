@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 type Client = {
     id: number;
@@ -39,6 +40,7 @@ export default function ApiClientsIndex({
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const form = useForm({ name: '', scopes: '*', service: false });
     const scopeOptions = useMemo(
         () => [{ value: '*', label: t('All scopes (unrestricted)') }, ...scopes.map((s) => ({ value: s, label: s }))],
@@ -52,23 +54,29 @@ export default function ApiClientsIndex({
     }
 
     async function rotate(client: Client) {
-        const ok = await confirm({
-            title: t('Rotate the key for "{name}"?', { name: client.name }),
-            description: t('The current key stops working immediately. Integrations using it must be updated.'),
-            confirmLabel: t('Rotate key'),
-            destructive: true,
-        });
-        if (ok) router.post(`${base}/api-clients/${client.id}/rotate`, {}, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Rotate the key for "{name}"?', { name: client.name }),
+                    description: t('The current key stops working immediately. Integrations using it must be updated.'),
+                    confirmLabel: t('Rotate key'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${base}/api-clients/${client.id}/rotate`, {}, opts),
+        );
     }
 
     async function revoke(client: Client) {
-        const ok = await confirm({
-            title: t('Revoke "{name}"?', { name: client.name }),
-            description: t("Requests with this key are rejected immediately. This can't be undone."),
-            confirmLabel: t('Revoke'),
-            destructive: true,
-        });
-        if (ok) router.delete(`${base}/api-clients/${client.id}`, { preserveScroll: true });
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Revoke "{name}"?', { name: client.name }),
+                    description: t("Requests with this key are rejected immediately. This can't be undone."),
+                    confirmLabel: t('Revoke'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/api-clients/${client.id}`, opts),
+        );
     }
 
     const columns = useMemo(
@@ -96,10 +104,10 @@ export default function ApiClientsIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => rotate(row.original)}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => rotate(row.original)}>
                             {t('Rotate key')}
                         </Button>
-                        <Button size="sm" variant="destructive" onClick={() => revoke(row.original)}>
+                        <Button size="sm" variant="destructive" disabled={busy} onClick={() => revoke(row.original)}>
                             {t('Revoke')}
                         </Button>
                     </div>
@@ -107,7 +115,7 @@ export default function ApiClientsIndex({
             }),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [base, formatDateTime, t],
+        [base, busy, formatDateTime, t],
     );
 
     function submit(event: FormEvent) {

@@ -47,6 +47,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useT } from '@/lib/i18n';
 import { useShellWidth } from '@/lib/shell-width';
 import { cn, useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { MenuItem, SharedProps } from '@/types';
 
 const icons: Record<string, LucideIcon> = {
@@ -233,6 +234,7 @@ function Account() {
     const { props } = usePage<SharedProps>();
     const t = useT();
     const base = useBase();
+    const { busy, run } = useVisitLock();
     const profile = props.menus.find((item) => item.account && item.href.endsWith('/profile'));
 
     return (
@@ -264,7 +266,12 @@ function Account() {
                             </Link>
                         </Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={() => router.post('/logout')}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => run((opts) => router.post('/logout', {}, opts))}
+                    >
                         <LogOut className="h-4 w-4" />
                         {t('Log out')}
                     </Button>
@@ -304,6 +311,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const shellWidth = useShellWidth();
     const shellMax = shellWidth === 'full' ? 'max-w-none' : 'max-w-7xl';
     const [menuOpen, setMenuOpen] = useState(false);
+    const { busy: leaving, run: leaveRun } = useVisitLock();
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
     const current = props.menus.find((item) => {
         const path = url.split('?')[0];
@@ -340,7 +348,8 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                     size="sm"
                                     variant="outline"
                                     className="border-amber-300 bg-white"
-                                    onClick={() => router.post('/impersonation/leave')}
+                                    disabled={leaving}
+                                    onClick={() => leaveRun((opts) => router.post('/impersonation/leave', {}, opts))}
                                 >
                                     {t('Exit impersonation')}
                                 </Button>

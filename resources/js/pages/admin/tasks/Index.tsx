@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator, SharedProps } from '@/types';
 
 type Task = {
@@ -48,6 +49,7 @@ export default function TasksIndex({
 }) {
     const t = useT();
     const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
     const can = useCan();
     const userId = usePage<SharedProps>().props.auth.user?.id;
@@ -135,40 +137,32 @@ export default function TasksIndex({
 
     async function bulkStatus(next: string) {
         if (!selectedIds.length) return;
-        const ok = await confirm({
-            title: t('Mark {count} selected tasks as {status}?', {
-                count: selectedIds.length,
-                status: t(next),
-            }),
-            confirmLabel: t('Confirm'),
-        });
-        if (!ok) return;
-        router.post(
-            '/tasks/bulk-status',
-            { ids: selectedIds, status: next },
-            {
-                preserveScroll: true,
-                onSuccess: () => setRowSelection({}),
-            },
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Mark {count} selected tasks as {status}?', {
+                        count: selectedIds.length,
+                        status: t(next),
+                    }),
+                    confirmLabel: t('Confirm'),
+                }),
+            (opts) => router.post('/tasks/bulk-status', { ids: selectedIds, status: next }, opts),
+            { onSuccess: () => setRowSelection({}) },
         );
     }
 
     async function bulkDestroy() {
         if (!selectedIds.length) return;
-        const ok = await confirm({
-            title: t('Delete {count} selected tasks?', { count: selectedIds.length }),
-            description: t("This can't be undone."),
-            confirmLabel: t('Delete'),
-            destructive: true,
-        });
-        if (!ok) return;
-        router.post(
-            '/tasks/bulk-destroy',
-            { ids: selectedIds },
-            {
-                preserveScroll: true,
-                onSuccess: () => setRowSelection({}),
-            },
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Delete {count} selected tasks?', { count: selectedIds.length }),
+                    description: t("This can't be undone."),
+                    confirmLabel: t('Delete'),
+                    destructive: true,
+                }),
+            (opts) => router.post('/tasks/bulk-destroy', { ids: selectedIds }, opts),
+            { onSuccess: () => setRowSelection({}) },
         );
     }
 
@@ -208,19 +202,19 @@ export default function TasksIndex({
                     <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
                         {canEdit && (
                             <>
-                                <Button size="sm" variant="outline" onClick={() => bulkStatus('open')}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('open')}>
                                     {t('Mark open')}
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => bulkStatus('doing')}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('doing')}>
                                     {t('Mark doing')}
                                 </Button>
-                                <Button size="sm" variant="outline" onClick={() => bulkStatus('done')}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('done')}>
                                     {t('Mark done')}
                                 </Button>
                             </>
                         )}
                         {canDelete && (
-                            <Button size="sm" variant="destructive" onClick={bulkDestroy}>
+                            <Button size="sm" variant="destructive" disabled={busy} onClick={bulkDestroy}>
                                 {t('Delete selected')}
                             </Button>
                         )}
