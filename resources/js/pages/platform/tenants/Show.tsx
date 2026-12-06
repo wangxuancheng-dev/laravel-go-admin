@@ -4,6 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
+import {
+    buildDatabaseURL,
+    DatabaseURLFields,
+    emptyDatabaseConnection,
+    type DatabaseConnection,
+    type DatabaseDefaults,
+} from '@/components/database-url-fields';
 import { ComboboxField, DateField, MultiComboboxField, TextField } from '@/components/form-fields';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
@@ -39,6 +46,7 @@ type InviteRow = {
 type Props = {
     tenant: Tenant;
     database_url: string;
+    database_defaults?: DatabaseDefaults | null;
     storage: TenantStorageSummary;
     operations: TenantOperation[];
     invites?: InviteRow[];
@@ -54,6 +62,7 @@ type Props = {
 export default function TenantShow({
     tenant,
     database_url,
+    database_defaults,
     storage,
     operations,
     invites = [],
@@ -76,8 +85,9 @@ export default function TenantShow({
     const savedExpiry = lastLocalDay(timezone, tenant.plan_expires_at);
     const [trialEnds, setTrialEnds] = useState(savedTrial);
     const [planExpires, setPlanExpires] = useState(savedExpiry);
-    const [databaseURL, setDatabaseURL] = useState('');
+    const [database, setDatabase] = useState<DatabaseConnection>(emptyDatabaseConnection);
     const [databaseError, setDatabaseError] = useState('');
+    const databaseURL = buildDatabaseURL(database);
     const [storageEndpoint, setStorageEndpoint] = useState('');
     const [storageRegion, setStorageRegion] = useState('');
     const [storageBucket, setStorageBucket] = useState('');
@@ -360,10 +370,10 @@ export default function TenantShow({
                     destructive: true,
                     requireText: tenant.code,
                 }),
-            (opts) => router.put(`${path}/database`, { database_url: databaseURL.trim() }, opts),
+            (opts) => router.put(`${path}/database`, { database_url: databaseURL }, opts),
             {
                 onSuccess: () => {
-                    setDatabaseURL('');
+                    setDatabase(emptyDatabaseConnection());
                     setDatabaseError('');
                 },
                 onError: (errors) => setDatabaseError(errors.database_url ?? ''),
@@ -853,28 +863,25 @@ export default function TenantShow({
                                             {t('Delete tenant')}
                                         </Button>
                                         <div className="mt-2 space-y-2 border-t border-zinc-100 dark:border-zinc-800 pt-3">
-                                            <Label htmlFor="database-url">{t('Move to another database')}</Label>
-                                            <Input
-                                                id="database-url"
-                                                className="font-mono text-xs"
-                                                value={databaseURL}
+                                            <Label>{t('Move to another database')}</Label>
+                                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                                {t(
+                                                    "For a failover or a moved database: it must already hold this tenant's schema.",
+                                                )}
+                                            </p>
+                                            <DatabaseURLFields
+                                                idPrefix="move-database"
+                                                value={database}
+                                                onChange={setDatabase}
+                                                defaults={database_defaults}
+                                                allowDefault={false}
                                                 disabled={locked}
-                                                aria-invalid={databaseError ? true : undefined}
-                                                placeholder="postgres://… or mysql://user:pass@host:3306/acme"
-                                                onChange={(e) => setDatabaseURL(e.target.value)}
+                                                databasePlaceholder={tenant.code ? `tenant_${tenant.code}` : undefined}
+                                                error={databaseError}
                                             />
-                                            {databaseError ? (
-                                                <p className="text-xs text-red-600">{t(databaseError)}</p>
-                                            ) : (
-                                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                                                    {t(
-                                                        "For a failover or a moved database: it must already hold this tenant's schema.",
-                                                    )}
-                                                </p>
-                                            )}
                                             <Button
                                                 variant="outline"
-                                                disabled={locked || !databaseURL.trim()}
+                                                disabled={locked || !databaseURL}
                                                 onClick={changeDatabase}
                                             >
                                                 {t('Change database')}

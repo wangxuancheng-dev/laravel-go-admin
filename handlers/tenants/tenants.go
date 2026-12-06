@@ -7,11 +7,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/hash"
@@ -229,7 +231,46 @@ func ptrCell(s *string) string {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("platform/tenants/Form")
+	return inertia.Render("platform/tenants/Form", inertia.Props{
+		"database_defaults": platformDatabaseDefaults(r),
+	})
+}
+
+// platformDatabaseDefaults exposes host/user hints from the platform DATABASE_URL
+// (never the password) so the create/move forms can prefill MySQL/Postgres fields.
+// local is always set so the UI can default host to 127.0.0.1 only in APP_ENV=local.
+func platformDatabaseDefaults(r *web.Request) map[string]any {
+	cfg := config.From(r)
+	out := map[string]any{
+		"local": cfg.App.Env == config.Local,
+	}
+	u, err := url.Parse(cfg.Database.URL)
+	if err != nil {
+		return out
+	}
+	driver := strings.ToLower(u.Scheme)
+	switch driver {
+	case "mysql", "mariadb", "postgres":
+	default:
+		return out
+	}
+	port := u.Port()
+	if port == "" {
+		if driver == "postgres" {
+			port = "5432"
+		} else {
+			port = "3306"
+		}
+	}
+	username := ""
+	if u.User != nil {
+		username = u.User.Username()
+	}
+	out["driver"] = driver
+	out["host"] = u.Hostname()
+	out["port"] = port
+	out["username"] = username
+	return out
 }
 
 func Store(r *web.Request) *web.Response {
@@ -353,16 +394,17 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("platform/tenants/Show", inertia.Props{
-		"tenant":        tenant,
-		"database_url":  tenancy.MaskURL(dsn),
-		"storage":       storageSummary,
-		"operations":    operations,
-		"invites":       openInvites,
-		"backups":       backups,
-		"plans":         features.Catalog(r),
-		"impersonation": r.Session().Get("impersonation"),
-		"stripe_url":    stripeURL(tenant),
-		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		"tenant":            tenant,
+		"database_url":      tenancy.MaskURL(dsn),
+		"database_defaults": platformDatabaseDefaults(r),
+		"storage":           storageSummary,
+		"operations":        operations,
+		"invites":           openInvites,
+		"backups":           backups,
+		"plans":             features.Catalog(r),
+		"impersonation":     r.Session().Get("impersonation"),
+		"stripe_url":        stripeURL(tenant),
+		"all_tags":          inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 		"tenant_users": inertia.Optional(func(context.Context) ([]string, error) {
 			// Impersonation pickers need manage; viewers must not enumerate tenant emails.
 			if !authz.Can(r, "platform.tenants.manage") {

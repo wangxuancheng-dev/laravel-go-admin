@@ -1,6 +1,13 @@
 import { Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
+import {
+    buildDatabaseURL,
+    DatabaseURLFields,
+    emptyDatabaseConnection,
+    type DatabaseConnection,
+    type DatabaseDefaults,
+} from '@/components/database-url-fields';
 import { TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -8,8 +15,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
-export default function TenantForm() {
+export default function TenantForm({ database_defaults }: { database_defaults?: DatabaseDefaults | null }) {
     const t = useT();
+    const [database, setDatabase] = useState<DatabaseConnection>(emptyDatabaseConnection);
     const form = useForm({
         code: '',
         name: '',
@@ -19,12 +27,15 @@ export default function TenantForm() {
         admin_email: '',
         admin_password: '',
     });
-    useUnsavedChanges(form.isDirty && !form.processing);
+    const databaseDirty = Boolean(database.driver || database.path || database.database || database.host);
+    useUnsavedChanges((form.isDirty || databaseDirty) && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        const databaseURL = buildDatabaseURL(database);
         form.transform((data) => ({
             ...data,
+            database_url: databaseURL,
             domains: data.domains
                 .split(/[\n,]+/)
                 .map((domain) => domain.trim().toLowerCase())
@@ -67,14 +78,11 @@ export default function TenantForm() {
                             onChange={(e) => form.setData('domains', e.target.value)}
                             error={domainError}
                         />
-                        <TextField
-                            id="database_url"
-                            label={t('Database URL (optional, defaults to a SQLite file)')}
-                            type="password"
-                            autoComplete="off"
-                            placeholder="postgres://… or mysql://user:password@host:3306/tenant"
-                            value={form.data.database_url}
-                            onChange={(e) => form.setData('database_url', e.target.value)}
+                        <DatabaseURLFields
+                            value={database}
+                            onChange={setDatabase}
+                            defaults={database_defaults}
+                            databasePlaceholder={form.data.code ? `tenant_${form.data.code}` : undefined}
                             error={form.errors.database_url}
                         />
                     </CardContent>
