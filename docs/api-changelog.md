@@ -11,7 +11,7 @@ Responses under `/api/v1` include:
 
 ### 2026-12-06
 
-- **Media**: `PUT /api/v1/media/{id}` changes `name`, `alt`, `folder_id` (null for none) and `visibility`; fields left out are kept. Making a file private while records use it answers 422. `GET /api/v1/media-folders` lists folders; `GET /api/v1/media?folder=<id>|none` filters by folder, and `POST /api/v1/media` takes `folder_id`. Payloads carry `alt`, `folder_id`, and for large images `medium_url` (a 1280px copy; `GET /api/v1/media/{id}/medium` for private files). Uploading bytes the library already holds answers 200 with `"existing": true`.
+- **Media**: `PUT /api/v1/media/{id}` changes `name`, `alt`, `folder_id` (null for none) and `visibility`; fields left out are kept. Making a file private while records use it answers 422. `GET /api/v1/media-folders` lists folders; `GET /api/v1/media?folder=<id>|none` filters by folder, and `POST /api/v1/media` takes `folder_id`. Payloads carry `alt`, `folder_id`, and for large images `medium_url` (a 1280px copy; `GET /api/v1/media/{id}/medium` for private files). Uploading bytes the library already holds answers 200 with `"existing": true`. `POST /api/v1/media/{id}/replacement` (multipart `file`) replaces a file's contents and keeps its id; an image only takes an image (422 otherwise).
 
 ### 2026-12-05
 

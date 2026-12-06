@@ -116,6 +116,8 @@ Images larger than 1280px on their longest side also get a `medium` copy that si
 
 Files can be renamed, given alt text (used when an image is inserted into Markdown), moved into one level of folders, and switched between public and private, one at a time or in bulk (up to 100). A file in use can't be made private, since its records' readers would lose it; bulk actions skip such files and say so.
 
+A file's contents can be replaced while it keeps its id (`POST /media/{id}/replacement`, or a chunked upload with `replaces`), so every `media:{id}` reference shows the new file without editing anything. An image can only be replaced by an image. The new contents get a new stored name, so the old URL stops working; copies are made again, and growth counts against storage.
+
 A private file can be shared with a link that works without signing in for 1 hour to 30 days (`/shared/media/{token}`, rate-limited). Only the token's hash is stored, so the link is shown once; links can be listed and revoked, and trashing the file revokes them. With viewer stamps on, a shared image is stamped with who shared it.
 
 Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.

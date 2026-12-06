@@ -38,6 +38,8 @@ export type UploadOptions = {
     source?: MediaSource;
     visibility?: MediaVisibility;
     folderId?: number;
+    /** Replace this file's contents instead of adding a file; it keeps its id. */
+    replaces?: number;
     onProgress?: (percent: number) => void;
 };
 
@@ -45,11 +47,14 @@ function appendUploadFields(body: FormData, options: UploadOptions) {
     body.append('source', options.source ?? 'library');
     body.append('visibility', options.visibility ?? 'public');
     if (options.folderId) body.append('folder_id', String(options.folderId));
+    if (options.replaces) body.append('replaces', String(options.replaces));
 }
 
 export type MediaListQuery = {
     q?: string;
     kind?: 'image' | 'other' | '';
+    /** A folder id, "none" for files in no folder, or "" for all. */
+    folder?: string;
     /** Opaque cursor from a previous page (`next_cursor` / `prev_cursor`). */
     cursor?: string;
 };
@@ -62,6 +67,7 @@ export async function listMediaFiles(
     const params = new URLSearchParams();
     if (query.q?.trim()) params.set('q', query.q.trim());
     if (query.kind) params.set('kind', query.kind);
+    if (query.folder) params.set('folder', query.folder);
     if (query.cursor) params.set('cursor', query.cursor);
     const qs = params.toString();
     const result = await requestJSON<CursorPaginator<UploadedMedia>>(`${base}/media${qs ? `?${qs}` : ''}`);
@@ -79,8 +85,9 @@ export async function uploadMediaFile(base: string, file: File, options: UploadO
     options.onProgress?.(10);
     const body = new FormData();
     body.append('file', file);
-    appendUploadFields(body, options);
-    const result = await requestJSON<UploadedMedia>(`${base}/media`, { method: 'POST', body });
+    const url = options.replaces ? `${base}/media/${options.replaces}/replacement` : `${base}/media`;
+    if (!options.replaces) appendUploadFields(body, options);
+    const result = await requestJSON<UploadedMedia>(url, { method: 'POST', body });
     options.onProgress?.(100);
     if (!result?.ref && !result?.id) {
         throw new Error('Upload did not return a media ref.');
@@ -118,4 +125,12 @@ async function uploadMediaChunks(base: string, file: File, options: UploadOption
         }
     }
     throw new Error('Chunk upload finished without a complete response.');
+}
+
+export type MediaFolderOption = { id: number; name: string };
+
+/** Lists the library's folders, for filters outside the media page. */
+export async function listMediaFolders(base: string): Promise<MediaFolderOption[]> {
+    const result = await requestJSON<{ data: MediaFolderOption[] }>(`${base}/media-folders`);
+    return result?.data ?? [];
 }

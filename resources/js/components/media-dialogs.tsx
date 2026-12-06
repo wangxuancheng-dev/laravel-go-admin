@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { CopyButton } from '@/components/copy-button';
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input';
 import { RequestError, requestJSON } from '@/lib/http';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 
 export type MediaFolder = { id: number; name: string; files_count?: number };
@@ -47,6 +48,25 @@ export function MediaEditDialog({
 }) {
     const t = useT();
     const form = useForm({ name: '', alt: '', folder: noFolder, visibility: 'public' });
+    const replaceInput = useRef<HTMLInputElement>(null);
+    const [replacing, setReplacing] = useState(false);
+
+    async function replace(event: ChangeEvent<HTMLInputElement>) {
+        const next = event.target.files?.[0];
+        event.target.value = '';
+        if (!file || !next) return;
+        setReplacing(true);
+        try {
+            await uploadMediaFile(base, next, { replaces: file.id });
+            toast.success(t('File replaced.'));
+            onClose();
+            router.reload({ only: ['files', 'storage'] });
+        } catch (error) {
+            toast.error(uploadErrorMessage(t, error));
+        } finally {
+            setReplacing(false);
+        }
+    }
 
     useEffect(() => {
         if (!file) return;
@@ -117,11 +137,32 @@ export function MediaEditDialog({
                         }
                         error={form.errors.visibility}
                     />
+                    <div className="space-y-1.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                        <input
+                            ref={replaceInput}
+                            type="file"
+                            className="hidden"
+                            accept={file?.mime.startsWith('image/') ? 'image/*' : undefined}
+                            onChange={replace}
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={replacing}
+                            onClick={() => replaceInput.current?.click()}
+                        >
+                            {replacing ? t('Uploading…') : t('Replace file…')}
+                        </Button>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                            {t('Everything that uses this file shows the new one. Its old link stops working.')}
+                        </p>
+                    </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose}>
                             {t('Cancel')}
                         </Button>
-                        <Button type="submit" disabled={form.processing}>
+                        <Button type="submit" disabled={form.processing || replacing}>
                             {t('Save')}
                         </Button>
                     </DialogFooter>

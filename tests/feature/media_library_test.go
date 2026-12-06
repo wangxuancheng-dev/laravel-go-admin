@@ -361,3 +361,70 @@ func TestTrashingAFileTakesEverythingMadeFromIt(t *testing.T) {
 	}
 	client.AssertDatabaseMissing("media_files", db.Values{"id": private.ID})
 }
+
+func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "banner.png", Content: photo(t)}).AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+	oldThumb, _ := thumbOf(t, ctx, file.ID)
+	as.Post("/articles", url.Values{
+		"title": {"Banner"}, "slug": {"banner"}, "body": {"![b](" + media.Ref(file.ID) + ")"}, "published": {"1"},
+	}).AssertRedirect("/articles")
+
+	replacement := largePNG(t, 1500, 600)
+	as.Upload(mediaPath(file.ID, "/replacement"), nil, webtest.File{Field: "file", Name: "new.png", Content: replacement}).
+		AssertOK().
+		AssertFlash("status", "File replaced.")
+	replaced, err := model.Query[media.MediaFile]().Where("id", "=", file.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced.Path == file.Path || replaced.Name != "banner.png" || replaced.Size != int64(len(replacement)) {
+		t.Fatalf("contents swapped under the same record: %+v", replaced)
+	}
+	if !bytes.Equal(diskBytes(t, ctx, "public", replaced.Path), replacement) {
+		t.Fatal("the new contents are stored")
+	}
+	if exists, _ := storage.Use("public").Exists(ctx, file.Path); exists {
+		t.Fatal("the old contents are deleted")
+	}
+	if exists, _ := storage.Use("public").Exists(ctx, oldThumb.Path); exists {
+		t.Fatal("the old thumbnail is deleted")
+	}
+	if thumb, ok := thumbOf(t, ctx, file.ID); !ok || thumb.ID == oldThumb.ID {
+		t.Fatal("a new thumbnail is made")
+	}
+	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID})
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	read := api.GetJSON("/api/v1/articles").AssertOK().JSON[struct {
+		Data []struct {
+			Body string `json:"body"`
+		} `json:"data"`
+	}]()
+	if len(read.Data) == 0 || !servesPath(read.Data[0].Body, replaced.Path) {
+		t.Fatalf("the article shows the new contents through the same ref: %+v", read)
+	}
+
+	as.Upload(mediaPath(file.ID, "/replacement"), nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("text")}).
+		AssertInvalid("file")
+
+	chunked := largePNG(t, 300, 200)
+	half := len(chunked) / 2
+	for i, part := range [][]byte{chunked[:half], chunked[half:]} {
+		as.Upload("/media/chunks", url.Values{
+			"upload_id": {"swap"}, "index": {strconv.Itoa(i)}, "total": {"2"}, "name": {"swap.png"},
+			"replaces": {strconv.FormatInt(file.ID, 10)},
+		}, webtest.File{Field: "chunk", Name: "swap.png", Content: part}).AssertOK()
+	}
+	again, _ := model.Query[media.MediaFile]().Where("id", "=", file.ID).First(ctx)
+	if again.Size != int64(len(chunked)) {
+		t.Fatal("a chunked upload can replace a file too")
+	}
+	if n, _ := model.Query[media.MediaFile]().Count(ctx); n != 1 {
+		t.Fatalf("%d files, want the one that was replaced", n)
+	}
+}

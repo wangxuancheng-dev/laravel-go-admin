@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { filterSelectClass } from '@/components/list-filters';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 import { FILTER_DEBOUNCE_MS } from '@/lib/list-query';
-import { listMediaFiles, type UploadedMedia } from '@/lib/media-upload';
+import { listMediaFiles, listMediaFolders, type MediaFolderOption, type UploadedMedia } from '@/lib/media-upload';
 import { cn, useBase } from '@/lib/utils';
 
 type MediaPickerProps = {
@@ -19,6 +20,8 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
     const t = useT();
     const base = useBase();
     const [q, setQ] = useState('');
+    const [folder, setFolder] = useState('');
+    const [folders, setFolders] = useState<MediaFolderOption[]>([]);
     const [debouncedQ, setDebouncedQ] = useState('');
     const [cursor, setCursor] = useState<string | undefined>();
     const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -41,10 +44,17 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
 
     useEffect(() => {
         if (!open) return;
+        void listMediaFolders(base)
+            .then(setFolders)
+            .catch(() => setFolders([]));
+    }, [open, base]);
+
+    useEffect(() => {
+        if (!open) return;
         const id = ++requestId.current;
         setLoading(true);
         setFailed(false);
-        void listMediaFiles(base, { q: debouncedQ, kind: 'image', cursor })
+        void listMediaFiles(base, { q: debouncedQ, kind: 'image', folder, cursor })
             .then((result) => {
                 if (id !== requestId.current) return;
                 setFiles(result.data);
@@ -61,12 +71,13 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
             .finally(() => {
                 if (id === requestId.current) setLoading(false);
             });
-    }, [open, base, debouncedQ, cursor]);
+    }, [open, base, debouncedQ, folder, cursor]);
 
     useEffect(() => {
         if (!open) {
             setQ('');
             setDebouncedQ('');
+            setFolder('');
             setCursor(undefined);
             setNextCursor(null);
             setPrevCursor(null);
@@ -89,13 +100,34 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                 aria-describedby={undefined}
             >
                 <DialogTitle>{t('From library')}</DialogTitle>
-                <Input
-                    value={q}
-                    onChange={(event) => setQ(event.target.value)}
-                    placeholder={t('Name starts with…')}
-                    autoFocus
-                    aria-label={t('Search')}
-                />
+                <div className="flex gap-2">
+                    <Input
+                        value={q}
+                        onChange={(event) => setQ(event.target.value)}
+                        placeholder={t('Name starts with…')}
+                        autoFocus
+                        aria-label={t('Search')}
+                    />
+                    {folders.length > 0 ? (
+                        <select
+                            aria-label={t('Folder')}
+                            className={filterSelectClass}
+                            value={folder}
+                            onChange={(event) => {
+                                setFolder(event.target.value);
+                                setCursor(undefined);
+                            }}
+                        >
+                            <option value="">{t('All folders')}</option>
+                            <option value="none">{t('No folder')}</option>
+                            {folders.map((f) => (
+                                <option key={f.id} value={String(f.id)}>
+                                    {f.name}
+                                </option>
+                            ))}
+                        </select>
+                    ) : null}
+                </div>
                 <div className="min-h-48 flex-1 overflow-y-auto">
                     {loading ? (
                         <p className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('Loading...')}</p>

@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"errors"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -44,6 +45,49 @@ func dropDerived(ctx context.Context, fileID int64) error {
 	}
 	_, err := model.Query[MediaShare]().Where("media_file_id", "=", fileID).Delete(ctx)
 	return err
+}
+
+var errKindChanged = errors.New("media: replacement is a different kind of file")
+
+// replaceFile swaps a live file's contents for data, keeping its id, so every
+// media:{id} reference shows the new contents. Its copies are made again; a
+// public file's old URL stops working, as the new contents get a new name.
+// An image can only be replaced by an image, since records may embed it.
+func replaceFile(ctx context.Context, file *MediaFile, data []byte, extension, mime string) error {
+	if isImage(file.Mime) != isImage(mime) {
+		return errKindChanged
+	}
+	if !file.Private() {
+		data = stripMetadata(data, mime)
+	}
+	if grow := int64(len(data)) - file.Size; grow > 0 {
+		if err := ensureRoom(ctx, grow); err != nil {
+			return err
+		}
+	}
+	disk, dir := storageFor(ctx, file.Private())
+	key := tenancy.FilePath(ctx, path.Join(dir, uuid.New().String()+"."+extension))
+	if err := disk.Put(ctx, key, data); err != nil {
+		return err
+	}
+	if err := dropVariants(ctx, file.ID); err != nil {
+		_ = disk.Delete(ctx, key)
+		return err
+	}
+	old := *file
+	if err := model.Update(ctx, file, db.Values{
+		"path":     key,
+		"mime":     mime,
+		"size":     int64(len(data)),
+		"checksum": checksumOf(data),
+	}); err != nil {
+		_ = disk.Delete(ctx, key)
+		return err
+	}
+	removeObjects(ctx, old)
+	file.Variants = nil
+	addSizes(ctx, file, data)
+	return nil
 }
 
 // restoreFile brings a trashed file back with fresh scaled copies.

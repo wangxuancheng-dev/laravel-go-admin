@@ -87,7 +87,8 @@ func FolderDestroy(r *web.Request) *web.Response {
 	return web.RedirectRoute("media.index")
 }
 
-func APIFolderIndex(r *web.Request) *web.Response {
+// FolderIndex lists folders as JSON, for the API and the editor's picker.
+func FolderIndex(r *web.Request) *web.Response {
 	folders, err := listFolders(r)
 	if err != nil {
 		return web.Fail(err)

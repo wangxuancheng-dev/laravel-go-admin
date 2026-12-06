@@ -691,6 +691,12 @@ export const zh: Record<string, string> = {
     'View media': '查看媒体',
     'Manage media': '管理媒体',
     'File uploaded.': '文件已上传。',
+    'File replaced.': '文件已替换。',
+    'Replace file…': '替换文件…',
+    'Everything that uses this file shows the new one. Its old link stops working.':
+        '所有用到这个文件的地方都会显示新文件，旧链接将失效。',
+    "An image can only be replaced by an image, and other files by files that aren't images.":
+        '图片只能替换为图片，其他文件也只能替换为非图片文件。',
     'File updated.': '文件已更新。',
     'Folder created.': '文件夹已创建。',
     'Folder renamed.': '文件夹已重命名。',
