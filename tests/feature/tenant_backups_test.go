@@ -11,6 +11,8 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/commands"
+	"app/internal/features"
+	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -18,10 +20,11 @@ import (
 func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
 		laraveltest.FakeDisk("s3"),
-		laraveltest.Env(map[string]string{"AWS_BUCKET": "backups", "TENANT_BACKUP_DISK": "s3", "TENANT_BACKUP_KEEP": "2"}),
+		laraveltest.Env(map[string]string{"AWS_BUCKET": "backups", "TENANT_BACKUP_DISK": "s3"}),
 	)
 	tenant := provisionAcme(t, client)
 	ctx := client.Context()
+	setLimits(t, client, "pro", func(l *quota.Limits) { l.BackupKeep = 2 })
 
 	var names []string
 	for range 3 {
@@ -50,11 +53,14 @@ func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
 	}
 }
 
-func TestDailyBackupQueuesEveryReadyTenant(t *testing.T) {
+func TestDailyBackupQueuesEveryReadyTenantWhateverItsPlan(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
 		laraveltest.Env(map[string]string{"TENANT_BACKUP_DAILY": "true"}),
 	)
-	provisionAcme(t, client)
+	tenant := provisionAcme(t, client)
+	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := commands.BackupTenants(client.Context()); err != nil {
 		t.Fatal(err)
@@ -84,4 +90,18 @@ func provisionAcme(t *testing.T, client *laraveltest.Client) models.Tenant {
 	}
 	tenant.Plan = "pro"
 	return tenant
+}
+
+// setLimits saves plan's limits after change edits them, leaving the other
+// plans at their defaults.
+func setLimits(t *testing.T, client *laraveltest.Client, plan string, change func(*quota.Limits)) {
+	t.Helper()
+	matrix := quota.Matrix(client.Context())
+	limits := matrix[plan]
+	change(&limits)
+	matrix[plan] = limits
+	if err := quota.SaveMatrix(client.Context(), matrix); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(quota.Invalidate)
 }

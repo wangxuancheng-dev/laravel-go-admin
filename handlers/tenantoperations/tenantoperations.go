@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/internal/features"
 	"app/internal/queryutil"
 	"app/jobs"
 	"app/models"
@@ -106,11 +105,6 @@ func Store(r *web.Request) *web.Response {
 // Start queues kind on tenant and flashes the outcome. A refusal the operator
 // can act on, such as a busy tenant, is flashed rather than returned.
 func Start(r *web.Request, tenant models.Tenant, kind, backup string) (bool, error) {
-	if (kind == models.OperationBackup || kind == models.OperationRestore) && !features.TenantHas(r, &tenant, "backups") {
-		inertia.Flash(r, "error", "Backups are not enabled for this plan.")
-		return false, nil
-	}
-
 	_, err := jobs.StartTenantOperation(r, tenant, kind, backup, authz.User(r))
 	switch {
 	case errors.Is(err, jobs.ErrTenantBusy):

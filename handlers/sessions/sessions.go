@@ -28,7 +28,7 @@ func Create(r *web.Request) *web.Response {
 		"captcha_driver":   cfg.Driver,
 		"captcha_site_key": cfg.SiteKey,
 		"captcha_enabled":  cfg.Enabled(),
-		"social_providers": sociallogin.ProvidersFromEnv(),
+		"social_providers": sociallogin.Providers(r),
 	})
 }
 

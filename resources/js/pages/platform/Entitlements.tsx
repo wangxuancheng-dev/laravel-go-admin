@@ -9,7 +9,24 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
-type Quota = { per_minute: number; per_day: number; storage_mb: number };
+type Quota = {
+    per_minute: number;
+    per_day: number;
+    storage_mb: number;
+    users: number;
+    backup_keep: number;
+    log_days: number;
+};
+type Feature = { slug: string; name: string };
+
+const quotaFields: { key: keyof Quota; label: string }[] = [
+    { key: 'per_minute', label: 'API per minute' },
+    { key: 'per_day', label: 'API per day' },
+    { key: 'storage_mb', label: 'Media storage (MB)' },
+    { key: 'users', label: 'Users' },
+    { key: 'backup_keep', label: 'Backups kept' },
+    { key: 'log_days', label: 'Log retention (days)' },
+];
 
 export default function Entitlements({
     matrix,
@@ -20,15 +37,13 @@ export default function Entitlements({
     matrix: Record<string, string[]>;
     quotas: Record<string, Quota>;
     plans: string[];
-    features: string[];
+    features: Feature[];
 }) {
     const t = useT();
     const confirm = useConfirm();
     const form = useForm({
         matrix: { ...matrix },
-        quotas: Object.fromEntries(
-            plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000, storage_mb: 1024 }) }]),
-        ),
+        quotas: Object.fromEntries(plans.map((plan) => [plan, { ...quotas[plan] }])),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
 
@@ -87,14 +102,18 @@ export default function Entitlements({
                                 </thead>
                                 <tbody>
                                     {features.map((feature) => (
-                                        <tr key={feature} className="border-t border-zinc-100 dark:border-zinc-800">
-                                            <td className="py-2 pr-4 font-mono text-xs">{t(feature)}</td>
+                                        <tr
+                                            key={feature.slug}
+                                            className="border-t border-zinc-100 dark:border-zinc-800"
+                                        >
+                                            <td className="py-2 pr-4">{t(feature.name)}</td>
                                             {plans.map((plan) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <input
                                                         type="checkbox"
-                                                        checked={(form.data.matrix[plan] ?? []).includes(feature)}
-                                                        onChange={() => toggle(plan, feature)}
+                                                        aria-label={`${t(feature.name)} · ${t(plan)}`}
+                                                        checked={(form.data.matrix[plan] ?? []).includes(feature.slug)}
+                                                        onChange={() => toggle(plan, feature.slug)}
                                                     />
                                                 </td>
                                             ))}
@@ -108,55 +127,40 @@ export default function Entitlements({
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t('API quotas')}</CardTitle>
-                        <CardDescription>{t('Use 0 for unlimited daily requests or storage.')}</CardDescription>
+                        <CardTitle>{t('Plan limits')}</CardTitle>
+                        <CardDescription>{t('Use 0 for no limit.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto overscroll-x-contain">
-                            <table className="w-full min-w-[28rem] text-sm">
+                            <table className="w-full min-w-[36rem] text-sm">
                                 <thead>
                                     <tr className="text-left text-zinc-500 dark:text-zinc-400">
-                                        <th className="py-2 pr-4">{t('Plan')}</th>
-                                        <th className="py-2 pr-4">{t('Per minute')}</th>
-                                        <th className="py-2 pr-4">{t('Per day')}</th>
-                                        <th className="py-2 pr-4">{t('Media storage (MB)')}</th>
+                                        <th className="py-2 pr-4">{t('Limit')}</th>
+                                        {plans.map((plan) => (
+                                            <th key={plan} className="py-2 pr-4 capitalize">
+                                                {t(plan)}
+                                            </th>
+                                        ))}
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {plans.map((plan) => (
-                                        <tr key={plan} className="border-t border-zinc-100 dark:border-zinc-800">
-                                            <td className="py-2 pr-4 capitalize">{t(plan)}</td>
-                                            <td className="py-2 pr-4">
-                                                <Input
-                                                    type="number"
-                                                    className="w-full max-w-28"
-                                                    value={form.data.quotas[plan]?.per_minute ?? 0}
-                                                    onChange={(e) =>
-                                                        setQuota(plan, 'per_minute', Number(e.target.value) || 0)
-                                                    }
-                                                />
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                <Input
-                                                    type="number"
-                                                    className="w-full max-w-36"
-                                                    value={form.data.quotas[plan]?.per_day ?? 0}
-                                                    onChange={(e) =>
-                                                        setQuota(plan, 'per_day', Number(e.target.value) || 0)
-                                                    }
-                                                />
-                                            </td>
-                                            <td className="py-2 pr-4">
-                                                <Input
-                                                    type="number"
-                                                    min={0}
-                                                    className="w-full max-w-36"
-                                                    value={form.data.quotas[plan]?.storage_mb ?? 0}
-                                                    onChange={(e) =>
-                                                        setQuota(plan, 'storage_mb', Number(e.target.value) || 0)
-                                                    }
-                                                />
-                                            </td>
+                                    {quotaFields.map(({ key, label }) => (
+                                        <tr key={key} className="border-t border-zinc-100 dark:border-zinc-800">
+                                            <td className="py-2 pr-4">{t(label)}</td>
+                                            {plans.map((plan) => (
+                                                <td key={plan} className="py-2 pr-4">
+                                                    <Input
+                                                        type="number"
+                                                        min={0}
+                                                        aria-label={`${t(label)} · ${t(plan)}`}
+                                                        className="w-full max-w-32"
+                                                        value={form.data.quotas[plan]?.[key] ?? 0}
+                                                        onChange={(e) =>
+                                                            setQuota(plan, key, Number(e.target.value) || 0)
+                                                        }
+                                                    />
+                                                </td>
+                                            ))}
                                         </tr>
                                     ))}
                                 </tbody>

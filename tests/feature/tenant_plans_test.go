@@ -308,7 +308,7 @@ func TestStripeWebhookPassesTheIPAllowlist(t *testing.T) {
 	client.AssertDatabaseHas("tenants", db.Values{"code": "acme", "stripe_customer_id": "cus_1"})
 }
 
-func TestAPIRespectsTheIPAllowlist(t *testing.T) {
+func TestAPIRespectsTheIPAllowlistOnPlansThatIncludeIt(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
@@ -319,6 +319,15 @@ func TestAPIRespectsTheIPAllowlist(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Pro has no allowlist: entries kept from an earlier plan aren't enforced.
+	client.NewBrowser().WithIP("198.51.100.1").
+		PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
+			"email": "owner@acme.test", "password": "AcmeSecret1",
+		}).AssertOK()
+
+	if err := features.SetPlan(client.Context(), &tenant, "enterprise", nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	client.NewBrowser().WithIP("198.51.100.1").
 		PostJSON(acmeURL+"/api/v1/tokens", map[string]string{
 			"email": "owner@acme.test", "password": "AcmeSecret1",
@@ -357,7 +366,7 @@ func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
 		"free":       {"articles"},
 		"pro":        {"articles", "backups"},
-		"enterprise": {"articles", "backups", "metering"},
+		"enterprise": {"articles", "backups"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -370,13 +379,13 @@ func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 	}).AssertForbidden()
 }
 
-func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
+func TestArticlesFeatureGatesAccessAndUsageFollowsTheAPI(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
 		"free":       {"api"},
 		"pro":        {"articles", "api", "backups"},
-		"enterprise": {"articles", "api", "backups", "metering"},
+		"enterprise": {"articles", "api", "backups"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +397,7 @@ func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
 		AssertRedirect(acmeURL + "/dashboard")
 	acme.Get(acmeURL + "/articles").AssertForbidden()
-	acme.Get(acmeURL + "/usage").AssertForbidden()
+	acme.Get(acmeURL + "/usage").AssertOK()
 
 	sawAPI, sawArticles, sawUsage := false, false, false
 	acme.Get(acmeURL + "/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
@@ -411,8 +420,8 @@ func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
 	if sawArticles {
 		t.Fatal("articles menu should hide without the articles plan feature")
 	}
-	if sawUsage {
-		t.Fatal("usage menu should hide without the metering plan feature")
+	if !sawUsage {
+		t.Fatal("usage menu should show with the api plan feature")
 	}
 	if !sawAPI {
 		t.Fatal("api-tokens menu should stay when the api plan feature is on")
@@ -420,7 +429,7 @@ func TestArticlesAndMeteringPlanFeaturesGateAccess(t *testing.T) {
 
 	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
 	api.GetJSON(acmeURL + "/api/v1/articles").AssertForbidden()
-	api.GetJSON(acmeURL + "/api/v1/usage").AssertForbidden()
+	api.GetJSON(acmeURL + "/api/v1/usage").AssertOK()
 }
 
 func TestPasskeysUseTheTenantHost(t *testing.T) {

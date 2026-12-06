@@ -181,7 +181,7 @@ func resolveRefs(ctx context.Context, body string, api, watermarked bool) ([]res
 		return nil, err
 	}
 	copies := map[int64]MediaVariant{}
-	if watermarked {
+	if watermarked && Protected(ctx) {
 		if copies, err = watermarkedCopies(ctx, files); err != nil {
 			return nil, err
 		}

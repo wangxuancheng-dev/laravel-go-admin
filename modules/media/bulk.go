@@ -32,7 +32,7 @@ func (f *BulkUpdateForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.IDs, rule.Required, rule.Min(1), rule.Max(100)),
 		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
-		rule.Field(&f.Visibility, rule.Required, rule.In(VisibilityPublic, VisibilityPrivate)),
+		rule.Field(&f.Visibility, rule.Required, rule.In(VisibilityPublic, VisibilityPrivate), rule.Func(privateNeedsPlan)),
 	)
 }
 

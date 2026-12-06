@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/features"
 	"app/oplog"
 )
 
@@ -56,7 +57,12 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/settings/Edit", inertia.Props{"settings": values, "watermark": watermark})
+	return inertia.Render("admin/settings/Edit", inertia.Props{
+		"settings":  values,
+		"watermark": watermark,
+		// Without media protection the tenant has nothing to stamp.
+		"watermark_enabled": features.Enabled(r, features.MediaProtect),
+	})
 }
 
 func Update(r *web.Request) *web.Response {

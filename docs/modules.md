@@ -44,6 +44,7 @@ var Module = module.Module{
 | `Routes` | Mounted inside the authenticated, operation-logged group of the console, behind `tenancy.RequireScope`. Guard each route with `authz.Permission`; for record-level rules, load the record through a check like `articles.owned` (authors change their own articles, `articles.manage` changes anyone's). Handlers shared by both consoles redirect with `tenancy.Path(r, "/users")` and pages link with `useBase()`. |
 | `API` | This console's `/api/v1` routes, mounted after token auth, quota and metering, behind `tenancy.RequireScope`. Guard each route with `authz.Permission` (and `features.Require` for plan-gated modules); `routes/api.go` never imports a module. |
 | `Module.SharedAPI` | `/api/v1` routes served in every console. API paths have no `/platform` prefix (the host picks the console), so a path both consoles need can be registered only once: put it here, not in both `Console.API`s. Core uses it for `/me`, tokens, users, roles, logs and usage. |
+| `Module.Features` | Plan entitlements the module offers tenants, each with the plans that include it by default. They fill the Entitlements matrix on the platform console and the tenant's *My plan* page. Gate the module's routes with `features.Require{Flag: Feature}` (web and API) and its menus with `Feature`. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 
 ## Adding a module
@@ -57,6 +58,7 @@ go run . make:module --name=notes
 That writes `modules/<name>/` (module with web and API routes, `actions.go`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
 1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
+   If it declares a plan feature, the default plans apply only while the platform has never saved its Entitlements matrix; once it has, turn the new feature on for the right plans there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
 3. The JSON routes are already in `apiRoutes`; map public scopes in `internal/apiscope` when clients should request them by name.
 4. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.

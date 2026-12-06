@@ -14,12 +14,17 @@ import (
 	"app/internal/tenancy"
 )
 
-// Limits for API traffic and media storage by effective plan; 0 means unlimited
-// (except PerMinute, where 0 turns the per-minute limit off as well).
+// Limits a plan sets; 0 means unlimited (for PerMinute, no per-minute limit;
+// for BackupKeep, every backup is kept).
 type Limits struct {
 	PerMinute int `json:"per_minute"`
 	PerDay    int `json:"per_day"`
 	StorageMB int `json:"storage_mb"`
+	// Users counts every account that isn't in the trash, disabled ones too.
+	Users      int `json:"users"`
+	BackupKeep int `json:"backup_keep"`
+	// LogDays caps how long the tenant may keep operation and security logs.
+	LogDays int `json:"log_days"`
 }
 
 // Middleware enforces per-tenant API quotas on authenticated /api/v1 traffic.

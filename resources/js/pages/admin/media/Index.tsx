@@ -205,6 +205,7 @@ export default function MediaIndex({
     folders = noFolders,
     folder = '',
     storage,
+    protected: protectedFiles = false,
 }: {
     files: CursorPaginator<MediaFile>;
     trash?: boolean;
@@ -219,6 +220,8 @@ export default function MediaIndex({
     folder?: string;
     /** Bytes the library takes up; limit 0 means the plan sets none. */
     storage?: { used: number; limit: number; own_storage: boolean };
+    /** The plan allows private files. */
+    protected?: boolean;
 }) {
     const t = useT();
     const base = useBase();
@@ -466,16 +469,18 @@ export default function MediaIndex({
         manage && !trash ? (
             <>
                 <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
-                <select
-                    aria-label={t('Upload as')}
-                    className={filterSelectClass}
-                    value={uploadMode}
-                    disabled={uploading}
-                    onChange={(e) => setUploadMode(e.target.value as UploadMode)}
-                >
-                    <option value="public">{t('Public')}</option>
-                    <option value="private">{t('Private')}</option>
-                </select>
+                {protectedFiles ? (
+                    <select
+                        aria-label={t('Upload as')}
+                        className={filterSelectClass}
+                        value={uploadMode}
+                        disabled={uploading}
+                        onChange={(e) => setUploadMode(e.target.value as UploadMode)}
+                    >
+                        <option value="public">{t('Public')}</option>
+                        <option value="private">{t('Private')}</option>
+                    </select>
+                ) : null}
                 <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
                     <Upload className="h-4 w-4" />
                     {uploading ? t('Uploading…') : t('Upload')}
@@ -641,14 +646,16 @@ export default function MediaIndex({
                                 >
                                     {t('Make public')}
                                 </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() => bulkUpdate({ visibility: 'private' })}
-                                >
-                                    {t('Make private')}
-                                </Button>
+                                {protectedFiles ? (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => bulkUpdate({ visibility: 'private' })}
+                                    >
+                                        {t('Make private')}
+                                    </Button>
+                                ) : null}
                                 <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
                                     {t('Move to trash')}
                                 </Button>
@@ -682,7 +689,13 @@ export default function MediaIndex({
                 />
                 <Pagination paginator={files} />
                 <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
-                <MediaEditDialog base={base} file={editing} folders={folders} onClose={() => setEditing(null)} />
+                <MediaEditDialog
+                    base={base}
+                    file={editing}
+                    folders={folders}
+                    protectedFiles={protectedFiles}
+                    onClose={() => setEditing(null)}
+                />
                 <MediaShareDialog base={base} file={sharing} onClose={() => setSharing(null)} />
                 <MediaFoldersDialog base={base} folders={folders} open={foldersOpen} onOpenChange={setFoldersOpen} />
             </div>

@@ -26,6 +26,14 @@ type Permission struct {
 	Roles []string
 }
 
+// Feature is a plan entitlement a module offers tenants. Plans lists the
+// plans that include it until the platform saves its own matrix.
+type Feature struct {
+	Slug  string   `json:"slug"`
+	Name  string   `json:"name"`
+	Plans []string `json:"-"`
+}
+
 type MenuItem struct {
 	Title      string `json:"title"`
 	Href       string `json:"href"`
@@ -74,6 +82,9 @@ type Module struct {
 	// carry no console prefix, so a route both consoles need is registered
 	// once here rather than in each Console.API.
 	SharedAPI func(route *routing.Router)
+	// Features are the plan entitlements the module gates its tenant pages,
+	// API routes and menus behind.
+	Features []Feature
 	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
 	Demo func(ctx context.Context) error
 }
@@ -121,6 +132,14 @@ func Roles(scope Scope) []Role {
 	var all []Role
 	for _, m := range registered {
 		all = append(all, m.console(scope).Roles...)
+	}
+	return all
+}
+
+func Features() []Feature {
+	var all []Feature
+	for _, m := range registered {
+		all = append(all, m.Features...)
 	}
 	return all
 }

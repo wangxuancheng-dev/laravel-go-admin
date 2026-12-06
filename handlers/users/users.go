@@ -1,6 +1,8 @@
 package users
 
 import (
+	"errors"
+
 	"slices"
 	"strings"
 
@@ -113,7 +115,24 @@ func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
 }
 
 func Create(r *web.Request) *web.Response {
+	if res := refuseOverLimit(r); res != nil {
+		return res
+	}
 	return form(r, nil)
+}
+
+// refuseOverLimit sends the admin back to the list when the plan has no room
+// for another user.
+func refuseOverLimit(r *web.Request) *web.Response {
+	err := actions.CheckUserLimit(r)
+	if errors.Is(err, actions.ErrUserLimit) {
+		inertia.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
+		return web.Redirect(tenancy.Path(r, "/users"))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	return nil
 }
 
 func Store(r *web.Request) *web.Response {
@@ -125,6 +144,9 @@ func Store(r *web.Request) *web.Response {
 		return res
 	}
 
+	if res := refuseOverLimit(r); res != nil {
+		return res
+	}
 	created, err := actions.CreateUser(r, form.input())
 	if err != nil {
 		return web.Fail(err)

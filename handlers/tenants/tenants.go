@@ -30,6 +30,7 @@ import (
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/queryutil"
+	"app/internal/quota"
 	"app/internal/softdelete"
 	"app/internal/stripebilling"
 	"app/internal/tenancy"
@@ -351,7 +352,6 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	features.EnsureLoaded(r)
 	return inertia.Render("platform/tenants/Show", inertia.Props{
 		"tenant":        tenant,
 		"database_url":  tenancy.MaskURL(dsn),
@@ -360,7 +360,6 @@ func Show(r *web.Request) *web.Response {
 		"invites":       openInvites,
 		"backups":       backups,
 		"plans":         features.Plans(),
-		"features":      features.FeaturesFor(tenant.EffectivePlan(date.Now(r))),
 		"impersonation": r.Session().Get("impersonation"),
 		"stripe_url":    stripeURL(tenant),
 		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
@@ -373,7 +372,7 @@ func Show(r *web.Request) *web.Response {
 		}),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),
-			"keep":    cfg.BackupKeep,
+			"keep":    quota.ForTenant(r, &tenant).BackupKeep,
 			"daily":   cfg.BackupDaily,
 			"encrypt": cfg.BackupEncrypt,
 		},

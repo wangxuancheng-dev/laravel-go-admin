@@ -41,15 +41,19 @@ export function MediaEditDialog({
     base,
     file,
     folders,
+    protectedFiles = true,
     onClose,
 }: {
     base: string;
     file: EditableMedia | null;
     folders: MediaFolder[];
+    /** The plan allows making files private; a file that already is may stay so. */
+    protectedFiles?: boolean;
     onClose: () => void;
 }) {
     const t = useT();
     const form = useForm({ name: '', alt: '', folder: noFolder, visibility: 'public' });
+    const canBePrivate = protectedFiles || file?.visibility === 'private';
     const replaceInput = useRef<HTMLInputElement>(null);
     const [replacing, setReplacing] = useState(false);
 
@@ -130,7 +134,7 @@ export function MediaEditDialog({
                         onChange={(value) => form.setData('visibility', value)}
                         options={[
                             { value: 'public', label: t('Public') },
-                            { value: 'private', label: t('Private') },
+                            ...(canBePrivate ? [{ value: 'private', label: t('Private') }] : []),
                         ]}
                         hint={
                             file?.in_use && file.visibility === 'public'

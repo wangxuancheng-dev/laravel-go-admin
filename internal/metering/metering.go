@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/web"
 
-	"app/internal/features"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -15,10 +14,11 @@ import (
 // KeepDays is how many days of counters are kept, matching the usage page.
 const KeepDays = 14
 
-// Hit increments a daily counter for key when the metering feature is on
-// for the current tenant console (platform traffic is never metered here).
+// Hit increments a daily counter for key in the tenant console, on every
+// plan, so usage history exists before anyone bills or limits by it
+// (platform traffic is never metered here).
 func Hit(ctx context.Context, key string) {
-	if tenancy.ScopeOf(ctx) != module.Tenant || !features.Enabled(ctx, "metering") {
+	if tenancy.ScopeOf(ctx) != module.Tenant {
 		return
 	}
 	day := time.Now().UTC().Format("2006-01-02")

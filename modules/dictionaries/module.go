@@ -8,19 +8,24 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/internal/features"
 	"app/internal/module"
 	"app/internal/softdelete"
 )
 
+// Feature is the plan entitlement that turns the module on for a tenant.
+const Feature = "dictionaries"
+
 var Module = module.Module{
-	Name: "dictionaries",
+	Name:     "dictionaries",
+	Features: []module.Feature{{Slug: Feature, Name: "Dictionaries", Plans: []string{"free", "pro", "enterprise"}}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "dictionaries.view", Name: "View dictionaries", Group: "Dictionaries", Roles: []string{"editor"}},
 			{Slug: "dictionaries.manage", Name: "Manage dictionaries", Group: "Dictionaries"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Section: "Configuration", Order: 310},
+			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Feature: Feature, Section: "Configuration", Order: 310},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_210000_create_dictionaries_table", Run: createDictionariesTable},
@@ -33,6 +38,10 @@ var Module = module.Module{
 }
 
 func routes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(webRoutes)
+}
+
+func webRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "dictionaries.manage"}).Group(func(route *routing.Router) {
 		route.Get("/dictionaries/create", Create).Name("dictionaries.create")
 		route.Post("/dictionaries", Store).Name("dictionaries.store")
@@ -70,6 +79,6 @@ func demo(ctx context.Context) error {
 }
 
 func apiRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "dictionaries.view"}).
+	route.Middleware(features.Require{Flag: Feature}, authz.Permission{Slug: "dictionaries.view"}).
 		Get("/dictionaries/{code}", APIByCode)
 }

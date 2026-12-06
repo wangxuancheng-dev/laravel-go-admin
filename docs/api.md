@@ -79,19 +79,20 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/users`, `/users/{id}` | `users.view` (`GET` list is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
-| `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` (needs plan feature `api`) |
-| `GET` | `/api/v1/usage` | `usage.view` + plan feature `metering` |
+| `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` + plan feature `webhooks` |
+| `GET` | `/api/v1/usage` | `usage.view` |
 | `GET` | `/api/v1/operation-logs?from=&to=&tz=` | `logs.view` |
 | `GET` | `/api/v1/operation-logs/export?from=&to=&tz=` | `logs.view` (CSV download, max 5 000 rows) |
 | `GET` | `/api/v1/security-logs?from=&to=&tz=&event=&email=` | `security.view` |
 | `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
+| `GET`/`PUT` | `/api/v1/settings/watermark` | `settings.view` / `settings.manage` + plan feature `media_protect` |
 | CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated, `?category=<slug>` narrows it; each article carries its `category`) |
 | `GET` | `/api/v1/article-categories` | `articles.view` (in their order, with `articles_count`) |
-| CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`; list is cursor-paginated) |
+| CRUD | `/api/v1/tasks…` | `tasks.*` + plan feature `tasks` (tenant only; also needs `api`; list is cursor-paginated) |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/media-folders` | `media.view` |
-| `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` (tenant only; live enabled items) |
+| `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` + plan feature `dictionaries` (tenant only; live enabled items) |
 
 ## Curl examples
 

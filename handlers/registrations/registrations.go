@@ -1,6 +1,8 @@
 package registrations
 
 import (
+	"errors"
+
 	"context"
 	"os"
 	"strings"
@@ -77,6 +79,9 @@ func Store(r *web.Request) *web.Response {
 	user, err := actions.CreateUser(r, actions.UserInput{
 		Name: form.Name, Email: form.Email, Password: form.Password, SkipVerify: true,
 	})
+	if errors.Is(err, actions.ErrUserLimit) {
+		return web.Invalid("email", "This workspace has reached its plan's user limit.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

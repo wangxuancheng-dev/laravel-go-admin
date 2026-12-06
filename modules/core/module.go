@@ -10,6 +10,7 @@ import (
 	"app/events"
 	"app/handlers/apiclients"
 	"app/handlers/apitokens"
+	"app/handlers/backups"
 	"app/handlers/dashboard"
 	"app/handlers/exports"
 	"app/handlers/failedjobs"
@@ -52,17 +53,28 @@ var accountPermissions = []module.Permission{
 	{Slug: "webhooks.manage", Name: "Manage webhooks", Group: "API"},
 }
 
+var paid = []string{"pro", "enterprise"}
+
 var Module = module.Module{
 	Name: "core",
+	Features: []module.Feature{
+		{Slug: features.API, Name: "API", Plans: []string{"free", "pro", "enterprise"}},
+		{Slug: features.Webhooks, Name: "Webhooks", Plans: paid},
+		{Slug: features.Backups, Name: "Backups", Plans: paid},
+		{Slug: features.SSO, Name: "Single sign-on", Plans: []string{"enterprise"}},
+		{Slug: features.IPAllowlist, Name: "IP allowlist", Plans: []string{"enterprise"}},
+	},
 	Tenant: module.Console{
 		Roles: []module.Role{{Slug: "editor", Name: "Editor", Description: "Manage content"}},
 		Permissions: append([]module.Permission{
 			{Slug: "dashboard.view", Name: "View dashboard", Group: "Dashboard", Roles: []string{"editor"}},
+			{Slug: "backups.download", Name: "Download backups", Group: "System"},
 		}, accountPermissions...),
 		Menus: append([]module.MenuItem{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view", Order: 100},
 		}, append(accountMenus(""), []module.MenuItem{
-			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Feature: "api", Group: "API", Order: 540},
+			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Feature: features.Webhooks, Group: "API", Order: 540},
+			{Title: "Backups", Href: "/backups", Icon: "DatabaseBackup", Permission: "backups.download", Feature: features.Backups, Group: "System", Order: 655},
 			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
 			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
 			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Group: "System", Order: 650},
@@ -75,6 +87,10 @@ var Module = module.Module{
 			accountRoutes(route, "", "")
 			profileRoutes(route, "", "")
 			webhookRoutes(route)
+			route.Middleware(features.Require{Flag: features.Backups}, authz.Permission{Slug: "backups.download"}).Group(func(route *routing.Router) {
+				route.Get("/backups", backups.Index).Name("backups.index")
+				route.Get("/backups/{backup}/download", backups.Download).Name("backups.download")
+			})
 		},
 		API:           webhookAPIRoutes,
 		WebhookEvents: []string{events.UserCreated{}.WebhookEvent()},
@@ -101,9 +117,9 @@ func accountMenus(prefix string) []module.MenuItem {
 	return []module.MenuItem{
 		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view", Section: "Access", Order: 410},
 		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view", Section: "Access", Order: 420},
-		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Feature: "api", Group: "API", Order: 510},
-		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Feature: "api", Group: "API", Order: 520},
-		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Feature: "metering", Group: "API", Order: 530},
+		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Feature: features.API, Group: "API", Order: 510},
+		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Feature: features.API, Group: "API", Order: 520},
+		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Feature: features.API, Group: "API", Order: 530},
 		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Group: "System", Order: 610},
 		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Group: "System", Order: 620},
 		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Group: "System", Order: 630},
@@ -142,7 +158,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Delete(prefix+"/roles/{role}/force", roleforcedestroys.Destroy).Name(name + "roles.force-destroy")
 	})
 
-	route.Middleware(features.Require{Flag: "api"}, authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: features.API}, authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
 		route.Get(prefix+"/api-tokens", apitokens.Index).Name(name + "api-tokens.index")
 		route.Post(prefix+"/api-tokens", apitokens.StoreForSession).Name(name + "api-tokens.store")
 		route.Delete(prefix+"/api-tokens/{token}", apitokens.DestroyOne).Name(name + "api-tokens.destroy")
@@ -152,7 +168,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Delete(prefix+"/api-clients/{client}", apiclients.Destroy).Name(name + "api-clients.destroy")
 	})
 
-	route.Middleware(features.Require{Flag: "metering"}, authz.Permission{Slug: "usage.view"}).
+	route.Middleware(features.Require{Flag: features.API}, authz.Permission{Slug: "usage.view"}).
 		Get(prefix+"/usage", usage.Show).Name(name + "usage.show")
 
 	route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
@@ -207,7 +223,7 @@ func profileRoutes(route *routing.Router, prefix, name string) {
 }
 
 func webhookRoutes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: "api"}, authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: features.Webhooks}, authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
 		route.Get("/webhooks", webhooks.Index).Name("webhooks.index")
 		route.Post("/webhooks", webhooks.Store).Name("webhooks.store")
 		route.Post("/webhooks/{webhook}/rotate-secret", webhooks.RotateSecret).Name("webhooks.rotate-secret")
@@ -255,12 +271,12 @@ func accountAPIRoutes(route *routing.Router) {
 		route.Get("/security-logs/export", securitylogs.Export)
 	})
 
-	route.Middleware(features.Require{Flag: "metering"}, authz.Permission{Slug: "usage.view"}).
+	route.Middleware(authz.Permission{Slug: "usage.view"}).
 		Get("/usage", usage.Show)
 }
 
 func webhookAPIRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: features.Webhooks}, authz.Permission{Slug: "webhooks.manage"}).Group(func(route *routing.Router) {
 		route.Get("/webhooks", webhooks.Index)
 		route.Post("/webhooks", webhooks.Store)
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy)

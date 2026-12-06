@@ -13,7 +13,6 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
-	"app/internal/features"
 	"app/internal/logretention"
 	"app/internal/metering"
 	"app/internal/tenancy"
@@ -102,7 +101,8 @@ func eachMediaLibrary(ctx context.Context, task func(context.Context) (int, erro
 }
 
 // BackupTenants queues a backup of every ready tenant when TENANT_BACKUP_DAILY
-// is on. A tenant busy with another operation is skipped until the next run.
+// is on, whatever its plan: these are the platform's disaster recovery. A
+// tenant busy with another operation is skipped until the next run.
 func BackupTenants(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) || !tenancy.ConfigFrom(ctx).BackupDaily {
 		return nil
@@ -114,9 +114,6 @@ func BackupTenants(ctx context.Context) error {
 
 	var errs []error
 	for _, tenant := range ready {
-		if !features.TenantHas(ctx, &tenant, "backups") {
-			continue
-		}
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)
 		if err != nil && !errors.Is(err, jobs.ErrTenantBusy) {
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))

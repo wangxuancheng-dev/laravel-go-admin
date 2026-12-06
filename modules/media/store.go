@@ -206,7 +206,7 @@ func viewerStamp(r *web.Request) (stamp, bool, error) {
 // viewer stamps on.
 func tenantViewerStamp(r *web.Request, who string) (stamp, bool, error) {
 	wm, err := settings.LoadWatermark(r)
-	if err != nil || !wm.Viewer {
+	if err != nil || !wm.Viewer || !Protected(r) {
 		return stamp{}, false, err
 	}
 	return stamp{

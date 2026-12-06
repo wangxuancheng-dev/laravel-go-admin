@@ -18,18 +18,26 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/handlers/loginflow"
 	"app/handlers/registrations"
+	"app/internal/features"
 	"app/internal/softdelete"
 	"app/models"
 	"app/seclog"
 )
 
 func Redirect(r *web.Request) *web.Response {
+	if !features.Enabled(r, features.SSO) {
+		return web.Abort(404)
+	}
 	return social.Redirect(r, social.Provider(r.PathValue("provider")))
 }
 
 func Callback(r *web.Request) *web.Response {
+	if !features.Enabled(r, features.SSO) {
+		return web.Abort(404)
+	}
 	provider := social.Provider(r.PathValue("provider"))
 	profile, err := social.User(r, provider)
 	if errors.Is(err, social.ErrDenied) {
@@ -50,6 +58,10 @@ func Callback(r *web.Request) *web.Response {
 	}
 	if errors.Is(err, errUnverifiedLocal) {
 		inertia.Flash(r, "error", "Verify that email (or sign in with your password) before linking a social account.")
+		return web.RedirectRoute("login")
+	}
+	if errors.Is(err, actions.ErrUserLimit) {
+		inertia.Flash(r, "error", "This workspace has reached its plan's user limit.")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, errProviderConflict) {
@@ -100,6 +112,9 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 	if db.IsNotFound(err) {
 		if !registrations.Open(ctx) || registrations.InviteRequired(ctx) {
 			return nil, errSignUpClosed
+		}
+		if err := actions.CheckUserLimit(ctx); err != nil {
+			return nil, err
 		}
 		now := date.Now(ctx)
 		secret, err := randomSecret()
@@ -154,7 +169,16 @@ func randomSecret() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-// ProvidersFromEnv lists configured social/OIDC provider names for the login UI.
+// Providers lists the sign-in providers the login page offers: none for a
+// tenant whose plan lacks single sign-on.
+func Providers(ctx context.Context) []string {
+	if !features.Enabled(ctx, features.SSO) {
+		return nil
+	}
+	return ProvidersFromEnv()
+}
+
+// ProvidersFromEnv lists configured social/OIDC provider names.
 func ProvidersFromEnv() []string {
 	var out []string
 	if os.Getenv("GOOGLE_CLIENT_ID") != "" && os.Getenv("GOOGLE_CLIENT_SECRET") != "" {

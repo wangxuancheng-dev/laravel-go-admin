@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 
+	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -100,8 +101,41 @@ func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
 	return backups, nil
 }
 
+// ErrNoBackup is returned for a backup name the tenant doesn't have.
+var ErrNoBackup = errors.New("no such backup")
+
+// ReadBackup opens one of the tenant's backups, decrypted when it was stored
+// encrypted, and returns the name it should be saved under.
+func ReadBackup(ctx context.Context, code, name string) (io.ReadCloser, string, error) {
+	backups, err := ListBackups(ctx, code)
+	if err != nil {
+		return nil, "", err
+	}
+	if !slices.ContainsFunc(backups, func(b BackupFile) bool { return b.Name == name }) {
+		return nil, "", fmt.Errorf("actions: tenant %s backup %q: %w", code, name, ErrNoBackup)
+	}
+	disk, err := backupDisk(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	in, err := disk.ReadStream(ctx, backupPath(code, name))
+	if err != nil || !strings.HasSuffix(name, ".enc") {
+		return in, name, err
+	}
+	defer in.Close()
+	payload, err := io.ReadAll(in)
+	if err != nil {
+		return nil, "", err
+	}
+	plain, err := crypt.DecryptString(ctx, string(payload))
+	if err != nil {
+		return nil, "", err
+	}
+	return io.NopCloser(strings.NewReader(plain)), strings.TrimSuffix(name, ".enc"), nil
+}
+
 // Backup writes a consistent copy of the tenant's database to the backup
-// disk, then drops backups beyond TENANT_BACKUP_KEEP. SQLite uses VACUUM INTO;
+// disk, then drops backups beyond what the tenant's plan keeps. SQLite uses VACUUM INTO;
 // Postgres needs pg_dump on the PATH, and MySQL mysqldump. The copy is made in
 // a local temporary directory first because no tool can write to object
 // storage.
@@ -169,11 +203,12 @@ func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
 		return "", err
 	}
 
-	return name, pruneBackups(ctx, disk, tenant.Code)
+	return name, pruneBackups(ctx, disk, tenant)
 }
 
-func pruneBackups(ctx context.Context, disk *storage.Disk, code string) error {
-	keep := tenancy.ConfigFrom(ctx).BackupKeep
+func pruneBackups(ctx context.Context, disk *storage.Disk, tenant *models.Tenant) error {
+	code := tenant.Code
+	keep := quota.ForTenant(ctx, tenant).BackupKeep
 	if keep <= 0 {
 		return nil
 	}

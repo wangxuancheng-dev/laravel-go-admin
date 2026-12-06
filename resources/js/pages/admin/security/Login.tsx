@@ -26,12 +26,17 @@ export default function LoginSecurity({
     policy,
     entries,
     oplog_default_redact_keys: defaultRedactKeys = '',
+    allowlist_enabled: allowlistEnabled,
+    max_log_days: maxLogDays,
 }: {
     policy: Policy;
     entries: Entry[];
     oplog_default_redact_keys?: string;
+    allowlist_enabled: boolean;
+    max_log_days: number;
 }) {
     const t = useT();
+    const retentionHint = maxLogDays < 3650 ? t('Up to {days} days on your plan', { days: maxLogDays }) : undefined;
     const base = useBase();
     const form = useForm({
         min_password_length: policy.min_password_length,
@@ -132,6 +137,7 @@ export default function LoginSecurity({
                                 value={String(form.data.operation_days)}
                                 onChange={(e) => form.setData('operation_days', Number(e.target.value) || 90)}
                                 error={form.errors.operation_days}
+                                hint={retentionHint}
                             />
                             <TextField
                                 id="security_days"
@@ -140,6 +146,7 @@ export default function LoginSecurity({
                                 value={String(form.data.security_days)}
                                 onChange={(e) => form.setData('security_days', Number(e.target.value) || 365)}
                                 error={form.errors.security_days}
+                                hint={retentionHint}
                             />
                             <div className="sm:col-span-3">
                                 <TextField
@@ -160,78 +167,86 @@ export default function LoginSecurity({
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t('IP allowlist')}</CardTitle>
-                        <CardDescription>
-                            {t(
-                                'Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.',
-                            )}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[28rem] text-sm">
-                                <thead>
-                                    <tr className="text-left text-zinc-500 dark:text-zinc-400">
-                                        <th className="py-1">{t('CIDR / IP')}</th>
-                                        <th className="py-1">{t('Note')}</th>
-                                        <th className="py-1">{t('Actions')}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {entries.length === 0 ? (
-                                        <tr>
-                                            <td className="py-3 text-zinc-500 dark:text-zinc-400" colSpan={3}>
-                                                {t('No allowlist entries (open access).')}
-                                            </td>
+                {allowlistEnabled || entries.length > 0 ? (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('IP allowlist')}</CardTitle>
+                            <CardDescription>
+                                {allowlistEnabled
+                                    ? t(
+                                          'Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.',
+                                      )
+                                    : t(
+                                          "Your plan doesn't include the IP allowlist, so these entries aren't enforced.",
+                                      )}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[28rem] text-sm">
+                                    <thead>
+                                        <tr className="text-left text-zinc-500 dark:text-zinc-400">
+                                            <th className="py-1">{t('CIDR / IP')}</th>
+                                            <th className="py-1">{t('Note')}</th>
+                                            <th className="py-1">{t('Actions')}</th>
                                         </tr>
-                                    ) : (
-                                        entries.map((entry) => (
-                                            <tr
-                                                key={entry.id}
-                                                className="border-t border-zinc-100 dark:border-zinc-800"
-                                            >
-                                                <td className="py-2 font-mono text-xs">{entry.cidr}</td>
-                                                <td className="py-2">{entry.note || '-'}</td>
-                                                <td className="py-2">
-                                                    <Button
-                                                        variant="destructive"
-                                                        size="sm"
-                                                        disabled={busy}
-                                                        onClick={() => removeAllow(entry)}
-                                                    >
-                                                        {t('Delete')}
-                                                    </Button>
+                                    </thead>
+                                    <tbody>
+                                        {entries.length === 0 ? (
+                                            <tr>
+                                                <td className="py-3 text-zinc-500 dark:text-zinc-400" colSpan={3}>
+                                                    {t('No allowlist entries (open access).')}
                                                 </td>
                                             </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                        <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
-                            <TextField
-                                id="cidr"
-                                label={t('CIDR / IP')}
-                                required
-                                value={allow.data.cidr}
-                                onChange={(e) => allow.setData('cidr', e.target.value)}
-                                error={allow.errors.cidr}
-                                hint={t('203.0.113.10 or 10.0.0.0/8')}
-                            />
-                            <TextField
-                                id="note"
-                                label={t('Note')}
-                                value={allow.data.note}
-                                onChange={(e) => allow.setData('note', e.target.value)}
-                            />
-                            <div className="flex items-end">
-                                <Button disabled={allow.processing}>{t('Add')}</Button>
+                                        ) : (
+                                            entries.map((entry) => (
+                                                <tr
+                                                    key={entry.id}
+                                                    className="border-t border-zinc-100 dark:border-zinc-800"
+                                                >
+                                                    <td className="py-2 font-mono text-xs">{entry.cidr}</td>
+                                                    <td className="py-2">{entry.note || '-'}</td>
+                                                    <td className="py-2">
+                                                        <Button
+                                                            variant="destructive"
+                                                            size="sm"
+                                                            disabled={busy}
+                                                            onClick={() => removeAllow(entry)}
+                                                        >
+                                                            {t('Delete')}
+                                                        </Button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
                             </div>
-                        </form>
-                    </CardContent>
-                </Card>
+                            {allowlistEnabled ? (
+                                <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
+                                    <TextField
+                                        id="cidr"
+                                        label={t('CIDR / IP')}
+                                        required
+                                        value={allow.data.cidr}
+                                        onChange={(e) => allow.setData('cidr', e.target.value)}
+                                        error={allow.errors.cidr}
+                                        hint={t('203.0.113.10 or 10.0.0.0/8')}
+                                    />
+                                    <TextField
+                                        id="note"
+                                        label={t('Note')}
+                                        value={allow.data.note}
+                                        onChange={(e) => allow.setData('note', e.target.value)}
+                                    />
+                                    <div className="flex items-end">
+                                        <Button disabled={allow.processing}>{t('Add')}</Button>
+                                    </div>
+                                </form>
+                            ) : null}
+                        </CardContent>
+                    </Card>
+                ) : null}
             </div>
         </Page>
     );

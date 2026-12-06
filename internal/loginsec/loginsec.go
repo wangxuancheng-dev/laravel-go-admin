@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"app/internal/features"
 	"app/models"
 	"app/modules/settings"
 )
@@ -68,8 +69,12 @@ func LoginLimit(ctx context.Context) rate.Limit {
 	return rate.Per(p.LockoutAttempts, time.Duration(p.LockoutMinutes)*time.Minute)
 }
 
-// Allowed reports whether clientIP may reach the console or API. Empty allowlist = open.
+// Allowed reports whether clientIP may reach the console or API. An empty
+// allowlist, or one kept from a plan without the feature, leaves it open.
 func Allowed(ctx context.Context, clientIP string) (bool, error) {
+	if !features.Enabled(ctx, features.IPAllowlist) {
+		return true, nil
+	}
 	rows, err := model.Query[models.IPAllowlistEntry]().OrderBy("id").Get(ctx)
 	if err != nil {
 		return false, err

@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -114,19 +115,35 @@ func TestEntitlementsDefaults(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	features.Invalidate()
 	features.EnsureLoaded(client.Context())
-	if !features.PlanHas("pro", "backups") {
-		t.Fatal("expected pro to include backups by default")
+
+	// The modules declare the defaults.
+	want := map[string][]string{
+		"free":       {"api", "articles", "tasks", "dictionaries"},
+		"pro":        {"api", "webhooks", "backups", "articles", "tasks", "media_protect", "dictionaries"},
+		"enterprise": {"api", "webhooks", "backups", "sso", "ip_allowlist", "articles", "tasks", "media_protect", "dictionaries"},
 	}
+	for plan, slugs := range want {
+		got := features.FeaturesFor(plan)
+		slices.Sort(got)
+		slices.Sort(slugs)
+		if !slices.Equal(got, slugs) {
+			t.Fatalf("plan %s: got %v, want %v", plan, got, slugs)
+		}
+	}
+
 	matrix := map[string][]string{
-		"free":       {"articles"},
+		"free":       {"articles", "nonsense"},
 		"pro":        {"articles", "api", "backups"},
-		"enterprise": {"articles", "api", "backups", "metering"},
+		"enterprise": {"articles", "api", "backups"},
 	}
 	if err := features.SaveMatrix(client.Context(), matrix); err != nil {
 		t.Fatal(err)
 	}
 	if features.PlanHas("free", "api") {
 		t.Fatal("free should not include api after save")
+	}
+	if features.PlanHas("free", "nonsense") {
+		t.Fatal("a feature no module declares was saved")
 	}
 }
 

@@ -3,12 +3,15 @@ package actions
 
 import (
 	"context"
+	"errors"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
+	"app/internal/quota"
+	"app/internal/softdelete"
 	"app/models"
 )
 
@@ -21,7 +24,30 @@ type UserInput struct {
 	SkipVerify bool
 }
 
+// ErrUserLimit is returned when the tenant's plan has no room for another user.
+var ErrUserLimit = errors.New("the plan's user limit is reached")
+
+// CheckUserLimit returns ErrUserLimit when one more user would pass the
+// current tenant's plan limit. Users in the trash don't count.
+func CheckUserLimit(ctx context.Context) error {
+	limit := quota.Current(ctx).Users
+	if limit <= 0 {
+		return nil
+	}
+	count, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(ctx)
+	if err != nil {
+		return err
+	}
+	if count >= limit {
+		return ErrUserLimit
+	}
+	return nil
+}
+
 func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
+	if err := CheckUserLimit(ctx); err != nil {
+		return models.User{}, err
+	}
 	hashed, err := hash.Make(ctx, in.Password)
 	if err != nil {
 		return models.User{}, err

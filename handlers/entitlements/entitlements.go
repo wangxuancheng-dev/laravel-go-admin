@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/logretention"
 	"app/internal/quota"
 	"app/internal/tenancy"
 )
@@ -69,6 +70,7 @@ func ShowMine(r *web.Request) *web.Response {
 		"all_features":    features.KnownFeatures(),
 		"quota":           quota.ForPlan(plan),
 		"own_storage":     ownStorage,
+		"max_log_days":    logretention.MaxDays(r),
 		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})

@@ -38,7 +38,6 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"TENANCY_BASE_DOMAIN": "",
 			"TENANCY_STORAGE":     "",
 			"TENANT_BACKUP_DISK":  "",
-			"TENANT_BACKUP_KEEP":  "14",
 			"TENANT_BACKUP_DAILY": "false",
 			"WORKFLOW_STORE":      "memory",
 		}),

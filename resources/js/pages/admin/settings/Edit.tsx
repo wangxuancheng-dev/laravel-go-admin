@@ -32,7 +32,15 @@ type Watermark = {
     viewer: boolean;
 };
 
-export default function SettingsEdit({ settings, watermark }: { settings: SettingsMap; watermark: Watermark }) {
+export default function SettingsEdit({
+    settings,
+    watermark,
+    watermark_enabled: watermarkEnabled,
+}: {
+    settings: SettingsMap;
+    watermark: Watermark;
+    watermark_enabled: boolean;
+}) {
     const t = useT();
     const can = useCan();
     const { props } = usePage<SharedProps>();
@@ -102,7 +110,7 @@ export default function SettingsEdit({ settings, watermark }: { settings: Settin
                 ) : null}
             </form>
 
-            <WatermarkForm watermark={watermark} editable={editable} />
+            {watermarkEnabled ? <WatermarkForm watermark={watermark} editable={editable} /> : null}
         </Page>
     );
 }

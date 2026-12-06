@@ -21,7 +21,7 @@
 - `make:module` scaffold CLI; webhook/API-client secret rotation
 - Queued security-log exports; configurable log retention; editable API quotas
 - Platform: re-point a suspended tenant's database, plan trial/expiry dates, retry failed operations with a full history, tenant notes and tags, cross-tenant API usage top 10, Stripe customer links, database probes, tenant list CSV export, alerts on failed tenant operations, plan-ending filter and reminders
-- Plan feature gates: `articles` / `metering` / `api` hide menus and block routes; list empty-state helper; dictionary item actions via `RecordActions`
+- Plan feature gates declared by modules (`Module.Features`) hide menus and block routes; plan limits for users, backups kept and log retention; list empty-state helper; dictionary item actions via `RecordActions`
 - Durable workflow sample (`demo.ping`) + `workflow:demo` command and workflow tables migration
 - Per-tenant S3/MinIO disks (platform-configured, encrypted; `migrate_storage` copies shared-disk objects)
 

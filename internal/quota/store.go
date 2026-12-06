@@ -15,9 +15,9 @@ import (
 )
 
 var defaultQuotas = map[string]Limits{
-	"free":       {PerMinute: 60, PerDay: 5000, StorageMB: 1024},
-	"pro":        {PerMinute: 120, PerDay: 50000, StorageMB: 20480},
-	"enterprise": {PerMinute: 600, PerDay: 0, StorageMB: 0},
+	"free":       {PerMinute: 60, PerDay: 5000, StorageMB: 1024, Users: 3, BackupKeep: 3, LogDays: 30},
+	"pro":        {PerMinute: 120, PerDay: 50000, StorageMB: 20480, Users: 20, BackupKeep: 14, LogDays: 180},
+	"enterprise": {PerMinute: 600, BackupKeep: 30},
 }
 
 // refreshEvery bounds how long a process serves limits another server has
@@ -47,6 +47,23 @@ func ForPlan(plan string) Limits {
 	return defaultQuotas["free"]
 }
 
+// Current returns the current tenant's limits, and no limits outside a tenant.
+func Current(ctx context.Context) Limits {
+	if !tenancy.Enabled(ctx) {
+		return Limits{}
+	}
+	return ForTenant(ctx, tenancy.From(ctx).Tenant)
+}
+
+// ForTenant returns the limits of tenant's effective plan.
+func ForTenant(ctx context.Context, tenant *models.Tenant) Limits {
+	if tenant == nil {
+		return Limits{}
+	}
+	EnsureLoaded(ctx)
+	return ForPlan(tenant.EffectivePlan(date.Now(ctx)))
+}
+
 // StorageLimit is how many bytes of media the current tenant's plan allows;
 // 0 means unlimited, as it always is with tenancy off and for a tenant that
 // stores files in its own bucket: the limit guards the platform's storage.
@@ -58,8 +75,7 @@ func StorageLimit(ctx context.Context) int64 {
 	if tenant == nil || tenancy.StorageConfigured(*tenant) {
 		return 0
 	}
-	EnsureLoaded(ctx)
-	return int64(ForPlan(tenant.EffectivePlan(date.Now(ctx))).StorageMB) << 20
+	return int64(ForTenant(ctx, tenant).StorageMB) << 20
 }
 
 // Matrix returns plan → limits for the entitlements editor.
@@ -94,17 +110,12 @@ func SaveMatrix(ctx context.Context, matrix map[string]Limits) error {
 			if !ok {
 				limits = defaultQuotas[plan]
 			}
-			if limits.PerMinute < 0 {
-				limits.PerMinute = 0
-			}
-			if limits.PerDay < 0 {
-				limits.PerDay = 0
-			}
-			if limits.StorageMB < 0 {
-				limits.StorageMB = 0
+			for _, n := range []*int{&limits.PerMinute, &limits.PerDay, &limits.StorageMB, &limits.Users, &limits.BackupKeep, &limits.LogDays} {
+				*n = max(*n, 0)
 			}
 			if err := model.Create(tx, &models.PlanQuota{
 				Plan: plan, PerMinute: limits.PerMinute, PerDay: limits.PerDay, StorageMB: limits.StorageMB,
+				Users: limits.Users, BackupKeep: limits.BackupKeep, LogDays: limits.LogDays,
 			}); err != nil {
 				return err
 			}
@@ -155,7 +166,10 @@ func EnsureLoaded(ctx context.Context) {
 			out[plan] = defaultQuotas[plan]
 		}
 		for _, row := range rows {
-			out[row.Plan] = Limits{PerMinute: row.PerMinute, PerDay: row.PerDay, StorageMB: row.StorageMB}
+			out[row.Plan] = Limits{
+				PerMinute: row.PerMinute, PerDay: row.PerDay, StorageMB: row.StorageMB,
+				Users: row.Users, BackupKeep: row.BackupKeep, LogDays: row.LogDays,
+			}
 		}
 	}
 	quotaCache = out

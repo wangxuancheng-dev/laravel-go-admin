@@ -203,6 +203,7 @@ func Index(r *web.Request) *web.Response {
 		"source":     q.Source,
 		"used":       q.Used,
 		"sources":    sourceOptions(),
+		"protected":  Protected(r),
 	})
 }
 
@@ -366,7 +367,7 @@ func (f *StoreForm) Rules() validation.Rules {
 		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 		rule.Field(&f.Alt, rule.Max(500)),
-		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
+		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate), rule.Func(privateNeedsPlan)),
 		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 	)
 }
@@ -414,7 +415,7 @@ func (f *ChunkForm) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 		rule.Field(&f.Alt, rule.Max(500)),
-		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
+		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate), rule.Func(privateNeedsPlan)),
 		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 		rule.Field(&f.Replaces, softdelete.Exists[MediaFile]()),
 		rule.Field(&f.Chunk, rule.Required, rule.File, rule.Max(maxChunkKB)),
@@ -884,6 +885,10 @@ func applyUpdate(r *web.Request) (MediaFile, *web.Response) {
 	form, err := r.Validate[UpdateForm]()
 	if err != nil {
 		return file, web.Fail(err)
+	}
+	// A file that is already private may keep that without the plan.
+	if v, ok := form.Visibility.Get(); ok && v == VisibilityPrivate && !file.Private() && !Protected(r) {
+		return file, web.Invalid("visibility", "Private files need a plan with media protection.")
 	}
 	if err := updateFile(r, &file, form); errors.Is(err, errInUse) {
 		return file, web.Invalid("visibility", "This file is in use, so it can't be made private.")

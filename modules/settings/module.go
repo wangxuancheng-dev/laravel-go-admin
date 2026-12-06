@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/internal/features"
 	"app/internal/module"
 )
 
@@ -35,7 +36,8 @@ func routes(route *routing.Router) {
 		Get("/settings", Edit).Name("settings.edit")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
 		route.Put("/settings", Update).Name("settings.update")
-		route.Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
+		route.Middleware(features.Require{Flag: features.MediaProtect}).
+			Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
 	})
 }
 
@@ -50,10 +52,12 @@ func demo(ctx context.Context) error {
 func apiRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.view"}).Group(func(route *routing.Router) {
 		route.Get("/settings", APIShow)
-		route.Get("/settings/watermark", APIShowWatermark)
+		route.Middleware(features.Require{Flag: features.MediaProtect}).
+			Get("/settings/watermark", APIShowWatermark)
 	})
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
 		route.Put("/settings", APIUpdate)
-		route.Put("/settings/watermark", APIUpdateWatermark)
+		route.Middleware(features.Require{Flag: features.MediaProtect}).
+			Put("/settings/watermark", APIUpdateWatermark)
 	})
 }

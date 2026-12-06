@@ -20,7 +20,6 @@ DATABASE_URL=postgres://...   # platform database; or mysql:// / mariadb:// (see
 TENANCY_STORAGE=              # optional; tenant SQLite files and local backups, default storage/
 TENANCY_DB_MAX_CONNECTIONS=5  # connection cap per tenant database
 TENANT_BACKUP_DISK=s3         # optional; where backups go, default storage/backups
-TENANT_BACKUP_KEEP=14         # backups kept per tenant, 0 = all
 TENANT_BACKUP_DAILY=true      # queue a backup of every ready tenant at 03:00
 TENANT_BACKUP_ENCRYPT=true    # optional; encrypt payloads with APP_KEY (.enc)
 ```
@@ -132,7 +131,7 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Operation | Requires | Does |
 |-----------|----------|------|
 | `migrate` | — | Pending migrations + new module permissions. `laravel tenants:migrate` does the same for every tenant after a deploy, recording an operation per tenant so it never overlaps a backup or restore; a busy tenant fails the command. `--queue` hands them to the workers to run in parallel. |
-| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`; MySQL/MariaDB: `mysqldump --single-transaction`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql|.mysql.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
+| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`; MySQL/MariaDB: `mysqldump --single-transaction`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql|.mysql.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond the tenant's plan limit (*Backups kept* in Entitlements) are deleted. Every ready tenant is backed up whatever its plan; the `backups` feature only lets the tenant see and download them. |
 | `restore` | suspended | Decrypts `.enc` when needed. SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql` in one transaction. MySQL/MariaDB: replays it with `mysql`; MySQL commits each table change, so a restore that fails midway leaves the tables it reached restored. |
 | `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres or MySQL database is left for you to drop. |
 | `migrate_storage` | suspended | Copies `tenants/{id}/` from the shared private and public disks onto the tenant's configured bucket (same relative paths). Requires `storage_config` already saved. |

@@ -15,10 +15,13 @@ export default function ArticleForm({
     article,
     media_urls = {},
     categories = [],
+    watermarks = false,
 }: {
     article: Article | null;
     media_urls?: Record<string, string>;
     categories?: ArticleCategory[];
+    /** The plan includes media protection, so images can be stamped. */
+    watermarks?: boolean;
 }) {
     const t = useT();
     const title = article ? t('Edit article') : t('New article');
@@ -105,17 +108,19 @@ export default function ArticleForm({
                             />
                             {t('Published')}
                         </label>
-                        <label className="flex items-center gap-2 text-sm">
-                            <input
-                                type="checkbox"
-                                checked={form.data.watermark_images}
-                                onChange={(e) => form.setData('watermark_images', e.target.checked)}
-                            />
-                            {t('Watermark images')}
-                            <span className="text-zinc-500 dark:text-zinc-400">
-                                {t('Readers get stamped copies; the originals stay unchanged.')}
-                            </span>
-                        </label>
+                        {watermarks ? (
+                            <label className="flex items-center gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={form.data.watermark_images}
+                                    onChange={(e) => form.setData('watermark_images', e.target.checked)}
+                                />
+                                {t('Watermark images')}
+                                <span className="text-zinc-500 dark:text-zinc-400">
+                                    {t('Readers get stamped copies; the originals stay unchanged.')}
+                                </span>
+                            </label>
+                        ) : null}
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             <Button asChild variant="outline">

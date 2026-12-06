@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/features"
 	"app/internal/loginsec"
 	"app/internal/logretention"
 	"app/internal/oplogcfg"
@@ -34,10 +35,18 @@ func (f *PolicyForm) Rules() validation.Rules {
 		rule.Field(&f.MinPasswordLength, rule.Required, rule.Min(6), rule.Max(128)),
 		rule.Field(&f.LockoutAttempts, rule.Required, rule.Min(1), rule.Max(100)),
 		rule.Field(&f.LockoutMinutes, rule.Required, rule.Min(1), rule.Max(60)),
-		rule.Field(&f.OperationDays, rule.Required, rule.Min(7), rule.Max(3650)),
-		rule.Field(&f.SecurityDays, rule.Required, rule.Min(30), rule.Max(3650)),
+		rule.Field(&f.OperationDays, rule.Required, rule.Min(logretention.MinOperationDays), rule.Func(withinPlan)),
+		rule.Field(&f.SecurityDays, rule.Required, rule.Min(logretention.MinSecurityDays), rule.Func(withinPlan)),
 		rule.Field(&f.OplogRedactKeys, rule.Max(500)),
 	)
+}
+
+func withinPlan(ctx context.Context, field validation.Field) error {
+	limit := logretention.MaxDays(ctx)
+	if n, ok := field.Number(); ok && n > float64(limit) {
+		return field.Fail("Your plan keeps logs for at most " + strconv.Itoa(limit) + " days.")
+	}
+	return nil
 }
 
 type AllowForm struct {
@@ -75,6 +84,8 @@ func Edit(r *web.Request) *web.Response {
 		},
 		"oplog_default_redact_keys": strings.Join(oplog.DefaultRedactKeys, ", "),
 		"entries":                   entries,
+		"allowlist_enabled":         features.Enabled(r, features.IPAllowlist),
+		"max_log_days":              logretention.MaxDays(r),
 	})
 }
 
@@ -116,6 +127,9 @@ func normalizeRedactKeys(raw string) string {
 }
 
 func StoreAllow(r *web.Request) *web.Response {
+	if !features.Enabled(r, features.IPAllowlist) {
+		return web.Abort(403)
+	}
 	form, err := r.Validate[AllowForm]()
 	if err != nil {
 		return web.Fail(err)

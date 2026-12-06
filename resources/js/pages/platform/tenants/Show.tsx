@@ -44,7 +44,6 @@ type Props = {
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
     plans: string[];
-    features?: string[];
     impersonation?: ImpersonationToken | null;
     tenant_users?: string[];
     all_tags?: string[];
@@ -60,7 +59,6 @@ export default function TenantShow({
     backups,
     backup_policy,
     plans,
-    features = [],
     impersonation,
     tenant_users,
     all_tags: allTags,
@@ -98,7 +96,6 @@ export default function TenantShow({
     const active = operations.some((op) => op.status === 'queued' || op.status === 'running');
     const suspended = tenant.status === 'suspended';
     const locked = busy || active;
-    const canBackup = features.includes('backups');
     const canImpersonate = tenant.status === 'ready';
 
     useEffect(() => {
@@ -112,17 +109,7 @@ export default function TenantShow({
     const poll = usePoll(
         3000,
         {
-            only: [
-                'tenant',
-                'operations',
-                'invites',
-                'backups',
-                'database_url',
-                'storage',
-                'impersonation',
-                'plans',
-                'features',
-            ],
+            only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'storage', 'impersonation', 'plans'],
         },
         { autoStart: false },
     );
@@ -595,13 +582,11 @@ export default function TenantShow({
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
-                                                                disabled={locked || !suspended || !canBackup}
+                                                                disabled={locked || !suspended}
                                                                 title={
-                                                                    !canBackup
-                                                                        ? t('Backups are not enabled for this plan.')
-                                                                        : suspended
-                                                                          ? undefined
-                                                                          : t('Suspend the tenant first.')
+                                                                    suspended
+                                                                        ? undefined
+                                                                        : t('Suspend the tenant first.')
                                                                 }
                                                                 onClick={() => restore(backup)}
                                                             >
@@ -840,17 +825,11 @@ export default function TenantShow({
                                 </Button>
                                 <Button
                                     variant="outline"
-                                    disabled={locked || !canBackup}
-                                    title={canBackup ? undefined : t('Backups are not enabled for this plan.')}
+                                    disabled={locked}
                                     onClick={() => run((opts) => operate('backup', '', opts))}
                                 >
                                     {t('Back up now')}
                                 </Button>
-                                {!canBackup ? (
-                                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                                        {t('Backups are not enabled for this plan.')}
-                                    </p>
-                                ) : null}
                             </CardContent>
                         </Card>
 

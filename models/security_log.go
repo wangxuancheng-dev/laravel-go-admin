@@ -17,6 +17,7 @@ const (
 	SecPasskeyRegister    = "passkey.register"
 	SecPasskeyLogin       = "passkey.login"
 	SecPasskeyFailed      = "passkey.failed"
+	SecBackupDownloaded   = "backup.downloaded"
 )
 
 type SecurityLog struct {

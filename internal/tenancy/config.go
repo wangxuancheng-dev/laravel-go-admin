@@ -22,8 +22,6 @@ type Config struct {
 	// BackupDisk names the filesystem disk for backups, such as s3; empty
 	// means a local directory, backups/ in Storage.
 	BackupDisk string
-	// BackupKeep is how many backups to keep per tenant; 0 keeps them all.
-	BackupKeep int
 	// BackupDaily queues a backup of every ready tenant once a day.
 	BackupDaily bool
 	// BackupEncrypt stores backup payloads with the app crypt key (.enc suffix).
@@ -40,7 +38,6 @@ func ConfigFromEnv(env *config.Env) Config {
 		Storage:        env.String("TENANCY_STORAGE", ""),
 		MaxConnections: env.Int("TENANCY_DB_MAX_CONNECTIONS", 5),
 		BackupDisk:     env.String("TENANT_BACKUP_DISK", ""),
-		BackupKeep:     env.Int("TENANT_BACKUP_KEEP", 14),
 		BackupDaily:    env.Bool("TENANT_BACKUP_DAILY", false),
 		BackupEncrypt:  env.Bool("TENANT_BACKUP_ENCRYPT", false),
 	}

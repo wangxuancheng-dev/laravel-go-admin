@@ -23,8 +23,12 @@ const ManageAll = "articles.manage"
 // ManageCategories lets a user create, rename, order and delete categories.
 const ManageCategories = "articles.categories"
 
+// Feature is the plan entitlement that turns the module on for a tenant.
+const Feature = "articles"
+
 var Module = module.Module{
-	Name: "articles",
+	Name:     "articles",
+	Features: []module.Feature{{Slug: Feature, Name: "Articles", Plans: []string{"free", "pro", "enterprise"}}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "articles.view", Name: "View articles", Group: "Articles", Roles: []string{"editor"}},
@@ -35,7 +39,7 @@ var Module = module.Module{
 			{Slug: ManageCategories, Name: "Manage article categories", Group: "Articles"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Feature: "articles", Section: "Content", Order: 210},
+			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Feature: Feature, Section: "Content", Order: 210},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_03_093015_create_article_categories_table", Run: createArticleCategoriesTable},
@@ -49,7 +53,7 @@ var Module = module.Module{
 }
 
 func routes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(func(route *routing.Router) {
 		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
 			route.Get("/articles", Index).Name("articles.index")
 			route.Get("/article-categories", CategoryIndex).Name("articles.categories.index")
@@ -101,7 +105,7 @@ func demo(ctx context.Context) error {
 }
 
 func apiRoutes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(func(route *routing.Router) {
 		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
 			route.Get("/articles", APIIndex)
 			route.Get("/articles/{article}", APIShow)

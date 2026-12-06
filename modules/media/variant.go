@@ -77,6 +77,9 @@ func (s stamp) fingerprint() string {
 // when it is saved rather than when it is read. Copies that already exist are
 // reused, so saving the same body again stamps nothing.
 func PrepareWatermarks(ctx context.Context, body string) error {
+	if !Protected(ctx) {
+		return nil
+	}
 	files, err := aliveFiles(ctx, mediaRefIDs(body))
 	if err != nil {
 		return err

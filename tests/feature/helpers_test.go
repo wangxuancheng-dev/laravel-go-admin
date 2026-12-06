@@ -9,6 +9,7 @@ import (
 
 	"app/actions"
 	"app/internal/features"
+	"app/internal/quota"
 	"app/models"
 	"app/tests"
 )
@@ -17,6 +18,7 @@ import (
 func seeded(t *testing.T, email string, with ...laraveltest.Option) (*laraveltest.Client, models.User) {
 	t.Helper()
 	features.Invalidate()
+	quota.Invalidate()
 	client := tests.New(t, with...)
 	client.Seed("database")
 

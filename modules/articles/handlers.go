@@ -142,6 +142,7 @@ func Create(r *web.Request) *web.Response {
 		"article":    nil,
 		"media_urls": map[string]string{},
 		"categories": categories,
+		"watermarks": media.Protected(r),
 	})
 }
 
@@ -183,6 +184,7 @@ func Edit(r *web.Request) *web.Response {
 		"article":    article,
 		"media_urls": mediaURLs,
 		"categories": categories,
+		"watermarks": media.Protected(r),
 	})
 }
 

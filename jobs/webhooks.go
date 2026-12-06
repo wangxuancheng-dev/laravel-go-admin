@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
+	"app/internal/features"
 	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
@@ -109,6 +110,10 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 
 // DispatchWebhooks queues delivery jobs for every active endpoint matching event.
 func DispatchWebhooks(ctx context.Context, event string, payload map[string]any) error {
+	// Endpoints a tenant made on a plan it has since left stay, but are quiet.
+	if !features.Enabled(ctx, features.Webhooks) {
+		return nil
+	}
 	endpoints, err := model.Query[models.WebhookEndpoint]().Where("active", "=", true).Get(ctx)
 	if err != nil {
 		return err

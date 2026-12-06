@@ -29,14 +29,17 @@ func (m Require) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// Built-in defaults used until (and as fallback when) plan_entitlements is empty.
-var defaults = map[string][]string{
-	"free":       {"articles", "api"},
-	"pro":        {"articles", "api", "backups"},
-	"enterprise": {"articles", "api", "backups", "metering"},
-}
-
-var knownFeatures = []string{"articles", "api", "backups", "metering"}
+// Foundation features, which more than one package checks. Feature modules
+// declare and check their own.
+const (
+	API         = "api"
+	Webhooks    = "webhooks"
+	Backups     = "backups"
+	SSO         = "sso"
+	IPAllowlist = "ip_allowlist"
+	// MediaProtect covers private media files and watermarks.
+	MediaProtect = "media_protect"
+)
 
 // refreshEvery bounds how long a process serves a matrix another server (or
 // worker) has since changed.
@@ -48,15 +51,15 @@ var (
 	loadedAt time.Time
 )
 
-// Enabled reports whether the current tenant (or single-DB install) has flag.
-// Platform console always allows every flag for its own tools; check a tenant's
-// plan with TenantHas when gating actions against that tenant.
+// Enabled reports whether the current tenant has flag. Outside any tenant
+// (tenancy off, the platform console, platform jobs) every flag is on; check a
+// tenant's plan with TenantHas when gating actions against that tenant.
 func Enabled(ctx context.Context, flag string) bool {
-	EnsureLoaded(ctx)
-	if !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform {
+	tenant := tenancy.From(ctx).Tenant
+	if !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform || tenant == nil {
 		return true
 	}
-	return TenantHas(ctx, tenancy.From(ctx).Tenant, flag)
+	return TenantHas(ctx, tenant, flag)
 }
 
 // TenantHas reports whether tenant currently has flag (honours plan expiry / trial).
@@ -85,12 +88,12 @@ func FeaturesFor(plan string) []string {
 	defer mu.RUnlock()
 	src := cache
 	if src == nil {
-		src = defaults
+		src = defaults()
 	}
 	if feats, ok := src[plan]; ok {
 		return append([]string{}, feats...)
 	}
-	return append([]string{}, defaults["free"]...)
+	return append([]string{}, src["free"]...)
 }
 
 // NormalizePlan returns plan when it is known, otherwise "free".
@@ -129,9 +132,28 @@ func Plans() []string {
 	return []string{"free", "pro", "enterprise"}
 }
 
-// KnownFeatures lists editable feature flags.
-func KnownFeatures() []string {
-	return append([]string{}, knownFeatures...)
+// KnownFeatures lists the features the registered modules offer.
+func KnownFeatures() []module.Feature {
+	return module.Features()
+}
+
+func known(slug string) bool {
+	return slices.ContainsFunc(module.Features(), func(f module.Feature) bool { return f.Slug == slug })
+}
+
+// defaults is the matrix the modules declare, used until plan_entitlements
+// has rows.
+func defaults() map[string][]string {
+	out := map[string][]string{}
+	for _, plan := range Plans() {
+		out[plan] = []string{}
+	}
+	for _, feature := range module.Features() {
+		for _, plan := range feature.Plans {
+			out[plan] = append(out[plan], feature.Slug)
+		}
+	}
+	return out
 }
 
 // Matrix returns plan → features for the entitlements editor.
@@ -146,7 +168,7 @@ func FeaturesSnapshot() map[string][]string {
 	defer mu.RUnlock()
 	src := cache
 	if src == nil {
-		src = defaults
+		src = defaults()
 	}
 	return clone(src)
 }
@@ -161,7 +183,7 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 		for _, plan := range Plans() {
 			seen := map[string]bool{}
 			for _, feature := range matrix[plan] {
-				if !slices.Contains(knownFeatures, feature) || seen[feature] {
+				if !known(feature) || seen[feature] {
 					continue
 				}
 				seen[feature] = true
@@ -209,14 +231,14 @@ func EnsureLoaded(ctx context.Context) {
 	if err != nil && cache != nil {
 		return
 	}
-	out := clone(defaults)
+	out := defaults()
 	if err == nil && len(rows) > 0 {
 		out = map[string][]string{}
 		for _, plan := range Plans() {
 			out[plan] = []string{}
 		}
 		for _, row := range rows {
-			if !slices.Contains(knownFeatures, row.Feature) {
+			if !known(row.Feature) {
 				continue
 			}
 			out[row.Plan] = append(out[row.Plan], row.Feature)

@@ -9,15 +9,24 @@ export default function Plan({
     all_features: allFeatures,
     quota,
     own_storage: ownStorage = false,
+    max_log_days: maxLogDays,
     trial_ends_at: trialEndsAt,
     plan_expires_at: planExpiresAt,
 }: {
     plan: string;
     features: string[];
-    all_features: string[];
-    quota?: { per_minute: number; per_day: number; storage_mb: number };
+    all_features: { slug: string; name: string }[];
+    quota?: {
+        per_minute: number;
+        per_day: number;
+        storage_mb: number;
+        users: number;
+        backup_keep: number;
+        log_days: number;
+    };
     /** Files go to the tenant's own bucket, which the plan doesn't limit. */
     own_storage?: boolean;
+    max_log_days: number;
     trial_ends_at?: string | null;
     plan_expires_at?: string | null;
 }) {
@@ -51,17 +60,19 @@ export default function Plan({
                         ) : null}
                         <ul className="space-y-2 text-sm">
                             {allFeatures.map((feature) => (
-                                <li key={feature} className="flex items-center gap-2">
+                                <li key={feature.slug} className="flex items-center gap-2">
                                     <span
                                         className={
-                                            enabled.has(feature)
+                                            enabled.has(feature.slug)
                                                 ? 'text-emerald-700'
                                                 : 'text-zinc-400 dark:text-zinc-500'
                                         }
                                     >
-                                        {enabled.has(feature) ? '✓' : '–'}
+                                        {enabled.has(feature.slug) ? '✓' : '–'}
                                     </span>
-                                    <span className="font-mono text-xs">{t(feature)}</span>
+                                    <span className={enabled.has(feature.slug) ? undefined : 'text-zinc-500'}>
+                                        {t(feature.name)}
+                                    </span>
                                 </li>
                             ))}
                         </ul>
@@ -71,32 +82,46 @@ export default function Plan({
                 {quota ? (
                     <Card>
                         <CardHeader>
-                            <CardTitle>{t('API quotas')}</CardTitle>
+                            <CardTitle>{t('Plan limits')}</CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-2 text-sm">
-                            <p>
-                                {t('Per minute')}: <span className="font-medium">{quota.per_minute}</span>
-                            </p>
-                            <p>
-                                {t('Per day')}:{' '}
-                                <span className="font-medium">
-                                    {quota.per_day > 0 ? quota.per_day : t('Unlimited')}
-                                </span>
-                            </p>
-                            <p>
-                                {t('Media storage')}:{' '}
-                                <span className="font-medium">
-                                    {ownStorage
-                                        ? t('Own storage, unlimited')
-                                        : quota.storage_mb > 0
-                                          ? formatBytes(quota.storage_mb * 1024 * 1024)
-                                          : t('Unlimited')}
-                                </span>
-                            </p>
+                        <CardContent>
+                            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+                                <Limit label={t('Users')} value={quota.users || t('Unlimited')} />
+                                <Limit
+                                    label={t('Media storage')}
+                                    value={
+                                        ownStorage
+                                            ? t('Own storage, unlimited')
+                                            : quota.storage_mb > 0
+                                              ? formatBytes(quota.storage_mb * 1024 * 1024)
+                                              : t('Unlimited')
+                                    }
+                                />
+                                <Limit label={t('API per minute')} value={quota.per_minute || t('Unlimited')} />
+                                <Limit label={t('API per day')} value={quota.per_day || t('Unlimited')} />
+                                <Limit label={t('Backups kept')} value={quota.backup_keep || t('All')} />
+                                <Limit
+                                    label={t('Log retention')}
+                                    value={
+                                        quota.log_days > 0
+                                            ? t('Up to {days} days', { days: maxLogDays })
+                                            : t('Unlimited')
+                                    }
+                                />
+                            </dl>
                         </CardContent>
                     </Card>
                 ) : null}
             </div>
         </Page>
+    );
+}
+
+function Limit({ label, value }: { label: string; value: string | number }) {
+    return (
+        <>
+            <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
+            <dd className="font-medium">{value}</dd>
+        </>
     );
 }

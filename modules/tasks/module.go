@@ -9,13 +9,18 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/internal/features"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/models"
 )
 
+// Feature is the plan entitlement that turns the module on for a tenant.
+const Feature = "tasks"
+
 var Module = module.Module{
-	Name: "tasks",
+	Name:     "tasks",
+	Features: []module.Feature{{Slug: Feature, Name: "Tasks", Plans: []string{"free", "pro", "enterprise"}}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "tasks.view", Name: "View tasks", Group: "Tasks", Roles: []string{"editor"}},
@@ -25,7 +30,7 @@ var Module = module.Module{
 			{Slug: "tasks.manage", Name: "Manage everyone's tasks", Group: "Tasks"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Section: "Content", Order: 220},
+			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Feature: Feature, Section: "Content", Order: 220},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},
@@ -38,6 +43,10 @@ var Module = module.Module{
 }
 
 func routes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(webRoutes)
+}
+
+func webRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "tasks.view"}).
 		Get("/tasks", Index).Name("tasks.index")
 	route.Middleware(authz.Permission{Slug: "tasks.create"}).Group(func(route *routing.Router) {
@@ -74,6 +83,10 @@ func demo(ctx context.Context) error {
 }
 
 func apiRoutes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(featureAPIRoutes)
+}
+
+func featureAPIRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "tasks.view"}).Group(func(route *routing.Router) {
 		route.Get("/tasks", APIIndex)
 		route.Get("/tasks/{task}", APIShow)

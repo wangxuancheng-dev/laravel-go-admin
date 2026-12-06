@@ -1,10 +1,13 @@
 package media
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
 
+	"app/internal/features"
 	"app/models"
 )
 
@@ -83,4 +86,18 @@ func (f MediaFile) Private() bool { return f.Visibility == VisibilityPrivate }
 // Active keeps files that have not been soft-deleted.
 func (MediaFile) Active(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
 	return q.WhereNull("deleted_at")
+}
+
+// Protected reports whether the current tenant's plan allows private files
+// and watermarks. Without it files that are already private stay private and
+// can be made public, but nothing new is made private or stamped.
+func Protected(ctx context.Context) bool {
+	return features.Enabled(ctx, features.MediaProtect)
+}
+
+func privateNeedsPlan(ctx context.Context, field validation.Field) error {
+	if field.String() == VisibilityPrivate && !Protected(ctx) {
+		return field.Fail("Private files need a plan with media protection.")
+	}
+	return nil
 }
