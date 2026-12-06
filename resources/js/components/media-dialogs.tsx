@@ -8,6 +8,7 @@ import { FieldError, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { RequestError, requestJSON } from '@/lib/http';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
@@ -256,51 +257,55 @@ export function MediaShareDialog({
         <Dialog open={file !== null} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
                 <DialogTitle>{t('Share "{name}"', { name: file?.name ?? '' })}</DialogTitle>
-                <div className="flex items-end gap-2">
-                    <div className="flex-1">
-                        <SelectField
-                            id="share-hours"
-                            label={t('Link works for')}
-                            value={hours}
-                            onChange={setHours}
-                            options={shareHours.map((option) => ({ value: option.value, label: t(option.label) }))}
-                        />
-                    </div>
-                    <Button type="button" disabled={busy} onClick={create}>
-                        {t('Create link')}
-                    </Button>
-                </div>
-                {link ? (
-                    <div className="space-y-1.5">
-                        <div className="flex gap-2">
-                            <Input
-                                readOnly
-                                value={link}
-                                onFocus={(e) => e.target.select()}
-                                aria-label={t('Share link')}
+                <div className="mt-4 space-y-4">
+                    <div className="flex items-end gap-2">
+                        <div className="flex-1">
+                            <SelectField
+                                id="share-hours"
+                                label={t('Link works for')}
+                                value={hours}
+                                onChange={setHours}
+                                options={shareHours.map((option) => ({
+                                    value: option.value,
+                                    label: t(option.label),
+                                }))}
                             />
-                            <CopyButton value={link} />
                         </div>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                            {t("Copy it now: the link can't be shown again.")}
-                        </p>
+                        <Button type="button" disabled={busy} onClick={create}>
+                            {t('Create link')}
+                        </Button>
                     </div>
-                ) : null}
-                {shares.length > 0 ? (
-                    <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-                        {shares.map((share) => (
-                            <li key={share.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                                <span className="text-zinc-600 dark:text-zinc-400">
-                                    {t('Expires {time}', { time: formatDateTime(share.expires_at) })}
-                                    {share.user ? ` · ${share.user.name}` : ''}
-                                </span>
-                                <Button size="sm" variant="ghost" disabled={busy} onClick={() => revoke(share)}>
-                                    {t('Revoke')}
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                ) : null}
+                    {link ? (
+                        <div className="space-y-2">
+                            <Label htmlFor="share-link">{t('Share link')}</Label>
+                            <div className="flex gap-2">
+                                <Input id="share-link" readOnly value={link} onFocus={(e) => e.target.select()} />
+                                <CopyButton value={link} />
+                            </div>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                {t("Copy it now: the link can't be shown again.")}
+                            </p>
+                        </div>
+                    ) : null}
+                    {shares.length > 0 ? (
+                        <ul className="divide-y divide-zinc-100 rounded-md border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+                            {shares.map((share) => (
+                                <li
+                                    key={share.id}
+                                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                                >
+                                    <span className="text-zinc-600 dark:text-zinc-400">
+                                        {t('Expires {time}', { time: formatDateTime(share.expires_at) })}
+                                        {share.user ? ` · ${share.user.name}` : ''}
+                                    </span>
+                                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => revoke(share)}>
+                                        {t('Revoke')}
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                </div>
             </DialogContent>
         </Dialog>
     );
