@@ -20,6 +20,7 @@ import (
 type contextKey struct{}
 type scopesKey struct{}
 type serviceKey struct{}
+type credentialKey struct{}
 
 // LoadUser runs in the web group after the session guard, before Inertia shares props.
 type LoadUser struct{}
@@ -62,6 +63,18 @@ func WithScopes(ctx context.Context, scopes string) context.Context {
 // WithService marks the request as a tenant service account (no human user).
 func WithService(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, serviceKey{}, name)
+}
+
+// WithCredential records which token or API client key authenticated the
+// request, such as "token:12" or "client:3".
+func WithCredential(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, credentialKey{}, id)
+}
+
+// Credential is the id WithCredential recorded, or "".
+func Credential(ctx context.Context) string {
+	id, _ := ctx.Value(credentialKey{}).(string)
+	return id
 }
 
 func IsService(ctx context.Context) bool {

@@ -97,7 +97,10 @@ export default function Plan({
                                               : t('Unlimited')
                                     }
                                 />
-                                <Limit label={t('API per minute')} value={quota.per_minute || t('Unlimited')} />
+                                <Limit
+                                    label={t('API per minute, per token')}
+                                    value={quota.per_minute || t('Unlimited')}
+                                />
                                 <Limit label={t('API per day')} value={quota.per_day || t('Unlimited')} />
                                 <Limit label={t('Backups kept')} value={quota.backup_keep || t('All')} />
                                 <Limit

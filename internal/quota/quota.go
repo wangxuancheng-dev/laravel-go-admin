@@ -10,12 +10,14 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"app/authz"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
 
 // Limits a plan sets; 0 means unlimited (for PerMinute, no per-minute limit;
-// for BackupKeep, every backup is kept).
+// for BackupKeep, every backup is kept). PerMinute applies to each token or
+// API client key; PerDay to the tenant as a whole.
 type Limits struct {
 	PerMinute int `json:"per_minute"`
 	PerDay    int `json:"per_day"`
@@ -42,8 +44,10 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 	plan := tenant.EffectivePlan(date.Now(r))
 	limits := ForPlan(plan)
 
+	// Each token or client key has its own per-minute limit, so one runaway
+	// integration doesn't stall the rest; the daily quota is the tenant's.
 	if limits.PerMinute > 0 {
-		key := tenancy.Key(r, "api-quota:min")
+		key := tenancy.Key(r, "api-quota:min:"+authz.Credential(r))
 		if _, err := rate.Attempt(r, key, rate.PerMinute(limits.PerMinute)); err != nil {
 			var tooMany *rate.TooManyAttemptsError
 			if errors.As(err, &tooMany) {

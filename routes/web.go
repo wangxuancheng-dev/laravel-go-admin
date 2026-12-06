@@ -22,57 +22,60 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	appmw "app/middleware"
-	"app/modules/media"
 	"app/oplog"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show).Name("home")
-
-	route.Middleware(authz.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-		route.Get("/login", sessions.Create).Name("login")
-		route.Post("/login", sessions.Store)
-
-		route.Get("/two-factor/challenge", twofactor.Challenge).Name("two-factor.challenge")
-		route.Post("/two-factor/challenge", twofactor.Verify)
-
-		route.Post("/passkeys/login/options", webauthn.LoginOptions).Name("passkeys.login.options")
-		route.Post("/passkeys/login", webauthn.LoginFinish).Name("passkeys.login")
-
-		route.Get("/auth/{provider}/redirect", sociallogin.Redirect).Name("social.redirect")
-		route.Get("/auth/{provider}/callback", sociallogin.Callback).Name("social.callback")
-
-		route.Get("/register", registrations.Create).Name("register")
-		route.Post("/register", registrations.Store)
-
-		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
-		route.Post("/forgot-password", passwords.SendResetLink)
-		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
-		route.Post("/reset-password", passwords.ResetPassword)
-	})
-
-	route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")
-	route.Post("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume.submit")
+	// Stripe calls from its own addresses; its webhook is authenticated by signature.
 	route.Post("/stripe/webhook", stripewebhook.Handle).Name("stripe.webhook")
-	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(60, "media-shared")).
-		Get("/shared/media/{token}", media.ShowShared).Name("media.shared")
+	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
+		Group(module.MountPublic)
 
-	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
-		route.Post("/logout", sessions.Destroy).Name("logout")
-		route.Post("/impersonation/leave", impersonation.Leave).Name("impersonation.leave")
+	route.Middleware(appmw.IPAllowlist{}).Group(func(route *routing.Router) {
+		route.Get("/", welcome.Show).Name("home")
 
-		route.Get("/email/verify", verification.Notice).Name("verification.notice")
-		route.Post("/email/verification-notification", verification.Resend).
-			Middleware(tenancy.ThrottlePerMinute(6, "verification-resend"))
-		route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
-			Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
+		route.Middleware(authz.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+			route.Get("/login", sessions.Create).Name("login")
+			route.Post("/login", sessions.Store)
 
-		route.Middleware(appmw.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
-			for _, scope := range []module.Scope{module.Tenant, module.Platform} {
-				route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
-					module.Mount(route, scope)
-				})
-			}
+			route.Get("/two-factor/challenge", twofactor.Challenge).Name("two-factor.challenge")
+			route.Post("/two-factor/challenge", twofactor.Verify)
+
+			route.Post("/passkeys/login/options", webauthn.LoginOptions).Name("passkeys.login.options")
+			route.Post("/passkeys/login", webauthn.LoginFinish).Name("passkeys.login")
+
+			route.Get("/auth/{provider}/redirect", sociallogin.Redirect).Name("social.redirect")
+			route.Get("/auth/{provider}/callback", sociallogin.Callback).Name("social.callback")
+
+			route.Get("/register", registrations.Create).Name("register")
+			route.Post("/register", registrations.Store)
+
+			route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
+			route.Post("/forgot-password", passwords.SendResetLink)
+			route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+			route.Post("/reset-password", passwords.ResetPassword)
+		})
+
+		route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")
+		route.Post("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume.submit")
+
+		route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
+			route.Post("/logout", sessions.Destroy).Name("logout")
+			route.Post("/impersonation/leave", impersonation.Leave).Name("impersonation.leave")
+
+			route.Get("/email/verify", verification.Notice).Name("verification.notice")
+			route.Post("/email/verification-notification", verification.Resend).
+				Middleware(tenancy.ThrottlePerMinute(6, "verification-resend"))
+			route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
+				Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
+
+			route.Middleware(appmw.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+				for _, scope := range []module.Scope{module.Tenant, module.Platform} {
+					route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
+						module.Mount(route, scope)
+					})
+				}
+			})
 		})
 	})
 

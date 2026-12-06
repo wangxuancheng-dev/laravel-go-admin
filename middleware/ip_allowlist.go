@@ -8,13 +8,10 @@ import (
 
 // IPAllowlist blocks requests when the tenant/platform DB has entries and the
 // client IP is not among them. An empty list leaves the console and API open.
+// routes/ puts it on every group but the public ones and the Stripe webhook.
 type IPAllowlist struct{}
 
 func (IPAllowlist) Handle(r *web.Request, next web.Next) *web.Response {
-	// Stripe calls from its own addresses; its webhook is authenticated by signature.
-	if r.Is("stripe/webhook") {
-		return next(r)
-	}
 	ok, err := loginsec.Allowed(r, r.IP())
 	if err != nil {
 		return web.Fail(err)

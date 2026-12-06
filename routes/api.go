@@ -23,10 +23,19 @@ import (
 	appmw "app/middleware"
 )
 
+// PublicPerMinute is how many requests one visitor IP may make to a tenant's
+// public pages, and separately to its public API, each minute.
+const PublicPerMinute = 120
+
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
 
-	route.Prefix("/v1").Middleware(appmw.APIVersionHeaders{}).Group(func(route *routing.Router) {
+	// Visitors' API: no token, no plan quota, outside the IP allowlist.
+	route.Prefix("/public/v1").
+		Middleware(appmw.APIVersionHeaders{}, tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public-api")).
+		Group(module.MountPublicAPI)
+
+	route.Prefix("/v1").Middleware(appmw.APIVersionHeaders{}, appmw.IPAllowlist{}).Group(func(route *routing.Router) {
 		route.Get("/openapi.json", openapi.JSON)
 		route.Post("/forgot-password", passwords.APISendResetLink)
 		route.Post("/reset-password", passwords.APIResetPassword)

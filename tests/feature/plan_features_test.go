@@ -230,3 +230,22 @@ func TestBackupsAreOffOnEveryPlanWithoutDailyBackups(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicRoutesStayOpenBehindTheIPAllowlist(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	onPlan(t, client, &tenant, "enterprise")
+	acmeCtx, err := tenancy.Enter(client.Context(), findTenant(t, client, "acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(acmeCtx, &models.IPAllowlistEntry{CIDR: "203.0.113.7"}); err != nil {
+		t.Fatal(err)
+	}
+
+	visitor := client.NewBrowser().WithIP("198.51.100.1")
+	visitor.Get(acmeURL + "/login").AssertForbidden()
+	visitor.GetJSON(acmeURL + "/api/v1/me").AssertForbidden()
+	// A share link the visitor holds is public: no such link, but no 403 either.
+	visitor.Get(acmeURL + "/shared/media/nope").AssertNotFound()
+}

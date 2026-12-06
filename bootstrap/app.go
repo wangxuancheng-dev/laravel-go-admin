@@ -110,7 +110,6 @@ func Options() laravel.Options {
 			m.Web.Prepend(tenancy.Resolve{})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
-				appmw.IPAllowlist{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
 				appmw.EndRevokedSessions{},
@@ -125,7 +124,6 @@ func Options() laravel.Options {
 			m.API.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
-				appmw.IPAllowlist{},
 			)
 		},
 		Views: resources.Views,

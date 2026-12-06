@@ -1,6 +1,7 @@
 package apitoken
 
 import (
+	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -30,7 +31,7 @@ func User(r *web.Request) (*models.User, error) {
 		if client == nil {
 			return nil, nil
 		}
-		*r = *r.WithContext(authz.WithScopes(r.Context(), client.Scopes))
+		*r = *r.WithContext(authz.WithCredential(authz.WithScopes(r.Context(), client.Scopes), "client:"+strconv.FormatInt(client.ID, 10)))
 		if user == nil {
 			*r = *r.WithContext(authz.WithService(r.Context(), client.Name))
 			svc := &models.User{ID: 0, Name: client.Name, Email: "service:" + client.Name}
@@ -46,6 +47,7 @@ func User(r *web.Request) (*models.User, error) {
 	if user == nil {
 		return nil, nil
 	}
+	*r = *r.WithContext(authz.WithCredential(r.Context(), "token:"+strconv.FormatInt(token.ID, 10)))
 	_ = actions.TouchTokenLastUsed(r, token)
 	return auth.Found(user, nil)
 }

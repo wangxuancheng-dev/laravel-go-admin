@@ -74,6 +74,14 @@ type Console struct {
 	// API registers the module's /api/v1 routes for this console only; the
 	// router has already authenticated the token and checked the console scope.
 	API func(route *routing.Router)
+	// Public registers pages anyone may open on the tenant's domain, such as a
+	// storefront: no sign-in, limited per visitor IP, outside the IP allowlist
+	// and the operation log. Give them a path prefix of the module's own and
+	// "public." route names. Tenant console only.
+	Public func(route *routing.Router)
+	// PublicAPI registers /api/public/v1 routes on the same terms. They need
+	// no token and don't count toward the plan's API quota. Tenant console only.
+	PublicAPI func(route *routing.Router)
 	// WebhookEvents names the outgoing webhook events the module publishes.
 	WebhookEvents []string
 }
@@ -189,6 +197,24 @@ func MountAPI(route *routing.Router, scope Scope) {
 	for _, m := range registered {
 		if routes := m.console(scope).API; routes != nil {
 			routes(route)
+		}
+	}
+}
+
+// MountPublic registers every module's public tenant pages.
+func MountPublic(route *routing.Router) {
+	for _, m := range registered {
+		if m.Tenant.Public != nil {
+			m.Tenant.Public(route)
+		}
+	}
+}
+
+// MountPublicAPI registers every module's public tenant API routes.
+func MountPublicAPI(route *routing.Router) {
+	for _, m := range registered {
+		if m.Tenant.PublicAPI != nil {
+			m.Tenant.PublicAPI(route)
 		}
 	}
 }

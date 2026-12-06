@@ -8,7 +8,7 @@ import (
 	"app/internal/tenancy"
 )
 
-func TestAPIQuotaReturns429WhenPerMinuteExceeded(t *testing.T) {
+func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	_ = provisionAcme(t, client)
 
@@ -28,6 +28,10 @@ func TestAPIQuotaReturns429WhenPerMinuteExceeded(t *testing.T) {
 	if body["limit"] != "per_minute" {
 		t.Fatalf("expected per_minute limit, got %#v", body)
 	}
+
+	// Another token of the same tenant has a minute of its own.
+	other := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
+	other.GetJSON(acmeURL + "/api/v1/me").AssertOK()
 }
 
 func TestAPIQuotaMatrixPersistsOnPlatform(t *testing.T) {

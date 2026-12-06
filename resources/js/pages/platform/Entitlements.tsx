@@ -20,7 +20,7 @@ type Quota = {
 type Feature = { slug: string; name: string; available: boolean };
 
 const quotaFields: { key: keyof Quota; label: string }[] = [
-    { key: 'per_minute', label: 'API per minute' },
+    { key: 'per_minute', label: 'API per minute, per token' },
     { key: 'per_day', label: 'API per day' },
     { key: 'storage_mb', label: 'Media storage (MB)' },
     { key: 'users', label: 'Users' },

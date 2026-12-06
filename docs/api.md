@@ -2,6 +2,16 @@
 
 The admin UI uses Inertia (session cookies). Mobile apps and other clients use the **stateless JSON API** under `/api`.
 
+| Layer | Path | For | Auth | Limits | Registered in |
+|-------|------|-----|------|--------|---------------|
+| Console pages | tenant `/…`, platform `/platform/…` | staff | session | permissions, module plan features | `Console.Routes` |
+| Integration API | `/api/v1/…` | integrations, scripts, staff apps | token or API client key | plan feature `api`, plan quota, IP allowlist | `Console.API`, `Module.SharedAPI` |
+| Public pages | `/<module prefix>/…` on the tenant domain | visitors, customers | none (or the module's own customer accounts) | 120 requests a minute per IP, module plan features; no quota, no IP allowlist | `Console.Public` |
+| Public API | `/api/public/v1/…` | visitors, customers | none (or the module's own customer accounts) | as public pages | `Console.PublicAPI` |
+| Entry points | login, register, password reset, token issue, Stripe webhook | not signed in yet, Stripe | each its own | sign-in lockout, signatures | `routes/web.go`, `routes/api.go` |
+
+A storefront or any other visitor-facing feature never calls `/api/v1`: a token in the browser is a staff credential anyone can copy, and every page view would spend the tenant's quota. Its customers are not `users` either (they would count against the plan's user limit); a module that needs customer sign-in keeps its own accounts. Public routes expose only what may be public, cache what they can with `tenancy.Cache`, and never write staff data.
+
 ## Versioning
 
 | Path | Role |
@@ -54,9 +64,9 @@ When issuing a personal access token for a user with 2FA enabled, include `"otp"
 
 ## Quotas
 
-Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
+Limits on authenticated `/api/v1` calls (429 when exceeded), set per plan in Platform → Entitlements. The per-minute limit applies to each token or API client key, so one runaway integration doesn't stall the others; the daily limit is the tenant's as a whole. Public routes don't count.
 
-| Plan | Per minute | Per day |
+| Plan | Per minute, per token | Per day, per tenant |
 |------|------------|---------|
 | free | 60 | 5 000 |
 | pro | 120 | 50 000 |

@@ -88,7 +88,7 @@ func ShareStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &share); err != nil {
 		return web.Fail(err)
 	}
-	link, err := urls.Route(r, "media.shared", "token", token)
+	link, err := urls.Route(r, "public.media.shared", "token", token)
 	if err != nil {
 		return web.Fail(err)
 	}

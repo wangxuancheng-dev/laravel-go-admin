@@ -10,6 +10,7 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
 var Module = module.Module{
@@ -32,7 +33,13 @@ var Module = module.Module{
 		},
 		Routes: routes,
 		API:    apiRoutes,
+		Public: publicRoutes,
 	},
+}
+
+func publicRoutes(route *routing.Router) {
+	route.Middleware(tenancy.ThrottlePerMinute(60, "media-shared")).
+		Get("/shared/media/{token}", ShowShared).Name("public.media.shared")
 }
 
 func routes(route *routing.Router) {

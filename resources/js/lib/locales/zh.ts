@@ -485,7 +485,7 @@ export const zh: Record<string, string> = {
     'Plan limits': '套餐限额',
     'Use 0 for no limit.': '填 0 表示不限。',
     Limit: '限额',
-    'API per minute': 'API 每分钟',
+    'API per minute, per token': 'API 每分钟（每个令牌）',
     'API per day': 'API 每天',
     'Backups kept': '备份保留份数',
     'Log retention (days)': '日志保留（天）',
