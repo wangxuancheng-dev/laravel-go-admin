@@ -326,6 +326,11 @@ export const zh: Record<string, string> = {
     'Database name': '数据库名',
     Username: '用户名',
     'Create the empty database first.': '请先创建空数据库。',
+    'Missing databases are created when the platform DB user can; existing ones must be empty.':
+        '库不存在时，若平台数据库账号有权限会自动创建；已存在则必须为空。',
+    'That database already has tables. Use an empty database or a new name.': '该数据库已有表，请换一个空库或新库名。',
+    "The database couldn't be created. Create an empty database first, or grant CREATE privilege to the platform database user.":
+        '无法自动创建数据库。请先手动建空库，或授予平台数据库账号 CREATE 权限。',
     'First administrator': '首个管理员',
     Pending: '初始化中',
     Suspended: '已暂停',

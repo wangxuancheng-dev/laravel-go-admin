@@ -104,7 +104,9 @@ export function DatabaseURLFields({
                             value={value.database}
                             disabled={disabled}
                             placeholder={databasePlaceholder}
-                            hint={t('Create the empty database first.')}
+                            hint={t(
+                                'Missing databases are created when the platform DB user can; existing ones must be empty.',
+                            )}
                             onChange={(e) => patch({ database: e.target.value })}
                         />
                     </div>
