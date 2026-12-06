@@ -28,6 +28,10 @@ The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go). It shows 
 - **A login provider** ([feishu.go](../plugins/feishu/feishu.go)): `app.SocialProvider` with a `User` function that reads Feishu's profile API.
 - **A notification channel** ([bot.go](../plugins/feishu/bot.go)): `app.NotificationChannels(BotChannel)`, with a message type (`BotMessage`), a route type (`BotRoute`) and a notifiable interface (`BotNotifiable`). The app sends to it like any channel; see `notifications/group.go`.
 
+[plugins/smtp](../plugins/smtp/smtp.go) adds a third kind:
+
+- **A mail driver**: `app.Mailer("smtp", transport)`, which `MAIL_MAILER=smtp` selects for the platform. A workspace's own server uses the same `smtp.Transport`, built per send from its settings with `PublicOnly` set. `plugins/smtp/smtptest` is a fake server for tests, as `mailtest` is for the framework.
+
 ## Writing one
 
 - `New(configure ...func(*Config)) *T` returns the package. Read settings from `app.Env()` in `Register`, then apply the configure functions, so code (and tests) can override any setting.
@@ -47,7 +51,7 @@ Add a hook here when a plugin needs one, not before.
 
 ### Where its settings live
 
-A setting for the whole install (the operators' group, OAuth credentials) is an env var the plugin or `services.New` reads. A setting each workspace chooses (its own Feishu group) is stored by the app, in a foundation module such as `settings`, and passed to the plugin per send. A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and secrets are stored encrypted (`crypt.EncryptString`).
+A setting for the whole install (the operators' group, OAuth credentials) is an env var the plugin or `services.New` reads. A setting each workspace chooses (its own Feishu group) is stored by the app, in a foundation module such as `settings`, and passed to the plugin per send. Workspace email shows the full pattern: the app registers one `workspace` mailer (`mails.Workspace`) that, at delivery time, restores the tenant, then sends through the workspace's own server if its plan includes `custom_mail` and it saved one, and through the platform's `MAIL_MAILER` otherwise. Not one plugin instance per workspace: one driver, one configuration per workspace. A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and secrets are stored encrypted (`crypt.EncryptString`).
 
 ## Installing
 

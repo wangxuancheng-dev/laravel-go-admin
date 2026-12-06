@@ -51,7 +51,7 @@ func SenderFor(ctx context.Context) Sender {
 // auth emails), to user from s. It renders the email and sets the sender on
 // it, rather than wrapping mailable, so the queued email keeps mailable's type.
 func (s Sender) Queue(ctx context.Context, user *models.User, mailable mail.Mailable) error {
-	mailer := mail.To(user)
+	mailer := Mailer(ctx).To(user)
 	email, err := mailer.Render(ctx, mailable)
 	if err != nil {
 		return err
@@ -67,6 +67,17 @@ func (s Sender) Queue(ctx context.Context, user *models.User, mailable mail.Mail
 
 func headerSafe(name string) string {
 	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(name))
+}
+
+// Send sends message to user now, from s, through ctx's mailer.
+func (s Sender) Send(ctx context.Context, user *models.User, message mail.Message) error {
+	if s.From.Email != "" {
+		message.From = s.From
+	}
+	if len(s.ReplyTo) > 0 {
+		message.ReplyTo = s.ReplyTo
+	}
+	return Mailer(ctx).To(user).Send(ctx, message)
 }
 
 // SendVerificationLink queues the verification email, as

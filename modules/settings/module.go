@@ -14,7 +14,8 @@ import (
 )
 
 var Module = module.Module{
-	Name: "settings",
+	Name:     "settings",
+	Features: []module.Feature{{Slug: features.CustomMail, Name: "Custom mail server", Tiers: []string{"enterprise"}}},
 	APIScopes: []module.APIScope{
 		{Name: "settings:read", Permissions: []string{"settings.view"}},
 		{Name: "settings:write", Permissions: []string{"settings.view", "settings.manage"}},
@@ -46,6 +47,11 @@ func routes(route *routing.Router) {
 		route.Put("/settings/feishu-bot", UpdateFeishuBot).Name("settings.feishu-bot.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "feishu-bot-test")).
 			Post("/settings/feishu-bot/test", StoreFeishuBotTest).Name("settings.feishu-bot.test")
+		route.Middleware(features.Require{Flag: features.CustomMail}).Group(func(route *routing.Router) {
+			route.Put("/settings/mail-server", UpdateMailServer).Name("settings.mail-server.update")
+			route.Middleware(tenancy.ThrottlePerMinute(5, "mail-server-test")).
+				Post("/settings/mail-server/test", StoreMailServerTest).Name("settings.mail-server.test")
+		})
 	})
 }
 

@@ -16,6 +16,9 @@ type Services struct {
 	pool         *tenancy.Pool
 	socialLogins []string
 	operatorsBot feishu.BotRoute
+	// privateMailServers lets workspaces send through servers on private
+	// addresses, for installs whose mail relay is on their own network.
+	privateMailServers bool
 }
 
 // socialLoginPackage is an installed package that adds social login
@@ -36,6 +39,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 				Webhook: env.String("FEISHU_BOT_WEBHOOK", ""),
 				Secret:  env.String("FEISHU_BOT_SECRET", ""),
 			},
+			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
@@ -63,3 +67,7 @@ func (s *Services) SocialLogins() []string { return s.socialLogins }
 // OperatorsFeishuBot is the platform operators' Feishu group, from
 // FEISHU_BOT_WEBHOOK; the zero route when unset.
 func (s *Services) OperatorsFeishuBot() feishu.BotRoute { return s.operatorsBot }
+
+// PrivateMailServers reports whether a workspace's own mail server may be on
+// a private address (WORKSPACE_MAIL_PRIVATE_SERVERS).
+func (s *Services) PrivateMailServers() bool { return s.privateMailServers }

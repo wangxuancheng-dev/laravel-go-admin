@@ -37,6 +37,8 @@ const (
 	Backups     = "backups"
 	SSO         = "sso"
 	IPAllowlist = "ip_allowlist"
+	// CustomMail lets a workspace send its email through its own server.
+	CustomMail = "custom_mail"
 	// MediaProtect covers private media files and watermarks.
 	MediaProtect = "media_protect"
 )

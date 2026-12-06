@@ -2,10 +2,13 @@ package actions
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
 
@@ -71,16 +74,15 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 		n := models.Notification{UserID: userID, Type: typ, Title: title, Body: body}
 		return model.Create(ctx, &n)
 	}
-	sender := mails.SenderFor(ctx)
-	return notification.Send(ctx, notifications.Notice{
-		Type:    typ,
-		Title:   title,
-		Body:    body,
-		Mail:    mailOn,
-		InApp:   inApp,
-		From:    sender.From,
-		ReplyTo: sender.ReplyTo,
-	}, &user)
+	var errs []error
+	if mailOn {
+		message := mail.Message{Subject: title, Text: fmt.Sprintf("%s\n\n%s", title, body)}
+		errs = append(errs, mails.SenderFor(ctx).Send(ctx, &user, message))
+	}
+	if inApp {
+		errs = append(errs, notification.Send(ctx, notifications.Notice{Type: typ, Title: title, Body: body}, &user))
+	}
+	return errors.Join(errs...)
 }
 
 // NotifyWorkspaceGroup posts a team alert to the workspace's Feishu group,

@@ -120,7 +120,7 @@ func TestEntitlementsDefaults(t *testing.T) {
 	want := map[string][]string{
 		"free":       {"api", "articles", "tasks", "dictionaries"},
 		"pro":        {"api", "webhooks", "backups", "articles", "tasks", "media_protect", "dictionaries"},
-		"enterprise": {"api", "webhooks", "backups", "sso", "ip_allowlist", "articles", "tasks", "media_protect", "dictionaries"},
+		"enterprise": {"api", "webhooks", "backups", "sso", "ip_allowlist", "articles", "tasks", "media_protect", "dictionaries", "custom_mail"},
 	}
 	for plan, slugs := range want {
 		got := features.FeaturesFor(plan)

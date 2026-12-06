@@ -12,6 +12,7 @@ require (
 	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
 	plugins/feishu v0.0.0
+	plugins/smtp v0.0.0
 )
 
 require (
@@ -71,3 +72,5 @@ require (
 // Plugins developed in this repository; drop the replace once a plugin is
 // published and required at a version.
 replace plugins/feishu => ./plugins/feishu
+
+replace plugins/smtp => ./plugins/smtp

@@ -30,6 +30,7 @@ import (
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/listeners"
+	"app/mails"
 	appmw "app/middleware"
 	"app/models"
 	"app/modules/articles"
@@ -46,6 +47,7 @@ import (
 	"app/workflows"
 
 	"plugins/feishu"
+	"plugins/smtp"
 )
 
 // Modules are registered for boot order; menu display order uses MenuItem.Order.
@@ -67,6 +69,7 @@ func init() {
 func plugins() []laravel.Package {
 	return []laravel.Package{
 		feishu.New(),
+		smtp.New(),
 	}
 }
 
@@ -104,6 +107,7 @@ func Options() laravel.Options {
 			if name, provider, ok := sociallogin.OIDCProviderFrom(app.Env()); ok {
 				app.SocialProvider(name, provider)
 			}
+			app.Mailer(mails.WorkspaceMailer, mails.Workspace{})
 			return nil
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {

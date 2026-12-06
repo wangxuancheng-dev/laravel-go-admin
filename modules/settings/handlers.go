@@ -76,6 +76,10 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	server, _, err := LoadMailServer(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	// Anyone holding the webhook URL can post to the group...
 	if !authz.Can(r, "settings.manage") && bot.Webhook != "" {
 		bot.Webhook = "********"
@@ -86,6 +90,9 @@ func Edit(r *web.Request) *web.Response {
 		// Without media protection the tenant has nothing to stamp.
 		"watermark_enabled": features.Enabled(r, features.MediaProtect),
 		"feishu_bot":        bot,
+		"mail_server":       server,
+		// The section shows only on plans with custom mail.
+		"mail_server_enabled": features.Enabled(r, features.CustomMail),
 	})
 }
 
