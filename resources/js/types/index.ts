@@ -95,6 +95,16 @@ export type User = {
     roles?: Role[];
 };
 
+export type Plan = {
+    id: number;
+    slug: string;
+    name: string;
+    tier: string;
+    stripe_price: string;
+    self_serve: boolean;
+    sort: number;
+};
+
 export type TenantStatus = 'pending' | 'ready' | 'suspended';
 
 export type TenantDomain = {

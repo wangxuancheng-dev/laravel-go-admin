@@ -11,6 +11,7 @@ import (
 	"app/internal/module"
 	"app/internal/quota"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 type Form struct {
@@ -29,7 +30,7 @@ func Edit(r *web.Request) *web.Response {
 	return inertia.Render("platform/Entitlements", inertia.Props{
 		"matrix":   features.Matrix(r),
 		"quotas":   quota.Matrix(r),
-		"plans":    features.Plans(),
+		"plans":    features.Catalog(r),
 		"features": features.KnownFeatures(r),
 		"limits":   limitColumns(),
 	})
@@ -51,7 +52,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func ShowMine(r *web.Request) *web.Response {
-	plan := "free"
+	plan := models.FreePlan
 	var trial, expires any
 	ownStorage := false
 	if tenancy.Enabled(r) {
@@ -69,8 +70,9 @@ func ShowMine(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	current, _ := features.Find(r, plan)
 	return inertia.Render("admin/billing/Plan", inertia.Props{
-		"plan":            plan,
+		"plan":            current.Name,
 		"features":        features.FeaturesFor(plan),
 		"all_features":    offered(r),
 		"limits":          limits,

@@ -14,7 +14,7 @@ modules/
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
   billing/              Stripe checkout / portal / “My plan”
-  platform/             foundation: platform console (tenants, operations, entitlements)
+  platform/             foundation: platform console (tenants, operations, plans, entitlements)
 ```
 
 ## Declaring a module
@@ -45,8 +45,8 @@ var Module = module.Module{
 | `API` | This console's `/api/v1` routes, mounted after token auth, quota and metering, behind `tenancy.RequireScope`. Guard each route with `authz.Permission` (and `features.Require` for plan-gated modules); `routes/api.go` never imports a module. |
 | `Public` / `PublicAPI` | Tenant console only. Pages and `/api/public/v1` routes for visitors, such as a storefront: no sign-in, 120 requests a minute per visitor IP, outside the IP allowlist, the operation log and the plan's API quota. Use a path prefix of the module's own (console pages share the root of the tenant domain) and `public.` route names; gate them with `features.Require` like any other route. Media's share links (`public.media.shared`) are the example. See the route layers in [api.md](api.md). |
 | `Module.SharedAPI` | `/api/v1` routes served in every console. API paths have no `/platform` prefix (the host picks the console), so a path both consoles need can be registered only once: put it here, not in both `Console.API`s. Core uses it for `/me`, tokens, users, roles, logs and usage. |
-| `Module.Features` | Plan entitlements the module offers tenants, each with the plans that include it by default. They fill the Entitlements matrix on the platform console and the tenant's *My plan* page. Gate the module's routes with `features.Require{Flag: Feature}` (web and API) and its menus with `Feature`. A feature that depends on how the install is set up sets `Available`; while that reports false the feature is off on every plan, and Entitlements greys it out but keeps its saved settings. |
-| `Module.Limits` | Numbers plans cap for tenants (users, storage, API calls…), each with a per-plan default, an optional `Unit` (`MB`, `days`) and `Min`, and a `Used` counter for *My plan*. They fill the limits table on Entitlements; read one with `quota.Current(ctx)[slug]` and refuse with `quota.Reached`. 0 means no limit. |
+| `Module.Features` | Plan entitlements the module offers tenants, each with the tiers (`free`, `pro`, `enterprise`) whose plans include it by default. Every plan starts from a tier: the three built-in plans are their own, and one the platform adds on Platform → Plans keeps the tier of the plan it was based on. They fill the Entitlements matrix on the platform console and the tenant's *My plan* page. Gate the module's routes with `features.Require{Flag: Feature}` (web and API) and its menus with `Feature`. A feature that depends on how the install is set up sets `Available`; while that reports false the feature is off on every plan, and Entitlements greys it out but keeps its saved settings. |
+| `Module.Limits` | Numbers plans cap for tenants (users, storage, API calls…), each with a default per tier, an optional `Unit` (`MB`, `days`) and `Min`, and a `Used` counter for *My plan*. They fill the limits table on Entitlements; read one with `quota.Current(ctx)[slug]` and refuse with `quota.Reached`. 0 means no limit. |
 | `Module.APIScopes` | Public scopes API client keys may request for the module's routes, and the permissions each grants (`internal/apiscope` collects them). |
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |

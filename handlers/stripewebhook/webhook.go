@@ -36,7 +36,7 @@ func Handle(r *web.Request) *web.Response {
 	}
 
 	platform := tenancy.Platform(r)
-	cfgPlan := stripebilling.FromEnv()
+	features.EnsureLoaded(platform)
 
 	switch ev.Type {
 	case "checkout.session.completed":
@@ -88,7 +88,7 @@ func Handle(r *web.Request) *web.Response {
 		if err := model.Update(platform, &tenant, vals); err != nil {
 			return web.Fail(err)
 		}
-		if plan := features.NormalizePlan(sess.Metadata.Plan); plan != "free" {
+		if plan := features.NormalizePlan(sess.Metadata.Plan); plan != models.FreePlan {
 			if err := features.ChangePlan(platform, &tenant, plan); err != nil {
 				return web.Fail(err)
 			}
@@ -148,12 +148,12 @@ func Handle(r *web.Request) *web.Response {
 			sub.Status == "canceled" || sub.Status == "unpaid" ||
 			sub.Status == "incomplete_expired" || sub.Status == "paused"
 		if inactive {
-			plan = "free"
+			plan = models.FreePlan
 		} else if len(sub.Items.Data) > 0 {
-			if mapped := cfgPlan.PlanForPrice(sub.Items.Data[0].Price.ID); mapped != "" {
+			if mapped := features.PlanForPrice(platform, sub.Items.Data[0].Price.ID); mapped != "" {
 				plan = mapped
 			}
-		} else if mapped := features.NormalizePlan(sub.Metadata.Plan); mapped != "free" {
+		} else if mapped := features.NormalizePlan(sub.Metadata.Plan); mapped != models.FreePlan {
 			plan = mapped
 		}
 

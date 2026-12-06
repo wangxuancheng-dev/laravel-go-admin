@@ -26,12 +26,13 @@ type Permission struct {
 	Roles []string
 }
 
-// Feature is a plan entitlement a module offers tenants. Plans lists the
-// plans that include it unless the platform has saved a choice for that plan.
+// Feature is a plan entitlement a module offers tenants. Tiers lists the
+// tiers (models.Tiers) whose plans include it unless the platform has saved a
+// choice for the plan.
 type Feature struct {
 	Slug  string
 	Name  string
-	Plans []string
+	Tiers []string
 	// Available, when set, reports whether this install can provide the
 	// feature at all (backups need daily backups switched on, say). An
 	// unavailable feature is off on every plan.
@@ -39,8 +40,8 @@ type Feature struct {
 }
 
 // Limit is a number a plan caps for tenants, such as how many users they may
-// have. Plans gives each plan's default, kept unless the platform saves its
-// own; a plan left out, or 0, has no limit.
+// have. Tiers gives the default for each tier's plans, kept unless the
+// platform saves its own; a tier left out, or 0, has no limit.
 type Limit struct {
 	Slug string
 	Name string
@@ -48,7 +49,7 @@ type Limit struct {
 	Unit string
 	// Min is the smallest limit a plan may set, when one is needed.
 	Min   int
-	Plans map[string]int
+	Tiers map[string]int
 	// Used, when set, counts what the current tenant uses of it.
 	Used func(ctx context.Context) (int64, error)
 }

@@ -11,7 +11,7 @@
 - TOTP 2FA, CAPTCHA hooks (login + register), Stripe checkout/portal/webhooks
 - Security audit logs with day/event/email filters + CSV export
 - Login security console (password/lockout policy + IP allowlist)
-- Editable plan entitlements (platform matrix + tenant “My plan”)
+- Plans as data (Platform → Plans: name, Stripe price, sold at checkout or not; new plans start from an existing one) and editable entitlements (platform matrix + tenant “My plan”)
 - Social / OIDC login (`auth/social` + optional custom OIDC env)
 - OpenAPI 3 covering mounted `/api/v1` routes (`handlers/openapi/openapi.yaml`)
 - WebAuthn / passkeys (register on profile, sign-in on login)

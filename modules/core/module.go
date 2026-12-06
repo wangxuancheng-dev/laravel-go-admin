@@ -67,18 +67,18 @@ var paid = []string{"pro", "enterprise"}
 var Module = module.Module{
 	Name: "core",
 	Features: []module.Feature{
-		{Slug: features.API, Name: "API", Plans: []string{"free", "pro", "enterprise"}},
-		{Slug: features.Webhooks, Name: "Webhooks", Plans: paid},
-		{Slug: features.Backups, Name: "Backups", Plans: paid, Available: dailyBackups},
-		{Slug: features.SSO, Name: "Single sign-on", Plans: []string{"enterprise"}, Available: signInProviders},
-		{Slug: features.IPAllowlist, Name: "IP allowlist", Plans: []string{"enterprise"}},
+		{Slug: features.API, Name: "API", Tiers: []string{"free", "pro", "enterprise"}},
+		{Slug: features.Webhooks, Name: "Webhooks", Tiers: paid},
+		{Slug: features.Backups, Name: "Backups", Tiers: paid, Available: dailyBackups},
+		{Slug: features.SSO, Name: "Single sign-on", Tiers: []string{"enterprise"}, Available: signInProviders},
+		{Slug: features.IPAllowlist, Name: "IP allowlist", Tiers: []string{"enterprise"}},
 	},
 	Limits: []module.Limit{
-		{Slug: quota.Users, Name: "Users", Plans: map[string]int{"free": 3, "pro": 20}, Used: countUsers},
-		{Slug: quota.APIPerMinute, Name: "API per minute, per token", Plans: map[string]int{"free": 60, "pro": 120, "enterprise": 600}},
-		{Slug: quota.APIPerDay, Name: "API per day", Plans: map[string]int{"free": 50_000, "pro": 500_000}},
-		{Slug: quota.BackupsKept, Name: "Backups kept", Plans: map[string]int{"free": 3, "pro": 14, "enterprise": 30}},
-		{Slug: quota.LogDays, Name: "Log retention", Unit: "days", Min: logretention.MinSecurityDays, Plans: map[string]int{"free": 30, "pro": 180}},
+		{Slug: quota.Users, Name: "Users", Tiers: map[string]int{"free": 3, "pro": 20}, Used: countUsers},
+		{Slug: quota.APIPerMinute, Name: "API per minute, per token", Tiers: map[string]int{"free": 60, "pro": 120, "enterprise": 600}},
+		{Slug: quota.APIPerDay, Name: "API per day", Tiers: map[string]int{"free": 50_000, "pro": 500_000}},
+		{Slug: quota.BackupsKept, Name: "Backups kept", Tiers: map[string]int{"free": 3, "pro": 14, "enterprise": 30}},
+		{Slug: quota.LogDays, Name: "Log retention", Unit: "days", Min: logretention.MinSecurityDays, Tiers: map[string]int{"free": 30, "pro": 180}},
 	},
 	APIScopes: []module.APIScope{
 		{Name: "users:read", Permissions: []string{"users.view"}},

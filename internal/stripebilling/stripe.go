@@ -19,30 +19,28 @@ import (
 )
 
 type Config struct {
-	SecretKey       string
-	WebhookSecret   string
-	PricePro        string
-	PriceEnterprise string
-	SuccessURL      string
-	CancelURL       string
+	SecretKey     string
+	WebhookSecret string
+	SuccessURL    string
+	CancelURL     string
 	// APIBase is Stripe's API root; tests and local mocks point it elsewhere.
 	APIBase string
 }
 
 func FromEnv() Config {
 	return Config{
-		SecretKey:       strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
-		WebhookSecret:   strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
-		PricePro:        strings.TrimSpace(os.Getenv("STRIPE_PRICE_PRO")),
-		PriceEnterprise: strings.TrimSpace(os.Getenv("STRIPE_PRICE_ENTERPRISE")),
-		SuccessURL:      strings.TrimSpace(os.Getenv("STRIPE_SUCCESS_URL")),
-		CancelURL:       strings.TrimSpace(os.Getenv("STRIPE_CANCEL_URL")),
-		APIBase:         strings.TrimRight(cmp.Or(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "https://api.stripe.com"), "/"),
+		SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+		WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+		SuccessURL:    strings.TrimSpace(os.Getenv("STRIPE_SUCCESS_URL")),
+		CancelURL:     strings.TrimSpace(os.Getenv("STRIPE_CANCEL_URL")),
+		APIBase:       strings.TrimRight(cmp.Or(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "https://api.stripe.com"), "/"),
 	}
 }
 
+// Enabled reports whether Stripe is set up; each plan sold through it
+// carries its own price.
 func (c Config) Enabled() bool {
-	return c.SecretKey != "" && (c.PricePro != "" || c.PriceEnterprise != "")
+	return c.SecretKey != ""
 }
 
 // CustomerURL links to the customer in the Stripe dashboard, in test mode
@@ -55,34 +53,13 @@ func (c Config) CustomerURL(customerID string) string {
 	return base + "customers/" + url.PathEscape(customerID)
 }
 
-func (c Config) PriceForPlan(plan string) string {
-	switch plan {
-	case "pro":
-		return c.PricePro
-	case "enterprise":
-		return c.PriceEnterprise
-	default:
-		return ""
-	}
-}
-
-func (c Config) PlanForPrice(priceID string) string {
-	switch priceID {
-	case c.PricePro:
-		return "pro"
-	case c.PriceEnterprise:
-		return "enterprise"
-	default:
-		return ""
-	}
-}
-
 type Session struct {
 	ID  string `json:"id"`
 	URL string `json:"url"`
 }
 
-func CreateCheckout(ctx context.Context, cfg Config, customerID, priceID, clientRef, success, cancel string) (Session, error) {
+// CreateCheckout starts a subscription to plan, billed at priceID.
+func CreateCheckout(ctx context.Context, cfg Config, customerID, plan, priceID, clientRef, success, cancel string) (Session, error) {
 	form := url.Values{}
 	form.Set("mode", "subscription")
 	form.Set("success_url", success)
@@ -94,10 +71,8 @@ func CreateCheckout(ctx context.Context, cfg Config, customerID, priceID, client
 	// has written stripe_customer_id (events can arrive out of order).
 	form.Set("metadata[tenant_code]", clientRef)
 	form.Set("subscription_data[metadata][tenant_code]", clientRef)
-	if plan := cfg.PlanForPrice(priceID); plan != "" {
-		form.Set("metadata[plan]", plan)
-		form.Set("subscription_data[metadata][plan]", plan)
-	}
+	form.Set("metadata[plan]", plan)
+	form.Set("subscription_data[metadata][plan]", plan)
 	if customerID != "" {
 		form.Set("customer", customerID)
 	} else {

@@ -117,7 +117,7 @@ func Index(r *web.Request) *web.Response {
 		"plan":     strings.TrimSpace(q.Plan),
 		"tag":      strings.TrimSpace(q.Tag),
 		"ending":   q.Ending,
-		"plans":    features.Plans(),
+		"plans":    features.Catalog(r),
 		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 	})
 }
@@ -201,7 +201,7 @@ func csvRow(tenant models.Tenant) []string {
 		tenant.Code,
 		tenant.Name,
 		tenant.Status,
-		cmp.Or(tenant.Plan, "free"),
+		cmp.Or(tenant.Plan, models.FreePlan),
 		timeCell(tenant.TrialEndsAt),
 		timeCell(tenant.PlanExpiresAt),
 		strings.Join(hosts, " "),
@@ -359,7 +359,7 @@ func Show(r *web.Request) *web.Response {
 		"operations":    operations,
 		"invites":       openInvites,
 		"backups":       backups,
-		"plans":         features.Plans(),
+		"plans":         features.Catalog(r),
 		"impersonation": r.Session().Get("impersonation"),
 		"stripe_url":    stripeURL(tenant),
 		"all_tags":      inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),

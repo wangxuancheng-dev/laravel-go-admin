@@ -18,7 +18,7 @@ const Feature = "dictionaries"
 
 var Module = module.Module{
 	Name:      "dictionaries",
-	Features:  []module.Feature{{Slug: Feature, Name: "Dictionaries", Plans: []string{"free", "pro", "enterprise"}}},
+	Features:  []module.Feature{{Slug: Feature, Name: "Dictionaries", Tiers: []string{"free", "pro", "enterprise"}}},
 	APIScopes: []module.APIScope{{Name: "dictionaries:read", Permissions: []string{"dictionaries.view"}}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{

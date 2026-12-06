@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
+import type { Plan } from '@/types';
 
 type Feature = { slug: string; name: string; available: boolean };
 type Limit = { slug: string; name: string; unit: string; min: number };
@@ -21,7 +22,7 @@ export default function Entitlements({
 }: {
     matrix: Record<string, string[]>;
     quotas: Record<string, Record<string, number>>;
-    plans: string[];
+    plans: Plan[];
     features: Feature[];
     limits: Limit[];
 }) {
@@ -29,7 +30,7 @@ export default function Entitlements({
     const confirm = useConfirm();
     const form = useForm({
         matrix: { ...matrix },
-        quotas: Object.fromEntries(plans.map((plan) => [plan, { ...quotas[plan] }])),
+        quotas: Object.fromEntries(plans.map(({ slug }) => [slug, { ...quotas[slug] }])),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
 
@@ -69,9 +70,6 @@ export default function Entitlements({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Plan features')}</CardTitle>
-                        <CardDescription>
-                            {t('Empty DB rows fall back to built-in defaults until you save.')}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto overscroll-x-contain">
@@ -80,8 +78,8 @@ export default function Entitlements({
                                     <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-2 pr-4">{t('Feature')}</th>
                                         {plans.map((plan) => (
-                                            <th key={plan} className="py-2 pr-4 capitalize">
-                                                {t(plan)}
+                                            <th key={plan.slug} className="py-2 pr-4">
+                                                {t(plan.name)}
                                             </th>
                                         ))}
                                     </tr>
@@ -102,11 +100,11 @@ export default function Entitlements({
                                                     </span>
                                                 )}
                                             </td>
-                                            {plans.map((plan) => (
+                                            {plans.map(({ slug: plan, name: planName }) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <input
                                                         type="checkbox"
-                                                        aria-label={`${t(feature.name)} · ${t(plan)}`}
+                                                        aria-label={`${t(feature.name)} · ${t(planName)}`}
                                                         disabled={!feature.available}
                                                         checked={(form.data.matrix[plan] ?? []).includes(feature.slug)}
                                                         onChange={() => toggle(plan, feature.slug)}
@@ -133,8 +131,8 @@ export default function Entitlements({
                                     <tr className="text-left text-zinc-500 dark:text-zinc-400">
                                         <th className="py-2 pr-4">{t('Limit')}</th>
                                         {plans.map((plan) => (
-                                            <th key={plan} className="py-2 pr-4 capitalize">
-                                                {t(plan)}
+                                            <th key={plan.slug} className="py-2 pr-4">
+                                                {t(plan.name)}
                                             </th>
                                         ))}
                                     </tr>
@@ -151,12 +149,12 @@ export default function Entitlements({
                                                     </span>
                                                 ) : null}
                                             </td>
-                                            {plans.map((plan) => (
+                                            {plans.map(({ slug: plan, name: planName }) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <Input
                                                         type="number"
                                                         min={0}
-                                                        aria-label={`${t(name)} · ${t(plan)}`}
+                                                        aria-label={`${t(name)} · ${t(planName)}`}
                                                         className="w-full max-w-32"
                                                         value={form.data.quotas[plan]?.[key] ?? 0}
                                                         onChange={(e) =>

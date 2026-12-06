@@ -26,3 +26,8 @@ export function useCan() {
     const { auth } = usePage<SharedProps>().props;
     return (slug: string) => Boolean(auth.is_admin || auth.permissions.includes(slug));
 }
+
+/** The plan's name, or its slug for a plan that no longer exists. */
+export function planName(plans: { slug: string; name: string }[], slug: string) {
+    return plans.find((plan) => plan.slug === slug)?.name ?? slug;
+}

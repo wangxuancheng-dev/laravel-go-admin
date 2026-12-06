@@ -145,7 +145,7 @@ func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {
 	tenant := findTenant(t, client, "acme")
 
 	platform.Get(platformURL+"/platform/tenants").AssertOK().
-		AssertProp("plans", features.Plans())
+		AssertProp("plans", features.Catalog(client.Context()))
 	platform.Get(platformURL+"/platform/tenants/"+strconv.FormatInt(tenant.ID, 10)).AssertOK().
 		AssertPropMissing("tenant_users").
 		ReloadOnly("tenant_users").
@@ -165,8 +165,8 @@ func TestTenantPlanSurvivesTheHostCache(t *testing.T) {
 
 func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "pro"})
 	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
@@ -189,8 +189,8 @@ func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
 
 func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 
@@ -228,8 +228,8 @@ func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
 
 func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	if err := features.SetPlan(client.Context(), &tenant, "free", nil, nil); err != nil {
 		t.Fatal(err)
@@ -256,8 +256,8 @@ func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {
 
 func TestStripeSubscriptionWithoutTenantAsksForRetry(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	provisionAcme(t, client)
 
 	payload, err := json.Marshal(map[string]any{
@@ -471,14 +471,13 @@ func fakeStripe(t *testing.T) map[string]url.Values {
 	t.Cleanup(srv.Close)
 	t.Setenv("STRIPE_API_BASE", srv.URL)
 	t.Setenv("STRIPE_SECRET_KEY", "sk_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
-	t.Setenv("STRIPE_PRICE_ENTERPRISE", "price_enterprise")
 	return got
 }
 
 func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 	stripe := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	provisionAcme(t, client)
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
@@ -508,6 +507,7 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
 	_ = fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	sub := "sub_live"
 	if err := model.Update(client.Context(), &tenant, db.Values{
@@ -523,8 +523,8 @@ func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
 
 func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	if err := model.Update(client.Context(), &tenant, db.Values{
 		"plan": "pro", "stripe_customer_id": "cus_keep", "stripe_subscription_id": "sub_keep", "stripe_status": "active",
@@ -543,8 +543,8 @@ func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
 
 func TestLateStripeUpdatedAfterDeleteIsIgnored(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	if err := model.Update(client.Context(), &tenant, db.Values{
 		"plan": "pro", "stripe_customer_id": "cus_late", "stripe_subscription_id": "sub_late", "stripe_status": "active",
@@ -574,8 +574,8 @@ func TestLateStripeUpdatedAfterDeleteIsIgnored(t *testing.T) {
 
 func TestStripeInactiveStatusesDropToFree(t *testing.T) {
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	t.Setenv("STRIPE_PRICE_PRO", "price_pro")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 
 	for _, status := range []string{"incomplete_expired", "paused"} {
@@ -608,6 +608,7 @@ func TestStripeInactiveStatusesDropToFree(t *testing.T) {
 func TestStripePortalReturnsToBilling(t *testing.T) {
 	stripe := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"stripe_customer_id": "cus_1"}); err != nil {
 		t.Fatal(err)
@@ -623,4 +624,16 @@ func TestStripePortalReturnsToBilling(t *testing.T) {
 	if sent.Get("customer") != "cus_1" || sent.Get("return_url") != acmeURL+"/billing" {
 		t.Fatalf("portal request: %v", sent)
 	}
+}
+
+// stripePrices sells pro and enterprise through Stripe.
+func stripePrices(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+	for slug, price := range map[string]string{"pro": "price_pro", "enterprise": "price_enterprise"} {
+		if _, err := model.Query[models.Plan]().Where("slug", "=", slug).
+			Update(client.Context(), db.Values{"stripe_price": price}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	features.Invalidate()
 }

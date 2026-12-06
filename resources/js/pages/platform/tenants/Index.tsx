@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
-import { useCan } from '@/lib/utils';
+import { planName, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Paginator, Tenant } from '@/types';
+import type { Paginator, Plan, Tenant } from '@/types';
 
 const column = createColumnHelper<Tenant>();
 
@@ -27,19 +27,20 @@ const endingLabels: Record<string, string> = {
 };
 
 /** The plan, with when it drops to free: its expiry or, without one, the end of its trial. */
-function PlanCell({ tenant }: { tenant: Tenant }) {
+function PlanCell({ tenant, plans }: { tenant: Tenant; plans: Plan[] }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const plan = tenant.plan || 'free';
+    const name = t(planName(plans, plan));
     const deadline = tenant.plan_expires_at ?? tenant.trial_ends_at;
-    if (plan === 'free' || !deadline) return <>{t(plan)}</>;
+    if (plan === 'free' || !deadline) return <>{name}</>;
     const ended = new Date(deadline).getTime() <= Date.now();
     const label = tenant.plan_expires_at
         ? t('Expires {date}', { date: formatDateTime(deadline) })
         : t('Trial ends {date}', { date: formatDateTime(deadline) });
     return (
         <div className="space-y-0.5">
-            <div>{t(plan)}</div>
+            <div>{name}</div>
             <div className={ended ? 'text-xs text-red-600' : 'text-xs text-muted-foreground'}>
                 {ended ? t('Ended {date}', { date: formatDateTime(deadline) }) : label}
             </div>
@@ -67,7 +68,7 @@ export default function TenantsIndex({
     plan?: string;
     tag?: string;
     ending?: string;
-    plans?: string[];
+    plans?: Plan[];
     all_tags?: string[];
 }) {
     const t = useT();
@@ -150,7 +151,7 @@ export default function TenantsIndex({
             }),
             column.accessor('plan', {
                 header: t('Plan'),
-                cell: ({ row }) => <PlanCell tenant={row.original} />,
+                cell: ({ row }) => <PlanCell tenant={row.original} plans={plans} />,
             }),
             column.accessor((row) => row.domains?.map((d) => d.host).join(', ') || '-', {
                 id: 'domains',
@@ -162,7 +163,7 @@ export default function TenantsIndex({
                 cell: (info) => formatDateTime(info.getValue()),
             }),
         ],
-        [t, formatDateTime],
+        [t, formatDateTime, plans],
     );
 
     return (
@@ -198,7 +199,7 @@ export default function TenantsIndex({
                             label: t('Status'),
                             display: (value) => t(value.charAt(0).toUpperCase() + value.slice(1)),
                         },
-                        plan: { label: t('Plan'), display: (value) => t(value) },
+                        plan: { label: t('Plan'), display: (value) => t(planName(plans, value)) },
                         tag: { label: t('Tag') },
                         ending: {
                             label: t('Plan ends'),
@@ -225,7 +226,7 @@ export default function TenantsIndex({
                             className="w-full sm:w-40"
                             clearable
                             placeholder={t('All plans')}
-                            options={plans.map((name) => ({ value: name, label: t(name) }))}
+                            options={plans.map((p) => ({ value: p.slug, label: t(p.name) }))}
                             value={list.values.plan}
                             onChange={(value) => list.set({ plan: value })}
                         />

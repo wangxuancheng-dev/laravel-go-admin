@@ -8,21 +8,21 @@ import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+type PlanOption = { slug: string; name: string };
+
 type Props = {
-    plan: string;
-    plans: string[];
+    plan: PlanOption;
+    offers: PlanOption[] | null;
     tenant_managed: boolean;
     stripe_enabled: boolean;
     stripe_customer: string | null;
 };
 
-const paidPlans = ['pro', 'enterprise'];
-
-export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabled, stripe_customer }: Props) {
+export default function BillingIndex({ plan, offers, tenant_managed, stripe_enabled, stripe_customer }: Props) {
     const t = useT();
     const base = useBase();
     const canManage = useCan()('billing.manage');
-    const checkout = useForm({ plan: 'pro' });
+    const checkout = useForm({ plan: '' });
     const { busy, run } = useVisitLock();
 
     function startCheckout(target: string) {
@@ -41,20 +41,13 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center gap-2">
-                            <Badge variant="secondary">{t(plan)}</Badge>
+                            <Badge variant="secondary">{t(plan.name || plan.slug)}</Badge>
                             {!tenant_managed && (
                                 <span className="text-sm text-zinc-500 dark:text-zinc-400">
                                     {t('Connect a tenant to subscribe via Stripe.')}
                                 </span>
                             )}
                         </div>
-                        {!tenant_managed && (
-                            <ul className="list-inside list-disc text-sm text-zinc-600 dark:text-zinc-400">
-                                {plans.map((name) => (
-                                    <li key={name}>{t(name)}</li>
-                                ))}
-                            </ul>
-                        )}
                     </CardContent>
                 </Card>
 
@@ -63,20 +56,20 @@ export default function BillingIndex({ plan, plans, tenant_managed, stripe_enabl
                         <CardHeader>
                             <CardTitle>{t('Upgrade')}</CardTitle>
                             {!stripe_enabled ? (
-                                <CardDescription>
-                                    {t('Set STRIPE_SECRET_KEY and price IDs to enable checkout.')}
-                                </CardDescription>
+                                <CardDescription>{t('Set STRIPE_SECRET_KEY to enable checkout.')}</CardDescription>
+                            ) : !offers?.length ? (
+                                <CardDescription>{t('No plan is on sale yet.')}</CardDescription>
                             ) : null}
                         </CardHeader>
                         <CardContent className="flex flex-wrap gap-3">
-                            {paidPlans.map((name) => (
+                            {(offers ?? []).map((offer) => (
                                 <Button
-                                    key={name}
-                                    variant={plan === name ? 'outline' : 'default'}
+                                    key={offer.slug}
+                                    variant={plan.slug === offer.slug ? 'outline' : 'default'}
                                     disabled={!stripe_enabled || checkout.processing}
-                                    onClick={() => startCheckout(name)}
+                                    onClick={() => startCheckout(offer.slug)}
                                 >
-                                    {t(name)}
+                                    {t(offer.name)}
                                 </Button>
                             ))}
                         </CardContent>

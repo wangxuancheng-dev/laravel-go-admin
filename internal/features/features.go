@@ -48,6 +48,7 @@ const refreshEvery = 30 * time.Second
 var (
 	mu       sync.RWMutex
 	cache    map[string][]string
+	catalog  []models.Plan
 	loadedAt time.Time
 )
 
@@ -73,35 +74,19 @@ func TenantHas(ctx context.Context, tenant *models.Tenant, flag string) bool {
 
 // PlanHas reports whether plan includes flag.
 func PlanHas(plan, flag string) bool {
-	if plan == "" {
-		plan = "free"
-	}
 	return slices.Contains(FeaturesFor(plan), flag)
 }
 
 // FeaturesFor returns feature flags for a plan (cached DB overrides or defaults).
 func FeaturesFor(plan string) []string {
-	if plan == "" {
-		plan = "free"
-	}
+	plan = NormalizePlan(plan)
 	mu.RLock()
 	defer mu.RUnlock()
 	src := cache
 	if src == nil {
-		src = defaults()
+		src = defaults(builtins())
 	}
-	if feats, ok := src[plan]; ok {
-		return append([]string{}, feats...)
-	}
-	return append([]string{}, src["free"]...)
-}
-
-// NormalizePlan returns plan when it is known, otherwise "free".
-func NormalizePlan(plan string) string {
-	if slices.Contains(Plans(), plan) {
-		return plan
-	}
-	return "free"
+	return append([]string{}, src[plan]...)
 }
 
 // ChangePlan updates only the plan name, leaving trial and expiry dates alone.
@@ -125,11 +110,6 @@ func SetPlan(ctx context.Context, tenant *models.Tenant, plan string, trialEnds,
 		return err
 	}
 	return tenancy.Forget(ctx, *tenant)
-}
-
-// Plans lists known plan names.
-func Plans() []string {
-	return []string{"free", "pro", "enterprise"}
 }
 
 // Offer is a feature as the entitlements pages show it.
@@ -162,16 +142,16 @@ func known(slug string) bool {
 	return slices.ContainsFunc(module.Features(), func(f module.Feature) bool { return f.Slug == slug })
 }
 
-// defaults is the matrix the modules declare; saved plan_entitlements rows
-// override it plan by plan.
-func defaults() map[string][]string {
+// defaults is the matrix the modules declare for each plan's tier; saved
+// plan_entitlements rows override it plan by plan.
+func defaults(plans []models.Plan) map[string][]string {
 	out := map[string][]string{}
-	for _, plan := range Plans() {
-		out[plan] = []string{}
-	}
-	for _, feature := range module.Features() {
-		for _, plan := range feature.Plans {
-			out[plan] = append(out[plan], feature.Slug)
+	for _, plan := range plans {
+		out[plan.Slug] = []string{}
+		for _, feature := range module.Features() {
+			if slices.Contains(feature.Tiers, plan.Tier) {
+				out[plan.Slug] = append(out[plan.Slug], feature.Slug)
+			}
 		}
 	}
 	return out
@@ -189,7 +169,7 @@ func FeaturesSnapshot() map[string][]string {
 	defer mu.RUnlock()
 	src := cache
 	if src == nil {
-		src = defaults()
+		src = defaults(builtins())
 	}
 	return clone(src)
 }
@@ -203,7 +183,7 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 		}
 		// Every plan gets a row for every feature, off ones too, so a feature
 		// added later is told apart from one the platform turned off.
-		for _, plan := range Plans() {
+		for _, plan := range Plans(ctx) {
 			for _, feature := range module.Features() {
 				row := models.PlanEntitlement{Plan: plan, Feature: feature.Slug, Enabled: slices.Contains(matrix[plan], feature.Slug)}
 				if err := model.Create(tx, &row); err != nil {
@@ -221,15 +201,29 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 	return nil
 }
 
-// Invalidate clears the in-process entitlements cache.
+// CopyPlan saves plan to's features as plan from has them in the loaded
+// matrix; ctx is on the platform database.
+func CopyPlan(ctx context.Context, from, to string) error {
+	have := FeaturesFor(from)
+	for _, feature := range module.Features() {
+		row := models.PlanEntitlement{Plan: to, Feature: feature.Slug, Enabled: slices.Contains(have, feature.Slug)}
+		if err := model.Create(ctx, &row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Invalidate clears the in-process plans and entitlements cache.
 func Invalidate() {
 	mu.Lock()
 	cache = nil
+	catalog = nil
 	mu.Unlock()
 }
 
-// EnsureLoaded hydrates the cache from plan_entitlements, again once it is
-// older than refreshEvery. A failed read keeps the matrix it had.
+// EnsureLoaded hydrates the cache from plans and plan_entitlements, again
+// once it is older than refreshEvery. A failed read keeps what it had.
 func EnsureLoaded(ctx context.Context) {
 	now := date.Now(ctx)
 	mu.RLock()
@@ -245,12 +239,24 @@ func EnsureLoaded(ctx context.Context) {
 		return
 	}
 
-	rows, err := model.Query[models.PlanEntitlement]().Get(tenancy.Platform(ctx))
+	platform := tenancy.Platform(ctx)
+	plans, err := model.Query[models.Plan]().OrderBy("sort").OrderBy("id").Get(platform)
+	if err == nil && len(plans) == 0 {
+		plans = builtins()
+	}
+	var rows []models.PlanEntitlement
+	if err == nil {
+		rows, err = model.Query[models.PlanEntitlement]().Get(platform)
+	}
 	loadedAt = now
 	if err != nil && cache != nil {
 		return
 	}
-	out := defaults()
+	if err != nil {
+		plans = builtins()
+	}
+	catalog = plans
+	out := defaults(plans)
 	for _, row := range rows {
 		feats, ok := out[row.Plan]
 		if !ok || !known(row.Feature) {

@@ -9,6 +9,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/authz"
+	"app/internal/features"
 	"app/internal/metering"
 	"app/models"
 )
@@ -82,6 +83,7 @@ func Show(r *web.Request) *web.Response {
 		"active_ops": activeOps,
 		"failed_ops": failedOps,
 		"top_usage":  topUsage,
+		"plans":      features.Catalog(r),
 		"usage_days": usageDays,
 	})
 }

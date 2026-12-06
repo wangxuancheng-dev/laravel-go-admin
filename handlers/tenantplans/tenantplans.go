@@ -29,11 +29,18 @@ type Form struct {
 func (f *Form) Rules() validation.Rules {
 	zone := clocktz.Parse(f.Tz)
 	return validation.For(f,
-		rule.Field(&f.Plan, rule.Required, rule.In(features.Plans()...)),
+		rule.Field(&f.Plan, rule.Required, knownPlan),
 		rule.Field(&f.TrialEndsAt, rule.Max(32), validDate(zone)),
 		rule.Field(&f.PlanExpiresAt, rule.Max(32), validDate(zone)),
 	)
 }
+
+var knownPlan = rule.Func(func(ctx context.Context, field validation.Field) error {
+	if _, ok := features.Find(ctx, field.String()); !ok {
+		return field.Fail("Choose a plan from the list.")
+	}
+	return nil
+})
 
 func validDate(zone clocktz.Zone) validation.Rule {
 	return rule.Func(func(_ context.Context, field validation.Field) error {

@@ -72,10 +72,10 @@ func (t Tenant) PlanActive(now time.Time) bool {
 func (t Tenant) EffectivePlan(now time.Time) string {
 	plan := t.Plan
 	if plan == "" {
-		plan = "free"
+		plan = FreePlan
 	}
-	if plan != "free" && !t.PlanActive(now) {
-		return "free"
+	if plan != FreePlan && !t.PlanActive(now) {
+		return FreePlan
 	}
 	return plan
 }

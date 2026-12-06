@@ -17,11 +17,12 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { lastLocalDay, useTimezone } from '@/lib/timezone';
-import { useCan } from '@/lib/utils';
+import { planName, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type {
     BackupPolicy,
     ImpersonationToken,
+    Plan,
     Tenant,
     TenantBackup,
     TenantOperation,
@@ -43,7 +44,7 @@ type Props = {
     invites?: InviteRow[];
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
-    plans: string[];
+    plans: Plan[];
     impersonation?: ImpersonationToken | null;
     tenant_users?: string[];
     all_tags?: string[];
@@ -243,7 +244,7 @@ export default function TenantShow({
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
-        [t('Plan'), t(tenant.plan || 'free')],
+        [t('Plan'), t(planName(plans, tenant.plan || 'free'))],
         ...(stripeURL
             ? [
                   [
@@ -326,7 +327,7 @@ export default function TenantShow({
                 confirm({
                     title: t('Save the plan of "{name}" as {plan}?', {
                         name: tenant.name,
-                        plan: t(plan),
+                        plan: t(planName(plans, plan)),
                     }),
                     description: t('Features not included in the new plan are turned off right away.'),
                     confirmLabel: t('Save plan'),
@@ -662,9 +663,9 @@ export default function TenantShow({
                                 <ComboboxField
                                     id="plan"
                                     label={t('Plan')}
-                                    options={plans.map((name) => ({
-                                        value: name,
-                                        label: t(name),
+                                    options={plans.map((p) => ({
+                                        value: p.slug,
+                                        label: t(p.name),
                                     }))}
                                     value={plan}
                                     onChange={setPlan}

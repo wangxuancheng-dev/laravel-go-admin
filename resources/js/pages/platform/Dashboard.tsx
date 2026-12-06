@@ -4,8 +4,8 @@ import { StatCard } from '@/components/stat-card';
 import { Page } from '@/components/page';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { useFormatDateTime, useT } from '@/lib/i18n';
-import { useCan } from '@/lib/utils';
-import type { TenantOperation } from '@/types';
+import { planName, useCan } from '@/lib/utils';
+import type { Plan, TenantOperation } from '@/types';
 
 export default function PlatformDashboard({
     stats,
@@ -13,6 +13,7 @@ export default function PlatformDashboard({
     failed_ops: failedOps = [],
     top_usage: topUsage = [],
     usage_days: usageDays = 7,
+    plans = [],
 }: {
     stats: {
         tenants: number;
@@ -26,6 +27,7 @@ export default function PlatformDashboard({
     failed_ops?: TenantOperation[];
     top_usage?: TenantCalls[];
     usage_days?: number;
+    plans?: Plan[];
 }) {
     const t = useT();
 
@@ -51,7 +53,7 @@ export default function PlatformDashboard({
                     )}
                 </div>
 
-                <TopUsage rows={topUsage} days={usageDays} />
+                <TopUsage rows={topUsage} days={usageDays} plans={plans} />
 
                 <OpsSection
                     title={t('Active operations')}
@@ -79,7 +81,7 @@ type TenantCalls = {
 };
 
 /** The tenants making the most API calls, to watch quotas and abuse. */
-function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
+function TopUsage({ rows, days, plans }: { rows: TenantCalls[]; days: number; plans: Plan[] }) {
     const t = useT();
     const max = rows[0]?.calls ?? 0;
 
@@ -118,7 +120,7 @@ function TopUsage({ rows, days }: { rows: TenantCalls[]; days: number }) {
                                             {row.code}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2">{t(row.plan || 'free')}</td>
+                                    <td className="px-3 py-2">{t(planName(plans, row.plan || 'free'))}</td>
                                     <td className="px-3 py-2">
                                         <div className="flex items-center gap-2">
                                             <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">

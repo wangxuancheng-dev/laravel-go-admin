@@ -1,0 +1,134 @@
+// Package plans lets platform operators define the plans tenants can be on.
+package plans
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/internal/features"
+	"app/models"
+)
+
+type Form struct {
+	Slug        string `json:"slug" transform:"lowercase"`
+	Name        string `json:"name"`
+	BasedOn     string `json:"based_on"`
+	StripePrice string `json:"stripe_price"`
+	SelfServe   bool   `json:"self_serve"`
+	Sort        int    `json:"sort"`
+	plan        *models.Plan
+}
+
+func (f *Form) Rules() validation.Rules {
+	creating := f.plan == nil
+	priced := model.Unique[models.Plan]("stripe_price")
+	if !creating {
+		priced = priced.Ignore(f.plan.ID)
+	}
+	return validation.For(f,
+		rule.Field(&f.Slug, rule.When(creating,
+			rule.Required, rule.Max(50), rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`), model.Unique[models.Plan](),
+		)),
+		rule.Field(&f.Name, rule.Required, rule.Max(100)),
+		rule.Field(&f.BasedOn, rule.When(creating, rule.Required, knownPlan)),
+		rule.Field(&f.StripePrice, rule.Max(100), rule.When(f.StripePrice != "", priced)),
+		rule.Field(&f.Sort, rule.Min(0), rule.Max(100_000)),
+	)
+}
+
+var knownPlan = rule.Func(func(ctx context.Context, field validation.Field) error {
+	if _, ok := features.Find(ctx, field.String()); !ok {
+		return field.Fail("Choose a plan from the list.")
+	}
+	return nil
+})
+
+func (f *Form) input() actions.PlanInput {
+	return actions.PlanInput{
+		Slug: f.Slug, Name: f.Name, BasedOn: f.BasedOn,
+		StripePrice: strings.TrimSpace(f.StripePrice), SelfServe: f.SelfServe, Sort: f.Sort,
+	}
+}
+
+type row struct {
+	models.Plan
+	Tenants int `json:"tenants"`
+}
+
+func Index(r *web.Request) *web.Response {
+	var rows []row
+	for _, plan := range features.Catalog(r) {
+		count, err := model.Query[models.Tenant]().Where("plan", "=", plan.Slug).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		rows = append(rows, row{Plan: plan, Tenants: count})
+	}
+	return inertia.Render("platform/plans/Index", inertia.Props{"plans": rows})
+}
+
+func Create(r *web.Request) *web.Response {
+	return inertia.Render("platform/plans/Form", inertia.Props{"plan": nil, "plans": features.Catalog(r)})
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := actions.CreatePlan(r, form.input()); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Plan created.")
+	return web.RedirectRoute("platform.plans.index")
+}
+
+func Edit(r *web.Request) *web.Response {
+	plan, err := model.FromRoute[models.Plan](r, "plan")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("platform/plans/Form", inertia.Props{"plan": plan, "plans": features.Catalog(r)})
+}
+
+func Update(r *web.Request) *web.Response {
+	plan, err := model.FromRoute[models.Plan](r, "plan")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form := Form{plan: &plan}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.UpdatePlan(r, &plan, form.input()); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Plan saved.")
+	return web.RedirectRoute("platform.plans.index")
+}
+
+func Destroy(r *web.Request) *web.Response {
+	plan, err := model.FromRoute[models.Plan](r, "plan")
+	if err != nil {
+		return web.Fail(err)
+	}
+	switch err := actions.DeletePlan(r, plan); {
+	case errors.Is(err, actions.ErrPlanInUse):
+		inertia.Flash(r, "error", "Move this plan's tenants to another plan first.")
+	case errors.Is(err, actions.ErrPlanRequired):
+		inertia.Flash(r, "error", "The free plan can't be removed.")
+	case err != nil:
+		return web.Fail(err)
+	default:
+		inertia.Flash(r, "status", "Plan deleted.")
+	}
+	return web.RedirectRoute("platform.plans.index")
+}

@@ -16,9 +16,9 @@ import (
 
 var Module = module.Module{
 	Name:     "media",
-	Features: []module.Feature{{Slug: features.MediaProtect, Name: "Media protection", Plans: []string{"pro", "enterprise"}}},
+	Features: []module.Feature{{Slug: features.MediaProtect, Name: "Media protection", Tiers: []string{"pro", "enterprise"}}},
 	Limits: []module.Limit{
-		{Slug: quota.StorageMB, Name: "Media storage", Unit: "MB", Plans: map[string]int{"free": 1024, "pro": 20480}},
+		{Slug: quota.StorageMB, Name: "Media storage", Unit: "MB", Tiers: map[string]int{"free": 1024, "pro": 20480}},
 	},
 	APIScopes: []module.APIScope{
 		{Name: "media:read", Permissions: []string{"media.view"}},

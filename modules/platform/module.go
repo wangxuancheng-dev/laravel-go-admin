@@ -9,6 +9,7 @@ import (
 	"app/handlers/impersonation"
 	"app/handlers/invites"
 	"app/handlers/operationretries"
+	"app/handlers/plans"
 	"app/handlers/platformdashboard"
 	"app/handlers/tenantdatabases"
 	"app/handlers/tenantmigrationbatches"
@@ -34,6 +35,7 @@ var Module = module.Module{
 			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view", Order: 100},
 			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Section: "Tenants", Order: 200},
 			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Section: "Tenants", Order: 205},
+			{Title: "Plans", Href: "/platform/plans", Icon: "Package", Permission: "platform.tenants.manage", Section: "Tenants", Order: 208},
 			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Section: "Tenants", Order: 210},
 		},
 		Routes: routes,
@@ -51,6 +53,12 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
 		route.Get("/platform/entitlements", entitlements.Edit).Name("platform.entitlements.edit")
 		route.Put("/platform/entitlements", entitlements.Update).Name("platform.entitlements.update")
+		route.Get("/platform/plans", plans.Index).Name("platform.plans.index")
+		route.Get("/platform/plans/create", plans.Create).Name("platform.plans.create")
+		route.Post("/platform/plans", plans.Store).Name("platform.plans.store")
+		route.Get("/platform/plans/{plan}/edit", plans.Edit).Name("platform.plans.edit")
+		route.Put("/platform/plans/{plan}", plans.Update).Name("platform.plans.update")
+		route.Delete("/platform/plans/{plan}", plans.Destroy).Name("platform.plans.destroy")
 		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
 		route.Put("/platform/tenants/{tenant}", tenants.Update).Name("platform.tenants.update")

@@ -31,12 +31,14 @@ var (
 func ForPlan(plan string) Limits {
 	plan = features.NormalizePlan(plan)
 	quotaMu.RLock()
-	defer quotaMu.RUnlock()
-	src := quotaCache
-	if src == nil {
-		src = defaults()
+	limits, ok := quotaCache[plan]
+	quotaMu.RUnlock()
+	if !ok {
+		// A plan made since the cache was read has saved nothing yet but what
+		// it copied; its tier's defaults are the closest stand-in.
+		return tierDefaults(features.TierOf(plan))
 	}
-	return maps.Clone(src[plan])
+	return maps.Clone(limits)
 }
 
 // Current returns the current tenant's limits, and none outside a tenant.
@@ -81,7 +83,7 @@ func StorageLimit(ctx context.Context) int64 {
 func Matrix(ctx context.Context) map[string]Limits {
 	EnsureLoaded(ctx)
 	out := map[string]Limits{}
-	for _, plan := range features.Plans() {
+	for _, plan := range features.Plans(ctx) {
 		out[plan] = ForPlan(plan)
 	}
 	return out
@@ -95,7 +97,7 @@ func SaveMatrix(ctx context.Context, matrix map[string]Limits) error {
 		if _, err := model.Query[models.PlanLimit]().Delete(tx); err != nil {
 			return err
 		}
-		for _, plan := range features.Plans() {
+		for _, plan := range features.Plans(tx) {
 			for _, limit := range module.Limits() {
 				value := max(matrix[plan][limit.Slug], 0)
 				if value > 0 && value < limit.Min {
@@ -113,6 +115,18 @@ func SaveMatrix(ctx context.Context, matrix map[string]Limits) error {
 	}
 	Invalidate()
 	EnsureLoaded(ctx)
+	return nil
+}
+
+// CopyPlan saves plan to's limits as plan from has them in the loaded cache;
+// ctx is on the platform database.
+func CopyPlan(ctx context.Context, from, to string) error {
+	have := ForPlan(from)
+	for _, limit := range module.Limits() {
+		if err := model.Create(ctx, &models.PlanLimit{Plan: to, Slug: limit.Slug, Value: have[limit.Slug]}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -140,12 +154,16 @@ func EnsureLoaded(ctx context.Context) {
 		return
 	}
 
+	plans := features.Plans(ctx)
 	rows, err := model.Query[models.PlanLimit]().Get(tenancy.Platform(ctx))
 	quotaLoadedAt = now
 	if err != nil && quotaCache != nil {
 		return
 	}
-	out := defaults()
+	out := map[string]Limits{}
+	for _, plan := range plans {
+		out[plan] = tierDefaults(features.TierOf(plan))
+	}
 	for _, row := range rows {
 		if limits, ok := out[row.Plan]; ok && declared(row.Slug) {
 			limits[row.Slug] = row.Value
@@ -154,14 +172,11 @@ func EnsureLoaded(ctx context.Context) {
 	quotaCache = out
 }
 
-// defaults is what the modules declare for every plan.
-func defaults() map[string]Limits {
-	out := map[string]Limits{}
-	for _, plan := range features.Plans() {
-		out[plan] = Limits{}
-		for _, limit := range module.Limits() {
-			out[plan][limit.Slug] = limit.Plans[plan]
-		}
+// tierDefaults is what the modules declare for a tier's plans.
+func tierDefaults(tier string) Limits {
+	out := Limits{}
+	for _, limit := range module.Limits() {
+		out[limit.Slug] = limit.Tiers[tier]
 	}
 	return out
 }

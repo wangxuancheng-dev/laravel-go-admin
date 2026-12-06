@@ -14,6 +14,7 @@ import (
 	"app/internal/features"
 	"app/internal/stripebilling"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 func ShowPlan(r *web.Request) *web.Response {
@@ -26,7 +27,7 @@ type CheckoutForm struct {
 
 func (f *CheckoutForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Plan, rule.Required, rule.In("pro", "enterprise"), rule.Func(checkoutOK)),
+		rule.Field(&f.Plan, rule.Required, rule.Func(checkoutOK)),
 	)
 }
 
@@ -42,11 +43,35 @@ func checkoutOK(ctx context.Context, field validation.Field) error {
 	if !cfg.Enabled() {
 		return field.Fail("Stripe billing is not configured")
 	}
-	plan := field.String()
-	if plan != "" && cfg.PriceForPlan(plan) == "" {
-		return field.Fail("Unknown plan price")
+	if _, ok := offer(ctx, field.String()); !ok {
+		return field.Fail("This plan can't be bought here.")
 	}
 	return nil
+}
+
+// offers are the plans a tenant can subscribe to at checkout.
+func offers(ctx context.Context) []models.Plan {
+	var out []models.Plan
+	for _, plan := range features.Catalog(ctx) {
+		if plan.SelfServe && plan.StripePrice != "" {
+			out = append(out, plan)
+		}
+	}
+	return out
+}
+
+func offer(ctx context.Context, slug string) (models.Plan, bool) {
+	for _, plan := range offers(ctx) {
+		if plan.Slug == slug {
+			return plan, true
+		}
+	}
+	return models.Plan{}, false
+}
+
+type planOption struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
 }
 
 type PortalForm struct {
@@ -74,7 +99,7 @@ func portalOK(ctx context.Context, field validation.Field) error {
 }
 
 func Show(r *web.Request) *web.Response {
-	plan := "free"
+	plan := models.FreePlan
 	var stripeCustomer *string
 	tenantManaged := tenancy.Enabled(r) && tenancy.From(r).Tenant != nil
 	if t := tenancy.From(r).Tenant; t != nil {
@@ -82,9 +107,14 @@ func Show(r *web.Request) *web.Response {
 		stripeCustomer = t.StripeCustomerID
 	}
 	cfg := stripebilling.FromEnv()
+	current, _ := features.Find(r, plan)
+	var options []planOption
+	for _, p := range offers(r) {
+		options = append(options, planOption{Slug: p.Slug, Name: p.Name})
+	}
 	return inertia.Render("admin/billing/Index", inertia.Props{
-		"plan":            plan,
-		"plans":           features.Plans(),
+		"plan":            planOption{Slug: plan, Name: current.Name},
+		"offers":          options,
 		"tenant_managed":  tenantManaged,
 		"stripe_enabled":  cfg.Enabled(),
 		"stripe_customer": stripeCustomer,
@@ -98,14 +128,14 @@ func Checkout(r *web.Request) *web.Response {
 	}
 	cfg := stripebilling.FromEnv()
 	tenant := tenancy.From(r).Tenant
-	price := cfg.PriceForPlan(form.Plan)
+	plan, _ := offer(r, form.Plan)
 	customer := ""
 	if tenant.StripeCustomerID != nil {
 		customer = *tenant.StripeCustomerID
 	}
 	success := cmp.Or(cfg.SuccessURL, billingURL(r)+"?status=success")
 	cancel := cmp.Or(cfg.CancelURL, billingURL(r))
-	session, err := stripebilling.CreateCheckout(r, cfg, customer, price, tenant.Code, success, cancel)
+	session, err := stripebilling.CreateCheckout(r, cfg, customer, plan.Slug, plan.StripePrice, tenant.Code, success, cancel)
 	if err != nil {
 		return web.Fail(err)
 	}

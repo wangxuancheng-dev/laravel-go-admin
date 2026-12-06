@@ -171,7 +171,7 @@ const Feature = "{{.Name}}"
 
 var Module = module.Module{
 	Name:     "{{.Name}}",
-	Features: []module.Feature{{"{{"}}Slug: Feature, Name: "{{.Title}}", Plans: []string{"free", "pro", "enterprise"}}},
+	Features: []module.Feature{{"{{"}}Slug: Feature, Name: "{{.Title}}", Tiers: []string{"free", "pro", "enterprise"}}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "{{.Permission}}.view", Name: "View {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
