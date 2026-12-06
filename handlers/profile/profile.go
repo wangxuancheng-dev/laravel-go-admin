@@ -16,6 +16,7 @@ import (
 	"app/internal/pwned"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
+	"app/mails"
 	"app/models"
 )
 
@@ -128,7 +129,7 @@ func Update(r *web.Request) *web.Response {
 		_ = tenancy.DeletePublic(r, oldAvatar)
 	}
 	if emailChanged {
-		_ = auth.SendVerificationLink(r, user)
+		_ = mails.SendVerificationLink(r, user)
 	}
 	// UpdatePassword keeps this session, re-signs its fingerprint, and ends
 	// every other session plus remember-me cookies.

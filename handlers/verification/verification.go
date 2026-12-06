@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/mails"
 	"app/models"
 )
 
@@ -25,7 +26,7 @@ func Resend(r *web.Request) *web.Response {
 	if user.EmailVerifiedAt != nil {
 		return web.RedirectRoute(authz.HomeRoute(r))
 	}
-	if err := auth.SendVerificationLink(r, user); err != nil {
+	if err := mails.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "A new verification link has been sent.")

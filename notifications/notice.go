@@ -10,19 +10,24 @@ import (
 	"app/models"
 )
 
-// Notice is a short mail and/or in-app alert for a user.
+// Notice is a short mail and/or in-app alert for a user. From and ReplyTo
+// are the workspace's sender (mails.SenderFor), when it has one.
 type Notice struct {
-	Type  string
-	Title string
-	Body  string
-	Mail  bool
-	InApp bool
+	Type    string
+	Title   string
+	Body    string
+	Mail    bool
+	InApp   bool
+	From    mail.Address
+	ReplyTo []mail.Address
 }
 
 func (n Notice) Messages(user *models.User) (notification.Messages, error) {
 	var messages notification.Messages
 	if n.Mail {
 		messages.Mail = mail.Message{
+			From:    n.From,
+			ReplyTo: n.ReplyTo,
 			Subject: n.Title,
 			Text:    fmt.Sprintf("%s\n\n%s", n.Title, n.Body),
 		}

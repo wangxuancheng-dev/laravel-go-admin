@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
@@ -20,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/tenancy"
+	"app/mails"
 	"app/models"
 )
 
@@ -69,7 +69,7 @@ func SendPasswordResetLink(ctx context.Context, email string) error {
 	if err := store.Put(ctx, key, resetEntry{Hash: resetHash(token, email), Created: now.UnixMilli()}, resetLifetime); err != nil {
 		return err
 	}
-	if err := mail.To(&user).Queue(ctx, auth.ResetPasswordEmail{URL: link}); err != nil {
+	if err := mails.SenderFor(ctx).Queue(ctx, &user, auth.ResetPasswordEmail{URL: link}); err != nil {
 		_ = store.Forget(ctx, key)
 		return err
 	}

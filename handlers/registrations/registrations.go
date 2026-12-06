@@ -21,6 +21,7 @@ import (
 	"app/internal/pwned"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
+	"app/mails"
 	"app/models"
 )
 
@@ -101,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	tenancy.BindSession(r)
 	actions.StampSession(r)
-	_ = auth.SendVerificationLink(r, &user)
+	_ = mails.SendVerificationLink(r, &user)
 	inertia.Flash(r, "status", "Account created. Please verify your email.")
 	return web.RedirectRoute("verification.notice")
 }

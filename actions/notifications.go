@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/notification"
 
 	"app/internal/softdelete"
+	"app/mails"
 	"app/models"
 	"app/modules/settings"
 	"app/notifications"
@@ -70,12 +71,15 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 		n := models.Notification{UserID: userID, Type: typ, Title: title, Body: body}
 		return model.Create(ctx, &n)
 	}
+	sender := mails.SenderFor(ctx)
 	return notification.Send(ctx, notifications.Notice{
-		Type:  typ,
-		Title: title,
-		Body:  body,
-		Mail:  mailOn,
-		InApp: inApp,
+		Type:    typ,
+		Title:   title,
+		Body:    body,
+		Mail:    mailOn,
+		InApp:   inApp,
+		From:    sender.From,
+		ReplyTo: sender.ReplyTo,
 	}, &user)
 }
 

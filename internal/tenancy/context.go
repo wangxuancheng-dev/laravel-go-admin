@@ -70,3 +70,18 @@ func enterPlatform(ctx context.Context) context.Context {
 	ctx = log.WithoutHidden(Platform(ctx), tenantKey)
 	return withState(ctx, State{Scope: module.Platform})
 }
+
+// OnTenantDatabase reports whether ctx's queries reach a workspace's tables:
+// always with tenancy off, and with it on only inside a tenant that hasn't
+// been switched back to the platform database with Platform.
+func OnTenantDatabase(ctx context.Context) bool {
+	if !ConfigFrom(ctx).Enabled {
+		return true
+	}
+	state := From(ctx)
+	if state.Scope != module.Tenant || state.Tenant == nil {
+		return false
+	}
+	platform := state.platform
+	return platform == nil || (db.From(ctx) != platform && platform.Within(ctx) == platform)
+}
