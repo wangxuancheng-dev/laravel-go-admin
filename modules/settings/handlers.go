@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/authz"
 	"app/internal/features"
 	"app/oplog"
 )
@@ -36,8 +37,22 @@ func (f *Form) values() map[string]string {
 
 // save is shared by the web and API handlers; it returns the values it replaced.
 func save(ctx context.Context, form *Form) (map[string]string, error) {
-	before, _ := Map(ctx)
+	before, _ := general(ctx)
 	return before, PutMany(ctx, form.values())
+}
+
+// general returns the settings the main form edits, and not the sections
+// with their own forms, such as the Feishu group's webhook and secret.
+func general(ctx context.Context) (map[string]string, error) {
+	values, err := Map(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		KeySiteName:     values[KeySiteName],
+		KeySupportEmail: values[KeySupportEmail],
+		KeyDefaultTz:    values[KeyDefaultTz],
+	}, nil
 }
 
 func anyValues(values map[string]string) map[string]any {
@@ -49,7 +64,7 @@ func anyValues(values map[string]string) map[string]any {
 }
 
 func Edit(r *web.Request) *web.Response {
-	values, err := Map(r)
+	values, err := general(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -57,11 +72,20 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	bot, err := loadFeishuBot(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// Anyone holding the webhook URL can post to the group...
+	if !authz.Can(r, "settings.manage") && bot.Webhook != "" {
+		bot.Webhook = "********"
+	}
 	return inertia.Render("admin/settings/Edit", inertia.Props{
 		"settings":  values,
 		"watermark": watermark,
 		// Without media protection the tenant has nothing to stamp.
 		"watermark_enabled": features.Enabled(r, features.MediaProtect),
+		"feishu_bot":        bot,
 	})
 }
 
@@ -80,7 +104,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	values, err := Map(r)
+	values, err := general(r)
 	if err != nil {
 		return web.Fail(err)
 	}

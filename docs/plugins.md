@@ -18,11 +18,15 @@ Business features with screens (a shop, campaigns) stay modules.
 ```text
 plugins/feishu/
   go.mod          module plugins/feishu, requires go.laravel.com only
-  feishu.go       the package: New, Register, config
+  feishu.go       the package: New, Register, config, login provider
+  bot.go          group bot notification channel
   feishu_test.go  tests against a fake provider, with laraveltest
 ```
 
-The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go): Feishu / Lark login.
+The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go). It shows both kinds of integration a plugin can add:
+
+- **A login provider** ([feishu.go](../plugins/feishu/feishu.go)): `app.SocialProvider` with a `User` function that reads Feishu's profile API.
+- **A notification channel** ([bot.go](../plugins/feishu/bot.go)): `app.NotificationChannels(BotChannel)`, with a message type (`BotMessage`), a route type (`BotRoute`) and a notifiable interface (`BotNotifiable`). The app sends to it like any channel; see `notifications/group.go`.
 
 ## Writing one
 
@@ -40,6 +44,10 @@ The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go): Feishu / 
 | `SocialLogins(env *config.Env) []social.Provider` | The login page's buttons: the providers the plugin registered and has credentials for (`services.New` collects them) |
 
 Add a hook here when a plugin needs one, not before.
+
+### Where its settings live
+
+A setting for the whole install (the operators' group, OAuth credentials) is an env var the plugin or `services.New` reads. A setting each workspace chooses (its own Feishu group) is stored by the app, in a foundation module such as `settings`, and passed to the plugin per send. A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and secrets are stored encrypted (`crypt.EncryptString`).
 
 ## Installing
 

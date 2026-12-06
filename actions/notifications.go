@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -10,7 +11,10 @@ import (
 
 	"app/internal/softdelete"
 	"app/models"
+	"app/modules/settings"
 	"app/notifications"
+	"app/services"
+	"plugins/feishu"
 )
 
 func NotifyUser(ctx context.Context, userID int64, typ, title, body string) error {
@@ -73,4 +77,31 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 		Mail:  mailOn,
 		InApp: inApp,
 	}, &user)
+}
+
+// NotifyWorkspaceGroup posts a team alert to the workspace's Feishu group,
+// when one is set. A failure is reported, not returned: the people were
+// already notified, and a retry would notify them twice.
+func NotifyWorkspaceGroup(ctx context.Context, title, body string) {
+	route, err := settings.LoadFeishuBotRoute(ctx)
+	if err != nil {
+		laravel.Report(ctx, err)
+		return
+	}
+	notifyGroup(ctx, route, title, body)
+}
+
+// NotifyOperatorsGroup posts a platform alert to the operators' Feishu group
+// (FEISHU_BOT_WEBHOOK), when one is set.
+func NotifyOperatorsGroup(ctx context.Context, title, body string) {
+	notifyGroup(ctx, services.From(ctx).OperatorsFeishuBot(), title, body)
+}
+
+func notifyGroup(ctx context.Context, route feishu.BotRoute, title, body string) {
+	if route.Webhook == "" {
+		return
+	}
+	if err := notification.Send(ctx, notifications.GroupNotice{Title: title, Body: body}, notifications.FeishuGroup(route)); err != nil {
+		laravel.Report(ctx, err)
+	}
 }

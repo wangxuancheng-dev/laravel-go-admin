@@ -8,12 +8,14 @@ import (
 	"go.laravel.com/config"
 
 	"app/internal/tenancy"
+	"plugins/feishu"
 )
 
 type Services struct {
 	tenancy      tenancy.Config
 	pool         *tenancy.Pool
 	socialLogins []string
+	operatorsBot feishu.BotRoute
 }
 
 // socialLoginPackage is an installed package that adds social login
@@ -27,7 +29,14 @@ type socialLoginPackage interface {
 func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Services {
 	return func(env *config.Env, app *laravel.App) Services {
 		cfg := tenancy.ConfigFromEnv(env)
-		s := Services{tenancy: cfg, pool: tenancy.NewPool(cfg.MaxConnections)}
+		s := Services{
+			tenancy: cfg,
+			pool:    tenancy.NewPool(cfg.MaxConnections),
+			operatorsBot: feishu.BotRoute{
+				Webhook: env.String("FEISHU_BOT_WEBHOOK", ""),
+				Secret:  env.String("FEISHU_BOT_SECRET", ""),
+			},
+		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
 				for _, provider := range offers.SocialLogins(env) {
@@ -50,3 +59,7 @@ func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
 // SocialLogins lists the social login providers that installed packages
 // registered and have credentials for.
 func (s *Services) SocialLogins() []string { return s.socialLogins }
+
+// OperatorsFeishuBot is the platform operators' Feishu group, from
+// FEISHU_BOT_WEBHOOK; the zero route when unset.
+func (s *Services) OperatorsFeishuBot() feishu.BotRoute { return s.operatorsBot }

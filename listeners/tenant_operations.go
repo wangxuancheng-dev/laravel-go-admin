@@ -21,5 +21,6 @@ func NotifyOperatorsOfFailedOperation(ctx context.Context, e events.TenantOperat
 	if err != nil {
 		laravel.Report(ctx, err)
 	}
+	actions.NotifyOperatorsGroup(ctx, "Tenant operation failed", body)
 	return nil
 }

@@ -1,12 +1,13 @@
-// Package feishu adds "Continue with Feishu" (or Lark) social login to a
-// Laravel for Go application. Install it by listing it in the application's
-// options:
+// Package feishu connects a Laravel for Go application to Feishu (or Lark):
+// "Continue with Feishu" social login, and a notification channel that posts
+// to group bots (see BotChannel). Install it by listing it in the
+// application's options:
 //
 //	laravel.Options{
 //		Packages: []laravel.Package{feishu.New()},
 //	}
 //
-// and set FEISHU_CLIENT_ID, FEISHU_CLIENT_SECRET and FEISHU_TENANT_KEYS. Its
+// For login, set FEISHU_CLIENT_ID, FEISHU_CLIENT_SECRET and FEISHU_TENANT_KEYS. Its
 // callback URL is /auth/feishu/callback (/auth/lark/callback for Lark).
 //
 // Feishu email addresses are typed in by each organization's administrators,
@@ -49,20 +50,21 @@ type Config struct {
 	OpenURL     string
 }
 
-// Login is the installable package.
-type Login struct {
+// Package is the installable package.
+type Package struct {
 	configure []func(cfg *Config)
 }
 
 // New returns the package. Each configure function runs after the
 // environment is read, so code can override any setting.
-func New(configure ...func(cfg *Config)) *Login {
-	return &Login{configure: configure}
+func New(configure ...func(cfg *Config)) *Package {
+	return &Package{configure: configure}
 }
 
-// Register registers the region's social provider. It fails on an unknown
-// FEISHU_REGION, so a typo stops the application from starting.
-func (l *Login) Register(app *laravel.Registrar) error {
+// Register registers the region's social provider and the group bot
+// channel. It fails on an unknown FEISHU_REGION, so a typo stops the
+// application from starting.
+func (l *Package) Register(app *laravel.Registrar) error {
 	cfg, err := l.config(app.Env())
 	if err != nil {
 		return err
@@ -77,13 +79,14 @@ func (l *Login) Register(app *laravel.Registrar) error {
 		RedirectURI:  cfg.RedirectURI,
 		User:         cfg.user,
 	})
+	app.NotificationChannels(BotChannel)
 
 	return nil
 }
 
 // SocialLogins lists the providers whose credentials are set, so the host
 // application can offer them on its login page.
-func (l *Login) SocialLogins(env *config.Env) []social.Provider {
+func (l *Package) SocialLogins(env *config.Env) []social.Provider {
 	cfg, err := l.config(env)
 	if err != nil || cfg.ClientID == "" || cfg.ClientSecret == "" {
 		return nil
@@ -92,7 +95,7 @@ func (l *Login) SocialLogins(env *config.Env) []social.Provider {
 	return []social.Provider{social.Provider(cfg.Region)}
 }
 
-func (l *Login) config(env *config.Env) (Config, error) {
+func (l *Package) config(env *config.Env) (Config, error) {
 	cfg := Config{
 		Region:       strings.ToLower(strings.TrimSpace(env.String("FEISHU_REGION", "feishu"))),
 		ClientID:     env.String("FEISHU_CLIENT_ID", ""),

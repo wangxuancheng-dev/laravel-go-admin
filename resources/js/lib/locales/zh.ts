@@ -1074,6 +1074,19 @@ export const zh: Record<string, string> = {
     Tiled: '平铺',
     'Opacity (%)': '不透明度（%）',
     'Watermark saved.': '水印设置已保存。',
+    'Feishu group': '飞书群',
+    'Team alerts, such as a plan ending, are also posted to this group by its custom bot.':
+        '套餐即将到期等团队提醒也会通过群里的自定义机器人发到这个群。',
+    'Webhook URL': 'Webhook 地址',
+    'Signing secret': '签名密钥',
+    'Set. Leave empty to keep it.': '已设置，留空则保持不变。',
+    'Only if the bot has signature verification on.': '仅在机器人开启了签名校验时填写。',
+    'Remove the signing secret': '移除签名密钥',
+    'Send test message': '发送测试消息',
+    'Feishu group saved.': '飞书群设置已保存。',
+    'Test message sent.': '测试消息已发送。',
+    'Save a Feishu group webhook first.': '请先保存飞书群的 Webhook 地址。',
+    'Use the webhook URL of a Feishu or Lark custom bot.': '请填写飞书或 Lark 自定义机器人的 Webhook 地址。',
 };
 
 /** Field names as the server words them in validation messages. */

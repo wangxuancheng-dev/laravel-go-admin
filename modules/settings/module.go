@@ -10,6 +10,7 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
 var Module = module.Module{
@@ -42,6 +43,9 @@ func routes(route *routing.Router) {
 		route.Put("/settings", Update).Name("settings.update")
 		route.Middleware(features.Require{Flag: features.MediaProtect}).
 			Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
+		route.Put("/settings/feishu-bot", UpdateFeishuBot).Name("settings.feishu-bot.update")
+		route.Middleware(tenancy.ThrottlePerMinute(5, "feishu-bot-test")).
+			Post("/settings/feishu-bot/test", StoreFeishuBotTest).Name("settings.feishu-bot.test")
 	})
 }
 
