@@ -197,6 +197,11 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                                             <span className="block truncate text-xs text-zinc-700 group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50">
                                                 {file.alt || file.name}
                                             </span>
+                                            {file.alt ? (
+                                                <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                    {file.name}
+                                                </span>
+                                            ) : null}
                                             <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                                                 {[
                                                     mediaDimensions(file),
