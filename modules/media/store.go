@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"log/slog"
 	"path"
 	"path/filepath"
 	"strings"
@@ -36,8 +35,8 @@ type uploadOptions struct {
 // the client's filename never decides how the file is served. Private files
 // go to the private disk and are only served through the app, and are kept
 // byte for byte; a public image loses its camera metadata first, which can
-// say where it was taken. Images also get scaled copies, which the returned
-// file carries in Variants. Uploading bytes the library already holds, with
+// say where it was taken. Images get scaled copies in the background
+// (MakeSizes). Uploading bytes the library already holds, with
 // the same visibility, returns that file instead of storing a second copy,
 // and stored false.
 func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (file MediaFile, stored bool, err error) {
@@ -84,7 +83,7 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 		removeObjects(r, file)
 		return MediaFile{}, false, err
 	}
-	addSizes(r, &file, data)
+	queueSizes(r, file)
 	return file, true, nil
 }
 
@@ -147,7 +146,7 @@ func changeVisibility(ctx context.Context, file *MediaFile, visibility string) e
 	}
 	removeObjects(ctx, old)
 	file.Variants = nil
-	addSizes(ctx, file, data)
+	queueSizes(ctx, *file)
 	return nil
 }
 
@@ -163,16 +162,6 @@ func identicalFile(ctx context.Context, checksum, visibility string) (MediaFile,
 		return MediaFile{}, false, nil
 	}
 	return file, err == nil, err
-}
-
-// addSizes makes file's scaled copies. A failure only costs those copies, so
-// it is logged rather than failing the upload or restore.
-func addSizes(ctx context.Context, file *MediaFile, data []byte) {
-	made, err := makeSizes(ctx, *file, data)
-	if err != nil {
-		slog.WarnContext(ctx, "Making scaled media copies failed.", "media_file_id", file.ID, "error", err)
-	}
-	file.Variants = append(file.Variants, made...)
 }
 
 // removeObjects deletes the file's own disk object.

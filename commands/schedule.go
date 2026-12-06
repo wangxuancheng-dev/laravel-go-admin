@@ -33,6 +33,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
 	s.Call("prune-abandoned-media-chunks", pruneAbandonedMediaChunks).Hourly().OnOneRunner()
 	s.Call("purge-media-trash", purgeMediaTrash).Daily().OnOneRunner()
+	s.Call("prune-orphan-media", pruneOrphanMedia).Daily().OnOneRunner()
 	s.Call("roll-up-tenant-usage", metering.RollUp).Hourly().OnOneRunner()
 	s.Call("remind-ending-plans", RemindEndingPlans).DailyAt("09:00").OnOneRunner()
 }
@@ -81,6 +82,10 @@ func pruneAbandonedMediaChunks(ctx context.Context) error {
 
 func purgeMediaTrash(ctx context.Context) error {
 	return eachMediaLibrary(ctx, media.PurgeTrash)
+}
+
+func pruneOrphanMedia(ctx context.Context) error {
+	return eachMediaLibrary(ctx, media.PruneOrphanObjects)
 }
 
 // eachMediaLibrary runs task on the app's own media library, or with tenancy

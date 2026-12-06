@@ -104,7 +104,9 @@ Uploads are never changed. A record that wants its images watermarked asks for s
 
 Every image gets a thumbnail (192px on its longest side) when it is uploaded or restored, kept as a `thumb` variant next to the file: public for a public file, private for a private one, served through `GET /media/{id}/thumb`. Payloads carry it as `thumb_url`. A private image's thumbnail isn't stamped with the viewer. Images that can't be read have no thumbnail, and lists show the file itself.
 
-Uploads count against the plan's media storage (Platform → Entitlements, `storage_mb`, 0 for unlimited). Usage is the size of every file, trashed ones included, plus their copies. An upload that would go past the limit is refused with a 422; thumbnails and watermarked copies are always made. With tenancy off there is no limit.
+Uploads count against the plan's media storage (Platform → Entitlements, `storage_mb`, 0 for unlimited). Usage is the size of every file, trashed ones included, plus their copies. An upload that would go past the limit is refused with a 422; thumbnails and watermarked copies are always made. With tenancy off there is no limit, nor for a tenant that stores files in its own bucket (the limit guards the platform's storage); the library and the plan page say so.
+
+Thumbnails and medium copies are drawn by the queued `media.MakeSizes` job after an upload, restore, replacement or visibility change, so a large photo doesn't hold up the request; lists show the file itself until they exist. The daily `prune-orphan-media` task deletes stored objects older than a day that no file or copy row names, such as those a crash left between writing an object and its row.
 
 Trashed files are deleted permanently 30 days after they are trashed (`media.TrashDays`, the daily `purge-media-trash` task), unless something still uses them, so they stop counting against storage.
 

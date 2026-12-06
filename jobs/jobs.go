@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/internal/tenancy"
+	"app/modules/media"
 	"app/oplog"
 	"app/seclog"
 )
@@ -20,6 +21,7 @@ var All = []any{
 	ExportOperationLogs{},
 	ExportSecurityLogs{},
 	ImportUsers{},
+	media.MakeSizes{},
 }
 
 // PruneOperationLogs deletes a tenant's operation logs older than Days.

@@ -15,6 +15,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
@@ -426,5 +427,78 @@ func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
 	}
 	if n, _ := model.Query[media.MediaFile]().Count(ctx); n != 1 {
 		t.Fatalf("%d files, want the one that was replaced", n)
+	}
+}
+
+func TestScaledCopiesAreMadeInTheBackground(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	queued := queuetest.New(client, queuetest.Only(media.MakeSizes{}))
+
+	client.ActingAs(&admin).
+		Upload("/media", nil, webtest.File{Field: "file", Name: "wide.png", Content: largePNG(t, 1600, 900)}).
+		AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+	if _, ok := thumbOf(t, ctx, file.ID); ok {
+		t.Fatal("the upload doesn't wait for its copies")
+	}
+	queued.AssertPushed(func(job queuetest.Job[media.MakeSizes]) bool { return job.Job.FileID == file.ID })
+
+	client.ActingAs(&admin).
+		Upload("/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("notes")}).
+		AssertRedirect("/media")
+	queued.AssertPushedTimes[media.MakeSizes](1)
+
+	queuetest.Attempt(t, ctx, media.MakeSizes{FileID: file.ID}).AssertSucceeded()
+	queuetest.Attempt(t, ctx, media.MakeSizes{FileID: file.ID}).AssertSucceeded()
+	n, err := model.Query[media.MediaVariant]().Where("media_file_id", "=", file.ID).Count(ctx)
+	if err != nil || n != 2 {
+		t.Fatalf("%d copies (%v), want a thumbnail and a medium copy, made once", n, err)
+	}
+	queuetest.Attempt(t, ctx, media.MakeSizes{FileID: 999}).AssertSucceeded()
+}
+
+func TestStoredObjectsWithoutARowArePruned(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "kept.png", Content: photo(t)}).AssertRedirect("/media")
+	kept := newestMedia(t, ctx)
+	thumb, _ := thumbOf(t, ctx, kept.ID)
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "trashed.txt", Content: []byte("trashed")}).
+		AssertRedirect("/media")
+	trashed := newestMedia(t, ctx)
+	as.Delete(mediaPath(trashed.ID, "")).AssertRedirect("/media")
+
+	orphans := map[string]string{
+		"public": "media/crashed-upload.png",
+		"local":  "media/private/variants/lost-copy.png",
+	}
+	for disk, path := range orphans {
+		if err := storage.Use(disk).Put(ctx, path, []byte("orphan")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if n, err := media.PruneOrphanObjects(ctx); err != nil || n != 0 {
+		t.Fatalf("pruned %d (%v); a fresh object may still be getting its row", n, err)
+	}
+	client.Travel(25 * time.Hour)
+	if n, err := media.PruneOrphanObjects(ctx); err != nil || n != 2 {
+		t.Fatalf("pruned %d (%v), want the 2 orphans", n, err)
+	}
+	for disk, path := range orphans {
+		if exists, _ := storage.Use(disk).Exists(ctx, path); exists {
+			t.Fatalf("%s:%s is pruned", disk, path)
+		}
+	}
+	for disk, path := range map[string]string{"public": kept.Path, "local": trashed.Path} {
+		if exists, _ := storage.Use(disk).Exists(ctx, path); !exists {
+			t.Fatalf("%s:%s belongs to a file and stays", disk, path)
+		}
+	}
+	if exists, _ := storage.Use("public").Exists(ctx, thumb.Path); !exists {
+		t.Fatal("a copy with a row stays")
 	}
 }

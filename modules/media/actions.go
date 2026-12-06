@@ -86,7 +86,7 @@ func replaceFile(ctx context.Context, file *MediaFile, data []byte, extension, m
 	}
 	removeObjects(ctx, old)
 	file.Variants = nil
-	addSizes(ctx, file, data)
+	queueSizes(ctx, *file)
 	return nil
 }
 
@@ -100,9 +100,7 @@ func restoreFile(ctx context.Context, file *MediaFile) error {
 	if err := softdelete.Restore(ctx, file); err != nil {
 		return err
 	}
-	if data, err := readFile(ctx, *file); err == nil {
-		addSizes(ctx, file, data)
-	}
+	queueSizes(ctx, *file)
 	return nil
 }
 

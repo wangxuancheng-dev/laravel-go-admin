@@ -125,3 +125,15 @@ func PrivateFiles(ctx context.Context, path string) iter.Seq2[string, error] {
 func PrivateLastModified(ctx context.Context, path string) (time.Time, error) {
 	return PrivateDisk(ctx).LastModified(ctx, path)
 }
+
+// PublicFiles lists immediate files under an already tenant-scoped
+// public-disk path.
+func PublicFiles(ctx context.Context, path string) iter.Seq2[string, error] {
+	return PublicDisk(ctx).Files(ctx, path)
+}
+
+// PublicLastModified returns the mtime of an already tenant-scoped
+// public-disk path.
+func PublicLastModified(ctx context.Context, path string) (time.Time, error) {
+	return PublicDisk(ctx).LastModified(ctx, path)
+}
