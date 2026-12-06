@@ -119,7 +119,7 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                                         )}
                                     >
                                         <img
-                                            src={file.url}
+                                            src={file.thumb_url || file.url}
                                             alt=""
                                             className="aspect-square w-full bg-zinc-100 object-cover dark:bg-zinc-900"
                                         />

@@ -117,8 +117,8 @@ func TestWatermarkLeavesImagesItCantStamp(t *testing.T) {
 		"not an image":       {[]byte("%PDF-1.7"), "Acme"},
 		"blank text":         {pngData, "  "},
 	} {
-		if _, _, _, err := watermark(tc.data, stamp{Text: tc.text, Opacity: 0.5}); !errors.Is(err, errNotStampable) {
-			t.Errorf("%s: got %v, want errNotStampable", name, err)
+		if _, _, _, err := watermark(tc.data, stamp{Text: tc.text, Opacity: 0.5}); !errors.Is(err, errUnsupportedImage) {
+			t.Errorf("%s: got %v, want errUnsupportedImage", name, err)
 		}
 	}
 }

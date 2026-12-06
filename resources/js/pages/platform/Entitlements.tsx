@@ -9,7 +9,7 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
-type Quota = { per_minute: number; per_day: number };
+type Quota = { per_minute: number; per_day: number; storage_mb: number };
 
 export default function Entitlements({
     matrix,
@@ -27,7 +27,7 @@ export default function Entitlements({
     const form = useForm({
         matrix: { ...matrix },
         quotas: Object.fromEntries(
-            plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000 }) }]),
+            plans.map((plan) => [plan, { ...(quotas[plan] ?? { per_minute: 60, per_day: 5000, storage_mb: 1024 }) }]),
         ),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
@@ -109,7 +109,7 @@ export default function Entitlements({
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('API quotas')}</CardTitle>
-                        <CardDescription>{t('Use 0 for unlimited daily requests.')}</CardDescription>
+                        <CardDescription>{t('Use 0 for unlimited daily requests or storage.')}</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto overscroll-x-contain">
@@ -119,6 +119,7 @@ export default function Entitlements({
                                         <th className="py-2 pr-4">{t('Plan')}</th>
                                         <th className="py-2 pr-4">{t('Per minute')}</th>
                                         <th className="py-2 pr-4">{t('Per day')}</th>
+                                        <th className="py-2 pr-4">{t('Media storage (MB)')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -142,6 +143,17 @@ export default function Entitlements({
                                                     value={form.data.quotas[plan]?.per_day ?? 0}
                                                     onChange={(e) =>
                                                         setQuota(plan, 'per_day', Number(e.target.value) || 0)
+                                                    }
+                                                />
+                                            </td>
+                                            <td className="py-2 pr-4">
+                                                <Input
+                                                    type="number"
+                                                    min={0}
+                                                    className="w-full max-w-36"
+                                                    value={form.data.quotas[plan]?.storage_mb ?? 0}
+                                                    onChange={(e) =>
+                                                        setQuota(plan, 'storage_mb', Number(e.target.value) || 0)
                                                     }
                                                 />
                                             </td>

@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"log/slog"
 	"path"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,11 @@ type uploadOptions struct {
 // saveBytes stores data, unchanged, under a random name with the detected
 // extension, so the client's filename never decides how the file is served.
 // Private files go to the private disk and are only served through the app.
+// Images also get a thumbnail, which the returned file carries in Variants.
 func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (MediaFile, error) {
+	if err := ensureRoom(r, int64(len(data))); err != nil {
+		return MediaFile{}, err
+	}
 	file := MediaFile{
 		Name:       filepath.Base(name),
 		Mime:       mime,
@@ -59,7 +64,21 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 		removeObjects(r, file)
 		return MediaFile{}, err
 	}
+	addThumbnail(r, &file, data)
 	return file, nil
+}
+
+// addThumbnail makes file's thumbnail. A failure only costs the thumbnail, so
+// it is logged rather than failing the upload or restore.
+func addThumbnail(ctx context.Context, file *MediaFile, data []byte) {
+	thumb, ok, err := makeThumbnail(ctx, *file, data)
+	if err != nil {
+		slog.WarnContext(ctx, "Making a media thumbnail failed.", "media_file_id", file.ID, "error", err)
+		return
+	}
+	if ok {
+		file.Variants = append(file.Variants, thumb)
+	}
 }
 
 // removeObjects deletes the file's own disk object.

@@ -12,6 +12,7 @@ func createPlanQuotasTable(ctx context.Context) error {
 		table.String("plan")
 		table.Integer("per_minute")
 		table.Integer("per_day")
+		table.Integer("storage_mb").Default(0)
 		table.Timestamps()
 
 		table.Unique("plan")

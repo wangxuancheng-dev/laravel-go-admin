@@ -35,6 +35,7 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "media.view"}).Group(func(route *routing.Router) {
 		route.Get("/media", Index).Name("media.index")
 		route.Get("/media/{mediaFile}/file", ShowFile).Name("media.file")
+		route.Get("/media/{mediaFile}/thumb", ShowThumb).Name("media.thumb")
 	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", Store).Name("media.store")
@@ -49,6 +50,7 @@ func apiRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "media.view"}).Group(func(route *routing.Router) {
 		route.Get("/media", APIIndex)
 		route.Get("/media/{mediaFile}/file", ShowFile)
+		route.Get("/media/{mediaFile}/thumb", ShowThumb)
 	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", APIStore)

@@ -1,4 +1,4 @@
-import { requestJSON } from '@/lib/http';
+import { RequestError, requestJSON } from '@/lib/http';
 import type { CursorPaginator } from '@/types';
 
 const CHUNK_BYTES = 512 * 1024;
@@ -17,7 +17,14 @@ export type UploadedMedia = {
     ref: string;
     source?: string;
     visibility?: MediaVisibility;
+    /** Small copy for previews; absent when the file has none. */
+    thumb_url?: string;
 };
+
+/** Why an upload failed, for a toast: the server's reason when it refused the file. */
+export function uploadErrorMessage(t: (key: string) => string, error: unknown): string {
+    return error instanceof RequestError && error.status === 422 ? t(error.message) : t('Upload failed.');
+}
 
 export type MediaVisibility = 'public' | 'private';
 

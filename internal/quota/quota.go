@@ -14,10 +14,12 @@ import (
 	"app/internal/tenancy"
 )
 
-// Limits for API traffic by effective plan.
+// Limits for API traffic and media storage by effective plan; 0 means unlimited
+// (except PerMinute, where 0 turns the per-minute limit off as well).
 type Limits struct {
 	PerMinute int `json:"per_minute"`
 	PerDay    int `json:"per_day"`
+	StorageMB int `json:"storage_mb"`
 }
 
 // Middleware enforces per-tenant API quotas on authenticated /api/v1 traffic.

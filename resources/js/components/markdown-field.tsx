@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { type MediaSource, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
+import { type MediaSource, uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { cn, useBase, useCan } from '@/lib/utils';
 
@@ -111,8 +111,8 @@ export function MarkdownField({
                 const uploaded = await uploadMediaFile(base, file, { source: mediaSource });
                 insertMedia(uploaded);
             }
-        } catch {
-            toast.error(t('Upload failed.'));
+        } catch (error) {
+            toast.error(uploadErrorMessage(t, error));
         } finally {
             setUploading(false);
             if (fileRef.current) fileRef.current.value = '';

@@ -17,8 +17,15 @@ import (
 	"app/internal/tenancy"
 )
 
-// VariantWatermark is a public image's copy stamped with the tenant's watermark.
-const VariantWatermark = "watermark"
+const (
+	// VariantWatermark is a public image's copy stamped with the tenant's watermark.
+	VariantWatermark = "watermark"
+	// VariantThumb is a small copy of an image for lists and pickers.
+	VariantThumb = "thumb"
+)
+
+// thumbFingerprint changes with thumbSize or how thumbnails are drawn.
+const thumbFingerprint = "192-v1"
 
 // MediaVariant is a copy derived from a media file. The file itself is never
 // changed: the copy points back at it, and Fingerprint records what it was
@@ -108,42 +115,69 @@ func watermarkedCopies(ctx context.Context, files []MediaFile) (map[int64]MediaV
 }
 
 func makeWatermarkedCopy(ctx context.Context, file MediaFile, s stamp, fp string) (MediaVariant, bool, error) {
-	data, err := tenancy.GetPublic(ctx, file.Path)
+	data, err := readFile(ctx, file)
 	if err != nil {
 		return MediaVariant{}, false, err
 	}
 	stamped, ext, mime, err := watermark(data, s)
-	if errors.Is(err, errNotStampable) {
+	if errors.Is(err, errUnsupportedImage) {
 		return MediaVariant{}, false, nil
 	}
 	if err != nil {
 		return MediaVariant{}, false, err
 	}
+	variant, err := storeVariant(ctx, file, VariantWatermark, fp, stamped, ext, mime)
+	return variant, err == nil, err
+}
 
-	variant := MediaVariant{
-		MediaFileID: file.ID,
-		Kind:        VariantWatermark,
-		Fingerprint: fp,
-		Path:        tenancy.FilePath(ctx, path.Join("media/variants", uuid.New().String()+"."+ext)),
-		Mime:        mime,
-		Size:        int64(len(stamped)),
+// makeThumbnail stores a small copy of an image for lists and pickers. An
+// image that can't be read simply gets none, and lists show the file itself.
+func makeThumbnail(ctx context.Context, file MediaFile, data []byte) (MediaVariant, bool, error) {
+	if !isImage(file.Mime) {
+		return MediaVariant{}, false, nil
 	}
-	if err := tenancy.PublicDisk(ctx).Put(ctx, variant.Path, stamped); err != nil {
+	small, ext, mime, err := thumbnail(data)
+	if errors.Is(err, errUnsupportedImage) {
+		return MediaVariant{}, false, nil
+	}
+	if err != nil {
 		return MediaVariant{}, false, err
 	}
+	variant, err := storeVariant(ctx, file, VariantThumb, thumbFingerprint, small, ext, mime)
+	return variant, err == nil, err
+}
+
+// storeVariant saves a copy next to its file: on the private disk for a
+// private file, so its copies are no more reachable than it is.
+func storeVariant(ctx context.Context, file MediaFile, kind, fp string, data []byte, ext, mime string) (MediaVariant, error) {
+	disk, dir := tenancy.PublicDisk(ctx), "media/variants"
+	if file.Private() {
+		disk, dir = tenancy.PrivateDisk(ctx), "media/private/variants"
+	}
+	variant := MediaVariant{
+		MediaFileID: file.ID,
+		Kind:        kind,
+		Fingerprint: fp,
+		Path:        tenancy.FilePath(ctx, path.Join(dir, uuid.New().String()+"."+ext)),
+		Mime:        mime,
+		Size:        int64(len(data)),
+	}
+	if err := disk.Put(ctx, variant.Path, data); err != nil {
+		return MediaVariant{}, err
+	}
 	if err := model.Create(ctx, &variant); err != nil {
-		_ = tenancy.DeletePublic(ctx, variant.Path)
+		_ = disk.Delete(ctx, variant.Path)
 		// Another request made the same copy first; the unique key kept one.
 		if winner, findErr := model.Query[MediaVariant]().
 			Where("media_file_id", "=", file.ID).
-			Where("kind", "=", VariantWatermark).
+			Where("kind", "=", kind).
 			Where("fingerprint", "=", fp).
 			First(ctx); findErr == nil {
-			return winner, true, nil
+			return winner, nil
 		}
-		return MediaVariant{}, false, err
+		return MediaVariant{}, err
 	}
-	return variant, true, nil
+	return variant, nil
 }
 
 // dropVariants deletes every copy made from a file. They can be made again,
@@ -155,9 +189,17 @@ func dropVariants(ctx context.Context, fileID int64) error {
 	}
 	for _, variant := range variants {
 		_ = tenancy.DeletePublic(ctx, variant.Path)
+		_ = tenancy.DeletePrivate(ctx, variant.Path)
 	}
 	_, err = model.Query[MediaVariant]().Where("media_file_id", "=", fileID).Delete(ctx)
 	return err
+}
+
+func readFile(ctx context.Context, file MediaFile) ([]byte, error) {
+	if file.Private() {
+		return tenancy.GetPrivate(ctx, file.Path)
+	}
+	return tenancy.GetPublic(ctx, file.Path)
 }
 
 func aliveFiles(ctx context.Context, ids []int64) ([]MediaFile, error) {

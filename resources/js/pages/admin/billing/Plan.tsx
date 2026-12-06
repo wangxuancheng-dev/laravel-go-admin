@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 
 export default function Plan({
     plan,
@@ -14,7 +14,7 @@ export default function Plan({
     plan: string;
     features: string[];
     all_features: string[];
-    quota?: { per_minute: number; per_day: number };
+    quota?: { per_minute: number; per_day: number; storage_mb: number };
     trial_ends_at?: string | null;
     plan_expires_at?: string | null;
 }) {
@@ -78,6 +78,14 @@ export default function Plan({
                                 {t('Per day')}:{' '}
                                 <span className="font-medium">
                                     {quota.per_day > 0 ? quota.per_day : t('Unlimited')}
+                                </span>
+                            </p>
+                            <p>
+                                {t('Media storage')}:{' '}
+                                <span className="font-medium">
+                                    {quota.storage_mb > 0
+                                        ? formatBytes(quota.storage_mb * 1024 * 1024)
+                                        : t('Unlimited')}
                                 </span>
                             </p>
                         </CardContent>

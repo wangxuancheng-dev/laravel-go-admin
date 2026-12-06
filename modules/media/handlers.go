@@ -41,12 +41,14 @@ type usagePayload struct {
 
 type mediaPayload struct {
 	MediaFile
-	URL        string           `json:"url"`
-	Ref        string           `json:"ref"`
-	InUse      bool             `json:"in_use"`
-	UsageCount int              `json:"usage_count"`
-	Usages     []usagePayload   `json:"usages"`
-	Variants   []variantPayload `json:"variants,omitzero"`
+	URL        string         `json:"url"`
+	Ref        string         `json:"ref"`
+	InUse      bool           `json:"in_use"`
+	UsageCount int            `json:"usage_count"`
+	Usages     []usagePayload `json:"usages"`
+	// ThumbURL is a small copy for previews; empty when the file has none.
+	ThumbURL string           `json:"thumb_url,omitempty"`
+	Variants []variantPayload `json:"variants,omitzero"`
 }
 
 type variantPayload struct {
@@ -59,6 +61,15 @@ type variantPayload struct {
 const usagePreviewLimit = 8
 
 func present(r *web.Request, file MediaFile) mediaPayload {
+	return presentFor(r, file, false)
+}
+
+// presentAPI points a private file's links at the token-authorized API routes.
+func presentAPI(r *web.Request, file MediaFile) mediaPayload {
+	return presentFor(r, file, true)
+}
+
+func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 	usages := make([]usagePayload, 0, len(file.Usages))
 	for _, usage := range file.Usages {
 		usages = append(usages, presentUsage(usage))
@@ -71,7 +82,12 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 		count = *file.UsagesCount
 	}
 	var variants []variantPayload
+	thumbURL := ""
 	for _, variant := range file.Variants {
+		if variant.Kind == VariantThumb {
+			thumbURL = thumbLink(r, file, variant, api)
+			continue
+		}
 		variants = append(variants, variantPayload{
 			Kind:      variant.Kind,
 			URL:       tenancy.PublicURL(r, variant.Path),
@@ -80,20 +96,22 @@ func present(r *web.Request, file MediaFile) mediaPayload {
 	}
 	return mediaPayload{
 		MediaFile:  file,
-		URL:        fileURL(r, file, false),
+		URL:        fileURL(r, file, api),
 		Ref:        Ref(file.ID),
 		InUse:      count > 0,
 		UsageCount: count,
 		Usages:     usages,
+		ThumbURL:   thumbURL,
 		Variants:   variants,
 	}
 }
 
-// presentAPI points a private file's URL at the token-authorized API route.
-func presentAPI(r *web.Request, file MediaFile) mediaPayload {
-	payload := present(r, file)
-	payload.URL = fileURL(r, file, true)
-	return payload
+// thumbLink is a thumbnail's public URL, or for a private file its route.
+func thumbLink(ctx context.Context, file MediaFile, thumb MediaVariant, api bool) string {
+	if !file.Private() {
+		return tenancy.PublicURL(ctx, thumb.Path)
+	}
+	return strings.TrimSuffix(fileURL(ctx, file, api), "/file") + "/thumb"
 }
 
 func presentUsage(usage MediaUsage) usagePayload {
@@ -149,7 +167,12 @@ func Index(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.JSON(files)
 	}
+	usage, err := currentUsage(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/media/Index", inertia.Props{
+		"storage": usage,
 		"files":   files,
 		"trash":   q.Trash,
 		"q":       strings.TrimSpace(q.Q),
@@ -315,6 +338,12 @@ func ChunkStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Index == 0 {
+		// Refuse a full library before the client sends every part.
+		if err := ensureRoom(r, form.Chunk.Size); errors.Is(err, errStorageFull) {
+			return web.Invalid("chunk", storageFullMessage)
+		} else if err != nil {
+			return web.Fail(err)
+		}
 		metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
 		meta, _ := json.Marshal(map[string]string{
 			"name":       form.Name,
@@ -385,6 +414,9 @@ func ChunkStore(r *web.Request) *web.Response {
 	uploadID := form.UploadID
 	opts.UploadID = &uploadID
 	file, err := saveBytes(r, assembled, name, extension, mime, opts)
+	if errors.Is(err, errStorageFull) {
+		return web.Invalid("chunk", storageFullMessage)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -451,7 +483,7 @@ func ShowFile(r *web.Request) *web.Response {
 				_, err := w.Write(stamped)
 				return err
 			}).WithHeader("Content-Type", mime).WithHeader("Cache-Control", privateFileCache)
-		case !errors.Is(err, errNotStampable):
+		case !errors.Is(err, errUnsupportedImage):
 			return web.Fail(err)
 		}
 	}
@@ -459,6 +491,32 @@ func ShowFile(r *web.Request) *web.Response {
 }
 
 const privateFileCache = "private, max-age=300"
+
+const storageFullMessage = "Your plan's storage is full. Delete files or upgrade the plan."
+
+// ShowThumb serves a file's thumbnail. A private file's thumbnail isn't
+// stamped with the viewer: at this size there's nothing worth tracing.
+// Without a thumbnail it serves the file, as ShowFile does.
+func ShowThumb(r *web.Request) *web.Response {
+	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
+	if err != nil {
+		return web.Fail(err)
+	}
+	thumb, err := model.Query[MediaVariant]().
+		Where("media_file_id", "=", file.ID).
+		Where("kind", "=", VariantThumb).
+		First(r)
+	if db.IsNotFound(err) {
+		return ShowFile(r)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !file.Private() {
+		return web.Redirect(tenancy.PublicURL(r, thumb.Path))
+	}
+	return web.DiskFile(tenancy.PrivateDisk(r), thumb.Path).WithHeader("Cache-Control", privateFileCache)
+}
 
 // Restore brings back a soft-deleted media file.
 func Restore(r *web.Request) *web.Response {
@@ -473,6 +531,9 @@ func Restore(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &file); err != nil {
 		return web.Fail(err)
+	}
+	if data, err := readFile(r, file); err == nil {
+		addThumbnail(r, &file, data)
 	}
 	inertia.Flash(r, "status", "File restored.")
 	return web.Redirect("/media?trash=1")
@@ -578,6 +639,9 @@ func storeUpload(r *web.Request) (MediaFile, *web.Response) {
 	})
 	if err == errDisallowedType {
 		return file, web.Invalid("file", "This file type is not allowed.")
+	}
+	if errors.Is(err, errStorageFull) {
+		return file, web.Invalid("file", storageFullMessage)
 	}
 	if err == errTooLarge {
 		return file, web.Invalid("file", "The file is too large.")

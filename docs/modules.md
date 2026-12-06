@@ -102,6 +102,10 @@ An upload is public (the default) or private (`visibility=private`). Public file
 
 Uploads are never changed. A record that wants its images watermarked asks for stamped copies where it shows them: an article with `watermark_images` gets `media.ResolveBody(ctx, body, true)`, and calls `media.PrepareWatermarks(ctx, body)` before saving so a failure stops the save. A copy is a row in `media_variants` that points back at its file, keyed by a fingerprint of the watermark settings. Saving or reading the same body again reuses it, and changing the settings makes a new one on next use. Pasting a copy's URL into a body or the library search leads back to the original. Trashing a file deletes its copies.
 
+Every image gets a thumbnail (192px on its longest side) when it is uploaded or restored, kept as a `thumb` variant next to the file: public for a public file, private for a private one, served through `GET /media/{id}/thumb`. Payloads carry it as `thumb_url`. A private image's thumbnail isn't stamped with the viewer. Images that can't be read have no thumbnail, and lists show the file itself.
+
+Uploads count against the plan's media storage (Platform → Entitlements, `storage_mb`, 0 for unlimited). Usage is the size of every file, trashed ones included, plus their copies. An upload that would go past the limit is refused with a 422; thumbnails and watermarked copies are always made. With tenancy off there is no limit.
+
 Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
 
 - jpeg, png, bmp, webp and still gifs are stamped. webp comes out as png, since Go can't encode it. avif, animated gifs and images over 40 megapixels are served as they are.

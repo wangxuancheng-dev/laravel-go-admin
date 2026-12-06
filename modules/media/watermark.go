@@ -2,36 +2,20 @@ package media
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/gif"
-	"image/jpeg"
-	"image/png"
 	"log/slog"
 	"os"
 	"strings"
 	"sync"
 
-	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
-	_ "golang.org/x/image/webp"
 )
-
-// Watermarks are drawn in pure Go so the binary stays static (CGO_ENABLED=0).
-// jpeg, png, bmp, webp and still gifs can be stamped; the result is jpeg for
-// jpeg input and png otherwise, since Go can't encode webp. Animated gifs,
-// avif and anything else are left as they are.
-
-// maxStampPixels keeps a decompression bomb from exhausting memory: decoding
-// holds every pixel, so larger images are stored or served unstamped.
-const maxStampPixels = 40_000_000
-
-var errNotStampable = errors.New("media: image can't be watermarked")
 
 type stamp struct {
 	Text    string
@@ -40,37 +24,25 @@ type stamp struct {
 }
 
 // watermark returns data re-encoded with s drawn on it, with the extension and
-// MIME type of the result, or errNotStampable when the image can't take one.
+// MIME type of the result, or errUnsupportedImage when the image can't take
+// one. Animated gifs are left alone: stamping one frame would drop the rest.
 func watermark(data []byte, s stamp) ([]byte, string, string, error) {
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width*cfg.Height > maxStampPixels || strings.TrimSpace(s.Text) == "" {
-		return nil, "", "", errNotStampable
+	if strings.TrimSpace(s.Text) == "" {
+		return nil, "", "", errUnsupportedImage
+	}
+	src, format, err := decodeImage(data)
+	if err != nil {
+		return nil, "", "", err
 	}
 	if format == "gif" {
 		if all, err := gif.DecodeAll(bytes.NewReader(data)); err != nil || len(all.Image) > 1 {
-			return nil, "", "", errNotStampable
+			return nil, "", "", errUnsupportedImage
 		}
 	}
-	src, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, "", "", errNotStampable
-	}
-
 	canvas := image.NewRGBA(src.Bounds())
 	draw.Draw(canvas, canvas.Bounds(), src, src.Bounds().Min, draw.Src)
 	drawStamp(canvas, s)
-
-	var out bytes.Buffer
-	if format == "jpeg" {
-		if err := jpeg.Encode(&out, canvas, &jpeg.Options{Quality: 90}); err != nil {
-			return nil, "", "", err
-		}
-		return out.Bytes(), "jpg", "image/jpeg", nil
-	}
-	if err := png.Encode(&out, canvas); err != nil {
-		return nil, "", "", err
-	}
-	return out.Bytes(), "png", "image/png", nil
+	return encodeImage(canvas, format, 90)
 }
 
 func drawStamp(canvas *image.RGBA, s stamp) {

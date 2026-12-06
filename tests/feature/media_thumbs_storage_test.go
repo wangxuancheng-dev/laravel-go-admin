@@ -1,0 +1,122 @@
+package feature_test
+
+import (
+	"bytes"
+	"context"
+	"image/png"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+	"go.laravel.com/webtest"
+
+	"app/internal/quota"
+	"app/modules/media"
+)
+
+func thumbOf(t *testing.T, ctx context.Context, fileID int64) (media.MediaVariant, bool) {
+	t.Helper()
+	thumbs, err := model.Query[media.MediaVariant]().
+		Where("media_file_id", "=", fileID).
+		Where("kind", "=", media.VariantThumb).
+		Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(thumbs) == 0 {
+		return media.MediaVariant{}, false
+	}
+	return thumbs[0], true
+}
+
+func TestImagesGetThumbnails(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/media")
+	public := newestMedia(t, ctx)
+	thumb, ok := thumbOf(t, ctx, public.ID)
+	if !ok {
+		t.Fatal("an uploaded image gets a thumbnail")
+	}
+	if _, err := png.Decode(bytes.NewReader(diskBytes(t, ctx, "public", thumb.Path))); err != nil {
+		t.Fatalf("thumbnail doesn't decode: %v", err)
+	}
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
+		AssertRedirect("/media")
+	private := newestMedia(t, ctx)
+	privateThumb, ok := thumbOf(t, ctx, private.ID)
+	if !ok {
+		t.Fatal("a private image gets a thumbnail too")
+	}
+	if exists, _ := storage.Use("public").Exists(ctx, privateThumb.Path); exists {
+		t.Fatal("a private file's thumbnail stays off the public disk")
+	}
+	thumbRoute := "/media/" + strconv.FormatInt(private.ID, 10) + "/thumb"
+	served := as.Get(thumbRoute).AssertOK().AssertHeaderContains("Cache-Control", "private")
+	if served.Body != string(diskBytes(t, ctx, "local", privateThumb.Path)) {
+		t.Fatal("the thumb route serves the private thumbnail")
+	}
+	outsider := userWith(t, client, "outsider@example.com", "dashboard.view")
+	client.ActingAs(&outsider).Get(thumbRoute).AssertForbidden()
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("plain notes")}).AssertRedirect("/media")
+	if _, ok := thumbOf(t, ctx, newestMedia(t, ctx).ID); ok {
+		t.Fatal("files that aren't images get no thumbnail")
+	}
+
+	as.Get("/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Where("files.data", func(files []map[string]any) bool {
+			links := map[float64]string{}
+			for _, file := range files {
+				link, _ := file["thumb_url"].(string)
+				links[file["id"].(float64)] = link
+			}
+			return strings.HasSuffix(links[float64(public.ID)], thumb.Path) &&
+				links[float64(private.ID)] == thumbRoute
+		}).Etc()
+	})
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	api.GetJSON("/api/v1/media?q=plan").AssertOK().AssertJSONPath("data.0.thumb_url", "/api/v1"+thumbRoute)
+
+	id := strconv.FormatInt(public.ID, 10)
+	as.Delete("/media/" + id).AssertRedirect("/media")
+	if _, ok := thumbOf(t, ctx, public.ID); ok {
+		t.Fatal("trashing a file drops its thumbnail")
+	}
+	as.Post("/media/"+id+"/restore", nil).AssertRedirect("/media?trash=1")
+	if _, ok := thumbOf(t, ctx, public.ID); !ok {
+		t.Fatal("restoring a file makes its thumbnail again")
+	}
+}
+
+func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
+		"free":       {PerMinute: 0, StorageMB: 1},
+		"pro":        {PerMinute: 0, StorageMB: 1},
+		"enterprise": {PerMinute: 0, StorageMB: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(quota.Invalidate)
+
+	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
+	half := bytes.Repeat([]byte("a,b\n"), 150_000) // 600 KB of CSV
+	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "first.csv", Content: half}).AssertCreated()
+	refused := api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "second.csv", Content: half}).
+		AssertStatus(http.StatusUnprocessableEntity)
+	if !strings.Contains(refused.Body, "storage is full") {
+		t.Fatalf("want the storage message, got %s", refused.Body)
+	}
+	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "small.txt", Content: []byte("fits")}).
+		AssertCreated()
+}

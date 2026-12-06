@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
-import { uploadMediaFile } from '@/lib/media-upload';
+import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
 import type { CursorPaginator } from '@/types';
@@ -36,6 +36,8 @@ type MediaFile = {
     mime: string;
     size: number;
     url: string;
+    /** Small copy for previews; absent when the file has none. */
+    thumb_url?: string;
     source?: string;
     visibility?: 'public' | 'private';
     /** Copies made from this file, such as watermarked ones; the file itself is unchanged. */
@@ -147,7 +149,7 @@ function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void })
                 aria-label={file.name}
             >
                 <img
-                    src={file.url}
+                    src={file.thumb_url || file.url}
                     alt=""
                     className="h-12 w-12 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 object-cover"
                 />
@@ -161,6 +163,26 @@ function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void })
     );
 }
 
+function StorageUsage({ used, limit }: { used: number; limit: number }) {
+    const t = useT();
+    if (limit <= 0) {
+        return (
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                {t('Storage used: {used}', { used: formatBytes(used) })}
+            </p>
+        );
+    }
+    const percent = Math.min(100, Math.round((used / limit) * 100));
+    return (
+        <div className="max-w-md space-y-1.5">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                {t('Storage used: {used} of {limit}', { used: formatBytes(used), limit: formatBytes(limit) })}
+            </p>
+            <Progress value={percent} />
+        </div>
+    );
+}
+
 export default function MediaIndex({
     files,
     trash = false,
@@ -169,6 +191,7 @@ export default function MediaIndex({
     source = '',
     used = '',
     sources = noSources,
+    storage,
 }: {
     files: CursorPaginator<MediaFile>;
     trash?: boolean;
@@ -177,6 +200,8 @@ export default function MediaIndex({
     source?: string;
     used?: string;
     sources?: SourceOption[];
+    /** Bytes the library takes up; limit 0 means the plan sets none. */
+    storage?: { used: number; limit: number };
 }) {
     const t = useT();
     const base = useBase();
@@ -324,9 +349,10 @@ export default function MediaIndex({
                 });
             }
             toast.success(t('File uploaded.'));
-            router.reload({ only: ['files'] });
-        } catch {
-            toast.error(t('Upload failed.'));
+            router.reload({ only: ['files', 'storage'] });
+        } catch (error) {
+            toast.error(uploadErrorMessage(t, error));
+            router.reload({ only: ['files', 'storage'] });
         } finally {
             setUploading(false);
             setProgress(null);
@@ -367,6 +393,7 @@ export default function MediaIndex({
         >
             <div className="space-y-5">
                 {typeof progress === 'number' ? <Progress value={progress} className="max-w-md" /> : null}
+                {storage ? <StorageUsage used={storage.used} limit={storage.limit} /> : null}
                 <ListFilters
                     list={list}
                     search="q"
