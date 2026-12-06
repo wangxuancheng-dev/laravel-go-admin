@@ -880,7 +880,7 @@ export default function TenantShow({
                                                 value={databaseURL}
                                                 disabled={locked}
                                                 aria-invalid={databaseError ? true : undefined}
-                                                placeholder="postgres://user:pass@host:5432/acme"
+                                                placeholder="postgres://… or mysql://user:pass@host:3306/acme"
                                                 onChange={(e) => setDatabaseURL(e.target.value)}
                                             />
                                             {databaseError ? (

@@ -74,7 +74,7 @@ func (f *TenantForm) Rules() validation.Rules {
 			notPlatformHost,
 			model.Unique[models.TenantDomain]("host"),
 		)),
-		rule.Field(&f.DatabaseURL, rule.Max(500), rule.Regex(`^(sqlite:|postgres://)`)),
+		rule.Field(&f.DatabaseURL, rule.Max(500), rule.Regex(`^(sqlite:|postgres://|mysql://|mariadb://)`)),
 		rule.Field(&f.AdminName, rule.Required, rule.Max(100)),
 		rule.Field(&f.AdminEmail, rule.Required, rule.Email, rule.Max(150)),
 		rule.Field(&f.AdminPassword, rule.Required, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),

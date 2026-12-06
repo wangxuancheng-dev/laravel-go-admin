@@ -72,7 +72,7 @@ export default function TenantForm() {
                             label={t('Database URL (optional, defaults to a SQLite file)')}
                             type="password"
                             autoComplete="off"
-                            placeholder="postgres://user:password@host:5432/tenant"
+                            placeholder="postgres://… or mysql://user:password@host:3306/tenant"
                             value={form.data.database_url}
                             onChange={(e) => form.setData('database_url', e.target.value)}
                             error={form.errors.database_url}

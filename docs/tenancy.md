@@ -132,12 +132,12 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | Operation | Requires | Does |
 |-----------|----------|------|
 | `migrate` | — | Pending migrations + new module permissions. `laravel tenants:migrate` does the same for every tenant after a deploy, recording an operation per tenant so it never overlaps a backup or restore; a busy tenant fails the command. `--queue` hands them to the workers to run in parallel. |
-| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
-| `restore` | suspended | Decrypts `.enc` when needed. SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql`. |
-| `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres database is left for you to drop. |
+| `backup` | — | SQLite: `VACUUM INTO`; Postgres: `pg_dump`; MySQL/MariaDB: `mysqldump --single-transaction`. Made in a temp directory, then streamed to `tenants/{code}/{time}.sqlite|.sql|.mysql.sql` on the backup disk; with `TENANT_BACKUP_ENCRYPT=true` the payload is encrypted with `APP_KEY` and stored as `.enc`. Older backups beyond `TENANT_BACKUP_KEEP` are deleted. |
+| `restore` | suspended | Decrypts `.enc` when needed. SQLite: copies the backup to a new file and points the tenant at it, so no process reads a file swapped under it; the old file is removed by the daily orphan cleanup a day later. Postgres: replays the dump with `psql` in one transaction. MySQL/MariaDB: replays it with `mysql`; MySQL commits each table change, so a restore that fails midway leaves the tables it reached restored. |
+| `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres or MySQL database is left for you to drop. |
 | `migrate_storage` | suspended | Copies `tenants/{id}/` from the shared private and public disks onto the tenant's configured bucket (same relative paths). Requires `storage_config` already saved. |
 
-Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`.
+Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`; MySQL and MariaDB need `mysqldump` / `mysql` (the password goes through a temporary option file, never the command line). Tenant database URLs may be `sqlite:`, `postgres://`, `mysql://` or `mariadb://`, and so may `DATABASE_URL`.
 
 ### Per-tenant file storage (S3 / MinIO)
 
@@ -177,8 +177,8 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
   - `FILES_DISK` (imports, exports, upload chunks) and `PUBLIC_FILES_DISK` (avatars, media) name a shared disk such as `s3`. They default to the framework's `local` and `public` disks, which are directories on one machine: a worker couldn't read an import a web server received, and other web servers would 404 on uploaded media. Tenants with their own `storage_config` use that S3 bucket instead; tenants without one still need the shared disks.
   - `TENANT_BACKUP_DISK` names a shared disk too, or each machine keeps its own backups.
   - The plan feature matrix and API quotas are read from the platform database and cached in each process for 30 seconds, so an edit reaches every server within that time.
-- Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres `max_connections` for (active tenants × that cap × processes).
-- SQLite tenants only suit a single server; use Postgres once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
+- Each process keeps a connection pool per tenant it served. Idle connections close after a minute and a pool unused for an hour is closed, so open connections follow active tenants, at most `TENANCY_DB_MAX_CONNECTIONS` each. Size Postgres or MySQL `max_connections` for (active tenants × that cap × processes).
+- SQLite tenants only suit a single server; use Postgres or MySQL once the app runs on several. A daily task deletes SQLite files no tenant points at any more (older than a day), such as one a restore replaced while another process held it.
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies; `GuardSession` protects you either way.
 - Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` to that proxy's CIDR (see `.env.example`); otherwise IP allowlists, rate limits, and Secure cookies see the proxy address, not the visitor.
 - Rotating `APP_KEY` makes stored tenant URLs and `storage_config` undecryptable; re-encrypt them first.

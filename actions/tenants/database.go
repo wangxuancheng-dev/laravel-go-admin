@@ -12,8 +12,6 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
-	"go.laravel.com/db/postgres"
-	"go.laravel.com/db/sqlite"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
@@ -162,7 +160,7 @@ func checkTenantDatabase(ctx context.Context, dsn string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	conn, err := db.Open(db.Config{URL: dsn, Name: "tenant-check", MaxConnections: 1}, sqlite.Driver, postgres.Driver)
+	conn, err := db.Open(db.Config{URL: dsn, Name: "tenant-check", MaxConnections: 1}, tenancy.Drivers...)
 	if err != nil {
 		return err
 	}

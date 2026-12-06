@@ -1,8 +1,10 @@
 package passkeys
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -119,13 +121,19 @@ func SaveCredential(r *web.Request, userID int64, name string, cred *webauthn.Cr
 		UserID:         userID,
 		Name:           name,
 		CredentialID:   EncodeID(cred.ID),
+		CredentialHash: credentialHash(cred.ID),
 		CredentialJSON: string(raw),
 	})
 }
 
+// credentialHash is the indexed key of a credential ID.
+func credentialHash(id []byte) string {
+	sum := sha256.Sum256([]byte(EncodeID(id)))
+	return hex.EncodeToString(sum[:])
+}
+
 func UpdateCredential(r *web.Request, cred *webauthn.Credential) error {
-	id := EncodeID(cred.ID)
-	row, err := model.Query[models.WebAuthnCredential]().Where("credential_id", "=", id).First(r)
+	row, err := model.Query[models.WebAuthnCredential]().Where("credential_hash", "=", credentialHash(cred.ID)).First(r)
 	if err != nil {
 		return err
 	}

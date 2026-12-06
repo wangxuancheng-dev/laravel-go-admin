@@ -215,7 +215,10 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 	}
 
 	path, ok := sqlitePath(dsn)
-	if !ok {
+	switch {
+	case isMySQL(dsn):
+		return "Registration removed. Drop the MySQL database yourself: " + tenancy.MaskURL(dsn), nil
+	case !ok:
 		return "Registration removed. Drop the Postgres database yourself: " + tenancy.MaskURL(dsn), nil
 	}
 	if err := removeSQLite(path); err != nil {
@@ -296,8 +299,16 @@ func removeSQLite(path string) error {
 }
 
 func driverOf(dsn string) string {
-	if strings.HasPrefix(dsn, "postgres://") {
+	switch {
+	case strings.HasPrefix(dsn, "postgres://"):
 		return "postgres"
+	case isMySQL(dsn):
+		return "mysql"
 	}
 	return "sqlite"
+}
+
+// isMySQL reports whether dsn names a MySQL or MariaDB database.
+func isMySQL(dsn string) bool {
+	return strings.HasPrefix(dsn, "mysql://") || strings.HasPrefix(dsn, "mariadb://")
 }

@@ -21,6 +21,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 
 - Run tests: `go test ./...` (filter by name, e.g. `go test ./tests/feature -run Posts`)
 - Postgres tenant tests: set `TEST_TENANT_POSTGRES_URL` to an empty database they may wipe (e.g. `postgres://postgres@127.0.0.1:5432/tenant_ci?sslmode=disable`), with `pg_dump`/`psql` on the PATH; skipped otherwise, always run in CI
+- MySQL tenant tests: set `TEST_TENANT_MYSQL_URL` to a database they may wipe (e.g. `mysql://root:secret@127.0.0.1:3306/tenant_ci`), with `mysqldump`/`mysql` on the PATH; skipped otherwise, always run in CI
 - Tenancy scope guard: `go test ./tests/lint` (blocks importing `cache` outside `internal/tenancy`, and `rate` keys / `storage` paths that don't come from `tenancy.Key` / `tenancy.FilePath`; also runs in CI)
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `go run . <command>` if the `laravel` CLI is not installed
 - Vet Go: `go vet ./...`

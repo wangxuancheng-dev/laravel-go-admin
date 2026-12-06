@@ -10,11 +10,16 @@ import (
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 
 	"app/models"
 )
+
+// Drivers are the databases the app and its tenants may use: SQLite,
+// Postgres, and MySQL or MariaDB.
+var Drivers = []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver}
 
 // Pool keeps one connection pool per tenant database. Each pool's idle
 // connections close after a minute, and a pool nobody opened for evictAfter is
@@ -65,7 +70,7 @@ func (p *Pool) Open(dsn string) (*db.DB, error) {
 		Name:           "tenant",
 		MaxConnections: p.maxConnections,
 		IdleTimeout:    time.Minute,
-	}, sqlite.Driver, postgres.Driver)
+	}, Drivers...)
 	if err != nil {
 		return nil, err
 	}

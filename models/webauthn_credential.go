@@ -7,6 +7,7 @@ type WebAuthnCredential struct {
 	UserID         int64     `json:"user_id"`
 	Name           string    `json:"name"`
 	CredentialID   string    `json:"credential_id"`
+	CredentialHash string    `json:"-"`
 	CredentialJSON string    `json:"-"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`

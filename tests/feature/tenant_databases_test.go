@@ -26,6 +26,46 @@ func TestPostgresTenantLifecycle(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set TEST_TENANT_POSTGRES_URL to run the Postgres tenant tests")
 	}
+	tenantLifecycleOn(t, dsn, "postgres", "Drop the Postgres database yourself", func(ctx context.Context) error {
+		_, err := db.Unprepared(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+		return err
+	})
+}
+
+// TestMySQLTenantLifecycle needs TEST_TENANT_MYSQL_URL naming a database it
+// may wipe, such as mysql://root:secret@127.0.0.1:3306/tenant_ci, and
+// mysqldump and mysql on the PATH. CI provides both.
+func TestMySQLTenantLifecycle(t *testing.T) {
+	dsn := os.Getenv("TEST_TENANT_MYSQL_URL")
+	if dsn == "" {
+		t.Skip("set TEST_TENANT_MYSQL_URL to run the MySQL tenant tests")
+	}
+	tenantLifecycleOn(t, dsn, "mysql", "Drop the MySQL database yourself", func(ctx context.Context) error {
+		tables, err := db.Table("information_schema.tables").
+			WhereRaw("table_schema = database()").
+			Pluck[string](ctx, "table_name")
+		if err != nil {
+			return err
+		}
+		statements := []string{"SET FOREIGN_KEY_CHECKS = 0"}
+		for _, table := range tables {
+			statements = append(statements, "DROP TABLE `"+table+"`")
+		}
+		statements = append(statements, "SET FOREIGN_KEY_CHECKS = 1")
+		for _, statement := range statements {
+			if _, err := db.Exec(ctx, statement); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// tenantLifecycleOn provisions a tenant on the database dsn names after wipe
+// empties it, then backs it up, restores, migrates, searches its media and
+// deletes it.
+func tenantLifecycleOn(t *testing.T, dsn, driver, deleteMessage string, wipe func(context.Context) error) {
+	t.Helper()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	ctx := client.Context()
@@ -34,7 +74,7 @@ func TestPostgresTenantLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Unprepared(conn.Context(ctx), "DROP SCHEMA public CASCADE; CREATE SCHEMA public"); err != nil {
+	if err := wipe(conn.Context(ctx)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -47,13 +87,13 @@ func TestPostgresTenantLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tenant.DBDriver != "postgres" {
-		t.Fatalf("driver = %q, want postgres", tenant.DBDriver)
+	if tenant.DBDriver != driver {
+		t.Fatalf("driver = %q, want %s", tenant.DBDriver, driver)
 	}
 	browser := client.NewBrowser()
 	browser.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
 		AssertRedirect(acmeURL + "/dashboard")
-	searchesMediaOnPostgres(t, ctx, tenant, browser)
+	searchesMediaIn(t, ctx, tenant, browser)
 
 	backup, err := tenants.Backup(ctx, &tenant)
 	if err != nil {
@@ -89,15 +129,15 @@ func TestPostgresTenantLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(message, "Drop the Postgres database yourself") {
+	if !strings.Contains(message, deleteMessage) {
 		t.Fatalf("delete said %q", message)
 	}
 	client.AssertDatabaseMissing("tenants", db.Values{"code": "acme"})
 }
 
-// searchesMediaOnPostgres runs the library search, whose usage match is
-// written for Postgres's trigram indexes, against a real Postgres database.
-func searchesMediaOnPostgres(t *testing.T, ctx context.Context, tenant models.Tenant, browser *laraveltest.Client) {
+// searchesMediaIn runs the library search, which each database runs its own
+// way, against the tenant's real database.
+func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, browser *laraveltest.Client) {
 	t.Helper()
 	acme, err := tenancy.Enter(ctx, tenant)
 	if err != nil {

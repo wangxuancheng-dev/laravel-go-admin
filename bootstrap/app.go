@@ -6,9 +6,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/db"
-	"go.laravel.com/db/postgres"
-	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
 	"go.laravel.com/validation/rule"
@@ -131,7 +128,7 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Drivers:    tenancy.Drivers,
 		Migrations: migrations.All(),
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,

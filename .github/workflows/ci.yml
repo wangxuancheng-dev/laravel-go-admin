@@ -64,8 +64,22 @@ jobs:
                     --health-interval 5s
                     --health-timeout 5s
                     --health-retries 10
+            # Matches the MySQL 8.0 client tools preinstalled on ubuntu-24.04.
+            mysql:
+                image: mysql:8.0
+                env:
+                    MYSQL_ROOT_PASSWORD: root
+                    MYSQL_DATABASE: tenant_ci
+                ports:
+                    - 3306:3306
+                options: >-
+                    --health-cmd "mysqladmin ping -h 127.0.0.1 -proot"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 20
         env:
             TEST_TENANT_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/tenant_ci?sslmode=disable
+            TEST_TENANT_MYSQL_URL: mysql://root:root@127.0.0.1:3306/tenant_ci
         steps:
             - uses: actions/checkout@v4
 
@@ -98,6 +112,9 @@ jobs:
             - name: PostgreSQL client
               run: pg_dump --version && psql --version
 
+            - name: MySQL client
+              run: mysqldump --version && mysql --version
+
             - name: Go tests
               run: go test ./... -count=1 -timeout 10m
 
@@ -115,6 +132,19 @@ jobs:
                   go run . migrate --force -n
                   go run . db:seed -n
                   go run . upgrade:check
+
+            - name: Migrate and seed smoke (MySQL)
+              run: |
+                  mysql -h 127.0.0.1 -uroot -proot -e "create database platform_ci"
+                  export APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGt5dGVzdA==
+                  export APP_ENV=local
+                  export APP_DEBUG=true
+                  export DATABASE_URL=mysql://root:root@127.0.0.1:3306/platform_ci
+                  export CACHE_STORE=database
+                  export QUEUE_CONNECTION=sync
+                  export SESSION_DRIVER=memory
+                  go run . migrate --force -n
+                  go run . db:seed -n
 
     frontend:
         needs: changes

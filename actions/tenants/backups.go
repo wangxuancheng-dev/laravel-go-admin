@@ -102,8 +102,9 @@ func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
 
 // Backup writes a consistent copy of the tenant's database to the backup
 // disk, then drops backups beyond TENANT_BACKUP_KEEP. SQLite uses VACUUM INTO;
-// Postgres needs pg_dump on the PATH. The copy is made in a local temporary
-// directory first because neither tool can write to object storage.
+// Postgres needs pg_dump on the PATH, and MySQL mysqldump. The copy is made in
+// a local temporary directory first because no tool can write to object
+// storage.
 func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
 	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
 	if err != nil {
@@ -127,6 +128,11 @@ func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
 			return "", err
 		}
 		if _, err := db.Exec(conn.Context(ctx), "VACUUM INTO ?", filepath.Join(tmp, name)); err != nil {
+			return "", err
+		}
+	} else if isMySQL(dsn) {
+		name += mysqlBackupExt
+		if err := mysqlDump(ctx, dsn, filepath.Join(tmp, name)); err != nil {
 			return "", err
 		}
 	} else {
@@ -186,7 +192,9 @@ func pruneBackups(ctx context.Context, disk *storage.Disk, code string) error {
 // copied to a new file that the tenant then points at, so every process
 // switches to it on its next request instead of reading a file replaced under
 // it. A Postgres dump is replayed in place with psql, in one transaction so a
-// failed restore leaves the data as it was.
+// failed restore leaves the data as it was. A MySQL dump is replayed in place
+// with mysql; MySQL commits each table change, so a restore that fails midway
+// leaves the tables it reached restored.
 func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 	backups, err := ListBackups(ctx, tenant.Code)
 	if err != nil {
@@ -201,7 +209,7 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 	}
 	_, isSQLite := sqlitePath(dsn)
 	plainName := strings.TrimSuffix(name, ".enc")
-	if isSQLite != (path.Ext(plainName) == ".sqlite") {
+	if isSQLite != (path.Ext(plainName) == ".sqlite") || isMySQL(dsn) != strings.HasSuffix(plainName, mysqlBackupExt) {
 		return fmt.Errorf("actions: %s doesn't match the tenant's database driver", name)
 	}
 
@@ -230,6 +238,9 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		if err := os.WriteFile(source, []byte(plain), 0o600); err != nil {
 			return err
 		}
+	}
+	if isMySQL(dsn) {
+		return mysqlRestore(ctx, dsn, source)
 	}
 	if !isSQLite {
 		return postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source)

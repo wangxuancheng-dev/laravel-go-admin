@@ -310,17 +310,30 @@ func searchMedia(ctx context.Context, query *model.Builder[MediaFile], term stri
 		return query.WhereIn("id", append(ids, 0)), nil
 	}
 	prefix := queryutil.EscapeLike(term) + "%"
-	postgres := db.From(ctx).Dialect() == db.Postgres
+	switch db.From(ctx).Dialect() {
+	case db.Postgres:
+		// Matching usages as an array, worked out once, lets Postgres join
+		// the three trigram indexes; as EXISTS it would test every file.
+		return query.WhereGroup(func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
+			return q.WhereLike("name", prefix, false).
+				OrWhereLike("alt", prefix, false).
+				OrWhereRaw("id = any(array(select media_file_id from media_usages where label ilike ?))", prefix)
+		}), nil
+	case db.MySQL, db.MariaDB:
+		// Their default collations already ignore case, so a plain like can
+		// range-scan each index; the derived table makes them collect the
+		// matches once instead of testing every file.
+		return query.WhereRaw("id in (select id from ("+
+			"select id from media_files where name like ? "+
+			"union select id from media_files where alt like ? "+
+			"union select media_file_id from media_usages where label like ?) matched)", prefix, prefix, prefix), nil
+	}
 	return query.WhereGroup(func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
-		q = q.WhereLike("name", prefix, false).OrWhereLike("alt", prefix, false)
-		if postgres {
-			// Matching usages as an array, worked out once, lets Postgres join
-			// the three trigram indexes; as EXISTS it would test every file.
-			return q.OrWhereRaw("id = any(array(select media_file_id from media_usages where label ilike ?))", prefix)
-		}
-		return q.OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
-			return u.WhereLike("label", prefix, false)
-		})
+		return q.WhereLike("name", prefix, false).
+			OrWhereLike("alt", prefix, false).
+			OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+				return u.WhereLike("label", prefix, false)
+			})
 	}), nil
 }
 

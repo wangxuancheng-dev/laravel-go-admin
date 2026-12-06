@@ -23,7 +23,7 @@ type Form struct {
 
 func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.DatabaseURL, rule.Required, rule.Max(500), rule.Regex(`^(sqlite:|postgres://)`)),
+		rule.Field(&f.DatabaseURL, rule.Required, rule.Max(500), rule.Regex(`^(sqlite:|postgres://|mysql://|mariadb://)`)),
 	)
 }
 
