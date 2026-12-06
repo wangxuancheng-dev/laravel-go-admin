@@ -94,17 +94,14 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-func listArticles(_ *web.Request, q IndexQuery) *model.Builder[Article] {
+func listArticles(r *web.Request, q IndexQuery) *model.Builder[Article] {
 	scope := softdelete.Alive[Article]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Article]
 	}
 	query := model.Query[Article]().Scope(scope).With("user", "category").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		pattern := queryutil.EscapeLike(term) + "%"
-		query = query.WhereGroup(func(g *model.Builder[Article]) *model.Builder[Article] {
-			return g.WhereLike("title", pattern, false).OrWhereLike("slug", pattern, false)
-		})
+		query = queryutil.WhereStartsWith(r, query, term, "title", "slug")
 	}
 	switch strings.ToLower(strings.TrimSpace(q.Published)) {
 	case "1", "true":

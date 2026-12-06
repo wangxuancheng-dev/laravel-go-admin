@@ -122,6 +122,10 @@ An upload may carry its alt text (`alt`). The Markdown editor uses this for past
 
 The article API lists the body's images in `images`, found by their URL in the resolved body, with `width`, `height` and, when the image has a medium copy and isn't watermarked, a `srcset` such as `…/medium.jpg 1280w, …/full.jpg 1600w`, so a reader can render `<img width height srcset loading="lazy">` without layout shift.
 
+The API also gives a body's library images their file's current alt text where the body has none of its own: an empty alt, or the file name the editor fills in. Alt text written in the body is kept, so alt text added in the library later reaches articles that already show the image.
+
+List searches that match the start of a column use `queryutil.WhereStartsWith` (articles by title or slug, tasks by title), with the columns indexed by `schemautil.SearchIndex` (or `TrigramIndex` for a column that already has a plain index, such as a unique slug), so they stay fast on Postgres and MySQL at hundreds of thousands of rows.
+
 Articles can be filed under one category each (`category_id`, optional). Categories are one level with a name, a slug and a position; users with `articles.categories` create, rename, reorder and delete them from the articles page. Deleting a category leaves its articles uncategorized. API readers list them at `/api/v1/article-categories` and filter articles with `?category=<slug>`.
 
 Files can be renamed, given alt text (used when an image is inserted into Markdown), moved into one level of folders, and switched between public and private, one at a time or in bulk (up to 100). A file in use can't be made private, since its records' readers would lose it; bulk actions skip such files and say so.

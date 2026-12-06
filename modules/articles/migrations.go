@@ -23,14 +23,20 @@ func createArticlesTable(ctx context.Context) error {
 
 		table.Index("user_id")
 		table.Index("deleted_at", "id")
-		table.Index("title")
 		table.Index("published")
 		table.Index("category_id")
 	})
 	if err != nil {
 		return err
 	}
-	return schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug")
+	if err := schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug"); err != nil {
+		return err
+	}
+	if err := schemautil.SearchIndex(ctx, "articles", "title"); err != nil {
+		return err
+	}
+	_, err = schemautil.TrigramIndex(ctx, "articles", "slug")
+	return err
 }
 
 // createArticleCategoriesTable is one level of categories, ordered by

@@ -21,7 +21,9 @@ import (
 var (
 	markdownURLPattern = regexp.MustCompile(`!\[[^\]]*]\(([^)\s]+)\)|\[[^\]]*]\(([^)\s]+)\)`)
 	mediaRefPattern    = regexp.MustCompile(`^media:(\d+)$`)
-	fileRoutePattern   = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/(?:file|thumb|medium)$`)
+	// mediaImagePattern is a Markdown image of a library file: its alt text and id.
+	mediaImagePattern = regexp.MustCompile(`!\[([^\]]*)]\(media:(\d+)\)`)
+	fileRoutePattern  = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/(?:file|thumb|medium)$`)
 )
 
 // Ref is the stable Markdown URL for a media file (disk-independent).
@@ -214,13 +216,15 @@ type BodyImage struct {
 // so nothing location-specific is stored in the database. With watermarked,
 // public images point at their stamped copy instead; if a copy can't be made
 // the refs stay unresolved rather than exposing the originals. It also lists
-// the images whose size is known.
+// the images whose size is known, and gives images the library's current alt
+// text where the body has none of its own (withLibraryAlt).
 func ResolveBody(ctx context.Context, body string, watermarked bool) (string, []BodyImage) {
 	refs, err := resolveRefs(ctx, body, true, watermarked)
 	if err == nil {
 		var images []BodyImage
 		images, err = bodyImages(ctx, refs)
 		if err == nil {
+			body = withLibraryAlt(body, refs)
 			for _, ref := range refs {
 				body = strings.ReplaceAll(body, "("+Ref(ref.file.ID)+")", "("+ref.link+")")
 			}
@@ -229,6 +233,32 @@ func ResolveBody(ctx context.Context, body string, watermarked bool) (string, []
 	}
 	slog.ErrorContext(ctx, "Resolving media refs failed.", "error", err)
 	return body, []BodyImage{}
+}
+
+// withLibraryAlt replaces the alt text of a body's library images with the
+// file's current alt text when the body's is empty or only the file name the
+// editor fills in (with or without its extension), so alt text written in the
+// library later reaches articles that already show the image. Alt text the
+// author wrote in the body is kept.
+func withLibraryAlt(body string, refs []resolvedRef) string {
+	files := make(map[string]MediaFile, len(refs))
+	for _, ref := range refs {
+		if ref.file.Alt != "" {
+			files[strconv.FormatInt(ref.file.ID, 10)] = ref.file
+		}
+	}
+	if len(files) == 0 {
+		return body
+	}
+	return mediaImagePattern.ReplaceAllStringFunc(body, func(image string) string {
+		match := mediaImagePattern.FindStringSubmatch(image)
+		file, ok := files[match[2]]
+		alt := strings.TrimSpace(match[1])
+		if !ok || (alt != "" && alt != file.Name && alt != strings.TrimSuffix(file.Name, path.Ext(file.Name))) {
+			return image
+		}
+		return "![" + strings.NewReplacer("[", "", "]", "").Replace(file.Alt) + "](media:" + match[2] + ")"
+	})
 }
 
 func bodyImages(ctx context.Context, refs []resolvedRef) ([]BodyImage, error) {

@@ -91,10 +91,10 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
-func listTasks(_ *web.Request, q IndexQuery) *model.Builder[Task] {
+func listTasks(r *web.Request, q IndexQuery) *model.Builder[Task] {
 	query := model.Query[Task]().With("user").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		query = query.WhereLike("title", queryutil.EscapeLike(term)+"%", false)
+		query = queryutil.WhereStartsWith(r, query, term, "title")
 	}
 	if q.Status != "" {
 		query = query.Where("status", "=", q.Status)

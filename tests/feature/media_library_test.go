@@ -627,3 +627,34 @@ func TestTheArticleAPIGivesTheSizeOfEachImage(t *testing.T) {
 		t.Fatalf("a small image has one size, got %+v", got)
 	}
 }
+
+func TestArticlesShowTheLibrarysAltTextWhereTheyHaveNoneOfTheirOwn(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	width := 20
+	upload := func(name string) media.MediaFile {
+		width++
+		as.Upload("/media", nil, webtest.File{Field: "file", Name: name, Content: largePNG(t, width, 10)}).AssertRedirect("/media")
+		return newestMedia(t, ctx)
+	}
+	empty, named, captioned, bare := upload("empty.png"), upload("beach.png"), upload("own.png"), upload("bare.png")
+	for _, file := range []media.MediaFile{empty, named, captioned} {
+		as.Put(mediaPath(file.ID, ""), url.Values{"alt": {"Library [alt] " + file.Name}}).AssertOK()
+	}
+
+	body := "![](" + media.Ref(empty.ID) + ") ![beach](" + media.Ref(named.ID) + ") ![My caption](" +
+		media.Ref(captioned.ID) + ") ![bare](" + media.Ref(bare.ID) + ")"
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	shown := api.PostJSON("/api/v1/articles", map[string]any{"title": "Alts", "slug": "alts", "published": true, "body": body}).
+		AssertCreated().JSON[struct {
+		Body string `json:"body"`
+	}]().Body
+
+	for _, want := range []string{"![Library alt empty.png](", "![Library alt beach.png](", "![My caption](", "![bare]("} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("body %q lacks %q", shown, want)
+		}
+	}
+}

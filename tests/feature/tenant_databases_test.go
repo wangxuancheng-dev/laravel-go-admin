@@ -14,8 +14,10 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/articles"
 	"app/modules/media"
 )
 
@@ -181,6 +183,20 @@ func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, br
 	} {
 		if got := found(q); !slices.Equal(got, want) {
 			t.Errorf("q=%q found %v, want %v", q, got, want)
+		}
+	}
+	for _, title := range []string{"Weekly Update", "weekly_notes", "Story"} {
+		if err := model.Create(acme, &articles.Article{UserID: owner.ID, Title: title, Slug: strings.ToLower(strings.ReplaceAll(title, "_", "-"))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for q, want := range map[string]int{"WEEKLY": 2, "weekly_": 1, "weekly%": 0, "story": 1} {
+		got, err := queryutil.WhereStartsWith(acme, model.Query[articles.Article](), q, "title", "slug").Count(acme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("articles starting with %q: %d, want %d", q, got, want)
 		}
 	}
 }

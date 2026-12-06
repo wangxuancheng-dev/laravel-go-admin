@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
 func createTasksTable(ctx context.Context) error {
-	return schema.Create(ctx, "tasks", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "tasks", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.String("title")
@@ -17,7 +19,10 @@ func createTasksTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Index("user_id")
-		table.Index("title")
 		table.Index("status", "id")
 	})
+	if err != nil {
+		return err
+	}
+	return schemautil.SearchIndex(ctx, "tasks", "title")
 }
