@@ -59,7 +59,7 @@ Scaffold a starter with:
 go run . make:module --name=notes
 ```
 
-That writes `modules/<name>/` (module with web and API routes, `actions.go`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
+That writes `modules/<name>/` (module with web and API routes, a sample plan limit on how many records a tenant keeps, enforced in `actions.go`'s `create`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
 1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.

@@ -169,9 +169,17 @@ import (
 // Feature is the plan entitlement that turns the module on for a tenant.
 const Feature = "{{.Name}}"
 
+// Limit caps how many records a tenant's plan allows; create enforces it. A
+// per-period cap (calls a day, orders a month) counts that period in Used and
+// says so in Name. Drop it if the module needs no limit.
+const Limit = "{{.Name}}_records"
+
 var Module = module.Module{
 	Name:     "{{.Name}}",
 	Features: []module.Feature{{"{{"}}Slug: Feature, Name: "{{.Title}}", Tiers: []string{"free", "pro", "enterprise"}}},
+	Limits: []module.Limit{
+		{Slug: Limit, Name: "{{.Title}} records", Tiers: map[string]int{"free": 100, "pro": 10_000}, Used: count},
+	},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "{{.Permission}}.view", Name: "View {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
@@ -223,16 +231,34 @@ const actionsTpl = `package {{.Package}}
 
 import (
 	"context"
+	"errors"
 
 	"go.laravel.com/model"
+
+	"app/internal/quota"
 )
 
 // The web and API handlers both go through these, so a side effect added here
 // reaches every entry point.
 
+var errLimit = errors.New("the plan's {{.Title}} limit is reached")
+
 func create(ctx context.Context, form *Form) ({{.Type}}, error) {
+	used, err := count(ctx)
+	if err != nil {
+		return {{.Type}}{}, err
+	}
+	if quota.Reached(ctx, Limit, used) {
+		return {{.Type}}{}, errLimit
+	}
 	row := {{.Type}}{Title: form.Title}
 	return row, model.Create(ctx, &row)
+}
+
+// count is what the tenant uses of Limit.
+func count(ctx context.Context) (int64, error) {
+	n, err := model.Query[{{.Type}}]().Count(ctx)
+	return int64(n), err
 }
 
 func update(ctx context.Context, row *{{.Type}}, form *Form) error {
@@ -248,6 +274,7 @@ func destroy(ctx context.Context, row *{{.Type}}) error {
 const handlersTpl = `package {{.Package}}
 
 import (
+	"errors"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -299,7 +326,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := create(r, &form); err != nil {
+	if _, err := create(r, &form); errors.Is(err, errLimit) {
+		return web.Invalid("title", "Your plan's limit is reached. Upgrade to add more.")
+	} else if err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "{{.Title}} created.")
@@ -338,6 +367,8 @@ func Destroy(r *web.Request) *web.Response {
 const apiTpl = `package {{.Package}}
 
 import (
+	"errors"
+
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 )
@@ -364,6 +395,9 @@ func APIStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	row, err := create(r, &form)
+	if errors.Is(err, errLimit) {
+		return web.Invalid("title", "Your plan's limit is reached. Upgrade to add more.")
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

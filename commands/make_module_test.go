@@ -33,6 +33,9 @@ func TestScaffoldModuleWritesParseableFiles(t *testing.T) {
 			t.Errorf("module.go lacks %s", want)
 		}
 	}
+	if actions := read(t, filepath.Join(dir, "actions.go")); !strings.Contains(actions, "quota.Reached(ctx, Limit, used)") {
+		t.Error("create does not enforce the plan limit")
+	}
 	if model := read(t, filepath.Join(dir, "teamnotes.go")); !strings.Contains(model, `return "teamnotes"`) {
 		t.Error("model does not pin the migration's table name")
 	}

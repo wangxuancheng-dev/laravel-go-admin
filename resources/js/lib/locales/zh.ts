@@ -726,6 +726,7 @@ export const zh: Record<string, string> = {
     'Tenants can subscribe to it themselves; it needs a Stripe price.': '租户可自行订阅；需设置 Stripe 价格。',
     Order: '排序',
     'Plan created.': '套餐已创建。',
+    "Your plan's limit is reached. Upgrade to add more.": '已达到套餐上限，升级套餐后可继续添加。',
     'Plan saved.': '套餐已保存。',
     'Plan deleted.': '套餐已删除。',
     "Move this plan's tenants to another plan first.": '请先把该套餐的租户换到其他套餐。',
