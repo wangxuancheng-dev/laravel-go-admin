@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { MoreHorizontal } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ export function RecordActions({
     canRestore,
     trash = false,
     deleteBlockedReason,
+    children,
 }: {
     href: string;
     name: string;
@@ -31,6 +33,8 @@ export function RecordActions({
     trash?: boolean;
     /** When delete is blocked, still show the menu with this disabled label. */
     deleteBlockedReason?: string;
+    /** Extra items for a live record, shown between Edit and Delete. */
+    children?: ReactNode;
 }) {
     const t = useT();
     const confirm = useConfirm();
@@ -62,7 +66,7 @@ export function RecordActions({
         );
     }
 
-    if (!canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason) return null;
+    if (!canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason && !children) return null;
 
     return (
         <DropdownMenu>
@@ -113,9 +117,10 @@ export function RecordActions({
                                 <Link href={`${href}/edit`}>{t('Edit')}</Link>
                             </DropdownMenuItem>
                         ) : null}
+                        {children}
                         {canDelete ? (
                             <>
-                                {canEdit ? <DropdownMenuSeparator /> : null}
+                                {canEdit || children ? <DropdownMenuSeparator /> : null}
                                 <DropdownMenuItem
                                     destructive
                                     disabled={busy}
@@ -129,7 +134,7 @@ export function RecordActions({
                             </>
                         ) : deleteBlockedReason ? (
                             <>
-                                {canEdit ? <DropdownMenuSeparator /> : null}
+                                {canEdit || children ? <DropdownMenuSeparator /> : null}
                                 <DropdownMenuItem disabled>{deleteBlockedReason}</DropdownMenuItem>
                             </>
                         ) : null}

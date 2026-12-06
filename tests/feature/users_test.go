@@ -164,7 +164,7 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	if _, err := db.Table("users").Where("id", "=", demo.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
 		t.Fatal(err)
 	}
-	as.Post(path+"/sessions/revoke", url.Values{}).AssertRedirect(path + "/edit")
+	as.From(path+"/edit").Post(path+"/sessions/revoke", url.Values{}).AssertRedirect(path + "/edit")
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "remember_token": nil})
 }
 

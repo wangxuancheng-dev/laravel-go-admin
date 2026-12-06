@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/handlers/sociallogin"
 	"app/handlers/twofactor"
@@ -92,6 +93,7 @@ func Store(r *web.Request) *web.Response {
 		seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, nil)
 	}
 	tenancy.BindSession(r)
+	actions.StampSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }
 

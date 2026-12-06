@@ -113,6 +113,7 @@ func Options() laravel.Options {
 				appmw.IPAllowlist{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
+				appmw.EndRevokedSessions{},
 				authz.LoadUser{},
 				appmw.TrackActivity{},
 				inertia.Middleware{

@@ -167,6 +167,7 @@ func Consume(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	actions.StampSession(r)
 	tenantCode := ""
 	if tenant := tenancy.From(r).Tenant; tenant != nil {
 		tenantCode = tenant.Code

@@ -95,6 +95,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	actions.StampSession(r)
 	_ = auth.SendVerificationLink(r, &user)
 	inertia.Flash(r, "status", "Account created. Please verify your email.")
 	return web.RedirectRoute("verification.notice")

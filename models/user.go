@@ -17,6 +17,7 @@ type User struct {
 	EmailVerifiedAt        *time.Time `json:"email_verified_at"`
 	Password               string     `json:"-"`
 	RememberToken          *string    `json:"-"`
+	SessionVersion         int        `json:"-"`
 	TwoFactorSecret        *string    `json:"-"`
 	TwoFactorRecoveryCodes *string    `json:"-"`
 	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`

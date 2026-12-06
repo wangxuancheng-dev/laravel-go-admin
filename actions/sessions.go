@@ -11,10 +11,17 @@ import (
 	"app/models"
 )
 
+// sessionVersionKey holds the users.session_version a session signed in at.
+const sessionVersionKey = "auth.session_version"
+
 // RevokeSessions ends every browser session for user except the current
 // request's (when that session belongs to user), clears the remember-me
 // token, and deletes personal access tokens plus user-linked API clients so
 // a stolen bearer key cannot outlive "sign out everywhere".
+//
+// Bumping session_version is what ends the sessions: SessionRevoked turns
+// them away on any driver. DestroyOtherSessions only tidies up stores that
+// index sessions by user (database); redis has no such index.
 func RevokeSessions(r *web.Request, user *models.User) error {
 	if err := RevokeAPIAccess(r, user.ID); err != nil {
 		return err
@@ -22,10 +29,37 @@ func RevokeSessions(r *web.Request, user *models.User) error {
 	if err := model.Update(r, user, db.Values{"remember_token": nil}); err != nil {
 		return err
 	}
-	if r.HasSession() {
-		r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
+	if _, err := db.Table("users").WhereEq("id", user.ID).Increment(r, "session_version", 1); err != nil {
+		return err
 	}
+	user.SessionVersion++
+	if !r.HasSession() {
+		return nil
+	}
+	if current := models.CurrentUser(r); current != nil && current.ID == user.ID {
+		r.Session().Put(sessionVersionKey, user.SessionVersion)
+	}
+	r.Session().DestroyOtherSessions(strconv.FormatInt(user.ID, 10))
 	return nil
+}
+
+// StampSession records, at sign-in, the session version the signed-in user is on.
+func StampSession(r *web.Request) {
+	if user := models.CurrentUser(r); user != nil {
+		r.Session().Put(sessionVersionKey, user.SessionVersion)
+	}
+}
+
+// SessionRevoked reports whether user's sessions were revoked after this one
+// signed in. A session with no stamp, from before stamping or restored by a
+// remember-me cookie (which revoking clears), takes the current version.
+func SessionRevoked(r *web.Request, user *models.User) bool {
+	stamped, ok := r.Session().Value[int](sessionVersionKey)
+	if !ok {
+		r.Session().Put(sessionVersionKey, user.SessionVersion)
+		return false
+	}
+	return stamped != user.SessionVersion
 }
 
 // RevokeAPIAccess deletes personal access tokens and user-owned API clients.

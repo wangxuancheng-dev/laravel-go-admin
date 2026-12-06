@@ -72,6 +72,7 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	actions.StampSession(r)
 	seclog.FromRequest(r, models.SecTwoFactorSuccess, &user.ID, user.Email, nil)
 	seclog.FromRequest(r, models.SecLoginSuccess, &user.ID, user.Email, map[string]any{"via": "two_factor"})
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))

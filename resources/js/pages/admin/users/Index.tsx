@@ -1,19 +1,22 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Combobox } from '@/components/combobox';
+import { useConfirm } from '@/components/confirm-dialog';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Page } from '@/components/page';
 import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator, Role, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
@@ -41,12 +44,28 @@ export default function UsersIndex({
     const locale = useLocale();
     const manage = useCan()('users.manage');
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
+    const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
     const list = useListQuery(
         `${base}/users`,
         { q, role_id: roleID ? String(roleID) : '', online: online ? '1' : '' },
         {
             fixed: { trash: trash ? '1' : undefined },
         },
+    );
+    const signOut = useCallback(
+        (user: User) =>
+            confirmThen(
+                () =>
+                    confirm({
+                        title: t('Sign out all sessions for {name}?', { name: user.name }),
+                        description: t('Every browser and device signed in as this user is signed out.'),
+                        confirmLabel: t('Sign out all sessions'),
+                        destructive: true,
+                    }),
+                (opts) => router.post(`${base}/users/${user.id}/sessions/revoke`, {}, opts),
+            ),
+        [base, t, confirm, confirmThen],
     );
     const roleName = (id: string) => roles.find((item) => String(item.id) === id)?.name ?? id;
 
@@ -113,13 +132,25 @@ export default function UsersIndex({
                                   canEdit={!trash}
                                   canDelete={row.original.id !== currentUserId}
                                   trash={trash}
-                              />
+                              >
+                                  {!trash && row.original.id !== currentUserId ? (
+                                      <DropdownMenuItem
+                                          disabled={busy}
+                                          onSelect={(event) => {
+                                              event.preventDefault();
+                                              void signOut(row.original);
+                                          }}
+                                      >
+                                          {t('Sign out all sessions')}
+                                      </DropdownMenuItem>
+                                  ) : null}
+                              </RecordActions>
                           ),
                       }),
                   ]
                 : []),
         ],
-        [base, t, formatDateTime, locale, onlineSince, manage, currentUserId, trash],
+        [base, t, formatDateTime, locale, onlineSince, manage, currentUserId, trash, busy, signOut],
     );
 
     return (

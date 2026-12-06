@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/handlers/twofactor"
 	"app/internal/tenancy"
@@ -29,6 +30,7 @@ func AfterCredential(r *web.Request, user *models.User, remember bool, via strin
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
+	actions.StampSession(r)
 	meta := map[string]any{}
 	if via != "" {
 		meta["via"] = via

@@ -1,8 +1,6 @@
 package usersessionrevokes
 
 import (
-	"strconv"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -11,7 +9,6 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/softdelete"
-	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
 )
@@ -28,7 +25,10 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, &user); err != nil {
 		return web.Fail(err)
 	}
+	if err := actions.ForgetActivity(r, user.ID); err != nil {
+		return web.Fail(err)
+	}
 	seclog.FromRequest(r, models.SecSessionsRevoked, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
 	inertia.Flash(r, "status", "All sessions for this user will be signed out.")
-	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
+	return web.Back()
 }

@@ -32,13 +32,27 @@ func CountOnline(ctx context.Context) (int, error) {
 		Count(ctx)
 }
 
+// ForgetActivity takes a signed-out user off the online list at once, and
+// lets their next sign-in be recorded without waiting out activityInterval.
+func ForgetActivity(ctx context.Context, userID int64) error {
+	if err := tenancy.Cache(ctx).Forget(ctx, activityKey(userID)); err != nil {
+		return err
+	}
+	_, err := db.Table("users").WhereEq("id", userID).Update(ctx, db.Values{"last_active_at": nil})
+	return err
+}
+
 // TouchActivity records that the user made a request now, at most once per
 // activityInterval. It leaves updated_at alone: activity is not an edit.
 func TouchActivity(ctx context.Context, userID int64) error {
-	first, err := tenancy.Cache(ctx).Add(ctx, "activity:"+strconv.FormatInt(userID, 10), true, activityInterval)
+	first, err := tenancy.Cache(ctx).Add(ctx, activityKey(userID), true, activityInterval)
 	if err != nil || !first {
 		return err
 	}
 	_, err = db.Table("users").WhereEq("id", userID).Update(ctx, db.Values{"last_active_at": date.Now(ctx)})
 	return err
+}
+
+func activityKey(userID int64) string {
+	return "activity:" + strconv.FormatInt(userID, 10)
 }

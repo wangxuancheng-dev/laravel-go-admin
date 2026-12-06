@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/models"
+	"app/tests"
 )
 
 func TestConsoleRequestsRecordLastActive(t *testing.T) {
@@ -84,6 +87,60 @@ func TestPlatformConsoleShowsOnlineOperators(t *testing.T) {
 		props.Count("users.data", 1)
 		props.Etc()
 	})
+}
+
+// cookie stands in for redis: neither store can look sessions up by user,
+// so only session_version ends them.
+var sessionDrivers = []string{"database", "cookie"}
+
+func TestSigningOutAUserEndsTheirSessionAndTakesThemOffline(t *testing.T) {
+	for _, driver := range sessionDrivers {
+		t.Run(driver, func(t *testing.T) {
+			client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
+			demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			browser := client.NewBrowser()
+			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
+			browser.Get("/profile").AssertOK()
+			if lastActive(t, client, demo.ID) == nil {
+				t.Fatal("expected the signed-in user to be online")
+			}
+
+			client.ActingAs(&admin).From("/users?online=1").
+				Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/sessions/revoke", url.Values{}).
+				AssertRedirect("/users?online=1")
+
+			if at := lastActive(t, client, demo.ID); at != nil {
+				t.Fatalf("expected the user off the online list, got %v", at)
+			}
+			browser.Get("/profile").AssertRedirect("/login")
+			browser.Get("/profile").AssertRedirect("/login")
+
+			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
+			browser.Get("/profile").AssertOK()
+		})
+	}
+}
+
+func TestSigningOutOtherSessionsKeepsThisOne(t *testing.T) {
+	for _, driver := range sessionDrivers {
+		t.Run(driver, func(t *testing.T) {
+			client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
+			client.Seed("database")
+			login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
+			here := client.NewBrowser()
+			here.Post("/login", login).AssertRedirect("/dashboard")
+			elsewhere := client.NewBrowser()
+			elsewhere.Post("/login", login).AssertRedirect("/dashboard")
+
+			here.From("/profile").Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+
+			here.Get("/profile").AssertOK()
+			elsewhere.Get("/profile").AssertRedirect("/login")
+		})
+	}
 }
 
 func lastActive(t *testing.T, client *laraveltest.Client, id int64) *time.Time {
