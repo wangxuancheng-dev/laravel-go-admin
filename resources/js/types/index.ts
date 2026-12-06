@@ -180,9 +180,19 @@ export type Article = {
     body?: string | null;
     published: boolean;
     watermark_images?: boolean;
+    category_id?: number | null;
+    category?: ArticleCategory | null;
     created_at: string;
     updated_at: string;
     user?: AuthUser | null;
+};
+
+export type ArticleCategory = {
+    id: number;
+    name: string;
+    slug: string;
+    position: number;
+    articles_count?: number;
 };
 
 export type Task = {

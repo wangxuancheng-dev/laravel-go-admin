@@ -23,6 +23,7 @@ type ArticleForm struct {
 	Body            string `json:"body"`
 	Published       bool   `json:"published"`
 	WatermarkImages bool   `json:"watermark_images"`
+	CategoryID      *int64 `json:"category_id"`
 	articleID       int64
 }
 
@@ -36,6 +37,7 @@ func (f *ArticleForm) Rules() validation.Rules {
 			softdelete.Unique[Article]().Ignore(f.articleID),
 		),
 		rule.Field(&f.Body, rule.Max(20000)),
+		rule.Field(&f.CategoryID, model.Exists[ArticleCategory]()),
 	)
 }
 
@@ -46,18 +48,24 @@ func (f *ArticleForm) fill(article *Article) {
 	article.Body = &body
 	article.Published = f.Published
 	article.WatermarkImages = f.WatermarkImages
+	article.CategoryID = f.CategoryID
 }
 
 type IndexQuery struct {
 	Trash     bool   `json:"trash"`
 	Q         string `json:"q"`
 	Published string `json:"published"`
+	// Category is a category id, "none" for uncategorized articles, or "" for all.
+	Category string `json:"category"`
+	// categorySlug narrows to the category with that slug, for API readers.
+	categorySlug string
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Published, rule.In("", "1", "0", "true", "false")),
+		rule.Field(&q.Category, rule.Max(20), rule.Regex(`^(|none|[0-9]+)$`)),
 	)
 }
 
@@ -70,6 +78,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	categories, err := listCategories(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("admin/articles/Index", inertia.Props{
 		"articles":   articles.WithQueryString(),
@@ -77,6 +89,8 @@ func Index(r *web.Request) *web.Response {
 		"trash":      q.Trash,
 		"q":          strings.TrimSpace(q.Q),
 		"published":  normalizePublished(q.Published),
+		"category":   q.Category,
+		"categories": categories,
 	})
 }
 
@@ -85,7 +99,7 @@ func listArticles(_ *web.Request, q IndexQuery) *model.Builder[Article] {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Article]
 	}
-	query := model.Query[Article]().Scope(scope).With("user").OrderByDesc("id")
+	query := model.Query[Article]().Scope(scope).With("user", "category").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		pattern := queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[Article]) *model.Builder[Article] {
@@ -97,6 +111,16 @@ func listArticles(_ *web.Request, q IndexQuery) *model.Builder[Article] {
 		query = query.Where("published", "=", true)
 	case "0", "false":
 		query = query.Where("published", "=", false)
+	}
+	switch {
+	case q.categorySlug != "":
+		query = query.WhereHas("category", func(c *model.Builder[ArticleCategory]) *model.Builder[ArticleCategory] {
+			return c.Where("slug", "=", q.categorySlug)
+		})
+	case q.Category == "none":
+		query = query.WhereNull("category_id")
+	case q.Category != "":
+		query = query.Where("category_id", "=", q.Category)
 	}
 	return query
 }
@@ -113,9 +137,14 @@ func normalizePublished(value string) string {
 }
 
 func Create(r *web.Request) *web.Response {
+	categories, err := listCategories(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/articles/Form", inertia.Props{
 		"article":    nil,
 		"media_urls": map[string]string{},
+		"categories": categories,
 	})
 }
 
@@ -149,9 +178,14 @@ func Edit(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	categories, err := listCategories(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/articles/Form", inertia.Props{
 		"article":    article,
 		"media_urls": mediaURLs,
+		"categories": categories,
 	})
 }
 

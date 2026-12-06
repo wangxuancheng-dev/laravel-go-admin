@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { SelectField, TextField } from '@/components/form-fields';
 import { MarkdownField } from '@/components/markdown-field';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -9,14 +9,16 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { slugify } from '@/lib/utils';
-import type { Article } from '@/types';
+import type { Article, ArticleCategory } from '@/types';
 
 export default function ArticleForm({
     article,
     media_urls = {},
+    categories = [],
 }: {
     article: Article | null;
     media_urls?: Record<string, string>;
+    categories?: ArticleCategory[];
 }) {
     const t = useT();
     const title = article ? t('Edit article') : t('New article');
@@ -26,6 +28,7 @@ export default function ArticleForm({
         body: article?.body ?? '',
         published: article?.published ?? false,
         watermark_images: article?.watermark_images ?? false,
+        category_id: article?.category_id ? String(article.category_id) : '',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     // A new article's slug follows its title until the user edits the slug.
@@ -33,6 +36,7 @@ export default function ArticleForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        form.transform((data) => ({ ...data, category_id: data.category_id ? Number(data.category_id) : null }));
         if (article) form.put(`/articles/${article.id}`);
         else form.post('/articles');
     }
@@ -68,6 +72,20 @@ export default function ArticleForm({
                             }}
                             error={form.errors.slug}
                         />
+                        {categories.length > 0 ? (
+                            <SelectField
+                                id="category_id"
+                                label={t('Category')}
+                                value={form.data.category_id}
+                                onChange={(value) => form.setData('category_id', value)}
+                                options={[
+                                    { value: '', label: t('Uncategorized') },
+                                    ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+                                ]}
+                                allowEmpty
+                                error={form.errors.category_id}
+                            />
+                        ) : null}
                         <MarkdownField
                             id="body"
                             label={t('Body')}

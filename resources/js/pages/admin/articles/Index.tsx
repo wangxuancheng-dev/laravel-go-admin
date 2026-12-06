@@ -1,7 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
+import { FolderCog } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { ArticleCategoriesDialog } from '@/components/article-categories-dialog';
 import { BulkBar } from '@/components/bulk-bar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
@@ -16,9 +18,10 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Article, Paginator, SharedProps } from '@/types';
+import type { Article, ArticleCategory, Paginator, SharedProps } from '@/types';
 
 const column = createColumnHelper<Article>();
+const noCategories: ArticleCategory[] = [];
 
 export default function ArticlesIndex({
     articles,
@@ -26,12 +29,17 @@ export default function ArticlesIndex({
     trash = false,
     q = '',
     published = '',
+    category = '',
+    categories = noCategories,
 }: {
     articles: Paginator<Article>;
     manage_all: boolean;
     trash?: boolean;
     q?: string;
     published?: string;
+    /** A category id, "none" for uncategorized articles, or "" for all. */
+    category?: string;
+    categories?: ArticleCategory[];
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -40,15 +48,16 @@ export default function ArticlesIndex({
     const canEdit = can('articles.update');
     const canDelete = can('articles.delete');
     const confirm = useConfirm();
-    const { busy, confirmThen } = useVisitLock();
+    const { busy, run, confirmThen } = useVisitLock();
     const selectable = !trash && (canEdit || canDelete);
+    const [categoriesOpen, setCategoriesOpen] = useState(false);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const selectedIds = Object.keys(rowSelection)
         .filter((id) => rowSelection[id])
         .map(Number);
     const list = useListQuery(
         '/articles',
-        { q, published },
+        { q, published, category },
         {
             fixed: { trash: trash ? '1' : undefined },
             onVisit: () => setRowSelection({}),
@@ -69,6 +78,18 @@ export default function ArticlesIndex({
                     confirmLabel: next ? t('Publish') : t('Unpublish'),
                 }),
             (opts) => router.post('/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
+            { onSuccess: () => setRowSelection({}) },
+        );
+    }
+
+    function bulkCategorize(value: string) {
+        run(
+            (opts) =>
+                router.post(
+                    '/articles/bulk-categorize',
+                    { ids: selectedIds, category_id: value === 'none' ? null : Number(value) },
+                    opts,
+                ),
             { onSuccess: () => setRowSelection({}) },
         );
     }
@@ -111,6 +132,12 @@ export default function ArticlesIndex({
             column.accessor('slug', {
                 header: t('Slug'),
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
+            }),
+            column.accessor((row) => row.category?.name ?? '', {
+                id: 'category',
+                header: t('Category'),
+                cell: (info) =>
+                    info.getValue() || <span className="text-zinc-400 dark:text-zinc-500">{t('Uncategorized')}</span>,
             }),
             column.accessor((row) => row.user?.name ?? '-', {
                 id: 'author',
@@ -157,6 +184,12 @@ export default function ArticlesIndex({
             title={trash ? t('Articles trash') : t('Articles')}
             actions={
                 <div className="flex gap-2">
+                    {can('articles.categories') && !trash && (
+                        <Button type="button" variant="outline" onClick={() => setCategoriesOpen(true)}>
+                            <FolderCog className="h-4 w-4" />
+                            {t('Categories')}
+                        </Button>
+                    )}
                     {(canEdit || canDelete) && <TrashToggle href="/articles" trash={trash} params={list.params} />}
                     {can('articles.create') && !trash && (
                         <Button asChild>
@@ -176,8 +209,31 @@ export default function ArticlesIndex({
                             label: t('Status'),
                             display: (value) => (value === '1' ? t('Published') : t('Draft')),
                         },
+                        category: {
+                            label: t('Category'),
+                            display: (value) =>
+                                value === 'none'
+                                    ? t('Uncategorized')
+                                    : (categories.find((c) => String(c.id) === value)?.name ?? value),
+                        },
                     }}
                 >
+                    <FilterField id="category" label={t('Category')}>
+                        <select
+                            id="category"
+                            className={filterSelectClass}
+                            value={list.values.category}
+                            onChange={(e) => list.set({ category: e.target.value })}
+                        >
+                            <option value="">{t('All categories')}</option>
+                            <option value="none">{t('Uncategorized')}</option>
+                            {categories.map((c) => (
+                                <option key={c.id} value={String(c.id)}>
+                                    {c.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FilterField>
                     <FilterField id="published" label={t('Status')}>
                         <select
                             id="published"
@@ -195,6 +251,25 @@ export default function ArticlesIndex({
                     <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
                         {canEdit && (
                             <>
+                                {categories.length > 0 && (
+                                    <select
+                                        aria-label={t('Move to category')}
+                                        className={filterSelectClass}
+                                        value=""
+                                        disabled={busy}
+                                        onChange={(e) => bulkCategorize(e.target.value)}
+                                    >
+                                        <option value="" disabled>
+                                            {t('Move to category…')}
+                                        </option>
+                                        <option value="none">{t('Uncategorized')}</option>
+                                        {categories.map((c) => (
+                                            <option key={c.id} value={String(c.id)}>
+                                                {c.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
                                 <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkPublish(true)}>
                                     {t('Publish')}
                                 </Button>
@@ -229,6 +304,7 @@ export default function ArticlesIndex({
                 />
                 <Pagination paginator={articles} />
             </div>
+            <ArticleCategoriesDialog categories={categories} open={categoriesOpen} onOpenChange={setCategoriesOpen} />
         </Page>
     );
 }

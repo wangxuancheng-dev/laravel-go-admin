@@ -17,5 +17,5 @@ func (e Updated) WebhookPayload() map[string]any { return webhookPayload(e.Artic
 func (e Deleted) WebhookPayload() map[string]any { return webhookPayload(e.Article) }
 
 func webhookPayload(a Article) map[string]any {
-	return map[string]any{"id": a.ID, "title": a.Title, "slug": a.Slug}
+	return map[string]any{"id": a.ID, "title": a.Title, "slug": a.Slug, "category_id": a.CategoryID}
 }

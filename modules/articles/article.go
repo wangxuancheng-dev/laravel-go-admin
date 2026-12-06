@@ -15,12 +15,28 @@ type Article struct {
 	Slug      string  `json:"slug"`
 	Body      *string `json:"body"`
 	Published bool    `json:"published"`
+	// CategoryID is the one category the article is filed under, if any.
+	CategoryID *int64 `json:"category_id"`
 	// WatermarkImages serves the body's public images as stamped copies.
 	WatermarkImages bool         `json:"watermark_images"`
 	CreatedAt       time.Time    `json:"created_at"`
 	UpdatedAt       time.Time    `json:"updated_at"`
 	DeletedAt       *time.Time   `json:"deleted_at,omitempty"`
-	User            *models.User `json:"user,omitzero" model:"belongs_to"`
+	User            *models.User     `json:"user,omitzero" model:"belongs_to"`
+	Category        *ArticleCategory `json:"category,omitzero" model:"belongs_to,foreign_key=category_id"`
+}
+
+// ArticleCategory groups articles for readers, such as a site's sections.
+// Categories are one level, in the order Position gives.
+type ArticleCategory struct {
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	Slug          string    `json:"slug"`
+	Position      int       `json:"position"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	ArticlesCount *int      `json:"articles_count,omitzero" model:"count"`
+	Articles      []Article `json:"-" model:"has_many,foreign_key=category_id"`
 }
 
 // Active keeps articles that have not been soft-deleted.

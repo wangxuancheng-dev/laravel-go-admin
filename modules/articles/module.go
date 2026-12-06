@@ -20,6 +20,9 @@ import (
 // update and delete permissions cover only the user's own articles.
 const ManageAll = "articles.manage"
 
+// ManageCategories lets a user create, rename, order and delete categories.
+const ManageCategories = "articles.categories"
+
 var Module = module.Module{
 	Name: "articles",
 	Tenant: module.Console{
@@ -29,11 +32,13 @@ var Module = module.Module{
 			{Slug: "articles.update", Name: "Update articles", Group: "Articles", Roles: []string{"editor"}},
 			{Slug: "articles.delete", Name: "Delete articles", Group: "Articles"},
 			{Slug: ManageAll, Name: "Manage everyone's articles", Group: "Articles"},
+			{Slug: ManageCategories, Name: "Manage article categories", Group: "Articles"},
 		},
 		Menus: []module.MenuItem{
 			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Feature: "articles", Section: "Content", Order: 210},
 		},
 		Migrations: []db.Migration{
+			{Name: "2026_12_03_093015_create_article_categories_table", Run: createArticleCategoriesTable},
 			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
 		},
 		Routes:        routes,
@@ -45,8 +50,16 @@ var Module = module.Module{
 
 func routes(route *routing.Router) {
 	route.Middleware(features.Require{Flag: "articles"}).Group(func(route *routing.Router) {
-		route.Middleware(authz.Permission{Slug: "articles.view"}).
-			Get("/articles", Index).Name("articles.index")
+		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
+			route.Get("/articles", Index).Name("articles.index")
+			route.Get("/article-categories", CategoryIndex).Name("articles.categories.index")
+		})
+		route.Middleware(authz.Permission{Slug: ManageCategories}).Group(func(route *routing.Router) {
+			route.Post("/article-categories", CategoryStore).Name("articles.categories.store")
+			route.Put("/article-categories/order", CategoryOrderUpdate).Name("articles.categories.order")
+			route.Put("/article-categories/{articleCategory}", CategoryUpdate).Name("articles.categories.update")
+			route.Delete("/article-categories/{articleCategory}", CategoryDestroy).Name("articles.categories.destroy")
+		})
 		route.Middleware(authz.Permission{Slug: "articles.create"}).Group(func(route *routing.Router) {
 			route.Get("/articles/create", Create).Name("articles.create")
 			route.Post("/articles", Store).Name("articles.store")
@@ -55,6 +68,7 @@ func routes(route *routing.Router) {
 			route.Get("/articles/{article}/edit", Edit).Name("articles.edit")
 			route.Put("/articles/{article}", Update).Name("articles.update")
 			route.Post("/articles/bulk-publish", BulkPublish).Name("articles.bulk-publish")
+			route.Post("/articles/bulk-categorize", BulkCategorize).Name("articles.bulk-categorize")
 		})
 		route.Middleware(authz.Permission{Slug: "articles.delete"}).Group(func(route *routing.Router) {
 			route.Delete("/articles/{article}", Destroy).Name("articles.destroy")
@@ -91,6 +105,7 @@ func apiRoutes(route *routing.Router) {
 		route.Middleware(authz.Permission{Slug: "articles.view"}).Group(func(route *routing.Router) {
 			route.Get("/articles", APIIndex)
 			route.Get("/articles/{article}", APIShow)
+			route.Get("/article-categories", CategoryIndex)
 		})
 		route.Middleware(authz.Permission{Slug: "articles.create"}).
 			Post("/articles", APIStore)

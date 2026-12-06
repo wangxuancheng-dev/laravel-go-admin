@@ -57,6 +57,46 @@ func BulkPublish(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+type BulkCategorizeForm struct {
+	IDs []int64 `json:"ids"`
+	// CategoryID is the category to file the articles under; null takes them out of any.
+	CategoryID *int64 `json:"category_id"`
+}
+
+func (f *BulkCategorizeForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.IDs, rule.Required, rule.Min(1), rule.Max(100)),
+		rule.Field(&f.CategoryID, model.Exists[ArticleCategory]()),
+	)
+}
+
+// BulkCategorize files the selected articles the user may change under one category.
+func BulkCategorize(r *web.Request) *web.Response {
+	form, err := r.Validate[BulkCategorizeForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	articles, err := actionable(r).WhereIn("id", form.IDs).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(articles) == 0 {
+		inertia.Flash(r, "error", "No matching articles to update.")
+		return web.Back()
+	}
+
+	if _, err := model.Query[Article]().WhereIn("id", articleIDs(articles)).Update(r, db.Values{"category_id": form.CategoryID}); err != nil {
+		return web.Fail(err)
+	}
+	for _, article := range articles {
+		article.CategoryID = form.CategoryID
+		events.Publish(r, Updated{Article: article})
+	}
+
+	inertia.Flash(r, "status", "Articles updated.")
+	return web.Back()
+}
+
 // BulkDestroy moves the selected articles the user may change to the trash.
 func BulkDestroy(r *web.Request) *web.Response {
 	form, err := r.Validate[BulkIDs]()

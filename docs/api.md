@@ -86,7 +86,8 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET` | `/api/v1/security-logs?from=&to=&tz=&event=&email=` | `security.view` |
 | `GET` | `/api/v1/security-logs/export?…` | `security.view` (CSV, max 5 000 rows) |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
-| CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated) |
+| CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated, `?category=<slug>` narrows it; each article carries its `category`) |
+| `GET` | `/api/v1/article-categories` | `articles.view` (in their order, with `articles_count`) |
 | CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`; list is cursor-paginated) |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/media-folders` | `media.view` |

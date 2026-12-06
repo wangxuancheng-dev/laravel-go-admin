@@ -15,6 +15,7 @@ func createArticlesTable(ctx context.Context) error {
 		table.String("title")
 		table.String("slug")
 		table.Text("body").Nullable()
+		table.ForeignID("category_id").Nullable().References("article_categories").NullOnDelete()
 		table.Boolean("published").Default(false)
 		table.Boolean("watermark_images").Default(false)
 		table.Timestamps()
@@ -24,9 +25,26 @@ func createArticlesTable(ctx context.Context) error {
 		table.Index("deleted_at", "id")
 		table.Index("title")
 		table.Index("published")
+		table.Index("category_id")
 	})
 	if err != nil {
 		return err
 	}
 	return schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug")
+}
+
+// createArticleCategoriesTable is one level of categories, ordered by
+// position: a site's sections, without a tree to move and merge.
+func createArticleCategoriesTable(ctx context.Context) error {
+	return schema.Create(ctx, "article_categories", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("slug")
+		table.Integer("position").Default(0)
+		table.Timestamps()
+
+		table.Unique("name")
+		table.Unique("slug")
+		table.Index("position")
+	})
 }

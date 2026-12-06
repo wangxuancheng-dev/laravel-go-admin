@@ -2,6 +2,8 @@ package articles
 
 import (
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
@@ -9,8 +11,22 @@ import (
 	"app/modules/media"
 )
 
+// APIQuery narrows the API's article list.
+type APIQuery struct {
+	// Category is a category's slug.
+	Category string `json:"category"`
+}
+
+func (q *APIQuery) Rules() validation.Rules {
+	return validation.For(q, rule.Field(&q.Category, rule.Max(100)))
+}
+
 func APIIndex(r *web.Request) *web.Response {
-	articles, err := listArticles(r, IndexQuery{}).CursorPaginate(r, r.Page(15))
+	q, err := r.Query[APIQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	articles, err := listArticles(r, IndexQuery{categorySlug: q.Category}).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -22,7 +38,7 @@ func APIShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Load(r, &article, "user"); err != nil {
+	if err := model.Load(r, &article, "user", "category"); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(presentAPI(r, article))
