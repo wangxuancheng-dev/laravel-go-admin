@@ -130,6 +130,7 @@ func purge(ctx context.Context, file MediaFile) (bool, error) {
 	if err := softdelete.ForceDelete(ctx, &file); err != nil {
 		return false, err
 	}
+	forgetUsedBytes(ctx)
 	removeObjects(ctx, file)
 	return true, nil
 }

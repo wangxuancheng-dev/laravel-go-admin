@@ -3,6 +3,8 @@ package media
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
 
 	"go.laravel.com/model"
 
@@ -23,17 +25,13 @@ type storageUsage struct {
 }
 
 func currentUsage(ctx context.Context) (storageUsage, error) {
-	files, err := model.Query[MediaFile]().Sum[int64](ctx, "size")
-	if err != nil {
-		return storageUsage{}, err
-	}
-	variants, err := model.Query[MediaVariant]().Sum[int64](ctx, "size")
+	used, err := usedBytes(ctx)
 	if err != nil {
 		return storageUsage{}, err
 	}
 	tenant := tenancy.From(ctx).Tenant
 	return storageUsage{
-		Used:       files + variants,
+		Used:       used,
 		Limit:      quota.StorageLimit(ctx),
 		OwnStorage: tenant != nil && tenancy.StorageConfigured(*tenant),
 	}, nil
@@ -51,4 +49,34 @@ func ensureRoom(ctx context.Context, size int64) error {
 		return errStorageFull
 	}
 	return nil
+}
+
+const usedBytesKey = "media:used-bytes"
+
+// usedBytes sums every file and copy, which reads the whole library, so the
+// total is kept for a minute and dropped whenever a file or copy is stored,
+// resized or deleted (forgetUsedBytes).
+func usedBytes(ctx context.Context) (int64, error) {
+	store := tenancy.Cache(ctx)
+	if used, ok, err := store.Get[int64](ctx, usedBytesKey); err == nil && ok {
+		return used, nil
+	}
+	files, err := model.Query[MediaFile]().Sum[int64](ctx, "size")
+	if err != nil {
+		return 0, err
+	}
+	variants, err := model.Query[MediaVariant]().Sum[int64](ctx, "size")
+	if err != nil {
+		return 0, err
+	}
+	if err := store.Put(ctx, usedBytesKey, files+variants, time.Minute); err != nil {
+		slog.WarnContext(ctx, "Caching media storage use failed.", "error", err)
+	}
+	return files + variants, nil
+}
+
+func forgetUsedBytes(ctx context.Context) {
+	if err := tenancy.Cache(ctx).Forget(ctx, usedBytesKey); err != nil {
+		slog.WarnContext(ctx, "Forgetting media storage use failed.", "error", err)
+	}
 }

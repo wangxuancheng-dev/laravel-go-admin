@@ -295,7 +295,7 @@ var idSearchPattern = regexp.MustCompile(`^(?:#|media:)(\d+)$`)
 // "media:12" is that file; a URL is the file it serves (a copy's URL finds
 // its original); anything else matches the start of a file's name or alt
 // text, or of the title of a record that uses it. Prefix matches keep the
-// indexes usable at library scale.
+// trigram indexes usable at library scale on Postgres.
 func searchMedia(ctx context.Context, query *model.Builder[MediaFile], term string) (*model.Builder[MediaFile], error) {
 	switch {
 	case term == "":
@@ -310,12 +310,17 @@ func searchMedia(ctx context.Context, query *model.Builder[MediaFile], term stri
 		return query.WhereIn("id", append(ids, 0)), nil
 	}
 	prefix := queryutil.EscapeLike(term) + "%"
+	postgres := db.From(ctx).Dialect() == db.Postgres
 	return query.WhereGroup(func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
-		return q.WhereLike("name", prefix, false).
-			OrWhereLike("alt", prefix, false).
-			OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
-				return u.WhereLike("label", prefix, false)
-			})
+		q = q.WhereLike("name", prefix, false).OrWhereLike("alt", prefix, false)
+		if postgres {
+			// Matching usages as an array, worked out once, lets Postgres join
+			// the three trigram indexes; as EXISTS it would test every file.
+			return q.OrWhereRaw("id = any(array(select media_file_id from media_usages where label ilike ?))", prefix)
+		}
+		return q.OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+			return u.WhereLike("label", prefix, false)
+		})
 	}), nil
 }
 

@@ -84,6 +84,7 @@ func replaceFile(ctx context.Context, file *MediaFile, data []byte, extension, m
 		_ = disk.Delete(ctx, key)
 		return err
 	}
+	forgetUsedBytes(ctx)
 	removeObjects(ctx, old)
 	file.Variants = nil
 	queueSizes(ctx, *file)

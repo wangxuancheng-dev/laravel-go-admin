@@ -215,6 +215,7 @@ func storeVariant(ctx context.Context, file MediaFile, kind, fp string, data []b
 		}
 		return MediaVariant{}, err
 	}
+	forgetUsedBytes(ctx)
 	return variant, nil
 }
 
@@ -230,6 +231,7 @@ func dropVariants(ctx context.Context, fileID int64) error {
 		_ = tenancy.DeletePrivate(ctx, variant.Path)
 	}
 	_, err = model.Query[MediaVariant]().Where("media_file_id", "=", fileID).Delete(ctx)
+	forgetUsedBytes(ctx)
 	return err
 }
 

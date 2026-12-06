@@ -85,6 +85,7 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 		removeObjects(r, file)
 		return MediaFile{}, false, err
 	}
+	forgetUsedBytes(r)
 	queueSizes(r, file)
 	return file, true, nil
 }
@@ -146,6 +147,7 @@ func changeVisibility(ctx context.Context, file *MediaFile, visibility string) e
 		_ = disk.Delete(ctx, stored)
 		return err
 	}
+	forgetUsedBytes(ctx)
 	removeObjects(ctx, old)
 	file.Variants = nil
 	queueSizes(ctx, *file)

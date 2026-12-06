@@ -18,10 +18,10 @@ type Article struct {
 	// CategoryID is the one category the article is filed under, if any.
 	CategoryID *int64 `json:"category_id"`
 	// WatermarkImages serves the body's public images as stamped copies.
-	WatermarkImages bool         `json:"watermark_images"`
-	CreatedAt       time.Time    `json:"created_at"`
-	UpdatedAt       time.Time    `json:"updated_at"`
-	DeletedAt       *time.Time   `json:"deleted_at,omitempty"`
+	WatermarkImages bool             `json:"watermark_images"`
+	CreatedAt       time.Time        `json:"created_at"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+	DeletedAt       *time.Time       `json:"deleted_at,omitempty"`
 	User            *models.User     `json:"user,omitzero" model:"belongs_to"`
 	Category        *ArticleCategory `json:"category,omitzero" model:"belongs_to,foreign_key=category_id"`
 }

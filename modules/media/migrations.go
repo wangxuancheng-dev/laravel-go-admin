@@ -4,13 +4,16 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
 )
 
-// The list indexes keep cursor pages, prefix name and alt search and mime
-// filters fast on large libraries; path backs the lookup from a pasted URL to its file, and
-// checksum the one from an upload to the identical file already stored.
+// The list indexes keep cursor pages, name and alt search, mime filters and
+// folder counts fast on large libraries; path backs the lookup from a pasted
+// URL to its file, and checksum the one from an upload to the identical file
+// already stored.
 func createMediaFilesTable(ctx context.Context) error {
-	return schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.ForeignID("folder_id").Nullable().References("media_folders").NullOnDelete()
@@ -30,14 +33,19 @@ func createMediaFilesTable(ctx context.Context) error {
 
 		table.Index("user_id")
 		table.Index("deleted_at", "id")
-		table.Index("name")
-		table.Index("alt")
 		table.Index("mime")
 		table.Index("path")
 		table.Index("checksum")
 		table.Index("source")
-		table.Index("folder_id")
+		table.Index("folder_id", "deleted_at")
 	})
+	if err != nil {
+		return err
+	}
+	if err := schemautil.SearchIndex(ctx, "media_files", "name"); err != nil {
+		return err
+	}
+	return schemautil.SearchIndex(ctx, "media_files", "alt")
 }
 
 // createMediaFoldersTable is one level of folders: enough to sort a library,
@@ -69,7 +77,7 @@ func createMediaSharesTable(ctx context.Context) error {
 }
 
 func createMediaUsagesTable(ctx context.Context) error {
-	return schema.Create(ctx, "media_usages", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "media_usages", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("media_file_id").Constrained().CascadeOnDelete()
 		table.String("usable_type")
@@ -79,8 +87,11 @@ func createMediaUsagesTable(ctx context.Context) error {
 
 		table.Unique("media_file_id", "usable_type", "usable_id")
 		table.Index("usable_type", "usable_id")
-		table.Index("label")
 	})
+	if err != nil {
+		return err
+	}
+	return schemautil.SearchIndex(ctx, "media_usages", "label")
 }
 
 // createMediaVariantsTable holds copies derived from a file, such as
