@@ -1,8 +1,11 @@
 package dashboard
 
 import (
+	"context"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -13,25 +16,45 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(r)
-	if err != nil {
-		return web.Fail(err)
+	var users, roles, tokens, online int
+	var siteName string
+	canAPI := authz.Can(r, "api.manage")
+	canUsers := authz.Can(r, "users.view")
+
+	g := task.NewGroup(r)
+	g.Go(func(ctx context.Context) (err error) {
+		users, err = model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		roles, err = model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) error {
+		siteName, _ = settings.Get(ctx, settings.KeySiteName, "")
+		return nil
+	})
+	if canAPI {
+		g.Go(func(ctx context.Context) (err error) {
+			tokens, err = model.Query[models.PersonalAccessToken]().Count(ctx)
+			return err
+		})
 	}
-	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).Count(r)
-	if err != nil {
+	if canUsers {
+		g.Go(func(ctx context.Context) (err error) {
+			online, err = actions.CountOnline(ctx)
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
 		return web.Fail(err)
 	}
 
-	siteName, _ := settings.Get(r, settings.KeySiteName, "")
 	checklist := []map[string]any{
 		{"key": "invite", "done": users > 1, "href": "/users", "label": "Invite a teammate"},
 		{"key": "roles", "done": roles > 2, "href": "/roles", "label": "Review roles and permissions"},
 		{"key": "settings", "done": siteName != "" && siteName != "Laravel Go Admin", "href": "/settings", "label": "Set workspace name"},
-		{"key": "api", "done": false, "href": "/api-tokens", "label": "Create an API token", "optional": true},
-	}
-	if authz.Can(r, "api.manage") {
-		tokens, _ := model.Query[models.PersonalAccessToken]().Count(r)
-		checklist[3]["done"] = tokens > 0
+		{"key": "api", "done": canAPI && tokens > 0, "href": "/api-tokens", "label": "Create an API token", "optional": true},
 	}
 
 	showOnboarding := false
@@ -46,11 +69,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	stats := map[string]int{"users": users, "roles": roles}
-	if authz.Can(r, "users.view") {
-		online, err := actions.CountOnline(r)
-		if err != nil {
-			return web.Fail(err)
-		}
+	if canUsers {
 		stats["online"] = online
 	}
 

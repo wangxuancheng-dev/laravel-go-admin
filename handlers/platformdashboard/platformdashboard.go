@@ -1,9 +1,12 @@
 package platformdashboard
 
 import (
+	"context"
+
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -18,48 +21,60 @@ import (
 const usageDays = 7
 
 func Show(r *web.Request) *web.Response {
-	total, err := model.Query[models.Tenant]().Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	ready, err := model.Query[models.Tenant]().Where("status", "=", models.TenantReady).Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	pending, err := model.Query[models.Tenant]().Where("status", "=", models.TenantPending).Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	suspended, err := model.Query[models.Tenant]().Where("status", "=", models.TenantSuspended).Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
+	var total, ready, pending, suspended, ending, online int
+	var activeOps, failedOps []models.TenantOperation
+	var topUsage []metering.TenantCalls
+	canUsers := authz.Can(r, "users.view")
 	now := date.Now(r)
-	ending, err := tenants.EndingBetween(model.Query[models.Tenant](), now, now.AddDate(0, 0, 7)).Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 
-	activeOps, err := model.Query[models.TenantOperation]().
-		WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
-		OrderByDesc("id").
-		Limit(10).
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
+	g := task.NewGroup(r)
+	g.Go(func(ctx context.Context) (err error) {
+		total, err = model.Query[models.Tenant]().Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		ready, err = model.Query[models.Tenant]().Where("status", "=", models.TenantReady).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		pending, err = model.Query[models.Tenant]().Where("status", "=", models.TenantPending).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		suspended, err = model.Query[models.Tenant]().Where("status", "=", models.TenantSuspended).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		ending, err = tenants.EndingBetween(model.Query[models.Tenant](), now, now.AddDate(0, 0, 7)).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		activeOps, err = model.Query[models.TenantOperation]().
+			WhereIn("status", []string{models.OperationQueued, models.OperationRunning}).
+			OrderByDesc("id").
+			Limit(10).
+			Get(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		failedOps, err = model.Query[models.TenantOperation]().
+			Where("status", "=", models.OperationFailed).
+			OrderByDesc("id").
+			Limit(10).
+			Get(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		topUsage, err = metering.Top(ctx, usageDays, 10)
+		return err
+	})
+	if canUsers {
+		g.Go(func(ctx context.Context) (err error) {
+			online, err = actions.CountOnline(ctx)
+			return err
+		})
 	}
-	failedOps, err := model.Query[models.TenantOperation]().
-		Where("status", "=", models.OperationFailed).
-		OrderByDesc("id").
-		Limit(10).
-		Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	topUsage, err := metering.Top(r, usageDays, 10)
-	if err != nil {
+	if err := g.Wait(); err != nil {
 		return web.Fail(err)
 	}
 
@@ -70,11 +85,7 @@ func Show(r *web.Request) *web.Response {
 		"suspended": suspended,
 		"ending":    ending,
 	}
-	if authz.Can(r, "users.view") {
-		online, err := actions.CountOnline(r)
-		if err != nil {
-			return web.Fail(err)
-		}
+	if canUsers {
 		stats["online"] = online
 	}
 
