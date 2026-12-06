@@ -2,12 +2,12 @@ package tenants
 
 import (
 	"context"
-	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"go.laravel.com/process"
 )
 
 // mysqlBackupExt marks a MySQL dump, so it is never replayed into Postgres
@@ -23,23 +23,23 @@ func mysqlDump(ctx context.Context, dsn, file string) error {
 		// a restore would need extra privileges for.
 		args = append(args, "--set-gtid-purged=OFF")
 	}
-	return mysqlTool(ctx, "mysqldump", dsn, nil, args...)
+	return mysqlTool(ctx, "mysqldump", dsn, "", args...)
 }
 
 // mysqlRestore replays a dump made by mysqlDump into the database dsn names.
 func mysqlRestore(ctx context.Context, dsn, file string) error {
-	in, err := os.Open(file)
+	raw, err := os.ReadFile(file)
 	if err != nil {
 		return err
 	}
-	defer in.Close()
-	return mysqlTool(ctx, "mysql", dsn, in)
+	return mysqlTool(ctx, "mysql", dsn, string(raw))
 }
 
 // mysqlTool runs mysqldump or mysql against dsn. The password goes through an
 // option file only this process can read, so it never shows in the process
-// list.
-func mysqlTool(ctx context.Context, tool, dsn string, stdin *os.File, args ...string) error {
+// list. Timeout(0) leaves cancellation to ctx (the backup job's 30-minute
+// limit).
+func mysqlTool(ctx context.Context, tool, dsn, input string, args ...string) error {
 	u, err := url.Parse(dsn)
 	if err != nil {
 		return err
@@ -62,12 +62,11 @@ func mysqlTool(ctx context.Context, tool, dsn string, stdin *os.File, args ...st
 	}
 	full = append(full, args...)
 	full = append(full, strings.TrimPrefix(u.Path, "/"))
-	cmd := exec.CommandContext(ctx, tool, full...)
-	if stdin != nil {
-		cmd.Stdin = stdin
+
+	runner := process.Timeout(0).EnsureSuccessful()
+	if input != "" {
+		runner = runner.Input(input)
 	}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%s: %w: %s", tool, err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	_, err = runner.Run(ctx, tool, full...)
+	return err
 }

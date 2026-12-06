@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/process"
 	"go.laravel.com/storage"
 
 	"app/internal/quota"
@@ -341,7 +341,8 @@ func copyFile(from, to string) error {
 }
 
 // postgresTool runs pg_dump or psql against dsn, passing the password through
-// the environment so it never shows in the process list.
+// the environment so it never shows in the process list. Timeout(0) leaves
+// cancellation to ctx (the backup job's 30-minute limit).
 func postgresTool(ctx context.Context, tool, dsn string, args ...string) error {
 	u, err := url.Parse(dsn)
 	if err != nil {
@@ -350,10 +351,9 @@ func postgresTool(ctx context.Context, tool, dsn string, args ...string) error {
 	password, _ := u.User.Password()
 	u.User = url.User(u.User.Username())
 
-	cmd := exec.CommandContext(ctx, tool, append([]string{"--dbname", u.String()}, args...)...)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%s: %w: %s", tool, err, strings.TrimSpace(string(out)))
-	}
-	return nil
+	_, err = process.Timeout(0).
+		EnsureSuccessful().
+		Env("PGPASSWORD", password).
+		Run(ctx, tool, append([]string{"--dbname", u.String()}, args...)...)
+	return err
 }
