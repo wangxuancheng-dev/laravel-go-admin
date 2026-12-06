@@ -193,16 +193,15 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                                             alt=""
                                             className="aspect-square w-full bg-zinc-100 object-cover dark:bg-zinc-900"
                                         />
-                                        <span className="min-w-0 space-y-0.5 px-2 py-1.5" title={file.alt || file.name}>
+                                        <span className="min-w-0 space-y-0.5 px-2 py-1.5" title={file.name}>
                                             <span className="block truncate text-xs text-zinc-700 group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50">
-                                                {file.name}
+                                                {file.alt || file.name}
                                             </span>
                                             <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                                                 {[
                                                     mediaDimensions(file),
                                                     formatBytes(file.size),
                                                     folders.find((f) => f.id === file.folder_id)?.name,
-                                                    file.alt ? '' : t('No alt text'),
                                                 ]
                                                     .filter(Boolean)
                                                     .join(' · ')}

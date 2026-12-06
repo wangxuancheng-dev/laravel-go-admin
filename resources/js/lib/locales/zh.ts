@@ -698,7 +698,6 @@ export const zh: Record<string, string> = {
     'Uploaded by me': '我上传的',
     'In this text': '本文已用',
     'Images without alt text': '缺少替代文字的图片',
-    'No alt text': '无替代文字',
     Show: '显示',
     'Own storage, unlimited': '自有存储，不限',
     'Own storage': '自有存储',
