@@ -23,10 +23,14 @@ type MediaFile struct {
 	FolderID *int64 `json:"folder_id"`
 	Name     string `json:"name"`
 	// Alt describes an image for readers who can't see it.
-	Alt         string         `json:"alt" db:",default"`
-	Path        string         `json:"-"`
-	Mime        string         `json:"mime"`
-	Size        int64          `json:"size"`
+	Alt  string `json:"alt" db:",default"`
+	Path string `json:"-"`
+	Mime string `json:"mime"`
+	Size int64  `json:"size"`
+	// Width and Height are an image's pixels as shown (after EXIF
+	// orientation); nil until its copies are made, or when it can't be read.
+	Width       *int           `json:"width"`
+	Height      *int           `json:"height"`
 	Checksum    string         `json:"-" db:",default"`
 	Source      string         `json:"source" db:",default"`
 	Visibility  string         `json:"visibility" db:",default"`

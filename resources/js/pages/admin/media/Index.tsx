@@ -25,7 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
-import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
+import { mediaDimensions, uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -319,7 +319,9 @@ export default function MediaIndex({
                                 >
                                     {file.name}
                                 </button>
-                                <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{file.mime}</p>
+                                <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                    {[file.mime, mediaDimensions(file)].filter(Boolean).join(' · ')}
+                                </p>
                                 {file.visibility === 'private' || stamped ? (
                                     <div className="flex gap-1">
                                         {file.visibility === 'private' ? (
@@ -510,7 +512,7 @@ export default function MediaIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Name starts with, or a file URL…')}
+                    searchPlaceholder={t('Name, alt text, article title, #id or file URL…')}
                     fields={{
                         kind: {
                             label: t('Type'),

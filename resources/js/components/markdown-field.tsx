@@ -8,7 +8,13 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
-import { type MediaSource, uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
+import {
+    mediaRefIds,
+    type MediaSource,
+    uploadErrorMessage,
+    uploadMediaFile,
+    type UploadedMedia,
+} from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { cn, useBase, useCan } from '@/lib/utils';
 
@@ -308,7 +314,14 @@ export function MarkdownField({
                 </p>
             ) : null}
             <FieldError message={error} />
-            {canBrowse ? <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={insertMedia} /> : null}
+            {canBrowse ? (
+                <MediaPicker
+                    open={pickerOpen}
+                    onOpenChange={setPickerOpen}
+                    onSelect={insertMedia}
+                    bodyIds={mediaRefIds(value)}
+                />
+            ) : null}
         </div>
     );
 }

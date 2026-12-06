@@ -6,8 +6,8 @@ import (
 	"go.laravel.com/schema"
 )
 
-// The list indexes keep cursor pages, prefix name search and mime filters fast
-// on large libraries; path backs the lookup from a pasted URL to its file, and
+// The list indexes keep cursor pages, prefix name and alt search and mime
+// filters fast on large libraries; path backs the lookup from a pasted URL to its file, and
 // checksum the one from an upload to the identical file already stored.
 func createMediaFilesTable(ctx context.Context) error {
 	return schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
@@ -19,6 +19,8 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.String("path")
 		table.String("mime")
 		table.BigInteger("size")
+		table.Integer("width").Nullable()
+		table.Integer("height").Nullable()
 		table.String("checksum").Default("")
 		table.String("source").Default(SourceLibrary)
 		table.String("visibility").Default(VisibilityPublic)
@@ -29,6 +31,7 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.Index("user_id")
 		table.Index("deleted_at", "id")
 		table.Index("name")
+		table.Index("alt")
 		table.Index("mime")
 		table.Index("path")
 		table.Index("checksum")
@@ -76,6 +79,7 @@ func createMediaUsagesTable(ctx context.Context) error {
 
 		table.Unique("media_file_id", "usable_type", "usable_id")
 		table.Index("usable_type", "usable_id")
+		table.Index("label")
 	})
 }
 

@@ -25,6 +25,12 @@ export type UploadedMedia = {
     medium_url?: string;
     /** The library already held these exact bytes, so nothing new was stored. */
     existing?: boolean;
+    /** An image's pixels as shown; absent until its copies are made. */
+    width?: number | null;
+    height?: number | null;
+    folder_id?: number | null;
+    created_at?: string;
+    user?: { id: number; name: string } | null;
 };
 
 /** Why an upload failed, for a toast: the server's reason when it refused the file. */
@@ -55,6 +61,12 @@ export type MediaListQuery = {
     kind?: 'image' | 'other' | '';
     /** A folder id, "none" for files in no folder, or "" for all. */
     folder?: string;
+    /** Only the current user's uploads. */
+    mine?: boolean;
+    /** Only files no record uses. */
+    unused?: boolean;
+    /** Only these files, such as the ones a body refers to. */
+    ids?: number[];
     /** Opaque cursor from a previous page (`next_cursor` / `prev_cursor`). */
     cursor?: string;
 };
@@ -68,6 +80,9 @@ export async function listMediaFiles(
     if (query.q?.trim()) params.set('q', query.q.trim());
     if (query.kind) params.set('kind', query.kind);
     if (query.folder) params.set('folder', query.folder);
+    if (query.mine) params.set('mine', '1');
+    if (query.unused) params.set('used', '0');
+    if (query.ids) params.set('ids', query.ids.join(','));
     if (query.cursor) params.set('cursor', query.cursor);
     const qs = params.toString();
     const result = await requestJSON<CursorPaginator<UploadedMedia>>(`${base}/media${qs ? `?${qs}` : ''}`);
@@ -133,4 +148,15 @@ export type MediaFolderOption = { id: number; name: string };
 export async function listMediaFolders(base: string): Promise<MediaFolderOption[]> {
     const result = await requestJSON<{ data: MediaFolderOption[] }>(`${base}/media-folders`);
     return result?.data ?? [];
+}
+
+/** The media ids a Markdown body refers to as `media:{id}`, in order. */
+export function mediaRefIds(body: string): number[] {
+    const ids = [...body.matchAll(/\(media:(\d+)\)/g)].map((match) => Number(match[1]));
+    return [...new Set(ids)].slice(0, 100);
+}
+
+/** Pixel size, such as "1600×900", or "" when unknown. */
+export function mediaDimensions(file: { width?: number | null; height?: number | null }): string {
+    return file.width && file.height ? `${file.width}×${file.height}` : '';
 }

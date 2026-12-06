@@ -4,20 +4,32 @@ import { filterSelectClass } from '@/components/list-filters';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useT } from '@/lib/i18n';
+import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { FILTER_DEBOUNCE_MS } from '@/lib/list-query';
-import { listMediaFiles, listMediaFolders, type MediaFolderOption, type UploadedMedia } from '@/lib/media-upload';
+import {
+    listMediaFiles,
+    listMediaFolders,
+    mediaDimensions,
+    type MediaFolderOption,
+    type UploadedMedia,
+} from '@/lib/media-upload';
 import { cn, useBase } from '@/lib/utils';
 
 type MediaPickerProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSelect: (file: UploadedMedia) => void;
+    /** Media the body being edited already refers to, for the "in this text" filter. */
+    bodyIds?: number[];
 };
 
+type Show = '' | 'mine' | 'body' | 'unused';
+
 /** Modal grid for inserting an existing media-library image into Markdown. */
-export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) {
+export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: MediaPickerProps) {
     const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const [show, setShow] = useState<Show>('');
     const base = useBase();
     const [q, setQ] = useState('');
     const [folder, setFolder] = useState('');
@@ -54,7 +66,15 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
         const id = ++requestId.current;
         setLoading(true);
         setFailed(false);
-        void listMediaFiles(base, { q: debouncedQ, kind: 'image', folder, cursor })
+        void listMediaFiles(base, {
+            q: debouncedQ,
+            kind: 'image',
+            folder,
+            mine: show === 'mine',
+            unused: show === 'unused',
+            ids: show === 'body' ? bodyIds : undefined,
+            cursor,
+        })
             .then((result) => {
                 if (id !== requestId.current) return;
                 setFiles(result.data);
@@ -71,13 +91,16 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
             .finally(() => {
                 if (id === requestId.current) setLoading(false);
             });
-    }, [open, base, debouncedQ, folder, cursor]);
+        // bodyIds only matter while showing the body's files; the body can't change with the picker open.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, base, debouncedQ, folder, show, cursor]);
 
     useEffect(() => {
         if (!open) {
             setQ('');
             setDebouncedQ('');
             setFolder('');
+            setShow('');
             setCursor(undefined);
             setNextCursor(null);
             setPrevCursor(null);
@@ -104,10 +127,24 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                     <Input
                         value={q}
                         onChange={(event) => setQ(event.target.value)}
-                        placeholder={t('Name starts with…')}
+                        placeholder={t('Name, alt text, article title or #id…')}
                         autoFocus
                         aria-label={t('Search')}
                     />
+                    <select
+                        aria-label={t('Show')}
+                        className={filterSelectClass}
+                        value={show}
+                        onChange={(event) => {
+                            setShow(event.target.value as Show);
+                            setCursor(undefined);
+                        }}
+                    >
+                        <option value="">{t('All images')}</option>
+                        <option value="mine">{t('Uploaded by me')}</option>
+                        {bodyIds.length > 0 ? <option value="body">{t('In this text')}</option> : null}
+                        <option value="unused">{t('Unused')}</option>
+                    </select>
                     {folders.length > 0 ? (
                         <select
                             aria-label={t('Folder')}
@@ -155,8 +192,27 @@ export function MediaPicker({ open, onOpenChange, onSelect }: MediaPickerProps) 
                                             alt=""
                                             className="aspect-square w-full bg-zinc-100 object-cover dark:bg-zinc-900"
                                         />
-                                        <span className="truncate px-2 py-1.5 text-xs text-zinc-700 group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50">
-                                            {file.name}
+                                        <span className="min-w-0 space-y-0.5 px-2 py-1.5" title={file.alt || file.name}>
+                                            <span className="block truncate text-xs text-zinc-700 group-hover:text-zinc-900 dark:text-zinc-300 dark:group-hover:text-zinc-50">
+                                                {file.name}
+                                            </span>
+                                            <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                {[
+                                                    mediaDimensions(file),
+                                                    formatBytes(file.size),
+                                                    folders.find((f) => f.id === file.folder_id)?.name,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
+                                            <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                {[
+                                                    file.created_at ? formatDateTime(file.created_at) : '',
+                                                    file.user?.name,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
                                         </span>
                                     </button>
                                 </li>

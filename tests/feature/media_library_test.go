@@ -9,11 +9,13 @@ import (
 	"image/png"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/storage"
@@ -500,5 +502,61 @@ func TestStoredObjectsWithoutARowArePruned(t *testing.T) {
 	}
 	if exists, _ := storage.Use("public").Exists(ctx, thumb.Path); !exists {
 		t.Fatal("a copy with a row stays")
+	}
+}
+
+func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+	editor := userWith(t, client, "editor@example.com", "media.view", "media.manage")
+
+	upload := func(as *laraveltest.Client, content []byte) media.MediaFile {
+		as.Upload("/media", nil, webtest.File{Field: "file", Name: "image.png", Content: content}).AssertRedirect("/media")
+		return newestMedia(t, ctx)
+	}
+	beach := upload(as, largePNG(t, 64, 48))
+	tulips := upload(as, largePNG(t, 48, 64))
+	cat := upload(client.ActingAs(&editor), largePNG(t, 50, 50))
+	as.Put(mediaPath(tulips.ID, ""), url.Values{"alt": {"Tulips in a field"}}).AssertOK()
+	as.Post("/articles", url.Values{
+		"title": {"Summer at the beach"}, "slug": {"summer"}, "body": {"![b](" + media.Ref(beach.ID) + ")"}, "published": {"0"},
+	}).AssertRedirect("/articles")
+
+	found := func(query string) []int64 {
+		t.Helper()
+		page := as.GetJSON("/media?" + query).AssertOK().JSON[struct {
+			Data []struct {
+				ID     int64 `json:"id"`
+				Width  *int  `json:"width"`
+				Height *int  `json:"height"`
+			} `json:"data"`
+		}]()
+		ids := make([]int64, len(page.Data))
+		for i, file := range page.Data {
+			ids[i] = file.ID
+		}
+		return ids
+	}
+	for _, tc := range []struct {
+		query string
+		want  []int64
+	}{
+		{"q=image", []int64{cat.ID, tulips.ID, beach.ID}},
+		{"q=Tulips", []int64{tulips.ID}},
+		{"q=" + url.QueryEscape("Summer at"), []int64{beach.ID}},
+		{"q=" + url.QueryEscape("#"+strconv.FormatInt(cat.ID, 10)), []int64{cat.ID}},
+		{"q=" + url.QueryEscape(media.Ref(tulips.ID)), []int64{tulips.ID}},
+		{"mine=1", []int64{tulips.ID, beach.ID}},
+		{"ids=" + strconv.FormatInt(beach.ID, 10) + "," + strconv.FormatInt(cat.ID, 10), []int64{cat.ID, beach.ID}},
+	} {
+		if got := found(tc.query); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.query, got, tc.want)
+		}
+	}
+
+	file, _ := model.Query[media.MediaFile]().Where("id", "=", tulips.ID).First(ctx)
+	if file.Width == nil || file.Height == nil || *file.Width != 48 || *file.Height != 64 {
+		t.Fatalf("an image records its size, got %v×%v", file.Width, file.Height)
 	}
 }

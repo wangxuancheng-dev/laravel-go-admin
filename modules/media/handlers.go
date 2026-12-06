@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -146,6 +147,10 @@ type IndexQuery struct {
 	Used   string `json:"used"`
 	// Folder is a folder id, "none" for files in no folder, or "" for all.
 	Folder string `json:"folder"`
+	// Mine keeps the current user's uploads.
+	Mine bool `json:"mine"`
+	// IDs keeps the listed files, such as those a body being edited refers to.
+	IDs string `json:"ids"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -155,6 +160,7 @@ func (q *IndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Source, rule.In(sources()...)),
 		rule.Field(&q.Used, rule.In("", "1", "0")),
 		rule.Field(&q.Folder, rule.Max(20), rule.Regex(`^(|none|[0-9]+)$`)),
+		rule.Field(&q.IDs, rule.Max(2000), rule.Regex(`^[0-9]*(,[0-9]+)*$`)),
 	)
 }
 
@@ -215,9 +221,8 @@ func sourceOptions() []sourceOption {
 }
 
 // listMedia builds the shared media index query: newest-first, filterable, and
-// safe for large libraries (cursor pages + prefix name search + EXISTS usage
-// checks). A search that is a file URL finds that file, or for the URL of a
-// watermarked copy the original it was made from.
+// safe for large libraries (cursor pages + prefix search + EXISTS usage
+// checks); searchMedia says what a search term matches.
 func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) {
 	scope := softdelete.Alive[MediaFile]
 	if q.Trash {
@@ -231,15 +236,25 @@ func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) 
 		}).
 		With("variants").
 		OrderByDesc("id")
-	if term := strings.TrimSpace(q.Q); strings.Contains(term, "/") {
-		ids, err := fileIDsForURLs(r, []string{term})
+	query, err := searchMedia(r, query, strings.TrimSpace(q.Q))
+	if err != nil {
+		return nil, err
+	}
+	if q.Mine {
+		userID, err := authorID(r)
 		if err != nil {
 			return nil, err
 		}
+		query = query.Where("user_id", "=", userID)
+	}
+	if q.IDs != "" {
+		var ids []int64
+		for _, raw := range strings.Split(q.IDs, ",") {
+			if id, err := strconv.ParseInt(raw, 10, 64); err == nil {
+				ids = append(ids, id)
+			}
+		}
 		query = query.WhereIn("id", append(ids, 0))
-	} else if term != "" {
-		// Prefix match so the name index can be used at library scale.
-		query = query.WhereLike("name", queryutil.EscapeLike(term)+"%", false)
 	}
 	switch q.Kind {
 	case "image":
@@ -270,6 +285,36 @@ func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) 
 		query = query.Where("folder_id", "=", q.Folder)
 	}
 	return query, nil
+}
+
+var idSearchPattern = regexp.MustCompile(`^(?:#|media:)(\d+)$`)
+
+// searchMedia narrows query to what a search box term finds: "#12" or
+// "media:12" is that file; a URL is the file it serves (a copy's URL finds
+// its original); anything else matches the start of a file's name or alt
+// text, or of the title of a record that uses it. Prefix matches keep the
+// indexes usable at library scale.
+func searchMedia(ctx context.Context, query *model.Builder[MediaFile], term string) (*model.Builder[MediaFile], error) {
+	switch {
+	case term == "":
+		return query, nil
+	case idSearchPattern.MatchString(term):
+		return query.Where("id", "=", idSearchPattern.FindStringSubmatch(term)[1]), nil
+	case strings.Contains(term, "/"):
+		ids, err := fileIDsForURLs(ctx, []string{term})
+		if err != nil {
+			return nil, err
+		}
+		return query.WhereIn("id", append(ids, 0)), nil
+	}
+	prefix := queryutil.EscapeLike(term) + "%"
+	return query.WhereGroup(func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
+		return q.WhereLike("name", prefix, false).
+			OrWhereLike("alt", prefix, false).
+			OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+				return u.WhereLike("label", prefix, false)
+			})
+	}), nil
 }
 
 // allowedTypes is what the media library accepts, matched on the detected file

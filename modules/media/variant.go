@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/internal/softdelete"
@@ -159,6 +160,9 @@ func makeSizes(ctx context.Context, file MediaFile, data []byte) ([]MediaVariant
 		return nil, nil
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := model.Update(ctx, &file, db.Values{"width": img.Bounds().Dx(), "height": img.Bounds().Dy()}); err != nil {
 		return nil, err
 	}
 	var made []MediaVariant

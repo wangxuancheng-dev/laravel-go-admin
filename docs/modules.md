@@ -116,6 +116,8 @@ Public images lose their camera metadata when stored: EXIF, XMP, IPTC and commen
 
 Images larger than 1280px on their longest side also get a `medium` copy that size, for previews and for API clients building responsive images (`medium_url`). There is no WebP output: encoding WebP needs cgo, and images are processed in pure Go.
 
+The library search box (and the editor's picker) matches the start of a file's name or alt text, or of the title of a record that uses it; `#12` or `media:12` finds that file, and a URL finds the file it serves. Prefix matches keep the indexes usable at library scale. Images record their width and height when their copies are made. The picker can also show only the current user's uploads (`mine=1`), unused files, or the files the text being edited refers to (`ids=`), and its cards show size, dimensions, folder, upload time and uploader, so files with the same name can be told apart.
+
 Files can be renamed, given alt text (used when an image is inserted into Markdown), moved into one level of folders, and switched between public and private, one at a time or in bulk (up to 100). A file in use can't be made private, since its records' readers would lose it; bulk actions skip such files and say so.
 
 A file's contents can be replaced while it keeps its id (`POST /media/{id}/replacement`, or a chunked upload with `replaces`), so every `media:{id}` reference shows the new file without editing anything. An image can only be replaced by an image. The new contents get a new stored name, so the old URL stops working; copies are made again, and growth counts against storage.

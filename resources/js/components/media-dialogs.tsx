@@ -19,6 +19,8 @@ export type EditableMedia = {
     id: number;
     name: string;
     mime: string;
+    width?: number | null;
+    height?: number | null;
     alt?: string;
     folder_id?: number | null;
     visibility?: 'public' | 'private';
