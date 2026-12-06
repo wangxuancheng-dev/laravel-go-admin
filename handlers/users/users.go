@@ -49,11 +49,13 @@ type IndexQuery struct {
 	Q      string `json:"q"`
 	RoleID int64  `json:"role_id"`
 	Online bool   `json:"online"`
+	Status string `json:"status"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Status, rule.In("", "enabled", "disabled")),
 	)
 }
 
@@ -77,6 +79,7 @@ func Index(r *web.Request) *web.Response {
 		"q":            strings.TrimSpace(q.Q),
 		"role_id":      q.RoleID,
 		"online":       q.Online,
+		"status":       q.Status,
 		"online_since": actions.OnlineSince(r),
 		"roles":        roles,
 	})
@@ -99,6 +102,12 @@ func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
 	}
 	if q.Online {
 		query = query.Where("last_active_at", ">=", actions.OnlineSince(r))
+	}
+	switch q.Status {
+	case "enabled":
+		query = query.WhereNull("disabled_at")
+	case "disabled":
+		query = query.WhereNotNull("disabled_at")
 	}
 	return query
 }

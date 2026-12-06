@@ -231,6 +231,39 @@ func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
 		})
 }
 
+func TestUsersIndexFiltersByDisabledStatus(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	alive, err := model.Query[models.User]().WhereNull("deleted_at").Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	as := client.ActingAs(&admin)
+
+	as.Post(path+"/disable", url.Values{}).AssertRedirect(path + "/edit")
+
+	as.Get("/users?status=disabled").AssertOK().AssertInertia("admin/users/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("status", "disabled")
+			props.Count("users.data", 1)
+			props.First("users.data", func(user *webtest.JSON) {
+				user.Equals("email", "demo@example.com").Etc()
+			})
+			props.Etc()
+		})
+
+	as.Get("/users?status=enabled").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("status", "enabled")
+			props.Equals("users.total", float64(alive-1))
+			props.Etc()
+		})
+}
+
 func TestUserTrashRestoreAndForceDelete(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())

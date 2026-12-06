@@ -21,12 +21,18 @@ import type { Paginator, Role, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
 
+const statusLabels: Record<string, string> = {
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+};
+
 export default function UsersIndex({
     users,
     trash = false,
     q = '',
     role_id: roleID = 0,
     online = false,
+    status = '',
     online_since: onlineSince,
     roles = [],
 }: {
@@ -35,6 +41,7 @@ export default function UsersIndex({
     q?: string;
     role_id?: number;
     online?: boolean;
+    status?: string;
     online_since: string;
     roles?: Role[];
 }) {
@@ -48,7 +55,12 @@ export default function UsersIndex({
     const { busy, confirmThen } = useVisitLock();
     const list = useListQuery(
         `${base}/users`,
-        { q, role_id: roleID ? String(roleID) : '', online: online ? '1' : '' },
+        {
+            q,
+            role_id: roleID ? String(roleID) : '',
+            online: online ? '1' : '',
+            status,
+        },
         {
             fixed: { trash: trash ? '1' : undefined },
         },
@@ -245,6 +257,10 @@ export default function UsersIndex({
                     searchPlaceholder={t('Name or email starts with…')}
                     fields={{
                         role_id: { label: t('Role'), display: roleName },
+                        status: {
+                            label: t('Status'),
+                            display: (value) => t(statusLabels[value] ?? value),
+                        },
                         online: { label: t('Activity'), display: () => t('Online now') },
                     }}
                 >
@@ -262,6 +278,20 @@ export default function UsersIndex({
                             onChange={(value) => list.set({ role_id: value })}
                         />
                     </FilterField>
+                    {!trash && (
+                        <FilterField id="status" label={t('Status')}>
+                            <select
+                                id="status"
+                                className={filterSelectClass}
+                                value={list.values.status}
+                                onChange={(e) => list.set({ status: e.target.value })}
+                            >
+                                <option value="">{t('All statuses')}</option>
+                                <option value="enabled">{t('Enabled')}</option>
+                                <option value="disabled">{t('Disabled')}</option>
+                            </select>
+                        </FilterField>
+                    )}
                     <FilterField id="online" label={t('Activity')}>
                         <select
                             id="online"
