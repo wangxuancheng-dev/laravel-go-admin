@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -136,7 +136,7 @@ func TestUsageIsRecordedOnEveryPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := metering.Count(acmeCtx, time.Now().UTC().Format("2006-01-02"), "api"); got != 2 {
+	if got := metering.Count(acmeCtx, date.Now(acmeCtx).UTC().Format("2006-01-02"), "api"); got != 2 {
 		t.Fatalf("counted %d API calls, want 2", got)
 	}
 }

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -233,7 +233,7 @@ func oldLog(t *testing.T, ctx context.Context) {
 	if err := model.Create(ctx, &models.OperationLog{Method: "POST", Path: "/old", Status: 200}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ?", time.Now().AddDate(-1, 0, 0)); err != nil {
+	if _, err := db.Exec(ctx, "UPDATE operation_logs SET created_at = ?", date.Now(ctx).AddDate(-1, 0, 0)); err != nil {
 		t.Fatal(err)
 	}
 }

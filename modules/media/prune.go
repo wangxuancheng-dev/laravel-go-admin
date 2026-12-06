@@ -40,7 +40,7 @@ func PruneAbandonedChunks(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
-	cutoff := time.Now().Add(-chunkGraceForTest)
+	cutoff := date.Now(ctx).Add(-chunkGraceForTest)
 	pruned := 0
 	for userDir, err := range tenancy.PrivateDirectories(ctx, root) {
 		if err != nil {

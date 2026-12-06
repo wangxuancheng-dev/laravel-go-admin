@@ -4,9 +4,9 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
-	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/factory"
@@ -141,7 +141,7 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC()
+	now := date.Now(client.Context()).UTC()
 	if err := model.Update(client.Context(), &demo, db.Values{
 		"two_factor_secret":         secret,
 		"two_factor_recovery_codes": []string{},

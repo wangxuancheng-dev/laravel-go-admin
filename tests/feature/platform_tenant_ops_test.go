@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -387,7 +388,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 
 func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
-	now := time.Now().UTC()
+	now := date.Now(client.Context()).UTC()
 	soon, later, past := now.Add(3*24*time.Hour), now.Add(20*24*time.Hour), now.Add(-time.Hour)
 	for _, tenant := range []models.Tenant{
 		{Code: "acme", Plan: "pro", TrialEndsAt: &soon},
@@ -426,7 +427,7 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	ctx := client.Context()
 	acme := provisionAcme(t, client)
-	hour := time.Now().UTC().Truncate(time.Hour)
+	hour := date.Now(ctx).UTC().Truncate(time.Hour)
 	inAWeek, tomorrow, inThreeDays := hour.Add(7*24*time.Hour-2*time.Hour), hour.Add(12*time.Hour), hour.Add(3*24*time.Hour)
 	if err := model.Update(ctx, &acme, db.Values{"plan": "pro", "trial_ends_at": inAWeek}); err != nil {
 		t.Fatal(err)

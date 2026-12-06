@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -269,7 +270,7 @@ func TestShareLinksOpenAPrivateFileUntilTheyEndOrAreRevoked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := model.Update(ctx, &share, db.Values{"expires_at": time.Now().UTC().Add(-time.Minute)}); err != nil {
+	if err := model.Update(ctx, &share, db.Values{"expires_at": date.Now(ctx).UTC().Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	client.Get(link.Path).AssertNotFound()

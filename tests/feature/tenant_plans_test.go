@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -270,7 +271,7 @@ func TestStripeSubscriptionWithoutTenantAsksForRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	ts := strconv.FormatInt(date.Now(client.Context()).Unix(), 10)
 	mac := hmac.New(sha256.New, []byte("whsec_test"))
 	mac.Write([]byte(ts + "." + string(payload)))
 	client.NewBrowser().
@@ -285,7 +286,7 @@ func sendStripeEvent(t *testing.T, client *laraveltest.Client, kind string, obje
 	if err != nil {
 		t.Fatal(err)
 	}
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	ts := strconv.FormatInt(date.Now(client.Context()).Unix(), 10)
 	mac := hmac.New(sha256.New, []byte("whsec_test"))
 	mac.Write([]byte(ts + "." + string(payload)))
 	client.WithHeader("Stripe-Signature", "t="+ts+",v1="+hex.EncodeToString(mac.Sum(nil))).

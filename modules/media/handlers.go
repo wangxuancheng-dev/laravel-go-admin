@@ -14,6 +14,7 @@ import (
 
 	"github.com/gabriel-vasile/mimetype"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -476,7 +477,7 @@ func ChunkStore(r *web.Request) *web.Response {
 	}
 	// Keep the upload directory fresh so hourly prune skips in-flight uploads.
 	active := tenancy.FilePath(r, chunkRel+"/.active")
-	if err := disk.Put(r, active, []byte(time.Now().UTC().Format(time.RFC3339))); err != nil {
+	if err := disk.Put(r, active, []byte(date.Now(r).UTC().Format(time.RFC3339))); err != nil {
 		return web.Fail(err)
 	}
 

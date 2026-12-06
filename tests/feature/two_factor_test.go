@@ -3,9 +3,9 @@ package feature_test
 import (
 	"net/url"
 	"testing"
-	"time"
 
 	"go.laravel.com/auth/social"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -23,7 +23,7 @@ func enableTwoFactor(t *testing.T, client *laraveltest.Client, user *models.User
 	if err := model.Update(client.Context(), user, db.Values{
 		"two_factor_secret":         secret,
 		"two_factor_recovery_codes": []string{},
-		"two_factor_confirmed_at":   time.Now().UTC(),
+		"two_factor_confirmed_at":   date.Now(client.Context()).UTC(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestTwoFactorChallengeAfterLogin(t *testing.T) {
 		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
 	}).AssertRedirect("/two-factor/challenge")
 
-	code, err := totp.Code(secret, time.Now().UTC())
+	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestTwoFactorChallengeAfterLogin(t *testing.T) {
 func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &admin)
-	code, err := totp.Code(secret, time.Now().UTC())
+	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {
 		client.PostJSON("/two-factor/challenge", map[string]string{"code": "wrong"}).AssertInvalid("code")
 	}
 
-	code, err := totp.Code(secret, time.Now().UTC())
+	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestAPITokenOTPGuessesAreLimited(t *testing.T) {
 	for range 5 {
 		client.PostJSON("/api/v1/tokens", login).AssertInvalid("otp")
 	}
-	code, err := totp.Code(secret, time.Now().UTC())
+	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
 	if err != nil {
 		t.Fatal(err)
 	}

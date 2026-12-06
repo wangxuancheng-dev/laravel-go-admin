@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
-	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
@@ -33,7 +33,7 @@ func TestTrashIsPurgedAfterItsRetentionPeriod(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := model.Update(ctx, &old, db.Values{
-		"deleted_at": time.Now().UTC().AddDate(0, 0, -media.TrashDays-1),
+		"deleted_at": date.Now(ctx).UTC().AddDate(0, 0, -media.TrashDays-1),
 	}); err != nil {
 		t.Fatal(err)
 	}

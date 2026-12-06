@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
@@ -58,7 +59,7 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	body := map[string]any{
 		"event":     j.Event,
 		"payload":   j.Payload,
-		"delivered": time.Now().UTC().Format(time.RFC3339),
+		"delivered": date.Now(ctx).UTC().Format(time.RFC3339),
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {

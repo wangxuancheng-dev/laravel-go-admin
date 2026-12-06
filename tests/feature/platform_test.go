@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -244,7 +244,7 @@ func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
 	payload += `}`
 	if err := db.Table("failed_jobs").Insert(client.Context(), db.Values{
 		"job_id": id, "connection": "database", "queue": "default",
-		"payload": payload, "error": "boom", "failed_at": time.Now().UTC(),
+		"payload": payload, "error": "boom", "failed_at": date.Now(client.Context()).UTC(),
 	}); err != nil {
 		t.Fatal(err)
 	}

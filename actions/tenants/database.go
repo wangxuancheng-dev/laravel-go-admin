@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -117,7 +118,7 @@ func preserveRetiredSQLite(ctx context.Context, dsn string) {
 	if !ok {
 		return
 	}
-	now := time.Now()
+	now := date.Now(ctx)
 	if err := os.Chtimes(path, now, now); err != nil && !errors.Is(err, os.ErrNotExist) {
 		slog.WarnContext(ctx, "Could not touch the previous tenant SQLite file after a database switch.", "path", path, "error", err)
 	}
@@ -128,11 +129,11 @@ func preserveRetiredSQLite(ctx context.Context, dsn string) {
 // the check took.
 func Probe(ctx context.Context, tenant models.Tenant) (time.Duration, error) {
 	dsn := tenant.DatabaseURL.Value
-	start := time.Now()
+	start := date.Now(ctx)
 	if err := checkTenantDatabase(ctx, dsn); err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrUnusableDatabase, err)
 	}
-	return time.Since(start), nil
+	return date.Now(ctx).Sub(start), nil
 }
 
 // checkTenantDatabase opens dsn on a connection of its own, so a bad URL never

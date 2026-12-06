@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -93,7 +94,7 @@ func TestExpiredAPITokenIsRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	past := time.Now().UTC().Add(-time.Minute)
+	past := date.Now(client.Context()).UTC().Add(-time.Minute)
 	if err := model.Update(client.Context(), &row, db.Values{"expires_at": past}); err != nil {
 		t.Fatal(err)
 	}

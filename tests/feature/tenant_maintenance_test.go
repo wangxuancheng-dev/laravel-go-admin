@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -142,7 +143,7 @@ func TestOrphanTenantDatabasesArePruned(t *testing.T) {
 	if err := os.WriteFile(orphan, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-48 * time.Hour)
+	old := date.Now(ctx).Add(-48 * time.Hour)
 	if err := os.Chtimes(orphan, old, old); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestOrphanPruneIgnoresTenantsWithoutSQLitePaths(t *testing.T) {
 	if err := os.WriteFile(orphan, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-48 * time.Hour)
+	old := date.Now(ctx).Add(-48 * time.Hour)
 	if err := os.Chtimes(orphan, old, old); err != nil {
 		t.Fatal(err)
 	}

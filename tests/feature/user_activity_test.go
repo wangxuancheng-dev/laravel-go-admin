@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -54,7 +55,7 @@ func TestImpersonatedSessionsDoNotCountAsActivity(t *testing.T) {
 
 func TestUsersIndexAndDashboardShowWhoIsOnline(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
-	stale := time.Now().UTC().Add(-10 * time.Minute)
+	stale := date.Now(client.Context()).UTC().Add(-10 * time.Minute)
 	if _, err := db.Table("users").Where("email", "=", "demo@example.com").
 		Update(client.Context(), db.Values{"last_active_at": stale}); err != nil {
 		t.Fatal(err)

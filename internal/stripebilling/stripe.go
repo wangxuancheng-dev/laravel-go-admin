@@ -147,6 +147,7 @@ func VerifyAndParse(secret string, payload []byte, header string) (Event, error)
 	if err != nil {
 		return Event{}, err
 	}
+	// Wall clock: Stripe's t= is real time, not the app clock tests may freeze.
 	if abs(time.Now().Unix()-sec) > 300 {
 		return Event{}, fmt.Errorf("timestamp outside tolerance")
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/storage"
 
@@ -81,7 +82,7 @@ func ProbeStorage(ctx context.Context, tenantID int64, cfg tenancy.StorageConfig
 		return fmt.Errorf("%w: %w", ErrUnusableStorage, err)
 	}
 	key := tenancy.ProbeKey(tenantID)
-	payload := []byte("ok " + time.Now().UTC().Format(time.RFC3339Nano))
+	payload := []byte("ok " + date.Now(ctx).UTC().Format(time.RFC3339Nano))
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if err := disk.Put(ctx, key, payload); err != nil {
