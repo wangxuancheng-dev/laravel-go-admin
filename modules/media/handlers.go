@@ -49,6 +49,8 @@ type mediaPayload struct {
 	// ThumbURL is a small copy for previews; empty when the file has none.
 	ThumbURL string           `json:"thumb_url,omitempty"`
 	Variants []variantPayload `json:"variants,omitzero"`
+	// Existing marks an upload answered with the identical file already stored.
+	Existing bool `json:"existing,omitempty"`
 }
 
 type variantPayload struct {
@@ -172,14 +174,15 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/media/Index", inertia.Props{
-		"storage": usage,
-		"files":   files,
-		"trash":   q.Trash,
-		"q":       strings.TrimSpace(q.Q),
-		"kind":    q.Kind,
-		"source":  q.Source,
-		"used":    q.Used,
-		"sources": sourceOptions(),
+		"storage":    usage,
+		"trash_days": TrashDays,
+		"files":      files,
+		"trash":      q.Trash,
+		"q":          strings.TrimSpace(q.Q),
+		"kind":       q.Kind,
+		"source":     q.Source,
+		"used":       q.Used,
+		"sources":    sourceOptions(),
 	})
 }
 
@@ -279,12 +282,21 @@ func (f *StoreForm) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	file, failed := storeUpload(r)
+	file, stored, failed := storeUpload(r)
 	if failed != nil {
 		return failed
 	}
 	if r.ExpectsJSON() {
-		return web.Created(present(r, file))
+		payload := present(r, file)
+		if !stored {
+			payload.Existing = true
+			return web.JSON(payload)
+		}
+		return web.Created(payload)
+	}
+	if !stored {
+		inertia.Flash(r, "status", "This file is already in the library.")
+		return web.RedirectRoute("media.index")
 	}
 	inertia.Flash(r, "status", "File uploaded.")
 	return web.RedirectRoute("media.index")
@@ -413,14 +425,16 @@ func ChunkStore(r *web.Request) *web.Response {
 	mime, _, _ := strings.Cut(detected.String(), ";")
 	uploadID := form.UploadID
 	opts.UploadID = &uploadID
-	file, err := saveBytes(r, assembled, name, extension, mime, opts)
+	file, stored, err := saveBytes(r, assembled, name, extension, mime, opts)
 	if errors.Is(err, errStorageFull) {
 		return web.Invalid("chunk", storageFullMessage)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]any{"complete": true, "file": present(r, file)})
+	payload := present(r, file)
+	payload.Existing = !stored
+	return web.JSON(map[string]any{"complete": true, "file": payload})
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -545,19 +559,14 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if count, err := usageCount(r, file.ID); err != nil {
+	purged, err := purge(r, file)
+	if err != nil {
 		return web.Fail(err)
-	} else if count > 0 {
+	}
+	if !purged {
 		inertia.Flash(r, "error", "This file is still in use and can't be permanently deleted.")
 		return web.Redirect("/media?trash=1")
 	}
-	if err := dropVariants(r, file.ID); err != nil {
-		return web.Fail(err)
-	}
-	if err := softdelete.ForceDelete(r, &file); err != nil {
-		return web.Fail(err)
-	}
-	removeObjects(r, file)
 	inertia.Flash(r, "status", "File permanently deleted.")
 	return web.Redirect("/media?trash=1")
 }
@@ -619,37 +628,42 @@ func APIIndex(r *web.Request) *web.Response {
 	return web.JSON(page.WithQueryString().Map(func(file MediaFile) mediaPayload { return presentAPI(r, file) }))
 }
 
+// APIStore answers 201 for a new file, or 200 with the identical file the
+// library already held.
 func APIStore(r *web.Request) *web.Response {
-	file, failed := storeUpload(r)
+	file, stored, failed := storeUpload(r)
 	if failed != nil {
 		return failed
 	}
-	return web.Created(presentAPI(r, file))
+	payload := presentAPI(r, file)
+	if !stored {
+		payload.Existing = true
+		return web.JSON(payload)
+	}
+	return web.Created(payload)
 }
 
 // storeUpload validates and saves a single-request upload for the web and API handlers.
-func storeUpload(r *web.Request) (MediaFile, *web.Response) {
+func storeUpload(r *web.Request) (MediaFile, bool, *web.Response) {
 	form, err := r.Validate[StoreForm]()
 	if err != nil {
-		return MediaFile{}, web.Fail(err)
+		return MediaFile{}, false, web.Fail(err)
 	}
-	file, err := saveUpload(r, form.File, form.File.Name, uploadOptions{
+	file, stored, err := saveUpload(r, form.File, form.File.Name, uploadOptions{
 		Source:  form.Source,
 		Private: form.Visibility == VisibilityPrivate,
 	})
-	if err == errDisallowedType {
-		return file, web.Invalid("file", "This file type is not allowed.")
+	switch {
+	case errors.Is(err, errDisallowedType):
+		return file, false, web.Invalid("file", "This file type is not allowed.")
+	case errors.Is(err, errStorageFull):
+		return file, false, web.Invalid("file", storageFullMessage)
+	case errors.Is(err, errTooLarge):
+		return file, false, web.Invalid("file", "The file is too large.")
+	case err != nil:
+		return file, false, web.Fail(err)
 	}
-	if errors.Is(err, errStorageFull) {
-		return file, web.Invalid("file", storageFullMessage)
-	}
-	if err == errTooLarge {
-		return file, web.Invalid("file", "The file is too large.")
-	}
-	if err != nil {
-		return file, web.Fail(err)
-	}
-	return file, nil
+	return file, stored, nil
 }
 
 func APIDestroy(r *web.Request) *web.Response {
@@ -663,23 +677,23 @@ var (
 
 // saveUpload reads the upload, detects its type from contents (not the client
 // Content-Type), and stores it under a random name with the detected extension.
-func saveUpload(r *web.Request, upload *web.Upload, name string, opts uploadOptions) (MediaFile, error) {
+func saveUpload(r *web.Request, upload *web.Upload, name string, opts uploadOptions) (MediaFile, bool, error) {
 	src, err := upload.Open()
 	if err != nil {
-		return MediaFile{}, err
+		return MediaFile{}, false, err
 	}
 	defer src.Close()
 	data, err := io.ReadAll(io.LimitReader(src, maxUploadBytes+1))
 	if err != nil {
-		return MediaFile{}, err
+		return MediaFile{}, false, err
 	}
 	if len(data) > maxUploadBytes {
-		return MediaFile{}, errTooLarge
+		return MediaFile{}, false, errTooLarge
 	}
 	detected := mimetype.Detect(data)
 	extension := strings.TrimPrefix(detected.Extension(), ".")
 	if !slices.Contains(allowedTypes, extension) {
-		return MediaFile{}, errDisallowedType
+		return MediaFile{}, false, errDisallowedType
 	}
 	mime, _, _ := strings.Cut(detected.String(), ";")
 	return saveBytes(r, data, name, extension, mime, opts)

@@ -110,9 +110,12 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 	t.Cleanup(quota.Invalidate)
 
 	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
-	half := bytes.Repeat([]byte("a,b\n"), 150_000) // 600 KB of CSV
-	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "first.csv", Content: half}).AssertCreated()
-	refused := api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "second.csv", Content: half}).
+	first := bytes.Repeat([]byte("a,b\n"), 150_000) // 600 KB of CSV
+	second := bytes.Repeat([]byte("c,d\n"), 150_000)
+	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "first.csv", Content: first}).AssertCreated()
+	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "again.csv", Content: first}).
+		AssertOK().AssertJSONPath("existing", true)
+	refused := api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "second.csv", Content: second}).
 		AssertStatus(http.StatusUnprocessableEntity)
 	if !strings.Contains(refused.Body, "storage is full") {
 		t.Fatalf("want the storage message, got %s", refused.Body)

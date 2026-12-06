@@ -7,7 +7,8 @@ import (
 )
 
 // The list indexes keep cursor pages, prefix name search and mime filters fast
-// on large libraries; path backs the lookup from a pasted URL to its file.
+// on large libraries; path backs the lookup from a pasted URL to its file, and
+// checksum the one from an upload to the identical file already stored.
 func createMediaFilesTable(ctx context.Context) error {
 	return schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
 		table.ID()
@@ -16,6 +17,7 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.String("path")
 		table.String("mime")
 		table.BigInteger("size")
+		table.String("checksum").Default("")
 		table.String("source").Default(SourceLibrary)
 		table.String("visibility").Default(VisibilityPublic)
 		table.String("upload_id").Nullable()
@@ -27,6 +29,7 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.Index("name")
 		table.Index("mime")
 		table.Index("path")
+		table.Index("checksum")
 		table.Index("source")
 	})
 }

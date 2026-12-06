@@ -32,6 +32,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("backup-tenants", BackupTenants).DailyAt("03:00").OnOneRunner()
 	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
 	s.Call("prune-abandoned-media-chunks", pruneAbandonedMediaChunks).Hourly().OnOneRunner()
+	s.Call("purge-media-trash", purgeMediaTrash).Daily().OnOneRunner()
 	s.Call("roll-up-tenant-usage", metering.RollUp).Hourly().OnOneRunner()
 	s.Call("remind-ending-plans", RemindEndingPlans).DailyAt("09:00").OnOneRunner()
 }
@@ -75,12 +76,22 @@ func pruneOrphanTenantDatabases(ctx context.Context) error {
 }
 
 func pruneAbandonedMediaChunks(ctx context.Context) error {
+	return eachMediaLibrary(ctx, media.PruneAbandonedChunks)
+}
+
+func purgeMediaTrash(ctx context.Context) error {
+	return eachMediaLibrary(ctx, media.PurgeTrash)
+}
+
+// eachMediaLibrary runs task on the app's own media library, or with tenancy
+// on, on every tenant's.
+func eachMediaLibrary(ctx context.Context, task func(context.Context) (int, error)) error {
 	if !tenancy.Enabled(ctx) {
-		_, err := media.PruneAbandonedChunks(ctx)
+		_, err := task(ctx)
 		return err
 	}
 	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		_, err := media.PruneAbandonedChunks(ctx)
+		_, err := task(ctx)
 		return err
 	})
 }

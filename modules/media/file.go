@@ -24,6 +24,7 @@ type MediaFile struct {
 	Path        string         `json:"-"`
 	Mime        string         `json:"mime"`
 	Size        int64          `json:"size"`
+	Checksum    string         `json:"-" db:",default"`
 	Source      string         `json:"source" db:",default"`
 	Visibility  string         `json:"visibility" db:",default"`
 	UploadID    *string        `json:"upload_id"`

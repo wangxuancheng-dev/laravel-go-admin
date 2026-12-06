@@ -2,6 +2,8 @@ package media
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"path"
 	"path/filepath"
@@ -10,10 +12,12 @@ import (
 	"github.com/google/uuid"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/settings"
@@ -29,14 +33,26 @@ type uploadOptions struct {
 // extension, so the client's filename never decides how the file is served.
 // Private files go to the private disk and are only served through the app.
 // Images also get a thumbnail, which the returned file carries in Variants.
-func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (MediaFile, error) {
-	if err := ensureRoom(r, int64(len(data))); err != nil {
-		return MediaFile{}, err
+// Uploading bytes the library already holds, with the same visibility,
+// returns that file instead of storing a second copy, and stored false.
+func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (file MediaFile, stored bool, err error) {
+	sum := sha256.Sum256(data)
+	checksum := hex.EncodeToString(sum[:])
+	visibility := VisibilityPublic
+	if opts.Private {
+		visibility = VisibilityPrivate
 	}
-	file := MediaFile{
+	if same, ok, err := identicalFile(r, checksum, visibility); err != nil || ok {
+		return same, false, err
+	}
+	if err := ensureRoom(r, int64(len(data))); err != nil {
+		return MediaFile{}, false, err
+	}
+	file = MediaFile{
 		Name:       filepath.Base(name),
 		Mime:       mime,
 		Size:       int64(len(data)),
+		Checksum:   checksum,
 		Source:     NormalizeSource(opts.Source),
 		Visibility: VisibilityPublic,
 		UploadID:   opts.UploadID,
@@ -48,13 +64,13 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 	}
 	file.Path = tenancy.FilePath(r, path.Join(dir, uuid.New().String()+"."+extension))
 	if err := disk.Put(r, file.Path, data); err != nil {
-		return MediaFile{}, err
+		return MediaFile{}, false, err
 	}
 
 	userID, err := authorID(r)
 	if err != nil {
 		removeObjects(r, file)
-		return MediaFile{}, err
+		return MediaFile{}, false, err
 	}
 	file.UserID = userID
 	if file.Mime == "" {
@@ -62,10 +78,24 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 	}
 	if err := model.Create(r, &file); err != nil {
 		removeObjects(r, file)
-		return MediaFile{}, err
+		return MediaFile{}, false, err
 	}
 	addThumbnail(r, &file, data)
-	return file, nil
+	return file, true, nil
+}
+
+// identicalFile finds a live file with the given contents and visibility.
+func identicalFile(ctx context.Context, checksum, visibility string) (MediaFile, bool, error) {
+	file, err := model.Query[MediaFile]().
+		Scope(softdelete.Alive[MediaFile]).
+		Where("checksum", "=", checksum).
+		Where("visibility", "=", visibility).
+		With("variants").
+		First(ctx)
+	if db.IsNotFound(err) {
+		return MediaFile{}, false, nil
+	}
+	return file, err == nil, err
 }
 
 // addThumbnail makes file's thumbnail. A failure only costs the thumbnail, so

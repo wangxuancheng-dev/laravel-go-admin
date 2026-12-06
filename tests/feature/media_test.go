@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,7 +111,7 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 
 	as.Upload("/media", url.Values{"source": {"library"}}, webtest.File{Field: "file", Name: "lib.png", Content: pngBytes}).
 		AssertRedirect("/media")
-	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "art.png", Content: pngBytes}).
+	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "art.png", Content: append(slices.Clone(pngBytes), 0)}).
 		AssertRedirect("/media")
 	art, err := model.Query[media.MediaFile]().Where("name", "=", "art.png").First(client.Context())
 	if err != nil {

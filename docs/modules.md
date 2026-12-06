@@ -106,6 +106,10 @@ Every image gets a thumbnail (192px on its longest side) when it is uploaded or 
 
 Uploads count against the plan's media storage (Platform → Entitlements, `storage_mb`, 0 for unlimited). Usage is the size of every file, trashed ones included, plus their copies. An upload that would go past the limit is refused with a 422; thumbnails and watermarked copies are always made. With tenancy off there is no limit.
 
+Trashed files are deleted permanently 30 days after they are trashed (`media.TrashDays`, the daily `purge-media-trash` task), unless something still uses them, so they stop counting against storage.
+
+Uploading bytes the library already holds (same SHA-256, same visibility, not trashed) returns the existing file instead of storing a copy: the API answers 200 rather than 201 and the payload carries `"existing": true`. The existing file keeps its own name and source.
+
 Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
 
 - jpeg, png, bmp, webp and still gifs are stamped. webp comes out as png, since Go can't encode it. avif, animated gifs and images over 40 megapixels are served as they are.

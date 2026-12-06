@@ -186,6 +186,7 @@ function StorageUsage({ used, limit }: { used: number; limit: number }) {
 export default function MediaIndex({
     files,
     trash = false,
+    trash_days: trashDays = 30,
     q = '',
     kind = '',
     source = '',
@@ -195,6 +196,7 @@ export default function MediaIndex({
 }: {
     files: CursorPaginator<MediaFile>;
     trash?: boolean;
+    trash_days?: number;
     q?: string;
     kind?: string;
     source?: string;
@@ -337,9 +339,10 @@ export default function MediaIndex({
         setProgress(0);
         try {
             const list = Array.from(selected);
+            let added = 0;
             for (let i = 0; i < list.length; i += 1) {
                 const file = list[i];
-                await uploadMediaFile(base, file, {
+                const uploaded = await uploadMediaFile(base, file, {
                     source: 'library',
                     visibility: uploadMode,
                     onProgress: (percent) => {
@@ -347,8 +350,9 @@ export default function MediaIndex({
                         setProgress(Math.round(baseProgress + percent / list.length));
                     },
                 });
+                added += uploaded.existing ? 0 : 1;
             }
-            toast.success(t('File uploaded.'));
+            toast.success(added === 0 ? t('This file is already in the library.') : t('File uploaded.'));
             router.reload({ only: ['files', 'storage'] });
         } catch (error) {
             toast.error(uploadErrorMessage(t, error));
@@ -394,6 +398,13 @@ export default function MediaIndex({
             <div className="space-y-5">
                 {typeof progress === 'number' ? <Progress value={progress} className="max-w-md" /> : null}
                 {storage ? <StorageUsage used={storage.used} limit={storage.limit} /> : null}
+                {trash ? (
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                        {t('Files are deleted permanently {days} days after they are moved to trash.', {
+                            days: String(trashDays),
+                        })}
+                    </p>
+                ) : null}
                 <ListFilters
                     list={list}
                     search="q"

@@ -19,6 +19,8 @@ export type UploadedMedia = {
     visibility?: MediaVisibility;
     /** Small copy for previews; absent when the file has none. */
     thumb_url?: string;
+    /** The library already held these exact bytes, so nothing new was stored. */
+    existing?: boolean;
 };
 
 /** Why an upload failed, for a toast: the server's reason when it refused the file. */

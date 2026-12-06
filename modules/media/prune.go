@@ -5,6 +5,10 @@ import (
 	"path"
 	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/model"
+
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 )
 
@@ -76,4 +80,53 @@ func chunkDirFresh(ctx context.Context, uploadDir string, cutoff time.Time) (boo
 		}
 	}
 	return false, nil
+}
+
+// TrashDays is how long a file stays in trash before PurgeTrash deletes it.
+const TrashDays = 30
+
+// PurgeTrash permanently deletes files trashed more than TrashDays ago, so
+// files nobody restores stop counting against the plan's storage.
+func PurgeTrash(ctx context.Context) (int, error) {
+	cutoff := date.Now(ctx).UTC().AddDate(0, 0, -TrashDays)
+	purged := 0
+	var after int64
+	for {
+		batch, err := model.Query[MediaFile]().
+			Scope(softdelete.OnlyTrashed[MediaFile]).
+			Where("deleted_at", "<", cutoff).
+			Where("id", ">", after).
+			OrderBy("id").
+			Limit(200).
+			Get(ctx)
+		if err != nil || len(batch) == 0 {
+			return purged, err
+		}
+		for _, file := range batch {
+			after = file.ID
+			ok, err := purge(ctx, file)
+			if err != nil {
+				return purged, err
+			}
+			if ok {
+				purged++
+			}
+		}
+	}
+}
+
+// purge permanently deletes a trashed file, its copies and its disk object.
+// A file something still uses is kept, and reported as not purged.
+func purge(ctx context.Context, file MediaFile) (bool, error) {
+	if count, err := usageCount(ctx, file.ID); err != nil || count > 0 {
+		return false, err
+	}
+	if err := dropVariants(ctx, file.ID); err != nil {
+		return false, err
+	}
+	if err := softdelete.ForceDelete(ctx, &file); err != nil {
+		return false, err
+	}
+	removeObjects(ctx, file)
+	return true, nil
 }

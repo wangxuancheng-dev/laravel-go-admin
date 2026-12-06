@@ -691,6 +691,9 @@ export const zh: Record<string, string> = {
     'View media': '查看媒体',
     'Manage media': '管理媒体',
     'File uploaded.': '文件已上传。',
+    'This file is already in the library.': '媒体库里已有相同的文件。',
+    'Files are deleted permanently {days} days after they are moved to trash.':
+        '文件移入回收站 {days} 天后会被彻底删除。',
     Source: '出处',
     'Used by': '引用',
     'Media library': '媒体库',
