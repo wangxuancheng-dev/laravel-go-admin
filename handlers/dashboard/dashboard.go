@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/authz"
 	"app/internal/softdelete"
 	"app/models"
@@ -44,8 +45,17 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	stats := map[string]int{"users": users, "roles": roles}
+	if authz.Can(r, "users.view") {
+		online, err := actions.CountOnline(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		stats["online"] = online
+	}
+
 	return inertia.Render("admin/Dashboard", inertia.Props{
-		"stats":           map[string]int{"users": users, "roles": roles},
+		"stats":           stats,
 		"onboarding":      checklist,
 		"show_onboarding": showOnboarding,
 	})

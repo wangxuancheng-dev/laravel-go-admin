@@ -48,6 +48,7 @@ type IndexQuery struct {
 	Trash  bool   `json:"trash"`
 	Q      string `json:"q"`
 	RoleID int64  `json:"role_id"`
+	Online bool   `json:"online"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -71,15 +72,17 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("admin/users/Index", inertia.Props{
-		"users":   users.WithQueryString(),
-		"trash":   q.Trash,
-		"q":       strings.TrimSpace(q.Q),
-		"role_id": q.RoleID,
-		"roles":   roles,
+		"users":        users.WithQueryString(),
+		"trash":        q.Trash,
+		"q":            strings.TrimSpace(q.Q),
+		"role_id":      q.RoleID,
+		"online":       q.Online,
+		"online_since": actions.OnlineSince(r),
+		"roles":        roles,
 	})
 }
 
-func listUsers(_ *web.Request, q IndexQuery) *model.Builder[models.User] {
+func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
 	scope := softdelete.Alive[models.User]
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[models.User]
@@ -93,6 +96,9 @@ func listUsers(_ *web.Request, q IndexQuery) *model.Builder[models.User] {
 	}
 	if q.RoleID > 0 {
 		query = query.WhereRelationEq("roles", "id", q.RoleID)
+	}
+	if q.Online {
+		query = query.Where("last_active_at", ">=", actions.OnlineSince(r))
 	}
 	return query
 }

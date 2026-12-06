@@ -20,6 +20,7 @@ type User struct {
 	TwoFactorSecret        *string    `json:"-"`
 	TwoFactorRecoveryCodes *string    `json:"-"`
 	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
+	LastActiveAt           *time.Time `json:"last_active_at"`
 	Provider               *string    `json:"provider,omitempty"`
 	ProviderID             *string    `json:"-"`
 	CreatedAt              time.Time  `json:"created_at"`

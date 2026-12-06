@@ -114,6 +114,7 @@ func Options() laravel.Options {
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
 				authz.LoadUser{},
+				appmw.TrackActivity{},
 				inertia.Middleware{
 					Share:          share,
 					ErrorPage:      "Error",

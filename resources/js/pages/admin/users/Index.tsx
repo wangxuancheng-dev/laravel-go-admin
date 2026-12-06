@@ -5,13 +5,13 @@ import { useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Combobox } from '@/components/combobox';
-import { FilterField, ListFilters } from '@/components/list-filters';
+import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import type { Paginator, Role, SharedProps, User } from '@/types';
@@ -23,22 +23,27 @@ export default function UsersIndex({
     trash = false,
     q = '',
     role_id: roleID = 0,
+    online = false,
+    online_since: onlineSince,
     roles = [],
 }: {
     users: Paginator<User>;
     trash?: boolean;
     q?: string;
     role_id?: number;
+    online?: boolean;
+    online_since: string;
     roles?: Role[];
 }) {
     const base = useBase();
     const t = useT();
     const formatDateTime = useFormatDateTime();
+    const locale = useLocale();
     const manage = useCan()('users.manage');
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
     const list = useListQuery(
         `${base}/users`,
-        { q, role_id: roleID ? String(roleID) : '' },
+        { q, role_id: roleID ? String(roleID) : '', online: online ? '1' : '' },
         {
             fixed: { trash: trash ? '1' : undefined },
         },
@@ -76,6 +81,22 @@ export default function UsersIndex({
                     </div>
                 ),
             }),
+            columnHelper.accessor('last_active_at', {
+                header: t('Last active'),
+                cell: (info) => {
+                    const value = info.getValue();
+                    if (!value) return '-';
+                    if (Date.parse(value) >= Date.parse(onlineSince)) {
+                        return (
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                                <span aria-hidden className="h-2 w-2 rounded-full bg-emerald-500" />
+                                {t('Online')}
+                            </span>
+                        );
+                    }
+                    return <span title={formatDateTime(value)}>{formatRelative(locale, value, Date.now())}</span>;
+                },
+            }),
             columnHelper.accessor('created_at', {
                 header: t('Created'),
                 cell: (info) => formatDateTime(info.getValue()),
@@ -98,7 +119,7 @@ export default function UsersIndex({
                   ]
                 : []),
         ],
-        [base, t, formatDateTime, manage, currentUserId, trash],
+        [base, t, formatDateTime, locale, onlineSince, manage, currentUserId, trash],
     );
 
     return (
@@ -120,7 +141,10 @@ export default function UsersIndex({
                     list={list}
                     search="q"
                     searchPlaceholder={t('Name or email starts with…')}
-                    fields={{ role_id: { label: t('Role'), display: roleName } }}
+                    fields={{
+                        role_id: { label: t('Role'), display: roleName },
+                        online: { label: t('Activity'), display: () => t('Online now') },
+                    }}
                 >
                     <FilterField id="role_id" label={t('Role')}>
                         <Combobox
@@ -135,6 +159,17 @@ export default function UsersIndex({
                             value={list.values.role_id}
                             onChange={(value) => list.set({ role_id: value })}
                         />
+                    </FilterField>
+                    <FilterField id="online" label={t('Activity')}>
+                        <select
+                            id="online"
+                            className={filterSelectClass}
+                            value={list.values.online}
+                            onChange={(e) => list.set({ online: e.target.value })}
+                        >
+                            <option value="">{t('All users')}</option>
+                            <option value="1">{t('Online now')}</option>
+                        </select>
                     </FilterField>
                 </ListFilters>
                 <DataTable

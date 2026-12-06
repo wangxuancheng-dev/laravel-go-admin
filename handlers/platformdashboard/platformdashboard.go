@@ -6,7 +6,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/actions/tenants"
+	"app/authz"
 	"app/internal/metering"
 	"app/models"
 )
@@ -60,14 +62,23 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	stats := map[string]int{
+		"tenants":   total,
+		"ready":     ready,
+		"pending":   pending,
+		"suspended": suspended,
+		"ending":    ending,
+	}
+	if authz.Can(r, "users.view") {
+		online, err := actions.CountOnline(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		stats["online"] = online
+	}
+
 	return inertia.Render("platform/Dashboard", inertia.Props{
-		"stats": map[string]int{
-			"tenants":   total,
-			"ready":     ready,
-			"pending":   pending,
-			"suspended": suspended,
-			"ending":    ending,
-		},
+		"stats":      stats,
 		"active_ops": activeOps,
 		"failed_ops": failedOps,
 		"top_usage":  topUsage,

@@ -20,6 +20,7 @@ export default function PlatformDashboard({
         pending: number;
         suspended: number;
         ending: number;
+        online?: number;
     };
     active_ops?: TenantOperation[];
     failed_ops?: TenantOperation[];
@@ -45,6 +46,9 @@ export default function PlatformDashboard({
                         value={stats.ending}
                         href="/platform/tenants?ending=7"
                     />
+                    {stats.online !== undefined && (
+                        <StatCard title={t('Online now')} value={stats.online} href="/platform/users?online=1" />
+                    )}
                 </div>
 
                 <TopUsage rows={topUsage} days={usageDays} />

@@ -19,7 +19,7 @@ export default function Dashboard({
     onboarding,
     show_onboarding,
 }: {
-    stats: { users: number; roles: number };
+    stats: { users: number; roles: number; online?: number };
     onboarding?: ChecklistItem[];
     show_onboarding?: boolean;
 }) {
@@ -32,6 +32,9 @@ export default function Dashboard({
                 <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
                     <StatCard title={t('Users')} value={stats.users} href={`${base}/users`} />
                     <StatCard title={t('Roles')} value={stats.roles} href={`${base}/roles`} />
+                    {stats.online !== undefined && (
+                        <StatCard title={t('Online now')} value={stats.online} href={`${base}/users?online=1`} />
+                    )}
                 </div>
                 {show_onboarding && onboarding ? (
                     <div className="space-y-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">

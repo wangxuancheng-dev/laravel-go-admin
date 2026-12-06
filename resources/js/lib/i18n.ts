@@ -100,6 +100,24 @@ export function useFormatDateTime() {
     );
 }
 
+const relativeUnits: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 365 * 86400],
+    ['month', 30 * 86400],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+];
+
+/** How long ago (or until) value is, in the largest whole unit: "5 minutes ago", "5 分钟前". */
+export function formatRelative(locale: Locale, value: string, now: number): string {
+    const seconds = Math.trunc((new Date(value).getTime() - now) / 1000);
+    const format = new Intl.RelativeTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { numeric: 'auto' });
+    for (const [unit, size] of relativeUnits) {
+        if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
+    }
+    return format.format(0, 'second');
+}
+
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
