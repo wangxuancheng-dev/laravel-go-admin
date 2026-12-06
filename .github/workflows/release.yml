@@ -12,14 +12,14 @@ jobs:
     release:
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
             - name: Read VERSION
               id: version
               run: echo "value=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
 
             - name: Create GitHub Release
-              uses: softprops/action-gh-release@v2
+              uses: softprops/action-gh-release@v3
               with:
                   name: Laravel Go Admin ${{ steps.version.outputs.value }}
                   body_path: CHANGELOG.md
