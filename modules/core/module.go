@@ -155,8 +155,8 @@ func dailyBackups(ctx context.Context) bool {
 	return tenancy.ConfigFrom(ctx).BackupDaily
 }
 
-func signInProviders(context.Context) bool {
-	return len(sociallogin.ProvidersFromEnv()) > 0
+func signInProviders(ctx context.Context) bool {
+	return len(sociallogin.Configured(ctx)) > 0
 }
 
 func accountMenus(prefix string) []module.MenuItem {

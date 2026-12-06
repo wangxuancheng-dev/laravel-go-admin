@@ -106,6 +106,12 @@ jobs:
                   go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
                   govulncheck ./...
 
+            - name: Plugins
+              run: |
+                  for dir in plugins/*/; do
+                    (cd "$dir" && go vet ./... && go test ./... -count=1) || exit 1
+                  done
+
             - name: Tenancy scope guard
               run: go test ./tests/lint -count=1
 

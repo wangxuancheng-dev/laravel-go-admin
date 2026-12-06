@@ -4,19 +4,39 @@ import (
 	"context"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 
 	"app/internal/tenancy"
 )
 
 type Services struct {
-	tenancy tenancy.Config
-	pool    *tenancy.Pool
+	tenancy      tenancy.Config
+	pool         *tenancy.Pool
+	socialLogins []string
 }
 
-func New(env *config.Env, app *laravel.App) Services {
-	cfg := tenancy.ConfigFromEnv(env)
-	return Services{tenancy: cfg, pool: tenancy.NewPool(cfg.MaxConnections)}
+// socialLoginPackage is an installed package that adds social login
+// providers, such as plugins/feishu. Plugins can't import the app, so they
+// match this by method alone.
+type socialLoginPackage interface {
+	SocialLogins(env *config.Env) []social.Provider
+}
+
+// New builds the services of an application with the installed packages.
+func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Services {
+	return func(env *config.Env, app *laravel.App) Services {
+		cfg := tenancy.ConfigFromEnv(env)
+		s := Services{tenancy: cfg, pool: tenancy.NewPool(cfg.MaxConnections)}
+		for _, p := range packages {
+			if offers, ok := p.(socialLoginPackage); ok {
+				for _, provider := range offers.SocialLogins(env) {
+					s.socialLogins = append(s.socialLogins, string(provider))
+				}
+			}
+		}
+		return s
+	}
 }
 
 func From(ctx context.Context) *Services {
@@ -26,3 +46,7 @@ func From(ctx context.Context) *Services {
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }
 func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
+
+// SocialLogins lists the social login providers that installed packages
+// registered and have credentials for.
+func (s *Services) SocialLogins() []string { return s.socialLogins }

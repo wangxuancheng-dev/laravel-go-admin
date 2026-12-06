@@ -1,6 +1,6 @@
 # Modules
 
-Feature packages plug into the consoles through an in-process registry (`internal/module`). Modules are compiled into the binary; there is no out-of-process plugin runtime.
+Feature packages plug into the consoles through an in-process registry (`internal/module`). Modules are compiled into the binary; there is no out-of-process plugin runtime. Optional integrations without pages (a login provider, say) are [plugins](plugins.md) instead.
 
 ## Layout
 

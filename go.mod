@@ -11,6 +11,7 @@ require (
 	go.laravel.com v0.1.1
 	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
+	plugins/feishu v0.0.0
 )
 
 require (
@@ -66,3 +67,7 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
 )
+
+// Plugins developed in this repository; drop the replace once a plugin is
+// published and required at a version.
+replace plugins/feishu => ./plugins/feishu

@@ -42,6 +42,8 @@ import (
 	"app/routes"
 	"app/services"
 	"app/workflows"
+
+	"plugins/feishu"
 )
 
 // Modules are registered for boot order; menu display order uses MenuItem.Order.
@@ -58,12 +60,23 @@ func init() {
 	)
 }
 
+// plugins lists the installed packages (see docs/plugins.md). Each Options
+// call builds its own, so tests never share a package's state.
+func plugins() []laravel.Package {
+	return []laravel.Package{
+		feishu.New(),
+	}
+}
+
 func Options() laravel.Options {
+	packages := plugins()
+
 	// Captured in Configure (which sees .env / test Env) before Middleware runs.
 	// os.Getenv alone misses .env until App.Run exports it — too late for Proxies.
 	var trustedProxies []string
 
 	return laravel.Options{
+		Packages: packages,
 		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
 		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Routes: laravel.Routes{
@@ -139,7 +152,7 @@ func Options() laravel.Options {
 		Jobs:      scopedJobs(),
 		Workflows: workflows.All,
 
-		Services: laravel.BuildServices(services.New),
+		Services: laravel.BuildServices(services.New(packages)),
 	}
 }
 

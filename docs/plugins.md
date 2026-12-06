@@ -1,0 +1,62 @@
+# Plugins
+
+A plugin is a separate Go module that the app installs as a framework package (`laravel.Package`, see the framework's `packages.md`). Use one for an optional integration that only some installs need and that has no pages of its own: a login provider, a payment or SMS channel, a storage driver.
+
+Plugins differ from [modules](modules.md):
+
+| | Module (`modules/<name>`) | Plugin (`plugins/<name>`) |
+| --- | --- | --- |
+| Go module | Part of `app` | Its own `go.mod`; can't import `app` |
+| Registers with | `internal/module` (menus, permissions, plan features, consoles) | `laravel.Registrar` (social providers, commands, jobs, services…) |
+| Pages | Inertia pages in `resources/js/pages` | None; a settings form, if one is ever needed, comes from the app |
+| Turned on by | A tenant's plan | Being listed in `bootstrap/app.go` and having its env set |
+
+Business features with screens (a shop, campaigns) stay modules.
+
+## Layout
+
+```text
+plugins/feishu/
+  go.mod          module plugins/feishu, requires go.laravel.com only
+  feishu.go       the package: New, Register, config
+  feishu_test.go  tests against a fake provider, with laraveltest
+```
+
+The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go): Feishu / Lark login.
+
+## Writing one
+
+- `New(configure ...func(*Config)) *T` returns the package. Read settings from `app.Env()` in `Register`, then apply the configure functions, so code (and tests) can override any setting.
+- `Register(app *laravel.Registrar) error` may run more than once: build the same registrations every time and keep no state between calls.
+- Return an error from `Register` for a setting that can never work (an unknown region), so the app refuses to start. A missing credential is not an error: the feature is just off.
+- Prefix env vars, route names, commands and seeders with the plugin's name (`FEISHU_*`, `feishu.*`).
+- Make outbound HTTP calls with `go.laravel.com/httpclient` and log with `slog.*Context`, so they reach the app's fakes and log channels.
+- Never import `app/...`. When the app needs something from a plugin, the app declares an interface and checks the plugin against it.
+
+### Hooks the app reads
+
+| Method on the package | Used for |
+| --- | --- |
+| `SocialLogins(env *config.Env) []social.Provider` | The login page's buttons: the providers the plugin registered and has credentials for (`services.New` collects them) |
+
+Add a hook here when a plugin needs one, not before.
+
+## Installing
+
+1. Require the module in `go.mod`. A plugin developed in this repository also needs a replace:
+
+   ```text
+   require plugins/feishu v0.0.0
+   replace plugins/feishu => ./plugins/feishu
+   ```
+
+2. Add it to `plugins()` in `bootstrap/app.go`.
+3. Add its variables to `.env.example`.
+
+## Testing
+
+Each plugin tests itself from its own directory (`cd plugins/feishu && go test ./...`; CI runs every `plugins/*`). Build a minimal app with `laraveltest.New(t, laravel.Options{Packages: ...})`, and point external APIs at an `httptest.Server` through the plugin's config. The app's own feature tests cover the wiring, with `FakeSocial` for logins (`tests/feature/social_login_test.go`).
+
+## Publishing
+
+To ship a plugin from its own repository, move the directory, rename the module to its import path (`github.com/<org>/feishu`), tag a version, and replace the `replace` line with a versioned `require`.

@@ -25,6 +25,7 @@ import (
 	"app/internal/softdelete"
 	"app/models"
 	"app/seclog"
+	"app/services"
 )
 
 func Redirect(r *web.Request) *web.Response {
@@ -175,11 +176,16 @@ func Providers(ctx context.Context) []string {
 	if !features.Enabled(ctx, features.SSO) {
 		return nil
 	}
-	return ProvidersFromEnv()
+	return Configured(ctx)
 }
 
-// ProvidersFromEnv lists configured social/OIDC provider names.
-func ProvidersFromEnv() []string {
+// Configured lists the social/OIDC providers with credentials, built in or
+// added by an installed plugin.
+func Configured(ctx context.Context) []string {
+	return append(fromEnv(), services.From(ctx).SocialLogins()...)
+}
+
+func fromEnv() []string {
 	var out []string
 	if os.Getenv("GOOGLE_CLIENT_ID") != "" && os.Getenv("GOOGLE_CLIENT_SECRET") != "" {
 		out = append(out, "google")
