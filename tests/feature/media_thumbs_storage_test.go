@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
@@ -108,7 +109,7 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(quota.Invalidate)
+	t.Cleanup(func() { quota.Invalidate(client.Context()) })
 
 	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
 	first := bytes.Repeat([]byte("a,b\n"), 150_000) // 600 KB of CSV
@@ -133,7 +134,7 @@ func TestTenantsWithTheirOwnBucketHaveNoStorageLimit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(quota.Invalidate)
+	t.Cleanup(func() { quota.Invalidate(client.Context()) })
 
 	ctx, err := tenancy.Enter(client.Context(), tenant)
 	if err != nil {
@@ -143,8 +144,8 @@ func TestTenantsWithTheirOwnBucketHaveNoStorageLimit(t *testing.T) {
 		t.Fatalf("limit %d, want the plan's 1 MB on platform storage", got)
 	}
 
-	bucket := "encrypted-config"
-	tenant.StorageConfig = &bucket
+	cfg := crypt.NewEncrypted("encrypted-config")
+	tenant.StorageConfig = &cfg
 	if ctx, err = tenancy.Enter(client.Context(), tenant); err != nil {
 		t.Fatal(err)
 	}

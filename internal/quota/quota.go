@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/rate"
@@ -66,7 +65,7 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 		}
 	}
 	if perDay := limits[APIPerDay]; perDay > 0 {
-		key := tenancy.Key(r, fmt.Sprintf("api-quota:day:%s", time.Now().UTC().Format("2006-01-02")))
+		key := tenancy.Key(r, fmt.Sprintf("api-quota:day:%s", date.Now(r).UTC().Format("2006-01-02")))
 		if _, err := rate.Attempt(r, key, rate.PerDay(perDay)); err != nil {
 			var tooMany *rate.TooManyAttemptsError
 			if errors.As(err, &tooMany) {

@@ -34,7 +34,7 @@ func ChangeStorage(ctx context.Context, tenant *models.Tenant, cfg tenancy.Stora
 	if err := ProbeStorage(ctx, tenant.ID, cfg); err != nil {
 		return err
 	}
-	encrypted, err := tenancy.EncryptStorageConfig(ctx, cfg)
+	encrypted, err := tenancy.EncryptStorageConfig(cfg)
 	if err != nil {
 		return err
 	}

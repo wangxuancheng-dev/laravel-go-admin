@@ -23,7 +23,7 @@ func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	quota.Invalidate()
+	quota.Invalidate(client.Context())
 	quota.EnsureLoaded(client.Context())
 
 	api := apiTokenAt(t, client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1")
@@ -50,7 +50,7 @@ func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T
 	if err := quota.SaveMatrix(client.Context(), saved); err != nil {
 		t.Fatal(err)
 	}
-	quota.Invalidate()
+	quota.Invalidate(client.Context())
 	got := quota.Matrix(client.Context())
 	if got["free"][quota.APIPerMinute] != 11 || got["pro"][quota.APIPerDay] != 222 || got["enterprise"][quota.Users] != 0 {
 		t.Fatalf("saved values didn't come back: %v", got)
@@ -63,7 +63,7 @@ func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T
 	if _, err := model.Query[models.PlanLimit]().Where("slug", "=", quota.Users).Delete(tenancy.Platform(client.Context())); err != nil {
 		t.Fatal(err)
 	}
-	quota.Invalidate()
+	quota.Invalidate(client.Context())
 	quota.EnsureLoaded(client.Context())
 	if got := quota.ForPlan("free")[quota.Users]; got != 3 {
 		t.Fatalf("free users %d, want the module default 3", got)

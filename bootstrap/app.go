@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
+	"go.laravel.com/notification"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -20,6 +21,7 @@ import (
 	"app/handlers/profile"
 	"app/handlers/sociallogin"
 	"app/internal/features"
+	"app/internal/inappnotify"
 	"app/internal/module"
 	_ "app/internal/oplogcfg"
 	"app/internal/prodguard"
@@ -76,9 +78,10 @@ func Options() laravel.Options {
 	var trustedProxies []string
 
 	return laravel.Options{
-		Packages: packages,
-		Password: rule.Password.Min(8).Letters().MixedCase().Numbers(),
-		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		Packages:             packages,
+		Password:             rule.Password.Min(8).Letters().MixedCase().Numbers(),
+		Users:                []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		NotificationChannels: []notification.Channel{inappnotify.Channel},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,

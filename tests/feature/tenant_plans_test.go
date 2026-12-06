@@ -635,5 +635,5 @@ func stripePrices(t *testing.T, client *laraveltest.Client) {
 			t.Fatal(err)
 		}
 	}
-	features.Invalidate()
+	features.Invalidate(client.Context())
 }

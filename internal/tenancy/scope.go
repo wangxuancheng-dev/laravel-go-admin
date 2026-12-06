@@ -38,6 +38,13 @@ func Cache(ctx context.Context) *cache.Cache {
 	return cache.New(cache.Named(ctx, cfg.Store).Store(), cfg.Prefix+keyPrefix(ctx))
 }
 
+// SharedCache returns the default cache store with a platform-wide prefix for
+// data every tenant and the platform console share (plan matrices, limits).
+func SharedCache(ctx context.Context) *cache.Cache {
+	cfg := config.From(ctx).Cache
+	return cache.New(cache.Named(ctx, cfg.Store).Store(), cfg.Prefix+"shared:")
+}
+
 // FilePath scopes a path on a storage disk to the bound tenant, as
 // tenants/{id}/{name}, or platform/{name} in the platform console.
 func FilePath(ctx context.Context, name string) string {

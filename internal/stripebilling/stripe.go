@@ -9,13 +9,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.laravel.com/httpclient"
 )
 
 type Config struct {
@@ -97,26 +97,17 @@ func CreatePortal(ctx context.Context, cfg Config, customerID, returnURL string)
 }
 
 func postForm(ctx context.Context, cfg Config, path string, form url.Values, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.APIBase+path, strings.NewReader(form.Encode()))
+	res, err := httpclient.BasicAuth(cfg.SecretKey, "").
+		Form(form).
+		Timeout(20*time.Second).
+		Post(ctx, cfg.APIBase+path)
 	if err != nil {
 		return err
 	}
-	req.SetBasicAuth(cfg.SecretKey, "")
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	client := &http.Client{Timeout: 20 * time.Second}
-	res, err := client.Do(req)
-	if err != nil {
-		return err
+	if !res.Successful() {
+		return fmt.Errorf("stripe: %s", strings.TrimSpace(res.Text()))
 	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 2<<20))
-	if err != nil {
-		return err
-	}
-	if res.StatusCode >= 300 {
-		return fmt.Errorf("stripe: %s", strings.TrimSpace(string(body)))
-	}
-	return json.Unmarshal(body, out)
+	return json.Unmarshal(res.Body, out)
 }
 
 // Event is a minimal Stripe event envelope.

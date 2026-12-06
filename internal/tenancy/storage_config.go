@@ -15,7 +15,7 @@ import (
 	"app/models"
 )
 
-// StorageConfig is the decrypted S3-compatible disk settings for a tenant.
+// StorageConfig is the S3-compatible disk settings for a tenant.
 type StorageConfig struct {
 	Endpoint  string `json:"endpoint"`
 	Region    string `json:"region"`
@@ -37,8 +37,8 @@ type StorageSummary struct {
 }
 
 type tenantDiskCache struct {
-	cipher string
-	disk   *storage.Disk
+	plain string
+	disk  *storage.Disk
 }
 
 var tenantDisks sync.Map // int64 tenant ID → tenantDiskCache
@@ -48,14 +48,10 @@ func InvalidateTenantDisk(tenantID int64) {
 	tenantDisks.Delete(tenantID)
 }
 
-// ParseStorageConfig decrypts and unmarshals a tenant's storage_config column.
-func ParseStorageConfig(ctx context.Context, encrypted string) (StorageConfig, error) {
-	if strings.TrimSpace(encrypted) == "" {
+// ParseStorageConfig unmarshals a tenant's storage_config plaintext JSON.
+func ParseStorageConfig(raw string) (StorageConfig, error) {
+	if strings.TrimSpace(raw) == "" {
 		return StorageConfig{}, nil
-	}
-	raw, err := crypt.DecryptString(ctx, encrypted)
-	if err != nil {
-		return StorageConfig{}, err
 	}
 	var cfg StorageConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
@@ -64,13 +60,13 @@ func ParseStorageConfig(ctx context.Context, encrypted string) (StorageConfig, e
 	return cfg, nil
 }
 
-// EncryptStorageConfig marshals and encrypts cfg for tenants.storage_config.
-func EncryptStorageConfig(ctx context.Context, cfg StorageConfig) (string, error) {
+// EncryptStorageConfig marshals cfg for tenants.storage_config (Encrypted on write).
+func EncryptStorageConfig(cfg StorageConfig) (crypt.Encrypted[string], error) {
 	raw, err := json.Marshal(cfg)
 	if err != nil {
-		return "", err
+		return crypt.Encrypted[string]{}, err
 	}
-	return crypt.EncryptString(ctx, string(raw))
+	return crypt.NewEncrypted(string(raw)), nil
 }
 
 // NormalizeStorageConfig trims fields and turns path-style on when an endpoint
@@ -88,7 +84,7 @@ func NormalizeStorageConfig(cfg StorageConfig) StorageConfig {
 
 // StorageConfigured reports whether the tenant row has a non-empty config blob.
 func StorageConfigured(tenant models.Tenant) bool {
-	return tenant.StorageConfig != nil && strings.TrimSpace(*tenant.StorageConfig) != ""
+	return tenant.StorageConfig != nil && strings.TrimSpace(tenant.StorageConfig.Value) != ""
 }
 
 // SummaryForTenant returns a masked summary for Inertia (never includes keys).
@@ -96,7 +92,7 @@ func SummaryForTenant(ctx context.Context, tenant models.Tenant) (StorageSummary
 	if !StorageConfigured(tenant) {
 		return StorageSummary{}, nil
 	}
-	cfg, err := ParseStorageConfig(ctx, *tenant.StorageConfig)
+	cfg, err := ParseStorageConfig(tenant.StorageConfig.Value)
 	if err != nil {
 		return StorageSummary{}, err
 	}
@@ -145,14 +141,14 @@ func tenantStorageDisk(ctx context.Context) (*storage.Disk, bool, error) {
 	if state.Tenant == nil || !StorageConfigured(*state.Tenant) {
 		return nil, false, nil
 	}
-	cipher := *state.Tenant.StorageConfig
+	plain := state.Tenant.StorageConfig.Value
 	if cached, ok := tenantDisks.Load(state.Tenant.ID); ok {
 		entry := cached.(tenantDiskCache)
-		if entry.cipher == cipher && entry.disk != nil {
+		if entry.plain == plain && entry.disk != nil {
 			return entry.disk, true, nil
 		}
 	}
-	cfg, err := ParseStorageConfig(ctx, cipher)
+	cfg, err := ParseStorageConfig(plain)
 	if err != nil {
 		return nil, false, err
 	}
@@ -160,7 +156,7 @@ func tenantStorageDisk(ctx context.Context) (*storage.Disk, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	tenantDisks.Store(state.Tenant.ID, tenantDiskCache{cipher: cipher, disk: disk})
+	tenantDisks.Store(state.Tenant.ID, tenantDiskCache{plain: plain, disk: disk})
 	return disk, true, nil
 }
 
@@ -170,13 +166,14 @@ func DiskForTenant(ctx context.Context, tenant models.Tenant) (*storage.Disk, er
 	if !StorageConfigured(tenant) {
 		return nil, fmt.Errorf("tenancy: tenant %s has no storage config", tenant.Code)
 	}
+	plain := tenant.StorageConfig.Value
 	if cached, ok := tenantDisks.Load(tenant.ID); ok {
 		entry := cached.(tenantDiskCache)
-		if entry.cipher == *tenant.StorageConfig && entry.disk != nil {
+		if entry.plain == plain && entry.disk != nil {
 			return entry.disk, nil
 		}
 	}
-	cfg, err := ParseStorageConfig(ctx, *tenant.StorageConfig)
+	cfg, err := ParseStorageConfig(plain)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +181,7 @@ func DiskForTenant(ctx context.Context, tenant models.Tenant) (*storage.Disk, er
 	if err != nil {
 		return nil, err
 	}
-	tenantDisks.Store(tenant.ID, tenantDiskCache{cipher: *tenant.StorageConfig, disk: disk})
+	tenantDisks.Store(tenant.ID, tenantDiskCache{plain: plain, disk: disk})
 	return disk, nil
 }
 

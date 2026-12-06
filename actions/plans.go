@@ -53,7 +53,7 @@ func CreatePlan(ctx context.Context, in PlanInput) (models.Plan, error) {
 	if err != nil {
 		return models.Plan{}, err
 	}
-	forgetPlans()
+	forgetPlans(ctx)
 	return plan, nil
 }
 
@@ -65,7 +65,7 @@ func UpdatePlan(ctx context.Context, plan *models.Plan, in PlanInput) error {
 	}); err != nil {
 		return err
 	}
-	forgetPlans()
+	forgetPlans(ctx)
 	return nil
 }
 
@@ -95,11 +95,11 @@ func DeletePlan(ctx context.Context, plan models.Plan) error {
 	if err != nil {
 		return err
 	}
-	forgetPlans()
+	forgetPlans(ctx)
 	return nil
 }
 
-func forgetPlans() {
-	features.Invalidate()
-	quota.Invalidate()
+func forgetPlans(ctx context.Context) {
+	features.Invalidate(ctx)
+	quota.Invalidate(ctx)
 }

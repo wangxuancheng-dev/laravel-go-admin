@@ -16,14 +16,13 @@ import (
 	"app/models"
 )
 
-// refreshEvery bounds how long a process serves limits another server has
+// refreshEvery bounds how long SharedCache serves limits another server has
 // since changed.
 const refreshEvery = 30 * time.Second
 
 var (
-	quotaMu       sync.RWMutex
-	quotaCache    map[string]Limits
-	quotaLoadedAt time.Time
+	quotaMu    sync.RWMutex
+	quotaCache map[string]Limits
 )
 
 // ForPlan returns a plan's limits: what the platform saved, else what the
@@ -113,7 +112,7 @@ func SaveMatrix(ctx context.Context, matrix map[string]Limits) error {
 	if err != nil {
 		return err
 	}
-	Invalidate()
+	Invalidate(ctx)
 	EnsureLoaded(ctx)
 	return nil
 }
@@ -130,35 +129,44 @@ func CopyPlan(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// Invalidate clears the in-process limits cache.
-func Invalidate() {
+// Invalidate clears the shared and in-process limits cache.
+func Invalidate(ctx context.Context) {
+	_ = tenancy.SharedCache(ctx).Forget(ctx, "plan-limits")
 	quotaMu.Lock()
 	quotaCache = nil
 	quotaMu.Unlock()
 }
 
-// EnsureLoaded hydrates the cache from plan_limits, again once it is older
-// than refreshEvery. A failed read keeps the limits it had.
+// EnsureLoaded hydrates the cache from plan_limits via SharedCache Remember.
+// A failed read keeps the limits it had.
 func EnsureLoaded(ctx context.Context) {
-	now := date.Now(ctx)
-	quotaMu.RLock()
-	fresh := quotaCache != nil && now.Sub(quotaLoadedAt) < refreshEvery
-	quotaMu.RUnlock()
-	if fresh {
+	limits, err := tenancy.SharedCache(ctx).Remember(ctx, "plan-limits", refreshEvery, loadLimits)
+	if err != nil {
+		quotaMu.RLock()
+		has := quotaCache != nil
+		quotaMu.RUnlock()
+		if has {
+			return
+		}
+		out := map[string]Limits{}
+		for _, plan := range features.Plans(ctx) {
+			out[plan] = tierDefaults(features.TierOf(plan))
+		}
+		quotaMu.Lock()
+		quotaCache = out
+		quotaMu.Unlock()
 		return
 	}
-
 	quotaMu.Lock()
-	defer quotaMu.Unlock()
-	if quotaCache != nil && now.Sub(quotaLoadedAt) < refreshEvery {
-		return
-	}
+	quotaCache = limits
+	quotaMu.Unlock()
+}
 
+func loadLimits(ctx context.Context) (map[string]Limits, error) {
 	plans := features.Plans(ctx)
 	rows, err := model.Query[models.PlanLimit]().Get(tenancy.Platform(ctx))
-	quotaLoadedAt = now
-	if err != nil && quotaCache != nil {
-		return
+	if err != nil {
+		return nil, err
 	}
 	out := map[string]Limits{}
 	for _, plan := range plans {
@@ -169,7 +177,7 @@ func EnsureLoaded(ctx context.Context) {
 			limits[row.Slug] = row.Value
 		}
 	}
-	quotaCache = out
+	return out, nil
 }
 
 // tierDefaults is what the modules declare for a tier's plans.

@@ -5,30 +5,31 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 )
 
 type User struct {
-	ID                     int64      `json:"id"`
-	Name                   string     `json:"name"`
-	Email                  string     `json:"email"`
-	Avatar                 *string    `json:"avatar"`
-	EmailVerifiedAt        *time.Time `json:"email_verified_at"`
-	Password               string     `json:"-"`
-	RememberToken          *string    `json:"-"`
-	SessionVersion         int        `json:"-"`
-	TwoFactorSecret        *string    `json:"-"`
-	TwoFactorRecoveryCodes *string    `json:"-"`
-	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
-	LastActiveAt           *time.Time `json:"last_active_at"`
-	DisabledAt             *time.Time `json:"disabled_at,omitempty"`
-	Provider               *string    `json:"provider,omitempty"`
-	ProviderID             *string    `json:"-"`
-	CreatedAt              time.Time  `json:"created_at"`
-	UpdatedAt              time.Time  `json:"updated_at"`
-	DeletedAt              *time.Time `json:"deleted_at,omitempty"`
-	Roles                  []Role     `json:"roles,omitzero" model:"belongs_to_many,scope=Active"`
+	ID                     int64                      `json:"id"`
+	Name                   string                     `json:"name"`
+	Email                  string                     `json:"email"`
+	Avatar                 *string                    `json:"avatar"`
+	EmailVerifiedAt        *time.Time                 `json:"email_verified_at"`
+	Password               string                     `json:"-"`
+	RememberToken          *string                    `json:"-"`
+	SessionVersion         int                        `json:"-"`
+	TwoFactorSecret        *crypt.Encrypted[string]   `json:"-"`
+	TwoFactorRecoveryCodes *crypt.Encrypted[[]string] `json:"-"`
+	TwoFactorConfirmedAt   *time.Time                 `json:"two_factor_confirmed_at"`
+	LastActiveAt           *time.Time                 `json:"last_active_at"`
+	DisabledAt             *time.Time                 `json:"disabled_at,omitempty"`
+	Provider               *string                    `json:"provider,omitempty"`
+	ProviderID             *string                    `json:"-"`
+	CreatedAt              time.Time                  `json:"created_at"`
+	UpdatedAt              time.Time                  `json:"updated_at"`
+	DeletedAt              *time.Time                 `json:"deleted_at,omitempty"`
+	Roles                  []Role                     `json:"roles,omitzero" model:"belongs_to_many,scope=Active"`
 }
 
 // Active keeps users that have not been soft-deleted.
@@ -58,7 +59,7 @@ func (u *User) IsDisabled() bool {
 
 // HasTwoFactor reports whether the user finished enabling TOTP.
 func (u *User) HasTwoFactor() bool {
-	return u != nil && u.TwoFactorConfirmedAt != nil && u.TwoFactorSecret != nil && *u.TwoFactorSecret != ""
+	return u != nil && u.TwoFactorConfirmedAt != nil && u.TwoFactorSecret != nil && u.TwoFactorSecret.Value != ""
 }
 
 func CurrentUser(ctx context.Context) *User {
@@ -67,6 +68,11 @@ func CurrentUser(ctx context.Context) *User {
 
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// NotificationUserID routes in-app notifications to this account.
+func (u User) NotificationUserID() int64 {
+	return u.ID
 }
 
 // IsAdmin and HasPermission read the user's loaded roles.permissions.

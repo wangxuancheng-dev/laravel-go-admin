@@ -5,11 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -32,30 +32,25 @@ func BeginTwoFactor(ctx context.Context, user *models.User, issuer string) (secr
 	if err != nil {
 		return "", "", nil, err
 	}
-	raw, err := json.Marshal(hashes)
-	if err != nil {
-		return "", "", nil, err
-	}
-	codes := string(raw)
 	if err := model.Update(ctx, user, db.Values{
 		"two_factor_secret":         secret,
-		"two_factor_recovery_codes": codes,
+		"two_factor_recovery_codes": hashes,
 		"two_factor_confirmed_at":   nil,
 	}); err != nil {
 		return "", "", nil, err
 	}
-	user.TwoFactorSecret = &secret
-	user.TwoFactorRecoveryCodes = &codes
+	user.TwoFactorSecret = new(crypt.NewEncrypted(secret))
+	user.TwoFactorRecoveryCodes = new(crypt.NewEncrypted(hashes))
 	user.TwoFactorConfirmedAt = nil
 	return secret, totp.ProvisioningURI(secret, user.Email, issuer), recovery, nil
 }
 
 // ConfirmTwoFactor marks 2FA active after a valid TOTP code.
 func ConfirmTwoFactor(ctx context.Context, user *models.User, code string) error {
-	if user.TwoFactorSecret == nil || *user.TwoFactorSecret == "" {
+	if user.TwoFactorSecret == nil || user.TwoFactorSecret.Value == "" {
 		return fmt.Errorf("two-factor setup has not been started")
 	}
-	if !totp.Validate(*user.TwoFactorSecret, code, 1, date.Now(ctx)) {
+	if !totp.Validate(user.TwoFactorSecret.Value, code, 1, date.Now(ctx)) {
 		return errInvalidOTP
 	}
 	now := date.Now(ctx)
@@ -103,14 +98,14 @@ var twoFactorLimit = rate.PerMinute(5)
 // VerifyTwoFactor accepts a TOTP or recovery code. Consumed recovery codes are
 // removed. Too many wrong codes return a *rate.TooManyAttemptsError.
 func VerifyTwoFactor(ctx context.Context, user *models.User, code string) (bool, error) {
-	if user.TwoFactorSecret == nil || *user.TwoFactorSecret == "" {
+	if user.TwoFactorSecret == nil || user.TwoFactorSecret.Value == "" {
 		return false, nil
 	}
 	key := tenancy.Key(ctx, "two-factor:"+strconv.FormatInt(user.ID, 10))
 	if _, err := rate.Check(ctx, key, twoFactorLimit); err != nil {
 		return false, err
 	}
-	ok := totp.Validate(*user.TwoFactorSecret, code, 1, date.Now(ctx))
+	ok := totp.Validate(user.TwoFactorSecret.Value, code, 1, date.Now(ctx))
 	if !ok {
 		var err error
 		if ok, err = consumeRecoveryCode(ctx, user, code); err != nil {
@@ -155,13 +150,10 @@ func hashRecovery(code string) string {
 }
 
 func consumeRecoveryCode(ctx context.Context, user *models.User, code string) (bool, error) {
-	if user.TwoFactorRecoveryCodes == nil || *user.TwoFactorRecoveryCodes == "" {
+	if user.TwoFactorRecoveryCodes == nil || len(user.TwoFactorRecoveryCodes.Value) == 0 {
 		return false, nil
 	}
-	var hashes []string
-	if err := json.Unmarshal([]byte(*user.TwoFactorRecoveryCodes), &hashes); err != nil {
-		return false, err
-	}
+	hashes := append([]string{}, user.TwoFactorRecoveryCodes.Value...)
 	want := hashRecovery(code)
 	found := -1
 	for i, h := range hashes {
@@ -174,14 +166,9 @@ func consumeRecoveryCode(ctx context.Context, user *models.User, code string) (b
 		return false, nil
 	}
 	hashes = append(hashes[:found], hashes[found+1:]...)
-	raw, err := json.Marshal(hashes)
-	if err != nil {
+	if err := model.Update(ctx, user, db.Values{"two_factor_recovery_codes": hashes}); err != nil {
 		return false, err
 	}
-	s := string(raw)
-	if err := model.Update(ctx, user, db.Values{"two_factor_recovery_codes": s}); err != nil {
-		return false, err
-	}
-	user.TwoFactorRecoveryCodes = &s
+	user.TwoFactorRecoveryCodes = new(crypt.NewEncrypted(hashes))
 	return true, nil
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -62,8 +63,8 @@ func TestOperatorsAreManagedInThePlatformConsole(t *testing.T) {
 
 func TestPlatformTenantsIndexFilters(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
-	ready := models.Tenant{Code: "readyco", Name: "Ready Co", Status: models.TenantReady, Plan: "pro", DatabaseURL: "unused"}
-	pending := models.Tenant{Code: "pendco", Name: "Pending Co", Status: models.TenantPending, Plan: "free", DatabaseURL: "unused"}
+	ready := models.Tenant{Code: "readyco", Name: "Ready Co", Status: models.TenantReady, Plan: "pro", DatabaseURL: crypt.NewEncrypted("unused")}
+	pending := models.Tenant{Code: "pendco", Name: "Pending Co", Status: models.TenantPending, Plan: "free", DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &ready); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestPlatformTenantProfileUpdate(t *testing.T) {
 
 func TestPlatformDashboardListsOps(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
-	tenant := models.Tenant{Code: "opsco", Name: "Ops Co", Status: models.TenantReady, DatabaseURL: "unused"}
+	tenant := models.Tenant{Code: "opsco", Name: "Ops Co", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &tenant); err != nil {
 		t.Fatal(err)
 	}

@@ -41,15 +41,19 @@ const (
 	MediaProtect = "media_protect"
 )
 
-// refreshEvery bounds how long a process serves a matrix another server (or
+// refreshEvery bounds how long SharedCache serves a matrix another server (or
 // worker) has since changed.
 const refreshEvery = 30 * time.Second
 
+type snapshot struct {
+	Catalog []models.Plan
+	Matrix  map[string][]string
+}
+
 var (
-	mu       sync.RWMutex
-	cache    map[string][]string
-	catalog  []models.Plan
-	loadedAt time.Time
+	mu      sync.RWMutex
+	cache   map[string][]string
+	catalog []models.Plan
 )
 
 // Enabled reports whether the current tenant has flag. Outside any tenant
@@ -196,7 +200,7 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 	if err != nil {
 		return err
 	}
-	Invalidate()
+	Invalidate(ctx)
 	EnsureLoaded(ctx)
 	return nil
 }
@@ -214,45 +218,48 @@ func CopyPlan(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// Invalidate clears the in-process plans and entitlements cache.
-func Invalidate() {
+// Invalidate clears the shared and in-process plans and entitlements cache.
+func Invalidate(ctx context.Context) {
+	_ = tenancy.SharedCache(ctx).Forget(ctx, "plan-features")
 	mu.Lock()
 	cache = nil
 	catalog = nil
 	mu.Unlock()
 }
 
-// EnsureLoaded hydrates the cache from plans and plan_entitlements, again
-// once it is older than refreshEvery. A failed read keeps what it had.
+// EnsureLoaded hydrates the cache from plans and plan_entitlements via
+// SharedCache Remember. A failed read keeps what it had.
 func EnsureLoaded(ctx context.Context) {
-	now := date.Now(ctx)
-	mu.RLock()
-	fresh := cache != nil && now.Sub(loadedAt) < refreshEvery
-	mu.RUnlock()
-	if fresh {
+	snap, err := tenancy.SharedCache(ctx).Remember(ctx, "plan-features", refreshEvery, loadSnapshot)
+	if err != nil {
+		mu.RLock()
+		has := cache != nil
+		mu.RUnlock()
+		if has {
+			return
+		}
+		mu.Lock()
+		catalog = builtins()
+		cache = defaults(catalog)
+		mu.Unlock()
 		return
 	}
-
 	mu.Lock()
-	defer mu.Unlock()
-	if cache != nil && now.Sub(loadedAt) < refreshEvery {
-		return
-	}
+	catalog = snap.Catalog
+	cache = snap.Matrix
+	mu.Unlock()
+}
 
+func loadSnapshot(ctx context.Context) (snapshot, error) {
 	platform := tenancy.Platform(ctx)
 	plans, err := model.Query[models.Plan]().OrderBy("sort").OrderBy("id").Get(platform)
 	var rows []models.PlanEntitlement
 	if err == nil {
 		rows, err = model.Query[models.PlanEntitlement]().Get(platform)
 	}
-	loadedAt = now
-	if err != nil && cache != nil {
-		return
-	}
 	if err != nil {
-		plans = builtins()
+		return snapshot{}, err
 	}
-	catalog = plans
 	out := defaults(plans)
 	for _, row := range rows {
 		feats, ok := out[row.Plan]
@@ -265,7 +272,7 @@ func EnsureLoaded(ctx context.Context) {
 		}
 		out[row.Plan] = feats
 	}
-	cache = out
+	return snapshot{Catalog: plans, Matrix: out}, nil
 }
 
 func clone(in map[string][]string) map[string][]string {

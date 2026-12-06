@@ -140,10 +140,7 @@ func ReadBackup(ctx context.Context, code, name string) (io.ReadCloser, string, 
 // a local temporary directory first because no tool can write to object
 // storage.
 func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
-	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return "", err
-	}
+	dsn := tenant.DatabaseURL.Value
 	disk, err := backupDisk(ctx)
 	if err != nil {
 		return "", err
@@ -238,10 +235,7 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 	if !slices.ContainsFunc(backups, func(b BackupFile) bool { return b.Name == name }) {
 		return fmt.Errorf("actions: tenant %s has no backup %q", tenant.Code, name)
 	}
-	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return err
-	}
+	dsn := tenant.DatabaseURL.Value
 	_, isSQLite := sqlitePath(dsn)
 	plainName := strings.TrimSuffix(name, ".enc")
 	if isSQLite != (path.Ext(plainName) == ".sqlite") || isMySQL(dsn) != strings.HasSuffix(plainName, mysqlBackupExt) {
@@ -290,13 +284,10 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		_ = removeSQLite(target)
 		return err
 	}
-	encrypted, err := crypt.EncryptString(ctx, restored)
-	if err != nil {
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"database_url": restored}); err != nil {
 		return err
 	}
-	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"database_url": encrypted}); err != nil {
-		return err
-	}
+	tenant.DatabaseURL = crypt.NewEncrypted(restored)
 	forgetTenant(ctx, *tenant)
 
 	// The old file stays until PruneOrphanDatabases removes it a day

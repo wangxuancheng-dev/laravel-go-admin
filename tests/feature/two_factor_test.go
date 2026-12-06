@@ -22,7 +22,7 @@ func enableTwoFactor(t *testing.T, client *laraveltest.Client, user *models.User
 	}
 	if err := model.Update(client.Context(), user, db.Values{
 		"two_factor_secret":         secret,
-		"two_factor_recovery_codes": "[]",
+		"two_factor_recovery_codes": []string{},
 		"two_factor_confirmed_at":   time.Now().UTC(),
 	}); err != nil {
 		t.Fatal(err)

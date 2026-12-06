@@ -17,9 +17,9 @@ import (
 // seeded returns a client with the demo data seeded and the user with the given email.
 func seeded(t *testing.T, email string, with ...laraveltest.Option) (*laraveltest.Client, models.User) {
 	t.Helper()
-	features.Invalidate()
-	quota.Invalidate()
 	client := tests.New(t, with...)
+	features.Invalidate(client.Context())
+	quota.Invalidate(client.Context())
 	client.Seed("database")
 
 	user, err := model.Query[models.User]().Where("email", "=", email).First(client.Context())

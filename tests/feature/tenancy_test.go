@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -110,7 +111,7 @@ func TestTenantLifecycle(t *testing.T) {
 
 	operate(models.OperationRestore, backups[0].Name)
 	client.AssertDatabaseHas("tenant_operations", db.Values{"kind": models.OperationRestore, "status": models.OperationSucceeded})
-	if restored := findTenant(t, client, "acme"); restored.DatabaseURL == tenant.DatabaseURL {
+	if restored := findTenant(t, client, "acme"); restored.DatabaseURL.Value == tenant.DatabaseURL.Value {
 		t.Fatal("restore kept the old database file")
 	}
 
@@ -139,7 +140,7 @@ func TestTenantLifecycle(t *testing.T) {
 
 func TestTenantRunsOneOperationAtATime(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
-	tenant := models.Tenant{Code: "acme", Name: "Acme", Status: models.TenantReady, DatabaseURL: "unused"}
+	tenant := models.Tenant{Code: "acme", Name: "Acme", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &tenant); err != nil {
 		t.Fatal(err)
 	}

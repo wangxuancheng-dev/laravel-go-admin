@@ -119,5 +119,5 @@ func setLimit(t *testing.T, client *laraveltest.Client, plan, slug string, value
 	if err := quota.SaveMatrix(client.Context(), matrix); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(quota.Invalidate)
+	t.Cleanup(func() { quota.Invalidate(client.Context()) })
 }

@@ -3,11 +3,11 @@ package pwned
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/httpclient"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 )
@@ -31,16 +32,7 @@ type settings struct {
 	userAgent string
 }
 
-var (
-	current = atomic.Pointer[settings]{}
-	client  = &http.Client{
-		Timeout: 5 * time.Second,
-		// Env-configured base URL must not follow redirects (SSRF / open redirect).
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-)
+var current = atomic.Pointer[settings]{}
 
 func init() {
 	current.Store(defaults())
@@ -111,26 +103,26 @@ func Compromised(ctx context.Context, password string) (bool, error) {
 	prefix, suffix := hash[:5], hash[5:]
 	cfg := load()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.apiBase+apiPath+prefix, nil)
+	// New (not the application client) so unit tests can call Compromised
+	// with t.Context(); request handlers still pass their app ctx for cancel.
+	res, err := httpclient.New(httpclient.Options{}).
+		Header("User-Agent", cfg.userAgent).
+		Header("Add-Padding", "true").
+		Timeout(5*time.Second).
+		CheckRedirect(func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}).
+		Get(ctx, cfg.apiBase+apiPath+prefix)
 	if err != nil {
 		return false, err
 	}
-	req.Header.Set("User-Agent", cfg.userAgent)
-	req.Header.Set("Add-Padding", "true")
-
-	res, err := client.Do(req)
-	if err != nil {
-		return false, err
+	if res.Status != http.StatusOK {
+		return false, fmt.Errorf("pwned: unexpected status %d", res.Status)
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<20))
-		return false, fmt.Errorf("pwned: unexpected status %d", res.StatusCode)
-	}
-	return matchSuffix(io.LimitReader(res.Body, 1<<20), suffix)
+	return matchSuffix(bytes.NewReader(res.Body), suffix)
 }
 
-func matchSuffix(r io.Reader, suffix string) (bool, error) {
+func matchSuffix(r *bytes.Reader, suffix string) (bool, error) {
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())

@@ -42,22 +42,14 @@ func ChangeDatabase(ctx context.Context, tenant *models.Tenant, dsn string) erro
 		return fmt.Errorf("%w: %w", ErrUnusableDatabase, err)
 	}
 
-	old, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	encrypted, err := crypt.EncryptString(ctx, dsn)
-	if err != nil {
-		return err
-	}
-	// Require the tenant still be suspended with the URL we inspected, so a
-	// concurrent resume or restore can't race the switch.
+	old := tenant.DatabaseURL.Value
+	// Require the tenant still be suspended so a concurrent resume or restore
+	// can't race the switch. Encrypted columns can't be matched by equality.
 	n, err := db.Table("tenants").
 		Where("id", "=", tenant.ID).
 		Where("status", "=", models.TenantSuspended).
-		Where("database_url", "=", tenant.DatabaseURL).
 		Update(tenancy.Platform(ctx), db.Values{
-			"database_url": encrypted,
+			"database_url": crypt.NewEncrypted(dsn),
 			"db_driver":    driverOf(dsn),
 		})
 	if err != nil {
@@ -66,7 +58,7 @@ func ChangeDatabase(ctx context.Context, tenant *models.Tenant, dsn string) erro
 	if n == 0 {
 		return fmt.Errorf("actions: tenant %s changed while switching databases", tenant.Code)
 	}
-	tenant.DatabaseURL = encrypted
+	tenant.DatabaseURL = crypt.NewEncrypted(dsn)
 	tenant.DBDriver = driverOf(dsn)
 	forgetTenant(ctx, *tenant)
 	preserveRetiredSQLite(ctx, old)
@@ -91,11 +83,8 @@ func EnsureDatabaseAvailable(ctx context.Context, dsn string, exceptTenantID int
 		return err
 	}
 	for _, other := range tenants {
-		if other.ID == exceptTenantID || other.DatabaseURL == "" || other.DatabaseURL == "unused" {
-			continue
-		}
-		otherDSN, err := crypt.DecryptString(ctx, other.DatabaseURL)
-		if err != nil {
+		otherDSN := other.DatabaseURL.Value
+		if other.ID == exceptTenantID || otherDSN == "" || otherDSN == "unused" {
 			continue
 		}
 		if sameDatabase(dsn, otherDSN) {
@@ -138,10 +127,7 @@ func preserveRetiredSQLite(ctx context.Context, dsn string) {
 // schema, such as before resuming a suspended tenant, and reports how long
 // the check took.
 func Probe(ctx context.Context, tenant models.Tenant) (time.Duration, error) {
-	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return 0, err
-	}
+	dsn := tenant.DatabaseURL.Value
 	start := time.Now()
 	if err := checkTenantDatabase(ctx, dsn); err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrUnusableDatabase, err)

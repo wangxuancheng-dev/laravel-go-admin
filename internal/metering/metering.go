@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 
 	"app/internal/module"
@@ -21,7 +22,7 @@ func Hit(ctx context.Context, key string) {
 	if tenancy.ScopeOf(ctx) != module.Tenant {
 		return
 	}
-	day := time.Now().UTC().Format("2006-01-02")
+	day := date.Now(ctx).UTC().Format("2006-01-02")
 	cacheKey := fmt.Sprintf("meter:%s:%s", day, key)
 	_, _ = tenancy.Cache(ctx).IncrementOrAdd(ctx, cacheKey, 1, (KeepDays+1)*24*time.Hour)
 }
@@ -41,7 +42,7 @@ func LastDays(ctx context.Context, n int) []map[string]any {
 		n = 1
 	}
 	out := make([]map[string]any, 0, n)
-	now := time.Now().UTC()
+	now := date.Now(ctx).UTC()
 	for i := n - 1; i >= 0; i-- {
 		day := now.AddDate(0, 0, -i).Format("2006-01-02")
 		out = append(out, map[string]any{

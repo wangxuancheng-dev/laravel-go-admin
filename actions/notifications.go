@@ -2,37 +2,19 @@ package actions
 
 import (
 	"context"
-	"fmt"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
+	"go.laravel.com/notification"
 
 	"app/internal/softdelete"
 	"app/models"
+	"app/notifications"
 )
 
 func NotifyUser(ctx context.Context, userID int64, typ, title, body string) error {
-	n := models.Notification{
-		UserID: userID,
-		Type:   typ,
-		Title:  title,
-		Body:   body,
-	}
-	if err := model.Create(ctx, &n); err != nil {
-		return err
-	}
-
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
-	if err != nil {
-		return nil // in-app row exists; skip mail if user missing
-	}
-	_ = mail.To(user).Send(ctx, mail.Message{
-		Subject: title,
-		Text:    fmt.Sprintf("%s\n\n%s", title, body),
-	})
-	return nil
+	return notify(ctx, userID, typ, title, body, true, true)
 }
 
 func ListNotifications(ctx context.Context, userID int64) ([]models.Notification, error) {
@@ -69,4 +51,26 @@ func MarkAllNotificationsRead(ctx context.Context, userID int64) error {
 		WhereNull("read_at").
 		Update(ctx, db.Values{"read_at": now})
 	return err
+}
+
+func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, inApp bool) error {
+	if !mailOn && !inApp {
+		return nil
+	}
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
+	if err != nil {
+		if !inApp {
+			return nil
+		}
+		// Prefer creating the in-app row even when the account can't receive mail.
+		n := models.Notification{UserID: userID, Type: typ, Title: title, Body: body}
+		return model.Create(ctx, &n)
+	}
+	return notification.Send(ctx, notifications.Notice{
+		Type:  typ,
+		Title: title,
+		Body:  body,
+		Mail:  mailOn,
+		InApp: inApp,
+	}, &user)
 }

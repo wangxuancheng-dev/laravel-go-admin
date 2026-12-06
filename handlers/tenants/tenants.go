@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"go.laravel.com/config"
-	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -360,10 +359,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	dsn, err := crypt.DecryptString(r, tenant.DatabaseURL)
-	if err != nil {
-		return web.Fail(err)
-	}
+	dsn := tenant.DatabaseURL.Value
 
 	operations, err := model.Query[models.TenantOperation]().
 		Where("tenant_id", "=", tenant.ID).

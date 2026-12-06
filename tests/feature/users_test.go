@@ -144,7 +144,7 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	now := time.Now().UTC()
 	if err := model.Update(client.Context(), &demo, db.Values{
 		"two_factor_secret":         secret,
-		"two_factor_recovery_codes": "[]",
+		"two_factor_recovery_codes": []string{},
 		"two_factor_confirmed_at":   now,
 	}); err != nil {
 		t.Fatal(err)

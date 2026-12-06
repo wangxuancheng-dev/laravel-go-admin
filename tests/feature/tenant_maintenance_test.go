@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -162,13 +163,13 @@ func TestOrphanTenantDatabasesArePruned(t *testing.T) {
 	}
 }
 
-func TestOrphanPruneSkipsATenantItCannotDecrypt(t *testing.T) {
+func TestOrphanPruneIgnoresTenantsWithoutSQLitePaths(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	ctx := client.Context()
 
-	broken := models.Tenant{Code: "broken", Name: "Broken", Status: models.TenantReady, DatabaseURL: "not-encrypted"}
-	if err := model.Create(ctx, &broken); err != nil {
+	other := models.Tenant{Code: "broken", Name: "Broken", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
+	if err := model.Create(ctx, &other); err != nil {
 		t.Fatal(err)
 	}
 

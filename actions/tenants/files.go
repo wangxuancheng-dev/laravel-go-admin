@@ -2,12 +2,10 @@ package tenants
 
 import (
 	"context"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 
@@ -38,11 +36,7 @@ func PruneOrphanDatabases(ctx context.Context) (int, error) {
 	}
 	inUse := map[string]bool{}
 	for _, tenant := range tenants {
-		dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-		if err != nil {
-			slog.WarnContext(ctx, "Skipping tenant database while pruning orphans.", "tenant", tenant.Code, "error", err)
-			continue
-		}
+		dsn := tenant.DatabaseURL.Value
 		if path, ok := sqlitePath(dsn); ok {
 			inUse[absolute(path)] = true
 		}

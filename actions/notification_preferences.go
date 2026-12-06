@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"go.laravel.com/db"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
 
 	"app/internal/softdelete"
@@ -79,24 +78,7 @@ func NotifyUserPreferred(ctx context.Context, userID int64, typ, title, body str
 	if err != nil {
 		return err
 	}
-	if inApp {
-		n := models.Notification{UserID: userID, Type: typ, Title: title, Body: body}
-		if err := model.Create(ctx, &n); err != nil {
-			return err
-		}
-	}
-	if !mailOn {
-		return nil
-	}
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
-	if err != nil {
-		return nil
-	}
-	_ = mail.To(user).Send(ctx, mail.Message{
-		Subject: title,
-		Text:    title + "\n\n" + body,
-	})
-	return nil
+	return notify(ctx, userID, typ, title, body, mailOn, inApp)
 }
 
 // NotifyUsersWith notifies, by their preferences, every live user in ctx's

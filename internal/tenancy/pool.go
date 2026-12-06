@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
@@ -45,11 +44,11 @@ func NewPool(maxConnections int) *Pool {
 	return &Pool{maxConnections: maxConnections, conns: map[string]*pooled{}}
 }
 
-// OpenTenant decrypts the tenant's database URL and returns its pooled connection.
+// OpenTenant opens the tenant's database URL and returns its pooled connection.
 func (p *Pool) OpenTenant(ctx context.Context, tenant models.Tenant) (*db.DB, error) {
-	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return nil, fmt.Errorf("tenancy: decrypt database url of tenant %q: %w", tenant.Code, err)
+	dsn := tenant.DatabaseURL.Value
+	if dsn == "" {
+		return nil, fmt.Errorf("tenancy: tenant %q has no database url", tenant.Code)
 	}
 	return p.Open(dsn)
 }

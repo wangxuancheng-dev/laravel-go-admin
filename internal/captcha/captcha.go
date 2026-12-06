@@ -3,13 +3,12 @@ package captcha
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"go.laravel.com/httpclient"
 )
 
 const (
@@ -54,25 +53,14 @@ func Verify(ctx context.Context, cfg Config, token, remoteIP string) error {
 	if remoteIP != "" {
 		form.Set("remoteip", remoteIP)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	res, err := httpclient.Form(form).Timeout(8*time.Second).Post(ctx, endpoint)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	client := &http.Client{Timeout: 8 * time.Second}
-	res, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return err
-	}
-	var out struct {
+	out, err := res.JSON[struct {
 		Success bool `json:"success"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
+	}]()
+	if err != nil {
 		return err
 	}
 	if !out.Success {

@@ -54,19 +54,14 @@ func Create(ctx context.Context, in Input) (models.Tenant, error) {
 	} else if err := ensureServerDatabase(ctx, dsn); err != nil {
 		return models.Tenant{}, err
 	}
-	encrypted, err := crypt.EncryptString(ctx, dsn)
-	if err != nil {
-		return models.Tenant{}, err
-	}
-
 	tenant := models.Tenant{
 		Code:        in.Code,
 		Name:        in.Name,
 		Status:      models.TenantPending,
 		DBDriver:    driverOf(dsn),
-		DatabaseURL: encrypted,
+		DatabaseURL: crypt.NewEncrypted(dsn),
 	}
-	err = db.Transaction(platform, func(ctx context.Context) error {
+	err := db.Transaction(platform, func(ctx context.Context) error {
 		if err := model.Create(ctx, &tenant); err != nil {
 			return err
 		}
@@ -183,10 +178,7 @@ func forgetTenant(ctx context.Context, tenant models.Tenant) {
 // file. A Postgres database is left for the operator to drop, since the
 // application's database user shouldn't be able to drop databases.
 func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
-	dsn, err := crypt.DecryptString(ctx, tenant.DatabaseURL)
-	if err != nil {
-		return "", err
-	}
+	dsn := tenant.DatabaseURL.Value
 	if err := tenancy.PoolFrom(ctx).Close(dsn); err != nil {
 		return "", err
 	}

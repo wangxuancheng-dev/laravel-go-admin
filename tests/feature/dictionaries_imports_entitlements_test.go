@@ -113,7 +113,7 @@ func TestImportUsersJobRejectsTooManyRows(t *testing.T) {
 
 func TestEntitlementsDefaults(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
-	features.Invalidate()
+	features.Invalidate(client.Context())
 	features.EnsureLoaded(client.Context())
 
 	// The modules declare the defaults.
@@ -337,7 +337,7 @@ func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
 	if err := model.Create(ctx, &row); err != nil {
 		t.Fatal(err)
 	}
-	features.Invalidate()
+	features.Invalidate(ctx)
 	if features.TenantHas(ctx, tenant, "webhooks") {
 		t.Fatal("a fresh process used the built-in defaults instead of the saved matrix")
 	}

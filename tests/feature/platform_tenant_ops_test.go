@@ -119,8 +119,8 @@ func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
 	as.Put(path+"/database", url.Values{"database_url": {target}}).AssertRedirect(path).
 		AssertFlash("status", "Tenant database changed.")
 	moved := findTenant(t, client, "acme")
-	if dsn, _ := crypt.DecryptString(ctx, moved.DatabaseURL); dsn != target {
-		t.Fatalf("database url = %q, want %q", dsn, target)
+	if moved.DatabaseURL.Value != target {
+		t.Fatalf("database url = %q, want %q", moved.DatabaseURL.Value, target)
 	}
 	acme, err := tenancy.Enter(ctx, moved)
 	if err != nil {
@@ -146,10 +146,7 @@ func TestTenantDatabaseChangeRefusesAnotherTenantsDatabase(t *testing.T) {
 	if err := tenants.SetStatus(ctx, &globex, models.TenantSuspended); err != nil {
 		t.Fatal(err)
 	}
-	acmeDSN, err := crypt.DecryptString(ctx, acme.DatabaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
+	acmeDSN := acme.DatabaseURL.Value
 	as.Put(tenantPath(globex)+"/database", url.Values{"database_url": {acmeDSN}}).
 		AssertInvalid("database_url")
 }
@@ -179,7 +176,7 @@ func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
 func TestTenantNotesAndTagsAreSearchable(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
-	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, DatabaseURL: "unused"}
+	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &other); err != nil {
 		t.Fatal(err)
 	}
@@ -279,8 +276,8 @@ func TestTenantListExportsWithItsFilters(t *testing.T) {
 	ctx := client.Context()
 	customer := "cus_123"
 	for _, tenant := range []models.Tenant{
-		{Code: "acme", Name: "=Acme", Status: models.TenantReady, Plan: "pro", DatabaseURL: "unused", StripeCustomerID: &customer},
-		{Code: "globex", Name: "Globex", Status: models.TenantSuspended, DatabaseURL: "unused"},
+		{Code: "acme", Name: "=Acme", Status: models.TenantReady, Plan: "pro", DatabaseURL: crypt.NewEncrypted("unused"), StripeCustomerID: &customer},
+		{Code: "globex", Name: "Globex", Status: models.TenantSuspended, DatabaseURL: crypt.NewEncrypted("unused")},
 	} {
 		if err := model.Create(ctx, &tenant); err != nil {
 			t.Fatal(err)
@@ -314,12 +311,8 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 	as.Get(path).AssertProp("stripe_url", "")
 
 	broken := "sqlite:" + filepath.ToSlash(tenancy.StoragePath(client.Context(), "tenants", "gone.sqlite"))
-	encrypted, err := crypt.EncryptString(client.Context(), broken)
-	if err != nil {
-		t.Fatal(err)
-	}
 	customer := "cus_9"
-	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": encrypted, "stripe_customer_id": customer}); err != nil {
+	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": broken, "stripe_customer_id": customer}); err != nil {
 		t.Fatal(err)
 	}
 	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).
@@ -335,11 +328,7 @@ func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
 
 	as.Post(path+"/suspension", nil).AssertRedirect(path)
 	broken := "sqlite:" + filepath.ToSlash(tenancy.StoragePath(client.Context(), "tenants", "gone.sqlite"))
-	encrypted, err := crypt.EncryptString(client.Context(), broken)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": encrypted}); err != nil {
+	if err := model.Update(client.Context(), &tenant, db.Values{"database_url": broken}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -406,7 +395,7 @@ func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 		{Code: "initech", Plan: "pro", PlanExpiresAt: &past},
 		{Code: "hooli", Plan: "free", TrialEndsAt: &soon},
 	} {
-		tenant.Name, tenant.Status, tenant.DatabaseURL = tenant.Code, models.TenantReady, "unused"
+		tenant.Name, tenant.Status, tenant.DatabaseURL = tenant.Code, models.TenantReady, crypt.NewEncrypted("unused")
 		if err := model.Create(client.Context(), &tenant); err != nil {
 			t.Fatal(err)
 		}
@@ -446,7 +435,7 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 		{Code: "globex", Status: models.TenantPending, Plan: "pro", PlanExpiresAt: &tomorrow},
 		{Code: "initech", Status: models.TenantReady, Plan: "pro", PlanExpiresAt: &inThreeDays},
 	} {
-		tenant.Name, tenant.DatabaseURL = tenant.Code, "unused"
+		tenant.Name, tenant.DatabaseURL = tenant.Code, crypt.NewEncrypted("unused")
 		if err := model.Create(ctx, &tenant); err != nil {
 			t.Fatal(err)
 		}
