@@ -13,7 +13,7 @@ export default function UsageShow({ days }: { days: Day[] }) {
     const t = useT();
     const columns = useMemo(
         () => [
-            columnHelper.accessor('day', { header: t('Day') }),
+            columnHelper.accessor('day', { header: t('Day (UTC)') }),
             columnHelper.accessor('api', { header: t('API requests') }),
         ],
         [t],

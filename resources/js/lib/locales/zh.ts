@@ -467,6 +467,7 @@ export const zh: Record<string, string> = {
     'Scopes are comma-separated permission slugs, or * for all permissions the owner holds.':
         'Scopes 为逗号分隔的权限标识，或 * 表示拥有所有者的全部权限。',
     Scopes: 'Scopes',
+    'Day (UTC)': '日期（UTC）',
     'API requests': 'API 请求数',
     'Manage API tokens and clients': '管理 API 令牌与客户端',
     'View usage': '查看用量',
