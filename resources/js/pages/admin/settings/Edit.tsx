@@ -134,7 +134,9 @@ export default function SettingsEdit({
 
             {watermarkEnabled ? <WatermarkForm watermark={watermark} editable={editable} /> : null}
 
-            {mailServerEnabled ? <MailServerForm server={mailServer} editable={editable} /> : null}
+            {mailServerEnabled ? (
+                <MailServerForm server={mailServer} editable={editable && can('security.manage')} />
+            ) : null}
 
             <FeishuBotForm bot={feishuBot} editable={editable} />
         </Page>

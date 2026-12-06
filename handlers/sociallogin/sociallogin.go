@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/date"
@@ -22,17 +24,31 @@ import (
 	"app/handlers/loginflow"
 	"app/handlers/registrations"
 	"app/internal/features"
+	"app/internal/module"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 	"app/models"
+	"app/modules/settings"
 	"app/seclog"
 	"app/services"
+	"plugins/feishu"
 )
 
 func Redirect(r *web.Request) *web.Response {
 	if !features.Enabled(r, features.SSO) {
 		return web.Abort(404)
 	}
-	return social.Redirect(r, social.Provider(r.PathValue("provider")))
+	provider := social.Provider(r.PathValue("provider"))
+	login, err := feishuLogin(r, provider)
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case login == nil:
+		return social.Redirect(r, provider)
+	case login.ClientID == "":
+		return web.Abort(404)
+	}
+	return feishu.Redirect(r, *login)
 }
 
 func Callback(r *web.Request) *web.Response {
@@ -40,7 +56,7 @@ func Callback(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	provider := social.Provider(r.PathValue("provider"))
-	profile, err := social.User(r, provider)
+	profile, err := profileOf(r, provider)
 	if errors.Is(err, social.ErrDenied) {
 		return web.RedirectRoute("login")
 	}
@@ -73,10 +89,63 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		inertia.Flash(r, "error", "We couldn't confirm your email address.")
+		inertia.Flash(r, "error", unconfirmedEmail(profile))
 		return web.RedirectRoute("login")
 	}
 	return loginflow.AfterCredential(r, user, true, string(provider))
+}
+
+func profileOf(r *web.Request, provider social.Provider) (*social.Profile, error) {
+	login, err := feishuLogin(r, provider)
+	switch {
+	case err != nil:
+		return nil, err
+	case login == nil:
+		return social.User(r, provider)
+	case login.ClientID == "":
+		return nil, social.ErrNotConfigured
+	}
+	return feishu.User(r, *login)
+}
+
+// feishuLogin returns the workspace's own Feishu app for a Feishu or Lark
+// login, or nil to leave the login to the app in FEISHU_*. With tenancy on,
+// that app belongs to the platform console: it trusts organizations no
+// workspace chose, so in a workspace without an app of its own the result is
+// an empty config, which isn't found.
+func feishuLogin(ctx context.Context, provider social.Provider) (*feishu.Config, error) {
+	if !slices.Contains(feishu.Regions, string(provider)) {
+		return nil, nil
+	}
+	if tenancy.OnTenantDatabase(ctx) {
+		cfg, ok, err := settings.LoadFeishuLoginConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if ok && cfg.Region == string(provider) {
+			return &cfg, nil
+		}
+	}
+	if platformFeishu(ctx) {
+		return nil, nil
+	}
+	return &feishu.Config{}, nil
+}
+
+// platformFeishu reports whether the app in FEISHU_* signs people in here.
+func platformFeishu(ctx context.Context) bool {
+	return !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform
+}
+
+// unconfirmedEmail explains a login refused for want of a trusted email. A
+// Feishu user outside the trusted organizations learns its key, for an
+// administrator to add.
+func unconfirmedEmail(profile *social.Profile) string {
+	tenantKey, _ := profile.Raw["tenant_key"].(string)
+	if slices.Contains(feishu.Regions, string(profile.Provider)) && profile.Email != "" && tenantKey != "" {
+		return "Your Feishu organization (" + tenantKey + ") isn't trusted here. Ask an administrator to add it."
+	}
+	return "We couldn't confirm your email address."
 }
 
 var (
@@ -176,13 +245,23 @@ func Providers(ctx context.Context) []string {
 	if !features.Enabled(ctx, features.SSO) {
 		return nil
 	}
-	return Configured(ctx)
-}
-
-// Configured lists the social/OIDC providers with credentials, built in or
-// added by an installed plugin.
-func Configured(ctx context.Context) []string {
-	return append(fromEnv(), services.From(ctx).SocialLogins()...)
+	out := fromEnv()
+	for _, provider := range services.From(ctx).SocialLogins() {
+		if !slices.Contains(feishu.Regions, provider) || platformFeishu(ctx) {
+			out = append(out, provider)
+		}
+	}
+	if !tenancy.OnTenantDatabase(ctx) {
+		return out
+	}
+	cfg, ok, err := settings.LoadFeishuLoginConfig(ctx)
+	if err != nil {
+		laravel.Report(ctx, err)
+	}
+	if ok && !slices.Contains(out, cfg.Region) {
+		out = append(out, cfg.Region)
+	}
+	return out
 }
 
 func fromEnv() []string {

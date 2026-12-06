@@ -13,6 +13,9 @@
 // Feishu email addresses are typed in by each organization's administrators,
 // not verified by Feishu, so the package reports an address as verified only
 // for the organizations (tenant keys) listed in FEISHU_TENANT_KEYS.
+//
+// An application with a Feishu app per customer logs in with [Redirect] and
+// [User] instead, passing each request's app and trusted organizations.
 package feishu
 
 import (
@@ -97,30 +100,39 @@ func (l *Package) SocialLogins(env *config.Env) []social.Provider {
 
 func (l *Package) config(env *config.Env) (Config, error) {
 	cfg := Config{
-		Region:       strings.ToLower(strings.TrimSpace(env.String("FEISHU_REGION", "feishu"))),
+		Region:       env.String("FEISHU_REGION", "feishu"),
 		ClientID:     env.String("FEISHU_CLIENT_ID", ""),
 		ClientSecret: env.String("FEISHU_CLIENT_SECRET", ""),
 		RedirectURI:  env.String("FEISHU_REDIRECT_URI", ""),
-		Scopes:       strings.Fields(env.String("FEISHU_SCOPES", "contact:user.email:readonly")),
+		Scopes:       strings.Fields(env.String("FEISHU_SCOPES", "")),
 		TenantKeys:   list(env.String("FEISHU_TENANT_KEYS", "")),
 	}
 	for _, configure := range l.configure {
 		configure(&cfg)
 	}
 
+	return cfg.Complete()
+}
+
+// Complete fills in the region's hosts and the default scopes. It fails on
+// an unknown region.
+func (cfg Config) Complete() (Config, error) {
+	cfg.Region = strings.ToLower(strings.TrimSpace(cmp.Or(cfg.Region, "feishu")))
 	accounts, open, ok := hosts(cfg.Region)
 	if !ok {
 		return Config{}, fmt.Errorf("feishu: FEISHU_REGION is %q: use feishu or lark", cfg.Region)
 	}
-	if cfg.AccountsURL == "" {
-		cfg.AccountsURL = accounts
-	}
-	if cfg.OpenURL == "" {
-		cfg.OpenURL = open
+	cfg.AccountsURL = cmp.Or(cfg.AccountsURL, accounts)
+	cfg.OpenURL = cmp.Or(cfg.OpenURL, open)
+	if len(cfg.Scopes) == 0 {
+		cfg.Scopes = []string{"contact:user.email:readonly"}
 	}
 
 	return cfg, nil
 }
+
+// Regions lists the regions Config.Region accepts.
+var Regions = []string{"feishu", "lark"}
 
 func hosts(region string) (accounts, open string, ok bool) {
 	switch region {
@@ -184,7 +196,7 @@ func (cfg Config) user(ctx context.Context, token social.Token) (*social.Profile
 	}
 	trusted := slices.Contains(cfg.TenantKeys, user.TenantKey)
 	if email != "" && !trusted {
-		slog.WarnContext(ctx, "feishu: not trusting the email of a user outside FEISHU_TENANT_KEYS", "tenant_key", user.TenantKey)
+		slog.WarnContext(ctx, "feishu: not trusting the email of a user outside the trusted organizations", "tenant_key", user.TenantKey)
 	}
 	data, _ := raw["data"].(map[string]any)
 

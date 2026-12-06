@@ -26,7 +26,6 @@ import (
 	"app/handlers/rolerestores"
 	"app/handlers/roles"
 	"app/handlers/securitylogs"
-	"app/handlers/sociallogin"
 	"app/handlers/twofactor"
 	"app/handlers/usage"
 	"app/handlers/userdisables"
@@ -70,7 +69,8 @@ var Module = module.Module{
 		{Slug: features.API, Name: "API", Tiers: []string{"free", "pro", "enterprise"}},
 		{Slug: features.Webhooks, Name: "Webhooks", Tiers: paid},
 		{Slug: features.Backups, Name: "Backups", Tiers: paid, Available: dailyBackups},
-		{Slug: features.SSO, Name: "Single sign-on", Tiers: []string{"enterprise"}, Available: signInProviders},
+		// Always available: a workspace can sign in through its own Feishu app.
+		{Slug: features.SSO, Name: "Single sign-on", Tiers: []string{"enterprise"}},
 		{Slug: features.IPAllowlist, Name: "IP allowlist", Tiers: []string{"enterprise"}},
 	},
 	Limits: []module.Limit{
@@ -153,10 +153,6 @@ func countUsers(ctx context.Context) (int64, error) {
 // dailyBackups: without them a tenant would have nothing to download.
 func dailyBackups(ctx context.Context) bool {
 	return tenancy.ConfigFrom(ctx).BackupDaily
-}
-
-func signInProviders(ctx context.Context) bool {
-	return len(sociallogin.Configured(ctx)) > 0
 }
 
 func accountMenus(prefix string) []module.MenuItem {

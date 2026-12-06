@@ -25,6 +25,7 @@ type fakeFeishu struct {
 	tokenRequest url.Values
 	user         map[string]any
 	code         int
+	tokenError   string
 }
 
 func newFakeFeishu(t *testing.T) *fakeFeishu {
@@ -40,6 +41,11 @@ func newFakeFeishu(t *testing.T) *fakeFeishu {
 	mux.HandleFunc("POST /oauth/v3/token", func(w http.ResponseWriter, r *http.Request) {
 		r.ParseForm()
 		f.tokenRequest = r.PostForm
+		if f.tokenError != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]any{"code": 20003, "error": f.tokenError, "error_description": "bad code"})
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"code": 0, "access_token": "u-token", "token_type": "Bearer", "expires_in": 7200})
 	})
 	mux.HandleFunc("GET /open-apis/authen/v1/user_info", func(w http.ResponseWriter, r *http.Request) {

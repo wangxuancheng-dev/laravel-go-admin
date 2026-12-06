@@ -1101,6 +1101,18 @@ export const zh: Record<string, string> = {
     'Test message sent.': '测试消息已发送。',
     'Save a Feishu group webhook first.': '请先保存飞书群的 Webhook 地址。',
     'Use the webhook URL of a Feishu or Lark custom bot.': '请填写飞书或 Lark 自定义机器人的 Webhook 地址。',
+    'Feishu login': '飞书登录',
+    Feishu: '飞书',
+    'App ID': 'App ID',
+    'App secret': 'App Secret',
+    'Leave empty to turn Feishu login off.': '留空则关闭飞书登录。',
+    'Trusted organizations': '信任的企业',
+    "Tenant keys, comma-separated. Only these organizations' members can join by email; anyone else is shown their key when they try.":
+        '填写企业的 tenant_key，多个用逗号分隔。只有这些企业的成员能凭邮箱加入；其他企业的成员登录时会看到自己企业的 key。',
+    'Redirect URL': '重定向 URL',
+    "Add it to the app's security settings.": '请添加到飞书应用的「安全设置」中。',
+    'Enter the app secret.': '请填写 App Secret。',
+    'Feishu login saved.': '飞书登录设置已保存。',
 };
 
 /** Field names as the server words them in validation messages. */
@@ -1146,6 +1158,10 @@ export const zhPatterns: [RegExp, string][] = [
     ],
     [/^(\S+) on (\S+) failed: (.+)$/, '租户 $2 的 $1 任务失败：$3'],
     [/^The database answered in (\d+) ms\.$/, '数据库连接正常，耗时 $1 毫秒。'],
+    [
+        /^Your Feishu organization \((\S+)\) isn't trusted here\. Ask an administrator to add it\.$/,
+        '你所在的飞书企业（$1）未被信任，请联系管理员添加。',
+    ],
     [/^The (.+) field is required\.$/, '$1不能为空。'],
     [/^The (.+) field must be a valid email address\.$/, '$1必须是有效的邮箱地址。'],
     [/^The (.+) field must be at least (\d+) characters\.$/, '$1至少需要 $2 个字符。'],

@@ -19,13 +19,14 @@ Business features with screens (a shop, campaigns) stay modules.
 plugins/feishu/
   go.mod          module plugins/feishu, requires go.laravel.com only
   feishu.go       the package: New, Register, config, login provider
+  login.go        Redirect/User: a login with a Feishu app chosen per request
   bot.go          group bot notification channel
   feishu_test.go  tests against a fake provider, with laraveltest
 ```
 
 The reference plugin is [plugins/feishu](../plugins/feishu/feishu.go). It shows both kinds of integration a plugin can add:
 
-- **A login provider** ([feishu.go](../plugins/feishu/feishu.go)): `app.SocialProvider` with a `User` function that reads Feishu's profile API.
+- **A login provider** ([feishu.go](../plugins/feishu/feishu.go)): `app.SocialProvider` with a `User` function that reads Feishu's profile API. The framework fixes a provider's credentials at boot, so for a Feishu app per workspace the plugin also runs the OAuth flow itself with credentials passed per request ([login.go](../plugins/feishu/login.go): `feishu.Redirect(r, cfg)`, `feishu.User(r, cfg)`). The app's `sociallogin` handlers use it with the app a workspace saved under Login security; with tenancy on, the `FEISHU_*` app is the platform console's only, since the organizations it trusts weren't chosen by any workspace.
 - **A notification channel** ([bot.go](../plugins/feishu/bot.go)): `app.NotificationChannels(BotChannel)`, with a message type (`BotMessage`), a route type (`BotRoute`) and a notifiable interface (`BotNotifiable`). The app sends to it like any channel; see `notifications/group.go`.
 
 [plugins/smtp](../plugins/smtp/smtp.go) adds a third kind:

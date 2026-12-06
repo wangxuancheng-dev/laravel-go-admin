@@ -73,7 +73,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/security/Login", inertia.Props{
+	props := inertia.Props{
 		"policy": map[string]any{
 			"min_password_length": policy.MinPasswordLength,
 			"lockout_attempts":    policy.LockoutAttempts,
@@ -86,7 +86,20 @@ func Edit(r *web.Request) *web.Response {
 		"entries":                   entries,
 		"allowlist_enabled":         features.Enabled(r, features.IPAllowlist),
 		"max_log_days":              logretention.MaxDays(r),
-	})
+		// A workspace signs in through its own Feishu app on plans with
+		// single sign-on; the platform console uses FEISHU_*.
+		"feishu_login_enabled": false,
+	}
+	if tenancy.OnTenantDatabase(r) && features.Enabled(r, features.SSO) {
+		login, err := settings.LoadFeishuLogin(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["feishu_login"] = login
+		props["feishu_login_enabled"] = true
+		props["feishu_login_callbacks"] = settings.FeishuCallbacks(r)
+	}
+	return inertia.Render("admin/security/Login", props)
 }
 
 func UpdatePolicy(r *web.Request) *web.Response {
