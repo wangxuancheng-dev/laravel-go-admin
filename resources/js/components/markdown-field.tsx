@@ -90,10 +90,11 @@ export function MarkdownField({
     }
 
     function insertMedia(file: UploadedMedia) {
-        const alt = file.name.replace(/\.[^.]+$/, '');
+        const alt = (file.alt || file.name.replace(/\.[^.]+$/, '')).replace(/[[\]]/g, '');
         const ref = file.ref || `media:${file.id}`;
-        if (file.url) {
-            setUploadedUrls((prev) => ({ ...prev, [String(file.id)]: file.url }));
+        const preview = file.medium_url || file.url;
+        if (preview) {
+            setUploadedUrls((prev) => ({ ...prev, [String(file.id)]: preview }));
         }
         insertAtCursor(`\n![${alt}](${ref})\n`);
     }

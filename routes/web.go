@@ -22,6 +22,7 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	appmw "app/middleware"
+	"app/modules/media"
 	"app/oplog"
 )
 
@@ -53,6 +54,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")
 	route.Post("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume.submit")
 	route.Post("/stripe/webhook", stripewebhook.Handle).Name("stripe.webhook")
+	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(60, "media-shared")).
+		Get("/shared/media/{token}", media.ShowShared).Name("media.shared")
 
 	route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy).Name("logout")

@@ -22,9 +22,11 @@ var Module = module.Module{
 			{Title: "Media", Href: "/media", Icon: "Image", Permission: "media.view", Section: "Content", Order: 230},
 		},
 		Migrations: []db.Migration{
+			{Name: "2026_12_04_185900_create_media_folders", Run: createMediaFoldersTable},
 			{Name: "2026_12_04_190000_create_media_files", Run: createMediaFilesTable},
 			{Name: "2026_12_04_190100_create_media_usages", Run: createMediaUsagesTable},
 			{Name: "2026_12_04_190200_create_media_variants", Run: createMediaVariantsTable},
+			{Name: "2026_12_04_190300_create_media_shares", Run: createMediaSharesTable},
 		},
 		Routes: routes,
 		API:    apiRoutes,
@@ -36,10 +38,22 @@ func routes(route *routing.Router) {
 		route.Get("/media", Index).Name("media.index")
 		route.Get("/media/{mediaFile}/file", ShowFile).Name("media.file")
 		route.Get("/media/{mediaFile}/thumb", ShowThumb).Name("media.thumb")
+		route.Get("/media/{mediaFile}/medium", ShowMedium).Name("media.medium")
 	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", Store).Name("media.store")
 		route.Post("/media/chunks", ChunkStore).Name("media.chunks.store")
+		route.Post("/media/bulk-update", BulkUpdate).Name("media.bulk-update")
+		route.Post("/media/bulk-destroy", BulkDestroy).Name("media.bulk-destroy")
+		route.Post("/media/bulk-restore", BulkRestore).Name("media.bulk-restore")
+		route.Post("/media/bulk-force-destroy", BulkForceDestroy).Name("media.bulk-force-destroy")
+		route.Post("/media-folders", FolderStore).Name("media.folders.store")
+		route.Put("/media-folders/{mediaFolder}", FolderUpdate).Name("media.folders.update")
+		route.Delete("/media-folders/{mediaFolder}", FolderDestroy).Name("media.folders.destroy")
+		route.Get("/media/{mediaFile}/shares", ShareIndex).Name("media.shares.index")
+		route.Post("/media/{mediaFile}/shares", ShareStore).Name("media.shares.store")
+		route.Delete("/media-shares/{mediaShare}", ShareDestroy).Name("media.shares.destroy")
+		route.Put("/media/{mediaFile}", Update).Name("media.update")
 		route.Delete("/media/{mediaFile}", Destroy).Name("media.destroy")
 		route.Post("/media/{mediaFile}/restore", Restore).Name("media.restore")
 		route.Delete("/media/{mediaFile}/force", ForceDestroy).Name("media.force-destroy")
@@ -51,9 +65,12 @@ func apiRoutes(route *routing.Router) {
 		route.Get("/media", APIIndex)
 		route.Get("/media/{mediaFile}/file", ShowFile)
 		route.Get("/media/{mediaFile}/thumb", ShowThumb)
+		route.Get("/media/{mediaFile}/medium", ShowMedium)
+		route.Get("/media-folders", APIFolderIndex)
 	})
 	route.Middleware(authz.Permission{Slug: "media.manage"}).Group(func(route *routing.Router) {
 		route.Post("/media", APIStore)
+		route.Put("/media/{mediaFile}", APIUpdate)
 		route.Delete("/media/{mediaFile}", APIDestroy)
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"path"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"app/authz"
@@ -26,22 +28,26 @@ import (
 type uploadOptions struct {
 	Source   string
 	Private  bool
+	FolderID *int64
 	UploadID *string
 }
 
-// saveBytes stores data, unchanged, under a random name with the detected
-// extension, so the client's filename never decides how the file is served.
-// Private files go to the private disk and are only served through the app.
-// Images also get a thumbnail, which the returned file carries in Variants.
-// Uploading bytes the library already holds, with the same visibility,
-// returns that file instead of storing a second copy, and stored false.
+// saveBytes stores data under a random name with the detected extension, so
+// the client's filename never decides how the file is served. Private files
+// go to the private disk and are only served through the app, and are kept
+// byte for byte; a public image loses its camera metadata first, which can
+// say where it was taken. Images also get scaled copies, which the returned
+// file carries in Variants. Uploading bytes the library already holds, with
+// the same visibility, returns that file instead of storing a second copy,
+// and stored false.
 func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (file MediaFile, stored bool, err error) {
-	sum := sha256.Sum256(data)
-	checksum := hex.EncodeToString(sum[:])
 	visibility := VisibilityPublic
 	if opts.Private {
 		visibility = VisibilityPrivate
+	} else {
+		data = stripMetadata(data, mime)
 	}
+	checksum := checksumOf(data)
 	if same, ok, err := identicalFile(r, checksum, visibility); err != nil || ok {
 		return same, false, err
 	}
@@ -54,16 +60,14 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 		Size:       int64(len(data)),
 		Checksum:   checksum,
 		Source:     NormalizeSource(opts.Source),
-		Visibility: VisibilityPublic,
+		Visibility: visibility,
+		FolderID:   opts.FolderID,
 		UploadID:   opts.UploadID,
 	}
-	disk, dir := tenancy.PublicDisk(r), "media"
-	if opts.Private {
-		file.Visibility = VisibilityPrivate
-		disk, dir = tenancy.PrivateDisk(r), "media/private"
-	}
-	file.Path = tenancy.FilePath(r, path.Join(dir, uuid.New().String()+"."+extension))
-	if err := disk.Put(r, file.Path, data); err != nil {
+	disk, dir := storageFor(r, file.Private())
+	key := tenancy.FilePath(r, path.Join(dir, uuid.New().String()+"."+extension))
+	file.Path = key
+	if err := disk.Put(r, key, data); err != nil {
 		return MediaFile{}, false, err
 	}
 
@@ -80,8 +84,71 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 		removeObjects(r, file)
 		return MediaFile{}, false, err
 	}
-	addThumbnail(r, &file, data)
+	addSizes(r, &file, data)
 	return file, true, nil
+}
+
+func checksumOf(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// storageFor is the disk and directory a file of that visibility lives in.
+func storageFor(ctx context.Context, private bool) (*storage.Disk, string) {
+	if private {
+		return tenancy.PrivateDisk(ctx), "media/private"
+	}
+	return tenancy.PublicDisk(ctx), "media"
+}
+
+var errInUse = errors.New("media: file is in use")
+
+// changeVisibility moves a live file to the other disk. Going public strips
+// its camera metadata as an upload would; going private is refused while
+// records use the file, since their readers would lose it. Copies are made
+// again on the new side.
+func changeVisibility(ctx context.Context, file *MediaFile, visibility string) error {
+	if file.Visibility == visibility {
+		return nil
+	}
+	private := visibility == VisibilityPrivate
+	if private {
+		if count, err := usageCount(ctx, file.ID); err != nil {
+			return err
+		} else if count > 0 {
+			return errInUse
+		}
+	}
+	data, err := readFile(ctx, *file)
+	if err != nil {
+		return err
+	}
+	if !private {
+		data = stripMetadata(data, file.Mime)
+	}
+	disk, dir := storageFor(ctx, private)
+	stored := tenancy.FilePath(ctx, path.Join(dir, uuid.New().String()+path.Ext(file.Path)))
+	if err := disk.Put(ctx, stored, data); err != nil {
+		return err
+	}
+	if err := dropVariants(ctx, file.ID); err != nil {
+		_ = disk.Delete(ctx, stored)
+		return err
+	}
+	old := *file
+	if err := model.Update(ctx, file, db.Values{
+		"path":       stored,
+		"visibility": visibility,
+		"size":       int64(len(data)),
+		"checksum":   checksumOf(data),
+	}); err != nil {
+		_ = disk.Delete(ctx, stored)
+		return err
+	}
+	removeObjects(ctx, old)
+	file.Variants = nil
+	addSizes(ctx, file, data)
+	return nil
 }
 
 // identicalFile finds a live file with the given contents and visibility.
@@ -98,17 +165,14 @@ func identicalFile(ctx context.Context, checksum, visibility string) (MediaFile,
 	return file, err == nil, err
 }
 
-// addThumbnail makes file's thumbnail. A failure only costs the thumbnail, so
+// addSizes makes file's scaled copies. A failure only costs those copies, so
 // it is logged rather than failing the upload or restore.
-func addThumbnail(ctx context.Context, file *MediaFile, data []byte) {
-	thumb, ok, err := makeThumbnail(ctx, *file, data)
+func addSizes(ctx context.Context, file *MediaFile, data []byte) {
+	made, err := makeSizes(ctx, *file, data)
 	if err != nil {
-		slog.WarnContext(ctx, "Making a media thumbnail failed.", "media_file_id", file.ID, "error", err)
-		return
+		slog.WarnContext(ctx, "Making scaled media copies failed.", "media_file_id", file.ID, "error", err)
 	}
-	if ok {
-		file.Variants = append(file.Variants, thumb)
-	}
+	file.Variants = append(file.Variants, made...)
 }
 
 // removeObjects deletes the file's own disk object.
@@ -136,18 +200,24 @@ func tenantStamp(ctx context.Context) (stamp, error) {
 // screenshot or download names its source. It is always tiled, which is
 // harder to crop out than a corner mark.
 func viewerStamp(r *web.Request) (stamp, bool, error) {
-	wm, err := settings.LoadWatermark(r)
-	if err != nil || !wm.Viewer {
-		return stamp{}, false, err
-	}
 	viewer := "API client"
 	if user := models.CurrentUser(r); user != nil {
 		viewer = user.Name + " · " + user.Email
 	} else if authz.IsService(r) {
 		viewer = "API client " + authz.ServiceName(r)
 	}
+	return tenantViewerStamp(r, viewer)
+}
+
+// tenantViewerStamp stamps who text with the time, when the tenant has
+// viewer stamps on.
+func tenantViewerStamp(r *web.Request, who string) (stamp, bool, error) {
+	wm, err := settings.LoadWatermark(r)
+	if err != nil || !wm.Viewer {
+		return stamp{}, false, err
+	}
 	return stamp{
-		Text:    viewer + " · " + date.Now(r).UTC().Format("2006-01-02 15:04 UTC"),
+		Text:    who + " · " + date.Now(r).UTC().Format("2006-01-02 15:04 UTC"),
 		Tiled:   true,
 		Opacity: float64(wm.Opacity) / 100,
 	}, true, nil

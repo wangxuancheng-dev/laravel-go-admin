@@ -17,8 +17,12 @@ export type UploadedMedia = {
     ref: string;
     source?: string;
     visibility?: MediaVisibility;
+    /** Describes an image for readers who can't see it; empty when not set. */
+    alt?: string;
     /** Small copy for previews; absent when the file has none. */
     thumb_url?: string;
+    /** Screen-sized copy of a large image; absent when the file itself is small enough. */
+    medium_url?: string;
     /** The library already held these exact bytes, so nothing new was stored. */
     existing?: boolean;
 };
@@ -33,12 +37,14 @@ export type MediaVisibility = 'public' | 'private';
 export type UploadOptions = {
     source?: MediaSource;
     visibility?: MediaVisibility;
+    folderId?: number;
     onProgress?: (percent: number) => void;
 };
 
 function appendUploadFields(body: FormData, options: UploadOptions) {
     body.append('source', options.source ?? 'library');
     body.append('visibility', options.visibility ?? 'public');
+    if (options.folderId) body.append('folder_id', String(options.folderId));
 }
 
 export type MediaListQuery = {

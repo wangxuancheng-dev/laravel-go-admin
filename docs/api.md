@@ -88,7 +88,8 @@ Per-tenant limits on authenticated `/api/v1` calls (429 when exceeded):
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
 | CRUD | `/api/v1/articles…` | `articles.*` + plan feature `articles` (tenant only; also needs `api`; list is cursor-paginated) |
 | CRUD | `/api/v1/tasks…` | `tasks.*` (tenant only; also needs `api`; list is cursor-paginated) |
-| `GET`/`POST`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
+| `GET` | `/api/v1/media-folders` | `media.view` |
 | `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` (tenant only; live enabled items) |
 
 ## Curl examples

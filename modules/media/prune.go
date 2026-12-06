@@ -121,7 +121,7 @@ func purge(ctx context.Context, file MediaFile) (bool, error) {
 	if count, err := usageCount(ctx, file.ID); err != nil || count > 0 {
 		return false, err
 	}
-	if err := dropVariants(ctx, file.ID); err != nil {
+	if err := dropDerived(ctx, file.ID); err != nil {
 		return false, err
 	}
 	if err := softdelete.ForceDelete(ctx, &file); err != nil {

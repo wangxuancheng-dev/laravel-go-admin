@@ -1,0 +1,363 @@
+package feature_test
+
+import (
+	"bytes"
+	"encoding/binary"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"net/http"
+	"net/url"
+	"strconv"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+	"go.laravel.com/webtest"
+
+	"app/internal/softdelete"
+	"app/modules/media"
+)
+
+// jpegWithComment is a JPEG carrying text in a comment segment, which is
+// camera-style metadata the library strips from public images.
+func jpegWithComment(t *testing.T, text string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 32, 24)), nil); err != nil {
+		t.Fatal(err)
+	}
+	plain := buf.Bytes()
+	segment := []byte{0xFF, 0xFE, 0, 0}
+	binary.BigEndian.PutUint16(segment[2:], uint16(len(text)+2))
+	out := append([]byte{0xFF, 0xD8}, segment...)
+	out = append(out, text...)
+	return append(out, plain[2:]...)
+}
+
+func largePNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			img.Set(x, y, color.RGBA{uint8(x), uint8(y), 90, 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func mediaPath(id int64, rest string) string {
+	return "/media/" + strconv.FormatInt(id, 10) + rest
+}
+
+func TestPublicImagesLoseTheirCameraMetadata(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+	secret := "GPS 52.3702N 4.8952E"
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "beach.jpg", Content: jpegWithComment(t, secret)}).
+		AssertRedirect("/media")
+	public := newestMedia(t, ctx)
+	if bytes.Contains(diskBytes(t, ctx, "public", public.Path), []byte(secret)) {
+		t.Fatal("a public photo is stored without its metadata")
+	}
+
+	original := jpegWithComment(t, secret+" private")
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "scan.jpg", Content: original}).
+		AssertRedirect("/media")
+	private := newestMedia(t, ctx)
+	if !bytes.Equal(diskBytes(t, ctx, "local", private.Path), original) {
+		t.Fatal("a private file is kept byte for byte")
+	}
+
+	as.Put(mediaPath(private.ID, ""), url.Values{"visibility": {"public"}}).AssertOK()
+	private, _ = model.Query[media.MediaFile]().Where("id", "=", private.ID).First(ctx)
+	if private.Visibility != media.VisibilityPublic {
+		t.Fatal("the file is public now")
+	}
+	if bytes.Contains(diskBytes(t, ctx, "public", private.Path), []byte(secret)) {
+		t.Fatal("making a file public strips its metadata as an upload would")
+	}
+}
+
+func TestLargeImagesGetAMediumCopy(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "wide.png", Content: largePNG(t, 1600, 900)}).
+		AssertRedirect("/media")
+	large := newestMedia(t, ctx)
+	medium, err := model.Query[media.MediaVariant]().Where("media_file_id", "=", large.ID).Where("kind", "=", media.VariantMedium).First(ctx)
+	if err != nil {
+		t.Fatal("a large image gets a medium copy")
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(diskBytes(t, ctx, "local", medium.Path)))
+	if err != nil || cfg.Width != 1280 || cfg.Height != 720 {
+		t.Fatalf("medium copy is %dx%d (%v), want 1280x720", cfg.Width, cfg.Height, err)
+	}
+	as.Get(mediaPath(large.ID, "/medium")).AssertOK().AssertHeaderContains("Cache-Control", "private")
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "small.png", Content: photo(t)}).AssertRedirect("/media")
+	small := newestMedia(t, ctx)
+	if n, _ := model.Query[media.MediaVariant]().Where("media_file_id", "=", small.ID).Where("kind", "=", media.VariantMedium).Count(ctx); n != 0 {
+		t.Fatal("an image that already fits needs no medium copy")
+	}
+
+	as.Get("/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Where("files.data", func(files []map[string]any) bool {
+			links := map[float64]any{}
+			for _, file := range files {
+				links[file["id"].(float64)] = file["medium_url"]
+			}
+			return links[float64(large.ID)] == mediaPath(large.ID, "/medium") && links[float64(small.ID)] == nil
+		}).Etc()
+	})
+}
+
+func TestEditingAFile(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "IMG_0001.png", Content: photo(t)}).AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+	as.Post("/media-folders", url.Values{"name": {"Banners"}}).AssertOK()
+	folder, err := model.Query[media.MediaFolder]().Where("name", "=", "Banners").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	as.Put(mediaPath(file.ID, ""), url.Values{
+		"name": {"Spring banner"}, "alt": {"Tulips in a field"}, "folder_id": {strconv.FormatInt(folder.ID, 10)},
+	}).AssertOK().AssertFlash("status", "File updated.")
+	client.AssertDatabaseHas("media_files", db.Values{
+		"id": file.ID, "name": "Spring banner", "alt": "Tulips in a field", "folder_id": folder.ID, "visibility": "public",
+	})
+
+	as.Post("/articles", url.Values{
+		"title": {"Spring"}, "slug": {"spring"}, "body": {"![x](" + media.Ref(file.ID) + ")"}, "published": {"1"},
+	}).AssertRedirect("/articles")
+	as.Put(mediaPath(file.ID, ""), url.Values{"visibility": {"private"}}).AssertInvalid("visibility")
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	api.PutJSON("/api/v1"+mediaPath(file.ID, ""), map[string]any{"folder_id": nil}).
+		AssertOK().
+		AssertJSONPath("name", "Spring banner").
+		AssertJSONPath("folder_id", nil)
+}
+
+func TestFoldersOrganizeTheLibrary(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Post("/media-folders", url.Values{"name": {"Logos"}}).AssertOK()
+	as.Post("/media-folders", url.Values{"name": {"Logos"}}).AssertInvalid("name")
+	folder, err := model.Query[media.MediaFolder]().Where("name", "=", "Logos").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folderID := strconv.FormatInt(folder.ID, 10)
+
+	as.Upload("/media", url.Values{"folder_id": {folderID}}, webtest.File{Field: "file", Name: "logo.txt", Content: []byte("logo")}).
+		AssertRedirect("/media")
+	inFolder := newestMedia(t, ctx)
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "loose.txt", Content: []byte("loose")}).AssertRedirect("/media")
+
+	as.Get("/media?folder=" + folderID).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "logo.txt").Etc()
+		}).Where("folders", func(folders []map[string]any) bool {
+			return len(folders) == 1 && folders[0]["files_count"] == float64(1)
+		}).Etc()
+	})
+	as.Get("/media?folder=none").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
+			file.Equals("name", "loose.txt").Etc()
+		}).Etc()
+	})
+
+	as.Put("/media-folders/"+folderID, url.Values{"name": {"Brand"}}).AssertOK()
+	as.Delete("/media-folders/" + folderID).AssertRedirect("/media")
+	client.AssertDatabaseMissing("media_folders", db.Values{"id": folder.ID})
+	client.AssertDatabaseHas("media_files", db.Values{"id": inFolder.ID, "folder_id": nil})
+}
+
+func TestBulkActions(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	var ids []int64
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		as.Upload("/media", nil, webtest.File{Field: "file", Name: name, Content: []byte(name)}).AssertRedirect("/media")
+		ids = append(ids, newestMedia(t, ctx).ID)
+	}
+	as.Post("/articles", url.Values{
+		"title": {"Uses c"}, "slug": {"uses-c"}, "body": {"[c](" + media.Ref(ids[2]) + ")"}, "published": {"0"},
+	}).AssertRedirect("/articles")
+
+	as.Post("/media-folders", url.Values{"name": {"Docs"}}).AssertOK()
+	folder, _ := model.Query[media.MediaFolder]().Where("name", "=", "Docs").First(ctx)
+	as.PostJSON("/media/bulk-update", map[string]any{"ids": ids, "folder_id": folder.ID}).AssertOK()
+	if n, _ := model.Query[media.MediaFile]().Where("folder_id", "=", folder.ID).Count(ctx); n != 3 {
+		t.Fatalf("%d files moved, want 3", n)
+	}
+	as.PostJSON("/media/bulk-update", map[string]any{"ids": ids, "visibility": "private"}).
+		AssertOK().
+		AssertFlash("error", "Files in use stay public and were skipped.")
+	if n, _ := model.Query[media.MediaFile]().Where("visibility", "=", "private").Count(ctx); n != 2 {
+		t.Fatalf("%d files private, want 2", n)
+	}
+
+	as.PostJSON("/media/bulk-destroy", map[string]any{"ids": ids}).
+		AssertOK().
+		AssertFlash("error", "Files still in use were skipped.")
+	trashed := func() int {
+		n, _ := model.Query[media.MediaFile]().Scope(softdelete.OnlyTrashed[media.MediaFile]).Count(ctx)
+		return n
+	}
+	if trashed() != 2 {
+		t.Fatalf("%d trashed, want 2", trashed())
+	}
+	as.PostJSON("/media/bulk-restore", map[string]any{"ids": ids[:1]}).AssertOK().AssertFlash("status", "Files restored.")
+	as.PostJSON("/media/bulk-force-destroy", map[string]any{"ids": ids}).AssertOK().AssertFlash("status", "Files permanently deleted.")
+	if trashed() != 0 {
+		t.Fatal("trashed files are gone")
+	}
+	if n, _ := model.Query[media.MediaFile]().Count(ctx); n != 2 {
+		t.Fatalf("%d files left, want the restored one and the one in use", n)
+	}
+}
+
+func TestShareLinksOpenAPrivateFileUntilTheyEndOrAreRevoked(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "contract.pdf", Content: []byte("%PDF-1.7 contract")}).
+		AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+
+	created := as.PostJSON(mediaPath(file.ID, "/shares"), map[string]any{"hours": 24}).AssertCreated()
+	link, err := url.Parse(created.JSON[struct {
+		URL string `json:"url"`
+	}]().URL)
+	if err != nil || link.Path == "" {
+		t.Fatalf("share URL: %v", err)
+	}
+	opened := client.Get(link.Path).AssertOK().AssertHeaderContains("Cache-Control", "no-store")
+	if opened.Body != "%PDF-1.7 contract" {
+		t.Fatal("anyone with the link gets the file")
+	}
+	as.GetJSON(mediaPath(file.ID, "/shares")).AssertOK().AssertJSONPath("data.0.user.id", float64(admin.ID))
+
+	share, err := model.Query[media.MediaShare]().Where("media_file_id", "=", file.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &share, db.Values{"expires_at": time.Now().UTC().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	client.Get(link.Path).AssertNotFound()
+
+	second := as.PostJSON(mediaPath(file.ID, "/shares"), map[string]any{"hours": 1}).AssertCreated()
+	again, _ := url.Parse(second.JSON[struct {
+		URL string `json:"url"`
+		ID  int64  `json:"id"`
+	}]().URL)
+	client.Get(again.Path).AssertOK()
+	revoked, _ := model.Query[media.MediaShare]().OrderByDesc("id").First(ctx)
+	as.DeleteJSON("/media-shares/" + strconv.FormatInt(revoked.ID, 10)).AssertNoContent()
+	client.Get(again.Path).AssertNotFound()
+
+	third := as.PostJSON(mediaPath(file.ID, "/shares"), map[string]any{"hours": 1}).AssertCreated()
+	trashedLink, _ := url.Parse(third.JSON[struct {
+		URL string `json:"url"`
+	}]().URL)
+	as.Delete(mediaPath(file.ID, "")).AssertRedirect("/media")
+	client.Get(trashedLink.Path).AssertNotFound()
+
+	as.PostJSON(mediaPath(file.ID, "/shares"), map[string]any{"hours": 5}).AssertStatus(http.StatusNotFound)
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "open.txt", Content: []byte("open")}).AssertRedirect("/media")
+	as.PostJSON(mediaPath(newestMedia(t, ctx).ID, "/shares"), map[string]any{"hours": 24}).AssertInvalid("hours")
+	if exists, _ := storage.Use("public").Exists(ctx, file.Path); exists {
+		t.Fatal("a private file never reaches the public disk")
+	}
+}
+
+// A file's copies (thumbnail, medium, watermarked) and share links all point
+// back at it, go with it to trash, and come back (copies only) on restore.
+func TestTrashingAFileTakesEverythingMadeFromIt(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+	variantsOf := func(id int64) []media.MediaVariant {
+		variants, err := model.Query[media.MediaVariant]().Where("media_file_id", "=", id).Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return variants
+	}
+	kinds := func(variants []media.MediaVariant) map[string]bool {
+		out := map[string]bool{}
+		for _, v := range variants {
+			out[v.Kind] = true
+		}
+		return out
+	}
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: largePNG(t, 1600, 900)}).AssertRedirect("/media")
+	public := newestMedia(t, ctx)
+	if err := media.PrepareWatermarks(ctx, "![x]("+media.Ref(public.ID)+")"); err != nil {
+		t.Fatal(err)
+	}
+	copies := variantsOf(public.ID)
+	if got := kinds(copies); !got[media.VariantThumb] || !got[media.VariantMedium] || !got[media.VariantWatermark] {
+		t.Fatalf("want thumb, medium and watermark copies of the original, got %v", got)
+	}
+
+	as.Delete(mediaPath(public.ID, "")).AssertRedirect("/media")
+	if len(variantsOf(public.ID)) != 0 {
+		t.Fatal("trashing drops every copy")
+	}
+	for _, copy := range copies {
+		if exists, _ := storage.Use("public").Exists(ctx, copy.Path); exists {
+			t.Fatalf("%s copy still on disk", copy.Kind)
+		}
+	}
+	as.Post(mediaPath(public.ID, "/restore"), nil).AssertRedirect("/media?trash=1")
+	if got := kinds(variantsOf(public.ID)); !got[media.VariantThumb] || !got[media.VariantMedium] {
+		t.Fatalf("restoring makes the scaled copies again, got %v", got)
+	}
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: largePNG(t, 1400, 800)}).
+		AssertRedirect("/media")
+	private := newestMedia(t, ctx)
+	as.PostJSON(mediaPath(private.ID, "/shares"), map[string]any{"hours": 24}).AssertCreated()
+	privateCopies := variantsOf(private.ID)
+	as.Delete(mediaPath(private.ID, "")).AssertRedirect("/media")
+	if n, _ := model.Query[media.MediaShare]().Where("media_file_id", "=", private.ID).Count(ctx); n != 0 {
+		t.Fatal("trashing revokes the file's share links")
+	}
+	for _, copy := range privateCopies {
+		if exists, _ := storage.Use("local").Exists(ctx, copy.Path); exists {
+			t.Fatalf("private %s copy still on disk", copy.Kind)
+		}
+	}
+
+	as.Delete(mediaPath(private.ID, "/force")).AssertRedirect("/media?trash=1")
+	if exists, _ := storage.Use("local").Exists(ctx, private.Path); exists {
+		t.Fatal("deleting for good removes the original too")
+	}
+	client.AssertDatabaseMissing("media_files", db.Values{"id": private.ID})
+}

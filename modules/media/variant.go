@@ -22,10 +22,28 @@ const (
 	VariantWatermark = "watermark"
 	// VariantThumb is a small copy of an image for lists and pickers.
 	VariantThumb = "thumb"
+	// VariantMedium is a screen-sized copy of a large image, for previews and
+	// for API clients that build responsive images.
+	VariantMedium = "medium"
 )
 
-// thumbFingerprint changes with thumbSize or how thumbnails are drawn.
-const thumbFingerprint = "192-v1"
+// imageSize is a scaled copy made of every image when it is stored. The
+// fingerprint changes with Box or how copies are drawn.
+type imageSize struct {
+	Kind        string
+	Box         int
+	Quality     int
+	Fingerprint string
+	// OnlyLarger skips images that already fit, which can use the file itself.
+	OnlyLarger bool
+}
+
+// imageSizes: the thumbnail is twice the library's 48px preview and then
+// some, so it stays sharp on high-density screens.
+var imageSizes = []imageSize{
+	{Kind: VariantThumb, Box: 192, Quality: 80, Fingerprint: "192-v2"},
+	{Kind: VariantMedium, Box: 1280, Quality: 85, Fingerprint: "1280-v1", OnlyLarger: true},
+}
 
 // MediaVariant is a copy derived from a media file. The file itself is never
 // changed: the copy points back at it, and Fingerprint records what it was
@@ -130,21 +148,35 @@ func makeWatermarkedCopy(ctx context.Context, file MediaFile, s stamp, fp string
 	return variant, err == nil, err
 }
 
-// makeThumbnail stores a small copy of an image for lists and pickers. An
-// image that can't be read simply gets none, and lists show the file itself.
-func makeThumbnail(ctx context.Context, file MediaFile, data []byte) (MediaVariant, bool, error) {
+// makeSizes stores the scaled copies of an image. An image that can't be
+// read simply gets none, and lists show the file itself.
+func makeSizes(ctx context.Context, file MediaFile, data []byte) ([]MediaVariant, error) {
 	if !isImage(file.Mime) {
-		return MediaVariant{}, false, nil
+		return nil, nil
 	}
-	small, ext, mime, err := thumbnail(data)
+	img, format, err := decodeImage(data)
 	if errors.Is(err, errUnsupportedImage) {
-		return MediaVariant{}, false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return MediaVariant{}, false, err
+		return nil, err
 	}
-	variant, err := storeVariant(ctx, file, VariantThumb, thumbFingerprint, small, ext, mime)
-	return variant, err == nil, err
+	var made []MediaVariant
+	for _, size := range imageSizes {
+		if size.OnlyLarger && max(img.Bounds().Dx(), img.Bounds().Dy()) <= size.Box {
+			continue
+		}
+		scaled, ext, mime, err := encodeImage(fit(img, size.Box), format, size.Quality)
+		if err != nil {
+			return made, err
+		}
+		variant, err := storeVariant(ctx, file, size.Kind, size.Fingerprint, scaled, ext, mime)
+		if err != nil {
+			return made, err
+		}
+		made = append(made, variant)
+	}
+	return made, nil
 }
 
 // storeVariant saves a copy next to its file: on the private disk for a

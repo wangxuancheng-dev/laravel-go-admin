@@ -13,7 +13,9 @@ func createMediaFilesTable(ctx context.Context) error {
 	return schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("folder_id").Nullable().References("media_folders").NullOnDelete()
 		table.String("name")
+		table.String("alt").Default("")
 		table.String("path")
 		table.String("mime")
 		table.BigInteger("size")
@@ -31,6 +33,35 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.Index("path")
 		table.Index("checksum")
 		table.Index("source")
+		table.Index("folder_id")
+	})
+}
+
+// createMediaFoldersTable is one level of folders: enough to sort a library,
+// without a tree to move and merge.
+func createMediaFoldersTable(ctx context.Context) error {
+	return schema.Create(ctx, "media_folders", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.Timestamps()
+
+		table.Unique("name")
+	})
+}
+
+// createMediaSharesTable holds links that let someone without an account open
+// one private file until they expire. Only the token's hash is stored.
+func createMediaSharesTable(ctx context.Context) error {
+	return schema.Create(ctx, "media_shares", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("media_file_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("token_hash")
+		table.Timestamp("expires_at")
+		table.Timestamps()
+
+		table.Unique("token_hash")
+		table.Index("media_file_id")
 	})
 }
 

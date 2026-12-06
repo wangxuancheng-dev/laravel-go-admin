@@ -18,9 +18,12 @@ const (
 )
 
 type MediaFile struct {
-	ID          int64          `json:"id"`
-	UserID      int64          `json:"user_id"`
-	Name        string         `json:"name"`
+	ID       int64  `json:"id"`
+	UserID   int64  `json:"user_id"`
+	FolderID *int64 `json:"folder_id"`
+	Name     string `json:"name"`
+	// Alt describes an image for readers who can't see it.
+	Alt         string         `json:"alt" db:",default"`
 	Path        string         `json:"-"`
 	Mime        string         `json:"mime"`
 	Size        int64          `json:"size"`
@@ -47,6 +50,28 @@ type MediaUsage struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	MediaFile   *MediaFile `json:"media_file,omitzero" model:"belongs_to"`
+}
+
+// MediaFolder groups files in the library. A file is in at most one.
+type MediaFolder struct {
+	ID         int64       `json:"id"`
+	Name       string      `json:"name"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+	FilesCount *int        `json:"files_count,omitzero" model:"count"`
+	Files      []MediaFile `json:"-" model:"has_many,foreign_key=folder_id"`
+}
+
+// MediaShare lets anyone holding its link open one file until ExpiresAt.
+type MediaShare struct {
+	ID          int64        `json:"id"`
+	MediaFileID int64        `json:"media_file_id"`
+	UserID      int64        `json:"user_id"`
+	TokenHash   string       `json:"-"`
+	ExpiresAt   time.Time    `json:"expires_at"`
+	CreatedAt   time.Time    `json:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at"`
+	User        *models.User `json:"user,omitzero" model:"belongs_to"`
 }
 
 func (f MediaFile) Private() bool { return f.Visibility == VisibilityPrivate }

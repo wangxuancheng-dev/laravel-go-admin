@@ -21,7 +21,7 @@ import (
 var (
 	markdownURLPattern = regexp.MustCompile(`!\[[^\]]*]\(([^)\s]+)\)|\[[^\]]*]\(([^)\s]+)\)`)
 	mediaRefPattern    = regexp.MustCompile(`^media:(\d+)$`)
-	fileRoutePattern   = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/(?:file|thumb)$`)
+	fileRoutePattern   = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/(?:file|thumb|medium)$`)
 )
 
 // Ref is the stable Markdown URL for a media file (disk-independent).

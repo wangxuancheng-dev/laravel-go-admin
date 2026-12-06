@@ -1,11 +1,20 @@
 import { Link, router } from '@inertiajs/react';
-import { createColumnHelper } from '@tanstack/react-table';
-import { FileIcon, Upload } from 'lucide-react';
+import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
+import { FileIcon, FolderCog, Link2, Pencil, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
+import { BulkBar } from '@/components/bulk-bar';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ImageLightbox, type LightboxImage } from '@/components/image-lightbox';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import {
+    MediaEditDialog,
+    MediaFoldersDialog,
+    MediaShareDialog,
+    type EditableMedia,
+    type MediaFolder,
+} from '@/components/media-dialogs';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
@@ -19,6 +28,7 @@ import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
 import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator } from '@/types';
 
 type MediaUsage = {
@@ -30,19 +40,16 @@ type MediaUsage = {
     href: string;
 };
 
-type MediaFile = {
-    id: number;
-    name: string;
-    mime: string;
+type MediaFile = EditableMedia & {
     size: number;
     url: string;
     /** Small copy for previews; absent when the file has none. */
     thumb_url?: string;
+    /** Screen-sized copy of a large image; absent when the file is small enough. */
+    medium_url?: string;
     source?: string;
-    visibility?: 'public' | 'private';
     /** Copies made from this file, such as watermarked ones; the file itself is unchanged. */
     variants?: { kind: string; url: string; created_at: string }[];
-    in_use?: boolean;
     usage_count?: number;
     usages?: MediaUsage[];
     created_at: string;
@@ -54,6 +61,8 @@ const column = createColumnHelper<MediaFile>();
 type SourceOption = { value: string; label: string };
 
 const noSources: SourceOption[] = [];
+
+const noFolders: MediaFolder[] = [];
 
 type UploadMode = 'public' | 'private';
 
@@ -192,6 +201,8 @@ export default function MediaIndex({
     source = '',
     used = '',
     sources = noSources,
+    folders = noFolders,
+    folder = '',
     storage,
 }: {
     files: CursorPaginator<MediaFile>;
@@ -202,6 +213,9 @@ export default function MediaIndex({
     source?: string;
     used?: string;
     sources?: SourceOption[];
+    folders?: MediaFolder[];
+    /** A folder id, "none" for files in no folder, or "" for all. */
+    folder?: string;
     /** Bytes the library takes up; limit 0 means the plan sets none. */
     storage?: { used: number; limit: number };
 }) {
@@ -214,19 +228,75 @@ export default function MediaIndex({
     const [uploadMode, setUploadMode] = useState<UploadMode>('public');
     const [progress, setProgress] = useState<number | null>(null);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+    const [editing, setEditing] = useState<MediaFile | null>(null);
+    const [sharing, setSharing] = useState<MediaFile | null>(null);
+    const [foldersOpen, setFoldersOpen] = useState(false);
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const selectedIds = Object.keys(rowSelection)
+        .filter((id) => rowSelection[id])
+        .map(Number);
+    const confirm = useConfirm();
+    const { busy, run, confirmThen } = useVisitLock();
     const manage = can('media.manage');
     const list = useListQuery(
         `${base}/media`,
-        { q, kind, source, used },
-        { fixed: { trash: trash ? '1' : undefined } },
+        { q, kind, source, used, folder },
+        { fixed: { trash: trash ? '1' : undefined }, onVisit: () => setRowSelection({}) },
     );
+    const uploadFolder = /^\d+$/.test(folder) ? Number(folder) : undefined;
 
     function openFile(file: MediaFile) {
         if (isImage(file.mime)) {
-            setLightbox({ url: file.url, name: file.name });
+            setLightbox({ url: file.medium_url || file.url, name: file.name });
             return;
         }
         window.open(file.url, '_blank', 'noopener,noreferrer');
+    }
+
+    const bulkDone = { onSuccess: () => setRowSelection({}) };
+
+    function bulkUpdate(data: { folder_id?: number | null; visibility?: string }) {
+        run((opts) => router.post(`${base}/media/bulk-update`, { ids: selectedIds, ...data }, opts), bulkDone);
+    }
+
+    async function bulkTrash() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Move {count} selected files to trash?', { count: selectedIds.length }),
+                    description: t('Files in use are skipped.'),
+                    confirmLabel: t('Move to trash'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${base}/media/bulk-destroy`, { ids: selectedIds }, opts),
+            bulkDone,
+        );
+    }
+
+    async function bulkRestore() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Restore {count} selected files?', { count: selectedIds.length }),
+                    confirmLabel: t('Restore'),
+                }),
+            (opts) => router.post(`${base}/media/bulk-restore`, { ids: selectedIds }, opts),
+            bulkDone,
+        );
+    }
+
+    async function bulkForceDelete() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Permanently delete {count} selected files?', { count: selectedIds.length }),
+                    description: t("This can't be undone."),
+                    confirmLabel: t('Delete forever'),
+                    destructive: true,
+                }),
+            (opts) => router.post(`${base}/media/bulk-force-destroy`, { ids: selectedIds }, opts),
+            bulkDone,
+        );
     }
 
     const columns = useMemo(
@@ -311,17 +381,41 @@ export default function MediaIndex({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <RecordActions
-                                  href={`${base}/media/${row.original.id}`}
-                                  name={row.original.name}
-                                  canEdit={false}
-                                  canDelete={!row.original.in_use}
-                                  canRestore={trash}
-                                  deleteBlockedReason={
-                                      row.original.in_use ? t('Remove references before deleting.') : undefined
-                                  }
-                                  trash={trash}
-                              />
+                              <div className="flex items-center gap-1">
+                                  {!trash ? (
+                                      <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          aria-label={t('Edit')}
+                                          title={t('Edit')}
+                                          onClick={() => setEditing(row.original)}
+                                      >
+                                          <Pencil className="h-4 w-4" />
+                                      </Button>
+                                  ) : null}
+                                  {!trash && row.original.visibility === 'private' ? (
+                                      <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          aria-label={t('Share link')}
+                                          title={t('Share link')}
+                                          onClick={() => setSharing(row.original)}
+                                      >
+                                          <Link2 className="h-4 w-4" />
+                                      </Button>
+                                  ) : null}
+                                  <RecordActions
+                                      href={`${base}/media/${row.original.id}`}
+                                      name={row.original.name}
+                                      canEdit={false}
+                                      canDelete={!row.original.in_use}
+                                      canRestore={trash}
+                                      deleteBlockedReason={
+                                          row.original.in_use ? t('Remove references before deleting.') : undefined
+                                      }
+                                      trash={trash}
+                                  />
+                              </div>
                           ),
                       }),
                   ]
@@ -345,6 +439,7 @@ export default function MediaIndex({
                 const uploaded = await uploadMediaFile(base, file, {
                     source: 'library',
                     visibility: uploadMode,
+                    folderId: uploadFolder,
                     onProgress: (percent) => {
                         const baseProgress = (i / list.length) * 100;
                         setProgress(Math.round(baseProgress + percent / list.length));
@@ -353,10 +448,10 @@ export default function MediaIndex({
                 added += uploaded.existing ? 0 : 1;
             }
             toast.success(added === 0 ? t('This file is already in the library.') : t('File uploaded.'));
-            router.reload({ only: ['files', 'storage'] });
+            router.reload({ only: ['files', 'storage', 'folders'] });
         } catch (error) {
             toast.error(uploadErrorMessage(t, error));
-            router.reload({ only: ['files', 'storage'] });
+            router.reload({ only: ['files', 'storage', 'folders'] });
         } finally {
             setUploading(false);
             setProgress(null);
@@ -390,6 +485,12 @@ export default function MediaIndex({
             title={trash ? t('Media trash') : t('Media')}
             actions={
                 <div className="flex flex-wrap items-center gap-2">
+                    {manage && !trash ? (
+                        <Button type="button" variant="outline" onClick={() => setFoldersOpen(true)}>
+                            <FolderCog className="h-4 w-4" />
+                            {t('Folders')}
+                        </Button>
+                    ) : null}
                     {manage ? <TrashToggle href={`${base}/media`} trash={trash} params={list.params} /> : null}
                     {uploadButton}
                 </div>
@@ -422,8 +523,31 @@ export default function MediaIndex({
                             label: t('Usage status'),
                             display: (value) => (value === '1' ? t('In use') : t('Unused')),
                         },
+                        folder: {
+                            label: t('Folder'),
+                            display: (value) =>
+                                value === 'none'
+                                    ? t('No folder')
+                                    : (folders.find((f) => String(f.id) === value)?.name ?? value),
+                        },
                     }}
                 >
+                    <FilterField id="folder" label={t('Folder')}>
+                        <select
+                            id="folder"
+                            className={filterSelectClass}
+                            value={list.values.folder}
+                            onChange={(e) => list.set({ folder: e.target.value })}
+                        >
+                            <option value="">{t('All folders')}</option>
+                            <option value="none">{t('No folder')}</option>
+                            {folders.map((f) => (
+                                <option key={f.id} value={String(f.id)}>
+                                    {f.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FilterField>
                     <FilterField id="kind" label={t('Type')}>
                         <select
                             id="kind"
@@ -466,9 +590,71 @@ export default function MediaIndex({
                     </FilterField>
                 </ListFilters>
 
+                {manage ? (
+                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+                        {trash ? (
+                            <>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={bulkRestore}>
+                                    {t('Restore')}
+                                </Button>
+                                <Button size="sm" variant="destructive" disabled={busy} onClick={bulkForceDelete}>
+                                    {t('Delete forever')}
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <select
+                                    aria-label={t('Move to folder')}
+                                    className={filterSelectClass}
+                                    value=""
+                                    disabled={busy}
+                                    onChange={(e) =>
+                                        bulkUpdate({
+                                            folder_id: e.target.value === 'none' ? null : Number(e.target.value),
+                                        })
+                                    }
+                                >
+                                    <option value="" disabled>
+                                        {t('Move to folder…')}
+                                    </option>
+                                    <option value="none">{t('No folder')}</option>
+                                    {folders.map((f) => (
+                                        <option key={f.id} value={String(f.id)}>
+                                            {f.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => bulkUpdate({ visibility: 'public' })}
+                                >
+                                    {t('Make public')}
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => bulkUpdate({ visibility: 'private' })}
+                                >
+                                    {t('Make private')}
+                                </Button>
+                                <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
+                                    {t('Move to trash')}
+                                </Button>
+                            </>
+                        )}
+                    </BulkBar>
+                ) : null}
+
                 <DataTable
                     columns={columns}
                     data={files.data}
+                    getRowId={(row) => String(row.id)}
+                    enableRowSelection={manage ? true : undefined}
+                    rowSelection={manage ? rowSelection : undefined}
+                    onRowSelectionChange={manage ? setRowSelection : undefined}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No media.') })}
                     emptyAction={
@@ -487,6 +673,9 @@ export default function MediaIndex({
                 />
                 <Pagination paginator={files} />
                 <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
+                <MediaEditDialog base={base} file={editing} folders={folders} onClose={() => setEditing(null)} />
+                <MediaShareDialog base={base} file={sharing} onClose={() => setSharing(null)} />
+                <MediaFoldersDialog base={base} folders={folders} open={foldersOpen} onOpenChange={setFoldersOpen} />
             </div>
         </Page>
     );

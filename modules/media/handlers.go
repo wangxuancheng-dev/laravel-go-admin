@@ -6,15 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gabriel-vasile/mimetype"
-	"github.com/google/uuid"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -47,8 +44,11 @@ type mediaPayload struct {
 	UsageCount int            `json:"usage_count"`
 	Usages     []usagePayload `json:"usages"`
 	// ThumbURL is a small copy for previews; empty when the file has none.
-	ThumbURL string           `json:"thumb_url,omitempty"`
-	Variants []variantPayload `json:"variants,omitzero"`
+	ThumbURL string `json:"thumb_url,omitempty"`
+	// MediumURL is a screen-sized copy of a large image; empty when the file
+	// is small enough to show as it is.
+	MediumURL string           `json:"medium_url,omitempty"`
+	Variants  []variantPayload `json:"variants,omitzero"`
 	// Existing marks an upload answered with the identical file already stored.
 	Existing bool `json:"existing,omitempty"`
 }
@@ -84,10 +84,14 @@ func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 		count = *file.UsagesCount
 	}
 	var variants []variantPayload
-	thumbURL := ""
+	thumbURL, mediumURL := "", ""
 	for _, variant := range file.Variants {
-		if variant.Kind == VariantThumb {
-			thumbURL = thumbLink(r, file, variant, api)
+		switch variant.Kind {
+		case VariantThumb:
+			thumbURL = sizeLink(r, file, variant, api)
+			continue
+		case VariantMedium:
+			mediumURL = sizeLink(r, file, variant, api)
 			continue
 		}
 		variants = append(variants, variantPayload{
@@ -104,16 +108,17 @@ func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 		UsageCount: count,
 		Usages:     usages,
 		ThumbURL:   thumbURL,
+		MediumURL:  mediumURL,
 		Variants:   variants,
 	}
 }
 
-// thumbLink is a thumbnail's public URL, or for a private file its route.
-func thumbLink(ctx context.Context, file MediaFile, thumb MediaVariant, api bool) string {
+// sizeLink is a scaled copy's public URL, or for a private file its route.
+func sizeLink(ctx context.Context, file MediaFile, variant MediaVariant, api bool) string {
 	if !file.Private() {
-		return tenancy.PublicURL(ctx, thumb.Path)
+		return tenancy.PublicURL(ctx, variant.Path)
 	}
-	return strings.TrimSuffix(fileURL(ctx, file, api), "/file") + "/thumb"
+	return strings.TrimSuffix(fileURL(ctx, file, api), "/file") + "/" + variant.Kind
 }
 
 func presentUsage(usage MediaUsage) usagePayload {
@@ -139,6 +144,8 @@ type IndexQuery struct {
 	Kind   string `json:"kind"`
 	Source string `json:"source"`
 	Used   string `json:"used"`
+	// Folder is a folder id, "none" for files in no folder, or "" for all.
+	Folder string `json:"folder"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -147,6 +154,7 @@ func (q *IndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Kind, rule.In("", "image", "other")),
 		rule.Field(&q.Source, rule.In(sources()...)),
 		rule.Field(&q.Used, rule.In("", "1", "0")),
+		rule.Field(&q.Folder, rule.Max(20), rule.Regex(`^(|none|[0-9]+)$`)),
 	)
 }
 
@@ -173,7 +181,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	folders, err := listFolders(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/media/Index", inertia.Props{
+		"folders":    folders,
+		"folder":     q.Folder,
 		"storage":    usage,
 		"trash_days": TrashDays,
 		"files":      files,
@@ -248,6 +262,13 @@ func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) 
 	case "0":
 		query = query.DoesntHave("usages")
 	}
+	switch q.Folder {
+	case "":
+	case "none":
+		query = query.WhereNull("folder_id")
+	default:
+		query = query.Where("folder_id", "=", q.Folder)
+	}
 	return query, nil
 }
 
@@ -271,6 +292,7 @@ type StoreForm struct {
 	File       *web.Upload `json:"file"`
 	Source     string      `json:"source"`
 	Visibility string      `json:"visibility"`
+	FolderID   *int64      `json:"folder_id"`
 }
 
 func (f *StoreForm) Rules() validation.Rules {
@@ -278,6 +300,7 @@ func (f *StoreForm) Rules() validation.Rules {
 		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
+		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 	)
 }
 
@@ -309,6 +332,7 @@ type ChunkForm struct {
 	Name       string      `json:"name"`
 	Source     string      `json:"source"`
 	Visibility string      `json:"visibility"`
+	FolderID   *int64      `json:"folder_id"`
 	Chunk      *web.Upload `json:"chunk"`
 }
 
@@ -320,6 +344,7 @@ func (f *ChunkForm) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
 		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
+		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 		rule.Field(&f.Chunk, rule.Required, rule.File, rule.Max(maxChunkKB)),
 	)
 }
@@ -357,10 +382,15 @@ func ChunkStore(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
+		folder := ""
+		if form.FolderID != nil {
+			folder = strconv.FormatInt(*form.FolderID, 10)
+		}
 		meta, _ := json.Marshal(map[string]string{
 			"name":       form.Name,
 			"source":     NormalizeSource(form.Source),
 			"visibility": form.Visibility,
+			"folder_id":  folder,
 		})
 		if err := disk.Put(r, metaPath, meta); err != nil {
 			return web.Fail(err)
@@ -399,6 +429,9 @@ func ChunkStore(r *web.Request) *web.Response {
 				opts.Source = meta["source"]
 			}
 			opts.Private = meta["visibility"] == VisibilityPrivate
+			if id, err := strconv.ParseInt(meta["folder_id"], 10, 64); err == nil {
+				opts.FolderID = &id
+			}
 		}
 	}
 
@@ -442,24 +475,13 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if count, err := usageCount(r, file.ID); err != nil {
-		return web.Fail(err)
-	} else if count > 0 {
+	if err := trashFile(r, &file); errors.Is(err, errInUse) {
 		if r.ExpectsJSON() {
 			return web.Invalid("file", "This file is still in use and can't be moved to trash.")
 		}
 		inertia.Flash(r, "error", "This file is still in use and can't be moved to trash.")
 		return web.RedirectRoute("media.index")
-	}
-	if err := dropVariants(r, file.ID); err != nil {
-		return web.Fail(err)
-	}
-	if !file.Private() {
-		if err := quarantine(r, &file); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if err := softdelete.Delete(r, &file); err != nil {
+	} else if err != nil {
 		return web.Fail(err)
 	}
 	if r.ExpectsJSON() {
@@ -510,15 +532,25 @@ const storageFullMessage = "Your plan's storage is full. Delete files or upgrade
 
 // ShowThumb serves a file's thumbnail. A private file's thumbnail isn't
 // stamped with the viewer: at this size there's nothing worth tracing.
-// Without a thumbnail it serves the file, as ShowFile does.
 func ShowThumb(r *web.Request) *web.Response {
+	return showSize(r, VariantThumb)
+}
+
+// ShowMedium serves a file's screen-sized copy, stamped like the file itself.
+func ShowMedium(r *web.Request) *web.Response {
+	return showSize(r, VariantMedium)
+}
+
+// showSize serves one of a file's scaled copies, or the file itself (as
+// ShowFile does) when it has none.
+func showSize(r *web.Request, kind string) *web.Response {
 	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
 	if err != nil {
 		return web.Fail(err)
 	}
-	thumb, err := model.Query[MediaVariant]().
+	variant, err := model.Query[MediaVariant]().
 		Where("media_file_id", "=", file.ID).
-		Where("kind", "=", VariantThumb).
+		Where("kind", "=", kind).
 		First(r)
 	if db.IsNotFound(err) {
 		return ShowFile(r)
@@ -527,9 +559,27 @@ func ShowThumb(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !file.Private() {
-		return web.Redirect(tenancy.PublicURL(r, thumb.Path))
+		return web.Redirect(tenancy.PublicURL(r, variant.Path))
 	}
-	return web.DiskFile(tenancy.PrivateDisk(r), thumb.Path).WithHeader("Cache-Control", privateFileCache)
+	if kind != VariantThumb {
+		if s, ok, err := viewerStamp(r); err != nil {
+			return web.Fail(err)
+		} else if ok {
+			data, err := tenancy.GetPrivate(r, variant.Path)
+			if err != nil {
+				return web.Fail(err)
+			}
+			stamped, _, mime, err := watermark(data, s)
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.Stream(func(w io.Writer) error {
+				_, err := w.Write(stamped)
+				return err
+			}).WithHeader("Content-Type", mime).WithHeader("Cache-Control", privateFileCache)
+		}
+	}
+	return web.DiskFile(tenancy.PrivateDisk(r), variant.Path).WithHeader("Cache-Control", privateFileCache)
 }
 
 // Restore brings back a soft-deleted media file.
@@ -538,16 +588,8 @@ func Restore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !file.Private() {
-		if err := unquarantine(r, &file); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if err := softdelete.Restore(r, &file); err != nil {
+	if err := restoreFile(r, &file); err != nil {
 		return web.Fail(err)
-	}
-	if data, err := readFile(r, file); err == nil {
-		addThumbnail(r, &file, data)
 	}
 	inertia.Flash(r, "status", "File restored.")
 	return web.Redirect("/media?trash=1")
@@ -569,46 +611,6 @@ func ForceDestroy(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "status", "File permanently deleted.")
 	return web.Redirect("/media?trash=1")
-}
-
-// quarantine moves a public media object onto the private disk so the old
-// public URL stops serving it while the row sits in trash.
-func quarantine(r *web.Request, file *MediaFile) error {
-	data, err := tenancy.GetPublic(r, file.Path)
-	if err != nil {
-		return err
-	}
-	trash := tenancy.FilePath(r, path.Join("media/trash", strconv.FormatInt(file.ID, 10), filepath.Base(file.Path)))
-	if err := tenancy.PrivateDisk(r).Put(r, trash, data); err != nil {
-		return err
-	}
-	if err := tenancy.DeletePublic(r, file.Path); err != nil {
-		_ = tenancy.DeletePrivate(r, trash)
-		return err
-	}
-	return model.Update(r, file, db.Values{"path": trash})
-}
-
-func unquarantine(r *web.Request, file *MediaFile) error {
-	data, err := tenancy.GetPrivate(r, file.Path)
-	if err != nil {
-		return err
-	}
-	ext := strings.TrimPrefix(filepath.Ext(file.Path), ".")
-	if ext == "" {
-		ext = "bin"
-	}
-	stored := tenancy.FilePath(r, path.Join("media", uuid.New().String()+"."+ext))
-	if err := tenancy.PublicDisk(r).Put(r, stored, data); err != nil {
-		return err
-	}
-	trash := file.Path
-	if err := model.Update(r, file, db.Values{"path": stored}); err != nil {
-		_ = tenancy.DeletePublic(r, stored)
-		return err
-	}
-	_ = tenancy.DeletePrivate(r, trash)
-	return nil
 }
 
 func APIIndex(r *web.Request) *web.Response {
@@ -650,8 +652,9 @@ func storeUpload(r *web.Request) (MediaFile, bool, *web.Response) {
 		return MediaFile{}, false, web.Fail(err)
 	}
 	file, stored, err := saveUpload(r, form.File, form.File.Name, uploadOptions{
-		Source:  form.Source,
-		Private: form.Visibility == VisibilityPrivate,
+		Source:   form.Source,
+		Private:  form.Visibility == VisibilityPrivate,
+		FolderID: form.FolderID,
 	})
 	switch {
 	case errors.Is(err, errDisallowedType):
@@ -721,4 +724,69 @@ func writeChunk(r *web.Request, disk *storage.Disk, rel string, upload *web.Uplo
 		return err
 	}
 	return disk.Put(r, tenancy.FilePath(r, rel), data)
+}
+
+// UpdateForm changes any of a file's details; fields left out keep theirs.
+type UpdateForm struct {
+	Name       validation.Sometimes[string] `json:"name"`
+	Alt        validation.Sometimes[string] `json:"alt"`
+	FolderID   validation.Sometimes[*int64] `json:"folder_id"`
+	Visibility validation.Sometimes[string] `json:"visibility"`
+}
+
+func (f *UpdateForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Alt, rule.Max(500)),
+		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
+		rule.Field(&f.Visibility, rule.Required, rule.In(VisibilityPublic, VisibilityPrivate)),
+	)
+}
+
+func Update(r *web.Request) *web.Response {
+	if _, failed := applyUpdate(r); failed != nil {
+		return failed
+	}
+	inertia.Flash(r, "status", "File updated.")
+	return web.Back()
+}
+
+func APIUpdate(r *web.Request) *web.Response {
+	file, failed := applyUpdate(r)
+	if failed != nil {
+		return failed
+	}
+	if err := model.Load(r, &file, "variants"); err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(presentAPI(r, file))
+}
+
+func applyUpdate(r *web.Request) (MediaFile, *web.Response) {
+	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
+	if err != nil {
+		return file, web.Fail(err)
+	}
+	form, err := r.Validate[UpdateForm]()
+	if err != nil {
+		return file, web.Fail(err)
+	}
+	if err := updateFile(r, &file, form); errors.Is(err, errInUse) {
+		return file, web.Invalid("visibility", "This file is in use, so it can't be made private.")
+	} else if err != nil {
+		return file, web.Fail(err)
+	}
+	return file, nil
+}
+
+func updateFile(ctx context.Context, file *MediaFile, form UpdateForm) error {
+	if visibility, ok := form.Visibility.Get(); ok {
+		if err := changeVisibility(ctx, file, visibility); err != nil {
+			return err
+		}
+	}
+	if !form.Name.Present && !form.Alt.Present && !form.FolderID.Present {
+		return nil
+	}
+	return model.Update(ctx, file, db.Values{"name": form.Name, "alt": form.Alt, "folder_id": form.FolderID})
 }

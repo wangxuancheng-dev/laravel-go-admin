@@ -110,6 +110,14 @@ Trashed files are deleted permanently 30 days after they are trashed (`media.Tra
 
 Uploading bytes the library already holds (same SHA-256, same visibility, not trashed) returns the existing file instead of storing a copy: the API answers 200 rather than 201 and the payload carries `"existing": true`. The existing file keeps its own name and source.
 
+Public images lose their camera metadata when stored: EXIF, XMP, IPTC and comments in a JPEG (its orientation is kept), text and EXIF chunks in a PNG, EXIF and XMP chunks in a WebP, all without re-encoding. Such metadata often says where a photo was taken. Private files are kept byte for byte; making one public strips it then. Scaled copies are drawn the way a JPEG's orientation says, as browsers show it.
+
+Images larger than 1280px on their longest side also get a `medium` copy that size, for previews and for API clients building responsive images (`medium_url`). There is no WebP output: encoding WebP needs cgo, and images are processed in pure Go.
+
+Files can be renamed, given alt text (used when an image is inserted into Markdown), moved into one level of folders, and switched between public and private, one at a time or in bulk (up to 100). A file in use can't be made private, since its records' readers would lose it; bulk actions skip such files and say so.
+
+A private file can be shared with a link that works without signing in for 1 hour to 30 days (`/shared/media/{token}`, rate-limited). Only the token's hash is stored, so the link is shown once; links can be listed and revoked, and trashing the file revokes them. With viewer stamps on, a shared image is stamped with who shared it.
+
 Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
 
 - jpeg, png, bmp, webp and still gifs are stamped. webp comes out as png, since Go can't encode it. avif, animated gifs and images over 40 megapixels are served as they are.
