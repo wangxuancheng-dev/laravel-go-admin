@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/internal/quota"
+	"app/internal/tenancy"
 	"app/modules/media"
 )
 
@@ -122,4 +123,32 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 	}
 	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "small.txt", Content: []byte("fits")}).
 		AssertCreated()
+}
+
+func TestTenantsWithTheirOwnBucketHaveNoStorageLimit(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
+		"free": {StorageMB: 1}, "pro": {StorageMB: 1}, "enterprise": {StorageMB: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(quota.Invalidate)
+
+	ctx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := quota.StorageLimit(ctx); got != 1<<20 {
+		t.Fatalf("limit %d, want the plan's 1 MB on platform storage", got)
+	}
+
+	bucket := "encrypted-config"
+	tenant.StorageConfig = &bucket
+	if ctx, err = tenancy.Enter(client.Context(), tenant); err != nil {
+		t.Fatal(err)
+	}
+	if got := quota.StorageLimit(ctx); got != 0 {
+		t.Fatalf("limit %d, want none for a tenant's own bucket", got)
+	}
 }

@@ -48,13 +48,14 @@ func ForPlan(plan string) Limits {
 }
 
 // StorageLimit is how many bytes of media the current tenant's plan allows;
-// 0 means unlimited, as it always is with tenancy off.
+// 0 means unlimited, as it always is with tenancy off and for a tenant that
+// stores files in its own bucket: the limit guards the platform's storage.
 func StorageLimit(ctx context.Context) int64 {
 	if !tenancy.Enabled(ctx) {
 		return 0
 	}
 	tenant := tenancy.From(ctx).Tenant
-	if tenant == nil {
+	if tenant == nil || tenancy.StorageConfigured(*tenant) {
 		return 0
 	}
 	EnsureLoaded(ctx)

@@ -51,12 +51,14 @@ func Update(r *web.Request) *web.Response {
 func ShowMine(r *web.Request) *web.Response {
 	plan := "free"
 	var trial, expires any
+	ownStorage := false
 	if tenancy.Enabled(r) {
 		if t := tenancy.From(r).Tenant; t != nil {
 			now := date.Now(r)
 			plan = t.EffectivePlan(now)
 			trial = t.TrialEndsAt
 			expires = t.PlanExpiresAt
+			ownStorage = tenancy.StorageConfigured(*t)
 		}
 	}
 	features.EnsureLoaded(r)
@@ -66,6 +68,7 @@ func ShowMine(r *web.Request) *web.Response {
 		"features":        features.FeaturesFor(plan),
 		"all_features":    features.KnownFeatures(),
 		"quota":           quota.ForPlan(plan),
+		"own_storage":     ownStorage,
 		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})

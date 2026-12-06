@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/internal/quota"
+	"app/internal/tenancy"
 )
 
 var errStorageFull = errors.New("media: plan storage is full")
@@ -16,6 +17,9 @@ var errStorageFull = errors.New("media: plan storage is full")
 type storageUsage struct {
 	Used  int64 `json:"used"`
 	Limit int64 `json:"limit"` // 0 means unlimited
+	// OwnStorage is a tenant storing files in its own bucket, which the
+	// plan doesn't limit.
+	OwnStorage bool `json:"own_storage"`
 }
 
 func currentUsage(ctx context.Context) (storageUsage, error) {
@@ -27,7 +31,12 @@ func currentUsage(ctx context.Context) (storageUsage, error) {
 	if err != nil {
 		return storageUsage{}, err
 	}
-	return storageUsage{Used: files + variants, Limit: quota.StorageLimit(ctx)}, nil
+	tenant := tenancy.From(ctx).Tenant
+	return storageUsage{
+		Used:       files + variants,
+		Limit:      quota.StorageLimit(ctx),
+		OwnStorage: tenant != nil && tenancy.StorageConfigured(*tenant),
+	}, nil
 }
 
 // ensureRoom refuses an upload of size bytes that would go past the plan's

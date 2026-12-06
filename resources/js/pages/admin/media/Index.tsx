@@ -172,12 +172,13 @@ function FilePreview({ file, onOpen }: { file: MediaFile; onOpen?: () => void })
     );
 }
 
-function StorageUsage({ used, limit }: { used: number; limit: number }) {
+function StorageUsage({ used, limit, own }: { used: number; limit: number; own: boolean }) {
     const t = useT();
     if (limit <= 0) {
         return (
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {t('Storage used: {used}', { used: formatBytes(used) })}
+                {own ? ` · ${t('Own storage')}` : null}
             </p>
         );
     }
@@ -217,7 +218,7 @@ export default function MediaIndex({
     /** A folder id, "none" for files in no folder, or "" for all. */
     folder?: string;
     /** Bytes the library takes up; limit 0 means the plan sets none. */
-    storage?: { used: number; limit: number };
+    storage?: { used: number; limit: number; own_storage: boolean };
 }) {
     const t = useT();
     const base = useBase();
@@ -498,7 +499,7 @@ export default function MediaIndex({
         >
             <div className="space-y-5">
                 {typeof progress === 'number' ? <Progress value={progress} className="max-w-md" /> : null}
-                {storage ? <StorageUsage used={storage.used} limit={storage.limit} /> : null}
+                {storage ? <StorageUsage used={storage.used} limit={storage.limit} own={storage.own_storage} /> : null}
                 {trash ? (
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
                         {t('Files are deleted permanently {days} days after they are moved to trash.', {

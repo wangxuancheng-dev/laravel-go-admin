@@ -8,6 +8,7 @@ export default function Plan({
     features,
     all_features: allFeatures,
     quota,
+    own_storage: ownStorage = false,
     trial_ends_at: trialEndsAt,
     plan_expires_at: planExpiresAt,
 }: {
@@ -15,6 +16,8 @@ export default function Plan({
     features: string[];
     all_features: string[];
     quota?: { per_minute: number; per_day: number; storage_mb: number };
+    /** Files go to the tenant's own bucket, which the plan doesn't limit. */
+    own_storage?: boolean;
     trial_ends_at?: string | null;
     plan_expires_at?: string | null;
 }) {
@@ -83,9 +86,11 @@ export default function Plan({
                             <p>
                                 {t('Media storage')}:{' '}
                                 <span className="font-medium">
-                                    {quota.storage_mb > 0
-                                        ? formatBytes(quota.storage_mb * 1024 * 1024)
-                                        : t('Unlimited')}
+                                    {ownStorage
+                                        ? t('Own storage, unlimited')
+                                        : quota.storage_mb > 0
+                                          ? formatBytes(quota.storage_mb * 1024 * 1024)
+                                          : t('Unlimited')}
                                 </span>
                             </p>
                         </CardContent>

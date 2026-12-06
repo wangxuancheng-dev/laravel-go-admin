@@ -691,6 +691,8 @@ export const zh: Record<string, string> = {
     'View media': '查看媒体',
     'Manage media': '管理媒体',
     'File uploaded.': '文件已上传。',
+    'Own storage, unlimited': '自有存储，不限',
+    'Own storage': '自有存储',
     'File replaced.': '文件已替换。',
     'Replace file…': '替换文件…',
     'Everything that uses this file shows the new one. Its old link stops working.':

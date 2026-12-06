@@ -43,6 +43,9 @@ export default defineConfig({
     test: {
         environment: 'jsdom',
         include: ['resources/js/**/*.test.{ts,tsx}'],
+        // A stale on-disk module cache leaves vite-plus/test without a
+        // runner ("reading 'config'"); the suite is quick enough without it.
+        fsModuleCache: false,
     },
     server: {
         host: 'localhost',
