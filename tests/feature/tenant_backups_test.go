@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -51,6 +52,24 @@ func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
 	if exists, _ := model.Query[models.User]().Where("email", "=", "owner@acme.test").Exists(acme); !exists {
 		t.Fatal("the restored database lost the tenant's administrator")
 	}
+}
+
+func TestPlatformOperatorCanDownloadATenantBackup(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	name, err := tenants.Backup(client.Context(), &tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10) + "/backups/" + name + "/download"
+	download := client.ActingAs(&admin).Get(path).AssertOK()
+	if len(download.Body) == 0 {
+		t.Fatal("the download is empty")
+	}
+	client.ActingAs(&admin).
+		Get(platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10) + "/backups/missing.sql/download").
+		AssertNotFound()
 }
 
 func TestDailyBackupQueuesEveryReadyTenantWhateverItsPlan(t *testing.T) {

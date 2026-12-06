@@ -590,19 +590,28 @@ export default function TenantShow({
                                                     <TableCell>{formatDateTime(backup.created_at)}</TableCell>
                                                     {manage && (
                                                         <TableCell className="text-right">
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                disabled={locked || !suspended}
-                                                                title={
-                                                                    suspended
-                                                                        ? undefined
-                                                                        : t('Suspend the tenant first.')
-                                                                }
-                                                                onClick={() => restore(backup)}
-                                                            >
-                                                                {t('Restore')}
-                                                            </Button>
+                                                            <div className="flex justify-end gap-2">
+                                                                <Button asChild size="sm" variant="outline">
+                                                                    <a
+                                                                        href={`${path}/backups/${encodeURIComponent(backup.name)}/download`}
+                                                                    >
+                                                                        {t('Download')}
+                                                                    </a>
+                                                                </Button>
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    disabled={locked || !suspended}
+                                                                    title={
+                                                                        suspended
+                                                                            ? undefined
+                                                                            : t('Suspend the tenant first.')
+                                                                    }
+                                                                    onClick={() => restore(backup)}
+                                                                >
+                                                                    {t('Restore')}
+                                                                </Button>
+                                                            </div>
                                                         </TableCell>
                                                     )}
                                                 </TableRow>
