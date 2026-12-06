@@ -4,6 +4,8 @@
 package core
 
 import (
+	"context"
+
 	"go.laravel.com/routing"
 
 	"app/authz"
@@ -23,6 +25,7 @@ import (
 	"app/handlers/rolerestores"
 	"app/handlers/roles"
 	"app/handlers/securitylogs"
+	"app/handlers/sociallogin"
 	"app/handlers/twofactor"
 	"app/handlers/usage"
 	"app/handlers/userdisables"
@@ -36,6 +39,7 @@ import (
 	"app/handlers/webhooks"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
 var accountPermissions = []module.Permission{
@@ -60,8 +64,8 @@ var Module = module.Module{
 	Features: []module.Feature{
 		{Slug: features.API, Name: "API", Plans: []string{"free", "pro", "enterprise"}},
 		{Slug: features.Webhooks, Name: "Webhooks", Plans: paid},
-		{Slug: features.Backups, Name: "Backups", Plans: paid},
-		{Slug: features.SSO, Name: "Single sign-on", Plans: []string{"enterprise"}},
+		{Slug: features.Backups, Name: "Backups", Plans: paid, Available: dailyBackups},
+		{Slug: features.SSO, Name: "Single sign-on", Plans: []string{"enterprise"}, Available: signInProviders},
 		{Slug: features.IPAllowlist, Name: "IP allowlist", Plans: []string{"enterprise"}},
 	},
 	Tenant: module.Console{
@@ -111,6 +115,15 @@ var Module = module.Module{
 		},
 	},
 	SharedAPI: accountAPIRoutes,
+}
+
+// dailyBackups: without them a tenant would have nothing to download.
+func dailyBackups(ctx context.Context) bool {
+	return tenancy.ConfigFrom(ctx).BackupDaily
+}
+
+func signInProviders(context.Context) bool {
+	return len(sociallogin.ProvidersFromEnv()) > 0
 }
 
 func accountMenus(prefix string) []module.MenuItem {

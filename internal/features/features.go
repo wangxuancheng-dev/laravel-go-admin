@@ -64,7 +64,7 @@ func Enabled(ctx context.Context, flag string) bool {
 
 // TenantHas reports whether tenant currently has flag (honours plan expiry / trial).
 func TenantHas(ctx context.Context, tenant *models.Tenant, flag string) bool {
-	if tenant == nil {
+	if tenant == nil || !available(ctx, flag) {
 		return false
 	}
 	EnsureLoaded(ctx)
@@ -132,9 +132,30 @@ func Plans() []string {
 	return []string{"free", "pro", "enterprise"}
 }
 
-// KnownFeatures lists the features the registered modules offer.
-func KnownFeatures() []module.Feature {
-	return module.Features()
+// Offer is a feature as the entitlements pages show it.
+type Offer struct {
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Available bool   `json:"available"`
+}
+
+// KnownFeatures lists the features the registered modules offer, and whether
+// this install can provide each.
+func KnownFeatures(ctx context.Context) []Offer {
+	var out []Offer
+	for _, f := range module.Features() {
+		out = append(out, Offer{Slug: f.Slug, Name: f.Name, Available: f.Available == nil || f.Available(ctx)})
+	}
+	return out
+}
+
+func available(ctx context.Context, slug string) bool {
+	for _, f := range module.Features() {
+		if f.Slug == slug {
+			return f.Available == nil || f.Available(ctx)
+		}
+	}
+	return true
 }
 
 func known(slug string) bool {

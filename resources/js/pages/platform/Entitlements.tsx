@@ -17,7 +17,7 @@ type Quota = {
     backup_keep: number;
     log_days: number;
 };
-type Feature = { slug: string; name: string };
+type Feature = { slug: string; name: string; available: boolean };
 
 const quotaFields: { key: keyof Quota; label: string }[] = [
     { key: 'per_minute', label: 'API per minute' },
@@ -106,12 +106,22 @@ export default function Entitlements({
                                             key={feature.slug}
                                             className="border-t border-zinc-100 dark:border-zinc-800"
                                         >
-                                            <td className="py-2 pr-4">{t(feature.name)}</td>
+                                            <td className="py-2 pr-4">
+                                                <span className={feature.available ? undefined : 'text-zinc-400'}>
+                                                    {t(feature.name)}
+                                                </span>
+                                                {feature.available ? null : (
+                                                    <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                                        {t('Off on this system')}
+                                                    </span>
+                                                )}
+                                            </td>
                                             {plans.map((plan) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <input
                                                         type="checkbox"
                                                         aria-label={`${t(feature.name)} · ${t(plan)}`}
+                                                        disabled={!feature.available}
                                                         checked={(form.data.matrix[plan] ?? []).includes(feature.slug)}
                                                         onChange={() => toggle(plan, feature.slug)}
                                                     />

@@ -332,20 +332,20 @@ func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
 	ctx := client.Context()
 	tenant := &models.Tenant{Plan: "pro"}
 
-	// Another server saves a matrix without backups for pro.
+	// Another server saves a matrix without webhooks for pro.
 	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "articles"}); err != nil {
 		t.Fatal(err)
 	}
 	features.Invalidate()
-	if features.TenantHas(ctx, tenant, "backups") {
+	if features.TenantHas(ctx, tenant, "webhooks") {
 		t.Fatal("a fresh process used the built-in defaults instead of the saved matrix")
 	}
 
-	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "backups"}); err != nil {
+	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "webhooks"}); err != nil {
 		t.Fatal(err)
 	}
 	client.Travel(time.Minute)
-	if !features.TenantHas(client.Context(), tenant, "backups") {
+	if !features.TenantHas(client.Context(), tenant, "webhooks") {
 		t.Fatal("a change saved elsewhere never reached this process")
 	}
 }

@@ -497,6 +497,7 @@ export const zh: Record<string, string> = {
     Unlimited: '不限',
     'Single sign-on': '第三方登录',
     'Media protection': '媒体保护',
+    'Off on this system': '系统未开启',
     'Download backups': '下载备份',
     'Your plan keeps the latest {count} backups.': '当前套餐保留最近 {count} 份备份。',
     "Your plan doesn't include the IP allowlist, so these entries aren't enforced.":

@@ -30,7 +30,7 @@ func Edit(r *web.Request) *web.Response {
 		"matrix":   features.Matrix(r),
 		"quotas":   quota.Matrix(r),
 		"plans":    features.Plans(),
-		"features": features.KnownFeatures(),
+		"features": features.KnownFeatures(r),
 	})
 }
 
@@ -67,11 +67,22 @@ func ShowMine(r *web.Request) *web.Response {
 	return inertia.Render("admin/billing/Plan", inertia.Props{
 		"plan":            plan,
 		"features":        features.FeaturesFor(plan),
-		"all_features":    features.KnownFeatures(),
+		"all_features":    offered(r),
 		"quota":           quota.ForPlan(plan),
 		"own_storage":     ownStorage,
 		"max_log_days":    logretention.MaxDays(r),
 		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})
+}
+
+// offered leaves out the features this install can't provide.
+func offered(r *web.Request) []features.Offer {
+	var out []features.Offer
+	for _, f := range features.KnownFeatures(r) {
+		if f.Available {
+			out = append(out, f)
+		}
+	}
+	return out
 }

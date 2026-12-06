@@ -66,7 +66,8 @@ func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
 }
 
 func TestPlatformBackupsDoNotDependOnThePlanButDownloadsDo(t *testing.T) {
-	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
+		laraveltest.Env(map[string]string{"TENANT_BACKUP_DAILY": "true"}))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
 	name, err := tenants.Backup(client.Context(), &tenant)
@@ -213,4 +214,19 @@ func userExists(t *testing.T, ctx context.Context, email string) bool {
 		t.Fatal(err)
 	}
 	return exists
+}
+
+func TestBackupsAreOffOnEveryPlanWithoutDailyBackups(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	provisionAcme(t, client)
+
+	acmeOwner(t, client).Get(acmeURL + "/backups").AssertForbidden()
+	if features.TenantHas(client.Context(), &models.Tenant{Plan: "pro"}, features.Backups) {
+		t.Fatal("pro has backups on a system that makes none")
+	}
+	for _, offer := range features.KnownFeatures(client.Context()) {
+		if offer.Slug == features.Backups && offer.Available {
+			t.Fatal("the entitlements page offers backups the system doesn't make")
+		}
+	}
 }

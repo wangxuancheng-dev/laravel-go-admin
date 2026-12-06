@@ -29,9 +29,13 @@ type Permission struct {
 // Feature is a plan entitlement a module offers tenants. Plans lists the
 // plans that include it until the platform saves its own matrix.
 type Feature struct {
-	Slug  string   `json:"slug"`
-	Name  string   `json:"name"`
-	Plans []string `json:"-"`
+	Slug  string
+	Name  string
+	Plans []string
+	// Available, when set, reports whether this install can provide the
+	// feature at all (backups need daily backups switched on, say). An
+	// unavailable feature is off on every plan.
+	Available func(ctx context.Context) bool
 }
 
 type MenuItem struct {
