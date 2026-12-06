@@ -9,35 +9,21 @@ import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 
-type Quota = {
-    per_minute: number;
-    per_day: number;
-    storage_mb: number;
-    users: number;
-    backup_keep: number;
-    log_days: number;
-};
 type Feature = { slug: string; name: string; available: boolean };
-
-const quotaFields: { key: keyof Quota; label: string }[] = [
-    { key: 'per_minute', label: 'API per minute, per token' },
-    { key: 'per_day', label: 'API per day' },
-    { key: 'storage_mb', label: 'Media storage (MB)' },
-    { key: 'users', label: 'Users' },
-    { key: 'backup_keep', label: 'Backups kept' },
-    { key: 'log_days', label: 'Log retention (days)' },
-];
+type Limit = { slug: string; name: string; unit: string; min: number };
 
 export default function Entitlements({
     matrix,
     quotas,
     plans,
     features,
+    limits,
 }: {
     matrix: Record<string, string[]>;
-    quotas: Record<string, Quota>;
+    quotas: Record<string, Record<string, number>>;
     plans: string[];
     features: Feature[];
+    limits: Limit[];
 }) {
     const t = useT();
     const confirm = useConfirm();
@@ -57,7 +43,7 @@ export default function Entitlements({
         });
     }
 
-    function setQuota(plan: string, field: keyof Quota, value: number) {
+    function setQuota(plan: string, field: string, value: number) {
         form.setData('quotas', {
             ...form.data.quotas,
             [plan]: { ...form.data.quotas[plan], [field]: value },
@@ -154,15 +140,23 @@ export default function Entitlements({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {quotaFields.map(({ key, label }) => (
+                                    {limits.map(({ slug: key, name, unit, min }) => (
                                         <tr key={key} className="border-t border-zinc-100 dark:border-zinc-800">
-                                            <td className="py-2 pr-4">{t(label)}</td>
+                                            <td className="py-2 pr-4">
+                                                {t(name)}
+                                                {unit ? <span className="text-zinc-500"> ({t(unit)})</span> : null}
+                                                {min > 0 ? (
+                                                    <span className="ml-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                                        {t('at least {min}', { min })}
+                                                    </span>
+                                                ) : null}
+                                            </td>
                                             {plans.map((plan) => (
                                                 <td key={plan} className="py-2 pr-4">
                                                     <Input
                                                         type="number"
                                                         min={0}
-                                                        aria-label={`${t(label)} · ${t(plan)}`}
+                                                        aria-label={`${t(name)} · ${t(plan)}`}
                                                         className="w-full max-w-32"
                                                         value={form.data.quotas[plan]?.[key] ?? 0}
                                                         onChange={(e) =>

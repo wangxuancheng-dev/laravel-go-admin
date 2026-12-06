@@ -24,7 +24,7 @@ func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
 	)
 	tenant := provisionAcme(t, client)
 	ctx := client.Context()
-	setLimits(t, client, "pro", func(l *quota.Limits) { l.BackupKeep = 2 })
+	setLimit(t, client, "pro", quota.BackupsKept, 2)
 
 	var names []string
 	for range 3 {
@@ -92,14 +92,11 @@ func provisionAcme(t *testing.T, client *laraveltest.Client) models.Tenant {
 	return tenant
 }
 
-// setLimits saves plan's limits after change edits them, leaving the other
-// plans at their defaults.
-func setLimits(t *testing.T, client *laraveltest.Client, plan string, change func(*quota.Limits)) {
+// setLimit saves one plan limit, leaving the rest at their defaults.
+func setLimit(t *testing.T, client *laraveltest.Client, plan, slug string, value int) {
 	t.Helper()
 	matrix := quota.Matrix(client.Context())
-	limits := matrix[plan]
-	change(&limits)
-	matrix[plan] = limits
+	matrix[plan][slug] = value
 	if err := quota.SaveMatrix(client.Context(), matrix); err != nil {
 		t.Fatal(err)
 	}

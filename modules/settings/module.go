@@ -14,6 +14,10 @@ import (
 
 var Module = module.Module{
 	Name: "settings",
+	APIScopes: []module.APIScope{
+		{Name: "settings:read", Permissions: []string{"settings.view"}},
+		{Name: "settings:write", Permissions: []string{"settings.view", "settings.manage"}},
+	},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "settings.view", Name: "View settings", Group: "Settings", Roles: []string{"editor"}},

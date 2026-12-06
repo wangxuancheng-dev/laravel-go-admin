@@ -1,32 +1,32 @@
+import { Fragment } from 'react';
+
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Page } from '@/components/page';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 
+type PlanLimit = {
+    slug: string;
+    name: string;
+    unit: string;
+    value: number;
+    used: number | null;
+    /** Shown instead of the value, such as for files in the tenant's own bucket. */
+    note?: string;
+};
+
 export default function Plan({
     plan,
     features,
     all_features: allFeatures,
-    quota,
-    own_storage: ownStorage = false,
-    max_log_days: maxLogDays,
+    limits = [],
     trial_ends_at: trialEndsAt,
     plan_expires_at: planExpiresAt,
 }: {
     plan: string;
     features: string[];
     all_features: { slug: string; name: string }[];
-    quota?: {
-        per_minute: number;
-        per_day: number;
-        storage_mb: number;
-        users: number;
-        backup_keep: number;
-        log_days: number;
-    };
-    /** Files go to the tenant's own bucket, which the plan doesn't limit. */
-    own_storage?: boolean;
-    max_log_days: number;
+    limits?: PlanLimit[];
     trial_ends_at?: string | null;
     plan_expires_at?: string | null;
 }) {
@@ -79,38 +79,19 @@ export default function Plan({
                     </CardContent>
                 </Card>
 
-                {quota ? (
+                {limits.length > 0 ? (
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Plan limits')}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                                <Limit label={t('Users')} value={quota.users || t('Unlimited')} />
-                                <Limit
-                                    label={t('Media storage')}
-                                    value={
-                                        ownStorage
-                                            ? t('Own storage, unlimited')
-                                            : quota.storage_mb > 0
-                                              ? formatBytes(quota.storage_mb * 1024 * 1024)
-                                              : t('Unlimited')
-                                    }
-                                />
-                                <Limit
-                                    label={t('API per minute, per token')}
-                                    value={quota.per_minute || t('Unlimited')}
-                                />
-                                <Limit label={t('API per day')} value={quota.per_day || t('Unlimited')} />
-                                <Limit label={t('Backups kept')} value={quota.backup_keep || t('All')} />
-                                <Limit
-                                    label={t('Log retention')}
-                                    value={
-                                        quota.log_days > 0
-                                            ? t('Up to {days} days', { days: maxLogDays })
-                                            : t('Unlimited')
-                                    }
-                                />
+                                {limits.map((limit) => (
+                                    <Fragment key={limit.slug}>
+                                        <dt className="text-zinc-500 dark:text-zinc-400">{t(limit.name)}</dt>
+                                        <dd className="font-medium">{limitText(t, limit)}</dd>
+                                    </Fragment>
+                                ))}
                             </dl>
                         </CardContent>
                     </Card>
@@ -120,11 +101,17 @@ export default function Plan({
     );
 }
 
-function Limit({ label, value }: { label: string; value: string | number }) {
-    return (
-        <>
-            <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
-            <dd className="font-medium">{value}</dd>
-        </>
-    );
+function limitAmount(t: ReturnType<typeof useT>, unit: string, value: number) {
+    if (unit === 'MB') return formatBytes(value * 1024 * 1024);
+    if (unit === 'days') return t('{days} days', { days: value });
+    return String(value);
+}
+
+function limitText(t: ReturnType<typeof useT>, limit: PlanLimit) {
+    if (limit.note) return t(limit.note);
+    if (limit.value <= 0) {
+        return limit.used === null ? t('Unlimited') : `${limitAmount(t, limit.unit, limit.used)} / ${t('Unlimited')}`;
+    }
+    const cap = limitAmount(t, limit.unit, limit.value);
+    return limit.used === null ? cap : `${limitAmount(t, limit.unit, limit.used)} / ${cap}`;
 }

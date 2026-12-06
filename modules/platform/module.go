@@ -19,11 +19,13 @@ import (
 	"app/handlers/tenantstorage"
 	"app/handlers/tenantsuspensions"
 	"app/internal/module"
+	"app/models"
 )
 
 var Module = module.Module{
 	Name: "platform",
 	Platform: module.Console{
+		Notifications: []string{models.NotifyOperationFailed},
 		Permissions: []module.Permission{
 			{Slug: "platform.tenants.view", Name: "View tenants", Group: "Tenants", Roles: []string{"viewer"}},
 			{Slug: "platform.tenants.manage", Name: "Manage tenants", Group: "Tenants"},

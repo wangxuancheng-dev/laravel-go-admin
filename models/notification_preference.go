@@ -2,7 +2,8 @@ package models
 
 import "time"
 
-// Known notification preference event keys.
+// Notification event keys of the foundation modules, which declare them in
+// Console.Notifications.
 const (
 	NotifyUserCreated   = "user.created"
 	NotifyExportReady   = "export.ready"
@@ -21,13 +22,4 @@ type NotificationPreference struct {
 	InApp     bool      `json:"in_app"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
-}
-
-func NotificationEvents() []string {
-	return []string{NotifyUserCreated, NotifyExportReady, NotifyWebhookFailed, NotifySecurity, NotifyPlanEnding}
-}
-
-// PlatformNotificationEvents adds the events only platform operators receive.
-func PlatformNotificationEvents() []string {
-	return append(NotificationEvents(), NotifyOperationFailed)
 }

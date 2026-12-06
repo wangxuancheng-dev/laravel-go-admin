@@ -27,7 +27,7 @@ type Permission struct {
 }
 
 // Feature is a plan entitlement a module offers tenants. Plans lists the
-// plans that include it until the platform saves its own matrix.
+// plans that include it unless the platform has saved a choice for that plan.
 type Feature struct {
 	Slug  string
 	Name  string
@@ -36,6 +36,28 @@ type Feature struct {
 	// feature at all (backups need daily backups switched on, say). An
 	// unavailable feature is off on every plan.
 	Available func(ctx context.Context) bool
+}
+
+// Limit is a number a plan caps for tenants, such as how many users they may
+// have. Plans gives each plan's default, kept unless the platform saves its
+// own; a plan left out, or 0, has no limit.
+type Limit struct {
+	Slug string
+	Name string
+	// Unit tells pages how to show the value: "", "MB" or "days".
+	Unit string
+	// Min is the smallest limit a plan may set, when one is needed.
+	Min   int
+	Plans map[string]int
+	// Used, when set, counts what the current tenant uses of it.
+	Used func(ctx context.Context) (int64, error)
+}
+
+// APIScope is a public API scope an API client key may be limited to, and
+// the permissions it grants.
+type APIScope struct {
+	Name        string
+	Permissions []string
 }
 
 type MenuItem struct {
@@ -84,6 +106,9 @@ type Console struct {
 	PublicAPI func(route *routing.Router)
 	// WebhookEvents names the outgoing webhook events the module publishes.
 	WebhookEvents []string
+	// Notifications are the notification event keys the module sends in this
+	// console; users choose how to receive each one.
+	Notifications []string
 }
 
 type Module struct {
@@ -97,6 +122,10 @@ type Module struct {
 	// Features are the plan entitlements the module gates its tenant pages,
 	// API routes and menus behind.
 	Features []Feature
+	// Limits are the numbers tenant plans cap for the module.
+	Limits []Limit
+	// APIScopes are the scopes API client keys use for the module's routes.
+	APIScopes []APIScope
 	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
 	Demo func(ctx context.Context) error
 }
@@ -152,6 +181,30 @@ func Features() []Feature {
 	var all []Feature
 	for _, m := range registered {
 		all = append(all, m.Features...)
+	}
+	return all
+}
+
+func Limits() []Limit {
+	var all []Limit
+	for _, m := range registered {
+		all = append(all, m.Limits...)
+	}
+	return all
+}
+
+func APIScopes() []APIScope {
+	var all []APIScope
+	for _, m := range registered {
+		all = append(all, m.APIScopes...)
+	}
+	return all
+}
+
+func Notifications(scope Scope) []string {
+	var all []string
+	for _, m := range registered {
+		all = append(all, m.console(scope).Notifications...)
 	}
 	return all
 }

@@ -10,12 +10,20 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/quota"
 	"app/internal/tenancy"
 )
 
 var Module = module.Module{
 	Name:     "media",
 	Features: []module.Feature{{Slug: features.MediaProtect, Name: "Media protection", Plans: []string{"pro", "enterprise"}}},
+	Limits: []module.Limit{
+		{Slug: quota.StorageMB, Name: "Media storage", Unit: "MB", Plans: map[string]int{"free": 1024, "pro": 20480}},
+	},
+	APIScopes: []module.APIScope{
+		{Name: "media:read", Permissions: []string{"media.view"}},
+		{Name: "media:write", Permissions: []string{"media.view", "media.manage"}},
+	},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "media.view", Name: "View media", Group: "Media", Roles: []string{"editor"}},

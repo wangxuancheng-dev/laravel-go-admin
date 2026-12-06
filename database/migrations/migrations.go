@@ -43,6 +43,8 @@ var platform = []db.Migration{
 	{Name: "2026_12_05_130000_create_workflow_tables", Run: createWorkflowTables},
 	{Name: "2026_12_06_180000_add_plan_limits_to_plan_quotas_table", Run: addPlanLimitsToPlanQuotasTable},
 	{Name: "2026_12_06_180100_reset_plan_entitlements", Run: resetPlanEntitlements},
+	{Name: "2026_12_06_190000_create_plan_limits_table", Run: createPlanLimitsTable},
+	{Name: "2026_12_06_190100_add_enabled_to_plan_entitlements_table", Run: addEnabledToPlanEntitlementsTable},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

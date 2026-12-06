@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/loginsec"
 	"app/internal/tenancy"
 )
 
@@ -52,8 +53,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	limit := rate.PerMinute(5)
-	key := tenancy.Key(r, "api-token:"+strings.ToLower(form.Email)+"|"+r.IP())
+	// The console's sign-in lockout and counter: tries here and on the login
+	// page add up.
+	limit := loginsec.LoginLimit(r)
+	key := tenancy.Key(r, "login:"+strings.ToLower(form.Email)+"|"+r.IP())
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {

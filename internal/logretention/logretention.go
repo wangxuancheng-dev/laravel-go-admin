@@ -49,7 +49,7 @@ func Load(ctx context.Context) Policy {
 // MaxDays is the longest the current tenant's plan keeps logs, never below
 // MinSecurityDays so both minimums stay reachable.
 func MaxDays(ctx context.Context) int {
-	limit := quota.Current(ctx).LogDays
+	limit := quota.Current(ctx)[quota.LogDays]
 	if limit <= 0 || limit > maxDays {
 		return maxDays
 	}

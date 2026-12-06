@@ -20,6 +20,7 @@ import (
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/queryutil"
+	"app/internal/quota"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -84,7 +85,22 @@ func Index(r *web.Request) *web.Response {
 		"status":       q.Status,
 		"online_since": actions.OnlineSince(r),
 		"roles":        roles,
+		"user_limit":   userLimit(r),
 	})
+}
+
+// userLimit is how many of the plan's users the tenant has, or nil when the
+// plan sets no limit.
+func userLimit(r *web.Request) map[string]int64 {
+	limit := quota.Current(r)[quota.Users]
+	if limit <= 0 {
+		return nil
+	}
+	used, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(r)
+	if err != nil {
+		return nil
+	}
+	return map[string]int64{"used": int64(used), "limit": int64(limit)}
 }
 
 func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {

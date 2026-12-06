@@ -208,7 +208,7 @@ func Backup(ctx context.Context, tenant *models.Tenant) (string, error) {
 
 func pruneBackups(ctx context.Context, disk *storage.Disk, tenant *models.Tenant) error {
 	code := tenant.Code
-	keep := quota.ForTenant(ctx, tenant).BackupKeep
+	keep := quota.ForTenant(ctx, tenant)[quota.BackupsKept]
 	if keep <= 0 {
 		return nil
 	}

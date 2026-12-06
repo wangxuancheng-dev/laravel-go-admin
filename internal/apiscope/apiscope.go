@@ -3,43 +3,36 @@ package apiscope
 import (
 	"slices"
 	"strings"
+
+	"app/internal/module"
 )
 
-// Catalog maps public API scopes to internal permission slugs.
-// Clients request scopes; handlers still authorize with permission middleware.
-var Catalog = map[string][]string{
-	"articles:read":     {"articles.view"},
-	"articles:write":    {"articles.view", "articles.create", "articles.update", "articles.delete", "articles.manage"},
-	"users:read":        {"users.view"},
-	"users:write":       {"users.view", "users.manage"},
-	"roles:read":        {"roles.view"},
-	"logs:read":         {"logs.view"},
-	"security:read":     {"security.view"},
-	"tasks:read":        {"tasks.view"},
-	"media:read":        {"media.view"},
-	"media:write":       {"media.view", "media.manage"},
-	"tasks:write":       {"tasks.view", "tasks.create", "tasks.update", "tasks.delete"},
-	"usage:read":        {"usage.view"},
-	"settings:read":     {"settings.view"},
-	"settings:write":    {"settings.view", "settings.manage"},
-	"dictionaries:read": {"dictionaries.view"},
-	"webhooks:manage":   {"webhooks.manage"},
+// catalog maps the public API scopes the modules declare to the permission
+// slugs they grant. Clients request scopes; handlers still authorize with
+// permission middleware.
+func catalog() map[string][]string {
+	out := map[string][]string{}
+	for _, scope := range module.APIScopes() {
+		out[scope.Name] = scope.Permissions
+	}
+	return out
 }
 
 // All lists public scope names (excluding "*").
 func All() []string {
-	out := make([]string, 0, len(Catalog))
-	for name := range Catalog {
+	out := []string{}
+	for name := range catalog() {
 		out = append(out, name)
 	}
 	slices.Sort(out)
 	return out
 }
 
-// Valid reports whether every scope in a comma-separated list is "*" or in the Catalog.
+// Valid reports whether every scope in a comma-separated list is "*" or a scope a module declares.
 func Valid(scopes string) bool {
+	known := catalog()
 	for _, p := range split(scopes) {
-		if _, ok := Catalog[p]; !ok && p != "*" {
+		if _, ok := known[p]; !ok && p != "*" {
 			return false
 		}
 	}
@@ -76,8 +69,9 @@ func Allows(scopes []string, permission string) bool {
 	if len(scopes) == 0 || slices.Contains(scopes, "*") {
 		return true
 	}
+	known := catalog()
 	for _, scope := range scopes {
-		if slices.Contains(Catalog[scope], permission) {
+		if slices.Contains(known[scope], permission) {
 			return true
 		}
 	}
@@ -89,16 +83,17 @@ func Permissions(scopes []string) []string {
 	if len(scopes) == 0 || slices.Contains(scopes, "*") {
 		return nil // unrestricted by scope layer
 	}
+	known := catalog()
 	seen := map[string]bool{}
 	var out []string
 	for _, scope := range scopes {
-		for _, p := range Catalog[scope] {
+		for _, p := range known[scope] {
 			if !seen[p] {
 				seen[p] = true
 				out = append(out, p)
 			}
 		}
-		if _, ok := Catalog[scope]; !ok && scope != "" {
+		if _, ok := known[scope]; !ok && scope != "" {
 			if !seen[scope] {
 				seen[scope] = true
 				out = append(out, scope)

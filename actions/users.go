@@ -30,15 +30,14 @@ var ErrUserLimit = errors.New("the plan's user limit is reached")
 // CheckUserLimit returns ErrUserLimit when one more user would pass the
 // current tenant's plan limit. Users in the trash don't count.
 func CheckUserLimit(ctx context.Context) error {
-	limit := quota.Current(ctx).Users
-	if limit <= 0 {
+	if quota.Current(ctx)[quota.Users] <= 0 {
 		return nil
 	}
 	count, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(ctx)
 	if err != nil {
 		return err
 	}
-	if count >= limit {
+	if quota.Reached(ctx, quota.Users, int64(count)) {
 		return ErrUserLimit
 	}
 	return nil

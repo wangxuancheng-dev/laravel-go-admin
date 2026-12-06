@@ -35,6 +35,7 @@ export default function UsersIndex({
     status = '',
     online_since: onlineSince,
     roles = [],
+    user_limit: userLimit = null,
 }: {
     users: Paginator<User>;
     trash?: boolean;
@@ -44,6 +45,8 @@ export default function UsersIndex({
     status?: string;
     online_since: string;
     roles?: Role[];
+    /** The plan's user limit and how much of it is used; null without one. */
+    user_limit?: { used: number; limit: number } | null;
 }) {
     const base = useBase();
     const t = useT();
@@ -240,7 +243,18 @@ export default function UsersIndex({
         <Page
             title={trash ? t('Users trash') : t('Users')}
             actions={
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
+                    {userLimit && !trash ? (
+                        <span
+                            className={
+                                userLimit.used >= userLimit.limit
+                                    ? 'text-sm text-amber-700 dark:text-amber-400'
+                                    : 'text-sm text-zinc-500 dark:text-zinc-400'
+                            }
+                        >
+                            {t('{used} of {limit} users', userLimit)}
+                        </span>
+                    ) : null}
                     {manage && <TrashToggle href={`${base}/users`} trash={trash} params={list.params} />}
                     {manage && !trash && (
                         <Button asChild>

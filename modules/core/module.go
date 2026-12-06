@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 
 	"app/authz"
@@ -38,8 +39,12 @@ import (
 	"app/handlers/webauthn"
 	"app/handlers/webhooks"
 	"app/internal/features"
+	"app/internal/logretention"
 	"app/internal/module"
+	"app/internal/quota"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 var accountPermissions = []module.Permission{
@@ -67,6 +72,22 @@ var Module = module.Module{
 		{Slug: features.Backups, Name: "Backups", Plans: paid, Available: dailyBackups},
 		{Slug: features.SSO, Name: "Single sign-on", Plans: []string{"enterprise"}, Available: signInProviders},
 		{Slug: features.IPAllowlist, Name: "IP allowlist", Plans: []string{"enterprise"}},
+	},
+	Limits: []module.Limit{
+		{Slug: quota.Users, Name: "Users", Plans: map[string]int{"free": 3, "pro": 20}, Used: countUsers},
+		{Slug: quota.APIPerMinute, Name: "API per minute, per token", Plans: map[string]int{"free": 60, "pro": 120, "enterprise": 600}},
+		{Slug: quota.APIPerDay, Name: "API per day", Plans: map[string]int{"free": 50_000, "pro": 500_000}},
+		{Slug: quota.BackupsKept, Name: "Backups kept", Plans: map[string]int{"free": 3, "pro": 14, "enterprise": 30}},
+		{Slug: quota.LogDays, Name: "Log retention", Unit: "days", Min: logretention.MinSecurityDays, Plans: map[string]int{"free": 30, "pro": 180}},
+	},
+	APIScopes: []module.APIScope{
+		{Name: "users:read", Permissions: []string{"users.view"}},
+		{Name: "users:write", Permissions: []string{"users.view", "users.manage"}},
+		{Name: "roles:read", Permissions: []string{"roles.view"}},
+		{Name: "logs:read", Permissions: []string{"logs.view"}},
+		{Name: "security:read", Permissions: []string{"security.view"}},
+		{Name: "usage:read", Permissions: []string{"usage.view"}},
+		{Name: "webhooks:manage", Permissions: []string{"webhooks.manage"}},
 	},
 	Tenant: module.Console{
 		Roles: []module.Role{{Slug: "editor", Name: "Editor", Description: "Manage content"}},
@@ -98,6 +119,7 @@ var Module = module.Module{
 		},
 		API:           webhookAPIRoutes,
 		WebhookEvents: []string{events.UserCreated{}.WebhookEvent()},
+		Notifications: notificationEvents,
 	},
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
@@ -113,8 +135,19 @@ var Module = module.Module{
 			accountRoutes(route, "/platform", "platform.")
 			profileRoutes(route, "/platform", "platform.")
 		},
+		Notifications: notificationEvents,
 	},
 	SharedAPI: accountAPIRoutes,
+}
+
+var notificationEvents = []string{
+	models.NotifyUserCreated, models.NotifyExportReady, models.NotifyWebhookFailed,
+	models.NotifySecurity, models.NotifyPlanEnding,
+}
+
+func countUsers(ctx context.Context) (int64, error) {
+	n, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(ctx)
+	return int64(n), err
 }
 
 // dailyBackups: without them a tenant would have nothing to download.

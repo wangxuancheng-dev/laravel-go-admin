@@ -14,7 +14,6 @@ import (
 	"app/authz"
 	"app/internal/module"
 	"app/internal/tenancy"
-	"app/models"
 )
 
 func Preferences(r *web.Request) *web.Response {
@@ -34,10 +33,11 @@ func Preferences(r *web.Request) *web.Response {
 
 // events lists what the console's users can be notified of.
 func events(ctx context.Context) []string {
-	if tenancy.ScopeOf(ctx) == module.Platform {
-		return models.PlatformNotificationEvents()
+	scope := tenancy.ScopeOf(ctx)
+	if scope != module.Platform {
+		scope = module.Tenant
 	}
-	return models.NotificationEvents()
+	return module.Notifications(scope)
 }
 
 type PrefForm struct {

@@ -28,7 +28,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	return inertia.Render("admin/backups/Index", inertia.Props{
 		"backups": list,
-		"keep":    quota.Current(r).BackupKeep,
+		"keep":    quota.Current(r)[quota.BackupsKept],
 	})
 }
 

@@ -19,6 +19,7 @@ import (
 	"app/actions/tenants"
 	"app/commands"
 	"app/internal/metering"
+	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -380,7 +381,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 
 	as.Get(platformURL + "/platform/notifications/preferences").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("preferences", 6)
-		props.Equals("preferences.5.event", models.NotifyOperationFailed)
+		props.Equals("preferences.0.event", models.NotifyOperationFailed)
 		props.Etc()
 	})
 	as.Put(platformURL+"/platform/notifications/preferences", url.Values{
@@ -390,7 +391,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 	owner := client.NewBrowser()
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
 		AssertRedirect(acmeURL + "/dashboard")
-	owner.Get(acmeURL+"/notifications/preferences").AssertProp("events", models.NotificationEvents())
+	owner.Get(acmeURL+"/notifications/preferences").AssertProp("events", module.Notifications(module.Tenant))
 	owner.Put(acmeURL+"/notifications/preferences", url.Values{"event": {models.NotifyOperationFailed}}).
 		AssertInvalid("event")
 }

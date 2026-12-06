@@ -162,8 +162,8 @@ func known(slug string) bool {
 	return slices.ContainsFunc(module.Features(), func(f module.Feature) bool { return f.Slug == slug })
 }
 
-// defaults is the matrix the modules declare, used until plan_entitlements
-// has rows.
+// defaults is the matrix the modules declare; saved plan_entitlements rows
+// override it plan by plan.
 func defaults() map[string][]string {
 	out := map[string][]string{}
 	for _, plan := range Plans() {
@@ -201,14 +201,12 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 		if _, err := model.Query[models.PlanEntitlement]().Delete(tx); err != nil {
 			return err
 		}
+		// Every plan gets a row for every feature, off ones too, so a feature
+		// added later is told apart from one the platform turned off.
 		for _, plan := range Plans() {
-			seen := map[string]bool{}
-			for _, feature := range matrix[plan] {
-				if !known(feature) || seen[feature] {
-					continue
-				}
-				seen[feature] = true
-				if err := model.Create(tx, &models.PlanEntitlement{Plan: plan, Feature: feature}); err != nil {
+			for _, feature := range module.Features() {
+				row := models.PlanEntitlement{Plan: plan, Feature: feature.Slug, Enabled: slices.Contains(matrix[plan], feature.Slug)}
+				if err := model.Create(tx, &row); err != nil {
 					return err
 				}
 			}
@@ -253,17 +251,16 @@ func EnsureLoaded(ctx context.Context) {
 		return
 	}
 	out := defaults()
-	if err == nil && len(rows) > 0 {
-		out = map[string][]string{}
-		for _, plan := range Plans() {
-			out[plan] = []string{}
+	for _, row := range rows {
+		feats, ok := out[row.Plan]
+		if !ok || !known(row.Feature) {
+			continue
 		}
-		for _, row := range rows {
-			if !known(row.Feature) {
-				continue
-			}
-			out[row.Plan] = append(out[row.Plan], row.Feature)
+		feats = slices.DeleteFunc(feats, func(f string) bool { return f == row.Feature })
+		if row.Enabled {
+			feats = append(feats, row.Feature)
 		}
+		out[row.Plan] = feats
 	}
 	cache = out
 }

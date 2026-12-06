@@ -43,7 +43,7 @@ func onPlan(t *testing.T, client *laraveltest.Client, tenant *models.Tenant, pla
 func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
-	setLimits(t, client, "pro", func(l *quota.Limits) { l.Users = 2 })
+	setLimit(t, client, "pro", quota.Users, 2)
 	acme := acmeOwner(t, client)
 
 	newUser := func(email string) url.Values {

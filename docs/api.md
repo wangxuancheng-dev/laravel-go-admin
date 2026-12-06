@@ -42,6 +42,8 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 
 ### Public scopes
 
+Modules declare their scopes (`Module.APIScopes`); the built-in ones:
+
 | Scope | Permissions |
 |-------|-------------|
 | `articles:read` | `articles.view` |
@@ -60,7 +62,7 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 
 Dictionary lookup uses permission `dictionaries.view` (no public scope alias yet).
 
-When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`.
+When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`. Failed attempts count toward the same lockout as the sign-in page, under the workspace's login security policy.
 
 ## Quotas
 
@@ -68,8 +70,8 @@ Limits on authenticated `/api/v1` calls (429 when exceeded), set per plan in Pla
 
 | Plan | Per minute, per token | Per day, per tenant |
 |------|------------|---------|
-| free | 60 | 5 000 |
-| pro | 120 | 50 000 |
+| free | 60 | 50 000 |
+| pro | 120 | 500 000 |
 | enterprise | 600 | unlimited |
 
 ## Password reset

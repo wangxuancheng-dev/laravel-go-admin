@@ -102,9 +102,9 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
-		"free":       {PerMinute: 0, StorageMB: 1},
-		"pro":        {PerMinute: 0, StorageMB: 1},
-		"enterprise": {PerMinute: 0, StorageMB: 1},
+		"free":       {quota.StorageMB: 1},
+		"pro":        {quota.StorageMB: 1},
+		"enterprise": {quota.StorageMB: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestTenantsWithTheirOwnBucketHaveNoStorageLimit(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
-		"free": {StorageMB: 1}, "pro": {StorageMB: 1}, "enterprise": {StorageMB: 1},
+		"free": {quota.StorageMB: 1}, "pro": {quota.StorageMB: 1}, "enterprise": {quota.StorageMB: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}

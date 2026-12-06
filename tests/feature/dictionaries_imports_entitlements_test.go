@@ -332,16 +332,20 @@ func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
 	ctx := client.Context()
 	tenant := &models.Tenant{Plan: "pro"}
 
-	// Another server saves a matrix without webhooks for pro.
-	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "articles"}); err != nil {
+	// Another server turns webhooks off for pro.
+	row := models.PlanEntitlement{Plan: "pro", Feature: "webhooks", Enabled: false}
+	if err := model.Create(ctx, &row); err != nil {
 		t.Fatal(err)
 	}
 	features.Invalidate()
 	if features.TenantHas(ctx, tenant, "webhooks") {
 		t.Fatal("a fresh process used the built-in defaults instead of the saved matrix")
 	}
+	if !features.TenantHas(ctx, tenant, "articles") {
+		t.Fatal("a feature without a saved row lost its module default")
+	}
 
-	if err := model.Create(ctx, &models.PlanEntitlement{Plan: "pro", Feature: "webhooks"}); err != nil {
+	if err := model.Update(ctx, &row, db.Values{"enabled": true}); err != nil {
 		t.Fatal(err)
 	}
 	client.Travel(time.Minute)

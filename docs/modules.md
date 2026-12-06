@@ -46,6 +46,9 @@ var Module = module.Module{
 | `Public` / `PublicAPI` | Tenant console only. Pages and `/api/public/v1` routes for visitors, such as a storefront: no sign-in, 120 requests a minute per visitor IP, outside the IP allowlist, the operation log and the plan's API quota. Use a path prefix of the module's own (console pages share the root of the tenant domain) and `public.` route names; gate them with `features.Require` like any other route. Media's share links (`public.media.shared`) are the example. See the route layers in [api.md](api.md). |
 | `Module.SharedAPI` | `/api/v1` routes served in every console. API paths have no `/platform` prefix (the host picks the console), so a path both consoles need can be registered only once: put it here, not in both `Console.API`s. Core uses it for `/me`, tokens, users, roles, logs and usage. |
 | `Module.Features` | Plan entitlements the module offers tenants, each with the plans that include it by default. They fill the Entitlements matrix on the platform console and the tenant's *My plan* page. Gate the module's routes with `features.Require{Flag: Feature}` (web and API) and its menus with `Feature`. A feature that depends on how the install is set up sets `Available`; while that reports false the feature is off on every plan, and Entitlements greys it out but keeps its saved settings. |
+| `Module.Limits` | Numbers plans cap for tenants (users, storage, API calls…), each with a per-plan default, an optional `Unit` (`MB`, `days`) and `Min`, and a `Used` counter for *My plan*. They fill the limits table on Entitlements; read one with `quota.Current(ctx)[slug]` and refuse with `quota.Reached`. 0 means no limit. |
+| `Module.APIScopes` | Public scopes API client keys may request for the module's routes, and the permissions each grants (`internal/apiscope` collects them). |
+| `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 
 ## Adding a module
@@ -59,9 +62,9 @@ go run . make:module --name=notes
 That writes `modules/<name>/` (module with web and API routes, `actions.go`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
 1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
-   If it declares a plan feature, the default plans apply only while the platform has never saved its Entitlements matrix; once it has, turn the new feature on for the right plans there.
+   Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
-3. The JSON routes are already in `apiRoutes`; map public scopes in `internal/apiscope` when clients should request them by name.
+3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.
 4. Add English UI strings as keys and Chinese entries in `resources/js/lib/locales/zh.ts`; cover happy-path + forbidden cases in `tests/feature`.
 
 Or create the package by hand from `modules/articles` / `modules/tasks`.

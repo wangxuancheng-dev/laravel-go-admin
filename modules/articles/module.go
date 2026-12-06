@@ -29,6 +29,10 @@ const Feature = "articles"
 var Module = module.Module{
 	Name:     "articles",
 	Features: []module.Feature{{Slug: Feature, Name: "Articles", Plans: []string{"free", "pro", "enterprise"}}},
+	APIScopes: []module.APIScope{
+		{Name: "articles:read", Permissions: []string{"articles.view"}},
+		{Name: "articles:write", Permissions: []string{"articles.view", "articles.create", "articles.update", "articles.delete", "articles.manage"}},
+	},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "articles.view", Name: "View articles", Group: "Articles", Roles: []string{"editor"}},

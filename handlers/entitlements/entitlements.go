@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
-	"app/internal/logretention"
+	"app/internal/module"
 	"app/internal/quota"
 	"app/internal/tenancy"
 )
@@ -31,6 +31,7 @@ func Edit(r *web.Request) *web.Response {
 		"quotas":   quota.Matrix(r),
 		"plans":    features.Plans(),
 		"features": features.KnownFeatures(r),
+		"limits":   limitColumns(),
 	})
 }
 
@@ -64,16 +65,60 @@ func ShowMine(r *web.Request) *web.Response {
 	}
 	features.EnsureLoaded(r)
 	quota.EnsureLoaded(r)
+	limits, err := planLimits(r, quota.ForPlan(plan), ownStorage)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/billing/Plan", inertia.Props{
 		"plan":            plan,
 		"features":        features.FeaturesFor(plan),
 		"all_features":    offered(r),
-		"quota":           quota.ForPlan(plan),
-		"own_storage":     ownStorage,
-		"max_log_days":    logretention.MaxDays(r),
+		"limits":          limits,
 		"trial_ends_at":   trial,
 		"plan_expires_at": expires,
 	})
+}
+
+type limitColumn struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	Unit string `json:"unit"`
+	Min  int    `json:"min"`
+}
+
+func limitColumns() []limitColumn {
+	var out []limitColumn
+	for _, l := range module.Limits() {
+		out = append(out, limitColumn{Slug: l.Slug, Name: l.Name, Unit: l.Unit, Min: l.Min})
+	}
+	return out
+}
+
+type planLimit struct {
+	limitColumn
+	Value int    `json:"value"`
+	Used  *int64 `json:"used"`
+	// Note replaces the value, as for a tenant whose files live in its own bucket.
+	Note string `json:"note,omitempty"`
+}
+
+func planLimits(r *web.Request, values quota.Limits, ownStorage bool) ([]planLimit, error) {
+	var out []planLimit
+	for _, l := range module.Limits() {
+		row := planLimit{limitColumn: limitColumn{Slug: l.Slug, Name: l.Name, Unit: l.Unit, Min: l.Min}, Value: values[l.Slug]}
+		if l.Used != nil {
+			used, err := l.Used(r)
+			if err != nil {
+				return nil, err
+			}
+			row.Used = &used
+		}
+		if l.Slug == quota.StorageMB && ownStorage {
+			row.Note = "Own storage, unlimited"
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }
 
 // offered leaves out the features this install can't provide.

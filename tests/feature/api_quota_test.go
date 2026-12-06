@@ -2,10 +2,14 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
+
+	"go.laravel.com/model"
 
 	"app/internal/quota"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
@@ -13,9 +17,9 @@ func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
 	_ = provisionAcme(t, client)
 
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
-		"free":       {PerMinute: 1, PerDay: 0},
-		"pro":        {PerMinute: 1, PerDay: 0},
-		"enterprise": {PerMinute: 1, PerDay: 0},
+		"free":       {quota.APIPerMinute: 1},
+		"pro":        {quota.APIPerMinute: 1},
+		"enterprise": {quota.APIPerMinute: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -34,23 +38,50 @@ func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
 	other.GetJSON(acmeURL + "/api/v1/me").AssertOK()
 }
 
-func TestAPIQuotaMatrixPersistsOnPlatform(t *testing.T) {
+func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 
-	want := map[string]quota.Limits{
-		"free":       {PerMinute: 11, PerDay: 111},
-		"pro":        {PerMinute: 22, PerDay: 222},
-		"enterprise": {PerMinute: 33, PerDay: 0},
+	saved := map[string]quota.Limits{
+		"free":       {quota.APIPerMinute: 11, quota.APIPerDay: 111, quota.LogDays: 7},
+		"pro":        {quota.APIPerMinute: 22, quota.APIPerDay: 222},
+		"enterprise": {quota.APIPerMinute: 33},
 	}
-	if err := quota.SaveMatrix(client.Context(), want); err != nil {
+	if err := quota.SaveMatrix(client.Context(), saved); err != nil {
 		t.Fatal(err)
 	}
 	quota.Invalidate()
 	got := quota.Matrix(client.Context())
-	for plan, limits := range want {
-		if got[plan] != limits {
-			t.Fatalf("plan %s: got %#v want %#v", plan, got[plan], limits)
-		}
+	if got["free"][quota.APIPerMinute] != 11 || got["pro"][quota.APIPerDay] != 222 || got["enterprise"][quota.Users] != 0 {
+		t.Fatalf("saved values didn't come back: %v", got)
 	}
+	if got["free"][quota.LogDays] != 30 {
+		t.Fatalf("log days %d, want raised to the limit's minimum of 30", got["free"][quota.LogDays])
+	}
+
+	// A limit a newer module declares, with no saved row, keeps its default.
+	if _, err := model.Query[models.PlanLimit]().Where("slug", "=", quota.Users).Delete(tenancy.Platform(client.Context())); err != nil {
+		t.Fatal(err)
+	}
+	quota.Invalidate()
+	quota.EnsureLoaded(client.Context())
+	if got := quota.ForPlan("free")[quota.Users]; got != 3 {
+		t.Fatalf("free users %d, want the module default 3", got)
+	}
+}
+
+func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/login-security", url.Values{
+		"min_password_length": {"10"}, "lockout_attempts": {"2"}, "lockout_minutes": {"5"},
+		"operation_days": {"60"}, "security_days": {"180"},
+	}).AssertRedirect("/login-security")
+
+	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
+	const locked = "Too many login attempts. Please try again later."
+	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
+	// The sign-in page adds to the same counter.
+	client.PostJSON("/login", guess).AssertInvalid("email")
+	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", locked)
+	client.PostJSON("/login", guess).AssertInvalidMessage("email", locked)
 }

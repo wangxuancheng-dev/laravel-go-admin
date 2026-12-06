@@ -372,7 +372,7 @@ func Show(r *web.Request) *web.Response {
 		}),
 		"backup_policy": map[string]any{
 			"disk":    cmp.Or(cfg.BackupDisk, "local"),
-			"keep":    quota.ForTenant(r, &tenant).BackupKeep,
+			"keep":    quota.ForTenant(r, &tenant)[quota.BackupsKept],
 			"daily":   cfg.BackupDaily,
 			"encrypt": cfg.BackupEncrypt,
 		},

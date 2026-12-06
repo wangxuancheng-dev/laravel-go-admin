@@ -15,19 +15,23 @@ import (
 	"app/internal/tenancy"
 )
 
-// Limits a plan sets; 0 means unlimited (for PerMinute, no per-minute limit;
-// for BackupKeep, every backup is kept). PerMinute applies to each token or
-// API client key; PerDay to the tenant as a whole.
-type Limits struct {
-	PerMinute int `json:"per_minute"`
-	PerDay    int `json:"per_day"`
-	StorageMB int `json:"storage_mb"`
+// Limits of the foundation modules, which more than one package checks.
+// Feature modules declare and check their own.
+const (
+	// APIPerMinute applies to each token or API client key.
+	APIPerMinute = "api_per_minute"
+	// APIPerDay applies to the tenant as a whole.
+	APIPerDay = "api_per_day"
+	StorageMB = "storage_mb"
 	// Users counts every account that isn't in the trash, disabled ones too.
-	Users      int `json:"users"`
-	BackupKeep int `json:"backup_keep"`
+	Users       = "users"
+	BackupsKept = "backups_kept"
 	// LogDays caps how long the tenant may keep operation and security logs.
-	LogDays int `json:"log_days"`
-}
+	LogDays = "log_days"
+)
+
+// Limits maps limit slugs to a plan's values; a missing or 0 value is no limit.
+type Limits map[string]int
 
 // Middleware enforces per-tenant API quotas on authenticated /api/v1 traffic.
 type Middleware struct{}
@@ -46,9 +50,9 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 
 	// Each token or client key has its own per-minute limit, so one runaway
 	// integration doesn't stall the rest; the daily quota is the tenant's.
-	if limits.PerMinute > 0 {
+	if perMinute := limits[APIPerMinute]; perMinute > 0 {
 		key := tenancy.Key(r, "api-quota:min:"+authz.Credential(r))
-		if _, err := rate.Attempt(r, key, rate.PerMinute(limits.PerMinute)); err != nil {
+		if _, err := rate.Attempt(r, key, rate.PerMinute(perMinute)); err != nil {
 			var tooMany *rate.TooManyAttemptsError
 			if errors.As(err, &tooMany) {
 				return web.JSON(map[string]any{
@@ -61,9 +65,9 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if limits.PerDay > 0 {
+	if perDay := limits[APIPerDay]; perDay > 0 {
 		key := tenancy.Key(r, fmt.Sprintf("api-quota:day:%s", time.Now().UTC().Format("2006-01-02")))
-		if _, err := rate.Attempt(r, key, rate.PerDay(limits.PerDay)); err != nil {
+		if _, err := rate.Attempt(r, key, rate.PerDay(perDay)); err != nil {
 			var tooMany *rate.TooManyAttemptsError
 			if errors.As(err, &tooMany) {
 				return web.JSON(map[string]any{
