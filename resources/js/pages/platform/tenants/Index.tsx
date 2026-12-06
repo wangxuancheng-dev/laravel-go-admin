@@ -30,7 +30,7 @@ const endingLabels: Record<string, string> = {
 function PlanCell({ tenant, plans }: { tenant: Tenant; plans: Plan[] }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
-    const plan = tenant.plan || 'free';
+    const plan = tenant.plan;
     const name = t(planName(plans, plan));
     const deadline = tenant.plan_expires_at ?? tenant.trial_ends_at;
     if (plan === 'free' || !deadline) return <>{name}</>;

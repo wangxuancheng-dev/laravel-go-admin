@@ -71,7 +71,7 @@ export default function TenantShow({
     const confirm = useConfirm();
     const manage = useCan()('platform.tenants.manage');
     const { busy, visit, run, confirmThen } = useVisitLock();
-    const [plan, setPlan] = useState(tenant.plan || 'free');
+    const [plan, setPlan] = useState(tenant.plan);
     const savedTrial = lastLocalDay(timezone, tenant.trial_ends_at);
     const savedExpiry = lastLocalDay(timezone, tenant.plan_expires_at);
     const [trialEnds, setTrialEnds] = useState(savedTrial);
@@ -100,11 +100,11 @@ export default function TenantShow({
     const canImpersonate = tenant.status === 'ready';
 
     useEffect(() => {
-        setPlan(tenant.plan || 'free');
+        setPlan(tenant.plan);
         setTrialEnds(savedTrial);
         setPlanExpires(savedExpiry);
     }, [tenant.plan, savedTrial, savedExpiry]);
-    const planChanged = plan !== (tenant.plan || 'free') || trialEnds !== savedTrial || planExpires !== savedExpiry;
+    const planChanged = plan !== tenant.plan || trialEnds !== savedTrial || planExpires !== savedExpiry;
 
     // Operations run on a queue worker; refresh while one is unfinished.
     const poll = usePoll(
@@ -244,7 +244,7 @@ export default function TenantShow({
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
-        [t('Plan'), t(planName(plans, tenant.plan || 'free'))],
+        [t('Plan'), t(planName(plans, tenant.plan))],
         ...(stripeURL
             ? [
                   [

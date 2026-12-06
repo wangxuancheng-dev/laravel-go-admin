@@ -22,12 +22,17 @@ func createUsersTable(ctx context.Context) error {
 		table.Timestamp("two_factor_confirmed_at").Nullable()
 		table.String("provider").Nullable()
 		table.String("provider_id").Nullable()
+		table.Integer("session_version").Default(0)
+		table.Timestamp("last_active_at").Nullable()
+		table.Timestamp("disabled_at").Nullable()
 		table.RememberToken()
 		table.Timestamps()
 		table.SoftDeletes()
 
 		table.Index("deleted_at", "id")
 		table.Index("name")
+		table.Index("last_active_at")
+		table.Index("disabled_at")
 	})
 	if err != nil {
 		return err

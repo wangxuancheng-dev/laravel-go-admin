@@ -77,9 +77,6 @@ func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 	for _, usage := range file.Usages {
 		usages = append(usages, presentUsage(usage))
 	}
-	if file.Source == "" {
-		file.Source = SourceLibrary
-	}
 	count := len(usages)
 	if file.UsagesCount != nil {
 		count = *file.UsagesCount

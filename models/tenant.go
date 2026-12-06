@@ -70,14 +70,10 @@ func (t Tenant) PlanActive(now time.Time) bool {
 
 // EffectivePlan is the plan used for feature checks after expiry/trial rules.
 func (t Tenant) EffectivePlan(now time.Time) string {
-	plan := t.Plan
-	if plan == "" {
-		plan = FreePlan
-	}
-	if plan != FreePlan && !t.PlanActive(now) {
+	if t.Plan != FreePlan && !t.PlanActive(now) {
 		return FreePlan
 	}
-	return plan
+	return t.Plan
 }
 
 type TenantDomain struct {

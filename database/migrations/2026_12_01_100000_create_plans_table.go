@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/schema"
 )
 
-// createPlansTable makes plans data, starting with one plan per tier.
+// createPlansTable starts with one plan per tier; free must always exist.
 func createPlansTable(ctx context.Context) error {
 	if err := schema.Create(ctx, "plans", func(table *schema.Blueprint) {
 		table.ID()

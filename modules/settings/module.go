@@ -27,7 +27,7 @@ var Module = module.Module{
 			{Title: "Settings", Href: "/settings", Icon: "Settings", Permission: "settings.view", Section: "Configuration", Order: 320},
 		},
 		Migrations: []db.Migration{
-			{Name: "2026_12_04_170000_create_settings_table", Run: createSettingsTable},
+			{Name: "2026_12_01_200000_create_settings_table", Run: createSettingsTable},
 		},
 		Routes: routes,
 		API:    apiRoutes,

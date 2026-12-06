@@ -241,9 +241,6 @@ func EnsureLoaded(ctx context.Context) {
 
 	platform := tenancy.Platform(ctx)
 	plans, err := model.Query[models.Plan]().OrderBy("sort").OrderBy("id").Get(platform)
-	if err == nil && len(plans) == 0 {
-		plans = builtins()
-	}
 	var rows []models.PlanEntitlement
 	if err == nil {
 		rows, err = model.Query[models.PlanEntitlement]().Get(platform)

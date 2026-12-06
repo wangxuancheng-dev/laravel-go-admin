@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+First release in preparation; everything below is new.
+
 ### Added
 - Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)
 - Login security console (password/lockout policy settings + IP allowlist middleware)
@@ -24,9 +26,3 @@
 - Dedicated `slow` queue for tenant backup/migrate/restore/delete jobs
 - Docker Compose full stack (`app`, `queue`, Postgres, Redis)
 - `docs/security.md`, `CONTRIBUTING.md`, `UPGRADING.md`
-
-### Changed
-- Queued operation-log exports honor `day`/`tz` filters
-- Registration page loads CAPTCHA widget when enabled (parity with login)
-- README quick start and production checklist
-- API docs: settings, media, logs export, security logs, curl examples

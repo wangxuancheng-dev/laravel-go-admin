@@ -37,7 +37,7 @@ var Module = module.Module{
 			{Title: "Tasks", Href: "/tasks", Icon: "ListTodo", Permission: "tasks.view", Feature: Feature, Section: "Content", Order: 220},
 		},
 		Migrations: []db.Migration{
-			{Name: "2026_12_04_150000_create_tasks_table", Run: createTasksTable},
+			{Name: "2026_12_01_200300_create_tasks_table", Run: createTasksTable},
 		},
 		Routes:        routes,
 		API:           apiRoutes,

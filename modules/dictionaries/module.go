@@ -29,8 +29,8 @@ var Module = module.Module{
 			{Title: "Dictionaries", Href: "/dictionaries", Icon: "BookMarked", Permission: "dictionaries.view", Feature: Feature, Section: "Configuration", Order: 310},
 		},
 		Migrations: []db.Migration{
-			{Name: "2026_12_04_210000_create_dictionaries_table", Run: createDictionariesTable},
-			{Name: "2026_12_04_210001_create_dictionary_items_table", Run: createDictionaryItemsTable},
+			{Name: "2026_12_01_200400_create_dictionaries_table", Run: createDictionariesTable},
+			{Name: "2026_12_01_200401_create_dictionary_items_table", Run: createDictionaryItemsTable},
 		},
 		Routes: routes,
 		API:    apiRoutes,

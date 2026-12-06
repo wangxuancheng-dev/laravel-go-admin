@@ -120,7 +120,7 @@ function TopUsage({ rows, days, plans }: { rows: TenantCalls[]; days: number; pl
                                             {row.code}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2">{t(planName(plans, row.plan || 'free'))}</td>
+                                    <td className="px-3 py-2">{t(planName(plans, row.plan))}</td>
                                     <td className="px-3 py-2">
                                         <div className="flex items-center gap-2">
                                             <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">

@@ -46,8 +46,8 @@ var Module = module.Module{
 			{Title: "Articles", Href: "/articles", Icon: "FileText", Permission: "articles.view", Feature: Feature, Section: "Content", Order: 210},
 		},
 		Migrations: []db.Migration{
-			{Name: "2026_12_03_093015_create_article_categories_table", Run: createArticleCategoriesTable},
-			{Name: "2026_12_03_093016_create_articles_table", Run: createArticlesTable},
+			{Name: "2026_12_01_200200_create_article_categories_table", Run: createArticleCategoriesTable},
+			{Name: "2026_12_01_200201_create_articles_table", Run: createArticlesTable},
 		},
 		Routes:        routes,
 		API:           apiRoutes,

@@ -201,7 +201,7 @@ func csvRow(tenant models.Tenant) []string {
 		tenant.Code,
 		tenant.Name,
 		tenant.Status,
-		cmp.Or(tenant.Plan, models.FreePlan),
+		tenant.Plan,
 		timeCell(tenant.TrialEndsAt),
 		timeCell(tenant.PlanExpiresAt),
 		strings.Join(hosts, " "),
