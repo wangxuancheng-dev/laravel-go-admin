@@ -158,13 +158,25 @@ func ClearUsages(ctx context.Context, usableType string, usableID int64) error {
 // PublicURLsForBody returns browser URLs keyed by media id string for every
 // media:{id} reference in body (for editor previews, which show originals).
 func PublicURLsForBody(ctx context.Context, body string) (map[string]string, error) {
-	return urlsForBody(ctx, body, false, false)
+	refs, err := resolveRefs(ctx, body, false, false)
+	out := make(map[string]string, len(refs))
+	for _, ref := range refs {
+		out[strconv.FormatInt(ref.file.ID, 10)] = ref.link
+	}
+	return out, err
 }
 
-func urlsForBody(ctx context.Context, body string, api, watermarked bool) (map[string]string, error) {
+// resolvedRef is a file a body refers to and the link it is shown by.
+type resolvedRef struct {
+	file    MediaFile
+	link    string
+	stamped bool
+}
+
+func resolveRefs(ctx context.Context, body string, api, watermarked bool) ([]resolvedRef, error) {
 	files, err := aliveFiles(ctx, mediaRefIDs(body))
 	if err != nil || len(files) == 0 {
-		return map[string]string{}, err
+		return nil, err
 	}
 	copies := map[int64]MediaVariant{}
 	if watermarked {
@@ -172,38 +184,85 @@ func urlsForBody(ctx context.Context, body string, api, watermarked bool) (map[s
 			return nil, err
 		}
 	}
-	out := make(map[string]string, len(files))
+	out := make([]resolvedRef, 0, len(files))
 	for _, file := range files {
-		link := fileURL(ctx, file, api)
+		ref := resolvedRef{file: file, link: fileURL(ctx, file, api)}
 		if variant, ok := copies[file.ID]; ok {
-			link = tenancy.PublicURL(ctx, variant.Path)
+			ref.link, ref.stamped = tenancy.PublicURL(ctx, variant.Path), true
 		}
-		if link != "" {
-			out[strconv.FormatInt(file.ID, 10)] = link
+		if ref.link != "" {
+			out = append(out, ref)
 		}
 	}
 	return out, nil
+}
+
+// BodyImage is an image a resolved body shows, found by its URL there, so a
+// reader can hold its space before it loads and pick a size for the screen.
+type BodyImage struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	// Srcset offers the screen-sized copy next to the full image; empty when
+	// the image has one size, or is watermarked and only its stamped copy may
+	// be shown.
+	Srcset string `json:"srcset,omitempty"`
 }
 
 // ResolveBody rewrites media:{id} Markdown URLs for API readers: public files
 // to their current public URL, private ones to the token-authorized API route,
 // so nothing location-specific is stored in the database. With watermarked,
 // public images point at their stamped copy instead; if a copy can't be made
-// the refs stay unresolved rather than exposing the originals.
-func ResolveBody(ctx context.Context, body string, watermarked bool) string {
-	urls, err := urlsForBody(ctx, body, true, watermarked)
-	if err != nil {
-		slog.ErrorContext(ctx, "Resolving media refs failed.", "error", err)
-		return body
+// the refs stay unresolved rather than exposing the originals. It also lists
+// the images whose size is known.
+func ResolveBody(ctx context.Context, body string, watermarked bool) (string, []BodyImage) {
+	refs, err := resolveRefs(ctx, body, true, watermarked)
+	if err == nil {
+		var images []BodyImage
+		images, err = bodyImages(ctx, refs)
+		if err == nil {
+			for _, ref := range refs {
+				body = strings.ReplaceAll(body, "("+Ref(ref.file.ID)+")", "("+ref.link+")")
+			}
+			return body, images
+		}
 	}
-	if len(urls) == 0 {
-		return body
+	slog.ErrorContext(ctx, "Resolving media refs failed.", "error", err)
+	return body, []BodyImage{}
+}
+
+func bodyImages(ctx context.Context, refs []resolvedRef) ([]BodyImage, error) {
+	var ids []int64
+	for _, ref := range refs {
+		ids = append(ids, ref.file.ID)
 	}
-	out := body
-	for id, publicURL := range urls {
-		out = strings.ReplaceAll(out, "(media:"+id+")", "("+publicURL+")")
+	mediums := map[int64]MediaVariant{}
+	if len(ids) > 0 {
+		variants, err := model.Query[MediaVariant]().
+			WhereIn("media_file_id", ids).
+			Where("kind", "=", VariantMedium).
+			Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, variant := range variants {
+			mediums[variant.MediaFileID] = variant
+		}
 	}
-	return out
+	images := []BodyImage{}
+	for _, ref := range refs {
+		file := ref.file
+		if file.Width == nil || file.Height == nil {
+			continue
+		}
+		image := BodyImage{URL: ref.link, Width: *file.Width, Height: *file.Height}
+		if medium, ok := mediums[file.ID]; ok && !ref.stamped {
+			image.Srcset = fmt.Sprintf("%s %dw, %s %dw",
+				sizeLink(ctx, file, medium, true), scaledWidth(image.Width, image.Height, mediumBox), ref.link, image.Width)
+		}
+		images = append(images, image)
+	}
+	return images, nil
 }
 
 // fileURL is where a browser, or with api an API client, fetches the file.

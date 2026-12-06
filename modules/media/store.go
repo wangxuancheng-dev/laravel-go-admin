@@ -26,6 +26,7 @@ import (
 
 type uploadOptions struct {
 	Source   string
+	Alt      string
 	Private  bool
 	FolderID *int64
 	UploadID *string
@@ -55,6 +56,7 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 	}
 	file = MediaFile{
 		Name:       filepath.Base(name),
+		Alt:        opts.Alt,
 		Mime:       mime,
 		Size:       int64(len(data)),
 		Checksum:   checksum,

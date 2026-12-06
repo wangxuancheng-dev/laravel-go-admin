@@ -74,6 +74,8 @@ export function MarkdownPreview({
                                         {...props}
                                         src={src}
                                         alt={alt ?? ''}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="max-h-80 max-w-full rounded-lg"
                                     />
                                 </button>

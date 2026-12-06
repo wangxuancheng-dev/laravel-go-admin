@@ -23,7 +23,7 @@ type MediaPickerProps = {
     bodyIds?: number[];
 };
 
-type Show = '' | 'mine' | 'body' | 'unused';
+type Show = '' | 'mine' | 'body' | 'unused' | 'no_alt';
 
 /** Modal grid for inserting an existing media-library image into Markdown. */
 export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: MediaPickerProps) {
@@ -68,7 +68,7 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
         setFailed(false);
         void listMediaFiles(base, {
             q: debouncedQ,
-            kind: 'image',
+            kind: show === 'no_alt' ? 'image_no_alt' : 'image',
             folder,
             mine: show === 'mine',
             unused: show === 'unused',
@@ -144,6 +144,7 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                         <option value="mine">{t('Uploaded by me')}</option>
                         {bodyIds.length > 0 ? <option value="body">{t('In this text')}</option> : null}
                         <option value="unused">{t('Unused')}</option>
+                        <option value="no_alt">{t('Images without alt text')}</option>
                     </select>
                     {folders.length > 0 ? (
                         <select
@@ -201,6 +202,7 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                                                     mediaDimensions(file),
                                                     formatBytes(file.size),
                                                     folders.find((f) => f.id === file.folder_id)?.name,
+                                                    file.alt ? '' : t('No alt text'),
                                                 ]
                                                     .filter(Boolean)
                                                     .join(' · ')}

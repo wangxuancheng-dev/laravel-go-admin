@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -548,6 +549,7 @@ func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
 		{"q=" + url.QueryEscape("#"+strconv.FormatInt(cat.ID, 10)), []int64{cat.ID}},
 		{"q=" + url.QueryEscape(media.Ref(tulips.ID)), []int64{tulips.ID}},
 		{"mine=1", []int64{tulips.ID, beach.ID}},
+		{"kind=image_no_alt", []int64{cat.ID, beach.ID}},
 		{"ids=" + strconv.FormatInt(beach.ID, 10) + "," + strconv.FormatInt(cat.ID, 10), []int64{cat.ID, beach.ID}},
 	} {
 		if got := found(tc.query); !slices.Equal(got, tc.want) {
@@ -558,5 +560,70 @@ func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
 	file, _ := model.Query[media.MediaFile]().Where("id", "=", tulips.ID).First(ctx)
 	if file.Width == nil || file.Height == nil || *file.Width != 48 || *file.Height != 64 {
 		t.Fatalf("an image records its size, got %v×%v", file.Width, file.Height)
+	}
+}
+
+func TestUploadsCanStartWithAltText(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"alt": {"Summer at the beach"}}, webtest.File{Field: "file", Name: "Summer at the beach-20261206-090507.png", Content: photo(t)}).
+		AssertRedirect("/media")
+	if file := newestMedia(t, ctx); file.Alt != "Summer at the beach" {
+		t.Fatalf("alt %q, want the one sent with the upload", file.Alt)
+	}
+
+	as.Upload("/media/chunks", url.Values{
+		"upload_id": {"with-alt"}, "index": {"0"}, "total": {"1"}, "name": {"tulips.png"}, "alt": {"Tulips"},
+	}, webtest.File{Field: "chunk", Name: "tulips.png", Content: largePNG(t, 30, 20)})
+	if file := newestMedia(t, ctx); file.Alt != "Tulips" {
+		t.Fatalf("alt %q, want the one sent with a chunked upload", file.Alt)
+	}
+}
+
+func TestTheArticleAPIGivesTheSizeOfEachImage(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "wide.png", Content: largePNG(t, 1600, 900)}).AssertRedirect("/media")
+	wide := newestMedia(t, ctx)
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "small.png", Content: photo(t)}).AssertRedirect("/media")
+	small := newestMedia(t, ctx)
+	mediumCopy, err := model.Query[media.MediaVariant]().Where("media_file_id", "=", wide.ID).Where("kind", "=", media.VariantMedium).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	created := api.PostJSON("/api/v1/articles", map[string]any{
+		"title": "Sizes", "slug": "sizes", "published": true,
+		"body": "![w](" + media.Ref(wide.ID) + ") ![s](" + media.Ref(small.ID) + ")",
+	}).AssertCreated().JSON[struct {
+		ID     int64             `json:"id"`
+		Images []media.BodyImage `json:"images"`
+	}]()
+
+	shown := func(path string) media.BodyImage {
+		t.Helper()
+		for _, img := range created.Images {
+			if strings.HasSuffix(img.URL, path) {
+				return img
+			}
+		}
+		t.Fatalf("no image for %s in %+v", path, created.Images)
+		return media.BodyImage{}
+	}
+	got := shown(wide.Path)
+	if got.Width != 1600 || got.Height != 900 {
+		t.Fatalf("want 1600x900, got %+v", got)
+	}
+	medium, ok := strings.CutSuffix(got.Srcset, " 1280w, "+got.URL+" 1600w")
+	if !ok || !strings.HasSuffix(medium, mediumCopy.Path) {
+		t.Fatalf("srcset %q offers the medium copy, then the image", got.Srcset)
+	}
+	if got := shown(small.Path); got.Width != 240 || got.Height != 160 || got.Srcset != "" {
+		t.Fatalf("a small image has one size, got %+v", got)
 	}
 }

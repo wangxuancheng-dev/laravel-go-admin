@@ -14,7 +14,7 @@ func APIIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(articles.WithQueryString().Map(func(article Article) Article { return presentAPI(r, article) }))
+	return web.JSON(articles.WithQueryString().Map(func(article Article) apiArticle { return presentAPI(r, article) }))
 }
 
 func APIShow(r *web.Request) *web.Response {
@@ -62,15 +62,23 @@ func APIUpdate(r *web.Request) *web.Response {
 	return web.JSON(presentAPI(r, article))
 }
 
+// apiArticle is an article as API readers get it.
+type apiArticle struct {
+	Article
+	// Images gives the size of each image the body shows, found by its URL
+	// there, for width/height and srcset attributes.
+	Images []media.BodyImage `json:"images"`
+}
+
 // presentAPI rewrites media:{id} refs to the current public URL for readers,
 // or to watermarked copies when the article asks for them.
-func presentAPI(r *web.Request, article Article) Article {
+func presentAPI(r *web.Request, article Article) apiArticle {
 	if article.Body == nil {
-		return article
+		return apiArticle{Article: article, Images: []media.BodyImage{}}
 	}
-	resolved := media.ResolveBody(r, *article.Body, article.WatermarkImages)
+	resolved, images := media.ResolveBody(r, *article.Body, article.WatermarkImages)
 	article.Body = &resolved
-	return article
+	return apiArticle{Article: article, Images: images}
 }
 
 func APIDestroy(r *web.Request) *web.Response {

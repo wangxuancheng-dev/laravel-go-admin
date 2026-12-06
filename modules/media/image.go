@@ -98,13 +98,19 @@ func encodeImage(img image.Image, format string, quality int) ([]byte, string, s
 	return out.Bytes(), "png", "image/png", nil
 }
 
+// scaledWidth is the width fit gives a w×h image in box×box.
+func scaledWidth(w, h, box int) int {
+	if longest := max(w, h); longest > box {
+		return max(1, w*box/longest)
+	}
+	return w
+}
+
 // fit scales img down to fit in box×box, keeping its proportions; a smaller
 // image keeps its size. Animated gifs show their first frame.
 func fit(img image.Image, box int) image.Image {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
-	if longest := max(w, h); longest > box {
-		w, h = max(1, w*box/longest), max(1, h*box/longest)
-	}
+	w, h = scaledWidth(w, h, box), scaledWidth(h, w, box)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.BiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Src, nil)
 	return dst

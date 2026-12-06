@@ -77,6 +77,7 @@ export default function ArticleForm({
                             error={form.errors.body}
                             mediaUrls={media_urls}
                             mediaSource="article"
+                            imageTitle={form.data.title}
                         />
                         <label className="flex items-center gap-2 text-sm">
                             <input

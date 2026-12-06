@@ -516,7 +516,12 @@ export default function MediaIndex({
                     fields={{
                         kind: {
                             label: t('Type'),
-                            display: (value) => (value === 'image' ? t('Images') : t('Other files')),
+                            display: (value) =>
+                                value === 'image'
+                                    ? t('Images')
+                                    : value === 'image_no_alt'
+                                      ? t('Images without alt text')
+                                      : t('Other files'),
                         },
                         source: {
                             label: t('Source'),
@@ -560,6 +565,7 @@ export default function MediaIndex({
                         >
                             <option value="">{t('All types')}</option>
                             <option value="image">{t('Images')}</option>
+                            <option value="image_no_alt">{t('Images without alt text')}</option>
                             <option value="other">{t('Other files')}</option>
                         </select>
                     </FilterField>

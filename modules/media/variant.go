@@ -43,8 +43,10 @@ type imageSize struct {
 // some, so it stays sharp on high-density screens.
 var imageSizes = []imageSize{
 	{Kind: VariantThumb, Box: 192, Quality: 80, Fingerprint: "192-v2"},
-	{Kind: VariantMedium, Box: 1280, Quality: 85, Fingerprint: "1280-v1", OnlyLarger: true},
+	{Kind: VariantMedium, Box: mediumBox, Quality: 85, Fingerprint: "1280-v1", OnlyLarger: true},
 }
+
+const mediumBox = 1280
 
 // MediaVariant is a copy derived from a media file. The file itself is never
 // changed: the copy points back at it, and Fingerprint records what it was

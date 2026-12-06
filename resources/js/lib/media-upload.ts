@@ -44,6 +44,8 @@ export type UploadOptions = {
     source?: MediaSource;
     visibility?: MediaVisibility;
     folderId?: number;
+    /** Alt text the new file starts with. */
+    alt?: string;
     /** Replace this file's contents instead of adding a file; it keeps its id. */
     replaces?: number;
     onProgress?: (percent: number) => void;
@@ -53,12 +55,13 @@ function appendUploadFields(body: FormData, options: UploadOptions) {
     body.append('source', options.source ?? 'library');
     body.append('visibility', options.visibility ?? 'public');
     if (options.folderId) body.append('folder_id', String(options.folderId));
+    if (options.alt) body.append('alt', options.alt);
     if (options.replaces) body.append('replaces', String(options.replaces));
 }
 
 export type MediaListQuery = {
     q?: string;
-    kind?: 'image' | 'other' | '';
+    kind?: 'image' | 'image_no_alt' | 'other' | '';
     /** A folder id, "none" for files in no folder, or "" for all. */
     folder?: string;
     /** Only the current user's uploads. */
@@ -148,6 +151,34 @@ export type MediaFolderOption = { id: number; name: string };
 export async function listMediaFolders(base: string): Promise<MediaFolderOption[]> {
     const result = await requestJSON<{ data: MediaFolderOption[] }>(`${base}/media-folders`);
     return result?.data ?? [];
+}
+
+// The start of a name a browser or screenshot tool gives an image (without
+// its extension) that says nothing about it.
+const genericImageName =
+    /^(?:image|blob|clipboard|untitled|pasted ?image|img[_-]?\d+|screenshot|screen ?shot|snipaste|截图|屏幕截图|微信图片)(?:[\s_().\d-]|$)/i;
+
+/**
+ * Gives a pasted or dropped image with a meaningless name, such as image.png,
+ * one from the record it goes into, title-date-time, and that title as its alt
+ * text, so it can be found again among many. Other files keep their names.
+ */
+export function nameForRecord(file: File, title: string, now = new Date()): { file: File; alt?: string } {
+    const clean = title
+        .replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+    if (!clean || !genericImageName.test(file.name.replace(/\.[^.]+$/, ''))) return { file };
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp =
+        `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+        `-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const extension = file.name.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ?? '';
+    return {
+        file: new File([file], `${clean}-${stamp}${extension}`, { type: file.type, lastModified: file.lastModified }),
+        alt: clean,
+    };
 }
 
 /** The media ids a Markdown body refers to as `media:{id}`, in order. */

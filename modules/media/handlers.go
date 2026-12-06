@@ -156,7 +156,7 @@ type IndexQuery struct {
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(500)),
-		rule.Field(&q.Kind, rule.In("", "image", "other")),
+		rule.Field(&q.Kind, rule.In("", "image", "image_no_alt", "other")),
 		rule.Field(&q.Source, rule.In(sources()...)),
 		rule.Field(&q.Used, rule.In("", "1", "0")),
 		rule.Field(&q.Folder, rule.Max(20), rule.Regex(`^(|none|[0-9]+)$`)),
@@ -259,6 +259,8 @@ func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) 
 	switch q.Kind {
 	case "image":
 		query = query.WhereLike("mime", "image/%", false)
+	case "image_no_alt":
+		query = query.WhereLike("mime", "image/%", false).Where("alt", "=", "")
 	case "other":
 		query = query.WhereNotLike("mime", "image/%", false)
 	}
@@ -336,6 +338,7 @@ const (
 type StoreForm struct {
 	File       *web.Upload `json:"file"`
 	Source     string      `json:"source"`
+	Alt        string      `json:"alt"`
 	Visibility string      `json:"visibility"`
 	FolderID   *int64      `json:"folder_id"`
 }
@@ -344,6 +347,7 @@ func (f *StoreForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.File, rule.Required, rule.File, rule.Max(maxUploadBytes>>10), rule.Mimes(allowedTypes...)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
+		rule.Field(&f.Alt, rule.Max(500)),
 		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
 		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 	)
@@ -376,6 +380,7 @@ type ChunkForm struct {
 	Total      int    `json:"total"`
 	Name       string `json:"name"`
 	Source     string `json:"source"`
+	Alt        string `json:"alt"`
 	Visibility string `json:"visibility"`
 	FolderID   *int64 `json:"folder_id"`
 	// Replaces is the id of a live file whose contents the upload replaces.
@@ -390,6 +395,7 @@ func (f *ChunkForm) Rules() validation.Rules {
 		rule.Field(&f.Total, rule.Required, rule.Min(1), rule.Max(maxChunks)),
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Source, rule.Max(32), rule.In(sources()...)),
+		rule.Field(&f.Alt, rule.Max(500)),
 		rule.Field(&f.Visibility, rule.In("", VisibilityPublic, VisibilityPrivate)),
 		rule.Field(&f.FolderID, model.Exists[MediaFolder]()),
 		rule.Field(&f.Replaces, softdelete.Exists[MediaFile]()),
@@ -443,6 +449,7 @@ func ChunkStore(r *web.Request) *web.Response {
 		meta, _ := json.Marshal(map[string]string{
 			"name":       form.Name,
 			"source":     NormalizeSource(form.Source),
+			"alt":        form.Alt,
 			"visibility": form.Visibility,
 			"folder_id":  folder,
 			"replaces":   replaces,
@@ -475,6 +482,7 @@ func ChunkStore(r *web.Request) *web.Response {
 	}
 	opts := uploadOptions{
 		Source:  form.Source,
+		Alt:     form.Alt,
 		Private: form.Visibility == VisibilityPrivate,
 	}
 	metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
@@ -486,6 +494,9 @@ func ChunkStore(r *web.Request) *web.Response {
 			}
 			if meta["source"] != "" {
 				opts.Source = meta["source"]
+			}
+			if meta["alt"] != "" {
+				opts.Alt = meta["alt"]
 			}
 			opts.Private = meta["visibility"] == VisibilityPrivate
 			if id, err := strconv.ParseInt(meta["folder_id"], 10, 64); err == nil {
@@ -723,6 +734,7 @@ func storeUpload(r *web.Request) (MediaFile, bool, *web.Response) {
 	}
 	file, stored, err := saveUpload(r, form.File, form.File.Name, uploadOptions{
 		Source:   form.Source,
+		Alt:      form.Alt,
 		Private:  form.Visibility == VisibilityPrivate,
 		FolderID: form.FolderID,
 	})

@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n';
 import {
     mediaRefIds,
     type MediaSource,
+    nameForRecord,
     uploadErrorMessage,
     uploadMediaFile,
     type UploadedMedia,
@@ -34,6 +35,8 @@ type MarkdownFieldProps = {
     mediaUrls?: Record<string, string>;
     /** Upload source recorded on images added here: the record's registered media usable type. */
     mediaSource?: MediaSource;
+    /** The record's title: names pasted images like image.png after it, and is their alt text. */
+    imageTitle?: string;
 };
 
 function wrapSelection(value: string, start: number, end: number, before: string, after: string, placeholder: string) {
@@ -56,6 +59,7 @@ export function MarkdownField({
     className,
     mediaUrls,
     mediaSource = 'library',
+    imageTitle = '',
 }: MarkdownFieldProps) {
     const t = useT();
     const base = useBase();
@@ -115,7 +119,8 @@ export function MarkdownField({
         setUploading(true);
         try {
             for (const file of images) {
-                const uploaded = await uploadMediaFile(base, file, { source: mediaSource });
+                const named = nameForRecord(file, imageTitle);
+                const uploaded = await uploadMediaFile(base, named.file, { source: mediaSource, alt: named.alt });
                 insertMedia(uploaded);
             }
         } catch (error) {
