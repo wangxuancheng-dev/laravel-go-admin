@@ -103,6 +103,7 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 | Modules | Declarative registry (`internal/module`, `modules/*`) |
 | Tenancy | Optional DB-per-tenant (platform + tenant consoles) |
 | DB (default) | **SQLite** (`storage/database.sqlite`) |
+| DB (production) | Postgres, or MySQL 8.0+ / MariaDB, for the platform and each tenant |
 | Optional | Docker Compose Postgres (+ sample tenant DBs) + Redis |
 
 ## Features
@@ -174,6 +175,26 @@ laravel db:seed
 
 Init also creates `tenant_acme` and `tenant_beta` for provision demos.
 
+### MySQL or MariaDB
+
+Create the database with `utf8mb4` and a case-insensitive collation: tables take the database's defaults, and searches rely on the collation to ignore case.
+
+```sql
+CREATE DATABASE laravel_go_admin CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+-- MariaDB 10.10+: utf8mb4_uca1400_ai_ci; older MariaDB: utf8mb4_unicode_520_ci
+```
+
+Avoid `utf8mb4_unicode_ci`: its old Unicode 4.0 rules treat every character outside the basic plane as equal, so different emoji or rare CJK characters (common in names) collide in unique names and match each other in searches. The `ai` collations also ignore accents, so `cafe` finds `Café` but `Café` and `Cafe` count as the same name; where accents change meaning, as in Vietnamese, use `utf8mb4_0900_as_ci` (accent-sensitive, still case-insensitive) instead.
+
+```ini
+DATABASE_URL=mysql://app:secret@127.0.0.1:3306/laravel_go_admin
+# MariaDB: mariadb://… so the query builder writes SQL MariaDB accepts
+# TLS or timeouts go in the query string, e.g. ?tls=true&timeout=5s
+# Percent-encode special characters in the password: p@ss → p%40ss
+```
+
+Then `laravel migrate` and `laravel db:seed` as above. Tenant databases take the same URLs (create each database the same way first). Tenant backups need `mysqldump` and `mysql` on the worker's `PATH`; see [docs/tenancy.md](docs/tenancy.md). Tested on MySQL 8.0 (CI) and 8.4; MariaDB is supported through the same driver but not covered by CI.
+
 ## License
 
 MIT — see [LICENSE.md](LICENSE.md).
@@ -199,4 +220,5 @@ laravel dev
 - 多租户：http://platform.localhost:8000/login（`127.0.0.1` → **404**）。`.env`：`TENANCY_ENABLED=true`、`PLATFORM_HOST=platform.localhost`、`TENANCY_BASE_DOMAIN=localhost`
 - 密码对不上：`laravel admin:create` 或控制台改密（再次 seed 不会重置）
 - 新模块：`modules/<名称>/` 导出 `module.Module` → `bootstrap/app.go` 的 `module.Register(...)` · [docs/modules.md](docs/modules.md)
+- 生产数据库：Postgres 或 MySQL 8.0+ / MariaDB。MySQL 先用 `utf8mb4` 和不区分大小写的排序规则建库（`CREATE DATABASE … CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`；MariaDB 10.10+ 用 `utf8mb4_uca1400_ai_ci`；不要用 `utf8mb4_unicode_ci`，它把不同的 emoji 和生僻字当成相等；越南语等重音区分词义的市场用 `utf8mb4_0900_as_ci`），再设 `DATABASE_URL=mysql://用户:密码@主机:3306/库名`（MariaDB 用 `mariadb://`），详见上文 “MySQL or MariaDB”
 - 多租户：[docs/tenancy.md](docs/tenancy.md) · 安全：[docs/security.md](docs/security.md) · 贡献：[CONTRIBUTING.md](CONTRIBUTING.md)

@@ -16,7 +16,7 @@ laravel admin:create --name Ops --email ops@example.com   # asks for the passwor
 TENANCY_ENABLED=true
 PLATFORM_HOST=admin.example.com
 TENANCY_BASE_DOMAIN=example.com
-DATABASE_URL=postgres://...   # platform database
+DATABASE_URL=postgres://...   # platform database; or mysql:// / mariadb:// (see README)
 TENANCY_STORAGE=              # optional; tenant SQLite files and local backups, default storage/
 TENANCY_DB_MAX_CONNECTIONS=5  # connection cap per tenant database
 TENANT_BACKUP_DISK=s3         # optional; where backups go, default storage/backups
@@ -137,7 +137,7 @@ Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)
 | `delete` | suspended | Takes a final backup, removes the tenant and its domains, deletes a SQLite file. A Postgres or MySQL database is left for you to drop. |
 | `migrate_storage` | suspended | Copies `tenants/{id}/` from the shared private and public disks onto the tenant's configured bucket (same relative paths). Requires `storage_config` already saved. |
 
-Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`; MySQL and MariaDB need `mysqldump` / `mysql` (the password goes through a temporary option file, never the command line). Tenant database URLs may be `sqlite:`, `postgres://`, `mysql://` or `mariadb://`, and so may `DATABASE_URL`.
+Postgres backup and restore need `pg_dump` / `psql` of a matching major version on the worker's `PATH`; MySQL and MariaDB need `mysqldump` / `mysql` (the password goes through a temporary option file, never the command line). Tenant database URLs may be `sqlite:`, `postgres://`, `mysql://` or `mariadb://`, and so may `DATABASE_URL`. Create a MySQL or MariaDB tenant database first, with `utf8mb4` and a case-insensitive collation (`utf8mb4_0900_ai_ci`; on MariaDB 10.10+ `utf8mb4_uca1400_ai_ci`, older MariaDB `utf8mb4_unicode_520_ci`), since tables take the database's defaults and searches rely on the collation to ignore case. Avoid `utf8mb4_unicode_ci`, which treats different emoji and rare CJK characters as equal; use `utf8mb4_0900_as_ci` where accents change meaning (see README). The database user needs the usual table rights. Backups take one consistent snapshot (`--single-transaction`) rather than table locks, so `mysqldump` needs only `SELECT` (plus `SHOW VIEW` and `TRIGGER` if you add views or triggers), and `--no-tablespaces` spares it the `PROCESS` privilege.
 
 ### Per-tenant file storage (S3 / MinIO)
 
