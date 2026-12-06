@@ -90,6 +90,7 @@ export type User = {
     email: string;
     created_at: string;
     last_active_at?: string | null;
+    disabled_at?: string | null;
     two_factor_confirmed_at?: string | null;
     roles?: Role[];
 };

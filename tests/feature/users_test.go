@@ -168,6 +168,38 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "remember_token": nil})
 }
 
+func TestAdminCanDisableAndEnableAUser(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	as := client.ActingAs(&admin)
+
+	as.From(path+"/edit").Post(path+"/disable", url.Values{}).AssertRedirect(path + "/edit")
+	disabled := reloadUser(t, client, demo.ID)
+	if disabled.DisabledAt == nil {
+		t.Fatal("expected disabled_at to be set")
+	}
+
+	as.From(path + "/edit").Delete(path + "/disable").AssertRedirect(path + "/edit")
+	enabled := reloadUser(t, client, demo.ID)
+	if enabled.DisabledAt != nil {
+		t.Fatal("expected disabled_at to be cleared")
+	}
+}
+
+func TestAdminCannotDisableThemselves(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	path := "/users/" + strconv.FormatInt(admin.ID, 10)
+
+	client.ActingAs(&admin).From(path+"/edit").Post(path+"/disable", url.Values{}).AssertForbidden()
+	if reloadUser(t, client, admin.ID).DisabledAt != nil {
+		t.Fatal("expected own account to stay enabled")
+	}
+}
+
 func TestFailedJobsIndex(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index")

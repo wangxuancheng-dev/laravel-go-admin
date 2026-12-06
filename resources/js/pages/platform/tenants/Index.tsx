@@ -1,8 +1,10 @@
 import { Link, router } from '@inertiajs/react';
-import { createColumnHelper } from '@tanstack/react-table';
-import { useEffect, useMemo } from 'react';
+import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
+import { useEffect, useMemo, useState } from 'react';
 
+import { BulkBar } from '@/components/bulk-bar';
 import { Combobox } from '@/components/combobox';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
@@ -13,6 +15,7 @@ import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator, Tenant } from '@/types';
 
 const column = createColumnHelper<Tenant>();
@@ -44,6 +47,10 @@ function PlanCell({ tenant }: { tenant: Tenant }) {
     );
 }
 
+function canMigrate(tenant: Tenant) {
+    return tenant.status === 'ready' || tenant.status === 'suspended';
+}
+
 export default function TenantsIndex({
     tenants,
     q = '',
@@ -66,13 +73,48 @@ export default function TenantsIndex({
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
-    const list = useListQuery('/platform/tenants', { q, status, plan, tag, ending });
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const selectedIds = Object.keys(rowSelection)
+        .filter((id) => rowSelection[id])
+        .map(Number);
+    const list = useListQuery(
+        '/platform/tenants',
+        { q, status, plan, tag, ending },
+        { onVisit: () => setRowSelection({}) },
+    );
+    const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
 
     // Tags load after the list, so a large tag set never slows the first paint.
     useEffect(() => {
         if (allTags === undefined) router.reload({ only: ['all_tags'] });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    async function migrateAll() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Migrate all tenants?'),
+                    description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
+                    confirmLabel: t('Queue migrations'),
+                }),
+            (opts) => router.post('/platform/tenant-migrations', {}, opts),
+        );
+    }
+
+    async function migrateSelected() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Migrate {count} selected tenants?', { count: selectedIds.length }),
+                    description: t('Busy tenants are skipped.'),
+                    confirmLabel: t('Queue migrations'),
+                }),
+            (opts) => router.post('/platform/tenant-migrations', { ids: selectedIds }, opts),
+            { onSuccess: () => setRowSelection({}) },
+        );
+    }
 
     const columns = useMemo(
         () => [
@@ -134,9 +176,14 @@ export default function TenantsIndex({
                         </a>
                     </Button>
                     {manage && (
-                        <Button asChild>
-                            <Link href="/platform/tenants/create">{t('New tenant')}</Link>
-                        </Button>
+                        <>
+                            <Button type="button" variant="outline" disabled={busy} onClick={migrateAll}>
+                                {t('Migrate all tenants')}
+                            </Button>
+                            <Button asChild>
+                                <Link href="/platform/tenants/create">{t('New tenant')}</Link>
+                            </Button>
+                        </>
                     )}
                 </div>
             }
@@ -213,9 +260,20 @@ export default function TenantsIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
+                {manage && (
+                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={migrateSelected}>
+                            {t('Migrate selected')}
+                        </Button>
+                    </BulkBar>
+                )}
                 <DataTable
                     columns={columns}
                     data={tenants.data}
+                    getRowId={(row) => String(row.id)}
+                    enableRowSelection={manage ? (row) => canMigrate(row.original) : undefined}
+                    rowSelection={manage ? rowSelection : undefined}
+                    onRowSelectionChange={manage ? setRowSelection : undefined}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No tenants.') })}
                     emptyAction={

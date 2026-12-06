@@ -77,11 +77,42 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         );
     }
 
+    async function toggleDisabled() {
+        if (!user) return;
+        const disabled = Boolean(user.disabled_at);
+        await confirmThen(
+            () =>
+                confirm(
+                    disabled
+                        ? {
+                              title: t('Enable {name}?', { name: user.name }),
+                              description: t('They can sign in again with their existing password.'),
+                              confirmLabel: t('Enable user'),
+                          }
+                        : {
+                              title: t('Disable {name}?', { name: user.name }),
+                              description: t('They are signed out everywhere and cannot sign in again until enabled.'),
+                              confirmLabel: t('Disable user'),
+                              destructive: true,
+                          },
+                ),
+            (opts) =>
+                disabled
+                    ? router.delete(`${base}/users/${user.id}/disable`, opts)
+                    : router.post(`${base}/users/${user.id}/disable`, {}, opts),
+        );
+    }
+
     return (
         <Page title={title}>
             <Card>
                 <CardContent className="p-6">
                     <form className="max-w-2xl space-y-4" onSubmit={submit}>
+                        {user?.disabled_at ? (
+                            <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                                {t('This account is disabled and cannot sign in.')}
+                            </p>
+                        ) : null}
                         <TextField
                             id="name"
                             label={t('Name')}
@@ -126,6 +157,14 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
                                     </Button>
                                     <Button type="button" variant="outline" disabled={busy} onClick={revokeSessions}>
                                         {t('Sign out all sessions')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={user.disabled_at ? 'outline' : 'destructive'}
+                                        disabled={busy}
+                                        onClick={toggleDisabled}
+                                    >
+                                        {user.disabled_at ? t('Enable user') : t('Disable user')}
                                     </Button>
                                     {hasTwoFactor && (
                                         <Button

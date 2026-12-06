@@ -1,9 +1,14 @@
 package feature_test
 
 import (
+	"net/url"
+	"strconv"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
 )
 
 func TestAPIIssuesAndAcceptsABearerToken(t *testing.T) {
@@ -40,6 +45,22 @@ func TestAPIIssuesAndAcceptsABearerToken(t *testing.T) {
 			"email": "admin@example.com",
 			"name":  "Admin",
 		})
+}
+
+func TestAPITokenIssueRefusesDisabledUsers(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
+		AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+
+	client.PostJSON("/api/v1/tokens", map[string]string{
+		"email":    "demo@example.com",
+		"password": "Demo1234",
+	}).AssertInvalid("email")
 }
 
 func TestAPIRevokesTheCurrentBearerToken(t *testing.T) {

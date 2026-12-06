@@ -57,6 +57,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(auth.Deny("That user was not found in this tenant."))
 	}
+	if user.IsDisabled() {
+		return web.Fail(auth.Deny("That account has been disabled."))
+	}
 
 	operator := authz.User(r)
 	host := tenant.Code + "." + tenancy.ConfigFrom(r).BaseDomain
@@ -162,6 +165,9 @@ func Consume(r *web.Request) *web.Response {
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, payload.UserID)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if user.IsDisabled() {
+		return web.Fail(auth.Deny("This account has been disabled."))
 	}
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)

@@ -55,6 +55,11 @@ func Verify(r *web.Request) *web.Response {
 		clearPending(r)
 		return web.RedirectRoute("login")
 	}
+	if user.IsDisabled() {
+		clearPending(r)
+		seclog.FromRequest(r, models.SecLoginFailed, &user.ID, user.Email, map[string]any{"reason": "disabled", "via": "two_factor"})
+		return web.RedirectRoute("login")
+	}
 	ok, err = actions.VerifyTwoFactor(r, &user, form.Code)
 	if tooMany, isLimit := errors.AsType[*rate.TooManyAttemptsError](err); isLimit {
 		return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))

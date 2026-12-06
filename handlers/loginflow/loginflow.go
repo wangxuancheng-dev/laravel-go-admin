@@ -17,6 +17,14 @@ import (
 
 // AfterCredential starts a TOTP challenge when enabled, otherwise logs the user in.
 func AfterCredential(r *web.Request, user *models.User, remember bool, via string) *web.Response {
+	if user.IsDisabled() {
+		meta := map[string]any{"reason": "disabled"}
+		if via != "" {
+			meta["via"] = via
+		}
+		seclog.FromRequest(r, models.SecLoginFailed, &user.ID, user.Email, meta)
+		return web.Invalid("email", "This account has been disabled.")
+	}
 	if user.HasTwoFactor() {
 		twofactor.StartChallenge(r, user.ID, remember)
 		seclog.FromRequest(r, models.SecTwoFactorChallenge, &user.ID, user.Email, map[string]any{"via": via})

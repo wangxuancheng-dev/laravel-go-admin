@@ -22,6 +22,7 @@ type User struct {
 	TwoFactorRecoveryCodes *string    `json:"-"`
 	TwoFactorConfirmedAt   *time.Time `json:"two_factor_confirmed_at"`
 	LastActiveAt           *time.Time `json:"last_active_at"`
+	DisabledAt             *time.Time `json:"disabled_at,omitempty"`
 	Provider               *string    `json:"provider,omitempty"`
 	ProviderID             *string    `json:"-"`
 	CreatedAt              time.Time  `json:"created_at"`
@@ -35,19 +36,24 @@ func (User) Active(q *model.Builder[User]) *model.Builder[User] {
 	return q.WhereNull("deleted_at")
 }
 
-// Users finds accounts for auth, skipping soft-deleted rows.
+// Users finds accounts for auth, skipping soft-deleted and disabled rows.
 type Users struct {
 	auth.ModelUsers[User]
 }
 
 func (Users) Find(ctx context.Context, id string) (*User, error) {
-	user, err := model.Query[User]().WhereNull("deleted_at").Find(ctx, id)
+	user, err := model.Query[User]().WhereNull("deleted_at").WhereNull("disabled_at").Find(ctx, id)
 	return auth.Found(&user, err)
 }
 
 func (Users) FindForLogin(ctx context.Context, email string) (*User, error) {
-	user, err := model.Query[User]().WhereNull("deleted_at").Where("email", "=", email).First(ctx)
+	user, err := model.Query[User]().WhereNull("deleted_at").WhereNull("disabled_at").Where("email", "=", email).First(ctx)
 	return auth.Found(&user, err)
+}
+
+// IsDisabled reports whether an admin has disabled this account.
+func (u *User) IsDisabled() bool {
+	return u != nil && u.DisabledAt != nil
 }
 
 // HasTwoFactor reports whether the user finished enabling TOTP.
@@ -154,4 +160,17 @@ func RestoreUser(target *User) auth.Ability[User] {
 
 func ForceDeleteUser(target *User) auth.Ability[User] {
 	return DeleteUser(target)
+}
+
+func DisableUser(target *User) auth.Ability[User] {
+	return func(user *User) error {
+		if user.ID == target.ID {
+			return auth.Deny("You can't disable your own account.")
+		}
+		return nil
+	}
+}
+
+func EnableUser(target *User) auth.Ability[User] {
+	return DisableUser(target)
 }

@@ -124,6 +124,38 @@ func TestSigningOutAUserEndsTheirSessionAndTakesThemOffline(t *testing.T) {
 	}
 }
 
+func TestDisablingAUserEndsTheirSessionAndBlocksLogin(t *testing.T) {
+	for _, driver := range sessionDrivers {
+		t.Run(driver, func(t *testing.T) {
+			client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
+			demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			browser := client.NewBrowser()
+			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
+			browser.Get("/profile").AssertOK()
+
+			client.ActingAs(&admin).From("/users").
+				Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
+				AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+
+			if at := lastActive(t, client, demo.ID); at != nil {
+				t.Fatalf("expected the user off the online list, got %v", at)
+			}
+			browser.Get("/profile").AssertRedirect("/login")
+			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).
+				AssertGuest().
+				AssertInvalidMessage("email", "These credentials do not match our records.")
+
+			client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10) + "/disable").
+				AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
+			browser.Get("/profile").AssertOK()
+		})
+	}
+}
+
 func TestSigningOutOtherSessionsKeepsThisOne(t *testing.T) {
 	for _, driver := range sessionDrivers {
 		t.Run(driver, func(t *testing.T) {

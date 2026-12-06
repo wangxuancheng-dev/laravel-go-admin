@@ -1,15 +1,18 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
+import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator, TenantOperation } from '@/types';
 
 const column = createColumnHelper<TenantOperation>();
@@ -36,6 +39,20 @@ export default function OperationsIndex({
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
     const list = useListQuery('/platform/operations', { q, kind, status });
+    const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
+
+    async function migrateAll() {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Migrate all tenants?'),
+                    description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
+                    confirmLabel: t('Queue migrations'),
+                }),
+            (opts) => router.post('/platform/tenant-migrations', {}, opts),
+        );
+    }
 
     const columns = useMemo(
         () => [
@@ -88,7 +105,16 @@ export default function OperationsIndex({
     );
 
     return (
-        <Page title={t('Operations')}>
+        <Page
+            title={t('Operations')}
+            actions={
+                manage ? (
+                    <Button type="button" variant="outline" disabled={busy} onClick={migrateAll}>
+                        {t('Migrate all tenants')}
+                    </Button>
+                ) : undefined
+            }
+        >
             <div className="space-y-4">
                 <ListFilters
                     list={list}

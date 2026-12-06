@@ -11,6 +11,7 @@ import (
 	"app/handlers/operationretries"
 	"app/handlers/platformdashboard"
 	"app/handlers/tenantdatabases"
+	"app/handlers/tenantmigrationbatches"
 	"app/handlers/tenantoperations"
 	"app/handlers/tenantplans"
 	"app/handlers/tenantprobes"
@@ -52,6 +53,7 @@ func routes(route *routing.Router) {
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
 		route.Put("/platform/tenants/{tenant}", tenants.Update).Name("platform.tenants.update")
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
+		route.Post("/platform/tenant-migrations", tenantmigrationbatches.Store).Name("platform.tenant-migrations.store")
 		route.Post("/platform/tenants/{tenant}/suspension", tenantsuspensions.Store).Name("platform.tenants.suspension.store")
 		route.Delete("/platform/tenants/{tenant}/suspension", tenantsuspensions.Destroy).Name("platform.tenants.suspension.destroy")
 		route.Post("/platform/tenants/{tenant}/probe", tenantprobes.Store).Name("platform.tenants.probe.store")

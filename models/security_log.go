@@ -11,6 +11,8 @@ const (
 	SecTwoFactorFailed    = "two_factor.failed"
 	SecTwoFactorCleared   = "two_factor.cleared"
 	SecSessionsRevoked    = "sessions.revoked"
+	SecUserDisabled       = "user.disabled"
+	SecUserEnabled        = "user.enabled"
 	SecImpersonation      = "impersonation"
 	SecPasskeyRegister    = "passkey.register"
 	SecPasskeyLogin       = "passkey.login"

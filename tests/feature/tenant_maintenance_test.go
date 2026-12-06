@@ -45,6 +45,58 @@ func TestMigrateTenantsSkipsABusyTenant(t *testing.T) {
 	client.AssertDatabaseMissing("tenant_operations", db.Values{"kind": models.OperationMigrate})
 }
 
+func TestPlatformCanQueueMigrationsForEveryTenant(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	queue := queuetest.New(client)
+	provisionAcme(t, client)
+
+	client.ActingAs(&admin).From(platformURL+"/platform/tenants").
+		Post(platformURL+"/platform/tenant-migrations", url.Values{}).
+		AssertRedirect("/platform/operations?kind=migrate")
+
+	client.AssertDatabaseHas("tenant_operations", db.Values{
+		"tenant_code": "acme", "kind": models.OperationMigrate, "status": models.OperationQueued,
+	})
+	queue.AssertPushedTimes[jobs.RunTenantOperation](1)
+}
+
+func TestPlatformCanQueueMigrationsForSelectedTenants(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	queue := queuetest.New(client)
+	acme := provisionAcme(t, client)
+	globex, err := tenants.Create(client.Context(), tenants.Input{
+		Code:  "globex",
+		Name:  "Globex",
+		Admin: actions.UserInput{Name: "Owner", Email: "owner@globex.test", Password: "GlobexSecret1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).From(platformURL+"/platform/tenants").
+		PostJSON(platformURL+"/platform/tenant-migrations", map[string]any{"ids": []int64{acme.ID}}).
+		AssertRedirect("/platform/operations?kind=migrate")
+
+	client.AssertDatabaseHas("tenant_operations", db.Values{
+		"tenant_code": "acme", "kind": models.OperationMigrate, "status": models.OperationQueued,
+	})
+	client.AssertDatabaseMissing("tenant_operations", db.Values{
+		"tenant_code": globex.Code, "kind": models.OperationMigrate,
+	})
+	queue.AssertPushedTimes[jobs.RunTenantOperation](1)
+}
+
+func TestPlatformTenantMigrationBatchRejectsTooManyIDs(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	ids := make([]int64, 101)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	client.ActingAs(&admin).
+		PostJSON(platformURL+"/platform/tenant-migrations", map[string]any{"ids": ids}).
+		AssertInvalid("ids")
+}
+
 func TestTenantCacheKeysDoNotCollide(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)

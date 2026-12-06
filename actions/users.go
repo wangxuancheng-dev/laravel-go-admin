@@ -77,3 +77,21 @@ func ForceDeleteUser(ctx context.Context, user *models.User) error {
 		return model.Delete(tx, user)
 	})
 }
+
+// SetUserDisabled marks the account disabled or clears the flag. Callers that
+// disable should also RevokeSessions so open browsers and API keys die now.
+func SetUserDisabled(ctx context.Context, user *models.User, disabled bool) error {
+	if disabled {
+		now := date.Now(ctx).UTC()
+		if err := model.Update(ctx, user, db.Values{"disabled_at": now}); err != nil {
+			return err
+		}
+		user.DisabledAt = &now
+		return nil
+	}
+	if err := model.Update(ctx, user, db.Values{"disabled_at": nil}); err != nil {
+		return err
+	}
+	user.DisabledAt = nil
+	return nil
+}

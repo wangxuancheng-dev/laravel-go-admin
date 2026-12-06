@@ -67,6 +67,33 @@ export default function UsersIndex({
             ),
         [base, t, confirm, confirmThen],
     );
+    const disableUser = useCallback(
+        (user: User) =>
+            confirmThen(
+                () =>
+                    confirm({
+                        title: t('Disable {name}?', { name: user.name }),
+                        description: t('They are signed out everywhere and cannot sign in again until enabled.'),
+                        confirmLabel: t('Disable user'),
+                        destructive: true,
+                    }),
+                (opts) => router.post(`${base}/users/${user.id}/disable`, {}, opts),
+            ),
+        [base, t, confirm, confirmThen],
+    );
+    const enableUser = useCallback(
+        (user: User) =>
+            confirmThen(
+                () =>
+                    confirm({
+                        title: t('Enable {name}?', { name: user.name }),
+                        description: t('They can sign in again with their existing password.'),
+                        confirmLabel: t('Enable user'),
+                    }),
+                (opts) => router.delete(`${base}/users/${user.id}/disable`, opts),
+            ),
+        [base, t, confirm, confirmThen],
+    );
     const roleName = (id: string) => roles.find((item) => String(item.id) === id)?.name ?? id;
 
     const columns = useMemo(
@@ -74,17 +101,25 @@ export default function UsersIndex({
             columnHelper.accessor('id', { header: t('ID') }),
             columnHelper.accessor('name', {
                 header: t('Name'),
-                cell: ({ row }) =>
-                    manage && !trash ? (
-                        <Link
-                            href={`${base}/users/${row.original.id}/edit`}
-                            className="font-medium underline-offset-4 hover:underline"
-                        >
-                            {row.original.name}
-                        </Link>
-                    ) : (
-                        <span className="font-medium">{row.original.name}</span>
-                    ),
+                cell: ({ row }) => (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {manage && !trash ? (
+                            <Link
+                                href={`${base}/users/${row.original.id}/edit`}
+                                className="font-medium underline-offset-4 hover:underline"
+                            >
+                                {row.original.name}
+                            </Link>
+                        ) : (
+                            <span className="font-medium">{row.original.name}</span>
+                        )}
+                        {row.original.disabled_at ? (
+                            <Badge className="border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
+                                {t('Disabled')}
+                            </Badge>
+                        ) : null}
+                    </div>
+                ),
             }),
             columnHelper.accessor('email', { header: t('Email') }),
             columnHelper.display({
@@ -134,15 +169,38 @@ export default function UsersIndex({
                                   trash={trash}
                               >
                                   {!trash && row.original.id !== currentUserId ? (
-                                      <DropdownMenuItem
-                                          disabled={busy}
-                                          onSelect={(event) => {
-                                              event.preventDefault();
-                                              void signOut(row.original);
-                                          }}
-                                      >
-                                          {t('Sign out all sessions')}
-                                      </DropdownMenuItem>
+                                      <>
+                                          <DropdownMenuItem
+                                              disabled={busy}
+                                              onSelect={(event) => {
+                                                  event.preventDefault();
+                                                  void signOut(row.original);
+                                              }}
+                                          >
+                                              {t('Sign out all sessions')}
+                                          </DropdownMenuItem>
+                                          {row.original.disabled_at ? (
+                                              <DropdownMenuItem
+                                                  disabled={busy}
+                                                  onSelect={(event) => {
+                                                      event.preventDefault();
+                                                      void enableUser(row.original);
+                                                  }}
+                                              >
+                                                  {t('Enable user')}
+                                              </DropdownMenuItem>
+                                          ) : (
+                                              <DropdownMenuItem
+                                                  disabled={busy}
+                                                  onSelect={(event) => {
+                                                      event.preventDefault();
+                                                      void disableUser(row.original);
+                                                  }}
+                                              >
+                                                  {t('Disable user')}
+                                              </DropdownMenuItem>
+                                          )}
+                                      </>
                                   ) : null}
                               </RecordActions>
                           ),
@@ -150,7 +208,20 @@ export default function UsersIndex({
                   ]
                 : []),
         ],
-        [base, t, formatDateTime, locale, onlineSince, manage, currentUserId, trash, busy, signOut],
+        [
+            base,
+            t,
+            formatDateTime,
+            locale,
+            onlineSince,
+            manage,
+            currentUserId,
+            trash,
+            busy,
+            signOut,
+            disableUser,
+            enableUser,
+        ],
     );
 
     return (
