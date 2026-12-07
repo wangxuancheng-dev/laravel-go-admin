@@ -44,12 +44,21 @@ func TenantShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	withdrawals, err := model.Query[WithdrawalRequest]().
+		Where("tenant_id", "=", tenant.ID).
+		OrderByDesc("id").
+		Limit(50).
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("platform/tenants/Wallet", inertia.Props{
-		"tenant":   map[string]any{"id": tenant.ID, "code": tenant.Code, "name": tenant.Name, "status": tenant.Status},
-		"accounts": accounts,
-		"entries":  rows,
-		"deposits": deposits,
-		"serving":  tenant.IsServing(),
+		"tenant":      map[string]any{"id": tenant.ID, "code": tenant.Code, "name": tenant.Name, "status": tenant.Status},
+		"accounts":    accounts,
+		"entries":     rows,
+		"deposits":    deposits,
+		"withdrawals": withdrawals,
+		"serving":     tenant.IsServing(),
 	})
 }
 

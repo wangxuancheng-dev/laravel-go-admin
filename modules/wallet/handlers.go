@@ -33,13 +33,19 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canRequest := tenancy.From(r).Tenant != nil && authz.Can(r, "wallet.manage")
+	withdrawals, err := withdrawalRowsForTenant(r, 50)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage := tenancy.From(r).Tenant != nil && authz.Can(r, "wallet.manage")
 	return inertia.Render("admin/wallet/Index", inertia.Props{
 		"accounts":            accounts,
 		"entries":             rows,
 		"deposits":            deposits,
+		"withdrawals":         withdrawals,
 		"can_top_up":          topUpAvailable(r),
-		"can_request_deposit": canRequest,
+		"can_request_deposit": canManage,
+		"can_withdraw":        canManage && len(accounts) > 0,
 	})
 }
 

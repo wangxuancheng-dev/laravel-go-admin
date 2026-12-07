@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { TextField } from '@/components/form-fields';
+import { SelectField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,13 @@ import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
+import {
+    defaultWalletCurrency,
+    parseWalletCurrencyKey,
+    walletAccountOptions,
+    walletCurrencyKey,
+    walletCurrencyOptions,
+} from '@/lib/wallet-currency';
 
 type Account = { id: number; currency: string; scale: number; balance: number };
 
@@ -29,7 +36,7 @@ type Entry = {
     created_at: string;
 };
 
-type Deposit = {
+type RequestRow = {
     id: number;
     currency: string;
     scale: number;
@@ -44,22 +51,36 @@ type Deposit = {
 };
 
 const entryColumns = createColumnHelper<Entry>();
-const depositColumns = createColumnHelper<Deposit>();
+const requestColumns = createColumnHelper<RequestRow>();
 
-const emptyDeposit = { currency: 'CNY', scale: '100', amount: '', note: '', reference: '' };
+function emptyTransferForm(accounts: Account[] = [], accountsOnly = false) {
+    const choice = accountsOnly
+        ? defaultWalletCurrency(accounts)
+        : defaultWalletCurrency(accounts.length ? accounts : undefined);
+    return {
+        currency_key: walletCurrencyKey(choice),
+        amount: '',
+        note: '',
+        reference: '',
+    };
+}
 
 export default function WalletIndex({
     accounts = [],
     entries = [],
     deposits = [],
+    withdrawals = [],
     can_top_up = false,
     can_request_deposit = false,
+    can_withdraw = false,
 }: {
     accounts?: Account[];
     entries?: Entry[];
-    deposits?: Deposit[];
+    deposits?: RequestRow[];
+    withdrawals?: RequestRow[];
     can_top_up?: boolean;
     can_request_deposit?: boolean;
+    can_withdraw?: boolean;
 }) {
     const t = useT();
     const base = useBase();
@@ -67,15 +88,49 @@ export default function WalletIndex({
     const { busy, confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
-    const [open, setOpen] = useState(false);
-    const form = useForm(emptyDeposit);
-    form.transform((data) => ({
-        currency: data.currency,
-        scale: Number(data.scale) || 1,
-        amount: Number(data.amount) || 0,
-        note: data.note,
-        reference: data.reference,
-    }));
+    const canTopUp = can_top_up || can_request_deposit;
+    const [topUpOpen, setTopUpOpen] = useState(false);
+    const [withdrawOpen, setWithdrawOpen] = useState(false);
+    const [topUpMode, setTopUpMode] = useState<'online' | 'review'>(can_request_deposit ? 'review' : 'online');
+
+    const depositForm = useForm(emptyTransferForm(accounts));
+    depositForm.transform((data) => {
+        const choice = parseWalletCurrencyKey(data.currency_key);
+        return {
+            currency: choice.currency,
+            scale: choice.scale,
+            amount: Number(data.amount) || 0,
+            note: data.note,
+            reference: data.reference,
+        };
+    });
+
+    const withdrawForm = useForm(emptyTransferForm(accounts, true));
+    withdrawForm.transform((data) => {
+        const choice = parseWalletCurrencyKey(data.currency_key);
+        return {
+            currency: choice.currency,
+            scale: choice.scale,
+            amount: Number(data.amount) || 0,
+            note: data.note,
+            reference: data.reference,
+        };
+    });
+
+    const currencyOptions = useMemo(() => walletCurrencyOptions(accounts), [accounts]);
+    const accountOptions = useMemo(
+        () =>
+            walletAccountOptions(accounts, (account) => {
+                const withBalance = accounts.find(
+                    (row) => row.currency === account.currency && row.scale === account.scale,
+                );
+                const balance = withBalance
+                    ? formatAmount(withBalance.balance, withBalance.scale, withBalance.currency)
+                    : account.currency;
+                return `${account.currency} · ${balance}`;
+            }),
+        [accounts, formatAmount],
+    );
 
     const ledgerColumns = useMemo(
         () => [
@@ -119,13 +174,13 @@ export default function WalletIndex({
         [t, formatAmount, formatDateTime],
     );
 
-    const requestColumns = useMemo(
-        () => [
-            depositColumns.accessor('created_at', {
+    function requestTable(rows: RequestRow[], kind: 'deposit' | 'withdrawal', canCancel: boolean, empty: string) {
+        const columns = [
+            requestColumns.accessor('created_at', {
                 header: t('Date'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
-            depositColumns.display({
+            requestColumns.display({
                 id: 'amount',
                 header: t('Amount'),
                 cell: ({ row }) => (
@@ -138,21 +193,21 @@ export default function WalletIndex({
                     </span>
                 ),
             }),
-            depositColumns.accessor('reference', {
+            requestColumns.accessor('reference', {
                 header: t('Bank reference'),
                 cell: (info) => info.getValue() || '—',
             }),
-            depositColumns.accessor('note', {
+            requestColumns.accessor('note', {
                 header: t('Note'),
                 cell: (info) => info.getValue() || '—',
             }),
-            depositColumns.accessor('status', {
+            requestColumns.accessor('status', {
                 header: t('Status'),
-                cell: (info) => <DepositStatus status={info.getValue()} />,
+                cell: (info) => <RequestStatus status={info.getValue()} />,
             }),
-            ...(can_request_deposit
+            ...(canCancel
                 ? [
-                      depositColumns.display({
+                      requestColumns.display({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) =>
@@ -165,10 +220,17 @@ export default function WalletIndex({
                                           confirmThen(
                                               () =>
                                                   confirm({
-                                                      title: t('Cancel deposit request?'),
+                                                      title:
+                                                          kind === 'deposit'
+                                                              ? t('Cancel deposit request?')
+                                                              : t('Cancel withdrawal request?'),
                                                       confirmLabel: t('Cancel request'),
                                                   }),
-                                              (opts) => router.delete(`/wallet/deposits/${row.original.id}`, opts),
+                                              (opts) =>
+                                                  router.delete(
+                                                      `/wallet/${kind === 'deposit' ? 'deposits' : 'withdrawals'}/${row.original.id}`,
+                                                      opts,
+                                                  ),
                                           )
                                       }
                                   >
@@ -178,34 +240,60 @@ export default function WalletIndex({
                       }),
                   ]
                 : []),
-        ],
-        [busy, can_request_deposit, confirm, confirmThen, formatAmount, formatDateTime, t],
-    );
-
-    function close() {
-        setOpen(false);
-        form.setData(emptyDeposit);
-        form.clearErrors();
+        ];
+        return <DataTable columns={columns} data={rows} empty={empty} />;
     }
 
-    function submit(event: FormEvent) {
+    function closeTopUp() {
+        setTopUpOpen(false);
+        depositForm.setData(emptyTransferForm(accounts));
+        depositForm.clearErrors();
+        setTopUpMode(can_request_deposit ? 'review' : 'online');
+    }
+
+    function closeWithdraw() {
+        setWithdrawOpen(false);
+        withdrawForm.setData(emptyTransferForm(accounts, true));
+        withdrawForm.clearErrors();
+    }
+
+    function submitDeposit(event: FormEvent) {
         event.preventDefault();
-        form.post('/wallet/deposits', { onSuccess: () => close() });
+        depositForm.post('/wallet/deposits', { onSuccess: () => closeTopUp() });
     }
+
+    function submitWithdraw(event: FormEvent) {
+        event.preventDefault();
+        withdrawForm.post('/wallet/withdrawals', { onSuccess: () => closeWithdraw() });
+    }
+
+    function openTopUp() {
+        setTopUpMode(can_request_deposit ? 'review' : 'online');
+        depositForm.setData(emptyTransferForm(accounts));
+        depositForm.clearErrors();
+        setTopUpOpen(true);
+    }
+
+    const topUpModeOptions = useMemo(() => {
+        const options: { value: string; label: string }[] = [];
+        if (can_request_deposit) options.push({ value: 'review', label: t('Request review') });
+        if (can_top_up) options.push({ value: 'online', label: t('Pay online') });
+        return options;
+    }, [can_request_deposit, can_top_up, t]);
 
     return (
         <Page
             title={t('Wallet')}
             actions={
                 <div className="flex flex-wrap gap-2">
-                    {can_request_deposit ? (
-                        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-                            {t('Request deposit')}
+                    {can_withdraw ? (
+                        <Button type="button" variant="outline" onClick={() => setWithdrawOpen(true)}>
+                            {t('Withdraw')}
                         </Button>
                     ) : null}
-                    {can_top_up ? (
-                        <Button asChild>
-                            <a href={`${base}/pay`}>{t('Top up')}</a>
+                    {canTopUp ? (
+                        <Button type="button" onClick={openTopUp}>
+                            {t('Top up')}
                         </Button>
                     ) : null}
                 </div>
@@ -234,7 +322,12 @@ export default function WalletIndex({
 
                 <div className="space-y-3">
                     <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Deposit requests')}</h2>
-                    <DataTable columns={requestColumns} data={deposits} empty={t('No deposit requests yet.')} />
+                    {requestTable(deposits, 'deposit', can_request_deposit, t('No deposit requests yet.'))}
+                </div>
+
+                <div className="space-y-3">
+                    <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Withdrawal requests')}</h2>
+                    {requestTable(withdrawals, 'withdrawal', can_withdraw, t('No withdrawal requests yet.'))}
                 </div>
 
                 <div className="space-y-3">
@@ -243,56 +336,133 @@ export default function WalletIndex({
                 </div>
             </div>
 
-            <Dialog open={open} onOpenChange={(next) => !next && close()}>
+            <Dialog open={topUpOpen} onOpenChange={(next) => !next && closeTopUp()}>
                 <DialogContent className="max-w-lg">
-                    <DialogTitle>{t('Request deposit')}</DialogTitle>
-                    <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
-                        <TextField
-                            id="currency"
+                    <DialogTitle>{t('Top up')}</DialogTitle>
+                    <div className="mt-4 space-y-4">
+                        {topUpModeOptions.length > 1 ? (
+                            <SelectField
+                                id="top-up-mode"
+                                label={t('Method')}
+                                options={topUpModeOptions}
+                                value={topUpMode}
+                                onChange={(value) => setTopUpMode(value as 'online' | 'review')}
+                            />
+                        ) : null}
+
+                        {topUpMode === 'online' && can_top_up ? (
+                            <div className="space-y-3">
+                                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                                    {t('Continue on the payment page to pay with an enabled channel.')}
+                                </p>
+                                <DialogFooter>
+                                    <Button type="button" variant="outline" onClick={closeTopUp}>
+                                        {t('Cancel')}
+                                    </Button>
+                                    <Button asChild>
+                                        <a href={`${base}/pay`}>{t('Open payment page')}</a>
+                                    </Button>
+                                </DialogFooter>
+                            </div>
+                        ) : null}
+
+                        {topUpMode === 'review' && can_request_deposit ? (
+                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submitDeposit}>
+                                <SelectField
+                                    id="deposit-currency"
+                                    label={t('Currency')}
+                                    options={currencyOptions}
+                                    value={depositForm.data.currency_key}
+                                    onChange={(value) => depositForm.setData('currency_key', value)}
+                                    error={
+                                        depositForm.errors.currency_key ||
+                                        (depositForm.errors as Record<string, string | undefined>).currency ||
+                                        (depositForm.errors as Record<string, string | undefined>).scale
+                                    }
+                                />
+                                <TextField
+                                    id="deposit-amount"
+                                    label={t('Amount')}
+                                    type="number"
+                                    min={1}
+                                    value={depositForm.data.amount}
+                                    onChange={(e) => depositForm.setData('amount', e.target.value)}
+                                    error={depositForm.errors.amount}
+                                />
+                                <TextField
+                                    id="deposit-reference"
+                                    label={t('Bank reference')}
+                                    value={depositForm.data.reference}
+                                    onChange={(e) => depositForm.setData('reference', e.target.value)}
+                                    error={depositForm.errors.reference}
+                                />
+                                <div className="sm:col-span-2">
+                                    <TextField
+                                        id="deposit-note"
+                                        label={t('Note')}
+                                        value={depositForm.data.note}
+                                        onChange={(e) => depositForm.setData('note', e.target.value)}
+                                        error={depositForm.errors.note}
+                                    />
+                                </div>
+                                <DialogFooter className="sm:col-span-2">
+                                    <Button type="button" variant="outline" onClick={closeTopUp}>
+                                        {t('Cancel')}
+                                    </Button>
+                                    <Button disabled={depositForm.processing}>{t('Submit request')}</Button>
+                                </DialogFooter>
+                            </form>
+                        ) : null}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={withdrawOpen} onOpenChange={(next) => !next && closeWithdraw()}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>{t('Withdraw')}</DialogTitle>
+                    <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submitWithdraw}>
+                        <SelectField
+                            id="withdraw-currency"
                             label={t('Currency')}
-                            value={form.data.currency}
-                            onChange={(e) => form.setData('currency', e.target.value)}
-                            error={form.errors.currency}
+                            options={accountOptions}
+                            value={withdrawForm.data.currency_key}
+                            onChange={(value) => withdrawForm.setData('currency_key', value)}
+                            error={
+                                withdrawForm.errors.currency_key ||
+                                (withdrawForm.errors as Record<string, string | undefined>).currency ||
+                                (withdrawForm.errors as Record<string, string | undefined>).scale
+                            }
                         />
                         <TextField
-                            id="scale"
-                            label={t('Amount scale')}
-                            type="number"
-                            min={1}
-                            value={form.data.scale}
-                            onChange={(e) => form.setData('scale', e.target.value)}
-                            error={form.errors.scale}
-                        />
-                        <TextField
-                            id="amount"
+                            id="withdraw-amount"
                             label={t('Amount')}
                             type="number"
                             min={1}
-                            value={form.data.amount}
-                            onChange={(e) => form.setData('amount', e.target.value)}
-                            error={form.errors.amount}
+                            value={withdrawForm.data.amount}
+                            onChange={(e) => withdrawForm.setData('amount', e.target.value)}
+                            error={withdrawForm.errors.amount}
                         />
                         <TextField
-                            id="reference"
+                            id="withdraw-reference"
                             label={t('Bank reference')}
-                            value={form.data.reference}
-                            onChange={(e) => form.setData('reference', e.target.value)}
-                            error={form.errors.reference}
+                            value={withdrawForm.data.reference}
+                            onChange={(e) => withdrawForm.setData('reference', e.target.value)}
+                            error={withdrawForm.errors.reference}
                         />
                         <div className="sm:col-span-2">
                             <TextField
-                                id="note"
+                                id="withdraw-note"
                                 label={t('Note')}
-                                value={form.data.note}
-                                onChange={(e) => form.setData('note', e.target.value)}
-                                error={form.errors.note}
+                                value={withdrawForm.data.note}
+                                onChange={(e) => withdrawForm.setData('note', e.target.value)}
+                                error={withdrawForm.errors.note}
                             />
                         </div>
                         <DialogFooter className="sm:col-span-2">
-                            <Button type="button" variant="outline" onClick={close}>
+                            <Button type="button" variant="outline" onClick={closeWithdraw}>
                                 {t('Cancel')}
                             </Button>
-                            <Button disabled={form.processing}>{t('Submit request')}</Button>
+                            <Button disabled={withdrawForm.processing}>{t('Submit request')}</Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
@@ -301,7 +471,7 @@ export default function WalletIndex({
     );
 }
 
-function DepositStatus({ status }: { status: Deposit['status'] }) {
+function RequestStatus({ status }: { status: RequestRow['status'] }) {
     const t = useT();
     const variant = status === 'approved' ? 'success' : status === 'pending' ? 'default' : 'secondary';
     const label =

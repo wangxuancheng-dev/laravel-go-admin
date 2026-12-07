@@ -1,0 +1,169 @@
+package wallet
+
+import (
+	"errors"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/queryutil"
+	"app/internal/tenancy"
+)
+
+type withdrawalForm struct {
+	Currency  string `json:"currency"`
+	Scale     int64  `json:"scale"`
+	Amount    int64  `json:"amount"`
+	Note      string `json:"note"`
+	Reference string `json:"reference"`
+}
+
+func (f *withdrawalForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Currency, rule.Required, rule.Max(16)),
+		rule.Field(&f.Scale, rule.Min(1)),
+		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
+		rule.Field(&f.Note, rule.Max(500)),
+		rule.Field(&f.Reference, rule.Max(120)),
+	)
+}
+
+type withdrawalListQuery struct {
+	Status string `query:"status"`
+}
+
+func (q *withdrawalListQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Status, rule.In("", WithdrawalPending, WithdrawalApproved, WithdrawalRejected, WithdrawalCancelled)),
+	)
+}
+
+// WithdrawalStore records a pending withdrawal against an existing balance.
+func WithdrawalStore(r *web.Request) *web.Response {
+	if tenancy.From(r).Tenant == nil {
+		return web.Abort(404)
+	}
+	form, err := r.Validate[withdrawalForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	requester := ""
+	if user := authz.User(r); user != nil {
+		requester = strings.TrimSpace(user.Email)
+		if requester == "" {
+			requester = strings.TrimSpace(user.Name)
+		}
+	}
+	if _, err := RequestWithdrawal(r, WithdrawalInput{
+		Currency: form.Currency, Scale: form.Scale, Amount: form.Amount,
+		Note: form.Note, Reference: form.Reference, Requester: requester,
+	}); err != nil {
+		if errors.Is(err, ErrInsufficientBalance) {
+			return web.Fail(&web.InputError{Fields: validation.Errors{
+				{Field: "amount", Messages: []string{"Amount exceeds the available balance."}},
+			}})
+		}
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Withdrawal request submitted.")
+	return web.Redirect(tenancy.Path(r, "/wallet"))
+}
+
+// WithdrawalDestroy cancels the tenant's own pending request.
+func WithdrawalDestroy(r *web.Request) *web.Response {
+	if tenancy.From(r).Tenant == nil {
+		return web.Abort(404)
+	}
+	id, err := r.PathInt("withdrawal")
+	if err != nil || id < 1 {
+		return web.Abort(404)
+	}
+	if err := CancelWithdrawal(r, id); err != nil {
+		inertia.Flash(r, "error", err.Error())
+		return web.Redirect(tenancy.Path(r, "/wallet"))
+	}
+	inertia.Flash(r, "status", "Withdrawal request cancelled.")
+	return web.Redirect(tenancy.Path(r, "/wallet"))
+}
+
+// WithdrawalIndex lists withdrawal requests across tenants for platform review.
+func WithdrawalIndex(r *web.Request) *web.Response {
+	q, err := r.Query[withdrawalListQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := model.Query[WithdrawalRequest]().OrderByDesc("id")
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	page, err := query.Paginate(r, queryutil.Page(r, 20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("platform/wallet/Withdrawals", inertia.Props{
+		"items":  page.WithQueryString(),
+		"status": q.Status,
+	})
+}
+
+// WithdrawalApproveStore debits the tenant wallet and marks the request approved.
+func WithdrawalApproveStore(r *web.Request) *web.Response {
+	return reviewWithdrawal(r, true)
+}
+
+// WithdrawalRejectStore marks the request rejected without a ledger change.
+func WithdrawalRejectStore(r *web.Request) *web.Response {
+	return reviewWithdrawal(r, false)
+}
+
+func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
+	row, err := model.FromRoute[WithdrawalRequest](r, "withdrawal")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[depositReviewForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	reviewer := ""
+	if user := authz.User(r); user != nil {
+		reviewer = strings.TrimSpace(user.Email)
+		if reviewer == "" {
+			reviewer = strings.TrimSpace(user.Name)
+		}
+	}
+	path := tenancy.Path(r, "/wallet/withdrawals")
+	var reviewErr error
+	if approve {
+		reviewErr = ApproveWithdrawal(r, row.ID, reviewer, form.ReviewNote)
+	} else {
+		reviewErr = RejectWithdrawal(r, row.ID, reviewer, form.ReviewNote)
+	}
+	if reviewErr != nil {
+		inertia.Flash(r, "error", reviewErr.Error())
+		return web.Redirect(path)
+	}
+	if approve {
+		inertia.Flash(r, "status", "Withdrawal approved.")
+	} else {
+		inertia.Flash(r, "status", "Withdrawal rejected.")
+	}
+	return web.Redirect(path)
+}
+
+func withdrawalRowsForTenant(r *web.Request, limit int) ([]WithdrawalRequest, error) {
+	tenant := tenancy.From(r).Tenant
+	if tenant == nil {
+		return nil, nil
+	}
+	return model.Query[WithdrawalRequest]().
+		Where("tenant_id", "=", tenant.ID).
+		OrderByDesc("id").
+		Limit(limit).
+		Get(tenancy.Platform(r))
+}

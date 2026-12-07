@@ -11,6 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
+import {
+    defaultWalletCurrency,
+    parseWalletCurrencyKey,
+    walletCurrencyKey,
+    walletCurrencyOptions,
+} from '@/lib/wallet-currency';
 
 type Tenant = { id: number; code: string; name: string; status: string };
 type Account = { id: number; currency: string; scale: number; balance: number };
@@ -25,7 +31,7 @@ type Entry = {
     ref: string;
     created_at: string;
 };
-type Deposit = {
+type RequestRow = {
     id: number;
     currency: string;
     scale: number;
@@ -37,39 +43,44 @@ type Deposit = {
 };
 
 const columnHelper = createColumnHelper<Entry>();
-const depositHelper = createColumnHelper<Deposit>();
+const requestHelper = createColumnHelper<RequestRow>();
 
 export default function TenantWallet({
     tenant,
     accounts = [],
     entries = [],
     deposits = [],
+    withdrawals = [],
     serving = false,
 }: {
     tenant: Tenant;
     accounts?: Account[];
     entries?: Entry[];
-    deposits?: Deposit[];
+    deposits?: RequestRow[];
+    withdrawals?: RequestRow[];
     serving?: boolean;
 }) {
     const t = useT();
     const canManage = useCan()('wallet.manage');
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
+    const initialCurrency = defaultWalletCurrency(accounts);
     const form = useForm({
         kind: 'credit',
-        currency: accounts[0]?.currency ?? 'CNY',
-        scale: String(accounts[0]?.scale ?? 100),
+        currency_key: walletCurrencyKey(initialCurrency),
         amount: '',
         reason: '',
     });
-    form.transform((data) => ({
-        kind: data.kind,
-        currency: data.currency,
-        scale: Number(data.scale) || 1,
-        amount: Number(data.amount) || 0,
-        reason: data.reason,
-    }));
+    form.transform((data) => {
+        const choice = parseWalletCurrencyKey(data.currency_key);
+        return {
+            kind: data.kind,
+            currency: choice.currency,
+            scale: choice.scale,
+            amount: Number(data.amount) || 0,
+            reason: data.reason,
+        };
+    });
 
     const kindOptions = useMemo(
         () => [
@@ -78,6 +89,7 @@ export default function TenantWallet({
         ],
         [t],
     );
+    const currencyOptions = useMemo(() => walletCurrencyOptions(accounts), [accounts]);
 
     const columns = useMemo(
         () => [
@@ -121,13 +133,13 @@ export default function TenantWallet({
         [t, formatAmount, formatDateTime],
     );
 
-    const depositColumns = useMemo(
+    const requestColumns = useMemo(
         () => [
-            depositHelper.accessor('created_at', {
+            requestHelper.accessor('created_at', {
                 header: t('Date'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
-            depositHelper.display({
+            requestHelper.display({
                 id: 'amount',
                 header: t('Amount'),
                 cell: ({ row }) => (
@@ -140,11 +152,11 @@ export default function TenantWallet({
                     </span>
                 ),
             }),
-            depositHelper.accessor('reference', {
+            requestHelper.accessor('reference', {
                 header: t('Bank reference'),
                 cell: (info) => info.getValue() || '—',
             }),
-            depositHelper.accessor('status', {
+            requestHelper.accessor('status', {
                 header: t('Status'),
                 cell: (info) => {
                     const value = info.getValue();
@@ -186,6 +198,9 @@ export default function TenantWallet({
                 <div className="flex flex-wrap gap-2">
                     <Button asChild variant="outline">
                         <Link href="/platform/wallet/deposits?status=pending">{t('Deposit requests')}</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href="/platform/wallet/withdrawals?status=pending">{t('Withdrawal requests')}</Link>
                     </Button>
                     <Button asChild variant="outline">
                         <Link href={`/platform/tenants/${tenant.id}`}>{t('Back to tenant')}</Link>
@@ -233,21 +248,17 @@ export default function TenantWallet({
                                     onChange={(value) => form.setData('kind', value)}
                                     error={form.errors.kind}
                                 />
-                                <TextField
-                                    id="currency"
+                                <SelectField
+                                    id="currency_key"
                                     label={t('Currency')}
-                                    value={form.data.currency}
-                                    onChange={(e) => form.setData('currency', e.target.value)}
-                                    error={form.errors.currency}
-                                />
-                                <TextField
-                                    id="scale"
-                                    label={t('Amount scale')}
-                                    type="number"
-                                    min={1}
-                                    value={form.data.scale}
-                                    onChange={(e) => form.setData('scale', e.target.value)}
-                                    error={form.errors.scale}
+                                    options={currencyOptions}
+                                    value={form.data.currency_key}
+                                    onChange={(value) => form.setData('currency_key', value)}
+                                    error={
+                                        form.errors.currency_key ||
+                                        (form.errors as Record<string, string | undefined>).currency ||
+                                        (form.errors as Record<string, string | undefined>).scale
+                                    }
                                 />
                                 <TextField
                                     id="amount"
@@ -285,7 +296,12 @@ export default function TenantWallet({
 
                 <div className="space-y-3">
                     <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Deposit requests')}</h2>
-                    <DataTable columns={depositColumns} data={deposits} empty={t('No deposit requests yet.')} />
+                    <DataTable columns={requestColumns} data={deposits} empty={t('No deposit requests yet.')} />
+                </div>
+
+                <div className="space-y-3">
+                    <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Withdrawal requests')}</h2>
+                    <DataTable columns={requestColumns} data={withdrawals} empty={t('No withdrawal requests yet.')} />
                 </div>
 
                 <div className="space-y-3">
