@@ -76,6 +76,14 @@ func providerOK(ctx context.Context, field validation.Field) error {
 	return field.Fail("Unknown payment provider")
 }
 
+func optionalProviderOK(ctx context.Context, field validation.Field) error {
+	code := strings.TrimSpace(field.String())
+	if code == "" || knownProvider(code) {
+		return nil
+	}
+	return field.Fail("Unknown payment provider")
+}
+
 func optionalCurrencyOK(ctx context.Context, field validation.Field) error {
 	code := strings.TrimSpace(field.String())
 	if code == "" || KnownCurrency(code) {

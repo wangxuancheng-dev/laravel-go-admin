@@ -5,6 +5,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ComboboxField, SelectField, TextField } from '@/components/form-fields';
+import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-editor';
 import { PaymentsNav } from '@/components/payments-nav';
@@ -14,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useT } from '@/lib/i18n';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -50,11 +52,23 @@ export default function ProductsIndex({
     credentials = [],
     providers = [],
     currencies = [],
+    q = '',
+    provider = '',
+    direction = '',
+    scope_use = '',
+    status = '',
+    currency = '',
 }: {
     products?: Product[];
     credentials?: CredentialOption[];
     providers?: ProviderOption[];
     currencies?: CurrencyOption[];
+    q?: string;
+    provider?: string;
+    direction?: string;
+    scope_use?: string;
+    status?: string;
+    currency?: string;
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const emptyForm = {
@@ -79,6 +93,14 @@ export default function ProductsIndex({
     const { busy, confirmThen } = useVisitLock();
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
+    const list = useListQuery(`${base}/payments/products`, {
+        q,
+        provider,
+        direction,
+        scope_use,
+        status,
+        currency,
+    });
     const scaleByProvider = useMemo(() => new Map(providers.map((p) => [p.name, p.amount_scale])), [providers]);
 
     form.transform((data) => ({
@@ -390,7 +412,98 @@ export default function ProductsIndex({
                     </Card>
                 ) : null}
 
-                <DataTable columns={columns} data={products} empty={t('No payment products yet.')} />
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Name starts with…')}
+                    fields={{
+                        provider: { label: t('Provider') },
+                        direction: {
+                            label: t('Direction'),
+                            display: (value) => (value === 'payout' ? t('Payout') : t('Collect')),
+                        },
+                        scope_use: { label: t('Scope'), display: (value) => scopeLabel(t, value) },
+                        status: {
+                            label: t('Status'),
+                            display: (value) => (value === 'active' ? t('Enabled') : t('Disabled')),
+                        },
+                        currency: { label: t('Currency') },
+                    }}
+                >
+                    <FilterField id="filter-provider" label={t('Provider')}>
+                        <select
+                            id="filter-provider"
+                            className={filterSelectClass}
+                            value={list.values.provider}
+                            onChange={(e) => list.set({ provider: e.target.value })}
+                        >
+                            <option value="">{t('All providers')}</option>
+                            {providers.map((p) => (
+                                <option key={p.name} value={p.name}>
+                                    {p.name}
+                                </option>
+                            ))}
+                        </select>
+                    </FilterField>
+                    <FilterField id="filter-direction" label={t('Direction')}>
+                        <select
+                            id="filter-direction"
+                            className={filterSelectClass}
+                            value={list.values.direction}
+                            onChange={(e) => list.set({ direction: e.target.value })}
+                        >
+                            <option value="">{t('All directions')}</option>
+                            <option value="collect">{t('Collect')}</option>
+                            <option value="payout">{t('Payout')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="filter-scope_use" label={t('Scope')}>
+                        <select
+                            id="filter-scope_use"
+                            className={filterSelectClass}
+                            value={list.values.scope_use}
+                            onChange={(e) => list.set({ scope_use: e.target.value })}
+                        >
+                            <option value="">{t('All scopes')}</option>
+                            <option value="billing">{t('Billing only')}</option>
+                            <option value="storefront">{t('Storefront only')}</option>
+                            <option value="both">{t('Billing and storefront')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="filter-status" label={t('Status')}>
+                        <select
+                            id="filter-status"
+                            className={filterSelectClass}
+                            value={list.values.status}
+                            onChange={(e) => list.set({ status: e.target.value })}
+                        >
+                            <option value="">{t('All statuses')}</option>
+                            <option value="active">{t('Enabled')}</option>
+                            <option value="disabled">{t('Disabled')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="filter-currency" label={t('Currency')}>
+                        <select
+                            id="filter-currency"
+                            className={filterSelectClass}
+                            value={list.values.currency}
+                            onChange={(e) => list.set({ currency: e.target.value })}
+                        >
+                            <option value="">{t('All currencies')}</option>
+                            {currencies.map((c) => (
+                                <option key={c.code} value={c.code}>
+                                    {c.code}
+                                </option>
+                            ))}
+                        </select>
+                    </FilterField>
+                </ListFilters>
+                <DataTable
+                    columns={columns}
+                    data={products}
+                    loading={list.pending}
+                    empty={listEmptyMessage(t, list, { empty: t('No payment products yet.') })}
+                />
             </div>
         </Page>
     );

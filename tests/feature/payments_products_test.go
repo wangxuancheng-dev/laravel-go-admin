@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/modules/payments"
 )
@@ -58,6 +59,45 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 
 	client.AssertDatabaseHas("payment_products", db.Values{
 		"name": "VN QR collect", "direction": "collect", "provider": "ocean",
+	})
+}
+
+func TestPaymentProductsFilter(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	cred, _ := seedLocalCollectProduct(t, client)
+	prefix := "FilterProbe-" + strconv.FormatInt(cred.ID, 10)
+	active := payments.Product{
+		Name: prefix + "-active", Provider: "ocean", CredentialID: cred.ID,
+		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
+		ScopeUse: payments.ScopeBoth, AmountScale: 10000, Status: payments.ProductActive,
+	}
+	disabled := payments.Product{
+		Name: prefix + "-disabled", Provider: "ocean", CredentialID: cred.ID,
+		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
+		ScopeUse: payments.ScopeStorefront, AmountScale: 10000, Status: payments.ProductDisabled,
+	}
+	for _, p := range []*payments.Product{&active, &disabled} {
+		if err := model.Create(client.Context(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := client.ActingAs(&admin)
+	as.Get("/payments/products?q=" + prefix).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("products", 2).Equals("q", prefix)
+	})
+	as.Get("/payments/products?q=" + prefix + "&status=active").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("products", 1).First("products", func(row *webtest.JSON) {
+			row.Equals("name", active.Name).Equals("status", "active").Etc()
+		}).Equals("status", "active")
+	})
+	as.Get("/payments/products?q=" + prefix + "&scope_use=storefront").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("products", 1).First("products", func(row *webtest.JSON) {
+			row.Equals("name", disabled.Name).Etc()
+		}).Equals("scope_use", "storefront")
+	})
+	as.Get("/payments/products?q=" + prefix + "&direction=payout").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("products", 0)
 	})
 }
 

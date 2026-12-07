@@ -13,10 +13,55 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/module"
+	"app/internal/queryutil"
 )
 
+type ProductIndexQuery struct {
+	Q         string `json:"q"`
+	Provider  string `json:"provider" transform:"lowercase"`
+	Direction string `json:"direction" transform:"lowercase"`
+	ScopeUse  string `json:"scope_use" transform:"lowercase"`
+	Status    string `json:"status" transform:"lowercase"`
+	Currency  string `json:"currency" transform:"uppercase"`
+}
+
+func (q *ProductIndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Provider, rule.Max(40), rule.Func(optionalProviderOK)),
+		rule.Field(&q.Direction, rule.In("", DirectionCollect, DirectionPayout)),
+		rule.Field(&q.ScopeUse, rule.In("", ScopeBilling, ScopeStorefront, ScopeBoth)),
+		rule.Field(&q.Status, rule.In("", ProductActive, ProductDisabled)),
+		rule.Field(&q.Currency, rule.Max(8), rule.Func(optionalCurrencyOK)),
+	)
+}
+
 func ProductIndex(r *web.Request) *web.Response {
-	rows, err := model.Query[Product]().OrderBy("id").Get(r)
+	q, err := r.Query[ProductIndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := model.Query[Product]().OrderBy("id")
+	term := strings.TrimSpace(q.Q)
+	if term != "" {
+		query = queryutil.WhereStartsWith(r, query, term, "name")
+	}
+	if q.Provider != "" {
+		query = query.Where("provider", "=", q.Provider)
+	}
+	if q.Direction != "" {
+		query = query.Where("direction", "=", q.Direction)
+	}
+	if q.ScopeUse != "" {
+		query = query.Where("scope_use", "=", q.ScopeUse)
+	}
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	if q.Currency != "" {
+		query = query.Where("currency", "=", q.Currency)
+	}
+	rows, err := query.Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -67,6 +112,12 @@ func ProductIndex(r *web.Request) *web.Response {
 		"credentials": opts,
 		"providers":   providers,
 		"currencies":  Currencies(),
+		"q":           term,
+		"provider":    q.Provider,
+		"direction":   q.Direction,
+		"scope_use":   q.ScopeUse,
+		"status":      q.Status,
+		"currency":    q.Currency,
 	})
 }
 
