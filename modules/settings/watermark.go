@@ -19,6 +19,7 @@ const (
 	KeyWatermarkPosition = "watermark_position"
 	KeyWatermarkOpacity  = "watermark_opacity"
 	KeyWatermarkViewer   = "watermark_viewer"
+	KeyWatermarkLogo     = "watermark_logo"
 
 	WatermarkBottomRight = "bottom-right"
 	WatermarkTiled       = "tiled"
@@ -27,12 +28,14 @@ const (
 // Watermark is how the tenant's watermark looks. Nothing is stamped by
 // default: a record that wants its images watermarked (an article, say) asks
 // media for stamped copies when it publishes them. Viewer is the one policy
-// here: private images are stamped with whoever views them.
+// here: private images are stamped with whoever views them. Logo overlays the
+// workspace logo from Branding on published stamps (not viewer stamps).
 type Watermark struct {
 	Text     string `json:"text"`
 	Position string `json:"position"`
 	Opacity  int    `json:"opacity"`
 	Viewer   bool   `json:"viewer"`
+	Logo     bool   `json:"logo"`
 }
 
 // LoadWatermark reads the settings, with defaults for a tenant that never saved them.
@@ -46,6 +49,7 @@ func LoadWatermark(ctx context.Context) (Watermark, error) {
 		Position: values[KeyWatermarkPosition],
 		Opacity:  40,
 		Viewer:   values[KeyWatermarkViewer] == "1",
+		Logo:     values[KeyWatermarkLogo] == "1",
 	}
 	if wm.Position != WatermarkTiled {
 		wm.Position = WatermarkBottomRight
@@ -73,6 +77,7 @@ type WatermarkForm struct {
 	Position string `json:"position"`
 	Opacity  int    `json:"opacity"`
 	Viewer   bool   `json:"viewer"`
+	Logo     bool   `json:"logo"`
 }
 
 func (f *WatermarkForm) Rules() validation.Rules {
@@ -84,15 +89,19 @@ func (f *WatermarkForm) Rules() validation.Rules {
 }
 
 func (f *WatermarkForm) values() map[string]string {
-	viewer := "0"
+	viewer, logo := "0", "0"
 	if f.Viewer {
 		viewer = "1"
+	}
+	if f.Logo {
+		logo = "1"
 	}
 	return map[string]string{
 		KeyWatermarkText:     f.Text,
 		KeyWatermarkPosition: f.Position,
 		KeyWatermarkOpacity:  strconv.Itoa(f.Opacity),
 		KeyWatermarkViewer:   viewer,
+		KeyWatermarkLogo:     logo,
 	}
 }
 
@@ -148,5 +157,6 @@ func watermarkChanges(wm Watermark) map[string]any {
 		KeyWatermarkPosition: wm.Position,
 		KeyWatermarkOpacity:  wm.Opacity,
 		KeyWatermarkViewer:   wm.Viewer,
+		KeyWatermarkLogo:     wm.Logo,
 	}
 }

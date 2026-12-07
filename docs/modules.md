@@ -167,7 +167,7 @@ A file's contents can be replaced while it keeps its id (`POST /media/{id}/repla
 
 A private file can be shared with a link that works without signing in for 1 hour to 30 days (`/shared/media/{token}`, rate-limited). Only the token's hash is stored, so the link is shown once; links can be listed and revoked, and trashing the file revokes them. With viewer stamps on, a shared image is stamped with who shared it.
 
-Settings → Image watermark sets the text (empty means the site name), position and opacity. It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
+Settings → Image watermark sets the text (empty means the site name), position and opacity, and can also overlay the workspace logo from Branding (published stamps only; viewer stamps stay text). It also has one policy switch: stamp private images with the viewer's name, email and time on every view. That stamp is always tiled, and the browser caches it privately for five minutes.
 
 - jpeg, png, bmp, webp and still gifs are stamped. webp comes out as png, since Go can't encode it. avif, animated gifs and images over 40 megapixels are served as they are.
 - Copies made with old settings stay until their file is trashed.

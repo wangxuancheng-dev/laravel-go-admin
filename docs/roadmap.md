@@ -32,12 +32,15 @@
 - Payment aggregator (`plugins/payagg` + `modules/payagg`): Ocean / JustPay as the first driver (collect, payout, query, balance, payout confirm); more similar channels add a driver, not a new plugin
 - Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant C-end offerings, unified bank codes (drivers map e.g. `VN_VCB` → Ocean `VCB`); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
+## Done (continued)
+
+- Workspace logo (settings + crop on upload, login/sidebar, `media.SyncIDs`) and optional logo overlay on image watermarks
+
 ## Next
 
 - Richer Stripe catalog (add-ons, invoices UI, tax)
 - Discoverable passkeys (conditional UI / autofill)
 - Announcements: platform-wide (all tenants) and in-tenant scopes, read state and pinning; reuse notifications and `media.SyncUsages`
-- Logo watermark (stamp images with the workspace logo); workspace logo display and `media.SyncIDs` are done
 - Scheduled tasks page (platform console): read-only list of scheduled tasks with last run time and result, plus a manual trigger
 - Health and metrics: `/healthz` and `/readyz` checking database, queue and storage; Prometheus metrics (request count, queue backlog, tenant count) for K8s and monitoring
 

@@ -31,13 +31,30 @@ func init() {
 		if err != nil {
 			return media.WatermarkConfig{}, err
 		}
-		return media.WatermarkConfig{
+		cfg := media.WatermarkConfig{
 			Text:    wm.StampText(ctx),
 			Tiled:   wm.Position == WatermarkTiled,
 			Opacity: wm.Opacity,
 			Viewer:  wm.Viewer,
-		}, nil
+			Logo:    wm.Logo,
+		}
+		if wm.Logo {
+			cfg.LogoMediaID = logoMediaID(ctx)
+		}
+		return cfg, nil
 	})
+}
+
+func logoMediaID(ctx context.Context) int64 {
+	raw, err := Get(ctx, KeyLogoMediaID, "")
+	if err != nil {
+		return 0
+	}
+	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil || id < 1 {
+		return 0
+	}
+	return id
 }
 
 // LogoURL is the public URL of the workspace logo, or "" when unset / not public.

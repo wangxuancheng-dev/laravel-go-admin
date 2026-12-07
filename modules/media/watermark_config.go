@@ -9,6 +9,9 @@ type WatermarkConfig struct {
 	Tiled   bool
 	Opacity int
 	Viewer  bool
+	// Logo stamps the workspace logo when LogoMediaID names a public image.
+	Logo        bool
+	LogoMediaID int64
 }
 
 type watermarkLoader func(ctx context.Context) (WatermarkConfig, error)

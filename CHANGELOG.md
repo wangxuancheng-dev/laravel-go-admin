@@ -5,7 +5,7 @@
 First release in preparation; everything below is new.
 
 ### Added
-- Workspace logo in tenant settings (media library / upload); login page and sidebar show it
+- Workspace logo in tenant settings (crop on upload/library pick); login page and sidebar show it; optional logo overlay on image watermarks
 - Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)
 - Login security console (password/lockout policy settings + IP allowlist middleware)
 - Async CSV user import task center

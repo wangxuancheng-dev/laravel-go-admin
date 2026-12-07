@@ -65,10 +65,10 @@ type MediaVariant struct {
 }
 
 // stampVersion changes when drawing changes, so old copies aren't reused.
-const stampVersion = "v1"
+const stampVersion = "v2"
 
 func (s stamp) fingerprint() string {
-	sum := sha256.Sum256(fmt.Appendf(nil, "%s|%s|%t|%.2f", stampVersion, s.Text, s.Tiled, s.Opacity))
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s|%s|%t|%.2f|%s", stampVersion, s.Text, s.Tiled, s.Opacity, s.logoKey))
 	return hex.EncodeToString(sum[:8])
 }
 

@@ -85,17 +85,18 @@ func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
 
 	as.Put("/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"5"}}).
 		AssertInvalid("opacity")
-	as.Put("/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"55"}, "viewer": {"1"}}).
+	as.Put("/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"55"}, "viewer": {"1"}, "logo": {"1"}}).
 		AssertRedirect("/settings")
 	as.Get("/settings").AssertOK().
 		AssertProp("watermark.viewer", true).
+		AssertProp("watermark.logo", true).
 		AssertProp("watermark.position", "tiled").
 		AssertProp("watermark.opacity", 55)
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
-	api.GetJSON("/api/v1/settings/watermark").AssertOK().AssertJSON(map[string]any{"viewer": true, "text": "Acme"})
-	api.PutJSON("/api/v1/settings/watermark", map[string]any{"viewer": false, "position": "bottom-right", "opacity": 40}).
-		AssertOK().AssertJSON(map[string]any{"viewer": false, "opacity": 40})
+	api.GetJSON("/api/v1/settings/watermark").AssertOK().AssertJSON(map[string]any{"viewer": true, "logo": true, "text": "Acme"})
+	api.PutJSON("/api/v1/settings/watermark", map[string]any{"viewer": false, "logo": false, "position": "bottom-right", "opacity": 40}).
+		AssertOK().AssertJSON(map[string]any{"viewer": false, "logo": false, "opacity": 40})
 
 	// The site settings form doesn't carry watermark fields, so saving it must not reset them.
 	turnViewerStampOn(t, client.Context())
@@ -119,6 +120,46 @@ func servesPath(body, stored string) bool {
 type apiArticle struct {
 	ID   int64  `json:"id"`
 	Body string `json:"body"`
+}
+
+func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "mark.png", Content: photo(t)}).AssertRedirect("/media")
+	logo := newestMedia(t, ctx)
+	as.Put("/settings", url.Values{
+		"site_name": {"Acme"}, "support_email": {"help@acme.test"}, "default_timezone": {"UTC"},
+		"logo_media_id": {strconv.FormatInt(logo.ID, 10)},
+	}).AssertRedirect("/settings")
+	as.Put("/settings/watermark", url.Values{
+		"text": {"Acme"}, "position": {"bottom-right"}, "opacity": {"40"}, "logo": {"1"},
+	}).AssertRedirect("/settings")
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+	api := apiToken(t, client, "admin@example.com", "Admin123")
+	article := map[string]any{
+		"title": "Logo stamp", "slug": "logo-stamp", "published": true, "watermark_images": true,
+		"body": "![photo](" + media.Ref(file.ID) + ")",
+	}
+	created := api.PostJSON("/api/v1/articles", article).AssertCreated().JSON[apiArticle]()
+	copies := watermarkCopies(t, ctx, file.ID)
+	if len(copies) != 1 {
+		t.Fatalf("got %d copies", len(copies))
+	}
+	if bytes.Equal(diskBytes(t, ctx, "public", copies[0].Path), diskBytes(t, ctx, "public", file.Path)) {
+		t.Fatal("logo stamp must change the copy")
+	}
+
+	as.Put("/settings/watermark", url.Values{
+		"text": {"Acme"}, "position": {"bottom-right"}, "opacity": {"40"}, "logo": {"0"},
+	}).AssertRedirect("/settings")
+	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), article).AssertOK()
+	if n := len(watermarkCopies(t, ctx, file.ID)); n != 2 {
+		t.Fatalf("turning logo off makes a new copy, got %d", n)
+	}
 }
 
 func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {

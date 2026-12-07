@@ -1,8 +1,9 @@
 import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
+import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
 import { ModuleSections, type Section } from '@/components/module-sections';
 import { Page } from '@/components/page';
@@ -11,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
-import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
+import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { useBase, useCan } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -42,6 +43,7 @@ type Watermark = {
     position: 'bottom-right' | 'tiled';
     opacity: number;
     viewer: boolean;
+    logo: boolean;
 };
 
 export default function SettingsEdit({
@@ -65,6 +67,9 @@ export default function SettingsEdit({
     const [pickerOpen, setPickerOpen] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [previewURL, setPreviewURL] = useState(initialLogoURL ?? '');
+    const [cropSrc, setCropSrc] = useState<string | null>(null);
+    const [cropOpen, setCropOpen] = useState(false);
+    const cropObjectURL = useRef<string | null>(null);
     // Empty DB value falls back to the shared console name (APP_NAME) so the form matches the shell.
     const form = useForm({
         site_name: settings.site_name || props.name || '',
@@ -74,6 +79,14 @@ export default function SettingsEdit({
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
+
+    useEffect(() => {
+        return () => {
+            if (cropObjectURL.current) {
+                URL.revokeObjectURL(cropObjectURL.current);
+            }
+        };
+    }, []);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -86,9 +99,32 @@ export default function SettingsEdit({
         setPreviewURL(url);
     }
 
-    async function onUpload(fileList: FileList | null) {
+    function openCrop(src: string, revoke?: string) {
+        if (cropObjectURL.current) {
+            URL.revokeObjectURL(cropObjectURL.current);
+            cropObjectURL.current = null;
+        }
+        if (revoke) {
+            cropObjectURL.current = revoke;
+        }
+        setCropSrc(src);
+        setCropOpen(true);
+    }
+
+    function onPickFile(fileList: FileList | null) {
         const file = fileList?.[0];
         if (!file || !editable || uploading) return;
+        const objectURL = URL.createObjectURL(file);
+        openCrop(objectURL, objectURL);
+        if (fileInput.current) fileInput.current.value = '';
+    }
+
+    function onPickLibrary(file: UploadedMedia) {
+        openCrop(file.url || file.thumb_url || '');
+    }
+
+    async function uploadCropped(file: File) {
+        if (!editable || uploading) return;
         setUploading(true);
         try {
             const uploaded = await uploadMediaFile(base, file, { source: 'workspace' });
@@ -97,7 +133,6 @@ export default function SettingsEdit({
             form.setError('logo_media_id', uploadErrorMessage(t, error));
         } finally {
             setUploading(false);
-            if (fileInput.current) fileInput.current.value = '';
         }
     }
 
@@ -167,7 +202,7 @@ export default function SettingsEdit({
                                 ) : null}
                             </div>
                             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                                {t('Public image shown on the login page and sidebar.')}
+                                {t('Square crop; public image for login, sidebar, and watermarks.')}
                             </p>
                             {form.errors.logo_media_id ? (
                                 <p className="text-sm text-red-600 dark:text-red-400">{form.errors.logo_media_id}</p>
@@ -177,7 +212,7 @@ export default function SettingsEdit({
                                 type="file"
                                 accept="image/*"
                                 className="hidden"
-                                onChange={(event) => void onUpload(event.target.files)}
+                                onChange={(event) => onPickFile(event.target.files)}
                             />
                         </div>
                     </CardContent>
@@ -216,22 +251,41 @@ export default function SettingsEdit({
                 ) : null}
             </form>
 
-            <MediaPicker
-                open={pickerOpen}
-                onOpenChange={setPickerOpen}
-                onSelect={(file) => setLogo(file.id, file.thumb_url || file.url)}
+            <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={onPickLibrary} />
+            <ImageCropDialog
+                open={cropOpen}
+                imageSrc={cropSrc}
+                onOpenChange={(open) => {
+                    setCropOpen(open);
+                    if (!open && cropObjectURL.current) {
+                        URL.revokeObjectURL(cropObjectURL.current);
+                        cropObjectURL.current = null;
+                        setCropSrc(null);
+                    }
+                }}
+                onCropped={(file) => void uploadCropped(file)}
             />
 
-            {watermarkEnabled ? <WatermarkForm watermark={watermark} editable={editable} /> : null}
+            {watermarkEnabled ? (
+                <WatermarkForm watermark={watermark} editable={editable} hasLogo={Boolean(form.data.logo_media_id)} />
+            ) : null}
 
             <ModuleSections page="settings" sections={sections} />
         </Page>
     );
 }
 
-function WatermarkForm({ watermark, editable }: { watermark: Watermark; editable: boolean }) {
+function WatermarkForm({
+    watermark,
+    editable,
+    hasLogo,
+}: {
+    watermark: Watermark;
+    editable: boolean;
+    hasLogo: boolean;
+}) {
     const t = useT();
-    const form = useForm({ ...watermark });
+    const form = useForm({ ...watermark, logo: watermark.logo && hasLogo });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -281,6 +335,18 @@ function WatermarkForm({ watermark, editable }: { watermark: Watermark; editable
                         value={String(form.data.opacity)}
                         onChange={(e) => form.setData('opacity', Number(e.target.value))}
                         error={form.errors.opacity}
+                    />
+                    <SwitchField
+                        id="watermark_logo"
+                        label={t('Also stamp with workspace logo')}
+                        description={
+                            hasLogo
+                                ? t('Uses the public logo from Branding.')
+                                : t('Set a workspace logo under Branding first.')
+                        }
+                        disabled={!editable || !hasLogo}
+                        checked={form.data.logo && hasLogo}
+                        onCheckedChange={(checked) => form.setData('logo', checked)}
                     />
                     <SwitchField
                         id="watermark_viewer"

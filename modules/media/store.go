@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -181,11 +183,45 @@ func tenantStamp(ctx context.Context) (stamp, error) {
 	if err != nil {
 		return stamp{}, err
 	}
-	return stamp{
+	s := stamp{
 		Text:    wm.Text,
 		Tiled:   wm.Tiled,
 		Opacity: float64(wm.Opacity) / 100,
-	}, nil
+	}
+	if wm.Logo && wm.LogoMediaID > 0 {
+		logo, key, err := loadStampLogo(ctx, wm.LogoMediaID)
+		if err != nil {
+			return stamp{}, err
+		}
+		s.Logo, s.logoKey = logo, key
+	}
+	return s, nil
+}
+
+func loadStampLogo(ctx context.Context, id int64) (image.Image, string, error) {
+	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Find(ctx, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil, "", nil
+		}
+		return nil, "", err
+	}
+	if file.Private() || !isImage(file.Mime) {
+		return nil, "", nil
+	}
+	data, err := readFile(ctx, file)
+	if err != nil {
+		return nil, "", err
+	}
+	img, _, err := decodeImage(data)
+	if err != nil {
+		return nil, "", nil
+	}
+	key := file.Checksum
+	if key == "" {
+		key = strconv.FormatInt(file.ID, 10)
+	}
+	return img, key, nil
 }
 
 // viewerStamp marks a private image with who is looking and when, so a leaked
