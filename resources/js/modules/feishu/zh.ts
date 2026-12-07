@@ -7,7 +7,6 @@ export const zh: Record<string, string> = {
     'Signing secret': '签名密钥',
     'Only if the bot has signature verification on.': '仅在机器人开启了签名校验时填写。',
     'Remove the signing secret': '移除签名密钥',
-    'Send test message': '发送测试消息',
     'Feishu group saved.': '飞书群设置已保存。',
     'Save a Feishu group webhook first.': '请先保存飞书群的 Webhook 地址。',
     'Use the webhook URL of a Feishu or Lark custom bot.': '请填写飞书或 Lark 自定义机器人的 Webhook 地址。',

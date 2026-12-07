@@ -45,6 +45,8 @@ The reference plugin is Feishu. Its package shows both kinds of integration a pa
 
 - **A mail driver**: `app.Mailer("smtp", transport)`, which `MAIL_MAILER=smtp` selects for the platform. A workspace's own server uses the same `smtp.Transport`, built per send from its settings with `PublicOnly` set. `plugins/smtp/smtptest` is a fake server for tests, as `mailtest` is for the framework. Removing SMTP leaves the platform with whatever other `MAIL_MAILER` is installed.
 
+[plugins/telegram](../plugins/telegram/chat.go) is the smallest complete example: one notification channel, and a module ([modules/telegram](../modules/telegram/chat.go)) with a Settings form, a `GroupChannel` and nothing else.
+
 ## Writing the package
 
 - `New(configure ...func(*Config)) *T` returns the package. Read settings from `app.Env()` in `Register`, then apply the configure functions, so code (and tests) can override any setting.
@@ -52,6 +54,7 @@ The reference plugin is Feishu. Its package shows both kinds of integration a pa
 - Return an error from `Register` for a setting that can never work (an unknown region), so the app refuses to start. A missing credential is not an error: the feature is just off.
 - Prefix env vars, route names, commands and seeders with the plugin's name (`FEISHU_*`, `feishu.*`).
 - Make outbound HTTP calls with `go.laravel.com/httpclient` and log with `slog.*Context`, so they reach the app's fakes and log channels.
+- The client redacts query strings and user info from the URLs in its errors, not the path. An API that takes a secret in the path (Telegram's `/bot<token>/`) must scrub it from every error the package returns, since those reach logs, failed jobs and flash messages.
 - Never import `app/...`. When the app needs something from a package, the app module adapts it to a hook.
 
 ### What goes in the package and what goes in the module

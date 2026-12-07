@@ -43,6 +43,7 @@ import (
 	"app/modules/settings"
 	"app/modules/smtp"
 	"app/modules/tasks"
+	"app/modules/telegram"
 	"app/resources"
 	"app/routes"
 	"app/services"
@@ -64,6 +65,7 @@ func init() {
 		// directories, to uninstall one.
 		smtp.Module,
 		feishu.Module,
+		telegram.Module,
 	)
 }
 

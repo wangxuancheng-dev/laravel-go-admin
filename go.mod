@@ -13,6 +13,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	plugins/feishu v0.0.0
 	plugins/smtp v0.0.0
+	plugins/telegram v0.0.0
 )
 
 require (
@@ -74,3 +75,5 @@ require (
 replace plugins/feishu => ./plugins/feishu
 
 replace plugins/smtp => ./plugins/smtp
+
+replace plugins/telegram => ./plugins/telegram
