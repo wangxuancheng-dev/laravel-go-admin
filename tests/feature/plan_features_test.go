@@ -24,22 +24,6 @@ import (
 	"app/models"
 )
 
-// acmeOwner signs in as acme's administrator.
-func acmeOwner(t *testing.T, client *laraveltest.Client) *laraveltest.Client {
-	t.Helper()
-	acme := client.NewBrowser()
-	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	return acme
-}
-
-func onPlan(t *testing.T, client *laraveltest.Client, tenant *models.Tenant, plan string) {
-	t.Helper()
-	if err := features.SetPlan(client.Context(), tenant, plan, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)

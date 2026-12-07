@@ -25,11 +25,6 @@ import (
 	"app/tests"
 )
 
-const (
-	platformURL = "http://platform.test"
-	acmeURL     = "http://acme.tenants.test"
-)
-
 func TestUnknownHostReturnsNotFoundWhenTenancyEnabled(t *testing.T) {
 	client := tests.New(t, tenancyOn)
 
@@ -259,9 +254,6 @@ func findTenant(t *testing.T, client *laraveltest.Client, code string) models.Te
 	return tenant
 }
 
-func tenantStorage(t *testing.T) laraveltest.Option {
-	return laraveltest.Env(map[string]string{"TENANCY_STORAGE": t.TempDir()})
-}
 func TestSessionFromAnotherTenantIsLoggedOut(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 

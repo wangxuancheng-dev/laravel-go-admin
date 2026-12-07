@@ -37,17 +37,16 @@ import (
 	"app/modules/billing"
 	"app/modules/core"
 	"app/modules/dictionaries"
+	"app/modules/feishu"
 	"app/modules/media"
 	"app/modules/platform"
 	"app/modules/settings"
+	"app/modules/smtp"
 	"app/modules/tasks"
 	"app/resources"
 	"app/routes"
 	"app/services"
 	"app/workflows"
-
-	"plugins/feishu"
-	"plugins/smtp"
 )
 
 // Modules are registered for boot order; menu display order uses MenuItem.Order.
@@ -61,20 +60,15 @@ func init() {
 		dictionaries.Module,
 		settings.Module,
 		billing.Module,
+		// Plugins (docs/plugins.md): remove a line, and the plugin's
+		// directories, to uninstall one.
+		smtp.Module,
+		feishu.Module,
 	)
 }
 
-// plugins lists the installed packages (see docs/plugins.md). Each Options
-// call builds its own, so tests never share a package's state.
-func plugins() []laravel.Package {
-	return []laravel.Package{
-		feishu.New(),
-		smtp.New(),
-	}
-}
-
 func Options() laravel.Options {
-	packages := plugins()
+	packages := module.Packages()
 
 	// Captured in Configure (which sees .env / test Env) before Middleware runs.
 	// os.Getenv alone misses .env until App.Run exports it — too late for Proxies.

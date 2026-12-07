@@ -7,8 +7,19 @@ export type Locale = 'en' | 'zh';
 export type Vars = Record<string, string | number>;
 export type Translate = (text: string, vars?: Vars) => string;
 
+type ModuleLocale = { zh?: Record<string, string>; zhPatterns?: [RegExp, string][] };
+
+// Plugins keep their strings in resources/js/modules/<module>/zh.ts, so
+// removing a plugin's directory removes them too.
+const moduleLocales = Object.values(import.meta.glob<ModuleLocale>('../modules/*/zh.ts', { eager: true }));
+
 /** English source strings are the keys; a missing translation falls back to the English text. */
-const dictionaries: Record<Locale, Record<string, string>> = { en: {}, zh };
+const dictionaries: Record<Locale, Record<string, string>> = {
+    en: {},
+    zh: Object.assign({}, zh, ...moduleLocales.map((locale) => locale.zh)),
+};
+// Module patterns are specific, so they go before the framework's general ones.
+const patterns: [RegExp, string][] = [...moduleLocales.flatMap((locale) => locale.zhPatterns ?? []), ...zhPatterns];
 const storageKey = 'locale';
 const listeners = new Set<() => void>();
 let current: Locale = detect();
@@ -55,7 +66,7 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     const exact = dictionaries[locale][text];
     if (exact !== undefined) return fill(exact, vars);
 
-    for (const [pattern, template] of zhPatterns) {
+    for (const [pattern, template] of patterns) {
         const match = pattern.exec(text);
         if (match) {
             return template.replace(/\$(\d)/g, (_, index: string) => {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
 )
@@ -110,6 +111,8 @@ type Console struct {
 	// Notifications are the notification event keys the module sends in this
 	// console; users choose how to receive each one.
 	Notifications []string
+	// Sections are parts the module adds to this console's pages.
+	Sections []Section
 }
 
 type Module struct {
@@ -129,6 +132,15 @@ type Module struct {
 	APIScopes []APIScope
 	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
 	Demo func(ctx context.Context) error
+
+	// Packages builds the framework packages the module installs: a plugin's
+	// package (docs/plugins.md).
+	Packages func() []laravel.Package
+	// GroupChannels, LoginProviders and WorkspaceMail are hooks a plugin's
+	// module fills in; see hooks.go.
+	GroupChannels  []GroupChannel
+	LoginProviders []LoginProvider
+	WorkspaceMail  WorkspaceMail
 }
 
 func (m Module) console(scope Scope) Console {
@@ -146,6 +158,7 @@ func Register(modules ...Module) {
 		if slices.ContainsFunc(registered, func(r Module) bool { return r.Name == m.Name }) {
 			panic(fmt.Sprintf("module: %q registered twice", m.Name))
 		}
+		checkHooks(m)
 		registered = append(registered, m)
 	}
 }

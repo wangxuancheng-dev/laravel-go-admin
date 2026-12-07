@@ -1,6 +1,6 @@
 # Modules
 
-Feature packages plug into the consoles through an in-process registry (`internal/module`). Modules are compiled into the binary; there is no out-of-process plugin runtime. Optional integrations without pages (a login provider, say) are [plugins](plugins.md) instead.
+Feature packages plug into the consoles through an in-process registry (`internal/module`). Modules are compiled into the binary; there is no out-of-process plugin runtime. Optional integrations (a login provider, a mail driver) are [plugins](plugins.md): a package in `plugins/<name>` plus a module in `modules/<name>` that wires it in through the hooks below.
 
 ## Layout
 
@@ -15,6 +15,8 @@ modules/
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
   billing/              Stripe checkout / portal / “My plan”
   platform/             foundation: platform console (tenants, operations, plans, entitlements)
+  smtp/                 plugin module: SMTP mailer, a workspace's own mail server (plan feature: custom_mail)
+  feishu/               plugin module: a workspace's Feishu group and Feishu login app
 ```
 
 ## Declaring a module
@@ -50,6 +52,8 @@ var Module = module.Module{
 | `Module.APIScopes` | Public scopes API client keys may request for the module's routes, and the permissions each grants (`internal/apiscope` collects them). |
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
+| `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `resources/js/modules/<module>/<page>.tsx`. |
+| `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server. See [plugins.md](plugins.md#hooks). |
 
 ## Adding a module
 

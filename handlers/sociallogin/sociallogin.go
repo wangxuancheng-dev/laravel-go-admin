@@ -28,10 +28,8 @@ import (
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
-	"app/modules/settings"
 	"app/seclog"
 	"app/services"
-	"plugins/feishu"
 )
 
 func Redirect(r *web.Request) *web.Response {
@@ -39,16 +37,16 @@ func Redirect(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	provider := social.Provider(r.PathValue("provider"))
-	login, err := feishuLogin(r, provider)
+	login, err := workspaceLogin(r, provider)
 	switch {
+	case errors.Is(err, social.ErrNotConfigured):
+		return web.Abort(404)
 	case err != nil:
 		return web.Fail(err)
 	case login == nil:
 		return social.Redirect(r, provider)
-	case login.ClientID == "":
-		return web.Abort(404)
 	}
-	return feishu.Redirect(r, *login)
+	return login.Redirect(r)
 }
 
 func Callback(r *web.Request) *web.Response {
@@ -98,54 +96,51 @@ func Callback(r *web.Request) *web.Response {
 }
 
 func profileOf(r *web.Request, provider social.Provider) (*social.Profile, error) {
-	login, err := feishuLogin(r, provider)
+	login, err := workspaceLogin(r, provider)
 	switch {
 	case err != nil:
 		return nil, err
 	case login == nil:
 		return social.User(r, provider)
-	case login.ClientID == "":
-		return nil, social.ErrNotConfigured
 	}
-	return feishu.User(r, *login)
+	return login.User(r)
 }
 
-// feishuLogin returns the workspace's own Feishu app for a Feishu or Lark
-// login, or nil to leave the login to the app in FEISHU_*. With tenancy on,
-// that app belongs to the platform console: it trusts organizations no
-// workspace chose, so in a workspace without an app of its own the result is
-// an empty config, which isn't found.
-func feishuLogin(ctx context.Context, provider social.Provider) (*feishu.Config, error) {
-	if !slices.Contains(feishu.Regions, string(provider)) {
+// workspaceLogin returns the workspace's own app for provider, or nil to
+// leave the login to the app configured in env. For a provider workspaces
+// set up themselves (module.LoginProvider), that app belongs to the platform
+// console: it trusts people no workspace chose, so in a workspace without an
+// app of its own the provider isn't configured.
+func workspaceLogin(ctx context.Context, provider social.Provider) (*module.WorkspaceLogin, error) {
+	hook := module.LoginProviderFor(string(provider))
+	if hook == nil {
 		return nil, nil
 	}
 	if tenancy.OnTenantDatabase(ctx) {
-		cfg, ok, err := settings.LoadFeishuLoginConfig(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if ok && cfg.Region == string(provider) {
-			return &cfg, nil
+		login, err := hook.Workspace(ctx, string(provider))
+		if err != nil || login != nil {
+			return login, err
 		}
 	}
-	if platformFeishu(ctx) {
+	if platformLogin(ctx) {
 		return nil, nil
 	}
-	return &feishu.Config{}, nil
+	return nil, social.ErrNotConfigured
 }
 
-// platformFeishu reports whether the app in FEISHU_* signs people in here.
-func platformFeishu(ctx context.Context) bool {
+// platformLogin reports whether the apps configured in env sign people in
+// here for providers workspaces set up themselves.
+func platformLogin(ctx context.Context) bool {
 	return !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform
 }
 
-// unconfirmedEmail explains a login refused for want of a trusted email. A
-// Feishu user outside the trusted organizations learns its key, for an
-// administrator to add.
+// unconfirmedEmail explains a login refused for want of a trusted email,
+// in the provider's own words when its hook has some.
 func unconfirmedEmail(profile *social.Profile) string {
-	tenantKey, _ := profile.Raw["tenant_key"].(string)
-	if slices.Contains(feishu.Regions, string(profile.Provider)) && profile.Email != "" && tenantKey != "" {
-		return "Your Feishu organization (" + tenantKey + ") isn't trusted here. Ask an administrator to add it."
+	if hook := module.LoginProviderFor(string(profile.Provider)); hook != nil && hook.Refused != nil {
+		if message := hook.Refused(profile); message != "" {
+			return message
+		}
 	}
 	return "We couldn't confirm your email address."
 }
@@ -249,19 +244,27 @@ func Providers(ctx context.Context) []string {
 	}
 	out := fromEnv()
 	for _, provider := range services.From(ctx).SocialLogins() {
-		if !slices.Contains(feishu.Regions, provider) || platformFeishu(ctx) {
+		if module.LoginProviderFor(provider) == nil || platformLogin(ctx) {
 			out = append(out, provider)
 		}
 	}
 	if !tenancy.OnTenantDatabase(ctx) {
 		return out
 	}
-	cfg, ok, err := settings.LoadFeishuLoginConfig(ctx)
-	if err != nil {
-		laravel.Report(ctx, err)
-	}
-	if ok && !slices.Contains(out, cfg.Region) {
-		out = append(out, cfg.Region)
+	for _, hook := range module.LoginProviders() {
+		for _, provider := range hook.Providers {
+			if slices.Contains(out, provider) {
+				continue
+			}
+			login, err := hook.Workspace(ctx, provider)
+			if err != nil {
+				laravel.Report(ctx, err)
+				continue
+			}
+			if login != nil {
+				out = append(out, provider)
+			}
+		}
 	}
 	return out
 }

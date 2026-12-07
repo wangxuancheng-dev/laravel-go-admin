@@ -25,6 +25,7 @@
 - Durable workflow sample (`demo.ping`) + `workflow:demo` command and workflow tables migration
 - Per-tenant S3/MinIO disks (platform-configured, encrypted; `migrate_storage` copies shared-disk objects)
 - Departments (a tree; one per user) and role data scopes (all / department and below / department / own) applied to users, articles and tasks via `authz.Visible`
+- Plugins install and remove by one line: each is a package (`plugins/<name>`) plus an app module (`modules/feishu`, `modules/smtp`) wired in through `internal/module` hooks, page sections and translations loaded from `resources/js/modules/<name>`, feature tests beside the module, and a lint that keeps the rest of the app from naming a plugin
 
 ## Next
 
@@ -39,7 +40,6 @@
 
 Follow the layout of `plugins/feishu` and `plugins/smtp`.
 
-- First, make plugins install and remove by one line (the layout in `docs/plugins.md`, which describes the target): move the Feishu and SMTP app glue into `modules/feishu` and `modules/smtp` (settings forms, `custom_mail`, feature tests), add `Module.Packages` and the hooks (`GroupChannels`, `LoginProviders`, `WorkspaceMail`, `Console.Settings`) so `actions`, `notifications`, `services`, `sociallogin`, `mails` and `settings` stop importing plugins, load page sections from `resources/js/modules/<name>` with `import.meta.glob`, and have `tests/lint` allow plugin imports only in their own module
 - WeCom / DingTalk: login + bot notification channel (mirror the feishu plugin), completing the three major Chinese IMs
 - SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
 - Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth

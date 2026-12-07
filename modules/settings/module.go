@@ -10,12 +10,10 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
-	"app/internal/tenancy"
 )
 
 var Module = module.Module{
-	Name:     "settings",
-	Features: []module.Feature{{Slug: features.CustomMail, Name: "Custom mail server", Tiers: []string{"enterprise"}}},
+	Name: "settings",
 	APIScopes: []module.APIScope{
 		{Name: "settings:read", Permissions: []string{"settings.view"}},
 		{Name: "settings:write", Permissions: []string{"settings.view", "settings.manage"}},
@@ -44,20 +42,7 @@ func routes(route *routing.Router) {
 		route.Put("/settings", Update).Name("settings.update")
 		route.Middleware(features.Require{Flag: features.MediaProtect}).
 			Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
-		route.Put("/settings/feishu-bot", UpdateFeishuBot).Name("settings.feishu-bot.update")
-		route.Middleware(tenancy.ThrottlePerMinute(5, "feishu-bot-test")).
-			Post("/settings/feishu-bot/test", StoreFeishuBotTest).Name("settings.feishu-bot.test")
-		// A mail server sees every password reset link, so it takes the
-		// permission that guards sign-in too.
-		route.Middleware(authz.Permission{Slug: "security.manage"}, features.Require{Flag: features.CustomMail}).Group(func(route *routing.Router) {
-			route.Put("/settings/mail-server", UpdateMailServer).Name("settings.mail-server.update")
-			route.Middleware(tenancy.ThrottlePerMinute(5, "mail-server-test")).
-				Post("/settings/mail-server/test", StoreMailServerTest).Name("settings.mail-server.test")
-		})
 	})
-	// On the login security page: the Feishu app decides who signs in, and as whom.
-	route.Middleware(authz.Permission{Slug: "security.manage"}, features.Require{Flag: features.SSO}).
-		Put("/login-security/feishu", UpdateFeishuLogin).Name("login-security.feishu.update")
 }
 
 func demo(ctx context.Context) error {

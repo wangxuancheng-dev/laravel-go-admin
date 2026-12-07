@@ -8,8 +8,8 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/authz"
 	"app/internal/features"
+	"app/internal/module"
 	"app/oplog"
 )
 
@@ -42,7 +42,7 @@ func save(ctx context.Context, form *Form) (map[string]string, error) {
 }
 
 // general returns the settings the main form edits, and not the sections
-// with their own forms, such as the Feishu group's webhook and secret.
+// with their own forms, such as a plugin's.
 func general(ctx context.Context) (map[string]string, error) {
 	values, err := Map(ctx)
 	if err != nil {
@@ -72,27 +72,16 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	bot, err := loadFeishuBot(r)
+	sections, err := module.Sections(r, module.Tenant, "settings")
 	if err != nil {
 		return web.Fail(err)
-	}
-	server, _, err := LoadMailServer(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	// Anyone holding the webhook URL can post to the group...
-	if !authz.Can(r, "settings.manage") && bot.Webhook != "" {
-		bot.Webhook = "********"
 	}
 	return inertia.Render("admin/settings/Edit", inertia.Props{
 		"settings":  values,
 		"watermark": watermark,
 		// Without media protection the tenant has nothing to stamp.
 		"watermark_enabled": features.Enabled(r, features.MediaProtect),
-		"feishu_bot":        bot,
-		"mail_server":       server,
-		// The section shows only on plans with custom mail.
-		"mail_server_enabled": features.Enabled(r, features.CustomMail),
+		"sections":          sections,
 	})
 }
 

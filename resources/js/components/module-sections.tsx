@@ -1,0 +1,17 @@
+import type { ComponentType } from 'react';
+
+/** A part a module adds to a console page, as the server sends it (module.SectionProps). */
+export type Section = { module: string; props: Record<string, unknown> };
+
+// Each plugin keeps its sections in resources/js/modules/<module>/<page>.tsx,
+// so removing its directory removes them.
+const components = import.meta.glob<{ default: ComponentType<Record<string, unknown>> }>('../modules/*/*.tsx', {
+    eager: true,
+});
+
+export function ModuleSections({ page, sections }: { page: string; sections: Section[] }) {
+    return sections.map(({ module, props }) => {
+        const Component = components[`../modules/${module}/${page}.tsx`]?.default;
+        return Component ? <Component key={module} {...props} /> : null;
+    });
+}

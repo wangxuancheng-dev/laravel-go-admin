@@ -1,4 +1,4 @@
-package feature_test
+package feishu_test
 
 import (
 	"net/url"
@@ -14,7 +14,8 @@ import (
 	"app/events"
 	"app/listeners"
 	"app/models"
-	"app/modules/settings"
+	"app/modules/feishu"
+	"app/tests"
 )
 
 const feishuHook = "https://open.feishu.cn/open-apis/bot/v2/hook/abc-123"
@@ -33,45 +34,47 @@ func postedTitle(t *testing.T, req *httpclienttest.Request) string {
 }
 
 func TestAdminSavesTheFeishuGroupWithAnEncryptedSecret(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
+	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{
 		"webhook": {feishuHook},
 		"secret":  {"demo-secret"},
 	}).AssertRedirect("/settings")
 
-	client.AssertDatabaseHas("settings", db.Values{"key": settings.KeyFeishuBotWebhook, "value": feishuHook})
-	client.AssertDatabaseMissing("settings", db.Values{"key": settings.KeyFeishuBotSecret, "value": "demo-secret"})
-	route, err := settings.LoadFeishuBotRoute(client.Context())
+	client.AssertDatabaseHas("settings", db.Values{"key": feishu.KeyBotWebhook, "value": feishuHook})
+	client.AssertDatabaseMissing("settings", db.Values{"key": feishu.KeyBotSecret, "value": "demo-secret"})
+	route, err := feishu.LoadBotRoute(client.Context())
 	if err != nil || route.Secret != "demo-secret" {
 		t.Fatalf("route = %+v, %v", route, err)
 	}
-	page := client.ActingAs(&admin).Get("/settings").AssertOK().
-		AssertProp("feishu_bot.webhook", feishuHook).
-		AssertProp("feishu_bot.has_secret", true)
-	if strings.Contains(page.Body, "demo-secret") || page.Prop[map[string]any]("settings")[settings.KeyFeishuBotSecret] != nil {
+	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	bot := tests.Section(t, page, "feishu")["bot"].(map[string]any)
+	if bot["webhook"] != feishuHook || bot["has_secret"] != true {
+		t.Fatalf("bot = %v", bot)
+	}
+	if strings.Contains(page.Body, "demo-secret") || page.Prop[map[string]any]("settings")[feishu.KeyBotSecret] != nil {
 		t.Fatal("the settings page shows the secret")
 	}
 }
 
 func TestAnEmptySecretKeepsTheSavedOneUntilCleared(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
+	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
 
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
-	if route, _ := settings.LoadFeishuBotRoute(client.Context()); route.Secret != "demo-secret" {
+	if route, _ := feishu.LoadBotRoute(client.Context()); route.Secret != "demo-secret" {
 		t.Fatalf("secret = %q", route.Secret)
 	}
 
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}, "clear_secret": {"1"}}).AssertRedirect("/settings")
-	if route, _ := settings.LoadFeishuBotRoute(client.Context()); route.Secret != "" {
+	if route, _ := feishu.LoadBotRoute(client.Context()); route.Secret != "" {
 		t.Fatalf("secret = %q", route.Secret)
 	}
 }
 
 func TestTheFeishuWebhookMustBeAFeishuBot(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
+	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{
 		"webhook": {"http://169.254.169.254/latest/meta-data"},
@@ -79,21 +82,21 @@ func TestTheFeishuWebhookMustBeAFeishuBot(t *testing.T) {
 }
 
 func TestEditorCannotChangeTheFeishuGroup(t *testing.T) {
-	client, editor := seeded(t, "demo@example.com")
+	client, editor := tests.Seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertForbidden()
 	client.ActingAs(&editor).Post("/settings/feishu-bot/test", nil).AssertForbidden()
 }
 
 func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
-	feishu := feishuAccepts(client)
+	client, admin := tests.Seeded(t, "admin@example.com")
+	api := feishuAccepts(client)
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
 
 	acting.Post("/settings/feishu-bot/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
 
-	sent := feishu.Sent()
+	sent := api.Sent()
 	if len(sent) != 1 || sent[0].URL != feishuHook || postedTitle(t, sent[0]) != "Test message" {
 		t.Fatalf("sent %v", sent)
 	}
@@ -103,24 +106,24 @@ func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
 }
 
 func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
-	feishu := feishuAccepts(client)
+	client, admin := tests.Seeded(t, "admin@example.com")
+	api := feishuAccepts(client)
 
 	actions.NotifyWorkspaceGroup(client.Context(), "Plan ending soon", "Your pro plan ends soon.")
-	feishu.AssertNothingSent()
+	api.AssertNothingSent()
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
 	actions.NotifyWorkspaceGroup(client.Context(), "Plan ending soon", "Your pro plan ends soon.")
 
-	feishu.AssertSentCount(1)
-	if got := postedTitle(t, feishu.Sent()[0]); got != "Plan ending soon" {
+	api.AssertSentCount(1)
+	if got := postedTitle(t, api.Sent()[0]); got != "Plan ending soon" {
 		t.Fatalf("title = %q", got)
 	}
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
-	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"FEISHU_BOT_WEBHOOK": feishuHook}))
-	feishu := feishuAccepts(client)
+	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"FEISHU_BOT_WEBHOOK": feishuHook}))
+	api := feishuAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
 		Kind: "backup", TenantCode: "acme", Message: "disk full",
@@ -129,14 +132,14 @@ func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	feishu.AssertSentCount(1)
-	if got := postedTitle(t, feishu.Sent()[0]); got != "Tenant operation failed" {
+	api.AssertSentCount(1)
+	if got := postedTitle(t, api.Sent()[0]); got != "Tenant operation failed" {
 		t.Fatalf("title = %q", got)
 	}
 }
 
 func TestEditorsDontSeeTheWebhookURL(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
+	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {

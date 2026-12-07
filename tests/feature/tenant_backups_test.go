@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
-	"app/actions"
 	"app/actions/tenants"
 	"app/commands"
 	"app/internal/features"
@@ -91,24 +90,6 @@ func TestDailyBackupQueuesEveryReadyTenantWhateverItsPlan(t *testing.T) {
 	if backups, _ := tenants.ListBackups(client.Context(), "acme"); len(backups) != 1 {
 		t.Fatalf("got %d backups, want 1", len(backups))
 	}
-}
-
-func provisionAcme(t *testing.T, client *laraveltest.Client) models.Tenant {
-	t.Helper()
-	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
-	tenant, err := tenants.Create(client.Context(), tenants.Input{
-		Code:  "acme",
-		Name:  "Acme",
-		Admin: actions.UserInput{Name: "Owner", Email: "owner@acme.test", Password: "AcmeSecret1"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := model.Update(client.Context(), &tenant, db.Values{"plan": "pro"}); err != nil {
-		t.Fatal(err)
-	}
-	tenant.Plan = "pro"
-	return tenant
 }
 
 // setLimit saves one plan limit, leaving the rest at their defaults.

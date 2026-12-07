@@ -10,7 +10,7 @@ Each plugin comes in two halves, plus its frontend:
 | App module | `modules/<name>` | A feature module: workspace settings forms and their stored values, plan features, routes, the app's hooks, and its feature tests | `app` foundation packages and its own `plugins/<name>` |
 | Frontend | `resources/js/modules/<name>` | Settings sections and translations, found by the pages through `import.meta.glob` | — |
 
-Only `bootstrap/app.go` imports a plugin's app module, and only that module imports its package. No other app code names a plugin: login, notifications, mail and the settings pages reach plugins through the hooks below. That is what keeps removal down to deleting directories; `go test ./tests/lint` fails on an import that breaks the rule.
+Only `bootstrap/app.go` imports a plugin's app module, and only that module imports its package. No other app code names a plugin: login, notifications, mail and the settings pages reach plugins through the hooks below. That is what keeps removal down to deleting directories; `go test ./tests/lint` (`TestOnlyAPluginsOwnModuleReachesIt`) fails on an import that breaks the rule, tests included.
 
 Plugins differ from other [modules](modules.md) in what they wrap, not in how they plug in: a business feature with screens of its own (a shop, campaigns) is a plain module with no package.
 
@@ -23,14 +23,15 @@ plugins/feishu/                package (own go.mod)
   bot.go                       group bot notification channel
   feishu_test.go               tests against a fake provider, with laraveltest
 modules/feishu/                app module
-  module.go                    Module: Packages, hooks, routes, features
-  bot.go                       the workspace's group bot: setting, form, test send
-  login.go                     the workspace's own Feishu app: setting, form, login hook
-  feishu_test.go               feature tests (package feishu_test, tests.New(t))
+  module.go                    Module: Packages, hooks, routes
+  bot.go                       the workspace's group bot: setting, form, test send, GroupChannel, Settings section
+  login.go                     the workspace's own Feishu app: setting, form, LoginProvider, Login security section
+  bot_test.go, login_test.go   feature tests (package feishu_test)
+  export_test.go               unexported loaders the tests read
 resources/js/modules/feishu/
-  settings.tsx                 section on Settings
+  settings.tsx                 section on Settings (default export)
   login-security.tsx           section on Login security
-  zh.ts                        its strings, merged into the locale
+  zh.ts                        its strings (zh, zhPatterns), merged into the locale
 ```
 
 A plugin with nothing per workspace (a storage driver read from env, say) still has a `modules/<name>/module.go`, a few lines that list its package, so installing is always the same one line.
@@ -55,40 +56,47 @@ The reference plugin is Feishu. Its package shows both kinds of integration a pa
 
 ## Writing the app module
 
-The module lists its package and fills in the hooks it needs:
+The module lists its package and fills in the hooks it needs. Feishu's ([modules/feishu/module.go](../modules/feishu/module.go)):
 
 ```go
 var Module = module.Module{
 	Name:     "feishu",
-	Packages: []laravel.Package{feishu.New()},
+	Packages: func() []laravel.Package { return []laravel.Package{feishuplugin.New()} },
 	Tenant: module.Console{
-		Routes:   routes, // its settings forms: /settings/feishu-bot, /login-security/feishu
-		Settings: []module.SettingsSection{botSection, loginSection},
+		Routes:   routes, // its forms: /settings/feishu-bot, /login-security/feishu
+		Sections: []module.Section{botSection, loginSection},
 	},
 	GroupChannels:  []module.GroupChannel{botChannel},
 	LoginProviders: []module.LoginProvider{workspaceLogin},
 }
 ```
 
+`Packages` is a function so each `bootstrap.Options()` call builds new packages, and tests never share one. Inside the module, import the package under an alias (`feishuplugin "plugins/feishu"`), since the two share a name.
+
 ### Hooks
 
-The hook types live in `internal/module` and use framework types only, so foundation code depends on no plugin.
+The hook types live in [internal/module/hooks.go](../internal/module/hooks.go) and use framework types only, so foundation code depends on no plugin.
 
 | Hook | Read by | Used for |
 | --- | --- | --- |
-| `Module.Packages` | `bootstrap.Options` | The framework packages to install. Social providers a package registers and has credentials for become login page buttons, as before. |
-| `Module.GroupChannels` | `actions.NotifyWorkspaceGroup` / `NotifyOperatorsGroup` | Team alerts (a plan ending, a failed tenant operation): each channel gives the workspace's route and the operators' route (from env), or none, and the message to send. An alert goes to every configured channel. |
-| `Module.LoginProviders` | `handlers/sociallogin` | Logins with an app each workspace configures: which providers it adds to the login page, the redirect and profile for a provider it owns, and the reason shown when it refuses a person. Providers configured only by env need no hook. |
-| `Module.WorkspaceMail` | `mails.Workspace` | The workspace's own mail transport, when its plan and settings give it one; otherwise the platform's `MAIL_MAILER` sends. |
-| `Console.Settings` | Settings and Login security pages | A section: its key, which page it goes on, and the props it loads. The page renders `resources/js/modules/<name>/<page>.tsx` for each section whose props the server sent. |
+| `Module.Packages` | `bootstrap.Options` | The framework packages to install. Social providers a package registers and has credentials for become login page buttons (`services.New` collects them through the package's `SocialLogins` method). |
+| `Module.GroupChannels` | `actions.NotifyWorkspaceGroup` / `NotifyOperatorsGroup` | Team alerts (a plan ending, a failed tenant operation). A `GroupChannel` names its notification channel, loads the workspace's route (`Workspace`), reads the operators' route from env at boot (`Operators`), and builds its message (`Message`); a nil route means none. An alert goes to every channel that has a route. |
+| `Module.LoginProviders` | `handlers/sociallogin` | Logins with an app each workspace configures. A `LoginProvider` lists the provider names it serves and returns the workspace's own app for one (`Workspace`: its redirect and profile), or nil; `Refused` words the message for a person it turned away. For these providers the app configured in env signs people in on the platform console only. Providers configured only by env need no hook. |
+| `Module.WorkspaceMail` | `mails.Workspace` | Sends a workspace's email through its own server, reporting `handled` false when the workspace has none or its plan doesn't allow one; the platform's `MAIL_MAILER` sends it then, and also takes password reset and verification emails the server failed. One module at most. |
+| `Console.Sections` | Settings and Login security pages | A `Section` names its page (`"settings"`, `"login-security"`) and loads its props, or nil to hide it. The page receives `sections` (`[{module, props}]`) and renders `resources/js/modules/<module>/<page>.tsx` for each, through `components/module-sections.tsx`. |
+| `Console.Routes`, `Console.Migrations`, `Module.Features` | as for any module | The plugin's forms, its own tables, and its plan entitlements (`custom_mail` belongs to `modules/smtp`). |
 
 SMS, storage and payment plugins add their hooks (an SMS channel, a media disk driver, a billing payment provider) when the first one is built. Don't add a hook before a plugin needs it.
 
 ### Where its settings live
 
-A setting for the whole install (the operators' group, OAuth credentials) is an env var the package reads. A setting each workspace chooses (its own Feishu group) belongs to the app module: stored in the settings key-value table under keys prefixed with the plugin's name (`feishu_bot_webhook`), or in tables of its own through `Console.Migrations`, and passed to the package per send. One driver, one configuration per workspace, never one package instance per workspace.
+A setting for the whole install (the operators' group, OAuth credentials) is an env var the package reads, or the module reads at boot (`GroupChannel.Operators`). A setting each workspace chooses (its own Feishu group) belongs to the app module: stored in the settings key-value table under keys prefixed with the plugin's name (`feishu_bot_webhook`, through `settings.Map` / `settings.PutMany`), or in tables of its own through `Console.Migrations`, and passed to the package per send. One driver, one configuration per workspace, never one package instance per workspace.
 
-A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and stores secrets encrypted (`crypt.EncryptString`). Plan entitlements a plugin needs (`custom_mail` for a workspace's own server) are the module's `Features`.
+A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and stores secrets encrypted (`crypt.EncryptString`).
+
+### Frontend
+
+Each file in `resources/js/modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. Strings go in its `zh.ts` as `export const zh` (and `zhPatterns` for messages with values in them); `lib/i18n` merges every module's. Keep strings other pages share in `lib/locales/zh.ts`.
 
 ## Installing
 
@@ -105,7 +113,7 @@ A plugin that accepts a URL from a settings page must restrict where it sends (`
 
 ## Removing
 
-A plugin you don't need is off already while its env vars are unset: a package with no credentials registers nothing, and its settings sections hide. To take it out of the build:
+A plugin you don't need is off already while its env vars are unset: a package with no credentials registers nothing, and the workspace forms it adds do nothing until someone fills them in. To take it out of the build:
 
 1. Delete `feishu.Module` from `bootstrap/app.go`.
 2. Delete its directories: `modules/feishu`, `resources/js/modules/feishu`, and `plugins/feishu` if it lives in this repository.
@@ -113,13 +121,13 @@ A plugin you don't need is off already while its env vars are unset: a package w
 4. Delete its variables from `.env.example` and `.env`.
 5. `go build ./... && npm run types:check`. Nothing else names the plugin, so both pass; a failure means code outside the plugin reached into it, which `go test ./tests/lint` also reports.
 
-What a removed plugin stored stays in each database: its settings keys and tables, which nothing reads any more. Migrations are forward-only, so dropping its tables is a new migration of the app's, if you want them gone.
+What a removed plugin stored stays in each database: its settings keys and tables, which nothing reads any more. Migrations are forward-only, so dropping its tables is a new migration of the app's, if you want them gone. Removing SMTP also removes the `smtp` mailer: point `MAIL_MAILER` at another one first.
 
 ## Testing
 
 The package tests itself from its own directory (`cd plugins/feishu && go test ./...`; CI runs every `plugins/*`). Build a minimal app with `laraveltest.New(t, laravel.Options{Packages: ...})`, and point external APIs at an `httptest.Server` through the package's config.
 
-The app module's feature tests sit in the module (`modules/feishu/*_test.go`, package `feishu_test`, `tests.New(t)`), not in `tests/feature`, so they leave with it. Use `FakeSocial` for logins and `smtptest` for mail.
+The app module's feature tests sit in the module (`modules/feishu/*_test.go`, package `feishu_test`), not in `tests/feature`, so they leave with it; `go test ./...` runs them. They use the helpers `app/tests` shares with `tests/feature` (`tests.Seeded`, `tests.ProvisionAcme`, `tests.Section` for a page section's props…), `FakeSocial` for logins and `plugins/smtp/smtptest` for mail. An `export_test.go` exposes what they need of the module's unexported code.
 
 ## Publishing
 

@@ -1,24 +1,14 @@
 package notifications
 
-import (
-	"go.laravel.com/notification"
-
-	"plugins/feishu"
-)
+import "go.laravel.com/notification"
 
 // GroupNotice is a team alert posted to a group chat rather than to a user.
+// Message is the post in the form its channel takes, from a
+// module.GroupChannel.
 type GroupNotice struct {
-	Title string
-	Body  string
+	Message any
 }
 
 func (n GroupNotice) Messages(notification.Routes) (notification.Messages, error) {
-	return notification.Messages{
-		Channels: []any{feishu.BotMessage{Title: n.Title, Text: n.Body}},
-	}, nil
-}
-
-// FeishuGroup addresses a GroupNotice to a Feishu group bot.
-func FeishuGroup(route feishu.BotRoute) notification.Routes {
-	return notification.Routes{feishu.BotChannelName: route}
+	return notification.Messages{Channels: []any{n.Message}}, nil
 }

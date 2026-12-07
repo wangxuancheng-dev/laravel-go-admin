@@ -9,9 +9,8 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/mail"
 
-	"app/internal/features"
+	"app/internal/module"
 	"app/internal/tenancy"
-	"app/modules/settings"
 )
 
 // WorkspaceMailer is the name of the mailer that workspace email goes
@@ -28,10 +27,10 @@ func Mailer(ctx context.Context) *mail.Mailer {
 }
 
 // Workspace sends a workspace's email when it's delivered, in the request or
-// later on a queue worker: through the workspace's own server while its plan
-// includes custom mail, else through the platform's mailer. Deciding then,
-// rather than when the email was queued, follows a server saved or removed
-// in between.
+// later on a queue worker: through the workspace's own server when a module
+// provides one (module.WorkspaceMail) and the workspace set it up, else
+// through the platform's mailer. Deciding then, rather than when the email
+// was queued, follows a server saved or removed in between.
 type Workspace struct{}
 
 // critical are the emails a person needs to get back in. When the
@@ -41,28 +40,22 @@ var critical = []string{"auth.ResetPasswordEmail", "auth.VerificationEmail"}
 
 func (Workspace) Send(ctx context.Context, email *mail.Email) error {
 	return tenancy.BindConsole(ctx, func(ctx context.Context) error {
-		if !tenancy.OnTenantDatabase(ctx) {
+		own := module.WorkspaceMailer()
+		if !tenancy.OnTenantDatabase(ctx) || own == nil {
 			return platform(ctx, email)
 		}
-		server, ok, err := settings.LoadMailServer(ctx)
-		if err != nil {
-			return err
-		}
-		if !ok || !features.Enabled(ctx, features.CustomMail) {
+		handled, err := own(ctx, email)
+		if !handled {
+			if err != nil {
+				return err
+			}
 			return platform(ctx, email)
 		}
-
-		own := *email
-		own.From = server.From(email.From.Name)
-		sendErr := server.Transport(ctx).Send(ctx, &own)
-		if err := settings.RecordMailError(ctx, sendErr); err != nil {
+		if err != nil && slices.Contains(critical, email.MailableName) {
 			laravel.Report(ctx, err)
-		}
-		if sendErr != nil && slices.Contains(critical, email.MailableName) {
-			laravel.Report(ctx, sendErr)
 			return platform(ctx, email)
 		}
-		return sendErr
+		return err
 	})
 }
 

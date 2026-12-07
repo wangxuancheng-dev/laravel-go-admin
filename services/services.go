@@ -6,10 +6,11 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
+	"go.laravel.com/notification"
 
 	"app/internal/captcha"
+	"app/internal/module"
 	"app/internal/tenancy"
-	"plugins/feishu"
 )
 
 type Services struct {
@@ -17,7 +18,8 @@ type Services struct {
 	tenancy      tenancy.Config
 	pool         *tenancy.Pool
 	socialLogins []string
-	operatorsBot feishu.BotRoute
+	// operatorGroups are the operators' group chats, by notification channel.
+	operatorGroups notification.Routes
 	// privateMailServers lets workspaces send through servers on private
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
@@ -36,15 +38,17 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 	return func(env *config.Env, app *laravel.App) Services {
 		cfg := tenancy.ConfigFromEnv(env)
 		s := Services{
-			captcha: captcha.ConfigFromEnv(env),
-			tenancy: cfg,
-			pool:    tenancy.NewPool(cfg.MaxConnections),
-			operatorsBot: feishu.BotRoute{
-				Webhook: env.String("FEISHU_BOT_WEBHOOK", ""),
-				Secret:  env.String("FEISHU_BOT_SECRET", ""),
-			},
+			captcha:            captcha.ConfigFromEnv(env),
+			tenancy:            cfg,
+			pool:               tenancy.NewPool(cfg.MaxConnections),
+			operatorGroups:     notification.Routes{},
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
+		}
+		for _, channel := range module.GroupChannels() {
+			if route := channel.Operators(env); route != nil {
+				s.operatorGroups[channel.Channel] = route
+			}
 		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
@@ -76,9 +80,9 @@ func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
 // registered and have credentials for.
 func (s *Services) SocialLogins() []string { return s.socialLogins }
 
-// OperatorsFeishuBot is the platform operators' Feishu group, from
-// FEISHU_BOT_WEBHOOK; the zero route when unset.
-func (s *Services) OperatorsFeishuBot() feishu.BotRoute { return s.operatorsBot }
+// OperatorGroups are the platform operators' group chats configured in env,
+// by notification channel.
+func (s *Services) OperatorGroups() notification.Routes { return s.operatorGroups }
 
 // PrivateMailServers reports whether a workspace's own mail server may be on
 // a private address (WORKSPACE_MAIL_PRIVATE_SERVERS).

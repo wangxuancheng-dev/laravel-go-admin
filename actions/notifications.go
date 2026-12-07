@@ -12,13 +12,12 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
 
+	"app/internal/module"
 	"app/internal/softdelete"
 	"app/mails"
 	"app/models"
-	"app/modules/settings"
 	"app/notifications"
 	"app/services"
-	"plugins/feishu"
 )
 
 func NotifyUser(ctx context.Context, userID int64, typ, title, body string) error {
@@ -85,29 +84,36 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 	return errors.Join(errs...)
 }
 
-// NotifyWorkspaceGroup posts a team alert to the workspace's Feishu group,
-// when one is set. A failure is reported, not returned: the people were
-// already notified, and a retry would notify them twice.
+// NotifyWorkspaceGroup posts a team alert to each group chat the workspace
+// set up, such as a Feishu group. A failure is reported, not returned: the
+// people were already notified, and a retry would notify them twice.
 func NotifyWorkspaceGroup(ctx context.Context, title, body string) {
-	route, err := settings.LoadFeishuBotRoute(ctx)
-	if err != nil {
-		laravel.Report(ctx, err)
-		return
+	for _, channel := range module.GroupChannels() {
+		route, err := channel.Workspace(ctx)
+		if err != nil {
+			laravel.Report(ctx, err)
+			continue
+		}
+		if route != nil {
+			notifyGroup(ctx, channel, route, title, body)
+		}
 	}
-	notifyGroup(ctx, route, title, body)
 }
 
-// NotifyOperatorsGroup posts a platform alert to the operators' Feishu group
-// (FEISHU_BOT_WEBHOOK), when one is set.
+// NotifyOperatorsGroup posts a platform alert to the operators' group chats
+// configured in env.
 func NotifyOperatorsGroup(ctx context.Context, title, body string) {
-	notifyGroup(ctx, services.From(ctx).OperatorsFeishuBot(), title, body)
+	routes := services.From(ctx).OperatorGroups()
+	for _, channel := range module.GroupChannels() {
+		if route, ok := routes[channel.Channel]; ok {
+			notifyGroup(ctx, channel, route, title, body)
+		}
+	}
 }
 
-func notifyGroup(ctx context.Context, route feishu.BotRoute, title, body string) {
-	if route.Webhook == "" {
-		return
-	}
-	if err := notification.Send(ctx, notifications.GroupNotice{Title: title, Body: body}, notifications.FeishuGroup(route)); err != nil {
+func notifyGroup(ctx context.Context, channel module.GroupChannel, route any, title, body string) {
+	notice := notifications.GroupNotice{Message: channel.Message(title, body)}
+	if err := notification.Send(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }
