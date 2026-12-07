@@ -7,15 +7,27 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 
+type AlertChat = { alert: string; chat_id: string };
+
 type TelegramChat = {
     chat_id: string;
     has_token: boolean;
+    alerts: AlertChat[];
 };
 
 export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
     const t = useT();
     const editable = useCan()('settings.manage');
-    const form = useForm({ chat_id: chat.chat_id, token: '' });
+    const form = useForm({ chat_id: chat.chat_id, token: '', alerts: chat.alerts });
+    const errors = form.errors as Record<string, string | undefined>;
+    const saved = chat.has_token && (chat.chat_id !== '' || chat.alerts.some((alert) => alert.chat_id !== ''));
+
+    function setAlertChat(index: number, chatId: string) {
+        form.setData(
+            'alerts',
+            form.data.alerts.map((alert, i) => (i === index ? { ...alert, chat_id: chatId } : alert)),
+        );
+    }
     const [testing, setTesting] = useState(false);
 
     function submit(event: FormEvent) {
@@ -49,7 +61,7 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
                         id="telegram_chat_id"
                         label={t('Chat ID')}
                         placeholder="-1001234567890"
-                        hint={t('Add the bot to the group or channel first. Leave empty to turn this off.')}
+                        hint={t('Add the bot to each group or channel first.')}
                         autoComplete="off"
                         disabled={!editable}
                         value={form.data.chat_id}
@@ -68,12 +80,35 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
                         onChange={(e) => form.setData('token', e.target.value)}
                         error={form.errors.token}
                     />
+                    {form.data.alerts.length > 0 ? (
+                        <div className="space-y-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+                            <div>
+                                <p className="text-sm font-medium">{t('Per alert type')}</p>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                    {t('Leave empty to use the chat above.')}
+                                </p>
+                            </div>
+                            {form.data.alerts.map((alert, index) => (
+                                <TextField
+                                    key={alert.alert}
+                                    id={`telegram_chat_${alert.alert}`}
+                                    label={t(alert.alert)}
+                                    placeholder="-1001234567890"
+                                    autoComplete="off"
+                                    disabled={!editable}
+                                    value={alert.chat_id}
+                                    onChange={(e) => setAlertChat(index, e.target.value)}
+                                    error={errors[`alerts.${index}.chat_id`]}
+                                />
+                            ))}
+                        </div>
+                    ) : null}
                 </CardContent>
             </Card>
             {editable ? (
                 <div className="flex gap-2">
                     <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
-                    {chat.chat_id && chat.has_token ? (
+                    {saved ? (
                         <Button type="button" variant="outline" disabled={testing || form.isDirty} onClick={sendTest}>
                             {testing ? t('Sending...') : t('Send test message')}
                         </Button>

@@ -3,6 +3,9 @@ package module
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
@@ -14,18 +17,61 @@ import (
 // The hooks below are how plugins (docs/plugins.md) reach the app's login,
 // alerts, mail and pages. Foundation code reads them and never names a plugin.
 
-// GroupChannel posts team alerts, such as a plan ending, to a group chat.
+// GroupChannel posts team alerts, such as a plan ending, to group chats.
 type GroupChannel struct {
 	// Channel names the notification channel the posts go through.
 	Channel string
-	// Workspace loads the current workspace's group: nil when it has none.
-	// Optional, for a channel that only the operators use.
-	Workspace func(ctx context.Context) (route any, err error)
-	// Operators reads the platform operators' group from env at boot: nil
-	// when unset. Optional, for a channel only workspaces use.
-	Operators func(env *config.Env) any
+	// Workspace loads the current workspace's groups. Optional, for a
+	// channel that only the operators use.
+	Workspace func(ctx context.Context) (GroupRoutes, error)
+	// Operators reads the platform operators' groups from env at boot.
+	// Optional, for a channel only workspaces use.
+	Operators func(env *config.Env) GroupRoutes
 	// Message is the channel's post for an alert.
 	Message func(title, body string) any
+}
+
+// GroupRoutes are where a channel posts each alert: the group for its alert
+// type (Console.GroupAlerts) in ByAlert, else Default. A nil route posts
+// nothing. Routes must be comparable, such as structs of strings.
+type GroupRoutes struct {
+	Default any
+	ByAlert map[string]any
+}
+
+// For returns the route for alert, or nil.
+func (r GroupRoutes) For(alert string) any {
+	if route, ok := r.ByAlert[alert]; ok {
+		return route
+	}
+	return r.Default
+}
+
+// All lists every route once, Default first, such as for a test message.
+func (r GroupRoutes) All() []any {
+	var all []any
+	if r.Default != nil {
+		all = append(all, r.Default)
+	}
+	for _, alert := range slices.Sorted(maps.Keys(r.ByAlert)) {
+		if route := r.ByAlert[alert]; route != nil && !slices.Contains(all, route) {
+			all = append(all, route)
+		}
+	}
+	return all
+}
+
+// ParseAlertMap reads an env value that gives a value per alert type, such
+// as "plan.ending=-100111, tenant_operation.failed=-100222".
+func ParseAlertMap(value string) map[string]string {
+	out := map[string]string{}
+	for pair := range strings.SplitSeq(value, ",") {
+		alert, v, ok := strings.Cut(pair, "=")
+		if alert, v = strings.TrimSpace(alert), strings.TrimSpace(v); ok && alert != "" && v != "" {
+			out[alert] = v
+		}
+	}
+	return out
 }
 
 // LoginProvider is a social login each workspace can point at an app of its
@@ -84,6 +130,16 @@ func GroupChannels() []GroupChannel {
 	var all []GroupChannel
 	for _, m := range registered {
 		all = append(all, m.GroupChannels...)
+	}
+	return all
+}
+
+// GroupAlerts are the alert types posted to group chats in scope's console,
+// which a channel may send to separate groups.
+func GroupAlerts(scope Scope) []string {
+	var all []string
+	for _, m := range registered {
+		all = append(all, m.console(scope).GroupAlerts...)
 	}
 	return all
 }

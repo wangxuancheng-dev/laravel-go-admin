@@ -126,6 +126,7 @@ var Module = module.Module{
 		API:           webhookAPIRoutes,
 		WebhookEvents: []string{events.UserCreated{}.WebhookEvent()},
 		Notifications: notificationEvents,
+		GroupAlerts:   []string{models.NotifyPlanEnding},
 	},
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
@@ -142,6 +143,7 @@ var Module = module.Module{
 			profileRoutes(route, "/platform", "platform.")
 		},
 		Notifications: notificationEvents,
+		GroupAlerts:   []string{models.NotifyPlanEnding},
 	},
 	SharedAPI: accountAPIRoutes,
 }

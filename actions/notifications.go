@@ -84,37 +84,37 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 	return errors.Join(errs...)
 }
 
-// NotifyWorkspaceGroup posts a team alert to each group chat the workspace
-// set up, such as a Feishu group. A failure is reported, not returned: the
-// people were already notified, and a retry would notify them twice.
-func NotifyWorkspaceGroup(ctx context.Context, title, body string) {
+// NotifyWorkspaceGroup posts a team alert to the group chats the workspace
+// set up for alert, an alert type its module declares in
+// Console.GroupAlerts. A failure is reported, not returned: the people were
+// already notified, and a retry would notify them twice.
+func NotifyWorkspaceGroup(ctx context.Context, alert, title, body string) {
 	for _, channel := range module.GroupChannels() {
 		if channel.Workspace == nil {
 			continue
 		}
-		route, err := channel.Workspace(ctx)
+		routes, err := channel.Workspace(ctx)
 		if err != nil {
 			laravel.Report(ctx, err)
 			continue
 		}
-		if route != nil {
-			notifyGroup(ctx, channel, route, title, body)
-		}
+		notifyGroup(ctx, channel, routes.For(alert), title, body)
 	}
 }
 
 // NotifyOperatorsGroup posts a platform alert to the operators' group chats
-// configured in env.
-func NotifyOperatorsGroup(ctx context.Context, title, body string) {
+// configured in env for alert.
+func NotifyOperatorsGroup(ctx context.Context, alert, title, body string) {
 	routes := services.From(ctx).OperatorGroups()
 	for _, channel := range module.GroupChannels() {
-		if route, ok := routes[channel.Channel]; ok {
-			notifyGroup(ctx, channel, route, title, body)
-		}
+		notifyGroup(ctx, channel, routes[channel.Channel].For(alert), title, body)
 	}
 }
 
 func notifyGroup(ctx context.Context, channel module.GroupChannel, route any, title, body string) {
+	if route == nil {
+		return
+	}
 	notice := notifications.GroupNotice{Message: channel.Message(title, body)}
 	if err := notification.Send(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
 		laravel.Report(ctx, err)

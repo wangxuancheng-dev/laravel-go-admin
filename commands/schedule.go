@@ -159,7 +159,7 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 
 	body := fmt.Sprintf("The %s %s of %s (%s) ends on %s.", tenant.Plan, what, tenant.Name, tenant.Code, at)
 	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage", models.NotifyPlanEnding, title, body)
-	actions.NotifyOperatorsGroup(ctx, title, body)
+	actions.NotifyOperatorsGroup(ctx, models.NotifyPlanEnding, title, body)
 	if tenant.Status != models.TenantReady {
 		return err
 	}
@@ -170,6 +170,6 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 	}
 	body = fmt.Sprintf("Your %s %s ends on %s. Renew to keep its features.", tenant.Plan, what, at)
 	err = errors.Join(err, actions.NotifyUsersWith(tenantCtx, "billing.manage", models.NotifyPlanEnding, title, body))
-	actions.NotifyWorkspaceGroup(tenantCtx, title, body)
+	actions.NotifyWorkspaceGroup(tenantCtx, models.NotifyPlanEnding, title, body)
 	return err
 }

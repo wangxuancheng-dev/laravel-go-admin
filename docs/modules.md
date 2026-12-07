@@ -54,6 +54,7 @@ var Module = module.Module{
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `resources/js/modules/<module>/<page>.tsx`. |
+| `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
 | `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server. See [plugins.md](plugins.md#hooks). |
 
 ## Adding a module

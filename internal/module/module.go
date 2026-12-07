@@ -113,6 +113,9 @@ type Console struct {
 	Notifications []string
 	// Sections are parts the module adds to this console's pages.
 	Sections []Section
+	// GroupAlerts are the alert types (notification event keys) the module
+	// posts to group chats in this console, through actions.Notify*Group.
+	GroupAlerts []string
 }
 
 type Module struct {

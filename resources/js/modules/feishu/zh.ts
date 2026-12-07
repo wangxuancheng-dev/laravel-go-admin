@@ -1,6 +1,7 @@
 /** Chinese for the feishu plugin's strings, merged into the locale by lib/i18n. */
 export const zh: Record<string, string> = {
     'Feishu group': '飞书群',
+    'Leave empty to use the group above.': '留空则发到上面的群。',
     'Team alerts, such as a plan ending, are also posted to this group by its custom bot.':
         '套餐即将到期等团队提醒也会通过群里的自定义机器人发到这个群。',
     'Webhook URL': 'Webhook 地址',

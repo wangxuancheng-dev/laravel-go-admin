@@ -12,8 +12,10 @@ import (
 	"app/actions"
 	"app/events"
 	"app/listeners"
+	"app/models"
 	"app/modules/telegram"
 	"app/tests"
+	telegramplugin "plugins/telegram"
 )
 
 const (
@@ -36,6 +38,17 @@ func postedText(t *testing.T, req *httpclienttest.Request) string {
 	return body["text"].(string)
 }
 
+// defaultRoute is the workspace's default chat, or the zero route.
+func defaultRoute(t *testing.T, client *laraveltest.Client) telegramplugin.Route {
+	t.Helper()
+	routes, err := telegram.LoadRoutes(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	route, _ := routes.Default.(telegramplugin.Route)
+	return route
+}
+
 func TestAdminSavesTheTelegramChatWithAnEncryptedToken(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 
@@ -43,9 +56,8 @@ func TestAdminSavesTheTelegramChatWithAnEncryptedToken(t *testing.T) {
 
 	client.AssertDatabaseHas("settings", db.Values{"key": telegram.KeyChatID, "value": chatID})
 	client.AssertDatabaseMissing("settings", db.Values{"key": telegram.KeyBotToken, "value": botToken})
-	route, err := telegram.LoadRoute(client.Context())
-	if err != nil || route.Token != botToken || route.ChatID != chatID {
-		t.Fatalf("route = %+v, %v", route, err)
+	if route := defaultRoute(t, client); route.Token != botToken || route.ChatID != chatID {
+		t.Fatalf("route = %+v", route)
 	}
 	page := client.ActingAs(&admin).Get("/settings").AssertOK()
 	chat := tests.Section(t, page, "telegram")["chat"].(map[string]any)
@@ -65,7 +77,7 @@ func TestAnEmptyTokenKeepsTheSavedOneAndAnEmptyChatTurnsItOff(t *testing.T) {
 	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
 
 	acting.Put("/settings/telegram", url.Values{"chat_id": {"@acme_alerts"}}).AssertRedirect("/settings")
-	if route, _ := telegram.LoadRoute(client.Context()); route.Token != botToken || route.ChatID != "@acme_alerts" {
+	if route := defaultRoute(t, client); route.Token != botToken || route.ChatID != "@acme_alerts" {
 		t.Fatalf("route = %+v", route)
 	}
 
@@ -112,7 +124,7 @@ func TestARefusalIsShownWithoutTheToken(t *testing.T) {
 	res := acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings")
 
 	flash := res.Flash[string]("error")
-	if !strings.HasPrefix(flash, "Telegram refused the message: ") || strings.Contains(flash, "AAH-demo") {
+	if !strings.HasPrefix(flash, "Telegram refused the message to "+chatID+": ") || strings.Contains(flash, "AAH-demo") {
 		t.Fatalf("flash = %q", flash)
 	}
 }
@@ -121,11 +133,11 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 
-	actions.NotifyWorkspaceGroup(client.Context(), "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
 	api.AssertNothingSent()
 
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
-	actions.NotifyWorkspaceGroup(client.Context(), "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
 
 	api.AssertSentCount(1)
 	if got := postedText(t, api.Sent()[0]); got != "<b>Plan ending soon</b>\nYour pro plan ends soon." {
@@ -149,6 +161,66 @@ func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
 	api.AssertSentCount(1)
 	body, _ := api.Sent()[0].JSON[map[string]any]()
 	if body["chat_id"] != "-100999" || !strings.HasPrefix(body["text"].(string), "<b>Tenant operation failed</b>") {
+		t.Fatalf("body = %v", body)
+	}
+}
+
+func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	api := telegramAccepts(client)
+	acting := client.ActingAs(&admin)
+
+	acting.PutJSON("/settings/telegram", map[string]any{
+		"chat_id": chatID,
+		"token":   botToken,
+		"alerts":  []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
+	}).AssertRedirect("/settings")
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	body, _ := api.Sent()[0].JSON[map[string]any]()
+	if body["chat_id"] != "-100777" {
+		t.Fatalf("posted to %v, want the alert's own chat", body["chat_id"])
+	}
+
+	acting.Post("/settings/telegram/test", nil).AssertFlash("status", "Test message sent.")
+	api.AssertSentCount(3)
+}
+
+func TestAnAlertChatAloneIsEnough(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	api := telegramAccepts(client)
+
+	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
+		"token":  botToken,
+		"alerts": []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
+	}).AssertRedirect("/settings")
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), "something.else", "Other", "Not routed anywhere.")
+	api.AssertSentCount(1)
+}
+
+func TestTheFormRefusesAnUnknownAlertType(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
+		"chat_id": chatID, "token": botToken,
+		"alerts": []map[string]any{{"alert": "nonsense", "chat_id": "-100777"}},
+	}).AssertInvalid("alerts.0.alert")
+}
+
+func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+		"TELEGRAM_BOT_TOKEN": botToken,
+		"TELEGRAM_CHAT_IDS":  models.NotifyOperationFailed + "=-100222",
+	}))
+	api := telegramAccepts(client)
+
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "no default chat, so not sent")
+
+	api.AssertSentCount(1)
+	if body, _ := api.Sent()[0].JSON[map[string]any](); body["chat_id"] != "-100222" {
 		t.Fatalf("body = %v", body)
 	}
 }

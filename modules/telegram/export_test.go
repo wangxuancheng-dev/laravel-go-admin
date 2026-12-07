@@ -1,3 +1,3 @@
 package telegram
 
-var LoadRoute = loadRoute
+var LoadRoutes = loadRoutes

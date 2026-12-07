@@ -1125,6 +1125,7 @@ export const zh: Record<string, string> = {
     'Set. Leave empty to keep it.': '已设置，留空则保持不变。',
     'Test message sent.': '测试消息已发送。',
     'Send test message': '发送测试消息',
+    'Per alert type': '按提醒类型',
 };
 
 /** Field names as the server words them in validation messages. */

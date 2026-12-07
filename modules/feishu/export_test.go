@@ -1,6 +1,6 @@
 package feishu
 
 var (
-	LoadBotRoute    = loadBotRoute
+	LoadRoutes      = loadRoutes
 	LoadLoginConfig = loadLoginConfig
 )

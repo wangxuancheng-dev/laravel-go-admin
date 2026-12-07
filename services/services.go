@@ -6,7 +6,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
-	"go.laravel.com/notification"
 
 	"app/internal/captcha"
 	"app/internal/module"
@@ -19,7 +18,7 @@ type Services struct {
 	pool         *tenancy.Pool
 	socialLogins []string
 	// operatorGroups are the operators' group chats, by notification channel.
-	operatorGroups notification.Routes
+	operatorGroups map[string]module.GroupRoutes
 	// privateMailServers lets workspaces send through servers on private
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
@@ -41,16 +40,13 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			captcha:            captcha.ConfigFromEnv(env),
 			tenancy:            cfg,
 			pool:               tenancy.NewPool(cfg.MaxConnections),
-			operatorGroups:     notification.Routes{},
+			operatorGroups:     map[string]module.GroupRoutes{},
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 		}
 		for _, channel := range module.GroupChannels() {
-			if channel.Operators == nil {
-				continue
-			}
-			if route := channel.Operators(env); route != nil {
-				s.operatorGroups[channel.Channel] = route
+			if channel.Operators != nil {
+				s.operatorGroups[channel.Channel] = channel.Operators(env)
 			}
 		}
 		for _, p := range packages {
@@ -85,7 +81,7 @@ func (s *Services) SocialLogins() []string { return s.socialLogins }
 
 // OperatorGroups are the platform operators' group chats configured in env,
 // by notification channel.
-func (s *Services) OperatorGroups() notification.Routes { return s.operatorGroups }
+func (s *Services) OperatorGroups() map[string]module.GroupRoutes { return s.operatorGroups }
 
 // PrivateMailServers reports whether a workspace's own mail server may be on
 // a private address (WORKSPACE_MAIL_PRIVATE_SERVERS).

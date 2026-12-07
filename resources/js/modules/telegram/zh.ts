@@ -4,8 +4,8 @@ export const zh: Record<string, string> = {
     'Team alerts, such as a plan ending, are also posted to this chat by its bot.':
         '套餐即将到期等团队提醒也会由机器人发到这个群组或频道。',
     'Chat ID': 'Chat ID',
-    'Add the bot to the group or channel first. Leave empty to turn this off.':
-        '请先把机器人加入群组或频道。留空则关闭。',
+    'Add the bot to each group or channel first.': '请先把机器人加入每个群组或频道。',
+    'Leave empty to use the chat above.': '留空则发到上面的群组。',
     'Bot token': '机器人 Token',
     'From @BotFather.': '在 @BotFather 创建机器人时获得。',
     'Telegram chat saved.': 'Telegram 群组设置已保存。',
@@ -17,4 +17,6 @@ export const zh: Record<string, string> = {
         '请填写 @BotFather 给出的机器人 Token，例如 123456789:AA…。',
 };
 
-export const zhPatterns: [RegExp, string][] = [[/^Telegram refused the message: (.+)$/, 'Telegram 拒绝了这条消息：$1']];
+export const zhPatterns: [RegExp, string][] = [
+    [/^Telegram refused the message to (\S+): (.+)$/, 'Telegram 拒绝了发往 $1 的消息：$2'],
+];
