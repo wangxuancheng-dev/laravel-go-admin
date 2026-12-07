@@ -45,14 +45,10 @@ Follow the layout of `plugins/feishu` and `plugins/smtp`.
 - WeCom / DingTalk: login + bot notification channel (mirror the feishu plugin), completing the three major Chinese IMs
 - SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
 - Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth
-- WeChat Pay / Alipay: payments for Chinese customers; billing is tied to Stripe, so extract a payment interface first, one plugin per provider behind a `Module.PaymentProviders` hook. Billing keeps plans, subscription state, invoices and activation; a provider plugin only creates payments, verifies callbacks, queries and refunds. Design the interface against Stripe, WeChat Pay and Alipay together, since they differ enough to cover most providers:
-  - Checkout returns one of a redirect URL, a QR code or client-side parameters, and the page renders by kind
-  - Billing runs the subscription cycle itself; providers need only one-off payments, with native subscriptions as an optional capability
-  - Each provider registers its own callback route (`/payments/<name>/notify`) and turns a verified callback into a common paid / failed event for billing
-  - Refunds (full or partial) and reconciliation are optional capabilities a provider declares; the console shows actions by capability
-  - Amounts in the smallest currency unit plus a currency code
-  - Billing, not each plugin, checks amounts and makes callbacks idempotent
-  - Prefer an aggregator plugin (one plugin, many channels) over a plugin per minor provider; write dedicated plugins only where the aggregator falls short
+- Payments: billing is tied to Stripe today; extract a shared payment core first so any module can charge, not only billing. Three layers:
+  - **Payment core** (foundation): one backend for create / insert payment / callback / query / close / refund. Owns payment records, amount checks, idempotency and the paid / failed state machine; emits those events. Business modules pass a `source` + `source_id` and subscribe to the events—they never call a provider directly.
+  - **Provider plugins** behind a `Module.PaymentProviders` hook: only the channel (create payment, verify callback, query, refund). Design the interface against Stripe, WeChat Pay and Alipay together. Checkout returns one of a redirect URL, a QR code or client-side parameters; each provider registers `/payments/<name>/notify` for its own signature and response shape, then hands a verified result to the core. Refunds and reconciliation are optional capabilities a provider declares. Amounts use the smallest currency unit plus a currency code. Prefer an aggregator plugin (one plugin, many channels) for minor providers; dedicated plugins only where the aggregator falls short.
+  - **Consumers**: `billing` keeps plans, subscription state, invoices and activation (it runs the subscription cycle; providers need only one-off payments, with native subscriptions optional). Later shop / top-up / one-off modules reuse the same core and events without depending on billing or naming a plugin.
 - Sentry / OpenTelemetry: error and trace reporting, before launch
 
 ## Later
