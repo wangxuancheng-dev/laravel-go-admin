@@ -15,11 +15,13 @@ import (
 )
 
 type depositForm struct {
-	Currency  string `json:"currency"`
-	Scale     int64  `json:"scale"`
-	Amount    int64  `json:"amount"`
-	Note      string `json:"note"`
-	Reference string `json:"reference"`
+	Currency     string `json:"currency"`
+	Scale        int64  `json:"scale"`
+	Amount       int64  `json:"amount"`
+	Note         string `json:"note"`
+	Reference    string `json:"reference"`
+	ProofMediaID *int64 `json:"proof_media_id"`
+	TxHash       string `json:"tx_hash"`
 }
 
 func (f *depositForm) Rules() validation.Rules {
@@ -29,6 +31,7 @@ func (f *depositForm) Rules() validation.Rules {
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
 		rule.Field(&f.Note, rule.Max(500)),
 		rule.Field(&f.Reference, rule.Max(120)),
+		rule.Field(&f.TxHash, rule.Max(128)),
 	)
 }
 
@@ -40,12 +43,14 @@ func (f *depositReviewForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.ReviewNote, rule.Max(500)))
 }
 
-type depositListQuery struct {
-	Status string `query:"status"`
+type requestListQuery struct {
+	Q      string `json:"q"`
+	Status string `json:"status"`
 }
 
-func (q *depositListQuery) Rules() validation.Rules {
+func (q *requestListQuery) Rules() validation.Rules {
 	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(50)),
 		rule.Field(&q.Status, rule.In("", DepositPending, DepositApproved, DepositRejected, DepositCancelled)),
 	)
 }
@@ -59,6 +64,9 @@ func DepositStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if form.ProofMediaID != nil && !authz.Can(r, "media.view") && !authz.Can(r, "media.manage") {
+		return web.Abort(403)
+	}
 	requester := ""
 	if user := authz.User(r); user != nil {
 		requester = strings.TrimSpace(user.Email)
@@ -69,6 +77,7 @@ func DepositStore(r *web.Request) *web.Response {
 	if _, err := RequestDeposit(r, DepositInput{
 		Currency: form.Currency, Scale: form.Scale, Amount: form.Amount,
 		Note: form.Note, Reference: form.Reference, Requester: requester,
+		ProofMediaID: form.ProofMediaID, TxHash: form.TxHash,
 	}); err != nil {
 		return web.Fail(err)
 	}
@@ -95,11 +104,14 @@ func DepositDestroy(r *web.Request) *web.Response {
 
 // DepositIndex lists deposit requests across tenants for platform review.
 func DepositIndex(r *web.Request) *web.Response {
-	q, err := r.Query[depositListQuery]()
+	q, err := r.Query[requestListQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
 	query := model.Query[DepositRequest]().OrderByDesc("id")
+	if code := strings.TrimSpace(q.Q); code != "" {
+		query = query.WhereLike("tenant_code", queryutil.EscapeLike(code)+"%", false)
+	}
 	if q.Status != "" {
 		query = query.Where("status", "=", q.Status)
 	}
@@ -109,6 +121,7 @@ func DepositIndex(r *web.Request) *web.Response {
 	}
 	return inertia.Render("platform/wallet/Deposits", inertia.Props{
 		"items":  page.WithQueryString(),
+		"q":      strings.TrimSpace(q.Q),
 		"status": q.Status,
 	})
 }

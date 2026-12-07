@@ -41,6 +41,9 @@ func (m CollectMethod) Currency() string {
 // and return URLs default to this tenant's host and may be overridden by
 // in.Params.
 func (m CollectMethod) Collect(r *web.Request, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
+	if err := AssertMajorInRange(m.Product, in.Amount); err != nil {
+		return Payment{}, module.PaymentCheckoutResult{}, err
+	}
 	in.Params = MergeParams(map[string]string{
 		"callback_url": NotifyURL(r.Root(), m.Product.Provider),
 		"return_url":   r.Root() + tenancy.Path(r, "/pay"),

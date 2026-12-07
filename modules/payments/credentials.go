@@ -64,7 +64,7 @@ func (f *credentialForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.Provider, rule.Required, rule.Func(providerOK)),
-		rule.Field(&f.Currency, rule.Max(8), rule.Func(optionalCurrencyOK)),
+		rule.Field(&f.Currency, rule.Func(optionalCurrencyOK)),
 		rule.Field(&f.Status, rule.In(CredentialActive, CredentialDisabled, "")),
 	)
 }

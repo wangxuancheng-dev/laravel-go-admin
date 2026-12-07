@@ -2,11 +2,14 @@ package wallet
 
 import (
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/authz"
 	"app/internal/module"
 	"app/internal/tenancy"
+	"app/modules/media"
+	"app/modules/payments"
 )
 
 const entryLimit = 100
@@ -38,7 +41,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	canManage := tenancy.From(r).Tenant != nil && authz.Can(r, "wallet.manage")
-	return inertia.Render("admin/wallet/Index", inertia.Props{
+	props := inertia.Props{
 		"accounts":            accounts,
 		"entries":             rows,
 		"deposits":            deposits,
@@ -46,7 +49,20 @@ func Index(r *web.Request) *web.Response {
 		"can_top_up":          topUpAvailable(r),
 		"can_request_deposit": canManage,
 		"can_withdraw":        canManage && len(accounts) > 0,
-	})
+	}
+	if canManage {
+		payouts, err := model.Query[PayoutAccount]().OrderBy("currency").OrderByDesc("is_default").OrderBy("label").OrderBy("id").Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		limits, err := model.Query[AmountLimit]().OrderBy("currency").OrderBy("scale").Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["payout_accounts"], props["limits"], props["banks"] = payouts, limits, payments.Banks()
+		props["private_proof"] = media.Protected(r)
+	}
+	return inertia.Render("admin/wallet/Index", props)
 }
 
 // topUpAvailable is true when the workspace has a payment channel installed,

@@ -112,6 +112,13 @@ func addProductParamsAndRequiresBank(ctx context.Context) error {
 	})
 }
 
+func addProductAmountLimits(ctx context.Context) error {
+	return schema.Alter(ctx, "payment_products", func(table *schema.Blueprint) {
+		table.BigInteger("min_amount").Default(0)
+		table.BigInteger("max_amount").Default(0)
+	})
+}
+
 func createPaymentOfferingsTable(ctx context.Context) error {
 	return schema.Create(ctx, "payment_offerings", func(table *schema.Blueprint) {
 		table.ID()

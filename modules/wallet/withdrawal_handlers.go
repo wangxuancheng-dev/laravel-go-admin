@@ -16,11 +16,14 @@ import (
 )
 
 type withdrawalForm struct {
-	Currency  string `json:"currency"`
-	Scale     int64  `json:"scale"`
-	Amount    int64  `json:"amount"`
-	Note      string `json:"note"`
-	Reference string `json:"reference"`
+	Currency        string `json:"currency"`
+	Scale           int64  `json:"scale"`
+	Amount          int64  `json:"amount"`
+	Note            string `json:"note"`
+	Reference       string `json:"reference"`
+	PayoutAccountID *int64 `json:"payout_account_id"`
+	ProofMediaID    *int64 `json:"proof_media_id"`
+	Address         string `json:"address"`
 }
 
 func (f *withdrawalForm) Rules() validation.Rules {
@@ -28,19 +31,9 @@ func (f *withdrawalForm) Rules() validation.Rules {
 		rule.Field(&f.Currency, rule.Required, rule.Max(16)),
 		rule.Field(&f.Scale, rule.Min(1)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
-		// Reference is the tenant's receiving account (bank / name / number), not a transfer slip.
-		rule.Field(&f.Reference, rule.Required, rule.Max(255)),
+		rule.Field(&f.Reference, rule.Max(255)),
+		rule.Field(&f.Address, rule.Max(255)),
 		rule.Field(&f.Note, rule.Max(500)),
-	)
-}
-
-type withdrawalListQuery struct {
-	Status string `query:"status"`
-}
-
-func (q *withdrawalListQuery) Rules() validation.Rules {
-	return validation.For(q,
-		rule.Field(&q.Status, rule.In("", WithdrawalPending, WithdrawalApproved, WithdrawalRejected, WithdrawalCancelled)),
 	)
 }
 
@@ -53,6 +46,9 @@ func WithdrawalStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if form.ProofMediaID != nil && !authz.Can(r, "media.view") && !authz.Can(r, "media.manage") {
+		return web.Abort(403)
+	}
 	requester := ""
 	if user := authz.User(r); user != nil {
 		requester = strings.TrimSpace(user.Email)
@@ -63,6 +59,7 @@ func WithdrawalStore(r *web.Request) *web.Response {
 	if _, err := RequestWithdrawal(r, WithdrawalInput{
 		Currency: form.Currency, Scale: form.Scale, Amount: form.Amount,
 		Note: form.Note, Reference: form.Reference, Requester: requester,
+		PayoutAccountID: form.PayoutAccountID, ProofMediaID: form.ProofMediaID, Address: form.Address,
 	}); err != nil {
 		if errors.Is(err, ErrInsufficientBalance) {
 			return web.Fail(&web.InputError{Fields: validation.Errors{
@@ -94,11 +91,14 @@ func WithdrawalDestroy(r *web.Request) *web.Response {
 
 // WithdrawalIndex lists withdrawal requests across tenants for platform review.
 func WithdrawalIndex(r *web.Request) *web.Response {
-	q, err := r.Query[withdrawalListQuery]()
+	q, err := r.Query[requestListQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
 	query := model.Query[WithdrawalRequest]().OrderByDesc("id")
+	if code := strings.TrimSpace(q.Q); code != "" {
+		query = query.WhereLike("tenant_code", queryutil.EscapeLike(code)+"%", false)
+	}
 	if q.Status != "" {
 		query = query.Where("status", "=", q.Status)
 	}
@@ -108,6 +108,7 @@ func WithdrawalIndex(r *web.Request) *web.Response {
 	}
 	return inertia.Render("platform/wallet/Withdrawals", inertia.Props{
 		"items":  page.WithQueryString(),
+		"q":      strings.TrimSpace(q.Q),
 		"status": q.Status,
 	})
 }

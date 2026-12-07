@@ -21,9 +21,9 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		AssertInertia("admin/payments/Credentials")
 
 	client.ActingAs(&admin).PostJSON("/payments/credentials", map[string]any{
-		"name":     "Ocean VN",
+		"name":     "Ocean USDT",
 		"provider": "ocean",
-		"currency": "VND",
+		"currency": "USDT-TRC20",
 		"fields": map[string]string{
 			"merchant_sn": "M-TEST",
 			"api_secret":  "secret",
@@ -33,10 +33,10 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 	}).AssertRedirect("/payments/credentials")
 
 	client.AssertDatabaseHas("payment_credentials", db.Values{
-		"name": "Ocean VN", "provider": "ocean", "currency": "VND", "status": "active",
+		"name": "Ocean USDT", "provider": "ocean", "currency": "USDT-TRC20", "status": "active",
 	})
 
-	cred, err := model.Query[payments.Credential]().Where("name", "=", "Ocean VN").First(client.Context())
+	cred, err := model.Query[payments.Credential]().Where("name", "=", "Ocean USDT").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,21 +45,40 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		AssertOK().
 		AssertInertia("admin/payments/Products")
 
-	client.ActingAs(&admin).Post("/payments/products", url.Values{
-		"name":          {"VN QR collect"},
+	form := url.Values{
+		"name":          {"USDT collect"},
 		"provider":      {"ocean"},
 		"credential_id": {strconv.FormatInt(cred.ID, 10)},
 		"direction":     {"collect"},
-		"currency":      {"VND"},
+		"currency":      {"USDT-TRC20"},
 		"pay_method":    {"QR"},
 		"scope_use":     {"storefront"},
 		"amount_scale":  {"10000"},
+		"min_amount":    {"5"},
+		"max_amount":    {"50"},
 		"status":        {"active"},
-	}).AssertRedirect("/payments/products")
+	}
+	as := client.ActingAs(&admin)
+	as.Post("/payments/products", form).AssertRedirect("/payments/products")
+	as.Get("/payments/products?currency=USDT-TRC20").AssertOK().
+		AssertProp("products.0.min_amount", 5).AssertProp("products.0.max_amount", 50)
 
-	client.AssertDatabaseHas("payment_products", db.Values{
-		"name": "VN QR collect", "direction": "collect", "provider": "ocean",
-	})
+	product, err := model.Query[payments.Product]().Where("name", "=", "USDT collect").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/payments/products/" + strconv.FormatInt(product.ID, 10)
+	form.Set("max_amount", "4")
+	as.Put(path, form).AssertInvalid("max_amount")
+	form.Set("max_amount", "-1")
+	form.Set("min_amount", "-1")
+	as.Put(path, form).AssertInvalid("min_amount", "max_amount")
+	client.AssertDatabaseHas("payment_products", db.Values{"id": product.ID, "min_amount": 5, "max_amount": 50})
+
+	form.Set("min_amount", "10")
+	form.Set("max_amount", "0")
+	as.Put(path, form).AssertRedirect("/payments/products")
+	client.AssertDatabaseHas("payment_products", db.Values{"id": product.ID, "min_amount": 10, "max_amount": 0})
 }
 
 func TestPaymentProductsFilter(t *testing.T) {
@@ -103,7 +122,7 @@ func TestPaymentProductsFilter(t *testing.T) {
 
 func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
-	cred, product := seedLocalCollectProduct(t, client)
+	_, product := seedLocalCollectProduct(t, client)
 
 	client.ActingAs(&admin).Get("/payments/offerings").
 		AssertOK().
@@ -119,12 +138,18 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 		"source": "local", "source_id": product.ID, "enabled": true, "name": "Top up QR",
 	})
 
+	if err := model.Update(client.Context(), &product, db.Values{"min_amount": 10, "max_amount": 30}); err != nil {
+		t.Fatal(err)
+	}
 	body := client.GetJSON("/api/public/v1/payments/methods").AssertOK().JSON[map[string]any]()
 	methods, _ := body["methods"].([]any)
 	found := false
 	for _, raw := range methods {
 		m := raw.(map[string]any)
 		if m["name"] == "Top up QR" && m["direction"] == "collect" && m["source"] == "local" {
+			if m["min_amount"] != float64(10) || m["max_amount"] != float64(30) {
+				t.Fatalf("offering did not inherit product limits: %#v", m)
+			}
 			found = true
 			break
 		}
@@ -134,7 +159,42 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 	}
 
 	client.Get("/pay").AssertOK().AssertInertia("public/Pay")
-	_ = cred
+	client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 9, "user_id": "below-min",
+	}).AssertInvalid("amount")
+	client.AssertDatabaseMissing("payments", db.Values{"source_id": "below-min"})
+}
+
+func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+	ctx := client.Context()
+	if err := model.Update(ctx, &product, db.Values{"min_amount": 5, "max_amount": 10}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := payments.CollectWithProduct(ctx, product.ID, payments.CreateInput{Amount: 4, IdempotencyKey: "low-collect"}); err == nil {
+		t.Fatal("expected below-minimum collect to fail")
+	}
+	client.AssertDatabaseMissing("payments", db.Values{"idempotency_key": "low-collect"})
+	client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "at-max",
+	}).AssertOK()
+	client.AssertDatabaseHas("payments", db.Values{"source_id": "at-max", "amount": 1000})
+	client.PostJSON("/api/public/v1/orders", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 11, "product": map[string]string{"name": "Above limit"},
+	}).AssertInvalid("amount")
+
+	if err := model.Update(ctx, &product, db.Values{"direction": payments.DirectionPayout}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := payments.PayoutWithProduct(ctx, product.ID, payments.PayoutInput{Amount: 11, IdempotencyKey: "high-payout"}); err == nil || err.Error() != "Amount must be between 5 and 10." {
+		t.Fatalf("expected above-maximum payout to fail validation, got %v", err)
+	}
+	client.PostJSON("/api/public/v1/payments/payout", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 11, "account_no": "123", "account_name": "A", "user_id": "above-max",
+	}).AssertInvalid("amount")
+	client.AssertDatabaseMissing("payouts", db.Values{"source_id": "above-max"})
 }
 
 func TestPlatformGrantsTenantProducts(t *testing.T) {

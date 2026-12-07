@@ -25,6 +25,11 @@ type Withdrawal = {
     amount: number;
     note: string;
     reference: string;
+    proof_media_id: number | null;
+    bank_code: string;
+    account_name: string;
+    account_no: string;
+    address: string;
     status: 'pending' | 'approved' | 'rejected' | 'cancelled';
     requester: string;
     review_note: string;
@@ -34,12 +39,20 @@ type Withdrawal = {
 
 const column = createColumnHelper<Withdrawal>();
 
-export default function WithdrawalsIndex({ items, status = '' }: { items: Paginator<Withdrawal>; status?: string }) {
+export default function WithdrawalsIndex({
+    items,
+    q = '',
+    status = '',
+}: {
+    items: Paginator<Withdrawal>;
+    q?: string;
+    status?: string;
+}) {
     const t = useT();
     const canManage = useCan()('wallet.manage');
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
-    const list = useListQuery('/platform/wallet/withdrawals', { status });
+    const list = useListQuery('/platform/wallet/withdrawals', { q, status });
     const [review, setReview] = useState<{ id: number; approve: boolean } | null>(null);
     const form = useForm({ review_note: '' });
 
@@ -73,9 +86,29 @@ export default function WithdrawalsIndex({ items, status = '' }: { items: Pagina
                     </span>
                 ),
             }),
-            column.accessor('reference', {
+            column.display({
+                id: 'destination',
                 header: t('Receiving account'),
-                cell: (info) => info.getValue() || '—',
+                cell: ({ row: { original: r } }) =>
+                    r.address ||
+                    (r.bank_code ? [r.bank_code, r.account_name, r.account_no].join(' · ') : r.reference) ||
+                    '—',
+            }),
+            column.accessor('proof_media_id', {
+                header: t('Proof file'),
+                cell: ({ row: { original: r } }) =>
+                    r.proof_media_id ? (
+                        <a
+                            className="underline"
+                            target="_blank"
+                            rel="noreferrer"
+                            href={`/platform/wallet/withdrawals/${r.id}/proof/${r.proof_media_id}`}
+                        >
+                            {t('View proof')}
+                        </a>
+                    ) : (
+                        '—'
+                    ),
             }),
             column.accessor('note', {
                 header: t('Note'),
@@ -164,6 +197,8 @@ export default function WithdrawalsIndex({ items, status = '' }: { items: Pagina
             <div className="space-y-4">
                 <ListFilters
                     list={list}
+                    search="q"
+                    searchPlaceholder={t('Tenant code starts with…')}
                     fields={{
                         status: {
                             label: t('Status'),

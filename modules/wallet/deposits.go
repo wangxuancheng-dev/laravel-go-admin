@@ -24,33 +24,37 @@ const (
 
 // DepositRequest is a tenant top-up ask reviewed on the platform database.
 type DepositRequest struct {
-	ID         int64      `json:"id"`
-	TenantID   int64      `json:"tenant_id"`
-	TenantCode string     `json:"tenant_code"`
-	Currency   string     `json:"currency"`
-	Scale      int64      `json:"scale" db:",default"`
-	Amount     int64      `json:"amount"`
-	Note       string     `json:"note" db:",default"`
-	Reference  string     `json:"reference" db:",default"`
-	Status     string     `json:"status"`
-	Requester  string     `json:"requester" db:",default"`
-	ReviewNote string     `json:"review_note" db:",default"`
-	ReviewedBy string     `json:"reviewed_by" db:",default"`
-	ReviewedAt *time.Time `json:"reviewed_at"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	ID           int64      `json:"id"`
+	TenantID     int64      `json:"tenant_id"`
+	TenantCode   string     `json:"tenant_code"`
+	Currency     string     `json:"currency"`
+	Scale        int64      `json:"scale" db:",default"`
+	Amount       int64      `json:"amount"`
+	Note         string     `json:"note" db:",default"`
+	Reference    string     `json:"reference" db:",default"`
+	ProofMediaID *int64     `json:"proof_media_id"`
+	TxHash       string     `json:"tx_hash" db:",default"`
+	Status       string     `json:"status"`
+	Requester    string     `json:"requester" db:",default"`
+	ReviewNote   string     `json:"review_note" db:",default"`
+	ReviewedBy   string     `json:"reviewed_by" db:",default"`
+	ReviewedAt   *time.Time `json:"reviewed_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (DepositRequest) TableName() string { return "wallet_deposit_requests" }
 
 // DepositInput creates a pending deposit request on the platform database.
 type DepositInput struct {
-	Currency  string
-	Scale     int64
-	Amount    int64 // whole currency units
-	Note      string
-	Reference string
-	Requester string
+	Currency     string
+	Scale        int64
+	Amount       int64 // whole currency units
+	Note         string
+	Reference    string
+	ProofMediaID *int64
+	TxHash       string
+	Requester    string
 }
 
 // RequestDeposit stores a pending request for the current tenant.
@@ -60,22 +64,30 @@ func RequestDeposit(ctx context.Context, in DepositInput) (DepositRequest, error
 		return DepositRequest{}, fmt.Errorf("wallet: deposit requires a tenant")
 	}
 	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
-	if currency == "" || in.Amount <= 0 {
-		return DepositRequest{}, fmt.Errorf("wallet: deposit currency and amount required")
+	if currency == "" {
+		return DepositRequest{}, inputError("currency", "Choose a currency.")
 	}
 	scale := in.Scale
 	if scale < 1 {
 		scale = 1
+	}
+	if err := AssertRequestAmount(ctx, "deposit", currency, scale, in.Amount); err != nil {
+		return DepositRequest{}, err
+	}
+	txHash := strings.TrimSpace(in.TxHash)
+	if IsCryptoCurrency(currency) && txHash == "" {
+		return DepositRequest{}, inputError("tx_hash", "Enter the transaction hash.")
 	}
 	now := date.Now(ctx)
 	row := DepositRequest{
 		TenantID: tenant.ID, TenantCode: tenant.Code,
 		Currency: currency, Scale: scale, Amount: in.Amount,
 		Note: strings.TrimSpace(in.Note), Reference: strings.TrimSpace(in.Reference),
+		ProofMediaID: in.ProofMediaID, TxHash: txHash,
 		Status: DepositPending, Requester: strings.TrimSpace(in.Requester),
 		CreatedAt: now, UpdatedAt: now,
 	}
-	if err := model.Create(tenancy.Platform(ctx), &row); err != nil {
+	if err := createWithProof(ctx, &row, &row.ID, depositProofType, in.ProofMediaID); err != nil {
 		return DepositRequest{}, err
 	}
 	return row, nil

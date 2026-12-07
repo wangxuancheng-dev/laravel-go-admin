@@ -3,7 +3,13 @@ export const WALLET_CURRENCIES = [
     { currency: 'CNY', scale: 100 },
     { currency: 'VND', scale: 1 },
     { currency: 'USD', scale: 100 },
+    { currency: 'USDT-TRC20', scale: 1_000_000 },
+    { currency: 'USDT-ERC20', scale: 1_000_000 },
 ] as const;
+
+export function isCryptoCurrency(code: string): boolean {
+    return ['USDT-TRC20', 'USDT-ERC20'].includes(code.toUpperCase());
+}
 
 export type WalletCurrencyChoice = { currency: string; scale: number };
 
@@ -50,19 +56,18 @@ export function walletAccountOptions(
 export function walletCurrencyOptions(accounts: WalletCurrencyChoice[] = []): { value: string; label: string }[] {
     const seen = new Set<string>();
     const out: { value: string; label: string }[] = [];
-    const currencyCounts = new Map<string, number>();
-    for (const account of accounts) {
-        currencyCounts.set(account.currency, (currencyCounts.get(account.currency) ?? 0) + 1);
-    }
-    for (const known of WALLET_CURRENCIES) {
-        if (!currencyCounts.has(known.currency)) currencyCounts.set(known.currency, 0);
+    const currencyScales = new Map<string, Set<number>>();
+    for (const { currency, scale } of [...accounts, ...WALLET_CURRENCIES]) {
+        const scales = currencyScales.get(currency) ?? new Set<number>();
+        scales.add(scale);
+        currencyScales.set(currency, scales);
     }
 
     const push = (choice: WalletCurrencyChoice) => {
         const key = walletCurrencyKey(choice);
         if (seen.has(key)) return;
         seen.add(key);
-        const showScale = (currencyCounts.get(choice.currency) ?? 0) > 1;
+        const showScale = (currencyScales.get(choice.currency)?.size ?? 0) > 1;
         out.push({
             value: key,
             label: showScale ? `${choice.currency} · ${choice.scale}` : choice.currency,

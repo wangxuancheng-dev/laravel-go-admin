@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
+import { amountRange } from '@/lib/payment-amount';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -30,6 +31,8 @@ type Product = {
     account_type: string;
     scope_use: string;
     amount_scale: number;
+    min_amount: number;
+    max_amount: number;
     requires_bank: boolean;
     param_pairs: ParamPair[];
     status: string;
@@ -81,6 +84,8 @@ export default function ProductsIndex({
         account_type: '',
         scope_use: 'both',
         amount_scale: '',
+        min_amount: '',
+        max_amount: '',
         requires_bank: false,
         params: [{ key: '', value: '' }] as ParamPair[],
         status: 'active',
@@ -114,6 +119,8 @@ export default function ProductsIndex({
         account_type: data.account_type,
         scope_use: data.scope_use,
         amount_scale: Number(data.amount_scale) || 0,
+        min_amount: Number(data.min_amount),
+        max_amount: Number(data.max_amount),
         requires_bank: data.requires_bank,
         params: (data.params ?? []).filter((p) => (p?.key ?? '').trim() !== ''),
         status: data.status,
@@ -167,6 +174,8 @@ export default function ProductsIndex({
             account_type: row.account_type,
             scope_use: row.scope_use,
             amount_scale: String(row.amount_scale),
+            min_amount: row.min_amount ? String(row.min_amount) : '',
+            max_amount: row.max_amount ? String(row.max_amount) : '',
             requires_bank: row.requires_bank,
             params: row.param_pairs?.length ? row.param_pairs : [{ key: '', value: '' }],
             status: row.status,
@@ -203,7 +212,15 @@ export default function ProductsIndex({
                 header: t('Direction'),
                 cell: (info) => (info.getValue() === 'payout' ? t('Payout') : t('Collect')),
             }),
-            columnHelper.accessor('currency', { header: t('Currency') }),
+            columnHelper.accessor('currency', {
+                header: t('Currency'),
+                cell: ({ row }) => (
+                    <>
+                        {row.original.currency}
+                        <div className="text-xs text-muted-foreground">{amountRange(row.original)}</div>
+                    </>
+                ),
+            }),
             columnHelper.accessor('requires_bank', {
                 header: t('Bank selection'),
                 cell: (info) => (info.getValue() ? t('Required') : t('Optional')),
@@ -495,6 +512,29 @@ export default function ProductsIndex({
                             options={statusOptions}
                             error={form.errors.status}
                         />
+                        <TextField
+                            id="min_amount"
+                            label={t('Minimum amount')}
+                            type="number"
+                            min={0}
+                            placeholder={t('Unlimited')}
+                            value={form.data.min_amount}
+                            onChange={(e) => form.setData('min_amount', e.target.value)}
+                            error={form.errors.min_amount}
+                        />
+                        <TextField
+                            id="max_amount"
+                            label={t('Maximum amount')}
+                            type="number"
+                            min={0}
+                            placeholder={t('Unlimited')}
+                            value={form.data.max_amount}
+                            onChange={(e) => form.setData('max_amount', e.target.value)}
+                            error={form.errors.max_amount}
+                        />
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                            {t('Limits use whole currency units. Leave blank or enter 0 for no limit.')}
+                        </p>
                         <div className="flex items-center gap-3 sm:col-span-2">
                             <Switch
                                 id="requires_bank"

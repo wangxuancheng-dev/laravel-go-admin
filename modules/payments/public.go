@@ -22,6 +22,8 @@ type methodDTO struct {
 	Name         string `json:"name"`
 	Direction    string `json:"direction"`
 	Currency     string `json:"currency"`
+	MinAmount    int64  `json:"min_amount"`
+	MaxAmount    int64  `json:"max_amount"`
 	Provider     string `json:"provider"`
 	RequiresBank bool   `json:"requires_bank"`
 }
@@ -71,6 +73,9 @@ func PublicCollectStore(r *web.Request) *web.Response {
 	}
 	method, err := ResolveCollect(r, form.Source, form.SourceID)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := AssertMajorInRange(method.Product, form.Amount); err != nil {
 		return web.Fail(err)
 	}
 	params := map[string]string{"user_id": form.UserID}
@@ -127,6 +132,9 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 	}
 	product, cfg, err := resolveEnabledOffering(r, form.Source, form.SourceID, DirectionPayout)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := AssertMajorInRange(product, form.Amount); err != nil {
 		return web.Fail(err)
 	}
 	banks, err := resolveBankParams(product, form.UnifiedBankCode)
@@ -188,6 +196,7 @@ func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
 		out = append(out, methodDTO{
 			Source: o.Source, SourceID: o.SourceID, Name: name,
 			Direction: product.Direction, Currency: product.Currency, Provider: product.Provider,
+			MinAmount: product.MinAmount, MaxAmount: product.MaxAmount,
 			RequiresBank: ProductNeedsBank(product),
 		})
 	}

@@ -26,6 +26,8 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_120000_create_wallet_tables", Run: createWalletTables},
+			{Name: "2026_12_08_150000_create_wallet_amount_limits", Run: createAmountLimits},
+			{Name: "2026_12_08_151000_create_wallet_payout_accounts", Run: createPayoutAccounts},
 		},
 		Routes: tenantRoutes,
 	},
@@ -41,6 +43,8 @@ var Module = module.Module{
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_130000_create_wallet_deposit_requests_table", Run: createDepositRequestsTable},
 			{Name: "2026_12_08_140000_create_wallet_withdrawal_requests_table", Run: createWithdrawalRequestsTable},
+			{Name: "2026_12_08_152000_add_wallet_deposit_details", Run: addDepositDetails},
+			{Name: "2026_12_08_153000_add_wallet_withdrawal_details", Run: addWithdrawalDetails},
 		},
 		Routes: platformRoutes,
 	},
@@ -50,6 +54,10 @@ func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "wallet.view"}).
 		Get("/wallet", Index).Name("wallet.index")
 	route.Middleware(authz.Permission{Slug: "wallet.manage"}).Group(func(route *routing.Router) {
+		route.Post("/wallet/limits", LimitStore).Name("wallet.limits.store")
+		route.Post("/wallet/accounts", PayoutAccountStore).Name("wallet.accounts.store")
+		route.Put("/wallet/accounts/{account}", PayoutAccountUpdate).Name("wallet.accounts.update")
+		route.Delete("/wallet/accounts/{account}", PayoutAccountDestroy).Name("wallet.accounts.destroy")
 		route.Post("/wallet/deposits", DepositStore).Name("wallet.deposits.store")
 		route.Delete("/wallet/deposits/{deposit}", DepositDestroy).Name("wallet.deposits.destroy")
 		route.Post("/wallet/withdrawals", WithdrawalStore).Name("wallet.withdrawals.store")
@@ -62,6 +70,8 @@ func platformRoutes(route *routing.Router) {
 		route.Get("/platform/tenants/{tenant}/wallet", TenantShow).Name("platform.tenants.wallet.show")
 		route.Get("/platform/wallet/deposits", DepositIndex).Name("platform.wallet.deposits.index")
 		route.Get("/platform/wallet/withdrawals", WithdrawalIndex).Name("platform.wallet.withdrawals.index")
+		route.Get("/platform/wallet/deposits/{deposit}/proof/{mediaFile}", DepositProof).Name("platform.wallet.deposits.proof")
+		route.Get("/platform/wallet/withdrawals/{withdrawal}/proof/{mediaFile}", WithdrawalProof).Name("platform.wallet.withdrawals.proof")
 	})
 	route.Middleware(authz.Permission{Slug: "wallet.manage"}).Group(func(route *routing.Router) {
 		route.Post("/platform/tenants/{tenant}/wallet/adjustments", TenantAdjustStore).Name("platform.tenants.wallet.adjustments.store")

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RequestError, requestJSON } from '@/lib/http';
 import { useT } from '@/lib/i18n';
+import { amountRange } from '@/lib/payment-amount';
 
 type Method = {
     source: string;
@@ -13,6 +14,8 @@ type Method = {
     name: string;
     direction: string;
     currency: string;
+    min_amount: number;
+    max_amount: number;
     provider: string;
     requires_bank?: boolean;
 };
@@ -72,6 +75,39 @@ export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank
                 </div>
             </div>
         </div>
+    );
+}
+
+function AmountField({
+    id,
+    method,
+    value,
+    onChange,
+}: {
+    id: string;
+    method?: Method;
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    const t = useT();
+    const range = method && amountRange(method);
+    return (
+        <TextField
+            id={id}
+            label={t('Amount')}
+            type="number"
+            min={method?.min_amount || 1}
+            max={method?.max_amount || undefined}
+            required
+            autoComplete="off"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            hint={
+                range && method
+                    ? t('Allowed amount: {range} {currency}', { range, currency: method.currency })
+                    : undefined
+            }
+        />
     );
 }
 
@@ -154,16 +190,7 @@ function CollectForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                         }}
                         options={methodOptions}
                     />
-                    <TextField
-                        id="collect-amount"
-                        label={t('Amount')}
-                        type="number"
-                        min={1}
-                        required
-                        autoComplete="off"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                    />
+                    <AmountField id="collect-amount" method={selected} value={amount} onChange={setAmount} />
                     {showBankSelect ? (
                         <SelectField
                             id="collect-bank"
@@ -278,16 +305,7 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                         }}
                         options={methodOptions}
                     />
-                    <TextField
-                        id="payout-amount"
-                        label={t('Amount')}
-                        type="number"
-                        min={1}
-                        required
-                        autoComplete="off"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                    />
+                    <AmountField id="payout-amount" method={selected} value={amount} onChange={setAmount} />
                     {showBankSelect ? (
                         <SelectField
                             id="payout-bank"

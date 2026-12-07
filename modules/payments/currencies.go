@@ -2,7 +2,7 @@ package payments
 
 import "strings"
 
-// Currency is one entry in the platform's common ISO 4217 list for admin
+// Currency is one entry in the platform's common currency list for admin
 // selects. Not a DB table—add codes here when a channel needs them.
 type Currency struct {
 	Code string `json:"code"`
@@ -33,6 +33,8 @@ func KnownCurrency(code string) bool {
 var commonCurrencies = []Currency{
 	{Code: "CNY", Name: "Chinese Yuan"},
 	{Code: "USD", Name: "US Dollar"},
+	{Code: "USDT-TRC20", Name: "USDT (TRC20)"},
+	{Code: "USDT-ERC20", Name: "USDT (ERC20)"},
 	{Code: "EUR", Name: "Euro"},
 	{Code: "GBP", Name: "British Pound"},
 	{Code: "JPY", Name: "Japanese Yen"},

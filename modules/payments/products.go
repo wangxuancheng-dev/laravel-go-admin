@@ -32,7 +32,7 @@ func (q *ProductIndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Direction, rule.In("", DirectionCollect, DirectionPayout)),
 		rule.Field(&q.ScopeUse, rule.In("", ScopeBilling, ScopeStorefront, ScopeBoth)),
 		rule.Field(&q.Status, rule.In("", ProductActive, ProductDisabled)),
-		rule.Field(&q.Currency, rule.Max(8), rule.Func(optionalCurrencyOK)),
+		rule.Field(&q.Currency, rule.Func(optionalCurrencyOK)),
 	)
 }
 
@@ -89,6 +89,8 @@ func ProductIndex(r *web.Request) *web.Response {
 		AccountType  string      `json:"account_type"`
 		ScopeUse     string      `json:"scope_use"`
 		AmountScale  int64       `json:"amount_scale"`
+		MinAmount    int64       `json:"min_amount"`
+		MaxAmount    int64       `json:"max_amount"`
 		RequiresBank bool        `json:"requires_bank"`
 		Status       string      `json:"status"`
 		ParamPairs   []ParamPair `json:"param_pairs"`
@@ -99,6 +101,7 @@ func ProductIndex(r *web.Request) *web.Response {
 			ID: p.ID, Name: p.Name, Provider: p.Provider, CredentialID: p.CredentialID,
 			Direction: p.Direction, Currency: p.Currency, PayMethod: p.PayMethod,
 			AccountType: p.AccountType, ScopeUse: p.ScopeUse, AmountScale: p.AmountScale,
+			MinAmount: p.MinAmount, MaxAmount: p.MaxAmount,
 			RequiresBank: p.RequiresBank, Status: p.Status,
 			ParamPairs: mapToPairs(DecodeParams(p.Params)),
 		})
@@ -131,6 +134,8 @@ type productForm struct {
 	AccountType  string      `json:"account_type"`
 	ScopeUse     string      `json:"scope_use" transform:"lowercase"`
 	AmountScale  int64       `json:"amount_scale"`
+	MinAmount    int64       `json:"min_amount"`
+	MaxAmount    int64       `json:"max_amount"`
 	RequiresBank bool        `json:"requires_bank"`
 	Params       []ParamPair `json:"params"`
 	Status       string      `json:"status" transform:"lowercase"`
@@ -142,7 +147,9 @@ func (f *productForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Func(providerOK)),
 		rule.Field(&f.CredentialID, rule.Required),
 		rule.Field(&f.Direction, rule.Required, rule.In(DirectionCollect, DirectionPayout)),
-		rule.Field(&f.Currency, rule.Required, rule.Max(8), rule.Func(requiredCurrencyOK)),
+		rule.Field(&f.Currency, rule.Required, rule.Func(requiredCurrencyOK)),
+		rule.Field(&f.MinAmount, rule.Min(0)),
+		rule.Field(&f.MaxAmount, rule.Min(0), rule.When(f.MinAmount > 0 && f.MaxAmount > 0, rule.GTE(&f.MinAmount))),
 		rule.Field(&f.ScopeUse, rule.In(ScopeBilling, ScopeStorefront, ScopeBoth, "")),
 		rule.Field(&f.Status, rule.In(ProductActive, ProductDisabled, "")),
 	)
@@ -169,6 +176,7 @@ func ProductStore(r *web.Request) *web.Response {
 		Name: form.Name, Provider: form.Provider, CredentialID: form.CredentialID,
 		Direction: form.Direction, Currency: form.Currency, PayMethod: form.PayMethod,
 		AccountType: form.AccountType, ScopeUse: form.ScopeUse, AmountScale: form.AmountScale,
+		MinAmount: form.MinAmount, MaxAmount: form.MaxAmount,
 		Params: EncodeParams(pairsToMap(form.Params)), RequiresBank: form.RequiresBank,
 		Status: form.Status,
 	}
@@ -204,6 +212,7 @@ func ProductUpdate(r *web.Request) *web.Response {
 		"name": form.Name, "provider": form.Provider, "credential_id": form.CredentialID,
 		"direction": form.Direction, "currency": form.Currency, "pay_method": form.PayMethod,
 		"account_type": form.AccountType, "scope_use": form.ScopeUse, "amount_scale": form.AmountScale,
+		"min_amount": form.MinAmount, "max_amount": form.MaxAmount,
 		"params": EncodeParams(pairsToMap(form.Params)), "requires_bank": form.RequiresBank,
 		"status": form.Status,
 	}); err != nil {

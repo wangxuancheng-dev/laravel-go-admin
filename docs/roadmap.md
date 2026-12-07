@@ -48,6 +48,10 @@
 - Platform manual wallet adjust on a tenant (`/platform/tenants/{id}/wallet`): credit/debit with required reason; day-to-day top-up stays on payment channels
 - Tenant deposit requests (`wallet_deposit_requests` on platform DB): tenant submits amount + optional bank ref; platform approves (credits once) or rejects; no fake payment row
 - Tenant withdrawal requests (`wallet_withdrawal_requests`): pick an existing balance currency; platform approves (debits once, balance-checked) or rejects; wallet Top up dialog unifies online pay vs review
+- Wallet requests accept proof from tenant media; platform reviewers can open the attachment and filter requests by tenant code prefix. Approval remains ledger-only.
+- Tenant payout bank accounts: save receiving details and a default per currency; each withdrawal keeps its own copy even if the account changes.
+- USDT-TRC20 and USDT-ERC20 ledger currencies: deposit transaction hash and withdrawal address, without chain confirmation or on-chain payout.
+- Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
 
 ## Next
 
@@ -58,7 +62,4 @@
 - Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
 - C-end member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay
-- Wallet request polish (deposit / withdrawal already work end-to-end): attach proof media on submit; platform lists filter by tenant; optional approve-and-payout that creates a real channel payout instead of ledger-only debit
-- Tenant payout bank accounts: saved receiving accounts (bank / name / number) for withdrawals to pick from, instead of retyping free text each time; needed before structured channel auto-payout
-- Wallet crypto (USDT / TRON and similar): treat as ledger currencies (e.g. USDT-TRC20) with deposit tx hash and withdrawal address fields instead of bank copy; chain confirm / auto on-chain payout only if a tenant needs it later
-- Amount limits: wallet deposit/withdrawal min–max per currency (or workspace defaults); payment products (collect/payout) min–max enforced at checkout and on wallet requests; C-end methods (`payment_offerings` / `/pay`) inherit the product limits when listing and collecting (optional per-offering override later if needed)
+- Optional approve-and-payout: create a real channel payout when approving a withdrawal.

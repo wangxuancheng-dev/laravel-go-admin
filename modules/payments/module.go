@@ -34,6 +34,7 @@ var Module = module.Module{
 			{Name: "2026_12_08_100400_create_payment_offerings_table", Run: createPaymentOfferingsTable},
 			{Name: "2026_12_08_100600_add_product_params_and_requires_bank", Run: addProductParamsAndRequiresBank},
 			{Name: "2026_12_08_110000_create_payment_refunds_table", Run: createPaymentRefundsTable},
+			{Name: "2026_12_08_150000_add_product_amount_limits", Run: addProductAmountLimits},
 		},
 		Routes:    tenantRoutes,
 		Public:    publicRoutes,

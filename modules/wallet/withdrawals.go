@@ -37,26 +37,35 @@ type WithdrawalRequest struct {
 	Amount     int64  `json:"amount"`
 	Note       string `json:"note" db:",default"`
 	// Reference is where the platform should pay (bank, account name, number).
-	Reference  string     `json:"reference" db:",default"`
-	Status     string     `json:"status"`
-	Requester  string     `json:"requester" db:",default"`
-	ReviewNote string     `json:"review_note" db:",default"`
-	ReviewedBy string     `json:"reviewed_by" db:",default"`
-	ReviewedAt *time.Time `json:"reviewed_at"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	Reference       string     `json:"reference" db:",default"`
+	ProofMediaID    *int64     `json:"proof_media_id"`
+	PayoutAccountID *int64     `json:"payout_account_id"`
+	BankCode        string     `json:"bank_code" db:",default"`
+	AccountName     string     `json:"account_name" db:",default"`
+	AccountNo       string     `json:"account_no" db:",default"`
+	Address         string     `json:"address" db:",default"`
+	Status          string     `json:"status"`
+	Requester       string     `json:"requester" db:",default"`
+	ReviewNote      string     `json:"review_note" db:",default"`
+	ReviewedBy      string     `json:"reviewed_by" db:",default"`
+	ReviewedAt      *time.Time `json:"reviewed_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func (WithdrawalRequest) TableName() string { return "wallet_withdrawal_requests" }
 
 // WithdrawalInput creates a pending withdrawal against an existing balance.
 type WithdrawalInput struct {
-	Currency  string
-	Scale     int64
-	Amount    int64 // whole currency units
-	Note      string
-	Reference string
-	Requester string
+	Currency        string
+	Scale           int64
+	Amount          int64 // whole currency units
+	Note            string
+	Reference       string
+	ProofMediaID    *int64
+	PayoutAccountID *int64
+	Address         string
+	Requester       string
 }
 
 // RequestWithdrawal stores a pending request after checking the tenant balance.
@@ -66,12 +75,15 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 		return WithdrawalRequest{}, fmt.Errorf("wallet: withdrawal requires a tenant")
 	}
 	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
-	if currency == "" || in.Amount <= 0 {
-		return WithdrawalRequest{}, fmt.Errorf("wallet: withdrawal currency and amount required")
+	if currency == "" {
+		return WithdrawalRequest{}, inputError("currency", "Choose a currency.")
 	}
 	scale := in.Scale
 	if scale < 1 {
 		scale = 1
+	}
+	if err := AssertRequestAmount(ctx, "withdrawal", currency, scale, in.Amount); err != nil {
+		return WithdrawalRequest{}, err
 	}
 	if err := ensureBalance(ctx, currency, scale, payments.ScaleAmount(in.Amount, scale)); err != nil {
 		return WithdrawalRequest{}, err
@@ -81,10 +93,35 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 		TenantID: tenant.ID, TenantCode: tenant.Code,
 		Currency: currency, Scale: scale, Amount: in.Amount,
 		Note: strings.TrimSpace(in.Note), Reference: strings.TrimSpace(in.Reference),
-		Status: WithdrawalPending, Requester: strings.TrimSpace(in.Requester),
+		ProofMediaID: in.ProofMediaID,
+		Status:       WithdrawalPending, Requester: strings.TrimSpace(in.Requester),
 		CreatedAt: now, UpdatedAt: now,
 	}
-	if err := model.Create(tenancy.Platform(ctx), &row); err != nil {
+	switch {
+	case IsCryptoCurrency(currency):
+		row.Address = strings.TrimSpace(in.Address)
+		if row.Address == "" {
+			return WithdrawalRequest{}, inputError("address", "Enter the withdrawal address.")
+		}
+		if in.PayoutAccountID != nil {
+			return WithdrawalRequest{}, inputError("payout_account_id", "Choose a bank account currency.")
+		}
+		row.Reference = row.Address
+	case in.PayoutAccountID != nil:
+		account, err := model.Find[PayoutAccount](ctx, *in.PayoutAccountID)
+		if db.IsNotFound(err) || err == nil && account.Currency != currency {
+			return WithdrawalRequest{}, inputError("payout_account_id", "Choose an account for this currency.")
+		}
+		if err != nil {
+			return WithdrawalRequest{}, err
+		}
+		row.PayoutAccountID, row.BankCode = &account.ID, account.BankCode
+		row.AccountName, row.AccountNo = account.AccountName, account.AccountNo
+		row.Reference = strings.Join([]string{account.BankName, account.AccountName, account.AccountNo}, " · ")
+	case row.Reference == "":
+		return WithdrawalRequest{}, inputError("reference", "Enter the receiving account.")
+	}
+	if err := createWithProof(ctx, &row, &row.ID, withdrawalProofType, in.ProofMediaID); err != nil {
 		return WithdrawalRequest{}, err
 	}
 	return row, nil

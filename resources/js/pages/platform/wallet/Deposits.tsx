@@ -25,6 +25,8 @@ type Deposit = {
     amount: number;
     note: string;
     reference: string;
+    proof_media_id: number | null;
+    tx_hash: string;
     status: 'pending' | 'approved' | 'rejected' | 'cancelled';
     requester: string;
     review_note: string;
@@ -34,12 +36,20 @@ type Deposit = {
 
 const column = createColumnHelper<Deposit>();
 
-export default function DepositsIndex({ items, status = '' }: { items: Paginator<Deposit>; status?: string }) {
+export default function DepositsIndex({
+    items,
+    q = '',
+    status = '',
+}: {
+    items: Paginator<Deposit>;
+    q?: string;
+    status?: string;
+}) {
     const t = useT();
     const canManage = useCan()('wallet.manage');
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
-    const list = useListQuery('/platform/wallet/deposits', { status });
+    const list = useListQuery('/platform/wallet/deposits', { q, status });
     const [review, setReview] = useState<{ id: number; approve: boolean } | null>(null);
     const form = useForm({ review_note: '' });
 
@@ -76,6 +86,23 @@ export default function DepositsIndex({ items, status = '' }: { items: Paginator
             column.accessor('reference', {
                 header: t('Bank reference'),
                 cell: (info) => info.getValue() || '—',
+            }),
+            column.accessor('tx_hash', { header: t('Transaction hash'), cell: (info) => info.getValue() || '—' }),
+            column.accessor('proof_media_id', {
+                header: t('Proof file'),
+                cell: ({ row: { original: r } }) =>
+                    r.proof_media_id ? (
+                        <a
+                            className="underline"
+                            target="_blank"
+                            rel="noreferrer"
+                            href={`/platform/wallet/deposits/${r.id}/proof/${r.proof_media_id}`}
+                        >
+                            {t('View proof')}
+                        </a>
+                    ) : (
+                        '—'
+                    ),
             }),
             column.accessor('note', {
                 header: t('Note'),
@@ -164,6 +191,8 @@ export default function DepositsIndex({ items, status = '' }: { items: Paginator
             <div className="space-y-4">
                 <ListFilters
                     list={list}
+                    search="q"
+                    searchPlaceholder={t('Tenant code starts with…')}
                     fields={{
                         status: {
                             label: t('Status'),
