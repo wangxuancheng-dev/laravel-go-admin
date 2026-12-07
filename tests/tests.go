@@ -11,13 +11,14 @@ import (
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
-			"APP_ENV":              "testing",
-			"APP_DEBUG":            "true",
-			"APP_NAME":             "Laravel Go Admin",
-			"APP_URL":              "http://localhost",
-			"BCRYPT_ROUNDS":        "4",
-			"BROADCAST_CONNECTION": "discard",
-			"CACHE_STORE":          "memory",
+			"APP_ENV":                 "testing",
+			"APP_DEBUG":               "true",
+			"APP_NAME":                "Laravel Go Admin",
+			"APP_URL":                 "http://localhost",
+			"AUTH_REQUIRE_TWO_FACTOR": "false",
+			"BCRYPT_ROUNDS":           "4",
+			"BROADCAST_CONNECTION":    "discard",
+			"CACHE_STORE":             "memory",
 			// On by default in the app; tests that cover it turn it back on.
 			"CAPTCHA_DRIVER": "off",
 			// Each client gets its own in-memory SQLite database, so tests don't

@@ -14,7 +14,7 @@ First release in preparation; everything below is new.
 - OpenAPI 3 document at `/api/v1/openapi.json` covering mounted `/api/v1` routes
 - WebAuthn passkeys (profile register + login)
 - `VERSION`, `laravel upgrade:check`, CI migrate/seed smoke, GitHub Release on `v*` tags
-- TOTP two-factor authentication with recovery codes (web challenge + API token `otp`)
+- TOTP two-factor authentication with recovery codes (web challenge + API token `otp`); `AUTH_REQUIRE_TWO_FACTOR` makes it mandatory
 - Captcha on login and registration, on by default: self-hosted, invisible ALTCHA proof of work (no outside service), or Turnstile / hCaptcha
 - Stripe Checkout / Customer Portal and signed webhook plan sync
 - Media library module with single-file and chunked uploads

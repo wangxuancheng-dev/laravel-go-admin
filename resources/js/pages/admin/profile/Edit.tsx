@@ -25,11 +25,13 @@ export default function ProfileEdit({
     user,
     avatar_url,
     two_factor_enabled,
+    two_factor_required,
     passkeys = [],
 }: {
     user: ProfileUser;
     avatar_url?: string | null;
     two_factor_enabled?: boolean;
+    two_factor_required?: boolean;
     passkeys?: Passkey[];
 }) {
     const t = useT();
@@ -202,6 +204,10 @@ export default function ProfileEdit({
                             <Button asChild>
                                 <Link href={`${base}/profile/two-factor`}>{t('Enable two-factor')}</Link>
                             </Button>
+                        ) : two_factor_required ? (
+                            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                                {t('Enabled. Every account must keep two-factor authentication on.')}
+                            </p>
                         ) : (
                             <form className="flex max-w-sm flex-col gap-2" onSubmit={disableTwoFactor}>
                                 <TextField

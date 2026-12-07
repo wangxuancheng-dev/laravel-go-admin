@@ -79,6 +79,9 @@ func Store(r *web.Request) *web.Response {
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("otp", err.Error())
 		}
+		if errors.Is(err, actions.ErrTwoFactorRequired) {
+			return web.Invalid("otp", "Set up two-factor authentication in the console before issuing an API token.")
+		}
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Fail(tooMany.On("otp", "Too many attempts. Please try again later."))
 		}

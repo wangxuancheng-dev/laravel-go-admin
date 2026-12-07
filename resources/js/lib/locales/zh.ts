@@ -619,6 +619,11 @@ export const zh: Record<string, string> = {
     'Verifying...': '验证中…',
     Verify: '验证',
     'Enable two-factor authentication': '启用两步验证',
+    'Every account must use two-factor authentication. Set it up to continue.':
+        '所有账号都必须启用两步验证，请先完成设置。',
+    'Enabled. Every account must keep two-factor authentication on.': '已启用。所有账号都必须保持两步验证开启。',
+    'Two-factor authentication is required for every account.': '所有账号都必须启用两步验证。',
+    'Set up two-factor authentication to continue.': '请先设置两步验证。',
     'Enable two-factor': '启用两步验证',
     'Disable two-factor': '关闭两步验证',
     'Authenticator app': '身份验证器应用',

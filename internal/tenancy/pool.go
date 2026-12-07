@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
@@ -44,13 +45,23 @@ func NewPool(maxConnections int) *Pool {
 	return &Pool{maxConnections: maxConnections, conns: map[string]*pooled{}}
 }
 
-// OpenTenant opens the tenant's database URL and returns its pooled connection.
+// OpenTenant opens the tenant's database URL and returns its pooled connection,
+// with the application's encrypter when APP_KEY holds one, as the framework's
+// own connections have it: tenant tables have encrypted columns too (a user's
+// two-factor secret).
 func (p *Pool) OpenTenant(ctx context.Context, tenant models.Tenant) (*db.DB, error) {
 	dsn := tenant.DatabaseURL.Value
 	if dsn == "" {
 		return nil, fmt.Errorf("tenancy: tenant %q has no database url", tenant.Code)
 	}
-	return p.Open(dsn)
+	conn, err := p.Open(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if encrypter, err := crypt.From(ctx); err == nil {
+		conn = conn.WithEncrypter(encrypter)
+	}
+	return conn, nil
 }
 
 func (p *Pool) Open(dsn string) (*db.DB, error) {

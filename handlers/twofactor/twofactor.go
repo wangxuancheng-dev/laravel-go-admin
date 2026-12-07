@@ -1,6 +1,7 @@
 package twofactor
 
 import (
+	"encoding/json"
 	"errors"
 
 	"go.laravel.com/auth"
@@ -16,14 +17,17 @@ import (
 	"app/authz"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
+	"app/internal/totp"
 	"app/models"
 	"app/seclog"
+	"app/services"
 )
 
 const (
 	sessionUserID   = "two_factor:id"
 	sessionRemember = "two_factor:remember"
 	sessionConsole  = "two_factor:console"
+	sessionSetup    = "two_factor:setup"
 )
 
 func Challenge(r *web.Request) *web.Response {
@@ -89,19 +93,51 @@ func Setup(r *web.Request) *web.Response {
 		return web.Abort(401)
 	}
 	if user.HasTwoFactor() {
-		inertia.Flash(r, "error", "Two-factor authentication is already enabled.")
+		inertia.Flash(r, "error", actions.ErrTwoFactorEnabled.Error())
 		return web.Redirect(tenancy.Path(r, "/profile"))
 	}
-	issuer := config.From(r).App.Name
-	secret, uri, recovery, err := actions.BeginTwoFactor(r, user, issuer)
-	if err != nil {
-		return web.Fail(err)
+	setup, ok := pendingSetup(r, user.ID)
+	if !ok {
+		var err error
+		if setup, err = actions.NewTwoFactorSetup(); err != nil {
+			return web.Fail(err)
+		}
+		if err := putPendingSetup(r, user.ID, setup); err != nil {
+			return web.Fail(err)
+		}
 	}
 	return inertia.Render("admin/profile/TwoFactorSetup", inertia.Props{
-		"secret":   secret,
-		"uri":      uri,
-		"recovery": recovery,
+		"secret":   setup.Secret,
+		"uri":      totp.ProvisioningURI(setup.Secret, user.Email, config.From(r).App.Name),
+		"recovery": setup.Recovery,
+		"required": services.From(r).RequireTwoFactor(),
 	})
+}
+
+type pendingSetupState struct {
+	UserID int64 `json:"user_id"`
+	actions.TwoFactorSetup
+}
+
+// pendingSetup is the setup this session last showed the user. It lives in the
+// session, not on the account, so a reload, a second tab or a stray request
+// that lands on the setup page can't swap the secret they already scanned.
+func pendingSetup(r *web.Request, userID int64) (actions.TwoFactorSetup, bool) {
+	raw, _ := r.Session().Get(sessionSetup).(string)
+	var state pendingSetupState
+	if raw == "" || json.Unmarshal([]byte(raw), &state) != nil || state.UserID != userID || state.Secret == "" {
+		return actions.TwoFactorSetup{}, false
+	}
+	return state.TwoFactorSetup, true
+}
+
+func putPendingSetup(r *web.Request, userID int64, setup actions.TwoFactorSetup) error {
+	raw, err := json.Marshal(pendingSetupState{UserID: userID, TwoFactorSetup: setup})
+	if err != nil {
+		return err
+	}
+	r.Session().Put(sessionSetup, string(raw))
+	return nil
 }
 
 type ConfirmForm struct {
@@ -121,13 +157,27 @@ func Confirm(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.ConfirmTwoFactor(r, user, form.Code); err != nil {
+	setup, ok := pendingSetup(r, user.ID)
+	if !ok {
+		return web.Redirect(tenancy.Path(r, "/profile/two-factor"))
+	}
+	if err := actions.ConfirmTwoFactor(r, user, setup, form.Code); err != nil {
+		if errors.Is(err, actions.ErrTwoFactorEnabled) {
+			r.Session().Forget(sessionSetup)
+			inertia.Flash(r, "error", err.Error())
+			return web.Redirect(tenancy.Path(r, "/profile"))
+		}
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("code", err.Error())
 		}
 		return web.Fail(err)
 	}
+	r.Session().Forget(sessionSetup)
 	inertia.Flash(r, "status", "Two-factor authentication enabled.")
+	if services.From(r).RequireTwoFactor() {
+		// They were held here on the way in; send them on to the console.
+		return web.RedirectRoute(authz.HomeRoute(r))
+	}
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -149,6 +199,9 @@ func Disable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := actions.DisableTwoFactor(r, user, form.Code); err != nil {
+		if errors.Is(err, actions.ErrTwoFactorRequired) {
+			return web.Invalid("code", err.Error())
+		}
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("code", err.Error())
 		}

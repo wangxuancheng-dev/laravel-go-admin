@@ -17,6 +17,7 @@ import (
 	"app/internal/tenancy"
 	"app/mails"
 	"app/models"
+	"app/services"
 )
 
 func Me(r *web.Request) *web.Response {
@@ -63,10 +64,11 @@ func Edit(r *web.Request) *web.Response {
 		}
 	}
 	return inertia.Render("admin/profile/Edit", inertia.Props{
-		"user":               user,
-		"avatar_url":         AvatarURL(r, user.Avatar),
-		"two_factor_enabled": user != nil && user.HasTwoFactor(),
-		"passkeys":           passkeys,
+		"user":                user,
+		"avatar_url":          AvatarURL(r, user.Avatar),
+		"two_factor_enabled":  user != nil && user.HasTwoFactor(),
+		"two_factor_required": services.From(r).RequireTwoFactor(),
+		"passkeys":            passkeys,
 	})
 }
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"app/internal/tenancy"
 	"app/internal/totp"
 	"app/models"
 )
@@ -58,6 +59,31 @@ func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
 		"two_factor:id": admin.ID, "two_factor:remember": false, "two_factor:console": "tenant:99",
 	}).Post("/two-factor/challenge", url.Values{"code": {code}}).
 		AssertRedirect("/login")
+}
+
+func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	login := url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}
+	owner := client.NewBrowser()
+	owner.Post(acmeURL+"/login", login).AssertRedirect(acmeURL + "/dashboard")
+
+	secret, _ := twoFactorSetup(t, owner.Get(acmeURL+"/profile/two-factor").AssertOK())
+	owner.Post(acmeURL+"/profile/two-factor", url.Values{"code": {totpNow(t, client, secret)}}).
+		AssertRedirect("/profile")
+
+	ctx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := model.Query[models.User]().Where("email", "=", "owner@acme.test").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stored.HasTwoFactor() || stored.TwoFactorSecret.Value != secret {
+		t.Fatal("the tenant user's two-factor secret wasn't stored")
+	}
+	client.NewBrowser().Post(acmeURL+"/login", login).AssertRedirect(acmeURL + "/two-factor/challenge")
 }
 
 func TestGuestSeesBillingPage(t *testing.T) {

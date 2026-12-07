@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -18,45 +18,60 @@ import (
 	"app/internal/tenancy"
 	"app/internal/totp"
 	"app/models"
+	"app/services"
 )
 
 const recoveryCodeCount = 8
 
-// BeginTwoFactor creates a pending secret (not confirmed) and returns otpauth URI + recovery codes (plaintext once).
-func BeginTwoFactor(ctx context.Context, user *models.User, issuer string) (secret, uri string, recovery []string, err error) {
-	secret, err = totp.GenerateSecret()
-	if err != nil {
-		return "", "", nil, err
-	}
-	recovery, hashes, err := newRecoveryCodes()
-	if err != nil {
-		return "", "", nil, err
-	}
-	if err := model.Update(ctx, user, db.Values{
-		"two_factor_secret":         secret,
-		"two_factor_recovery_codes": hashes,
-		"two_factor_confirmed_at":   nil,
-	}); err != nil {
-		return "", "", nil, err
-	}
-	user.TwoFactorSecret = new(crypt.NewEncrypted(secret))
-	user.TwoFactorRecoveryCodes = new(crypt.NewEncrypted(hashes))
-	user.TwoFactorConfirmedAt = nil
-	return secret, totp.ProvisioningURI(secret, user.Email, issuer), recovery, nil
+// TwoFactorSetup is an authenticator secret and its recovery codes, shown to a
+// user until they confirm a code from it. Nothing is stored on the account
+// before then, so reopening the setup page shows the same secret and codes.
+type TwoFactorSetup struct {
+	Secret   string   `json:"secret"`
+	Recovery []string `json:"recovery"`
 }
 
-// ConfirmTwoFactor marks 2FA active after a valid TOTP code.
-func ConfirmTwoFactor(ctx context.Context, user *models.User, code string) error {
-	if user.TwoFactorSecret == nil || user.TwoFactorSecret.Value == "" {
-		return fmt.Errorf("two-factor setup has not been started")
+func NewTwoFactorSetup() (TwoFactorSetup, error) {
+	secret, err := totp.GenerateSecret()
+	if err != nil {
+		return TwoFactorSetup{}, err
 	}
-	if !totp.Validate(user.TwoFactorSecret.Value, code, 1, date.Now(ctx)) {
+	recovery := make([]string, recoveryCodeCount)
+	for i := range recovery {
+		var b [5]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return TwoFactorSetup{}, err
+		}
+		recovery[i] = hex.EncodeToString(b[:])
+	}
+	return TwoFactorSetup{Secret: secret, Recovery: recovery}, nil
+}
+
+// ConfirmTwoFactor turns two-factor on with setup once code shows the user's
+// authenticator holds its secret.
+// A setup started before two-factor was turned on elsewhere can't replace the
+// secret in use: changing it takes a code from it (DisableTwoFactor).
+func ConfirmTwoFactor(ctx context.Context, user *models.User, setup TwoFactorSetup, code string) error {
+	if user.HasTwoFactor() {
+		return ErrTwoFactorEnabled
+	}
+	if setup.Secret == "" || !totp.Validate(setup.Secret, code, 1, date.Now(ctx)) {
 		return errInvalidOTP
 	}
+	hashes := make([]string, len(setup.Recovery))
+	for i, plain := range setup.Recovery {
+		hashes[i] = hashRecovery(plain)
+	}
 	now := date.Now(ctx)
-	if err := model.Update(ctx, user, db.Values{"two_factor_confirmed_at": now}); err != nil {
+	if err := model.Update(ctx, user, db.Values{
+		"two_factor_secret":         setup.Secret,
+		"two_factor_recovery_codes": hashes,
+		"two_factor_confirmed_at":   now,
+	}); err != nil {
 		return err
 	}
+	user.TwoFactorSecret = new(crypt.NewEncrypted(setup.Secret))
+	user.TwoFactorRecoveryCodes = new(crypt.NewEncrypted(hashes))
 	user.TwoFactorConfirmedAt = &now
 	return nil
 }
@@ -65,6 +80,9 @@ func ConfirmTwoFactor(ctx context.Context, user *models.User, code string) error
 func DisableTwoFactor(ctx context.Context, user *models.User, code string) error {
 	if !user.HasTwoFactor() {
 		return nil
+	}
+	if services.From(ctx).RequireTwoFactor() {
+		return ErrTwoFactorRequired
 	}
 	ok, err := VerifyTwoFactor(ctx, user, code)
 	if err != nil {
@@ -75,6 +93,12 @@ func DisableTwoFactor(ctx context.Context, user *models.User, code string) error
 	}
 	return ClearTwoFactor(ctx, user)
 }
+
+// ErrTwoFactorRequired refuses what would leave an account without two-factor
+// authentication, or let one without it in, while AUTH_REQUIRE_TWO_FACTOR is on.
+var ErrTwoFactorRequired = errors.New("Two-factor authentication is required for every account.")
+
+var ErrTwoFactorEnabled = errors.New("Two-factor authentication is already enabled.")
 
 // ClearTwoFactor removes 2FA without requiring a code (admin recovery).
 func ClearTwoFactor(ctx context.Context, user *models.User) error {
@@ -128,20 +152,6 @@ func (invalidOTP) Error() string { return "The authentication code is invalid." 
 func IsInvalidOTP(err error) bool {
 	_, ok := err.(invalidOTP)
 	return ok
-}
-
-func newRecoveryCodes() (plain []string, hashes []string, err error) {
-	plain = make([]string, recoveryCodeCount)
-	hashes = make([]string, recoveryCodeCount)
-	for i := range plain {
-		var b [5]byte
-		if _, err := rand.Read(b[:]); err != nil {
-			return nil, nil, err
-		}
-		plain[i] = strings.ToLower(hex.EncodeToString(b[:]))
-		hashes[i] = hashRecovery(plain[i])
-	}
-	return plain, hashes, nil
 }
 
 func hashRecovery(code string) string {

@@ -27,24 +27,42 @@ let sharedSourceBase = '';
 let sharedSourceUsers = 0;
 const unreadListeners = new Set<(count: number) => void>();
 
-function subscribeUnreadStream(base: string, onCount: (count: number) => void) {
+// The browser retries a dropped stream itself but gives up for good on an error
+// status, such as the 403 while two-factor setup is still required; the header
+// stays mounted across visits, so try again later instead of staying silent.
+export const STREAM_RETRY_MS = 30_000;
+
+function openUnreadStream(base: string): EventSource {
+    const source = new EventSource(`${base}/notifications/stream`);
+    source.addEventListener('unread', ((event: MessageEvent) => {
+        try {
+            const data = JSON.parse(event.data) as { count?: number };
+            if (typeof data.count === 'number') {
+                unreadListeners.forEach((listener) => listener(data.count!));
+            }
+        } catch {
+            /* ignore */
+        }
+    }) as EventListener);
+    source.addEventListener('error', () => {
+        if (source.readyState !== EventSource.CLOSED) return;
+        setTimeout(() => {
+            if (sharedSource === source && sharedSourceUsers > 0) {
+                sharedSource = openUnreadStream(sharedSourceBase);
+            }
+        }, STREAM_RETRY_MS);
+    });
+    return source;
+}
+
+export function subscribeUnreadStream(base: string, onCount: (count: number) => void) {
     if (typeof EventSource === 'undefined') return () => {};
 
     unreadListeners.add(onCount);
     if (!sharedSource || sharedSourceBase !== base) {
         sharedSource?.close();
         sharedSourceBase = base;
-        sharedSource = new EventSource(`${base}/notifications/stream`);
-        sharedSource.addEventListener('unread', ((event: MessageEvent) => {
-            try {
-                const data = JSON.parse(event.data) as { count?: number };
-                if (typeof data.count === 'number') {
-                    unreadListeners.forEach((listener) => listener(data.count!));
-                }
-            } catch {
-                /* ignore */
-            }
-        }) as EventListener);
+        sharedSource = openUnreadStream(base);
     }
     sharedSourceUsers += 1;
 

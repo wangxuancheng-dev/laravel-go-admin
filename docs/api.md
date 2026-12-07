@@ -62,7 +62,7 @@ Modules declare their scopes (`Module.APIScopes`); the built-in ones:
 
 Dictionary lookup uses permission `dictionaries.view` (no public scope alias yet).
 
-When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`. Failed attempts count toward the same lockout as the sign-in page, under the workspace's login security policy.
+When issuing a personal access token for a user with 2FA enabled, include `"otp": "<code>"` in `POST /api/v1/tokens`. Failed attempts count toward the same lockout as the sign-in page, under the workspace's login security policy. With `AUTH_REQUIRE_TWO_FACTOR=true`, a user who hasn't set up 2FA gets a 422 on `otp` until they do it in the console; tokens they already hold keep working.
 
 ## Quotas
 

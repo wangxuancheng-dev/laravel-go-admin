@@ -3,12 +3,23 @@ import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
-export default function TwoFactorSetup({ secret, uri, recovery }: { secret: string; uri: string; recovery: string[] }) {
+export default function TwoFactorSetup({
+    secret,
+    uri,
+    recovery,
+    required,
+}: {
+    secret: string;
+    uri: string;
+    recovery: string[];
+    required?: boolean;
+}) {
     const t = useT();
     const base = useBase();
     const form = useForm({ code: '' });
@@ -21,6 +32,11 @@ export default function TwoFactorSetup({ secret, uri, recovery }: { secret: stri
     return (
         <Page title={t('Enable two-factor authentication')}>
             <div className="max-w-xl space-y-6">
+                {required ? (
+                    <Alert variant="warning">
+                        {t('Every account must use two-factor authentication. Set it up to continue.')}
+                    </Alert>
+                ) : null}
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Authenticator app')}</CardTitle>

@@ -21,6 +21,7 @@ type Services struct {
 	// privateMailServers lets workspaces send through servers on private
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
+	requireTwoFactor   bool
 }
 
 // socialLoginPackage is an installed package that adds social login
@@ -43,6 +44,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 				Secret:  env.String("FEISHU_BOT_SECRET", ""),
 			},
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
+			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
@@ -61,6 +63,10 @@ func From(ctx context.Context) *Services {
 
 // Captcha is the sign-in and sign-up captcha, from CAPTCHA_* (on by default).
 func (s *Services) Captcha() captcha.Config { return s.captcha }
+
+// RequireTwoFactor reports whether every account must have two-factor
+// authentication before it can use a console (AUTH_REQUIRE_TWO_FACTOR).
+func (s *Services) RequireTwoFactor() bool { return s.requireTwoFactor }
 
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }

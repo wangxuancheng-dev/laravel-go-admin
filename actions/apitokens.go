@@ -15,6 +15,7 @@ import (
 
 	"app/internal/softdelete"
 	"app/models"
+	"app/services"
 )
 
 const tokenBytes = 40
@@ -42,6 +43,9 @@ func IssueToken(ctx context.Context, in IssueTokenInput) (plain string, token mo
 	}
 	if user.EmailVerifiedAt == nil {
 		return "", models.PersonalAccessToken{}, errUnverifiedEmail
+	}
+	if !user.HasTwoFactor() && services.From(ctx).RequireTwoFactor() {
+		return "", models.PersonalAccessToken{}, ErrTwoFactorRequired
 	}
 	if user.HasTwoFactor() {
 		ok, vErr := VerifyTwoFactor(ctx, &user, in.OTP)

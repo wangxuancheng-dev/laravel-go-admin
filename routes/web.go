@@ -69,7 +69,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
 				Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
 
-			route.Middleware(appmw.RequireVerifiedEmail{}).Group(func(route *routing.Router) {
+			route.Middleware(appmw.RequireVerifiedEmail{}, appmw.RequireTwoFactor{}).Group(func(route *routing.Router) {
 				for _, scope := range []module.Scope{module.Tenant, module.Platform} {
 					route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
 						module.Mount(route, scope)
