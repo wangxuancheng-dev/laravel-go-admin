@@ -12,6 +12,7 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
+        "lock:normalize": "node scripts/normalize-lock.mjs",
         "test": "node scripts/test.mjs"
     },
     "dependencies": {

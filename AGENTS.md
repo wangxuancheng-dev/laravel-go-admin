@@ -29,6 +29,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- After `npm install` on a machine that uses an npm mirror: `npm run lock:normalize`, so `package-lock.json` keeps registry.npmjs.org URLs (npm maps them to each machine's registry; CI fails on mirror URLs)
 
 ## Conventions
 
