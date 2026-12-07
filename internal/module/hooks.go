@@ -286,8 +286,21 @@ type PaymentCheckoutResult struct {
 // HTTP body the provider expects. Subscription-only events may return no
 // Updates and still set Response.
 type PaymentNotifyResult struct {
-	Updates  []PaymentUpdate
+	Updates []PaymentUpdate
+	// Refunds settle refunds the channel reports asynchronously.
+	Refunds  []PaymentRefundUpdate
 	Response *web.Response
+}
+
+// PaymentRefundUpdate applies one refunded / failed transition to a refund
+// the core started, found by the ProviderRef the channel's Refund returned.
+type PaymentRefundUpdate struct {
+	Provider    string // scopes the provider_ref lookup to this channel
+	ProviderRef string
+	Status      string // "refunded" or "failed"
+	// Amount, when non-zero, must equal the refund's amount.
+	Amount int64
+	Error  string
 }
 
 // PaymentUpdate applies one paid / failed transition through the payment core.

@@ -3,12 +3,16 @@ package feature_test
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"app/internal/module"
@@ -33,6 +37,27 @@ func registerFakeChannels() {
 					Refund: func(_ context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
 						fakeRefunds = append(fakeRefunds, req)
 						return module.PaymentRefundResult{ProviderRef: fmt.Sprintf("RF-%d", req.RefundID), Status: "refunded"}, nil
+					},
+				},
+				{
+					// Accepts a refund as pending and settles it through its callback:
+					// the form's refund_ref, status and amount.
+					Name: "asyncrefundfake",
+					Refund: func(_ context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
+						return module.PaymentRefundResult{ProviderRef: fmt.Sprintf("AR-%d", req.RefundID), Status: "pending"}, nil
+					},
+					Notify: func(r *web.Request) (module.PaymentNotifyResult, error) {
+						if err := r.ParseForm(); err != nil {
+							return module.PaymentNotifyResult{}, err
+						}
+						amount, _ := strconv.ParseInt(r.PostForm.Get("amount"), 10, 64)
+						return module.PaymentNotifyResult{
+							Refunds: []module.PaymentRefundUpdate{{
+								Provider: "asyncrefundfake", ProviderRef: r.PostForm.Get("refund_ref"),
+								Status: r.PostForm.Get("status"), Amount: amount, Error: "card closed",
+							}},
+							Response: web.Text("OK"),
+						}, nil
 					},
 				},
 				{
@@ -154,4 +179,70 @@ func TestReconcilePendingAppliesTheChannelsAnswer(t *testing.T) {
 		t.Fatalf("reconcile = %#v err %v", res, err)
 	}
 	client.AssertDatabaseHas("payments", db.Values{"id": pending.ID, "status": "paid"})
+}
+
+func TestRefundNotifySettlesAPendingRefund(t *testing.T) {
+	registerFakeChannels()
+	client, _ := seeded(t, "admin@example.com")
+	p := paidPayment(t, client.Context(), "asyncrefundfake", 1000)
+
+	refund, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID, Amount: 400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refund.Status != payments.RefundPending || refund.ProviderRef == nil {
+		t.Fatalf("refund = %#v", refund)
+	}
+	notify := func(ref, status string, amount int) {
+		client.NewBrowser().Post("/payments/asyncrefundfake/notify", url.Values{
+			"refund_ref": {ref}, "status": {status}, "amount": {strconv.Itoa(amount)},
+		}).AssertOK()
+	}
+
+	// A notice for a refund we never made is acknowledged and changes nothing.
+	notify("AR-999", "refunded", 400)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "pending"})
+
+	// A notice that disagrees about the amount is refused.
+	client.NewBrowser().Post("/payments/asyncrefundfake/notify", url.Values{
+		"refund_ref": {*refund.ProviderRef}, "status": {"refunded"}, "amount": {"999"},
+	}).AssertStatus(http.StatusInternalServerError)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "pending"})
+
+	notify(*refund.ProviderRef, "refunded", 400)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "succeeded"})
+	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "paid"})
+
+	// A repeat, even a contradicting one, leaves a settled refund alone.
+	notify(*refund.ProviderRef, "failed", 400)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "succeeded"})
+}
+
+func TestRefundNotifyClosesAndReopensThePayment(t *testing.T) {
+	registerFakeChannels()
+	client, _ := seeded(t, "admin@example.com")
+	p := paidPayment(t, client.Context(), "asyncrefundfake", 1000)
+
+	refund, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The pending refund already claims the whole payment.
+	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "refunded"})
+
+	// The channel rejects it: the money is still ours, so the payment reopens
+	// and can be refunded again.
+	client.NewBrowser().Post("/payments/asyncrefundfake/notify", url.Values{
+		"refund_ref": {*refund.ProviderRef}, "status": {"failed"},
+	}).AssertOK()
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "failed", "error": "card closed"})
+	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "paid"})
+	got, err := payments.RefundedAmount(client.Context(), p.ID)
+	if err != nil || got != 0 {
+		t.Fatalf("refunded %d, err %v", got, err)
+	}
+
+	if _, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID}); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -1,13 +1,14 @@
-// Package sms sends template text messages through Aliyun SMS or Tencent
-// Cloud SMS, the two gateways mainland China carriers accept: a message there
-// is a signature plus an approved template with variables, not free text.
+// Package sms sends text messages through Aliyun SMS or Tencent Cloud SMS, the
+// two gateways mainland China carriers accept (a message there is a signature
+// plus an approved template with variables, not free text), or through Twilio,
+// which takes free text.
 // Install it by listing it in the application's options:
 //
 //	laravel.Options{
 //		Packages: []laravel.Package{sms.New()},
 //	}
 //
-// SMS_DRIVER (aliyun or tencent) picks the gateway, and its credentials come
+// SMS_DRIVER (aliyun, tencent or twilio) picks the gateway, and its credentials come
 // from env; with no driver the package is off. The package adds:
 //
 //   - [Package.Send] and [From], for a message to one number,
@@ -34,21 +35,26 @@ import (
 const (
 	Aliyun  = "aliyun"
 	Tencent = "tencent"
+	Twilio  = "twilio"
 )
 
 // Config holds the package's settings, read from the environment by
 // [Package.Register] and then changed by its configure functions.
 type Config struct {
-	// Driver is the gateway: [Aliyun] or [Tencent]. SMS_DRIVER sets it; empty
-	// turns the package off.
+	// Driver is the gateway: [Aliyun], [Tencent] or [Twilio]. SMS_DRIVER sets
+	// it; empty turns the package off.
 	Driver string
 	// SignName is the approved signature that opens every message. SMS_SIGN_NAME.
+	// Twilio needs none; when set it leads the text as "[SignName] ".
 	SignName string
 	// CodeTemplate is the approved template for verification codes, with one
-	// variable, code. SMS_TEMPLATE_CODE.
+	// variable, code. SMS_TEMPLATE_CODE. For Twilio it is the text itself, with
+	// {code} where the code goes ("Your verification code is {code}" unless set).
 	CodeTemplate string
 	// AlertTemplate is the template for alerts, with two variables in this
-	// order: title, then body (Tencent's {1} and {2}). SMS_TEMPLATE_ALERT.
+	// order: title, then body (Tencent's {1} and {2}). SMS_TEMPLATE_ALERT. For
+	// Twilio it is the text itself, with {title} and {body} ("{title}: {body}"
+	// unless set).
 	AlertTemplate string
 	// DefaultCountry is the calling code for a number written without one,
 	// such as 13800138000. SMS_DEFAULT_COUNTRY, 86 unless set.
@@ -68,6 +74,11 @@ type Config struct {
 	TencentAppID     string // TENCENT_SMS_SDK_APP_ID, the SMS application's SdkAppId
 	TencentRegion    string // TENCENT_SMS_REGION, ap-guangzhou unless set
 	TencentEndpoint  string // TENCENT_SMS_ENDPOINT, https://sms.tencentcloudapi.com unless set
+
+	TwilioAccountSID string // TWILIO_ACCOUNT_SID
+	TwilioAuthToken  string // TWILIO_AUTH_TOKEN
+	TwilioFrom       string // TWILIO_FROM, the sending number in E.164 form (or an alphanumeric sender ID)
+	TwilioEndpoint   string // TWILIO_SMS_ENDPOINT, https://api.twilio.com unless set
 }
 
 // Enabled reports whether a driver is set with every credential it needs, so
@@ -78,6 +89,8 @@ func (c Config) Enabled() bool {
 		return c.AliyunAccessKeyID != "" && c.AliyunAccessKeySecret != "" && c.SignName != ""
 	case Tencent:
 		return c.TencentSecretID != "" && c.TencentSecretKey != "" && c.TencentAppID != "" && c.SignName != ""
+	case Twilio:
+		return c.TwilioAccountSID != "" && c.TwilioAuthToken != "" && c.TwilioFrom != ""
 	}
 	return false
 }
@@ -147,6 +160,11 @@ func (p *Package) config(env *config.Env) (Config, error) {
 		TencentAppID:     env.String("TENCENT_SMS_SDK_APP_ID", ""),
 		TencentRegion:    env.String("TENCENT_SMS_REGION", ""),
 		TencentEndpoint:  env.String("TENCENT_SMS_ENDPOINT", ""),
+
+		TwilioAccountSID: env.String("TWILIO_ACCOUNT_SID", ""),
+		TwilioAuthToken:  env.String("TWILIO_AUTH_TOKEN", ""),
+		TwilioFrom:       env.String("TWILIO_FROM", ""),
+		TwilioEndpoint:   env.String("TWILIO_SMS_ENDPOINT", ""),
 	}
 	for _, configure := range p.configure {
 		configure(&cfg)
@@ -161,13 +179,18 @@ func (c Config) Complete() (Config, error) {
 	c.AliyunEndpoint = strings.TrimRight(cmp.Or(strings.TrimSpace(c.AliyunEndpoint), "https://dysmsapi.aliyuncs.com"), "/")
 	c.TencentEndpoint = strings.TrimRight(cmp.Or(strings.TrimSpace(c.TencentEndpoint), "https://sms.tencentcloudapi.com"), "/")
 	c.TencentRegion = cmp.Or(strings.TrimSpace(c.TencentRegion), "ap-guangzhou")
+	c.TwilioEndpoint = strings.TrimRight(cmp.Or(strings.TrimSpace(c.TwilioEndpoint), "https://api.twilio.com"), "/")
+	c.TwilioFrom = strings.TrimSpace(c.TwilioFrom)
 
 	switch c.Driver {
 	case "", Aliyun, Tencent:
+	case Twilio:
+		c.CodeTemplate = cmp.Or(c.CodeTemplate, defaultTwilioCode)
+		c.AlertTemplate = cmp.Or(c.AlertTemplate, defaultTwilioAlert)
 	default:
-		return Config{}, fmt.Errorf("sms: SMS_DRIVER is %q: use %s or %s", c.Driver, Aliyun, Tencent)
+		return Config{}, fmt.Errorf("sms: SMS_DRIVER is %q: use %s, %s or %s", c.Driver, Aliyun, Tencent, Twilio)
 	}
-	for name, endpoint := range map[string]string{"ALIYUN_SMS_ENDPOINT": c.AliyunEndpoint, "TENCENT_SMS_ENDPOINT": c.TencentEndpoint} {
+	for name, endpoint := range map[string]string{"ALIYUN_SMS_ENDPOINT": c.AliyunEndpoint, "TENCENT_SMS_ENDPOINT": c.TencentEndpoint, "TWILIO_SMS_ENDPOINT": c.TwilioEndpoint} {
 		if u, err := url.Parse(endpoint); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" || u.RawQuery != "" {
 			return Config{}, fmt.Errorf("sms: %s is %q: use a URL such as https://dysmsapi.aliyuncs.com", name, endpoint)
 		}

@@ -9,6 +9,8 @@ var All = []laravel.Command{
 	&OpenAPISDK{},
 	&PluginInstall{},
 	&PluginRemove{},
+	&PluginSign{},
+	&PluginVerify{},
 	&UpgradeCheck{},
 	&WorkflowDemo{},
 }

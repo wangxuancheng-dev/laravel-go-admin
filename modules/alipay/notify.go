@@ -49,6 +49,9 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		return module.PaymentNotifyResult{}, err
 	}
 
+	if tx.IsRefund() {
+		return notifyRefund(tx), nil
+	}
 	status := tx.Status()
 	if status == payments.StatusPaid {
 		fen, err := tx.AmountFen()
@@ -71,4 +74,22 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		}}
 	}
 	return result, nil
+}
+
+// notifyRefund settles the refund a trade notification reports through
+// out_biz_no, the request number our refund was made with. Alipay sends it
+// only once the money has moved, and the core ignores a repeat. Its trade
+// status (a fully refunded trade reads TRADE_CLOSED) says nothing new about
+// the payment, so no payment update is made.
+func notifyRefund(tx alipayplugin.Transaction) module.PaymentNotifyResult {
+	result := module.PaymentNotifyResult{Response: ack()}
+	if tx.OutBizNo == "" {
+		return result
+	}
+	result.Refunds = []module.PaymentRefundUpdate{{
+		Provider:    providerName,
+		ProviderRef: tx.OutBizNo,
+		Status:      "refunded",
+	}}
+	return result
 }

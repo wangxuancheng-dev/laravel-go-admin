@@ -7,7 +7,8 @@ import (
 	"app/internal/module"
 
 	payaggplugin "plugins/payagg"
-	_ "plugins/payagg/ocean" // register Ocean / JustPay driver
+	_ "plugins/payagg/justpay" // register JustPay driver (JUSTPAY_*)
+	_ "plugins/payagg/ocean"   // register Ocean / JustPay driver (OCEAN_*)
 )
 
 // Module exposes each registered payagg driver as a PaymentProvider.

@@ -292,3 +292,39 @@ func TestRefundRefusesBadInputWithoutCallingAlipay(t *testing.T) {
 	}
 	fake.AssertNothingSent()
 }
+
+func TestParseBillArchiveFindsTheGBKDetailFile(t *testing.T) {
+	rows, err := alipay.ParseBillArchive(alipaytest.BillArchive(
+		map[string]string{"支付宝交易号": "2024", "商户订单号": "P7T1", "业务类型": "交易", "订单金额": "12.34", "服务费": "0.07"},
+		map[string]string{"支付宝交易号": "2024", "商户订单号": "P7T1", "业务类型": "退款", "订单金额": "-1.00", "退款批次号/请求号": "R3-P7T1"},
+	))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("rows = %+v, err = %v", rows, err)
+	}
+	if !rows[0].IsTrade() || rows[0].Amount != 1234 || rows[0].Fee != 7 || rows[0].OutTradeNo != "P7T1" {
+		t.Fatalf("trade = %+v", rows[0])
+	}
+	if !rows[1].IsRefund() || rows[1].Amount != -100 || rows[1].RefundNo != "R3-P7T1" {
+		t.Fatalf("refund = %+v", rows[1])
+	}
+	if _, err := alipay.ParseBillArchive([]byte("not a zip")); err == nil {
+		t.Fatal("want an error for a bad archive")
+	}
+}
+
+func TestVerifyNotifyFlagsARefundNotification(t *testing.T) {
+	cfg, keys := config(t)
+	form := keys.Notification(map[string]string{
+		"app_id": cfg.AppID, "out_trade_no": "P7T1", "trade_status": "TRADE_CLOSED", "total_amount": "10.00",
+		"refund_fee": "10.00", "gmt_refund": "2026-12-08 09:00:00", "out_biz_no": "R3-P7T1",
+	})
+	flat := map[string]string{}
+	for k := range form {
+		flat[k] = form.Get(k)
+	}
+
+	tx, err := alipay.VerifyNotify(cfg, flat)
+	if err != nil || !tx.IsRefund() || tx.OutBizNo != "R3-P7T1" {
+		t.Fatalf("tx = %+v, err = %v", tx, err)
+	}
+}

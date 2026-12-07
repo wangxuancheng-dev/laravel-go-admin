@@ -84,6 +84,11 @@ func applyNotify(r *web.Request, result module.PaymentNotifyResult, payout bool)
 			return web.Fail(err)
 		}
 	}
+	for _, update := range result.Refunds {
+		if _, err := ApplyRefundUpdate(r, update); err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+	}
 	if result.Response != nil {
 		return result.Response
 	}

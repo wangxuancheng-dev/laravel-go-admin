@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
@@ -307,10 +308,10 @@ func TestOnlyCNYIsAccepted(t *testing.T) {
 
 func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
 	p := module.PaymentProviderNamed("alipay")
-	if p == nil || p.Checkout == nil || p.Notify == nil || p.Query == nil || p.Refund == nil || p.AmountScale != 100 {
+	if p == nil || p.Checkout == nil || p.Notify == nil || p.Query == nil || p.Refund == nil || p.Reconcile == nil || p.AmountScale != 100 {
 		t.Fatalf("provider = %+v", p)
 	}
-	if !slices.Contains(p.Capabilities, "refund") || !payments.CanRefundThrough("alipay") {
+	if !slices.Contains(p.Capabilities, "refund") || !slices.Contains(p.Capabilities, "reconcile") || !payments.CanRefundThrough("alipay") {
 		t.Fatalf("capabilities = %v", p.Capabilities)
 	}
 	for _, c := range p.Capabilities {
@@ -370,4 +371,157 @@ func TestRefundGoesThroughAlipayWithThePaymentCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "refunded"})
+}
+
+// paidWithPendingRefund pays a 10 yuan payment and starts a refund of amount
+// fen that Alipay has accepted but not yet paid out (fund_change N).
+func paidWithPendingRefund(t *testing.T, client *laraveltest.Client, keys alipaytest.Keys, amount int64) (payments.Payment, payments.Refund) {
+	t.Helper()
+	product := seedProduct(t, client, keys, "qr")
+	httpclienttest.New(client).Respond("openapi.alipay.com/*", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+		form, _ := url.ParseQuery(string(req.Body))
+		node := map[string]any{"code": "10000", "msg": "Success"}
+		switch form.Get("method") {
+		case "alipay.trade.refund":
+			node["trade_no"], node["fund_change"] = "2024", "N"
+		default:
+			node["qr_code"] = "https://qr.alipay.com/bax0001"
+		}
+		return httpclienttest.Text(string(keys.Response(form.Get("method"), node)))
+	}))
+	collect(t, client, product)
+	payment := pendingPayment(t, client)
+	client.NewBrowser().Post("/payments/alipay/notify", notification(keys, payment, "TRADE_SUCCESS", "10.00")).AssertOK()
+	refund, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: payment.ID, Amount: amount})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refund.Status != payments.RefundPending || refund.ProviderRef == nil {
+		t.Fatalf("refund = %+v", refund)
+	}
+	return payment, refund
+}
+
+// refundNotification is the trade notification Alipay sends once a refund has
+// gone through: it names the refund request in out_biz_no.
+func refundNotification(keys alipaytest.Keys, payment payments.Payment, refund payments.Refund, status, refunded string) url.Values {
+	return keys.Notification(map[string]string{
+		"app_id": appID, "out_trade_no": *payment.ProviderRef, "trade_no": "2024120822001", "trade_status": status,
+		"total_amount": "10.00", "refund_fee": refunded, "gmt_refund": "2026-12-08 09:00:00",
+		"out_biz_no": *refund.ProviderRef, "seller_id": "2088000000000001", "notify_id": "n2",
+	})
+}
+
+func TestRefundNotificationSettlesAPendingRefund(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := alipaytest.NewKeys(t)
+	payment, refund := paidWithPendingRefund(t, client, keys, 400)
+
+	client.NewBrowser().Post("/payments/alipay/notify", refundNotification(keys, payment, refund, "TRADE_SUCCESS", "4.00")).
+		AssertOK().AssertSee("success")
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": payments.RefundSucceeded})
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "paid"})
+
+	// Alipay retries until it is answered; a repeat changes nothing.
+	client.NewBrowser().Post("/payments/alipay/notify", refundNotification(keys, payment, refund, "TRADE_SUCCESS", "4.00")).AssertOK()
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": payments.RefundSucceeded})
+}
+
+func TestFullRefundNotificationClosesTheTradeWithoutFailingThePayment(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := alipaytest.NewKeys(t)
+	payment, refund := paidWithPendingRefund(t, client, keys, 1000)
+
+	client.NewBrowser().Post("/payments/alipay/notify", refundNotification(keys, payment, refund, "TRADE_CLOSED", "10.00")).AssertOK()
+
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": payments.RefundSucceeded})
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "refunded"})
+}
+
+func TestRefundNotificationNeedsAValidSignatureAndAKnownRefund(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := alipaytest.NewKeys(t)
+	payment, refund := paidWithPendingRefund(t, client, keys, 400)
+
+	forged := refundNotification(keys, payment, refund, "TRADE_SUCCESS", "4.00")
+	forged.Set("out_biz_no", "R999-"+*payment.ProviderRef)
+	client.NewBrowser().Post("/payments/alipay/notify", forged).AssertStatus(http.StatusBadRequest)
+
+	// A refund we did not make is acknowledged so Alipay stops, and nothing changes.
+	unknown := keys.Notification(map[string]string{
+		"app_id": appID, "out_trade_no": *payment.ProviderRef, "trade_status": "TRADE_SUCCESS", "total_amount": "10.00",
+		"refund_fee": "4.00", "gmt_refund": "2026-12-08 09:00:00", "out_biz_no": "R999-" + *payment.ProviderRef,
+	})
+	client.NewBrowser().Post("/payments/alipay/notify", unknown).AssertOK()
+
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": payments.RefundPending})
+}
+
+func TestStatementReadsTheDownloadedBusinessBill(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := alipaytest.NewKeys(t)
+	archive := alipaytest.BillArchive(
+		map[string]string{
+			"支付宝交易号": "2024", "商户订单号": "P7T1", "业务类型": "交易", "订单金额": "10.00", "服务费": "0.06",
+		},
+		map[string]string{
+			"支付宝交易号": "2024", "商户订单号": "P7T1", "业务类型": "退款", "订单金额": "-4.00", "退款批次号/请求号": "R3-P7T1",
+		},
+		map[string]string{"支付宝交易号": "2025", "商户订单号": "", "业务类型": "其它", "订单金额": "1.00"},
+	)
+	var biz string
+	fake := httpclienttest.New(client).
+		Respond("openapi.alipay.com/*", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+			form, _ := url.ParseQuery(string(req.Body))
+			biz = form.Get("biz_content")
+			return httpclienttest.Text(string(keys.Response(form.Get("method"), map[string]any{
+				"code": "10000", "msg": "Success",
+				"bill_download_url": "https://dwbillcenter.alipay.com/downloadBillFile.resource?bizType=trade&token=x",
+			})))
+		})).
+		Respond("dwbillcenter.alipay.com/*", httpclienttest.Status(200).WithBody(archive))
+	params := map[string]string{"app_id": appID, "private_key": keys.AppPrivatePEM, "alipay_public_key": keys.AlipayPublicPEM}
+	day := time.Date(2026, 12, 7, 12, 0, 0, 0, time.FixedZone("CST", 8*3600))
+
+	items, err := payments.Statement(client.Context(), "alipay", module.PaymentReconcile{From: day, Params: params})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []module.PaymentReconcileItem{
+		{Kind: "collect", ProviderRef: "P7T1", MerchantSn: "P7T1", Status: "paid", Amount: 1000, Fee: 6, Currency: "cny"},
+		{Kind: "refund", ProviderRef: "R3-P7T1", MerchantSn: "P7T1", Status: "refunded", Amount: 400, Currency: "cny"},
+	}
+	if !slices.Equal(items, want) {
+		t.Fatalf("items = %+v", items)
+	}
+	if !strings.Contains(biz, `"bill_date":"2026-12-07"`) || !strings.Contains(biz, `"bill_type":"trade"`) {
+		t.Fatalf("biz_content = %s", biz)
+	}
+	sent := fake.Sent()
+	form, _ := url.ParseQuery(string(sent[0].Body))
+	if form.Get("method") != "alipay.data.dataservice.bill.downloadurl.query" {
+		t.Fatalf("method = %s", form.Get("method"))
+	}
+	if err := keys.VerifyRequest(form); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatementOfADayWithoutOneIsEmpty(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := alipaytest.NewKeys(t)
+	httpclienttest.New(client).Respond("openapi.alipay.com/*", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+		form, _ := url.ParseQuery(string(req.Body))
+		return httpclienttest.Text(string(keys.Response(form.Get("method"), map[string]any{
+			"code": "40004", "msg": "Business Failed", "sub_code": "isp.bill_not_exist", "sub_msg": "bill not exist",
+		})))
+	}))
+	params := map[string]string{"app_id": appID, "private_key": keys.AppPrivatePEM, "alipay_public_key": keys.AlipayPublicPEM}
+
+	items, err := payments.Statement(client.Context(), "alipay", module.PaymentReconcile{
+		From: time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC), Params: params,
+	})
+	if err != nil || len(items) != 0 {
+		t.Fatalf("items = %+v, err = %v", items, err)
+	}
 }

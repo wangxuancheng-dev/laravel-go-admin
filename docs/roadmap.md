@@ -34,20 +34,17 @@
 
 ## Done (continued)
 
-- WeChat Pay and Alipay plugins (`plugins/wechatpay` + `modules/wechatpay`, `plugins/alipay` + `modules/alipay`): CNY collect (native/JSAPI/H5 / page/wap/QR), notify, query, and `PaymentProvider.Refund`
-- DingTalk and WeCom plugins: OAuth login + signed group bots (mirror Feishu)
-- Announcements (tenant + platform broadcast), workspace logo / watermark overlay
-- Richer Stripe catalog: add-ons, invoices UI, `STRIPE_AUTOMATIC_TAX`
-- Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL env; discoverable passkeys
-- SMS plugin (Aliyun / Tencent): login and password-reset codes, alerts, `Module.GuestRoutes`
-- C-end orders (`modules/orders`) settled by `payments.Paid`/`Failed`
-- Billing renewal via payment products (`pay_amount` / `pay_currency` / `pay_days` + `billing.Renew`)
-- Payment refunds / reconcile admin (`payment_refunds`, `/payments`) and wallet ledger (`modules/wallet`)
-- Aliyun OSS / Tencent COS as S3-compatible disks (`Module.Configure`)
-- Reverb docs (`docs/realtime.md`); `openapi:sdk`; `plugin:install` / `plugin:remove`
+- WeChat Pay and Alipay: collect, notify, query, refund; async refund notify (`payments.ApplyRefundUpdate`); statement download via `PaymentProvider.Reconcile` / `payments.Statement`
+- DingTalk and WeCom: OAuth login + signed group bots
+- Announcements, workspace logo / watermark, Stripe add-ons / invoices / tax
+- Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL; discoverable passkeys
+- SMS (Aliyun / Tencent / Twilio): login and reset codes, alerts
+- C-end orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
+- Aliyun OSS / Tencent COS disks; Reverb docs; `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
+- Second payagg driver `justpay` (JustPay-protocol twin of Ocean; `JUSTPAY_*` env)
 
 ## Next
 
-- More `payagg` channel drivers as customers need them (Ocean stays without native refund until the aggregator documents it)
-- WeChat / Alipay statement download and refund notify webhooks
-- Twilio-shaped SMS driver; third-party plugin signing / review for a public marketplace
+- More aggregator-specific drivers as customers need them (Ocean/JustPay stay without native refund until those APIs are documented)
+- Optional: auto-match downloaded statements against payment rows in the admin UI
+- A public plugin SDK module and hosted marketplace index, if third-party plugins live only in their own repositories

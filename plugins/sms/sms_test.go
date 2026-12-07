@@ -237,6 +237,125 @@ func TestTencentRefusalsAreTyped(t *testing.T) {
 	}
 }
 
+func twilioConfig(cfg *sms.Config) {
+	cfg.Driver = sms.Twilio
+	cfg.TwilioAccountSID = "ACdemo"
+	cfg.TwilioAuthToken = "twilio-token"
+	cfg.TwilioFrom = "+15005550006"
+}
+
+var twilioOK = httpclienttest.JSON(map[string]any{"sid": "SM1", "status": "queued"}).WithStatus(201)
+
+func TestTwilioPostsAFreeTextMessageWithBasicAuth(t *testing.T) {
+	client, fake := app(t, twilioConfig)
+	fake.Respond("api.twilio.com/*", twilioOK)
+
+	if err := sms.From(client.Context()).SendCode(client.Context(), "+1 555 555 0123", "123456"); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := fake.Sent()
+	if len(sent) != 1 || sent[0].URL != "https://api.twilio.com/2010-04-01/Accounts/ACdemo/Messages.json" || sent[0].Method != "POST" {
+		t.Fatalf("sent %v", sent)
+	}
+	form, err := url.ParseQuery(string(sent[0].Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"To": "+15555550123", "From": "+15005550006", "Body": "Your verification code is 123456"}
+	for key, value := range want {
+		if form.Get(key) != value {
+			t.Errorf("%s = %q, want %q", key, form.Get(key), value)
+		}
+	}
+	if auth := "Basic " + base64.StdEncoding.EncodeToString([]byte("ACdemo:twilio-token")); sent[0].Header.Get("Authorization") != auth {
+		t.Errorf("Authorization = %q", sent[0].Header.Get("Authorization"))
+	}
+}
+
+func TestTwilioMapsParamsIntoTheBodyByNameAndPosition(t *testing.T) {
+	client, fake := app(t, twilioConfig, func(cfg *sms.Config) {
+		cfg.SignName = "Acme"
+		cfg.CodeTemplate = "{1} is your code, good for {minutes} min ({code})"
+	})
+	fake.Respond("api.twilio.com/*", twilioOK)
+	phones := sms.From(client.Context())
+
+	if err := phones.Send(client.Context(), "+15555550123", sms.Message{
+		Template: phones.Config().CodeTemplate, Params: []sms.Param{{Name: "code", Value: "123456"}, {Name: "minutes", Value: "5"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	form, _ := url.ParseQuery(string(fake.Sent()[0].Body))
+	if form.Get("Body") != "[Acme] 123456 is your code, good for 5 min (123456)" {
+		t.Fatalf("Body = %q", form.Get("Body"))
+	}
+}
+
+func TestTwilioAlertsSendTheFullTitleAndBody(t *testing.T) {
+	client, fake := app(t, twilioConfig)
+	fake.Respond("api.twilio.com/*", twilioOK)
+
+	err := notification.Send(client.Context(), alert{"Tenant operation failed", "backup on acme failed:\ndisk full"},
+		notification.Routes{sms.ChannelName: sms.Route{Phone: "+15555550123"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	form, _ := url.ParseQuery(string(fake.Sent()[0].Body))
+	if form.Get("Body") != "Tenant operation failed: backup on acme failed:\ndisk full" {
+		t.Fatalf("Body = %q", form.Get("Body"))
+	}
+}
+
+func TestTwilioRefusalsAreTypedAndPermanentUnlessTheGatewayCanRecover(t *testing.T) {
+	cases := map[string]struct {
+		status    int
+		answer    map[string]any
+		code      string
+		permanent bool
+	}{
+		"bad number":   {400, map[string]any{"code": 21211, "message": "Invalid 'To' Phone Number", "status": 400}, "21211", true},
+		"bad auth":     {401, map[string]any{"code": 20003, "message": "Authenticate", "status": 401}, "20003", true},
+		"rate limited": {429, map[string]any{"code": 20429, "message": "Too many requests", "status": 429}, "20429", false},
+		"server fault": {503, map[string]any{"message": "unavailable"}, "", false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			client, fake := app(t, twilioConfig)
+			fake.Respond("api.twilio.com/*", httpclienttest.JSON(c.answer).WithStatus(c.status))
+
+			err := sms.From(client.Context()).SendCode(client.Context(), "+15555550123", "123456")
+
+			var refused *sms.Error
+			if !errors.As(err, &refused) || refused.Code != c.code || refused.Permanent() != c.permanent {
+				t.Fatalf("err = %#v", err)
+			}
+		})
+	}
+}
+
+func TestTwilioIsEnabledOnlyWithItsCredentials(t *testing.T) {
+	for name, drop := range map[string]func(*sms.Config){
+		"sid":   func(cfg *sms.Config) { cfg.TwilioAccountSID = "" },
+		"token": func(cfg *sms.Config) { cfg.TwilioAuthToken = "" },
+		"from":  func(cfg *sms.Config) { cfg.TwilioFrom = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, _ := app(t, twilioConfig, drop)
+			if sms.From(client.Context()).Enabled() {
+				t.Fatal("enabled without a credential")
+			}
+		})
+	}
+
+	cfg, err := (sms.Config{Driver: sms.Twilio, TwilioAccountSID: "AC", TwilioAuthToken: "t", TwilioFrom: "+1500"}).Complete()
+	if err != nil || !cfg.Enabled() || cfg.CodeTemplate == "" || cfg.AlertTemplate == "" {
+		t.Fatalf("cfg = %+v, %v", cfg, err)
+	}
+}
+
 func TestAnUnreachableGatewayIsRetried(t *testing.T) {
 	client, fake := app(t, aliyunConfig)
 	fake.Respond("dysmsapi.aliyuncs.com/*", httpclienttest.FailedConnection())
@@ -273,7 +392,7 @@ func TestAMissingCredentialLeavesThePackageOff(t *testing.T) {
 }
 
 func TestAnUnknownDriverOrEndpointIsRefusedAtStartup(t *testing.T) {
-	if _, err := (sms.Config{Driver: "twilio"}).Complete(); err == nil {
+	if _, err := (sms.Config{Driver: "nexmo"}).Complete(); err == nil {
 		t.Error("want an error for an unknown driver")
 	}
 	if _, err := (sms.Config{Driver: sms.Aliyun, AliyunEndpoint: "dysmsapi.aliyuncs.com"}).Complete(); err == nil {

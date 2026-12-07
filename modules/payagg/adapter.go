@@ -12,6 +12,7 @@ import (
 	"app/internal/module"
 	"app/modules/payments"
 	payaggplugin "plugins/payagg"
+	"plugins/payagg/justpay"
 	"plugins/payagg/ocean"
 )
 
@@ -314,8 +315,11 @@ func paramsByProviderRef(ctx context.Context, provider, providerRef string, payo
 }
 
 func baseConfig(d payaggplugin.Driver) payaggplugin.Config {
-	if d.Name() == "ocean" {
+	switch d.Name() {
+	case "ocean":
 		return ocean.FromEnv()
+	case "justpay":
+		return justpay.FromEnv()
 	}
 	return payaggplugin.Config{}
 }

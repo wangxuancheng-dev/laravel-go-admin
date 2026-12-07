@@ -99,6 +99,12 @@ func installPlugin(ctx context.Context, root, name, require string) (notes []str
 		return nil, fmt.Errorf("modules/%s/module.go not found: copy the plugin's app module there first", name)
 	}
 
+	verified, err := verifyPlugin(root, name, pluginEnv(root))
+	notes = append(notes, verified...)
+	if err != nil {
+		return notes, err
+	}
+
 	switch {
 	case require != "":
 		if err := goModEdit(ctx, root, "-require="+require); err != nil {

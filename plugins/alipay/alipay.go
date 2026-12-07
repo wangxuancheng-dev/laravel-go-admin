@@ -239,7 +239,17 @@ type Transaction struct {
 	TradeStatus string `json:"trade_status"`
 	// TotalAmount is Alipay's decimal yuan string; use AmountFen.
 	TotalAmount string `json:"total_amount"`
+	// A trade notification sent because of a refund carries OutBizNo (the
+	// refund request number), RefundFee (yuan refunded so far) and GmtRefund.
+	OutBizNo  string `json:"out_biz_no"`
+	RefundFee string `json:"refund_fee"`
+	GmtRefund string `json:"gmt_refund"`
 }
+
+// IsRefund reports whether the notification reports a refund rather than a
+// payment: its trade_status is then TRADE_CLOSED (fully refunded) or
+// TRADE_SUCCESS (partly), neither of which says anything new about the payment.
+func (t Transaction) IsRefund() bool { return t.GmtRefund != "" || t.RefundFee != "" }
 
 // Status maps trade_status onto the payment core's paid / failed / pending.
 func (t Transaction) Status() string {
@@ -356,6 +366,7 @@ func VerifyNotify(cfg Config, form map[string]string) (Transaction, error) {
 	return Transaction{
 		AppID: form["app_id"], SellerID: form["seller_id"], OutTradeNo: form["out_trade_no"],
 		TradeNo: form["trade_no"], TradeStatus: form["trade_status"], TotalAmount: form["total_amount"],
+		OutBizNo: form["out_biz_no"], RefundFee: form["refund_fee"], GmtRefund: form["gmt_refund"],
 	}, nil
 }
 
@@ -396,6 +407,15 @@ func (c Config) signedURL(method string, biz map[string]any, notifyURL, returnUR
 		}
 	}
 	return cmp.Or(c.Gateway, defaultGateway) + "?" + values.Encode(), nil
+}
+
+// APIError is an error answer from Alipay.
+type APIError struct {
+	Code, SubCode, Message string
+}
+
+func (e *APIError) Error() string {
+	return "alipay: " + cmp.Or(e.SubCode, e.Code) + ": " + e.Message
 }
 
 // call posts a signed request and decodes the <method>_response node into out,
@@ -447,7 +467,7 @@ func call(ctx context.Context, cfg Config, method string, biz map[string]any, no
 		return err
 	}
 	if status.Code != "10000" {
-		return fmt.Errorf("alipay: %s: %s", cmp.Or(status.SubCode, status.Code), cmp.Or(status.SubMsg, status.Msg))
+		return &APIError{Code: status.Code, SubCode: status.SubCode, Message: cmp.Or(status.SubMsg, status.Msg)}
 	}
 	return json.Unmarshal(node, out)
 }

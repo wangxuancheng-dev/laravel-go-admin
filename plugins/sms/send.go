@@ -112,8 +112,11 @@ func (p *Package) Send(ctx context.Context, phone string, message Message) error
 		return errors.New("sms: the message has no template")
 	}
 
-	if p.cfg.Driver == Tencent {
+	switch p.cfg.Driver {
+	case Tencent:
 		return p.cfg.sendTencent(ctx, number, message)
+	case Twilio:
+		return p.cfg.sendTwilio(ctx, number, message)
 	}
 
 	return p.cfg.sendAliyun(ctx, number, message)
@@ -125,10 +128,10 @@ func (p *Package) SendCode(ctx context.Context, phone, code string) error {
 }
 
 // Alert builds an alert for the notification channel: its title and body fill
-// the alert template's two variables, cut to fit the gateways' limit on a
-// variable's length.
+// the alert template's two variables. Aliyun and Tencent get them cut to fit
+// their limit on a variable's length; Twilio gets the full text.
 func Alert(title, body string) Message {
-	return Message{Params: []Param{{Name: "title", Value: clip(title)}, {Name: "body", Value: clip(body)}}}
+	return Message{Params: []Param{{Name: "title", Value: title}, {Name: "body", Value: body}}}
 }
 
 const maxVariable = 20
@@ -145,6 +148,13 @@ func clip(s string) string {
 func (p *Package) deliver(ctx context.Context, route Route, message Message) error {
 	if message.Template == "" {
 		message.Template = p.cfg.AlertTemplate
+	}
+	if p.cfg.Driver != Twilio {
+		params := make([]Param, len(message.Params))
+		for i, param := range message.Params {
+			params[i] = Param{Name: param.Name, Value: clip(param.Value)}
+		}
+		message.Params = params
 	}
 
 	return p.Send(ctx, route.Phone, message)

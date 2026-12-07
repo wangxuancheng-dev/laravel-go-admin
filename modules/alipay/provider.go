@@ -19,7 +19,7 @@ const providerName = "alipay"
 
 var provider = module.PaymentProvider{
 	Name:         providerName,
-	Capabilities: []string{payments.DirectionCollect, "query", "refund"},
+	Capabilities: []string{payments.DirectionCollect, "query", "refund", "reconcile"},
 	// Products take yuan; the channel amounts are fen on our side.
 	AmountScale: 100,
 	// Credentials may live on a product, so the provider is always offered;
@@ -30,6 +30,7 @@ var provider = module.PaymentProvider{
 	Notify:        notify,
 	Query:         query,
 	Refund:        refund,
+	Reconcile:     reconcile,
 }
 
 // mapCredential turns the credential form's core fields into the plugin's:
@@ -145,4 +146,66 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 		PaidAmount:  fen,
 		Raw:         map[string]string{"trade_no": tx.TradeNo, "trade_status": tx.TradeStatus},
 	}, nil
+}
+
+// maxStatementDays bounds one statement request: each day is a download.
+const maxStatementDays = 31
+
+// reconcile downloads the business statement for each Beijing-time day from
+// req.From to req.To (a lone From is that day). Trades come back as paid and
+// refunds as refunded, under our own order and refund request numbers. Pass
+// Params to use a credential other than the environment's.
+func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
+		return nil, fmt.Errorf("alipay: only CNY is supported, got %s", c)
+	}
+	if req.From.IsZero() {
+		return nil, fmt.Errorf("alipay: statement needs a start date")
+	}
+	to := req.To
+	if to.IsZero() {
+		to = req.From
+	}
+	if to.Before(req.From) {
+		return nil, fmt.Errorf("alipay: statement window ends before it starts")
+	}
+	cfg := envConfig(req.Params)
+
+	zone := time.FixedZone("CST", 8*3600)
+	first := req.From.In(zone)
+	day := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, zone)
+	last := to.In(zone)
+	var items []module.PaymentReconcileItem
+	for n := 0; !day.After(last); n++ {
+		if n >= maxStatementDays {
+			return nil, fmt.Errorf("alipay: statement window is longer than %d days", maxStatementDays)
+		}
+		rows, err := alipayplugin.DownloadBill(ctx, cfg, day)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			switch {
+			case row.IsTrade():
+				items = append(items, module.PaymentReconcileItem{
+					Kind: payments.DirectionCollect, ProviderRef: row.OutTradeNo, MerchantSn: row.OutTradeNo,
+					Status: payments.StatusPaid, Amount: row.Amount, Fee: row.Fee, Currency: "cny",
+				})
+			case row.IsRefund():
+				items = append(items, module.PaymentReconcileItem{
+					Kind: "refund", ProviderRef: cmp.Or(row.RefundNo, row.TradeNo), MerchantSn: row.OutTradeNo,
+					Status: "refunded", Amount: abs(row.Amount), Fee: row.Fee, Currency: "cny",
+				})
+			}
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	return items, nil
+}
+
+func abs(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
 }

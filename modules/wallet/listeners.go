@@ -52,10 +52,12 @@ func debitPayout(ctx context.Context, e payments.PayoutSucceedEvent) error {
 	return err
 }
 
-// debitRefund takes refunded money back out, once the refund has gone through.
+// debitRefund takes refunded money back out once the channel confirms the
+// refund. Pending and rejected refunds leave the ledger alone, so a
+// rejection never needs a credit-back.
 func debitRefund(ctx context.Context, e payments.Refunded) error {
 	r := e.Refund
-	if r.Status != payments.RefundSucceeded && r.Status != payments.RefundPending {
+	if r.Status != payments.RefundSucceeded {
 		return nil
 	}
 	if e.Payment.Source == "billing" {

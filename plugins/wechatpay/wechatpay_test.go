@@ -275,3 +275,47 @@ func TestRefundRefusesBadAmountsWithoutCallingWeChat(t *testing.T) {
 	}
 	fake.AssertNothingSent()
 }
+
+func TestVerifyEventDecryptsARefundNotification(t *testing.T) {
+	cfg, keys := config(t)
+	body, header := keys.RefundNotification(wechatpaytest.APIV3Key, "REFUND.SUCCESS", map[string]any{
+		"mchid": "1900000109", "out_trade_no": "P7T1", "out_refund_no": "R3-P7T1", "refund_status": "SUCCESS",
+		"amount": map[string]any{"total": 1000, "refund": 400},
+	})
+
+	event, err := wechatpay.VerifyEvent(cfg, header, body)
+	if err != nil || !event.IsRefund() {
+		t.Fatalf("event = %+v, err = %v", event, err)
+	}
+	refund, err := event.Refund()
+	if err != nil || refund.OutRefundNo != "R3-P7T1" || refund.Amount.Refund != 400 || refund.Status() != "refunded" {
+		t.Fatalf("refund = %+v, err = %v", refund, err)
+	}
+	for state, want := range map[string]string{"CLOSED": "failed", "ABNORMAL": "failed", "PROCESSING": "pending"} {
+		if got := (wechatpay.RefundNotice{State: state}).Status(); got != want {
+			t.Errorf("%s -> %s, want %s", state, got, want)
+		}
+	}
+
+	// A payment notification is still readable through the old entry point.
+	body, header = keys.Notification(wechatpaytest.APIV3Key, map[string]any{"out_trade_no": "P7T1", "trade_state": "SUCCESS"})
+	if tx, err := wechatpay.VerifyNotify(cfg, header, body); err != nil || tx.Status() != "paid" {
+		t.Fatalf("tx = %+v, err = %v", tx, err)
+	}
+}
+
+func TestParseBillReadsRowsAndStopsAtTheSummary(t *testing.T) {
+	rows, err := wechatpay.ParseBill(wechatpaytest.Bill(
+		map[string]string{"商户订单号": "P1T1", "交易状态": "SUCCESS", "货币种类": "cny", "订单金额": "0.01", "手续费": "0.00"},
+		map[string]string{"商户订单号": "P2T1", "交易状态": "SUCCESS", "订单金额": "1234.5", "手续费": "7.41"},
+	))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("rows = %+v, err = %v", rows, err)
+	}
+	if rows[0].Currency != "CNY" || rows[0].Total != 1 || rows[1].Total != 123450 || rows[1].Fee != 741 || rows[1].IsRefund() {
+		t.Fatalf("rows = %+v", rows)
+	}
+	if _, err := wechatpay.ParseBill([]byte("not,a,bill\n")); err == nil {
+		t.Fatal("want an error for an unrecognised header")
+	}
+}

@@ -19,7 +19,7 @@ const providerName = "wechatpay"
 
 var provider = module.PaymentProvider{
 	Name:         providerName,
-	Capabilities: []string{payments.DirectionCollect, "query", "refund"},
+	Capabilities: []string{payments.DirectionCollect, "query", "refund", "reconcile"},
 	// Products take yuan; the channel takes fen.
 	AmountScale: 100,
 	// Credentials may live on a product, so the provider is always offered;
@@ -30,6 +30,7 @@ var provider = module.PaymentProvider{
 	Notify:        notify,
 	Query:         query,
 	Refund:        refund,
+	Reconcile:     reconcile,
 }
 
 // mapCredential turns the credential form's core fields into the plugin's:
@@ -160,4 +161,74 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 		PaidAmount:  tx.Amount.PayerTotal,
 		Raw:         map[string]string{"transaction_id": tx.TransactionID, "trade_state": tx.TradeState},
 	}, nil
+}
+
+// maxStatementDays bounds one statement request: each day is a download.
+const maxStatementDays = 31
+
+// reconcile downloads the trade statement for each Beijing-time day from
+// req.From to req.To (a lone From is that day). Collects come back as paid
+// and refunds as refunded, pending or failed, under our own order and refund
+// numbers. Pass Params to use a credential other than the environment's.
+func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
+		return nil, fmt.Errorf("wechatpay: only CNY is supported, got %s", c)
+	}
+	if req.From.IsZero() {
+		return nil, fmt.Errorf("wechatpay: statement needs a start date")
+	}
+	to := req.To
+	if to.IsZero() {
+		to = req.From
+	}
+	if to.Before(req.From) {
+		return nil, fmt.Errorf("wechatpay: statement window ends before it starts")
+	}
+	cfg := envConfig(req.Params)
+
+	zone := time.FixedZone("CST", 8*3600)
+	first := req.From.In(zone)
+	day := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, zone)
+	last := to.In(zone)
+	var items []module.PaymentReconcileItem
+	for n := 0; !day.After(last); n++ {
+		if n >= maxStatementDays {
+			return nil, fmt.Errorf("wechatpay: statement window is longer than %d days", maxStatementDays)
+		}
+		rows, err := wechatpayplugin.DownloadBill(ctx, cfg, day)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			items = append(items, statementItem(row))
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	return items, nil
+}
+
+func statementItem(row wechatpayplugin.BillRow) module.PaymentReconcileItem {
+	item := module.PaymentReconcileItem{
+		MerchantSn: row.OutTradeNo,
+		Fee:        row.Fee,
+		Currency:   cmp.Or(strings.ToLower(row.Currency), "cny"),
+	}
+	if !row.IsRefund() {
+		item.Kind, item.ProviderRef, item.Amount = payments.DirectionCollect, row.OutTradeNo, row.Total
+		item.Status = payments.StatusPaid
+		if row.TradeState != "SUCCESS" {
+			item.Status = payments.StatusFailed
+		}
+		return item
+	}
+	item.Kind, item.ProviderRef, item.Amount = "refund", row.OutRefundNo, row.RefundAmount
+	switch row.RefundState {
+	case "SUCCESS":
+		item.Status = "refunded"
+	case "PROCESSING":
+		item.Status = "pending"
+	default:
+		item.Status = payments.StatusFailed
+	}
+	return item
 }

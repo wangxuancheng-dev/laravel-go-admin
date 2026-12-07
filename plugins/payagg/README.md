@@ -17,6 +17,7 @@ From another repo, copy `plugins/payagg` or point `replace` at a checkout of thi
 ```go
 import (
     "plugins/payagg"
+    _ "plugins/payagg/justpay" // same protocol as ocean, JUSTPAY_* env
     _ "plugins/payagg/ocean"
 )
 ```

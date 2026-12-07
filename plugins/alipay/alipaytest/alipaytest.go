@@ -3,6 +3,8 @@
 package alipaytest
 
 import (
+	"archive/zip"
+	"bytes"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -17,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 // Keys are an application key pair and a stand-in for Alipay's own pair.
@@ -130,4 +134,46 @@ func (k Keys) VerifyRequest(params url.Values) error {
 		return fmt.Errorf("bad request signature: %w", err)
 	}
 	return nil
+}
+
+// billColumns are the columns of the business statement (业务明细).
+var billColumns = []string{
+	"支付宝交易号", "商户订单号", "业务类型", "商品名称", "创建时间", "完成时间", "门店编号", "门店名称", "操作员", "终端号",
+	"对方账户", "订单金额（元）", "商家实收（元）", "支付宝红包（元）", "集分宝（元）", "支付宝优惠（元）", "商家优惠（元）",
+	"券核销金额（元）", "券名称", "商家红包消费金额（元）", "卡消费金额（元）", "退款批次号/请求号", "服务费（元）", "分润（元）", "备注",
+}
+
+// BillArchive builds the zip Alipay serves for a day: the business statement
+// (cells keyed by column name without the （元） unit, e.g. "订单金额") and its
+// summary file, GBK-encoded like Alipay's own.
+func BillArchive(rows ...map[string]string) []byte {
+	var b strings.Builder
+	b.WriteString("#支付宝业务明细查询\n#账号：[2088000000000000]\n")
+	b.WriteString("#---------------------------------业务明细列表----------------------------------------\n")
+	b.WriteString(strings.Join(billColumns, ",") + "\n")
+	for _, row := range rows {
+		cells := make([]string, len(billColumns))
+		for i, name := range billColumns {
+			cells[i] = row[strings.TrimSuffix(name, "（元）")] + "\t"
+		}
+		b.WriteString(strings.Join(cells, ",") + "\n")
+	}
+	b.WriteString("#-----------------------------------------业务明细列表结束------------------------------------\n")
+	b.WriteString("#交易合计：1笔，商家实收共0.00元\n")
+
+	gbk := func(s string) []byte {
+		out, _ := simplifiedchinese.GBK.NewEncoder().Bytes([]byte(s))
+		return out
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, content := range map[string]string{
+		"20880000000000000156_20260101_业务明细(汇总).csv": "#支付宝业务汇总查询\n收入笔数,收入金额（元）,支出笔数,支出金额（元）\n1,0.00,0,0.00\n",
+		"20880000000000000156_20260101_业务明细.csv":     b.String(),
+	} {
+		w, _ := zw.Create(name)
+		w.Write(gbk(content))
+	}
+	zw.Close()
+	return buf.Bytes()
 }

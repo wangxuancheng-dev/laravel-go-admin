@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -23,10 +24,10 @@ func ack() *web.Response {
 	return web.JSON(map[string]string{"code": "SUCCESS", "message": "成功"})
 }
 
-// notify verifies the signature, then checks the transaction belongs to the
-// merchant the payment was created with and pays the amount we asked for.
-// WeChat's notification names no merchant before it is decrypted, so every
-// credential we hold is tried; the signing key is WeChat's and shared.
+// notify verifies the signature, then checks the transaction (or refund)
+// belongs to the merchant the payment was created with. WeChat's notification
+// names no merchant before it is decrypted, so every credential we hold is
+// tried; the signing key is WeChat's and shared.
 func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxNotifyBody+1))
 	if err != nil {
@@ -40,31 +41,21 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}
-	tx, err := decryptWithAny(configs, r.Header, body)
+	event, err := decryptWithAny(configs, r.Header, body)
+	if err != nil {
+		return module.PaymentNotifyResult{}, err
+	}
+	if event.IsRefund() {
+		return notifyRefund(r, event)
+	}
+	tx, err := event.Transaction()
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}
 
-	id := wechatpayplugin.PaymentID(tx.OutTradeNo)
-	if id == 0 {
-		return module.PaymentNotifyResult{Response: ack()}, nil
-	}
-	payment, err := model.Find[payments.Payment](r, id)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return module.PaymentNotifyResult{Response: ack()}, nil
-		}
-		return module.PaymentNotifyResult{}, err
-	}
-	if payment.Provider != providerName {
-		return module.PaymentNotifyResult{}, fmt.Errorf("wechatpay: payment %d belongs to %s", id, payment.Provider)
-	}
-	params, err := payments.CredentialParamsForPaymentID(r, id, providerName)
-	if err != nil {
-		return module.PaymentNotifyResult{}, err
-	}
-	if mch := envConfig(params).MchID; mch == "" || mch != tx.MchID {
-		return module.PaymentNotifyResult{}, errors.New("wechatpay: notification is for another merchant")
+	payment, found, err := paymentFor(r, tx.OutTradeNo, tx.MchID)
+	if err != nil || !found {
+		return module.PaymentNotifyResult{Response: ack()}, err
 	}
 
 	status := tx.Status()
@@ -75,7 +66,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	// A settled payment ignores later notices (a closed trade after a paid one).
 	if status != payments.StatusPending && payment.Status == payments.StatusPending {
 		result.Updates = []module.PaymentUpdate{{
-			PaymentID:   id,
+			PaymentID:   payment.ID,
 			Provider:    providerName,
 			ProviderRef: tx.OutTradeNo,
 			Status:      status,
@@ -85,16 +76,72 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	return result, nil
 }
 
-func decryptWithAny(configs []wechatpayplugin.Config, header http.Header, body []byte) (wechatpayplugin.Transaction, error) {
+// notifyRefund settles the refund the notice names. The core ignores one it
+// already settled, so WeChat's retries are harmless.
+func notifyRefund(r *web.Request, event wechatpayplugin.Event) (module.PaymentNotifyResult, error) {
+	notice, err := event.Refund()
+	if err != nil {
+		return module.PaymentNotifyResult{}, err
+	}
+	if _, found, err := paymentFor(r, notice.OutTradeNo, notice.MchID); err != nil || !found {
+		return module.PaymentNotifyResult{Response: ack()}, err
+	}
+	status := notice.Status()
+	result := module.PaymentNotifyResult{Response: ack()}
+	if status == "pending" || notice.OutRefundNo == "" {
+		return result, nil
+	}
+	update := module.PaymentRefundUpdate{
+		Provider:    providerName,
+		ProviderRef: notice.OutRefundNo,
+		Status:      status,
+		Amount:      notice.Amount.Refund,
+	}
+	if status == "failed" {
+		update.Error = "wechatpay: refund " + strings.ToLower(notice.State)
+	}
+	result.Refunds = []module.PaymentRefundUpdate{update}
+	return result, nil
+}
+
+// paymentFor finds the payment an out_trade_no belongs to and checks the
+// notice came from the merchant it was created with. found is false for an
+// order that is not ours, which the caller acknowledges so WeChat stops.
+func paymentFor(r *web.Request, outTradeNo, mchID string) (payment payments.Payment, found bool, err error) {
+	id := wechatpayplugin.PaymentID(outTradeNo)
+	if id == 0 {
+		return payments.Payment{}, false, nil
+	}
+	payment, err = model.Find[payments.Payment](r, id)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return payments.Payment{}, false, nil
+		}
+		return payments.Payment{}, false, err
+	}
+	if payment.Provider != providerName {
+		return payments.Payment{}, false, fmt.Errorf("wechatpay: payment %d belongs to %s", id, payment.Provider)
+	}
+	params, err := payments.CredentialParamsForPaymentID(r, id, providerName)
+	if err != nil {
+		return payments.Payment{}, false, err
+	}
+	if mch := envConfig(params).MchID; mch == "" || mch != mchID {
+		return payments.Payment{}, false, errors.New("wechatpay: notification is for another merchant")
+	}
+	return payment, true, nil
+}
+
+func decryptWithAny(configs []wechatpayplugin.Config, header http.Header, body []byte) (wechatpayplugin.Event, error) {
 	err := errors.New("wechatpay: no credentials configured")
 	for _, cfg := range configs {
-		tx, verr := wechatpayplugin.VerifyNotify(cfg, header, body)
+		event, verr := wechatpayplugin.VerifyEvent(cfg, header, body)
 		if verr == nil {
-			return tx, nil
+			return event, nil
 		}
 		err = verr
 	}
-	return wechatpayplugin.Transaction{}, err
+	return wechatpayplugin.Event{}, err
 }
 
 // candidates are the env merchant plus every active WeChat Pay credential the
