@@ -108,6 +108,5 @@ func publicAPIRoutes(route *routing.Router) {
 	route.Middleware(tenancy.ThrottlePerMinute(60, "payments-public-api")).Group(func(route *routing.Router) {
 		route.Get("/payments/methods", PublicMethodIndex).Name("public.payments.methods")
 		route.Post("/payments/collect", PublicCollectStore).Name("public.payments.collect")
-		route.Post("/payments/payout", PublicPayoutStore).Name("public.payments.payout")
 	})
 }

@@ -158,7 +158,15 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 		t.Fatalf("missing Top up QR in %#v", body)
 	}
 
-	client.Get("/pay").AssertOK().AssertInertia("public/Pay")
+	client.Get("/pay").AssertOK().AssertInertia("public/Pay").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Each("methods", func(item *webtest.JSON) {
+			item.Where("direction", func(direction string) bool {
+				return direction == "collect"
+			})
+			item.Etc()
+		})
+		props.Etc()
+	})
 	client.PostJSON("/api/public/v1/payments/collect", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 9, "user_id": "below-min",
 	}).AssertInvalid("amount")
@@ -191,10 +199,7 @@ func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
 	if _, _, err := payments.PayoutWithProduct(ctx, product.ID, payments.PayoutInput{Amount: 11, IdempotencyKey: "high-payout"}); err == nil || err.Error() != "Amount must be between 5 and 10." {
 		t.Fatalf("expected above-maximum payout to fail validation, got %v", err)
 	}
-	client.PostJSON("/api/public/v1/payments/payout", map[string]any{
-		"source": "local", "source_id": product.ID, "amount": 11, "account_no": "123", "account_name": "A", "user_id": "above-max",
-	}).AssertInvalid("amount")
-	client.AssertDatabaseMissing("payouts", db.Values{"source_id": "above-max"})
+	client.AssertDatabaseMissing("payouts", db.Values{"idempotency_key": "high-payout"})
 }
 
 func TestPlatformGrantsTenantProducts(t *testing.T) {

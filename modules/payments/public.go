@@ -29,7 +29,8 @@ type methodDTO struct {
 }
 
 func PublicPayShow(r *web.Request) *web.Response {
-	methods, err := listEnabledMethods(r, "")
+	// /pay is storefront collect only; payout stays on the public API.
+	methods, err := listEnabledMethods(r, DirectionCollect)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -40,8 +41,8 @@ func PublicPayShow(r *web.Request) *web.Response {
 }
 
 func PublicMethodIndex(r *web.Request) *web.Response {
-	direction := r.URL.Query().Get("direction")
-	methods, err := listEnabledMethods(r, direction)
+	// Public methods are collect-only; payout is admin/wallet, not storefront.
+	methods, err := listEnabledMethods(r, DirectionCollect)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -102,74 +103,6 @@ func PublicCollectStore(r *web.Request) *web.Response {
 		"kind": result.Kind, "url": result.URL, "qrcode": result.QRCode, "params": result.Params,
 		"metadata": meta,
 	})
-}
-
-type publicPayoutForm struct {
-	Source          string `json:"source"`
-	SourceID        int64  `json:"source_id"`
-	Amount          int64  `json:"amount"`
-	UnifiedBankCode string `json:"unified_bank_code"`
-	AccountNo       string `json:"account_no"`
-	AccountName     string `json:"account_name"`
-	AccountType     string `json:"account_type"`
-	UserID          string `json:"user_id"`
-}
-
-func (f *publicPayoutForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Source, rule.Required, rule.In(OfferingSourceLocal, OfferingSourcePlatform)),
-		rule.Field(&f.SourceID, rule.Required),
-		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
-		rule.Field(&f.AccountNo, rule.Required),
-		rule.Field(&f.AccountName, rule.Required),
-	)
-}
-
-func PublicPayoutStore(r *web.Request) *web.Response {
-	form, err := r.Validate[publicPayoutForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	product, cfg, err := resolveEnabledOffering(r, form.Source, form.SourceID, DirectionPayout)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := AssertMajorInRange(product, form.Amount); err != nil {
-		return web.Fail(err)
-	}
-	banks, err := resolveBankParams(product, form.UnifiedBankCode)
-	if err != nil {
-		return web.Fail(err)
-	}
-	callback := PayoutNotifyURL(r.Root(), product.Provider)
-	accountType := form.AccountType
-	if accountType == "" {
-		accountType = product.AccountType
-	}
-	if accountType == "" {
-		accountType = "PERSONAL_BANK_ACCOUNT"
-	}
-	params := map[string]string{
-		"account_no":   form.AccountNo,
-		"account_name": form.AccountName,
-		"account_type": accountType,
-		"user_id":      form.UserID,
-	}
-	for k, v := range banks {
-		params[k] = v
-	}
-	payout, _, err := payoutWithLoaded(r, form.Source, product, cfg, PayoutInput{
-		Source:         "storefront",
-		SourceID:       form.UserID,
-		Amount:         form.Amount,
-		IdempotencyKey: "storefront-payout:" + uuid.NewString(),
-		CallbackURL:    callback,
-		Params:         params,
-	})
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"id": payout.ID, "status": payout.Status})
 }
 
 func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
@@ -287,22 +220,6 @@ func collectWithLoaded(ctx context.Context, productSource string, product Produc
 	in.Params = ProviderParams(product.Provider, cfg, params)
 	in.Metadata = attachProductMeta(in.Metadata, product.ID, productSource)
 	return Create(ctx, in)
-}
-
-func payoutWithLoaded(ctx context.Context, productSource string, product Product, cfg CredentialConfig, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
-	in.Provider = product.Provider
-	in.Currency = product.Currency
-	if in.Amount > 0 && product.AmountScale > 1 {
-		in.Amount = ScaleAmount(in.Amount, product.AmountScale)
-	}
-	params := MergeParams(
-		DecodeParams(product.Params),
-		map[string]string{"account_type": product.AccountType},
-		in.Params,
-	)
-	in.Params = ProviderParams(product.Provider, cfg, params)
-	in.Metadata = attachProductMeta(in.Metadata, product.ID, productSource)
-	return CreatePayout(ctx, in)
 }
 
 // attachProductMeta copies caller metadata then sets product binding keys so
