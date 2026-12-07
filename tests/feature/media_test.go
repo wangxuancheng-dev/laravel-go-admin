@@ -159,6 +159,9 @@ func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
 	if err := media.SyncUsages(client.Context(), "announcement", 1, "Unregistered", ""); err == nil {
 		t.Fatal("expected an error for an unregistered usable type")
 	}
+	if err := media.SyncIDs(client.Context(), "announcement", 1, "Unregistered", 1); err == nil {
+		t.Fatal("expected an error for an unregistered usable type")
+	}
 }
 
 func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {

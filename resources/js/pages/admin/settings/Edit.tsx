@@ -1,20 +1,25 @@
 import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useRef, useState } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
+import { MediaPicker } from '@/components/media-picker';
 import { ModuleSections, type Section } from '@/components/module-sections';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
-import { useCan } from '@/lib/utils';
+import { uploadErrorMessage, uploadMediaFile } from '@/lib/media-upload';
+import { useBase, useCan } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 type SettingsMap = {
     site_name: string;
     support_email: string;
     default_timezone: string;
+    logo_media_id?: string;
 };
 
 const timezoneOptions = [
@@ -26,6 +31,12 @@ function coerceTimezone(value?: string) {
     return timezoneOptions.some((option) => option.value === value) ? value! : 'UTC';
 }
 
+function parseLogoID(raw?: string): number | null {
+    if (!raw) return null;
+    const id = Number(raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 type Watermark = {
     text: string;
     position: 'bottom-right' | 'tiled';
@@ -35,23 +46,31 @@ type Watermark = {
 
 export default function SettingsEdit({
     settings,
+    logo_url: initialLogoURL,
     watermark,
     watermark_enabled: watermarkEnabled,
     sections,
 }: {
     settings: SettingsMap;
+    logo_url?: string | null;
     watermark: Watermark;
     watermark_enabled: boolean;
     sections: Section[];
 }) {
     const t = useT();
     const can = useCan();
+    const base = useBase();
     const { props } = usePage<SharedProps>();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [previewURL, setPreviewURL] = useState(initialLogoURL ?? '');
     // Empty DB value falls back to the shared console name (APP_NAME) so the form matches the shell.
     const form = useForm({
         site_name: settings.site_name || props.name || '',
         support_email: settings.support_email ?? '',
         default_timezone: coerceTimezone(settings.default_timezone),
+        logo_media_id: parseLogoID(settings.logo_media_id),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
@@ -60,6 +79,26 @@ export default function SettingsEdit({
         event.preventDefault();
         if (!editable) return;
         form.put('/settings', { onSuccess: () => form.setDefaults() });
+    }
+
+    function setLogo(id: number | null, url: string) {
+        form.setData('logo_media_id', id);
+        setPreviewURL(url);
+    }
+
+    async function onUpload(fileList: FileList | null) {
+        const file = fileList?.[0];
+        if (!file || !editable || uploading) return;
+        setUploading(true);
+        try {
+            const uploaded = await uploadMediaFile(base, file, { source: 'workspace' });
+            setLogo(uploaded.id, uploaded.thumb_url || uploaded.url);
+        } catch (error) {
+            form.setError('logo_media_id', uploadErrorMessage(t, error));
+        } finally {
+            setUploading(false);
+            if (fileInput.current) fileInput.current.value = '';
+        }
     }
 
     return (
@@ -79,6 +118,68 @@ export default function SettingsEdit({
                             onChange={(e) => form.setData('site_name', e.target.value)}
                             error={form.errors.site_name}
                         />
+                        <div className="space-y-2">
+                            <Label>{t('Logo')}</Label>
+                            <div className="flex items-center gap-3">
+                                {previewURL ? (
+                                    <img
+                                        src={previewURL}
+                                        alt=""
+                                        className="h-12 w-12 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
+                                    />
+                                ) : (
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400 dark:border-zinc-700">
+                                        —
+                                    </div>
+                                )}
+                                {editable ? (
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={uploading || form.processing}
+                                            onClick={() => setPickerOpen(true)}
+                                        >
+                                            {t('From library')}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={uploading || form.processing}
+                                            onClick={() => fileInput.current?.click()}
+                                        >
+                                            {uploading ? t('Uploading...') : t('Upload')}
+                                        </Button>
+                                        {form.data.logo_media_id ? (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={uploading || form.processing}
+                                                onClick={() => setLogo(null, '')}
+                                            >
+                                                {t('Remove')}
+                                            </Button>
+                                        ) : null}
+                                    </div>
+                                ) : null}
+                            </div>
+                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                {t('Public image shown on the login page and sidebar.')}
+                            </p>
+                            {form.errors.logo_media_id ? (
+                                <p className="text-sm text-red-600 dark:text-red-400">{form.errors.logo_media_id}</p>
+                            ) : null}
+                            <input
+                                ref={fileInput}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(event) => void onUpload(event.target.files)}
+                            />
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -109,9 +210,17 @@ export default function SettingsEdit({
                 </Card>
 
                 {editable ? (
-                    <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                    <Button disabled={form.processing || uploading}>
+                        {form.processing ? t('Saving...') : t('Save')}
+                    </Button>
                 ) : null}
             </form>
+
+            <MediaPicker
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+                onSelect={(file) => setLogo(file.id, file.thumb_url || file.url)}
+            />
 
             {watermarkEnabled ? <WatermarkForm watermark={watermark} editable={editable} /> : null}
 

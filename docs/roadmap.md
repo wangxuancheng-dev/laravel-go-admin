@@ -37,7 +37,7 @@
 - Richer Stripe catalog (add-ons, invoices UI, tax)
 - Discoverable passkeys (conditional UI / autofill)
 - Announcements: platform-wide (all tenants) and in-tenant scopes, read state and pinning; reuse notifications and `media.SyncUsages`
-- Workspace logo and branding: id-based media usage sync (`modules/media/usages.go`) plus logo watermark; login page and sidebar show the tenant's own logo and name
+- Logo watermark (stamp images with the workspace logo); workspace logo display and `media.SyncIDs` are done
 - Scheduled tasks page (platform console): read-only list of scheduled tasks with last run time and result, plus a manual trigger
 - Health and metrics: `/healthz` and `/readyz` checking database, queue and storage; Prometheus metrics (request count, queue backlog, tenant count) for K8s and monitoring
 

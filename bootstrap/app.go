@@ -188,6 +188,7 @@ func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
 		"name":                 consoleName(r, scope),
+		"logo_url":             consoleLogoURL(r, scope),
 		"console":              scope,
 		"base":                 tenancy.Path(r, ""),
 		"demo":                 config.From(r).App.Env == config.Local,
@@ -244,4 +245,12 @@ func consoleName(r *web.Request, scope module.Scope) string {
 		return site
 	}
 	return fallback
+}
+
+// consoleLogoURL is the tenant workspace logo; platform has none.
+func consoleLogoURL(r *web.Request, scope module.Scope) string {
+	if scope != module.Tenant {
+		return ""
+	}
+	return settings.LogoURL(r)
 }

@@ -121,10 +121,21 @@ func NormalizeSource(source string) string {
 // SyncUsages replaces every usage row for usableType/usableID with references
 // found in body: media:{id} refs, and pasted URLs of files or their copies.
 func SyncUsages(ctx context.Context, usableType string, usableID int64, label, body string) error {
+	ids, err := referencedMediaIDs(ctx, body)
+	if err != nil {
+		return err
+	}
+	return SyncIDs(ctx, usableType, usableID, label, ids...)
+}
+
+// SyncIDs replaces every usage row for usableType/usableID with the given
+// alive file ids (for single-file fields such as a workspace logo). An empty
+// ids list clears the usages. Unknown or trashed ids are ignored.
+func SyncIDs(ctx context.Context, usableType string, usableID int64, label string, ids ...int64) error {
 	if _, ok := findUsable(usableType); !ok {
 		return fmt.Errorf("media: usable type %q is not registered", usableType)
 	}
-	ids, err := referencedMediaIDs(ctx, body)
+	alive, err := aliveFiles(ctx, uniqueIDs(ids))
 	if err != nil {
 		return err
 	}
@@ -134,9 +145,9 @@ func SyncUsages(ctx context.Context, usableType string, usableID int64, label, b
 		if err := ClearUsages(tx, usableType, usableID); err != nil {
 			return err
 		}
-		for _, id := range ids {
+		for _, file := range alive {
 			if err := model.Create(tx, &MediaUsage{
-				MediaFileID: id,
+				MediaFileID: file.ID,
 				UsableType:  usableType,
 				UsableID:    usableID,
 				Label:       label,
@@ -146,6 +157,22 @@ func SyncUsages(ctx context.Context, usableType string, usableID int64, label, b
 		}
 		return nil
 	})
+}
+
+func uniqueIDs(ids []int64) []int64 {
+	seen := map[int64]struct{}{}
+	out := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id < 1 {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
 }
 
 // ClearUsages drops every usage row for a usable record (e.g. permanent article delete).

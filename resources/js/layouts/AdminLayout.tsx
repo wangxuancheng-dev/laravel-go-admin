@@ -79,7 +79,12 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                 collapsed ? 'w-14' : 'w-64',
                             )}
                         >
-                            <Brand collapsed={collapsed} consoleName={consoleName} name={props.name} />
+                            <Brand
+                                collapsed={collapsed}
+                                consoleName={consoleName}
+                                name={props.name}
+                                logoUrl={props.logo_url}
+                            />
                             <Separator />
                             <NavLinks collapsed={collapsed} />
                             <div className="mt-auto shrink-0 border-t border-zinc-200 p-2 dark:border-zinc-800">
@@ -103,7 +108,11 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                         </SheetTrigger>
                                         <SheetContent className="w-72 p-0">
                                             <div className="shrink-0 border-b border-zinc-200 dark:border-zinc-800">
-                                                <Brand consoleName={consoleName} name={props.name} />
+                                                <Brand
+                                                    consoleName={consoleName}
+                                                    name={props.name}
+                                                    logoUrl={props.logo_url}
+                                                />
                                                 <SheetTitle className="sr-only">{props.name}</SheetTitle>
                                             </div>
                                             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"strconv"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -10,6 +11,8 @@ import (
 
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/softdelete"
+	"app/modules/media"
 	"app/oplog"
 )
 
@@ -17,6 +20,7 @@ type Form struct {
 	SiteName        string `json:"site_name"`
 	SupportEmail    string `json:"support_email" transform:"lowercase"`
 	DefaultTimezone string `json:"default_timezone"`
+	LogoMediaID     *int64 `json:"logo_media_id"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -24,21 +28,30 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai")),
+		rule.Field(&f.LogoMediaID, softdelete.Exists[media.MediaFile](), rule.Func(publicLogoImage)),
 	)
 }
 
 func (f *Form) values() map[string]string {
+	logo := ""
+	if f.LogoMediaID != nil {
+		logo = strconv.FormatInt(*f.LogoMediaID, 10)
+	}
 	return map[string]string{
 		KeySiteName:     f.SiteName,
 		KeySupportEmail: f.SupportEmail,
 		KeyDefaultTz:    f.DefaultTimezone,
+		KeyLogoMediaID:  logo,
 	}
 }
 
 // save is shared by the web and API handlers; it returns the values it replaced.
 func save(ctx context.Context, form *Form) (map[string]string, error) {
 	before, _ := general(ctx)
-	return before, PutMany(ctx, form.values())
+	if err := PutMany(ctx, form.values()); err != nil {
+		return before, err
+	}
+	return before, syncLogo(ctx, form.SiteName, form.LogoMediaID)
 }
 
 // general returns the settings the main form edits, and not the sections
@@ -52,6 +65,7 @@ func general(ctx context.Context) (map[string]string, error) {
 		KeySiteName:     values[KeySiteName],
 		KeySupportEmail: values[KeySupportEmail],
 		KeyDefaultTz:    values[KeyDefaultTz],
+		KeyLogoMediaID:  values[KeyLogoMediaID],
 	}, nil
 }
 
@@ -78,6 +92,7 @@ func Edit(r *web.Request) *web.Response {
 	}
 	return inertia.Render("admin/settings/Edit", inertia.Props{
 		"settings":  values,
+		"logo_url":  LogoURL(r),
 		"watermark": watermark,
 		// Without media protection the tenant has nothing to stamp.
 		"watermark_enabled": features.Enabled(r, features.MediaProtect),

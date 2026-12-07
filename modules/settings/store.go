@@ -27,6 +27,7 @@ func Map(ctx context.Context) (map[string]string, error) {
 		KeySiteName:     "",
 		KeySupportEmail: "",
 		KeyDefaultTz:    "UTC",
+		KeyLogoMediaID:  "",
 	}
 	for _, row := range rows {
 		out[row.Key] = row.Value

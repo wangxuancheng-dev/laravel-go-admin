@@ -105,7 +105,7 @@ Nobody can widen their own reach: a role's scope can't be broader than the edito
 
 Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment.
 
-A foundation module never imports the modules that use it; they register with it instead. Media is the example.
+A foundation module never imports the modules that use it; they register with it instead. Media is the example: settings registers its watermark loader and the workspace logo usable with `media.SetWatermarkLoader` / `media.RegisterUsable`, so media never imports settings.
 
 ### Using media from a module
 
@@ -124,6 +124,8 @@ func init() {
 ```
 
 Then, whenever the record is saved, call `media.SyncUsages(ctx, "article", article.ID, article.Title, body)` (it reads `media:{id}` refs from Markdown), and `media.ClearUsages` when the record is deleted for good. Pass `mediaSource="article"` to `MarkdownField` so its uploads are filed under that source. Labels are English UI strings; add their Chinese entries to `resources/js/lib/locales/zh.ts`.
+
+For a single-file field (a workspace logo, say), call `media.SyncIDs(ctx, "workspace", 1, label, logoID)` instead — empty ids clear the usages. Settings is the example (`modules/settings/media.go`).
 
 Media is tenant-console only: its routes and storage live in each tenant. A platform-console feature can't reference tenant media files.
 

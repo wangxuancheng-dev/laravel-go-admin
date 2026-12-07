@@ -21,7 +21,6 @@ import (
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
-	"app/modules/settings"
 )
 
 type uploadOptions struct {
@@ -178,13 +177,13 @@ func removeObjects(ctx context.Context, file MediaFile) {
 
 // tenantStamp is the tenant's watermark as stamped on published copies.
 func tenantStamp(ctx context.Context) (stamp, error) {
-	wm, err := settings.LoadWatermark(ctx)
+	wm, err := loadWatermark(ctx)
 	if err != nil {
 		return stamp{}, err
 	}
 	return stamp{
-		Text:    wm.StampText(ctx),
-		Tiled:   wm.Position == settings.WatermarkTiled,
+		Text:    wm.Text,
+		Tiled:   wm.Tiled,
 		Opacity: float64(wm.Opacity) / 100,
 	}, nil
 }
@@ -205,7 +204,7 @@ func viewerStamp(r *web.Request) (stamp, bool, error) {
 // tenantViewerStamp stamps who text with the time, when the tenant has
 // viewer stamps on.
 func tenantViewerStamp(r *web.Request, who string) (stamp, bool, error) {
-	wm, err := settings.LoadWatermark(r)
+	wm, err := loadWatermark(r)
 	if err != nil || !wm.Viewer || !Protected(r) {
 		return stamp{}, false, err
 	}

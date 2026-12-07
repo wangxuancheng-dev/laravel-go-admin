@@ -64,8 +64,11 @@ export default function Login() {
             <Head title={t('Sign in')} />
             <AuthShell showTimezone>
                 <Card>
-                    <CardHeader>
-                        <CardTitle>{props.name}</CardTitle>
+                    <CardHeader className="space-y-3">
+                        {props.logo_url ? (
+                            <img src={props.logo_url} alt="" className="mx-auto h-12 w-12 rounded-lg object-contain" />
+                        ) : null}
+                        <CardTitle className={props.logo_url ? 'text-center' : undefined}>{props.name}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <AuthNotice error={passkeyError} />

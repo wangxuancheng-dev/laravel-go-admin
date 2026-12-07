@@ -2,10 +2,15 @@ package feature_test
 
 import (
 	"net/url"
+	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
+	"app/modules/media"
 	"app/modules/settings"
 )
 
@@ -102,7 +107,8 @@ func TestPlatformConsoleKeepsAppName(t *testing.T) {
 
 	client.ActingAs(&admin).Get(platformURL+"/platform/dashboard").
 		AssertOK().
-		AssertProp("name", "Laravel Go Admin")
+		AssertProp("name", "Laravel Go Admin").
+		AssertProp("logo_url", "")
 }
 
 func TestEmptySiteNameFallsBackToAppName(t *testing.T) {
@@ -114,4 +120,84 @@ func TestEmptySiteNameFallsBackToAppName(t *testing.T) {
 	client.ActingAs(&admin).Get("/dashboard").
 		AssertOK().
 		AssertProp("name", "Laravel Go Admin")
+}
+
+func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "logo.png", Content: pngBytes}).
+		AssertRedirect("/media")
+	file, err := model.Query[media.MediaFile]().Where("name", "=", "logo.png").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileID := strconv.FormatInt(file.ID, 10)
+
+	as.Put("/settings", url.Values{
+		"site_name":        {"Acme Console"},
+		"support_email":    {"help@acme.test"},
+		"default_timezone": {"UTC"},
+		"logo_media_id":    {fileID},
+	}).AssertRedirect("/settings")
+
+	client.AssertDatabaseHas("settings", db.Values{"key": "logo_media_id", "value": fileID})
+	client.AssertDatabaseHas("media_usages", db.Values{
+		"media_file_id": file.ID, "usable_type": "workspace", "usable_id": 1,
+	})
+
+	dashURL := as.Get("/dashboard").AssertOK().Prop[string]("logo_url")
+	loginURL := client.Get("/login").AssertOK().Prop[string]("logo_url")
+	if dashURL == "" || !strings.Contains(dashURL, "/storage/media/") {
+		t.Fatalf("dashboard logo_url=%q", dashURL)
+	}
+	if loginURL != dashURL {
+		t.Fatalf("login logo_url=%q, want %q", loginURL, dashURL)
+	}
+
+	as.Delete("/media/"+fileID).
+		AssertRedirect("/media").
+		AssertFlash("error", "This file is still in use and can't be moved to trash.")
+
+	as.Put("/settings", url.Values{
+		"site_name":        {"Acme Console"},
+		"support_email":    {"help@acme.test"},
+		"default_timezone": {"UTC"},
+	}).AssertRedirect("/settings")
+
+	client.AssertDatabaseHas("settings", db.Values{"key": "logo_media_id", "value": ""})
+	client.AssertDatabaseMissing("media_usages", db.Values{"usable_type": "workspace", "usable_id": 1})
+	as.Get("/dashboard").AssertOK().AssertProp("logo_url", "")
+}
+
+func TestWorkspaceLogoMustBePublicImage(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("notes")}).
+		AssertRedirect("/media")
+	text, err := model.Query[media.MediaFile]().Where("name", "=", "notes.txt").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Put("/settings", url.Values{
+		"site_name":        {"Acme"},
+		"support_email":    {"help@acme.test"},
+		"default_timezone": {"UTC"},
+		"logo_media_id":    {strconv.FormatInt(text.ID, 10)},
+	}).AssertInvalid("logo_media_id")
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{
+		Field: "file", Name: "secret.png", Content: pngBytes,
+	}).AssertRedirect("/media")
+	secret, err := model.Query[media.MediaFile]().Where("name", "=", "secret.png").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Put("/settings", url.Values{
+		"site_name":        {"Acme"},
+		"support_email":    {"help@acme.test"},
+		"default_timezone": {"UTC"},
+		"logo_media_id":    {strconv.FormatInt(secret.ID, 10)},
+	}).AssertInvalid("logo_media_id")
 }

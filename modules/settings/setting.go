@@ -10,4 +10,5 @@ const (
 	KeySiteName     = "site_name"
 	KeySupportEmail = "support_email"
 	KeyDefaultTz    = "default_timezone"
+	KeyLogoMediaID  = "logo_media_id"
 )

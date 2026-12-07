@@ -30,6 +30,8 @@ export type Impersonating = {
 
 export type SharedProps = {
     name: string;
+    /** Public URL of the tenant workspace logo; empty on the platform console. */
+    logo_url?: string | null;
     console: 'platform' | 'tenant';
     base: string;
     demo: boolean;
