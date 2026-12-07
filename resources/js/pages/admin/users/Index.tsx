@@ -244,7 +244,7 @@ export default function UsersIndex({
             title={trash ? t('Users trash') : t('Users')}
             actions={
                 <div className="flex items-center gap-2">
-                    {userLimit && !trash ? (
+                    {userLimit && userLimit.limit > 0 && !trash ? (
                         <span
                             className={
                                 userLimit.used >= userLimit.limit
@@ -252,7 +252,7 @@ export default function UsersIndex({
                                     : 'text-sm text-zinc-500 dark:text-zinc-400'
                             }
                         >
-                            {t('{used} of {limit} users', userLimit)}
+                            {t('{used} of {limit} users', { used: userLimit.used, limit: userLimit.limit })}
                         </span>
                     ) : null}
                     {manage && <TrashToggle href={`${base}/users`} trash={trash} params={list.params} />}

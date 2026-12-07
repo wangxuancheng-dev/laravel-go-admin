@@ -89,9 +89,16 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+// userLimitProp is how many of the plan's users the tenant has used.
+type userLimitProp struct {
+	Used  int64 `json:"used"`
+	Limit int64 `json:"limit"`
+}
+
 // userLimit is how many of the plan's users the tenant has, or nil when the
-// plan sets no limit.
-func userLimit(r *web.Request) map[string]int64 {
+// plan sets no limit. A pointer (not a typed nil map) so json/v2 encodes
+// absence as null instead of {}.
+func userLimit(r *web.Request) *userLimitProp {
 	limit := quota.Current(r)[quota.Users]
 	if limit <= 0 {
 		return nil
@@ -100,7 +107,7 @@ func userLimit(r *web.Request) map[string]int64 {
 	if err != nil {
 		return nil
 	}
-	return map[string]int64{"used": int64(used), "limit": int64(limit)}
+	return &userLimitProp{Used: int64(used), Limit: int64(limit)}
 }
 
 func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
