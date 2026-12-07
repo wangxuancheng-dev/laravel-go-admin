@@ -16,22 +16,30 @@ import (
 	"plugins/payagg/ocean"
 )
 
+// justpayCredentialFields is the admin form for Ocean / JustPay-style drivers.
+var justpayCredentialFields = []module.PaymentCredentialField{
+	{Key: "merchant_sn", Label: "Merchant SN", Required: true},
+	{Key: "api_secret", Label: "API secret", Secret: true, Required: true},
+	{Key: "gateway", Label: "Gateway"},
+}
+
 // adapt wraps a portable Driver as this app's PaymentProvider.
 func adapt(d payaggplugin.Driver) module.PaymentProvider {
 	p := module.PaymentProvider{
-		Name:          d.Name(),
-		Capabilities:  append([]string{}, d.Capabilities()...),
-		AmountScale:   d.AmountScale(),
-		Enabled:       func() bool { return true },
-		MapCredential: d.MapCredential,
-		Checkout:      adaptCollect(d),
-		Notify:        adaptCollectNotify(d),
-		Query:         adaptQueryCollect(d),
-		Payout:        adaptPayout(d),
-		PayoutNotify:  adaptPayoutNotify(d),
-		PayoutQuery:   adaptQueryPayout(d),
-		Balance:       adaptBalance(d),
-		PayoutConfirm: adaptPayoutConfirm(d),
+		Name:             d.Name(),
+		Capabilities:     append([]string{}, d.Capabilities()...),
+		AmountScale:      d.AmountScale(),
+		CredentialFields: append([]module.PaymentCredentialField{}, justpayCredentialFields...),
+		Enabled:          func() bool { return true },
+		MapCredential:    d.MapCredential,
+		Checkout:         adaptCollect(d),
+		Notify:           adaptCollectNotify(d),
+		Query:            adaptQueryCollect(d),
+		Payout:           adaptPayout(d),
+		PayoutNotify:     adaptPayoutNotify(d),
+		PayoutQuery:      adaptQueryPayout(d),
+		Balance:          adaptBalance(d),
+		PayoutConfirm:    adaptPayoutConfirm(d),
 	}
 	if payaggplugin.Supports(d, "refund") {
 		p.Refund = adaptRefund(d)

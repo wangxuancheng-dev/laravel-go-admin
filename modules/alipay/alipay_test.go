@@ -319,8 +319,12 @@ func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
 			t.Fatal("alipay must not claim payout")
 		}
 	}
-	got := p.MapCredential(map[string]string{"merchant_sn": "app", "api_secret": "key", "alipay_public_key": "pub"})
-	if got["app_id"] != "app" || got["private_key"] != "key" || got["alipay_public_key"] != "pub" || got["merchant_sn"] != "" {
+	legacy := p.MapCredential(map[string]string{"merchant_sn": "app", "api_secret": "key", "alipay_public_key": "pub"})
+	if legacy["app_id"] != "app" || legacy["private_key"] != "key" || legacy["alipay_public_key"] != "pub" {
+		t.Fatalf("legacy mapped = %v", legacy)
+	}
+	got := p.MapCredential(map[string]string{"app_id": "app2", "private_key": "key2", "platform_public_key": "pub2"})
+	if got["app_id"] != "app2" || got["private_key"] != "key2" || got["alipay_public_key"] != "pub2" {
 		t.Fatalf("mapped = %v", got)
 	}
 }

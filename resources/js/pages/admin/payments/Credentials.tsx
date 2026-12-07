@@ -4,9 +4,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { SelectField, TextField } from '@/components/form-fields';
+import { PasswordField, SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
-import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-editor';
 import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,20 +14,40 @@ import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+type CredentialField = {
+    key: string;
+    label: string;
+    secret?: boolean;
+    required?: boolean;
+    multiline?: boolean;
+};
+
 type Credential = {
     id: number;
     name: string;
     provider: string;
     currency: string;
     status: string;
-    gateway: string;
-    merchant_sn: string;
-    extras: ParamPair[];
+    fields: Record<string, string>;
+    secrets_set: string[];
 };
 
-type ProviderOption = { name: string; amount_scale: number; capabilities: string[] };
+type ProviderOption = {
+    name: string;
+    amount_scale: number;
+    capabilities: string[];
+    fields: CredentialField[];
+};
 
 const columnHelper = createColumnHelper<Credential>();
+
+function emptyFields(defs: CredentialField[] | undefined): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const field of defs ?? []) {
+        out[field.key] = '';
+    }
+    return out;
+}
 
 export default function CredentialsIndex({
     credentials = [],
@@ -38,14 +57,12 @@ export default function CredentialsIndex({
     providers?: ProviderOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
+    const providerByName = useMemo(() => new Map(providers.map((p) => [p.name, p])), [providers]);
     const emptyForm = {
         name: '',
         provider: defaultProvider,
         currency: '',
-        merchant_sn: '',
-        api_secret: '',
-        gateway: '',
-        extras: [{ key: '', value: '' }] as ParamPair[],
+        fields: emptyFields(providerByName.get(defaultProvider)?.fields),
         status: 'active',
     };
     const t = useT();
@@ -55,24 +72,52 @@ export default function CredentialsIndex({
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [secretsSet, setSecretsSet] = useState<string[]>([]);
     const form = useForm(emptyForm);
+
+    const activeFields = providerByName.get(form.data.provider)?.fields ?? [];
 
     function resetForm() {
         setEditingId(null);
-        form.setData({ ...emptyForm, provider: defaultProvider });
+        setSecretsSet([]);
+        form.setData({
+            ...emptyForm,
+            provider: defaultProvider,
+            fields: emptyFields(providerByName.get(defaultProvider)?.fields),
+        });
         form.clearErrors();
+    }
+
+    function changeProvider(value: string) {
+        form.setData({
+            ...form.data,
+            provider: value,
+            fields: emptyFields(providerByName.get(value)?.fields),
+        });
+        setSecretsSet([]);
+    }
+
+    function setField(key: string, value: string) {
+        form.setData('fields', { ...form.data.fields, [key]: value });
     }
 
     function startEdit(row: Credential) {
         setEditingId(row.id);
+        setSecretsSet(row.secrets_set ?? []);
+        const defs = providerByName.get(row.provider)?.fields ?? [];
+        const fields = emptyFields(defs);
+        for (const def of defs) {
+            if (def.secret) {
+                fields[def.key] = '';
+            } else {
+                fields[def.key] = row.fields?.[def.key] ?? '';
+            }
+        }
         form.setData({
             name: row.name,
             provider: row.provider,
             currency: row.currency,
-            merchant_sn: row.merchant_sn || '',
-            api_secret: '',
-            gateway: row.gateway || '',
-            extras: row.extras?.length ? row.extras : [{ key: '', value: '' }],
+            fields,
             status: row.status,
         });
         form.clearErrors();
@@ -99,10 +144,6 @@ export default function CredentialsIndex({
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
             }),
             columnHelper.accessor('currency', { header: t('Currency') }),
-            columnHelper.accessor('gateway', {
-                header: t('Gateway'),
-                cell: (info) => <span className="font-mono text-xs break-all">{info.getValue() || '—'}</span>,
-            }),
             columnHelper.accessor('status', {
                 header: t('Status'),
                 cell: (info) => (
@@ -186,7 +227,7 @@ export default function CredentialsIndex({
                                     id="provider"
                                     label={t('Provider')}
                                     value={form.data.provider}
-                                    onChange={(value) => form.setData('provider', value)}
+                                    onChange={changeProvider}
                                     options={providerOptions}
                                     error={form.errors.provider}
                                 />
@@ -206,43 +247,77 @@ export default function CredentialsIndex({
                                     options={statusOptions}
                                     error={form.errors.status}
                                 />
-                                <TextField
-                                    id="merchant_sn"
-                                    label={t('Merchant SN')}
-                                    name="payment-merchant-sn"
-                                    autoComplete="off"
-                                    value={form.data.merchant_sn}
-                                    onChange={(e) => form.setData('merchant_sn', e.target.value)}
-                                    error={form.errors.merchant_sn}
-                                />
-                                <TextField
-                                    id="api_secret"
-                                    label={t('API secret')}
-                                    type="password"
-                                    name="payment-api-secret"
-                                    autoComplete="new-password"
-                                    value={form.data.api_secret}
-                                    onChange={(e) => form.setData('api_secret', e.target.value)}
-                                    error={form.errors.api_secret}
-                                    hint={editingId ? t('Leave blank to keep the current secret.') : undefined}
-                                />
-                                <div className="sm:col-span-2">
-                                    <TextField
-                                        id="gateway"
-                                        label={t('Gateway')}
-                                        autoComplete="off"
-                                        value={form.data.gateway}
-                                        onChange={(e) => form.setData('gateway', e.target.value)}
-                                        error={form.errors.gateway}
-                                        hint={t('Provider API base URL.')}
-                                    />
-                                </div>
-                                <ParamPairsEditor
-                                    id="credential-extras"
-                                    label={t('Extra parameters')}
-                                    value={form.data.extras}
-                                    onChange={(extras) => form.setData('extras', extras)}
-                                />
+                                {activeFields.length === 0 ? (
+                                    <p className="sm:col-span-2 text-sm text-zinc-500 dark:text-zinc-400">
+                                        {t('This provider uses environment credentials.')}
+                                    </p>
+                                ) : (
+                                    activeFields.map((field) => {
+                                        const id = `cred-${field.key}`;
+                                        const label = t(field.label);
+                                        const value = form.data.fields[field.key] ?? '';
+                                        const error = form.errors[`fields.${field.key}`];
+                                        const secretHint =
+                                            field.secret && editingId && secretsSet.includes(field.key)
+                                                ? t('Leave blank to keep the current secret.')
+                                                : field.key === 'gateway'
+                                                  ? t('Provider API base URL.')
+                                                  : undefined;
+                                        const wide = field.multiline || field.key === 'gateway';
+                                        const wrap = wide ? 'sm:col-span-2' : undefined;
+                                        if (field.multiline) {
+                                            return (
+                                                <div key={field.key} className={wrap}>
+                                                    <TextareaField
+                                                        id={id}
+                                                        label={label}
+                                                        name={`payment-${field.key}`}
+                                                        autoComplete="off"
+                                                        required={field.required && !(field.secret && editingId)}
+                                                        value={value}
+                                                        onChange={(e) => setField(field.key, e.target.value)}
+                                                        error={error}
+                                                        hint={secretHint}
+                                                        rows={4}
+                                                        className="font-mono text-xs"
+                                                    />
+                                                </div>
+                                            );
+                                        }
+                                        if (field.secret) {
+                                            return (
+                                                <div key={field.key} className={wrap}>
+                                                    <PasswordField
+                                                        id={id}
+                                                        label={label}
+                                                        name={`payment-${field.key}`}
+                                                        autoComplete="new-password"
+                                                        required={field.required && !editingId}
+                                                        value={value}
+                                                        onChange={(e) => setField(field.key, e.target.value)}
+                                                        error={error}
+                                                        hint={secretHint}
+                                                    />
+                                                </div>
+                                            );
+                                        }
+                                        return (
+                                            <div key={field.key} className={wrap}>
+                                                <TextField
+                                                    id={id}
+                                                    label={label}
+                                                    name={`payment-${field.key}`}
+                                                    autoComplete="off"
+                                                    required={field.required}
+                                                    value={value}
+                                                    onChange={(e) => setField(field.key, e.target.value)}
+                                                    error={error}
+                                                    hint={secretHint}
+                                                />
+                                            </div>
+                                        );
+                                    })
+                                )}
                                 <div className="flex flex-wrap gap-2 sm:col-span-2">
                                     <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
                                     {editingId ? (

@@ -34,7 +34,12 @@ type Product = {
 };
 
 type CredentialOption = { id: number; name: string; provider: string };
-type ProviderOption = { name: string; amount_scale: number; capabilities: string[] };
+type ProviderOption = {
+    name: string;
+    amount_scale: number;
+    capabilities: string[];
+    fields?: { key: string; label: string; secret?: boolean; required?: boolean; multiline?: boolean }[];
+};
 
 const columnHelper = createColumnHelper<Product>();
 

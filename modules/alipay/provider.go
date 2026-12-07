@@ -22,6 +22,12 @@ var provider = module.PaymentProvider{
 	Capabilities: []string{payments.DirectionCollect, "query", "refund", "reconcile"},
 	// Products take yuan; the channel amounts are fen on our side.
 	AmountScale: 100,
+	CredentialFields: []module.PaymentCredentialField{
+		{Key: "app_id", Label: "App ID", Required: true},
+		{Key: "private_key", Label: "App private key", Secret: true, Required: true, Multiline: true},
+		{Key: "platform_public_key", Label: "Alipay public key", Required: true, Multiline: true},
+		{Key: "gateway", Label: "Gateway"},
+	},
 	// Credentials may live on a product, so the provider is always offered;
 	// checkout reports an app with nothing configured.
 	Enabled:       func() bool { return true },
@@ -33,20 +39,35 @@ var provider = module.PaymentProvider{
 	Reconcile:     reconcile,
 }
 
-// mapCredential turns the credential form's core fields into the plugin's:
-// merchant number → app_id, secret → the app's private key, gateway as is.
-// Extras (alipay_public_key, seller_id, …) pass through.
+// mapCredential keeps unified storage keys and adds legacy aliases the plugin
+// still reads (merchant_sn / api_secret / alipay_public_key).
 func mapCredential(cfg map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range cfg {
-		switch k {
-		case "merchant_sn":
-			out["app_id"] = v
-		case "api_secret":
-			out["private_key"] = v
-		default:
-			out[k] = v
+		out[k] = v
+	}
+	if v := strings.TrimSpace(cfg["app_id"]); v != "" {
+		out["app_id"] = v
+		if strings.TrimSpace(out["merchant_sn"]) == "" {
+			out["merchant_sn"] = v
 		}
+	} else if v := strings.TrimSpace(cfg["merchant_sn"]); v != "" {
+		out["app_id"] = v
+	}
+	if v := strings.TrimSpace(cfg["private_key"]); v != "" {
+		out["private_key"] = v
+		if strings.TrimSpace(out["api_secret"]) == "" {
+			out["api_secret"] = v
+		}
+	} else if v := strings.TrimSpace(cfg["api_secret"]); v != "" {
+		out["private_key"] = v
+	}
+	if v := strings.TrimSpace(cfg["platform_public_key"]); v != "" {
+		out["platform_public_key"] = v
+		out["alipay_public_key"] = v
+	} else if v := strings.TrimSpace(cfg["alipay_public_key"]); v != "" {
+		out["platform_public_key"] = v
+		out["alipay_public_key"] = v
 	}
 	return out
 }

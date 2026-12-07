@@ -111,11 +111,12 @@ export function DateField({
     );
 }
 
-export function TextareaField({ id, label, error, ...props }: ComponentProps<typeof Textarea> & FieldProps) {
+export function TextareaField({ id, label, error, hint, ...props }: ComponentProps<typeof Textarea> & FieldProps) {
     return (
         <div className="space-y-2">
             <Label htmlFor={id}>{label}</Label>
             <Textarea id={id} aria-invalid={Boolean(error)} {...props} />
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </div>
     );

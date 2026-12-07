@@ -124,6 +124,17 @@ type WorkspaceLogin struct {
 // one), and the platform's mailer sends the email instead.
 type WorkspaceMail func(ctx context.Context, email *mail.Email) (handled bool, err error)
 
+// PaymentCredentialField is one admin input for a channel's merchant config.
+// Keys should use the shared vocabulary (merchant_sn, app_id, api_secret,
+// gateway, private_key, platform_public_key, serial_no); MapCredential remaps.
+type PaymentCredentialField struct {
+	Key       string `json:"key"`
+	Label     string `json:"label"`
+	Secret    bool   `json:"secret"`
+	Required  bool   `json:"required"`
+	Multiline bool   `json:"multiline"`
+}
+
 // PaymentProvider is a payment channel a plugin registers. The payment core
 // (modules/payments) owns records, amount checks and idempotency; the
 // provider only talks to the channel. Capabilities lists optional verbs such
@@ -134,7 +145,10 @@ type PaymentProvider struct {
 	// AmountScale converts major units to the channel's minor unit (ocean=10000).
 	// Zero means 1 (no scaling).
 	AmountScale int64
-	Enabled     func() bool
+	// CredentialFields drives the credentials admin form. Empty means the
+	// channel uses install env only (e.g. Stripe) and needs no DB secrets.
+	CredentialFields []PaymentCredentialField
+	Enabled          func() bool
 	// MapCredential turns a decrypted credential config into checkout/payout
 	// Params. Nil copies every config key as-is.
 	MapCredential func(cfg map[string]string) map[string]string

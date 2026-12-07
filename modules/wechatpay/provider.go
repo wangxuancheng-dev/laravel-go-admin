@@ -22,6 +22,15 @@ var provider = module.PaymentProvider{
 	Capabilities: []string{payments.DirectionCollect, "query", "refund", "reconcile"},
 	// Products take yuan; the channel takes fen.
 	AmountScale: 100,
+	CredentialFields: []module.PaymentCredentialField{
+		{Key: "merchant_sn", Label: "Merchant SN", Required: true},
+		{Key: "app_id", Label: "App ID", Required: true},
+		{Key: "api_secret", Label: "API secret", Secret: true, Required: true},
+		{Key: "serial_no", Label: "Certificate serial", Required: true},
+		{Key: "private_key", Label: "Merchant private key", Secret: true, Required: true, Multiline: true},
+		{Key: "platform_public_key", Label: "Platform public key", Multiline: true},
+		{Key: "gateway", Label: "Gateway"},
+	},
 	// Credentials may live on a product, so the provider is always offered;
 	// checkout reports a merchant with nothing configured.
 	Enabled:       func() bool { return true },

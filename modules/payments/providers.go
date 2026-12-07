@@ -10,9 +10,10 @@ import (
 
 // ProviderOption is one registered channel for admin forms.
 type ProviderOption struct {
-	Name         string   `json:"name"`
-	AmountScale  int64    `json:"amount_scale"`
-	Capabilities []string `json:"capabilities"`
+	Name         string                          `json:"name"`
+	AmountScale  int64                           `json:"amount_scale"`
+	Capabilities []string                        `json:"capabilities"`
+	Fields       []module.PaymentCredentialField `json:"fields"`
 }
 
 // RegisteredProviders lists PaymentProviders sorted by name.
@@ -29,10 +30,26 @@ func RegisteredProviders() []ProviderOption {
 			scale = 1
 		}
 		caps := append([]string{}, p.Capabilities...)
-		out = append(out, ProviderOption{Name: name, AmountScale: scale, Capabilities: caps})
+		fields := append([]module.PaymentCredentialField{}, p.CredentialFields...)
+		if fields == nil {
+			fields = []module.PaymentCredentialField{}
+		}
+		out = append(out, ProviderOption{
+			Name: name, AmountScale: scale, Capabilities: caps, Fields: fields,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// ProviderCredentialFields returns the admin fields for a provider, or nil.
+func ProviderCredentialFields(provider string) []module.PaymentCredentialField {
+	for _, o := range RegisteredProviders() {
+		if o.Name == provider {
+			return o.Fields
+		}
+	}
+	return nil
 }
 
 // ProviderNames returns registered provider names for validation.

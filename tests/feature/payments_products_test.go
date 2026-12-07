@@ -19,14 +19,16 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		AssertOK().
 		AssertInertia("admin/payments/Credentials")
 
-	client.ActingAs(&admin).Post("/payments/credentials", url.Values{
-		"name":        {"Ocean VN"},
-		"provider":    {"ocean"},
-		"currency":    {"VND"},
-		"merchant_sn": {"M-TEST"},
-		"api_secret":  {"secret"},
-		"gateway":     {"https://ocean.test"},
-		"status":      {"active"},
+	client.ActingAs(&admin).PostJSON("/payments/credentials", map[string]any{
+		"name":     "Ocean VN",
+		"provider": "ocean",
+		"currency": "VND",
+		"fields": map[string]string{
+			"merchant_sn": "M-TEST",
+			"api_secret":  "secret",
+			"gateway":     "https://ocean.test",
+		},
+		"status": "active",
 	}).AssertRedirect("/payments/credentials")
 
 	client.AssertDatabaseHas("payment_credentials", db.Values{

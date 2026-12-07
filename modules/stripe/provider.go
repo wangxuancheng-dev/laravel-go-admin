@@ -15,15 +15,16 @@ import (
 const providerName = "stripe"
 
 var provider = module.PaymentProvider{
-	Name:         providerName,
-	Capabilities: []string{"portal", "invoices"},
-	AmountScale:  1,
-	Enabled:      func() bool { return stripeplugin.FromEnv().Enabled() },
-	Checkout:     checkout,
-	Notify:       notify,
-	Portal:       portal,
-	Invoices:     invoices,
-	CustomerURL:  func(customerID string) string { return stripeplugin.FromEnv().CustomerURL(customerID) },
+	Name:             providerName,
+	Capabilities:     []string{"portal", "invoices"},
+	AmountScale:      1,
+	CredentialFields: nil, // STRIPE_* env only; no per-tenant merchant config in DB
+	Enabled:          func() bool { return stripeplugin.FromEnv().Enabled() },
+	Checkout:         checkout,
+	Notify:           notify,
+	Portal:           portal,
+	Invoices:         invoices,
+	CustomerURL:      func(customerID string) string { return stripeplugin.FromEnv().CustomerURL(customerID) },
 }
 
 // checkout reads the add-ons from Params: addon_slugs and addon_prices are

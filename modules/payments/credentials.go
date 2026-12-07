@@ -2,6 +2,7 @@ package payments
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"go.laravel.com/db"
@@ -10,6 +11,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/internal/module"
 )
 
 func CredentialIndex(r *web.Request) *web.Response {
@@ -18,14 +21,13 @@ func CredentialIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	type row struct {
-		ID       int64       `json:"id"`
-		Name     string      `json:"name"`
-		Provider string      `json:"provider"`
-		Currency string      `json:"currency"`
-		Status   string      `json:"status"`
-		Gateway  string      `json:"gateway"`
-		Merchant string      `json:"merchant_sn"`
-		Extras   []ParamPair `json:"extras"`
+		ID         int64             `json:"id"`
+		Name       string            `json:"name"`
+		Provider   string            `json:"provider"`
+		Currency   string            `json:"currency"`
+		Status     string            `json:"status"`
+		Fields     map[string]string `json:"fields"`
+		SecretsSet []string          `json:"secrets_set"`
 	}
 	out := make([]row, 0, len(rows))
 	for _, c := range rows {
@@ -33,18 +35,10 @@ func CredentialIndex(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		extras := CredentialConfig{}
-		for k, v := range cfg {
-			switch k {
-			case "merchant_sn", "api_secret", "gateway":
-				continue
-			default:
-				extras[k] = v
-			}
-		}
+		fields, secrets := publicCredentialFields(c.Provider, cfg)
 		out = append(out, row{
 			ID: c.ID, Name: c.Name, Provider: c.Provider, Currency: c.Currency, Status: c.Status,
-			Gateway: cfg["gateway"], Merchant: cfg["merchant_sn"], Extras: mapToPairs(extras),
+			Fields: fields, SecretsSet: secrets,
 		})
 	}
 	providers := RegisteredProviders()
@@ -58,14 +52,11 @@ func CredentialIndex(r *web.Request) *web.Response {
 }
 
 type credentialForm struct {
-	Name       string      `json:"name"`
-	Provider   string      `json:"provider" transform:"lowercase"`
-	Currency   string      `json:"currency" transform:"uppercase"`
-	MerchantSn string      `json:"merchant_sn"`
-	APISecret  string      `json:"api_secret"`
-	Gateway    string      `json:"gateway"`
-	Extras     []ParamPair `json:"extras"`
-	Status     string      `json:"status" transform:"lowercase"`
+	Name     string            `json:"name"`
+	Provider string            `json:"provider" transform:"lowercase"`
+	Currency string            `json:"currency" transform:"uppercase"`
+	Fields   map[string]string `json:"fields"`
+	Status   string            `json:"status" transform:"lowercase"`
 }
 
 func (f *credentialForm) Rules() validation.Rules {
@@ -91,6 +82,9 @@ func CredentialStore(r *web.Request) *web.Response {
 	}
 	if form.Status == "" {
 		form.Status = CredentialActive
+	}
+	if err := validateCredentialFields(form.Provider, form.Fields, nil); err != nil {
+		return web.Fail(err)
 	}
 	sealed, err := sealForm(r, form, nil)
 	if err != nil {
@@ -123,6 +117,9 @@ func CredentialUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := validateCredentialFields(form.Provider, form.Fields, existing); err != nil {
+		return web.Fail(err)
+	}
 	sealed, err := sealForm(r, form, existing)
 	if err != nil {
 		return web.Fail(err)
@@ -149,30 +146,112 @@ func CredentialDestroy(r *web.Request) *web.Response {
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 
+func publicCredentialFields(provider string, cfg CredentialConfig) (map[string]string, []string) {
+	declared := ProviderCredentialFields(provider)
+	fields := map[string]string{}
+	secrets := make([]string, 0)
+	if len(declared) == 0 {
+		// Legacy / undeclared: expose non-secret-looking keys only.
+		for k, v := range cfg {
+			if isSecretKey(k) {
+				if strings.TrimSpace(v) != "" {
+					secrets = append(secrets, k)
+				}
+				continue
+			}
+			fields[k] = v
+		}
+		return fields, secrets
+	}
+	for _, f := range declared {
+		v := cfg[f.Key]
+		if f.Secret {
+			if strings.TrimSpace(v) != "" {
+				secrets = append(secrets, f.Key)
+			}
+			continue
+		}
+		fields[f.Key] = v
+	}
+	return fields, secrets
+}
+
+func isSecretKey(key string) bool {
+	k := strings.ToLower(key)
+	return k == "api_secret" || strings.Contains(k, "secret") || strings.Contains(k, "private")
+}
+
+func validateCredentialFields(provider string, submitted map[string]string, existing CredentialConfig) error {
+	declared := ProviderCredentialFields(provider)
+	if len(declared) == 0 {
+		if len(submitted) > 0 {
+			return fmt.Errorf("payments: provider %q does not accept credential fields", provider)
+		}
+		return nil
+	}
+	allowed := map[string]module.PaymentCredentialField{}
+	for _, f := range declared {
+		allowed[f.Key] = f
+	}
+	for k := range submitted {
+		if _, ok := allowed[k]; !ok {
+			return fmt.Errorf("payments: unknown credential field %q for %s", k, provider)
+		}
+	}
+	for _, f := range declared {
+		if !f.Required {
+			continue
+		}
+		if strings.TrimSpace(submitted[f.Key]) != "" {
+			continue
+		}
+		if f.Secret && existing != nil && strings.TrimSpace(existing[f.Key]) != "" {
+			continue
+		}
+		return fmt.Errorf("payments: %s is required", f.Label)
+	}
+	return nil
+}
+
 func sealForm(ctx context.Context, form credentialForm, existing CredentialConfig) (string, error) {
+	declared := ProviderCredentialFields(form.Provider)
 	cfg := CredentialConfig{}
-	for k, v := range existing {
-		cfg[k] = v
+	if existing != nil {
+		for k, v := range existing {
+			cfg[k] = v
+		}
 	}
-	if form.MerchantSn != "" {
-		cfg["merchant_sn"] = form.MerchantSn
+	if len(declared) == 0 {
+		// Stripe-style: no DB merchant fields.
+		return SealConfig(ctx, CredentialConfig{})
 	}
-	if form.APISecret != "" {
-		cfg["api_secret"] = form.APISecret
+	allowed := map[string]module.PaymentCredentialField{}
+	for _, f := range declared {
+		allowed[f.Key] = f
 	}
-	if strings.TrimSpace(form.Gateway) != "" {
-		cfg["gateway"] = strings.TrimSpace(form.Gateway)
-	}
-	// Replace extras: drop previous non-core keys, then apply form extras.
+	// Drop keys not in the new provider's declaration (provider switch).
 	for k := range cfg {
-		switch k {
-		case "merchant_sn", "api_secret", "gateway":
-		default:
+		if _, ok := allowed[k]; !ok {
 			delete(cfg, k)
 		}
 	}
-	for k, v := range pairsToMap(form.Extras) {
-		cfg[k] = v
+	submitted := form.Fields
+	if submitted == nil {
+		submitted = map[string]string{}
+	}
+	for _, f := range declared {
+		raw, ok := submitted[f.Key]
+		if !ok {
+			continue
+		}
+		val := strings.TrimSpace(raw)
+		if f.Secret {
+			if val != "" {
+				cfg[f.Key] = raw
+			}
+			continue
+		}
+		cfg[f.Key] = val
 	}
 	return SealConfig(ctx, cfg)
 }
