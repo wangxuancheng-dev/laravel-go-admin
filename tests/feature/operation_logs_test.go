@@ -84,7 +84,7 @@ func TestOperationLogsHonorExtraRedactKeys(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/login-security", url.Values{
-		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
+		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"}, "session_max_days": {"7"},
 		"operation_days": {"90"}, "security_days": {"365"}, "oplog_redact_keys": {"slug"},
 	}).AssertRedirect("/login-security")
 

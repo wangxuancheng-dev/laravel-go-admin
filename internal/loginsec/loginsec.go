@@ -23,16 +23,21 @@ const (
 	KeyMinPasswordLen  = "login_min_password_length"
 	KeyLockoutAttempts = "login_lockout_attempts"
 	KeyLockoutMinutes  = "login_lockout_minutes"
+	KeySessionMaxDays  = "login_session_max_days"
+
+	MaxSessionDays = 90
 )
 
 type Policy struct {
 	MinPasswordLength int `json:"min_password_length"`
 	LockoutAttempts   int `json:"lockout_attempts"`
 	LockoutMinutes    int `json:"lockout_minutes"`
+	// SessionMaxDays is how long a sign-in lasts, however active it is.
+	SessionMaxDays int `json:"session_max_days"`
 }
 
 func Load(ctx context.Context) Policy {
-	p := Policy{MinPasswordLength: 8, LockoutAttempts: 5, LockoutMinutes: 1}
+	p := Policy{MinPasswordLength: 8, LockoutAttempts: 5, LockoutMinutes: 1, SessionMaxDays: 7}
 	if v, err := settings.Get(ctx, KeyMinPasswordLen, "8"); err == nil {
 		if n, err := strconv.Atoi(v); err == nil && n >= 6 && n <= 128 {
 			p.MinPasswordLength = n
@@ -48,7 +53,24 @@ func Load(ctx context.Context) Policy {
 			p.LockoutMinutes = n
 		}
 	}
+	p.SessionMaxDays = sessionMaxDays(ctx)
 	return p
+}
+
+func sessionMaxDays(ctx context.Context) int {
+	v, err := settings.Get(ctx, KeySessionMaxDays, "7")
+	if err != nil {
+		return 7
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= MaxSessionDays {
+		return n
+	}
+	return 7
+}
+
+// SessionMaxAge is how long after signing in a session is signed out.
+func SessionMaxAge(ctx context.Context) time.Duration {
+	return time.Duration(sessionMaxDays(ctx)) * 24 * time.Hour
 }
 
 // MinLength enforces the console's configured minimum password length, on top

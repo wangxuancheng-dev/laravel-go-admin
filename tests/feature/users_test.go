@@ -323,7 +323,7 @@ func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/login-security", url.Values{
-		"min_password_length": {"12"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
+		"min_password_length": {"12"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
 	}).AssertRedirect("/login-security")
 

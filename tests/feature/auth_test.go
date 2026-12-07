@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"testing"
+	"time"
 
 	"go.laravel.com/factory"
 	"go.laravel.com/hash"
@@ -34,6 +35,62 @@ func TestUserCanLogInAndOut(t *testing.T) {
 	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
 
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+}
+
+func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.Post("/login", url.Values{
+		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
+	}).AssertRedirect("/dashboard").AssertCookiePresent("signed_in")
+
+	// The session idles out overnight; remember-me restores it within the 7 days.
+	client.Travel(6 * 24 * time.Hour)
+	client.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+
+	client.Travel(24 * time.Hour)
+	client.Get("/dashboard").AssertRedirect("/login").AssertGuest().
+		AssertCookieExpired("remember_web").AssertCookieExpired("signed_in")
+	client.Get("/dashboard").AssertRedirect("/login")
+}
+
+func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+
+	client.Post("/login", url.Values{
+		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
+	}).AssertRedirect("/dashboard")
+	client.Travel(3 * time.Hour)
+
+	client.WithCookie("signed_in", "").Get("/dashboard").AssertRedirect("/login").AssertGuest()
+}
+
+func TestExpiringOneBrowserKeepsTheUsersOtherRememberedBrowsers(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"}}
+
+	early := client.NewBrowser()
+	early.Post("/login", login).AssertRedirect("/dashboard")
+	client.Travel(5 * 24 * time.Hour)
+	later := client.NewBrowser()
+	later.Post("/login", login).AssertRedirect("/dashboard")
+
+	client.Travel(3 * 24 * time.Hour)
+	early.Get("/dashboard").AssertRedirect("/login")
+	later.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+}
+
+func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	policy := url.Values{
+		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
+		"operation_days": {"90"}, "security_days": {"365"},
+	}
+
+	for _, days := range []string{"0", "91"} {
+		policy.Set("session_max_days", days)
+		client.ActingAs(&admin).Put("/login-security", policy).AssertInvalid("session_max_days")
+	}
 }
 
 func TestPermissionMiddlewareDeniesArticlesWithoutPermission(t *testing.T) {

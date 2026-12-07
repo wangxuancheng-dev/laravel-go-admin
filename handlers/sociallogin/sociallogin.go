@@ -92,7 +92,9 @@ func Callback(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", unconfirmedEmail(profile))
 		return web.RedirectRoute("login")
 	}
-	return loginflow.AfterCredential(r, user, true, string(provider))
+	// Not remembered: once the session idles out, signing in goes back
+	// through the provider, which turns away people it has removed.
+	return loginflow.AfterCredential(r, user, false, string(provider))
 }
 
 func profileOf(r *web.Request, provider social.Provider) (*social.Profile, error) {

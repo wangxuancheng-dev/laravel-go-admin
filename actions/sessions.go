@@ -3,7 +3,9 @@ package actions
 import (
 	"context"
 	"strconv"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -43,11 +45,28 @@ func RevokeSessions(r *web.Request, user *models.User) error {
 	return nil
 }
 
-// StampSession records, at sign-in, the session version the signed-in user is on.
+// signedInAtKey holds when the session signed in, in Unix seconds.
+const signedInAtKey = "auth.signed_in_at"
+
+// StampSession records, at sign-in, the session version the signed-in user is
+// on and when they signed in.
 func StampSession(r *web.Request) {
 	if user := models.CurrentUser(r); user != nil {
 		r.Session().Put(sessionVersionKey, user.SessionVersion)
+		r.Session().Put(signedInAtKey, date.Now(r).Unix())
 	}
+}
+
+// SignedInAt returns when the session signed in.
+func SignedInAt(r *web.Request) (time.Time, bool) {
+	at, ok := r.Session().Value[int64](signedInAtKey)
+	return time.Unix(at, 0), ok
+}
+
+// KeepSignedInAt carries the original sign-in time into a session that a
+// remember-me cookie restored.
+func KeepSignedInAt(r *web.Request, at time.Time) {
+	r.Session().Put(signedInAtKey, at.Unix())
 }
 
 // SessionRevoked reports whether user's sessions were revoked after this one

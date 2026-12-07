@@ -190,7 +190,7 @@ func TestPlansCapLogRetention(t *testing.T) {
 
 	policy := func(days string) url.Values {
 		return url.Values{
-			"min_password_length": {"10"}, "lockout_attempts": {"3"}, "lockout_minutes": {"2"},
+			"min_password_length": {"10"}, "lockout_attempts": {"3"}, "lockout_minutes": {"2"}, "session_max_days": {"7"},
 			"operation_days": {days}, "security_days": {days},
 		}
 	}

@@ -15,6 +15,7 @@ type Policy = {
     min_password_length: number;
     lockout_attempts: number;
     lockout_minutes: number;
+    session_max_days: number;
     operation_days: number;
     security_days: number;
     oplog_redact_keys?: string;
@@ -55,6 +56,7 @@ export default function LoginSecurity({
         min_password_length: policy.min_password_length,
         lockout_attempts: policy.lockout_attempts,
         lockout_minutes: policy.lockout_minutes,
+        session_max_days: policy.session_max_days,
         operation_days: policy.operation_days,
         security_days: policy.security_days,
         oplog_redact_keys: policy.oplog_redact_keys ?? '',
@@ -142,6 +144,15 @@ export default function LoginSecurity({
                                 value={String(form.data.lockout_minutes)}
                                 onChange={(e) => form.setData('lockout_minutes', Number(e.target.value) || 1)}
                                 error={form.errors.lockout_minutes}
+                            />
+                            <TextField
+                                id="session_max_days"
+                                label={t('Sign-in lasts (days)')}
+                                type="number"
+                                value={String(form.data.session_max_days)}
+                                onChange={(e) => form.setData('session_max_days', Number(e.target.value) || 7)}
+                                error={form.errors.session_max_days}
+                                hint={t('Sign in again after this, even when active')}
                             />
                             <TextField
                                 id="operation_days"

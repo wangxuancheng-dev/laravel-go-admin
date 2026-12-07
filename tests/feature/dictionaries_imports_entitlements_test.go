@@ -55,9 +55,11 @@ func TestLoginSecurityAllowlist(t *testing.T) {
 		"min_password_length": {"10"},
 		"lockout_attempts":    {"3"},
 		"lockout_minutes":     {"2"},
+		"session_max_days":    {"30"},
 		"operation_days":      {"60"},
 		"security_days":       {"180"},
 	}).AssertRedirect("/login-security")
+	client.AssertDatabaseHas("settings", db.Values{"key": "login_session_max_days", "value": "30"})
 	as.Post("/login-security/allowlist", url.Values{
 		"cidr": {"127.0.0.1"}, "note": {"tests"},
 	}).AssertRedirect("/login-security")

@@ -25,6 +25,7 @@ type PolicyForm struct {
 	MinPasswordLength int    `json:"min_password_length"`
 	LockoutAttempts   int    `json:"lockout_attempts"`
 	LockoutMinutes    int    `json:"lockout_minutes"`
+	SessionMaxDays    int    `json:"session_max_days"`
 	OperationDays     int    `json:"operation_days"`
 	SecurityDays      int    `json:"security_days"`
 	OplogRedactKeys   string `json:"oplog_redact_keys"`
@@ -35,6 +36,7 @@ func (f *PolicyForm) Rules() validation.Rules {
 		rule.Field(&f.MinPasswordLength, rule.Required, rule.Min(6), rule.Max(128)),
 		rule.Field(&f.LockoutAttempts, rule.Required, rule.Min(1), rule.Max(100)),
 		rule.Field(&f.LockoutMinutes, rule.Required, rule.Min(1), rule.Max(60)),
+		rule.Field(&f.SessionMaxDays, rule.Required, rule.Min(1), rule.Max(loginsec.MaxSessionDays)),
 		rule.Field(&f.OperationDays, rule.Required, rule.Min(logretention.MinOperationDays), rule.Func(withinPlan)),
 		rule.Field(&f.SecurityDays, rule.Required, rule.Min(logretention.MinSecurityDays), rule.Func(withinPlan)),
 		rule.Field(&f.OplogRedactKeys, rule.Max(500)),
@@ -78,6 +80,7 @@ func Edit(r *web.Request) *web.Response {
 			"min_password_length": policy.MinPasswordLength,
 			"lockout_attempts":    policy.LockoutAttempts,
 			"lockout_minutes":     policy.LockoutMinutes,
+			"session_max_days":    policy.SessionMaxDays,
 			"operation_days":      retention.OperationDays,
 			"security_days":       retention.SecurityDays,
 			"oplog_redact_keys":   oplogcfg.Stored(r),
@@ -111,6 +114,7 @@ func UpdatePolicy(r *web.Request) *web.Response {
 		loginsec.KeyMinPasswordLen:    strconv.Itoa(form.MinPasswordLength),
 		loginsec.KeyLockoutAttempts:   strconv.Itoa(form.LockoutAttempts),
 		loginsec.KeyLockoutMinutes:    strconv.Itoa(form.LockoutMinutes),
+		loginsec.KeySessionMaxDays:    strconv.Itoa(form.SessionMaxDays),
 		logretention.KeyOperationDays: strconv.Itoa(form.OperationDays),
 		logretention.KeySecurityDays:  strconv.Itoa(form.SecurityDays),
 		oplogcfg.KeyRedactKeys:        normalizeRedactKeys(form.OplogRedactKeys),

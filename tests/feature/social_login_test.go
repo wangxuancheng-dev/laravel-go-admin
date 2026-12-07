@@ -40,7 +40,7 @@ func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 		ID:            "on_1",
 		Email:         "admin@example.com",
 		EmailVerified: true,
-	}).Get("/auth/feishu/callback").AssertRedirect("/dashboard")
+	}).Get("/auth/feishu/callback").AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
 
 	client.Get("/dashboard").AssertOK()
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "feishu", "provider_id": "on_1"})

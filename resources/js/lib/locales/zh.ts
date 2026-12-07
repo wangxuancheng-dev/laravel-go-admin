@@ -697,6 +697,9 @@ export const zh: Record<string, string> = {
     'Min password length': '最小密码长度',
     'Lockout attempts': '锁定尝试次数',
     'Lockout window (min)': '锁定窗口（分钟）',
+    'Sign-in lasts (days)': '登录有效期（天）',
+    'Sign in again after this, even when active': '到期后即使一直在操作也需重新登录',
+    'Your sign-in has expired. Please sign in again.': '登录已过期，请重新登录。',
     'Save policy': '保存策略',
     'IP allowlist': 'IP 白名单',
     'Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.':

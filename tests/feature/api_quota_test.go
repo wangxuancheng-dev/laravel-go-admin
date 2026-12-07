@@ -73,7 +73,7 @@ func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T
 func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/login-security", url.Values{
-		"min_password_length": {"10"}, "lockout_attempts": {"2"}, "lockout_minutes": {"5"},
+		"min_password_length": {"10"}, "lockout_attempts": {"2"}, "lockout_minutes": {"5"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
 	}).AssertRedirect("/login-security")
 
