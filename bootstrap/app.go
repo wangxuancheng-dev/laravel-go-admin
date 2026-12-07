@@ -39,9 +39,11 @@ import (
 	"app/modules/dictionaries"
 	"app/modules/feishu"
 	"app/modules/media"
+	"app/modules/payments"
 	"app/modules/platform"
 	"app/modules/settings"
 	"app/modules/smtp"
+	"app/modules/stripe"
 	"app/modules/tasks"
 	"app/modules/telegram"
 	"app/resources"
@@ -58,6 +60,7 @@ func init() {
 		articles.Module,
 		tasks.Module,
 		media.Module,
+		payments.Module,
 		dictionaries.Module,
 		settings.Module,
 		billing.Module,
@@ -66,6 +69,7 @@ func init() {
 		smtp.Module,
 		feishu.Module,
 		telegram.Module,
+		stripe.Module,
 	)
 }
 
@@ -118,8 +122,8 @@ func Options() laravel.Options {
 					m.Global[i] = tenancy.TrustHosts{}
 				}
 			}
-			// Stripe signs its webhook; it has no session or CSRF token.
-			m.Replace(middleware.ValidateCSRFToken{Except: []string{"stripe/webhook"}})
+			// Payment providers sign their callbacks; they have no session or CSRF token.
+			m.Replace(middleware.ValidateCSRFToken{Except: []string{"stripe/webhook", "payments/*/notify"}})
 			for i, mw := range m.Web {
 				if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
 					m.Web[i] = middleware.StartSession{Store: tenancy.Sessions{Store: start.Store}}

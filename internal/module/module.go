@@ -139,11 +139,12 @@ type Module struct {
 	// Packages builds the framework packages the module installs: a plugin's
 	// package (docs/plugins.md).
 	Packages func() []laravel.Package
-	// GroupChannels, LoginProviders and WorkspaceMail are hooks a plugin's
-	// module fills in; see hooks.go.
-	GroupChannels  []GroupChannel
-	LoginProviders []LoginProvider
-	WorkspaceMail  WorkspaceMail
+	// GroupChannels, LoginProviders, WorkspaceMail and PaymentProviders are
+	// hooks a plugin's module fills in; see hooks.go.
+	GroupChannels    []GroupChannel
+	LoginProviders   []LoginProvider
+	WorkspaceMail    WorkspaceMail
+	PaymentProviders []PaymentProvider
 }
 
 func (m Module) console(scope Scope) Console {

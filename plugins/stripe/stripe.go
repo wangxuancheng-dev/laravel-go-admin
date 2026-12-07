@@ -1,5 +1,5 @@
-// Package stripebilling talks to Stripe Checkout / Portal / webhooks over HTTPS.
-package stripebilling
+// Package stripe talks to Stripe Checkout / Portal / webhooks over HTTPS.
+package stripe
 
 import (
 	"cmp"
@@ -59,7 +59,9 @@ type Session struct {
 }
 
 // CreateCheckout starts a subscription to plan, billed at priceID.
-func CreateCheckout(ctx context.Context, cfg Config, customerID, plan, priceID, clientRef, success, cancel string) (Session, error) {
+// paymentID, when non-empty, is stored in session metadata so the webhook
+// can mark the app's payment row paid.
+func CreateCheckout(ctx context.Context, cfg Config, customerID, plan, priceID, clientRef, paymentID, success, cancel string) (Session, error) {
 	form := url.Values{}
 	form.Set("mode", "subscription")
 	form.Set("success_url", success)
@@ -73,6 +75,9 @@ func CreateCheckout(ctx context.Context, cfg Config, customerID, plan, priceID, 
 	form.Set("subscription_data[metadata][tenant_code]", clientRef)
 	form.Set("metadata[plan]", plan)
 	form.Set("subscription_data[metadata][plan]", plan)
+	if paymentID != "" {
+		form.Set("metadata[payment_id]", paymentID)
+	}
 	if customerID != "" {
 		form.Set("customer", customerID)
 	} else {

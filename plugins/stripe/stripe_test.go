@@ -1,4 +1,4 @@
-package stripebilling
+package stripe
 
 import (
 	"crypto/hmac"

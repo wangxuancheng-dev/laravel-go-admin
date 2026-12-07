@@ -1,4 +1,5 @@
-// Package billing is the tenant Stripe checkout and customer portal UI.
+// Package billing is the tenant “My plan” UI: checkout and portal go through
+// the payments core (Stripe is today's provider).
 package billing
 
 import (

@@ -118,6 +118,62 @@ type WorkspaceLogin struct {
 // one), and the platform's mailer sends the email instead.
 type WorkspaceMail func(ctx context.Context, email *mail.Email) (handled bool, err error)
 
+// PaymentProvider is a payment channel a plugin registers. The payment core
+// (modules/payments) owns records, amount checks and idempotency; the
+// provider only creates charges, verifies callbacks, and optionally opens a
+// customer portal. Capabilities lists optional verbs such as "portal",
+// "refund" and "query".
+type PaymentProvider struct {
+	Name         string
+	Capabilities []string
+	Enabled      func() bool
+	Checkout     func(ctx context.Context, req PaymentCheckout) (PaymentCheckoutResult, error)
+	Notify       func(r *web.Request) (PaymentNotifyResult, error)
+	Portal       func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
+	CustomerURL  func(customerID string) string
+}
+
+// PaymentCheckout is what the core passes a provider to start a charge.
+type PaymentCheckout struct {
+	ID         int64
+	Provider   string
+	Source     string
+	SourceID   string
+	Amount     int64
+	Currency   string
+	Metadata   map[string]string
+	SuccessURL string
+	CancelURL  string
+	CustomerID string
+	// Params holds provider-specific keys the consumer set (price_id, plan…).
+	Params map[string]string
+}
+
+// PaymentCheckoutResult tells the page how to collect payment.
+type PaymentCheckoutResult struct {
+	Kind        string // "redirect", "qrcode" or "params"
+	URL         string
+	QRCode      string
+	Params      map[string]string
+	ProviderRef string
+}
+
+// PaymentNotifyResult is a verified callback: payment row updates plus the
+// HTTP body the provider expects. Subscription-only events may return no
+// Updates and still set Response.
+type PaymentNotifyResult struct {
+	Updates  []PaymentUpdate
+	Response *web.Response
+}
+
+// PaymentUpdate applies one paid / failed transition through the payment core.
+type PaymentUpdate struct {
+	PaymentID   int64
+	ProviderRef string
+	Status      string // "paid" or "failed"
+	Metadata    map[string]string
+}
+
 // Section is a part a module adds to a console page, such as a form on
 // Settings. The page renders modules/<module>/<page>.tsx with
 // the props, and leaves the section out while Props returns nil.
@@ -195,6 +251,26 @@ func WorkspaceMailer() WorkspaceMail {
 	return nil
 }
 
+func PaymentProviders() []PaymentProvider {
+	var all []PaymentProvider
+	for _, m := range registered {
+		all = append(all, m.PaymentProviders...)
+	}
+	return all
+}
+
+// PaymentProviderNamed returns the payment channel named name, or nil.
+func PaymentProviderNamed(name string) *PaymentProvider {
+	for _, m := range registered {
+		for i, p := range m.PaymentProviders {
+			if p.Name == name {
+				return &m.PaymentProviders[i]
+			}
+		}
+	}
+	return nil
+}
+
 // Sections loads the sections modules add to page in scope's console, in
 // module order.
 func Sections(r *web.Request, scope Scope, page string) ([]SectionProps, error) {
@@ -225,6 +301,11 @@ func checkHooks(m Module) {
 			if LoginProviderFor(p) != nil {
 				panic(fmt.Sprintf("module: %q serves login provider %q twice", m.Name, p))
 			}
+		}
+	}
+	for _, p := range m.PaymentProviders {
+		if PaymentProviderNamed(p.Name) != nil {
+			panic(fmt.Sprintf("module: %q serves payment provider %q twice", m.Name, p.Name))
 		}
 	}
 }

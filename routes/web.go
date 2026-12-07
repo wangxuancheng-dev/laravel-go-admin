@@ -14,7 +14,6 @@ import (
 	"app/handlers/registrations"
 	"app/handlers/sessions"
 	"app/handlers/sociallogin"
-	"app/handlers/stripewebhook"
 	"app/handlers/twofactor"
 	"app/handlers/verification"
 	"app/handlers/webauthn"
@@ -22,12 +21,15 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	appmw "app/middleware"
+	"app/modules/payments"
 	"app/oplog"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	// Stripe calls from its own addresses; its webhook is authenticated by signature.
-	route.Post("/stripe/webhook", stripewebhook.Handle).Name("stripe.webhook")
+	// Payment providers call from their own addresses; callbacks are authenticated by signature.
+	route.Post("/payments/{provider}/notify", payments.Notify).Name("payments.notify")
+	// Historical Stripe dashboard URL; same handler as /payments/stripe/notify.
+	route.Post("/stripe/webhook", payments.NotifyStripe).Name("stripe.webhook")
 	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
 		Group(module.MountPublic)
 

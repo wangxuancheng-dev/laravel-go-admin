@@ -11,13 +11,15 @@ modules/
   articles/             sample business module (plan feature: articles)
   tasks/                second sample module (sortable list + bulk actions)
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
+  payments/             foundation: shared payment core (create / notify / portal); provider plugins register here
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
-  billing/              Stripe checkout / portal / “My plan”
+  billing/              “My plan”; checkout/portal through payments (Stripe today)
   platform/             foundation: platform console (tenants, operations, plans, entitlements)
   smtp/                 plugin module: SMTP mailer, a workspace's own mail server (plan feature: custom_mail)
   feishu/               plugin module: a workspace's Feishu group and Feishu login app
   telegram/             plugin module: a workspace's Telegram chat for team alerts
+  stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
 ```
 
 ## Declaring a module
@@ -55,7 +57,7 @@ var Module = module.Module{
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `modules/<module>/<page>.tsx`. |
 | `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
-| `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server. See [plugins.md](plugins.md#hooks). |
+| `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels. See [plugins.md](plugins.md#hooks). |
 
 ## Adding a module
 
@@ -95,7 +97,7 @@ Nobody can widen their own reach: a role's scope can't be broader than the edito
 
 | Kind | Modules | Handlers live in | Who may import it |
 |------|---------|------------------|-------------------|
-| Foundation | `core`, `platform`, `settings`, `media` | `handlers/` (settings and media keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`. |
+| Foundation | `core`, `platform`, `settings`, `media`, `payments` | `handlers/` (settings, media and payments keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`; charges go through `payments`. |
 | Feature | `articles`, `tasks`, `dictionaries`, `billing`, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
 
 Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment.

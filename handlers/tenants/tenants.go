@@ -32,9 +32,9 @@ import (
 	"app/internal/queryutil"
 	"app/internal/quota"
 	"app/internal/softdelete"
-	"app/internal/stripebilling"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/payments"
 )
 
 // notPlatformHost refuses hosts the platform already routes: its own host and
@@ -437,7 +437,7 @@ func stripeURL(tenant models.Tenant) string {
 	if tenant.StripeCustomerID == nil || *tenant.StripeCustomerID == "" {
 		return ""
 	}
-	return stripebilling.FromEnv().CustomerURL(*tenant.StripeCustomerID)
+	return payments.CustomerURL("stripe", *tenant.StripeCustomerID)
 }
 
 // allTags lists the tags in use on any tenant, for the tag pickers.
