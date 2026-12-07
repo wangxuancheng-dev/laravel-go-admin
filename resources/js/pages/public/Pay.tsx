@@ -125,7 +125,7 @@ function CollectForm({ methods }: { methods: Method[] }) {
                 <CardTitle>{t('Collect')}</CardTitle>
             </CardHeader>
             <CardContent>
-                <form className="space-y-4" onSubmit={submit}>
+                <form className="space-y-4" autoComplete="off" onSubmit={submit}>
                     <SelectField
                         id="collect-method"
                         label={t('Payment method')}
@@ -139,12 +139,15 @@ function CollectForm({ methods }: { methods: Method[] }) {
                         type="number"
                         min={1}
                         required
+                        autoComplete="off"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                     />
                     <TextField
                         id="collect-user-id"
                         label={t('User ID')}
+                        name="pay-user-id"
+                        autoComplete="off"
                         value={userId}
                         onChange={(e) => setUserId(e.target.value)}
                     />
@@ -222,7 +225,7 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                 <CardTitle>{t('Payout')}</CardTitle>
             </CardHeader>
             <CardContent>
-                <form className="space-y-4" onSubmit={submit}>
+                <form className="space-y-4" autoComplete="off" onSubmit={submit}>
                     <SelectField
                         id="payout-method"
                         label={t('Payment method')}
@@ -239,6 +242,7 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                         type="number"
                         min={1}
                         required
+                        autoComplete="off"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                     />
@@ -254,6 +258,8 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                     <TextField
                         id="payout-account-no"
                         label={t('Account number')}
+                        name="pay-account-no"
+                        autoComplete="off"
                         required
                         value={accountNo}
                         onChange={(e) => setAccountNo(e.target.value)}
@@ -261,6 +267,8 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                     <TextField
                         id="payout-account-name"
                         label={t('Account name')}
+                        name="pay-account-name"
+                        autoComplete="off"
                         required
                         value={accountName}
                         onChange={(e) => setAccountName(e.target.value)}

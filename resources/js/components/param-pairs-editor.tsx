@@ -46,6 +46,8 @@ export function ParamPairsEditor({
                             id={`${id}-${index}-key`}
                             className="min-w-40 flex-1 font-mono text-xs"
                             placeholder={t('Key')}
+                            name={`${id}-${index}-key`}
+                            autoComplete="off"
                             value={row.key}
                             disabled={disabled}
                             onChange={(e) => update(index, { key: e.target.value })}
@@ -54,6 +56,8 @@ export function ParamPairsEditor({
                             id={`${id}-${index}-value`}
                             className="min-w-40 flex-1"
                             placeholder={t('Value')}
+                            name={`${id}-${index}-value`}
+                            autoComplete="off"
                             value={row.value}
                             disabled={disabled}
                             onChange={(e) => update(index, { value: e.target.value })}

@@ -257,11 +257,12 @@ export default function ProductsIndex({
                             <CardTitle>{editingId ? t('Edit product') : t('Add product')}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
                                 <TextField
                                     id="name"
                                     label={t('Name')}
                                     required
+                                    autoComplete="off"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
                                     error={form.errors.name}
@@ -294,6 +295,7 @@ export default function ProductsIndex({
                                     id="currency"
                                     label={t('Currency')}
                                     required
+                                    autoComplete="off"
                                     value={form.data.currency}
                                     onChange={(e) => form.setData('currency', e.target.value)}
                                     error={form.errors.currency}
@@ -301,6 +303,7 @@ export default function ProductsIndex({
                                 <TextField
                                     id="pay_method"
                                     label={t('Pay method')}
+                                    autoComplete="off"
                                     value={form.data.pay_method}
                                     onChange={(e) => form.setData('pay_method', e.target.value)}
                                     error={form.errors.pay_method}
@@ -308,6 +311,7 @@ export default function ProductsIndex({
                                 <TextField
                                     id="account_type"
                                     label={t('Account type')}
+                                    autoComplete="off"
                                     value={form.data.account_type}
                                     onChange={(e) => form.setData('account_type', e.target.value)}
                                     error={form.errors.account_type}
@@ -325,6 +329,7 @@ export default function ProductsIndex({
                                     label={t('Amount scale')}
                                     type="number"
                                     min={0}
+                                    autoComplete="off"
                                     value={form.data.amount_scale}
                                     onChange={(e) => form.setData('amount_scale', e.target.value)}
                                     error={form.errors.amount_scale}

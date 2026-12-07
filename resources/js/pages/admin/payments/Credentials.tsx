@@ -172,11 +172,12 @@ export default function CredentialsIndex({
                             <CardTitle>{editingId ? t('Edit credential') : t('Add credential')}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
                                 <TextField
                                     id="name"
                                     label={t('Name')}
                                     required
+                                    autoComplete="off"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
                                     error={form.errors.name}
@@ -192,6 +193,7 @@ export default function CredentialsIndex({
                                 <TextField
                                     id="currency"
                                     label={t('Currency')}
+                                    autoComplete="off"
                                     value={form.data.currency}
                                     onChange={(e) => form.setData('currency', e.target.value)}
                                     error={form.errors.currency}
@@ -207,6 +209,8 @@ export default function CredentialsIndex({
                                 <TextField
                                     id="merchant_sn"
                                     label={t('Merchant SN')}
+                                    name="payment-merchant-sn"
+                                    autoComplete="off"
                                     value={form.data.merchant_sn}
                                     onChange={(e) => form.setData('merchant_sn', e.target.value)}
                                     error={form.errors.merchant_sn}
@@ -215,7 +219,8 @@ export default function CredentialsIndex({
                                     id="api_secret"
                                     label={t('API secret')}
                                     type="password"
-                                    autoComplete="off"
+                                    name="payment-api-secret"
+                                    autoComplete="new-password"
                                     value={form.data.api_secret}
                                     onChange={(e) => form.setData('api_secret', e.target.value)}
                                     error={form.errors.api_secret}
@@ -225,6 +230,7 @@ export default function CredentialsIndex({
                                     <TextField
                                         id="gateway"
                                         label={t('Gateway')}
+                                        autoComplete="off"
                                         value={form.data.gateway}
                                         onChange={(e) => form.setData('gateway', e.target.value)}
                                         error={form.errors.gateway}
