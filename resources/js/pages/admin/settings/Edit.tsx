@@ -237,7 +237,7 @@ function FeishuBotForm({ bot, editable }: { bot: FeishuBot; editable: boolean })
     }
 
     return (
-        <form className="mt-6 space-y-6" onSubmit={submit}>
+        <form className="mt-6 space-y-6" autoComplete="off" onSubmit={submit}>
             <Card>
                 <CardHeader>
                     <CardTitle>{t('Feishu group')}</CardTitle>
@@ -250,6 +250,7 @@ function FeishuBotForm({ bot, editable }: { bot: FeishuBot; editable: boolean })
                         id="feishu_bot_webhook"
                         label={t('Webhook URL')}
                         placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
+                        autoComplete="off"
                         disabled={!editable}
                         value={form.data.webhook}
                         onChange={(e) => form.setData('webhook', e.target.value)}
@@ -259,7 +260,7 @@ function FeishuBotForm({ bot, editable }: { bot: FeishuBot; editable: boolean })
                         id="feishu_bot_secret"
                         label={t('Signing secret')}
                         type="password"
-                        autoComplete="off"
+                        autoComplete="new-password"
                         hint={
                             bot.has_secret
                                 ? t('Set. Leave empty to keep it.')
