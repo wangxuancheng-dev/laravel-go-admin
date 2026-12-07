@@ -95,30 +95,24 @@ func dropIndex(ctx context.Context, name, table string) error {
 }
 
 // hasNamedIndex avoids schema.HasIndex: MySQL reports NULL column_name for
-// functional key parts, and that breaks the framework's index scanner.
+// functional key parts, and that breaks the framework's index scanner. It
+// counts rather than asking exists(), which is a boolean on Postgres but an
+// integer elsewhere.
 func hasNamedIndex(ctx context.Context, table, name string) (bool, error) {
 	var query string
-	var args []any
 	switch db.From(ctx).Dialect() {
 	case db.Postgres:
-		query = `select exists (
-			select 1 from pg_class i
+		query = `select count(*) from pg_class i
 			join pg_index x on x.indexrelid = i.oid
 			join pg_class t on t.oid = x.indrelid
 			join pg_namespace n on n.oid = t.relnamespace
-			where n.nspname = current_schema() and t.relname = $1 and i.relname = $2
-		)`
-		args = []any{table, name}
+			where n.nspname = current_schema() and t.relname = $1 and i.relname = $2`
 	case db.SQLite:
-		query = `select exists (select 1 from pragma_index_list(?) where name = ?)`
-		args = []any{table, name}
+		query = `select count(*) from pragma_index_list(?) where name = ?`
 	default:
-		query = `select exists (
-			select 1 from information_schema.statistics
-			where table_schema = database() and table_name = ? and index_name = ?
-		)`
-		args = []any{table, name}
+		query = `select count(*) from information_schema.statistics
+			where table_schema = database() and table_name = ? and index_name = ?`
 	}
-	n, err := db.SelectOne[int](ctx, query, args...)
-	return n == 1, err
+	n, err := db.SelectOne[int](ctx, query, table, name)
+	return n > 0, err
 }
