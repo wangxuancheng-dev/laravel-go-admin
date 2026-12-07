@@ -64,6 +64,8 @@ export default function TwoFactorSetup({
                                 id="code"
                                 label={t('Authentication code')}
                                 required
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
                                 value={form.data.code}
                                 onChange={(e) => form.setData('code', e.target.value)}
                                 error={form.errors.code}
