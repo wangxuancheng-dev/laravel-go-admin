@@ -144,6 +144,7 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 | Topic | Link |
 |-------|------|
 | Modules | [docs/modules.md](docs/modules.md) |
+| Plugins | [docs/plugins.md](docs/plugins.md) · [catalog](docs/plugins-catalog.md) |
 | Tenancy | [docs/tenancy.md](docs/tenancy.md) |
 | HTTP API | [docs/api.md](docs/api.md) · [OpenAPI](handlers/openapi/openapi.yaml) |
 | Security | [docs/security.md](docs/security.md) |

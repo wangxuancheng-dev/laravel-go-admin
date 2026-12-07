@@ -2,6 +2,8 @@
 
 A plugin is an optional integration that only some installs need: a login provider, a notification or SMS channel, a mail or storage driver, a payment provider. Installing one is a `go.mod` entry and one line in `bootstrap/app.go`; removing one is deleting that line and the plugin's directories.
 
+**Catalog:** every built-in plugin is listed in [plugins-catalog.md](plugins-catalog.md) (static directory; no hosted marketplace).
+
 Each plugin is two directories:
 
 | | Where | What it holds | Imports |
