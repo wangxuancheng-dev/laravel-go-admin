@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -36,10 +35,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := softdelete.Restore(r, &user); err != nil {
-		if db.IsUniqueViolation(err) {
-			inertia.Flash(r, "error", "Can't restore: that email is already in use.")
-			return web.Redirect(tenancy.Path(r, "/users?trash=1"))
-		}
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "User restored.")

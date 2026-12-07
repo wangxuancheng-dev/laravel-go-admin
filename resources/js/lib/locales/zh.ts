@@ -249,7 +249,6 @@ export const zh: Record<string, string> = {
     'User moved to trash.': '用户已移入回收站。',
     'User restored.': '用户已恢复。',
     'User permanently deleted.': '用户已永久删除。',
-    "Can't restore: that email is already in use.": '无法恢复：该邮箱已被占用。',
     'That email is already in use. If the account is in the trash, restore it or delete it forever first.':
         '该邮箱已被占用。若账号在回收站中，请先恢复，或永久删除后再新建。',
     'Role created.': '角色已创建。',
