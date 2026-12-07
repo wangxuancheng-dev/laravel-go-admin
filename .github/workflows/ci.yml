@@ -40,6 +40,50 @@ jobs:
                         - 'vite.config.ts'
                         - '.github/workflows/ci.yml'
 
+    # Static checks need no database, so they run beside the tests instead of
+    # waiting on the service containers.
+    go-lint:
+        needs: changes
+        if: >-
+            github.event_name == 'pull_request' ||
+            github.ref == 'refs/heads/main' ||
+            needs.changes.outputs.go == 'true'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-go@v5
+              with:
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.4).
+                  go-version-file: go.mod
+
+            - name: Gofmt
+              run: |
+                  unformatted="$(gofmt -l .)"
+                  if [ -n "$unformatted" ]; then
+                    echo "Run gofmt -w on:"
+                    echo "$unformatted"
+                    exit 1
+                  fi
+
+            - name: Go vet
+              run: go vet ./...
+
+            - name: Vulnerability scan
+              run: |
+                  # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); use a current release.
+                  go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+                  govulncheck ./...
+
+            - name: Plugins
+              run: |
+                  for dir in plugins/*/; do
+                    (cd "$dir" && go vet ./... && go test ./... -count=1) || exit 1
+                  done
+
+            - name: Tenancy scope guard
+              run: go test ./tests/lint -count=1
+
     go:
         needs: changes
         # Full CI on PR / main so cross-stack contracts can't slip through path skips.
@@ -87,33 +131,6 @@ jobs:
               with:
                   # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.4).
                   go-version-file: go.mod
-
-            - name: Gofmt
-              run: |
-                  unformatted="$(gofmt -l .)"
-                  if [ -n "$unformatted" ]; then
-                    echo "Run gofmt -w on:"
-                    echo "$unformatted"
-                    exit 1
-                  fi
-
-            - name: Go vet
-              run: go vet ./...
-
-            - name: Vulnerability scan
-              run: |
-                  # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); use a current release.
-                  go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-                  govulncheck ./...
-
-            - name: Plugins
-              run: |
-                  for dir in plugins/*/; do
-                    (cd "$dir" && go vet ./... && go test ./... -count=1) || exit 1
-                  done
-
-            - name: Tenancy scope guard
-              run: go test ./tests/lint -count=1
 
             - name: PostgreSQL client
               run: pg_dump --version && psql --version
@@ -187,15 +204,19 @@ jobs:
     # Required check for branch protection. On feature-branch pushes, unrelated
     # jobs may be skipped; on PR/main both must succeed.
     ci:
-        needs: [changes, go, frontend]
+        needs: [changes, go-lint, go, frontend]
         if: always()
         runs-on: ubuntu-24.04
         steps:
             - name: Require relevant jobs
               run: |
+                  lint_result='${{ needs.go-lint.result }}'
                   go_result='${{ needs.go.result }}'
                   frontend_result='${{ needs.frontend.result }}'
-                  echo "go=$go_result frontend=$frontend_result"
+                  echo "go-lint=$lint_result go=$go_result frontend=$frontend_result"
+                  if [ "$lint_result" != success ] && [ "$lint_result" != skipped ]; then
+                    exit 1
+                  fi
                   if [ "$go_result" != success ] && [ "$go_result" != skipped ]; then
                     exit 1
                   fi
