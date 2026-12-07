@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
 import { AuthShell } from '@/components/auth-shell';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
-import { loginWithPasskey } from '@/lib/passkeys';
+import { loginWithPasskey, loginWithPasskeyConditional } from '@/lib/passkeys';
 import type { SharedProps } from '@/types';
 
 type Form = {
@@ -43,6 +43,24 @@ export default function Login() {
         website: '',
         captcha_token: '',
     });
+
+    useEffect(() => {
+        let active = true;
+        void (async () => {
+            if (!(await window.PublicKeyCredential?.isConditionalMediationAvailable?.())) return;
+            try {
+                const redirect = await loginWithPasskeyConditional();
+                if (active) window.location.href = redirect;
+            } catch (error) {
+                // Aborted when the explicit passkey button starts its own ceremony.
+                if (error instanceof Error && error.name === 'AbortError') return;
+                console.error(error);
+            }
+        })();
+        return () => {
+            active = false;
+        };
+    }, []);
 
     async function submit(event: FormEvent) {
         event.preventDefault();
@@ -77,7 +95,7 @@ export default function Login() {
                                 id="email"
                                 label={t('Email')}
                                 type="email"
-                                autoComplete="username"
+                                autoComplete="username webauthn"
                                 autoFocus
                                 required
                                 value={form.data.email}

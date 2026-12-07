@@ -1,0 +1,99 @@
+import { Link, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+
+import { SwitchField, TextField } from '@/components/form-fields';
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
+import { useT } from '@/lib/i18n';
+import type { PlanAddon } from '@/types';
+
+export default function AddonForm({ addon, addons }: { addon: PlanAddon | null; addons: PlanAddon[] }) {
+    const t = useT();
+    const form = useForm({
+        slug: addon?.slug ?? '',
+        name: addon?.name ?? '',
+        stripe_price: addon?.stripe_price ?? '',
+        description: addon?.description ?? '',
+        enabled: addon?.enabled ?? true,
+        sort: addon?.sort ?? (addons.at(-1)?.sort ?? 0) + 10,
+    });
+    useUnsavedChanges(form.isDirty && !form.processing);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (addon) form.put(`/platform/addons/${addon.id}`);
+        else form.post('/platform/addons');
+    }
+
+    return (
+        <Page title={addon ? t('Edit add-on') : t('New add-on')}>
+            <Card>
+                <CardContent className="p-6">
+                    <form className="max-w-xl space-y-4" onSubmit={submit}>
+                        <TextField
+                            id="name"
+                            label={t('Name')}
+                            required
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            error={form.errors.name}
+                        />
+                        <TextField
+                            id="slug"
+                            label={t('Slug')}
+                            required
+                            disabled={Boolean(addon)}
+                            hint={
+                                addon
+                                    ? undefined
+                                    : t("Tenants and Stripe refer to the add-on by it; it can't change later.")
+                            }
+                            value={form.data.slug}
+                            onChange={(e) => form.setData('slug', e.target.value)}
+                            error={form.errors.slug}
+                        />
+                        <TextField
+                            id="stripe_price"
+                            label={t('Stripe price ID')}
+                            placeholder="price_..."
+                            required
+                            value={form.data.stripe_price}
+                            onChange={(e) => form.setData('stripe_price', e.target.value)}
+                            error={form.errors.stripe_price}
+                        />
+                        <TextField
+                            id="description"
+                            label={t('Description')}
+                            value={form.data.description}
+                            onChange={(e) => form.setData('description', e.target.value)}
+                            error={form.errors.description}
+                        />
+                        <SwitchField
+                            id="enabled"
+                            label={t('Offer at checkout')}
+                            checked={form.data.enabled}
+                            onCheckedChange={(checked) => form.setData('enabled', checked)}
+                        />
+                        <TextField
+                            id="sort"
+                            type="number"
+                            min={0}
+                            label={t('Order')}
+                            value={form.data.sort}
+                            onChange={(e) => form.setData('sort', Number(e.target.value) || 0)}
+                            error={form.errors.sort}
+                        />
+                        <div className="flex gap-2">
+                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                            <Button asChild variant="outline">
+                                <Link href="/platform/addons">{t('Cancel')}</Link>
+                            </Button>
+                        </div>
+                    </form>
+                </CardContent>
+            </Card>
+        </Page>
+    );
+}

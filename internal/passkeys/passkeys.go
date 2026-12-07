@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -124,6 +126,27 @@ func SaveCredential(r *web.Request, userID int64, name string, cred *webauthn.Cr
 		CredentialHash: credentialHash(cred.ID),
 		CredentialJSON: string(raw),
 	})
+}
+
+// DiscoverUser resolves the account behind a discoverable assertion from its
+// user handle (the WebAuthnID bytes) and checks it owns the credential.
+func DiscoverUser(r *web.Request, rawID, userHandle []byte) (*User, error) {
+	if len(userHandle) != 8 {
+		return nil, errors.New("invalid user handle")
+	}
+	id := int64(binary.BigEndian.Uint64(userHandle))
+	row, err := model.Query[models.WebAuthnCredential]().
+		Where("credential_hash", "=", credentialHash(rawID)).
+		Where("user_id", "=", id).
+		First(r)
+	if err != nil {
+		return nil, err
+	}
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, row.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return LoadUser(r, user)
 }
 
 // credentialHash is the indexed key of a credential ID.

@@ -131,9 +131,7 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	as.Get("/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Count("sources", 1).First("sources", func(option *webtest.JSON) {
-			option.Equals("value", "article").Equals("label", "Article editor")
-		})
+		props.Contains("sources", map[string]string{"value": "article", "label": "Article editor"})
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
 			file.Equals("name", "art.png").Equals("in_use", true).First("usages", func(usage *webtest.JSON) {
 				usage.Equals("kind", "Article").
@@ -153,13 +151,13 @@ func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).
-		Upload("/media", url.Values{"source": {"announcement"}}, webtest.File{Field: "file", Name: "x.png", Content: pngBytes}).
+		Upload("/media", url.Values{"source": {"newsletter"}}, webtest.File{Field: "file", Name: "x.png", Content: pngBytes}).
 		AssertInvalid("source")
 
-	if err := media.SyncUsages(client.Context(), "announcement", 1, "Unregistered", ""); err == nil {
+	if err := media.SyncUsages(client.Context(), "newsletter", 1, "Unregistered", ""); err == nil {
 		t.Fatal("expected an error for an unregistered usable type")
 	}
-	if err := media.SyncIDs(client.Context(), "announcement", 1, "Unregistered", 1); err == nil {
+	if err := media.SyncIDs(client.Context(), "newsletter", 1, "Unregistered", 1); err == nil {
 		t.Fatal("expected an error for an unregistered usable type")
 	}
 }

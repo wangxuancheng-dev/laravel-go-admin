@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -22,6 +23,7 @@ import (
 	"app/handlers/sociallogin"
 	"app/internal/features"
 	"app/internal/inappnotify"
+	"app/internal/metrics"
 	"app/internal/module"
 	_ "app/internal/oplogcfg"
 	"app/internal/prodguard"
@@ -33,6 +35,7 @@ import (
 	"app/mails"
 	appmw "app/middleware"
 	"app/models"
+	"app/modules/announcements"
 	"app/modules/articles"
 	"app/modules/billing"
 	"app/modules/core"
@@ -42,6 +45,7 @@ import (
 	"app/modules/payagg"
 	"app/modules/payments"
 	"app/modules/platform"
+	"app/modules/sentry"
 	"app/modules/settings"
 	"app/modules/smtp"
 	"app/modules/stripe"
@@ -59,6 +63,7 @@ func init() {
 		platform.Module,
 		core.Module,
 		articles.Module,
+		announcements.Module,
 		tasks.Module,
 		media.Module,
 		payments.Module,
@@ -72,6 +77,7 @@ func init() {
 		telegram.Module,
 		stripe.Module,
 		payagg.Module,
+		sentry.Module,
 	)
 }
 
@@ -91,6 +97,7 @@ func Options() laravel.Options {
 			Web:      routes.Web,
 			API:      routes.API,
 			Channels: routes.Channels,
+			Bare:     routes.Bare,
 			Health:   "/up",
 		},
 		Configure: func(cfg *config.Config, env *config.Env) {
@@ -138,6 +145,7 @@ func Options() laravel.Options {
 			}
 			// Resolve runs before StartSession so sessions are indexed per tenant.
 			m.Web.Prepend(tenancy.Resolve{})
+			m.Web.Prepend(metrics.Requests{})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
 				auth.Session[models.User]{},
@@ -152,6 +160,7 @@ func Options() laravel.Options {
 					EncryptHistory: true,
 				},
 			)
+			m.API.Prepend(metrics.Requests{})
 			m.API.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
@@ -166,6 +175,7 @@ func Options() laravel.Options {
 
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
+		Ticks:     []laravel.Tick{metrics.Tick},
 		Listeners: listeners.All,
 		Jobs:      scopedJobs(),
 		Workflows: workflows.All,
@@ -176,12 +186,14 @@ func Options() laravel.Options {
 
 // scopedJobs refuses to boot with a job that doesn't bind a tenant or the
 // platform first: an unbound job would run against whichever database the
-// worker happened to start with.
+// worker happened to start with. Feature modules' jobs are listed here, since
+// the jobs package may not import them.
 func scopedJobs() []any {
-	if err := tenancy.CheckJobs(jobs.All); err != nil {
+	all := append(slices.Clone(jobs.All), announcements.Broadcast{})
+	if err := tenancy.CheckJobs(all); err != nil {
 		panic(err)
 	}
-	return jobs.All
+	return all
 }
 
 func share(r *web.Request) (inertia.Props, error) {

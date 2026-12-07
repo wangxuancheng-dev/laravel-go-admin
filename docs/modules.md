@@ -10,6 +10,7 @@ modules/
   core/                 foundation: dashboard; users, roles, logs, API, profile, notifications, webhooks
   articles/             sample business module (plan feature: articles)
   tasks/                second sample module (sortable list + bulk actions)
+  announcements/        workspace announcements with read state and pinning; platform broadcasts copied into every tenant
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
   payments/             foundation: payment core (create / notify / portal), credentials, products, tenant grants, C-end offerings, platform bank codes
   dictionaries/         code/value dictionaries + cached API by code
@@ -160,6 +161,8 @@ The API also gives a body's library images their file's current alt text where t
 List searches that match the start of a column use `queryutil.WhereStartsWith` (articles by title or slug, tasks by title), with the columns indexed by `schemautil.SearchIndex` (or `TrigramIndex` for a column that already has a plain index, such as a unique slug), so they stay fast on Postgres and MySQL at hundreds of thousands of rows.
 
 Articles can be filed under one category each (`category_id`, optional). Categories are one level with a name, a slug and a position; users with `articles.categories` create, rename, reorder and delete them from the articles page. Deleting a category leaves its articles uncategorized. API readers list them at `/api/v1/article-categories` and filter articles with `?category=<slug>`.
+
+Announcements (`modules/announcements`) are a workspace's own posts: pinned ones list first, each user has a read mark (`announcement_reads`), and publishing notifies, by their preferences (`announcement.published`), everyone holding `announcements.view`. Drafts are visible to users who can create, update or delete. The platform console writes broadcasts into `platform_announcements` (`platform.announcements.*` permissions); saving a published one queues `Broadcast`, which copies it into every ready tenant (`announcements.platform_id`), updates the copies on later edits, pins and unpublishing, and removes them when the broadcast is deleted. A tenant can delete its own copy, which then stays deleted; it can't edit one. Broadcast bodies are plain Markdown: `media:` refs are rejected, since media is tenant-only. A feature module's queued job is listed in `bootstrap.scopedJobs`, since `jobs` may not import it.
 
 Files can be renamed, given alt text (used when an image is inserted into Markdown), moved into one level of folders, and switched between public and private, one at a time or in bulk (up to 100). A file in use can't be made private, since its records' readers would lose it; bulk actions skip such files and say so.
 

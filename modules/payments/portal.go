@@ -31,6 +31,18 @@ func Portal(ctx context.Context, providerName, customerID, returnURL string) (mo
 	return provider.Portal(ctx, customerID, returnURL)
 }
 
+// Invoices lists the customer's invoices when the provider declares them.
+func Invoices(ctx context.Context, providerName, customerID string) ([]module.PaymentInvoice, error) {
+	provider := module.PaymentProviderNamed(providerName)
+	if provider == nil || provider.Invoices == nil {
+		return nil, fmt.Errorf("payments: provider %q has no invoices", providerName)
+	}
+	if provider.Enabled != nil && !provider.Enabled() {
+		return nil, fmt.Errorf("payments: provider %q is not configured", providerName)
+	}
+	return provider.Invoices(ctx, customerID)
+}
+
 // CustomerURL is the provider dashboard link for a customer, or empty.
 func CustomerURL(providerName, customerID string) string {
 	provider := module.PaymentProviderNamed(providerName)

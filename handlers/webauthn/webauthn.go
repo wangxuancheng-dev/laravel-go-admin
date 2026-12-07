@@ -3,6 +3,8 @@ package webauthn
 import (
 	"errors"
 
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -33,7 +35,8 @@ func RegisterOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	options, session, err := wa.BeginRegistration(wu)
+	options, session, err := wa.BeginRegistration(wu,
+		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -147,10 +150,37 @@ func LoginOptions(r *web.Request) *web.Response {
 	return web.JSON(options)
 }
 
+// ConditionalLoginOptions starts a discoverable login for the browser's
+// autofill prompt, so it needs no email.
+func ConditionalLoginOptions(r *web.Request) *web.Response {
+	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-conditional:"+r.IP()), rate.PerMinute(20)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+		}
+		return web.Fail(err)
+	}
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, session, err := wa.BeginDiscoverableMediatedLogin(protocol.MediationConditional)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := passkeys.PutSession(r, passkeys.SessionLoginKey(), session); err != nil {
+		return web.Fail(err)
+	}
+	r.Session().Forget("webauthn:login_user")
+	return web.JSON(options)
+}
+
 func LoginFinish(r *web.Request) *web.Response {
 	session, err := passkeys.TakeSession(r, passkeys.SessionLoginKey())
 	if err != nil {
 		return web.Fail(err)
+	}
+	if len(session.UserID) == 0 {
+		return discoverableLoginFinish(r, session)
 	}
 	userID, ok := sessionUserID(r)
 	if !ok {
@@ -176,6 +206,32 @@ func LoginFinish(r *web.Request) *web.Response {
 	_ = passkeys.UpdateCredential(r, cred)
 	seclog.FromRequest(r, models.SecPasskeyLogin, &user.ID, user.Email, nil)
 	return loginflow.AfterCredential(r, &user, true, "passkey")
+}
+
+func discoverableLoginFinish(r *web.Request, session *webauthn.SessionData) *web.Response {
+	wa, err := passkeys.New(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var found *passkeys.User
+	user, cred, err := wa.FinishPasskeyLogin(func(rawID, userHandle []byte) (webauthn.User, error) {
+		u, err := passkeys.DiscoverUser(r, rawID, userHandle)
+		found = u
+		return u, err
+	}, *session, r.Request)
+	if err != nil {
+		var id *int64
+		var email string
+		if found != nil {
+			id, email = &found.ID, found.Email
+		}
+		seclog.FromRequest(r, models.SecPasskeyFailed, id, email, map[string]any{"phase": "login"})
+		return web.Fail(err)
+	}
+	account := user.(*passkeys.User).User
+	_ = passkeys.UpdateCredential(r, cred)
+	seclog.FromRequest(r, models.SecPasskeyLogin, &account.ID, account.Email, nil)
+	return loginflow.AfterCredential(r, &account, true, "passkey")
 }
 
 func sessionUserID(r *web.Request) (int64, bool) {

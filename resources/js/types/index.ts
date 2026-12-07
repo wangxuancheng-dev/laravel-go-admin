@@ -121,6 +121,16 @@ export type Plan = {
     sort: number;
 };
 
+export type PlanAddon = {
+    id: number;
+    slug: string;
+    name: string;
+    stripe_price: string;
+    description: string;
+    enabled: boolean;
+    sort: number;
+};
+
 export type TenantStatus = 'pending' | 'ready' | 'suspended';
 
 export type TenantDomain = {
@@ -187,6 +197,23 @@ export type TenantOperation = {
     created_at: string;
 };
 
+export type ScheduledTaskRun = {
+    id: number;
+    task_name: string;
+    started_at: string;
+    finished_at: string;
+    duration_ms: number;
+    success: boolean;
+    error: string | null;
+    trigger: 'cron' | 'manual';
+};
+
+export type ScheduledTask = {
+    name: string;
+    expression: string;
+    last_run: ScheduledTaskRun | null;
+};
+
 export type TenantBackup = {
     name: string;
     size: number;
@@ -221,6 +248,21 @@ export type ArticleCategory = {
     slug: string;
     position: number;
     articles_count?: number;
+};
+
+export type Announcement = {
+    id: number;
+    author_id?: number | null;
+    /** Set on a workspace's copy of a platform announcement. */
+    platform_id?: number | null;
+    title: string;
+    body: string;
+    pinned_at: string | null;
+    published_at: string | null;
+    read?: boolean;
+    created_at: string;
+    updated_at: string;
+    author?: AuthUser | null;
 };
 
 export type Task = {

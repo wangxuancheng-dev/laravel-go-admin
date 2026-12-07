@@ -34,15 +34,16 @@
 
 ## Done (continued)
 
+- Announcements (`modules/announcements`): in-tenant posts (Markdown with `media.SyncUsages`, pinning, per-user read state, `announcement.published` notifications to users who can read them) and platform broadcasts (`/platform/announcements`) that a queued `Broadcast` job copies into every tenant, keeps in sync and notifies once
 - Workspace logo (settings + crop on upload, login/sidebar, `media.SyncIDs`) and optional logo overlay on image watermarks
+- Richer Stripe catalog: platform add-ons (`plan_addons`, Platform → Add-ons) bought together with a plan as extra checkout line items, `tenant_addons` kept in sync from subscription webhooks (the base plan is the item priced as a plan, the rest are add-ons); tenant invoices page (`/billing/invoices`, `billing.view`) through the payment provider's `Invoices` hook; `STRIPE_AUTOMATIC_TAX=true` turns on Stripe Tax at checkout
+
+- Scheduled tasks page (platform console, System): the scheduler's tasks (`commands.Tasks`) with frequency, last run time, duration and result, plus a manual "Run now" for operators who manage tenants; runs are stored in `scheduled_task_runs` (90 days)
+- Health and metrics on `Routes.Bare` (no session, CSRF, host check or IP allowlist): `/up` and `/healthz` liveness, `/readyz` checking the database, queue and storage (503 with per-check status), and Prometheus `/metrics` (`http_requests_total` by route pattern, `queue_jobs` backlog and `tenants` by status refreshed by the `metrics-refresh` tick; optional `METRICS_TOKEN` bearer); the Docker Compose `app` service health-checks `/readyz`
+- Sentry plugin (`plugins/sentry` + `modules/sentry`): with `SENTRY_DSN` set, server errors open issues through the report hook and error log lines are sent, tagged with the request ID; empty DSN is a no-op. OpenTelemetry traces use the framework's `OTEL_*` variables (documented in `.env.example`)
+- Discoverable passkeys: registration requires a resident key; login supports conditional mediation / autofill (`POST /passkeys/login/conditional-options` + `username webauthn` on the email field) while the email + button path remains
 
 ## Next
-
-- Richer Stripe catalog (add-ons, invoices UI, tax)
-- Discoverable passkeys (conditional UI / autofill)
-- Announcements: platform-wide (all tenants) and in-tenant scopes, read state and pinning; reuse notifications and `media.SyncUsages`
-- Scheduled tasks page (platform console): read-only list of scheduled tasks with last run time and result, plus a manual trigger
-- Health and metrics: `/healthz` and `/readyz` checking database, queue and storage; Prometheus metrics (request count, queue backlog, tenant count) for K8s and monitoring
 
 ### Plugins
 
@@ -52,7 +53,6 @@ Follow the layout of `plugins/feishu` and `plugins/smtp`.
 - SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
 - Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth
 - WeChat Pay / Alipay as dedicated plugins where needed; more JustPay-like channels as `plugins/payagg` drivers. Optional refund/reconciliation capabilities; wallet / top-up UI on top of payments collect + payout events.
-- Sentry / OpenTelemetry: error and trace reporting, before launch
 
 ## Later
 

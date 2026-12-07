@@ -46,6 +46,17 @@ export async function registerPasskey(base: string, name = 'Passkey') {
     await postJSON(`${base}/profile/passkeys?name=${encodeURIComponent(name)}`, attestation);
 }
 
+/** Offer discoverable passkeys in the browser's autofill prompt; resolves once one is chosen. */
+export async function loginWithPasskeyConditional() {
+    const options = await postJSON('/passkeys/login/conditional-options');
+    const assertion = await startAuthentication({
+        optionsJSON: requestOptions(options),
+        useBrowserAutofill: true,
+    });
+    const result = (await postJSON('/passkeys/login', assertion)) as { redirect?: string };
+    return result.redirect || '/dashboard';
+}
+
 /** Sign in with a passkey for the given email. Returns redirect path when successful. */
 export async function loginWithPasskey(email: string) {
     const options = await postJSON('/passkeys/login/options', { email });

@@ -45,6 +45,8 @@ The reference plugin is Feishu. Its package shows both kinds of integration a pa
 
 [plugins/telegram](../plugins/telegram/chat.go) is the smallest complete example: one notification channel, and a module ([modules/telegram](../modules/telegram/chat.go)) with a Settings form, a `GroupChannel` and nothing else.
 
+[plugins/sentry](../plugins/sentry/sentry.go) is the smallest of all: no workspace settings, only `SENTRY_DSN` read in `Register`, which adds a log handler and an error report hook (`app.LogHandler`, `app.Errors`) and does nothing while the DSN is empty. [modules/sentry](../modules/sentry/module.go) is just its `Packages` line.
+
 ## Writing the package
 
 - `New(configure ...func(*Config)) *T` returns the package. Read settings from `app.Env()` in `Register`, then apply the configure functions, so code (and tests) can override any setting.

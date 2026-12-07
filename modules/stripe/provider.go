@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
+	"time"
 
 	"app/internal/module"
 	"app/modules/payments"
@@ -14,15 +16,18 @@ const providerName = "stripe"
 
 var provider = module.PaymentProvider{
 	Name:         providerName,
-	Capabilities: []string{"portal"},
+	Capabilities: []string{"portal", "invoices"},
 	AmountScale:  1,
 	Enabled:      func() bool { return stripeplugin.FromEnv().Enabled() },
 	Checkout:     checkout,
 	Notify:       notify,
 	Portal:       portal,
+	Invoices:     invoices,
 	CustomerURL:  func(customerID string) string { return stripeplugin.FromEnv().CustomerURL(customerID) },
 }
 
+// checkout reads the add-ons from Params: addon_slugs and addon_prices are
+// comma-separated lists of the same length, in the same order.
 func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
 	cfg := stripeplugin.FromEnv()
 	plan := req.Params["plan"]
@@ -34,8 +39,25 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 	if clientRef == "" {
 		clientRef = req.SourceID
 	}
-	session, err := stripeplugin.CreateCheckout(ctx, cfg, req.CustomerID, plan, priceID, clientRef,
-		strconv.FormatInt(req.ID, 10), req.SuccessURL, req.CancelURL)
+	slugs := splitList(req.Params["addon_slugs"])
+	prices := splitList(req.Params["addon_prices"])
+	if len(slugs) != len(prices) {
+		return module.PaymentCheckoutResult{}, fmt.Errorf("stripe: addon_slugs and addon_prices must match")
+	}
+	var addons []stripeplugin.Addon
+	for i, slug := range slugs {
+		addons = append(addons, stripeplugin.Addon{Slug: slug, PriceID: prices[i]})
+	}
+	session, err := stripeplugin.CreateCheckout(ctx, cfg, stripeplugin.Checkout{
+		CustomerID: req.CustomerID,
+		Plan:       plan,
+		PriceID:    priceID,
+		Addons:     addons,
+		ClientRef:  clientRef,
+		PaymentID:  strconv.FormatInt(req.ID, 10),
+		SuccessURL: req.SuccessURL,
+		CancelURL:  req.CancelURL,
+	})
 	if err != nil {
 		return module.PaymentCheckoutResult{}, err
 	}
@@ -44,6 +66,16 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 		URL:         session.URL,
 		ProviderRef: session.ID,
 	}, nil
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 func portal(ctx context.Context, customerID, returnURL string) (module.PaymentCheckoutResult, error) {
@@ -57,4 +89,19 @@ func portal(ctx context.Context, customerID, returnURL string) (module.PaymentCh
 		URL:         session.URL,
 		ProviderRef: session.ID,
 	}, nil
+}
+
+func invoices(ctx context.Context, customerID string) ([]module.PaymentInvoice, error) {
+	list, err := stripeplugin.ListInvoices(ctx, stripeplugin.FromEnv(), customerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]module.PaymentInvoice, 0, len(list))
+	for _, inv := range list {
+		out = append(out, module.PaymentInvoice{
+			ID: inv.ID, Number: inv.Number, Status: inv.Status, Currency: inv.Currency,
+			Amount: inv.Total, CreatedAt: time.Unix(inv.Created, 0).UTC(), HostedURL: inv.HostedInvoiceURL, PDFURL: inv.InvoicePDF,
+		})
+	}
+	return out, nil
 }

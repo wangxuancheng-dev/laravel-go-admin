@@ -23,6 +23,7 @@ type Services struct {
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
 	requireTwoFactor   bool
+	metricsToken       string
 }
 
 // socialLoginPackage is an installed package that adds social login
@@ -43,6 +44,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			operatorGroups:     map[string]module.GroupRoutes{},
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
+			metricsToken:       env.String("METRICS_TOKEN", ""),
 		}
 		for _, channel := range module.GroupChannels() {
 			if channel.Operators != nil {
@@ -70,6 +72,10 @@ func (s *Services) Captcha() captcha.Config { return s.captcha }
 // RequireTwoFactor reports whether every account must have two-factor
 // authentication before it can use a console (AUTH_REQUIRE_TWO_FACTOR).
 func (s *Services) RequireTwoFactor() bool { return s.requireTwoFactor }
+
+// MetricsToken is the bearer token /metrics requires (METRICS_TOKEN); empty
+// leaves the endpoint open.
+func (s *Services) MetricsToken() string { return s.metricsToken }
 
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }

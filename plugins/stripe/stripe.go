@@ -25,10 +25,15 @@ type Config struct {
 	CancelURL     string
 	// APIBase is Stripe's API root; tests and local mocks point it elsewhere.
 	APIBase string
+	// AutomaticTax has Checkout calculate and collect tax (STRIPE_AUTOMATIC_TAX);
+	// it needs Stripe Tax set up in the dashboard.
+	AutomaticTax bool
 }
 
 func FromEnv() Config {
+	tax, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv("STRIPE_AUTOMATIC_TAX")))
 	return Config{
+		AutomaticTax:  tax,
 		SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
 		WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
 		SuccessURL:    strings.TrimSpace(os.Getenv("STRIPE_SUCCESS_URL")),
@@ -58,30 +63,67 @@ type Session struct {
 	URL string `json:"url"`
 }
 
-// CreateCheckout starts a subscription to plan, billed at priceID.
-// paymentID, when non-empty, is stored in session metadata so the webhook
-// can mark the app's payment row paid.
-func CreateCheckout(ctx context.Context, cfg Config, customerID, plan, priceID, clientRef, paymentID, success, cancel string) (Session, error) {
+// Addon is an extra price billed on the same subscription as the plan.
+type Addon struct {
+	Slug    string
+	PriceID string
+}
+
+// Checkout is a subscription to Plan billed at PriceID, plus one line per add-on.
+type Checkout struct {
+	CustomerID string
+	Plan       string
+	PriceID    string
+	Addons     []Addon
+	ClientRef  string
+	// PaymentID, when non-empty, is stored in session metadata so the webhook
+	// can mark the app's payment row paid.
+	PaymentID  string
+	SuccessURL string
+	CancelURL  string
+}
+
+// CreateCheckout starts the subscription described by in.
+func CreateCheckout(ctx context.Context, cfg Config, in Checkout) (Session, error) {
 	form := url.Values{}
 	form.Set("mode", "subscription")
-	form.Set("success_url", success)
-	form.Set("cancel_url", cancel)
-	form.Set("line_items[0][price]", priceID)
+	form.Set("success_url", in.SuccessURL)
+	form.Set("cancel_url", in.CancelURL)
+	form.Set("line_items[0][price]", in.PriceID)
 	form.Set("line_items[0][quantity]", "1")
-	form.Set("client_reference_id", clientRef)
+	slugs := make([]string, 0, len(in.Addons))
+	for i, addon := range in.Addons {
+		form.Set(fmt.Sprintf("line_items[%d][price]", i+1), addon.PriceID)
+		form.Set(fmt.Sprintf("line_items[%d][quantity]", i+1), "1")
+		slugs = append(slugs, addon.Slug)
+	}
+	form.Set("client_reference_id", in.ClientRef)
 	// Metadata lets subscription webhooks find the tenant before checkout
 	// has written stripe_customer_id (events can arrive out of order).
-	form.Set("metadata[tenant_code]", clientRef)
-	form.Set("subscription_data[metadata][tenant_code]", clientRef)
-	form.Set("metadata[plan]", plan)
-	form.Set("subscription_data[metadata][plan]", plan)
-	if paymentID != "" {
-		form.Set("metadata[payment_id]", paymentID)
+	form.Set("metadata[tenant_code]", in.ClientRef)
+	form.Set("subscription_data[metadata][tenant_code]", in.ClientRef)
+	form.Set("metadata[plan]", in.Plan)
+	form.Set("subscription_data[metadata][plan]", in.Plan)
+	if len(slugs) > 0 {
+		addons := strings.Join(slugs, ",")
+		form.Set("metadata[addons]", addons)
+		form.Set("subscription_data[metadata][addons]", addons)
 	}
-	if customerID != "" {
-		form.Set("customer", customerID)
+	if in.PaymentID != "" {
+		form.Set("metadata[payment_id]", in.PaymentID)
+	}
+	if in.CustomerID != "" {
+		form.Set("customer", in.CustomerID)
 	} else {
 		form.Set("customer_creation", "always")
+	}
+	if cfg.AutomaticTax {
+		form.Set("automatic_tax[enabled]", "true")
+		// Stripe only accepts customer_update for an existing customer; a new
+		// one gives their address at checkout.
+		if in.CustomerID != "" {
+			form.Set("customer_update[address]", "auto")
+		}
 	}
 	var out Session
 	if err := postForm(ctx, cfg, "/v1/checkout/sessions", form, &out); err != nil {
@@ -99,6 +141,48 @@ func CreatePortal(ctx context.Context, cfg Config, customerID, returnURL string)
 		return Session{}, err
 	}
 	return out, nil
+}
+
+// Invoice is the part of a Stripe invoice the billing page shows.
+type Invoice struct {
+	ID               string `json:"id"`
+	Number           string `json:"number"`
+	Status           string `json:"status"`
+	Currency         string `json:"currency"`
+	AmountDue        int64  `json:"amount_due"`
+	AmountPaid       int64  `json:"amount_paid"`
+	Total            int64  `json:"total"`
+	Created          int64  `json:"created"`
+	HostedInvoiceURL string `json:"hosted_invoice_url"`
+	InvoicePDF       string `json:"invoice_pdf"`
+}
+
+// ListInvoices returns the customer's most recent invoices, newest first.
+func ListInvoices(ctx context.Context, cfg Config, customerID string) ([]Invoice, error) {
+	query := url.Values{}
+	query.Set("customer", customerID)
+	query.Set("limit", "24")
+	var out struct {
+		Data []Invoice `json:"data"`
+	}
+	if err := get(ctx, cfg, "/v1/invoices", query, &out); err != nil {
+		return nil, err
+	}
+	return out.Data, nil
+}
+
+func get(ctx context.Context, cfg Config, path string, query url.Values, out any) error {
+	res, err := httpclient.BasicAuth(cfg.SecretKey, "").
+		Query(query).
+		Timeout(20*time.Second).
+		Get(ctx, cfg.APIBase+path)
+	if err != nil {
+		return err
+	}
+	if !res.Successful() {
+		return fmt.Errorf("stripe: %s", strings.TrimSpace(res.Text()))
+	}
+	return json.Unmarshal(res.Body, out)
 }
 
 func postForm(ctx context.Context, cfg Config, path string, form url.Values, out any) error {

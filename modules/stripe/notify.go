@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/internal/features"
 	"app/internal/module"
 	"app/internal/tenancy"
@@ -184,15 +185,38 @@ func applySubscription(platform context.Context, ev stripeplugin.Event) error {
 	}
 
 	plan := tenant.Plan
+	// addons stays nil while the event says nothing about the line items, so
+	// the tenant keeps the add-ons it has.
+	var addons []int64
+	syncAddons := false
 	inactive := ev.Type == "customer.subscription.deleted" ||
 		sub.Status == "canceled" || sub.Status == "unpaid" ||
 		sub.Status == "incomplete_expired" || sub.Status == "paused"
 	if inactive {
 		plan = models.FreePlan
+		syncAddons = true
 	} else if len(sub.Items.Data) > 0 {
-		if mapped := features.PlanForPrice(platform, sub.Items.Data[0].Price.ID); mapped != "" {
-			plan = mapped
+		// One price is the plan; the rest are add-ons, in any order.
+		var prices []string
+		base := ""
+		for _, item := range sub.Items.Data {
+			price := strings.TrimSpace(item.Price.ID)
+			prices = append(prices, price)
+			if mapped := features.PlanForPrice(platform, price); mapped != "" && base == "" {
+				base = mapped
+			}
 		}
+		if base != "" {
+			plan = base
+		}
+		found, err := actions.AddonsForPrices(platform, prices)
+		if err != nil {
+			return err
+		}
+		for _, addon := range found {
+			addons = append(addons, addon.ID)
+		}
+		syncAddons = true
 	} else if mapped := features.NormalizePlan(sub.Metadata.Plan); mapped != models.FreePlan {
 		plan = mapped
 	}
@@ -213,6 +237,11 @@ func applySubscription(platform context.Context, ev stripeplugin.Event) error {
 	}
 	if err := model.Update(platform, &tenant, vals); err != nil {
 		return err
+	}
+	if syncAddons {
+		if err := actions.SyncTenantAddons(platform, tenant, addons); err != nil {
+			return err
+		}
 	}
 	if inactive {
 		return features.SetPlan(platform, &tenant, plan, nil, nil)

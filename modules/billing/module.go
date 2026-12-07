@@ -28,6 +28,7 @@ func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "billing.view"}).Group(func(route *routing.Router) {
 		route.Get("/billing", Show).Name("billing.show")
 		route.Get("/billing/plan", ShowPlan).Name("billing.plan")
+		route.Get("/billing/invoices", Invoices).Name("billing.invoices")
 	})
 	route.Middleware(authz.Permission{Slug: "billing.manage"}).Group(func(route *routing.Router) {
 		route.Post("/billing/checkout", Checkout).Name("billing.checkout")

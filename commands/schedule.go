@@ -23,18 +23,51 @@ import (
 	"app/seclog"
 )
 
+// TaskDef is a scheduled task the platform console lists and can run by hand.
+type TaskDef struct {
+	Name string
+	// Expression describes the frequency for operators, such as "Daily at 03:00".
+	Expression string
+	Run        func(context.Context) error
+
+	every func(*schedule.Task) *schedule.Task
+}
+
+// Tasks lists the scheduled tasks in the order they are registered.
+func Tasks() []TaskDef {
+	return []TaskDef{
+		{Name: "prune-operation-logs", Expression: "Daily", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
+		{Name: "prune-security-logs", Expression: "Daily", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
+		{Name: "backup-tenants", Expression: "Daily at 03:00", Run: BackupTenants, every: dailyAt("03:00")},
+		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
+		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
+		{Name: "purge-media-trash", Expression: "Daily", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
+		{Name: "prune-orphan-media", Expression: "Daily", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
+		{Name: "roll-up-tenant-usage", Expression: "Hourly", Run: metering.RollUp, every: (*schedule.Task).Hourly},
+		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Run: RemindEndingPlans, every: dailyAt("09:00")},
+	}
+}
+
+// TaskByName finds a scheduled task by its name.
+func TaskByName(name string) (TaskDef, bool) {
+	for _, task := range Tasks() {
+		if task.Name == name {
+			return task, true
+		}
+	}
+	return TaskDef{}, false
+}
+
 func Schedule(ctx context.Context, s *schedule.Schedule) {
-	// OnOneRunner: with schedule:work on several servers, each task still
-	// runs once (the lock lives in the shared cache).
-	s.Call("prune-operation-logs", pruneOperationLogs).Daily().OnOneRunner()
-	s.Call("prune-security-logs", pruneSecurityLogs).Daily().OnOneRunner()
-	s.Call("backup-tenants", BackupTenants).DailyAt("03:00").OnOneRunner()
-	s.Call("prune-orphan-tenant-databases", pruneOrphanTenantDatabases).Daily().OnOneRunner()
-	s.Call("prune-abandoned-media-chunks", pruneAbandonedMediaChunks).Hourly().OnOneRunner()
-	s.Call("purge-media-trash", purgeMediaTrash).Daily().OnOneRunner()
-	s.Call("prune-orphan-media", pruneOrphanMedia).Daily().OnOneRunner()
-	s.Call("roll-up-tenant-usage", metering.RollUp).Hourly().OnOneRunner()
-	s.Call("remind-ending-plans", RemindEndingPlans).DailyAt("09:00").OnOneRunner()
+	for _, task := range Tasks() {
+		// OnOneRunner: with schedule:work on several servers, each task still
+		// runs once (the lock lives in the shared cache).
+		task.every(s.Call(task.Name, task.Run)).OnOneRunner()
+	}
+}
+
+func dailyAt(at string) func(*schedule.Task) *schedule.Task {
+	return func(task *schedule.Task) *schedule.Task { return task.DailyAt(at) }
 }
 
 // pruneOperationLogs prunes the default database's logs here and queues one

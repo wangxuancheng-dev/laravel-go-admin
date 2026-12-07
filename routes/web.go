@@ -46,6 +46,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/two-factor/challenge", twofactor.Verify)
 
 			route.Post("/passkeys/login/options", webauthn.LoginOptions).Name("passkeys.login.options")
+			route.Post("/passkeys/login/conditional-options", webauthn.ConditionalLoginOptions).Name("passkeys.login.conditional")
 			route.Post("/passkeys/login", webauthn.LoginFinish).Name("passkeys.login")
 
 			route.Get("/auth/{provider}/redirect", sociallogin.Redirect).Name("social.redirect")

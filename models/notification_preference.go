@@ -10,6 +10,8 @@ const (
 	NotifyWebhookFailed = "webhook.failed"
 	NotifySecurity      = "security"
 	NotifyPlanEnding    = "plan.ending"
+	// NotifyAnnouncementPublished is declared by the announcements module.
+	NotifyAnnouncementPublished = "announcement.published"
 	// NotifyOperationFailed reaches platform operators only.
 	NotifyOperationFailed = "tenant_operation.failed"
 )

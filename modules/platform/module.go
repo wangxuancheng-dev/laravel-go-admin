@@ -5,12 +5,14 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/handlers/addons"
 	"app/handlers/entitlements"
 	"app/handlers/impersonation"
 	"app/handlers/invites"
 	"app/handlers/operationretries"
 	"app/handlers/plans"
 	"app/handlers/platformdashboard"
+	"app/handlers/scheduledtasks"
 	"app/handlers/tenantbackups"
 	"app/handlers/tenantdatabases"
 	"app/handlers/tenantmigrationbatches"
@@ -37,7 +39,9 @@ var Module = module.Module{
 			{Title: "Dashboard", Href: "/platform/dashboard", Icon: "LayoutDashboard", Permission: "platform.tenants.view", Order: 100},
 			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Section: "Tenants", Order: 200},
 			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Section: "Tenants", Order: 205},
+			{Title: "Scheduled tasks", Href: "/platform/scheduled-tasks", Icon: "Clock", Permission: "platform.tenants.view", Group: "System", Order: 640},
 			{Title: "Plans", Href: "/platform/plans", Icon: "Package", Permission: "platform.tenants.manage", Section: "Tenants", Order: 208},
+			{Title: "Add-ons", Href: "/platform/addons", Icon: "Package", Permission: "platform.tenants.manage", Section: "Tenants", Order: 209},
 			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Section: "Tenants", Order: 210},
 		},
 		Routes: routes,
@@ -50,6 +54,7 @@ func routes(route *routing.Router) {
 		route.Get("/platform/tenants", tenants.Index).Name("platform.tenants.index")
 		route.Get("/platform/tenants/export", tenants.Export).Name("platform.tenants.export")
 		route.Get("/platform/operations", tenantoperations.Index).Name("platform.operations.index")
+		route.Get("/platform/scheduled-tasks", scheduledtasks.Index).Name("platform.scheduled-tasks.index")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
@@ -61,6 +66,12 @@ func routes(route *routing.Router) {
 		route.Get("/platform/plans/{plan}/edit", plans.Edit).Name("platform.plans.edit")
 		route.Put("/platform/plans/{plan}", plans.Update).Name("platform.plans.update")
 		route.Delete("/platform/plans/{plan}", plans.Destroy).Name("platform.plans.destroy")
+		route.Get("/platform/addons", addons.Index).Name("platform.addons.index")
+		route.Get("/platform/addons/create", addons.Create).Name("platform.addons.create")
+		route.Post("/platform/addons", addons.Store).Name("platform.addons.store")
+		route.Get("/platform/addons/{addon}/edit", addons.Edit).Name("platform.addons.edit")
+		route.Put("/platform/addons/{addon}", addons.Update).Name("platform.addons.update")
+		route.Delete("/platform/addons/{addon}", addons.Destroy).Name("platform.addons.destroy")
 		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
 		route.Put("/platform/tenants/{tenant}", tenants.Update).Name("platform.tenants.update")
@@ -75,6 +86,7 @@ func routes(route *routing.Router) {
 		route.Delete("/platform/tenants/{tenant}/storage", tenantstorage.Destroy).Name("platform.tenants.storage.destroy")
 		route.Post("/platform/tenants/{tenant}/storage/probe", tenantstorage.Probe).Name("platform.tenants.storage.probe")
 		route.Post("/platform/operations/{operation}/retry", operationretries.Store).Name("platform.operations.retry.store")
+		route.Post("/platform/scheduled-tasks/{name}/run", scheduledtasks.Run).Name("platform.scheduled-tasks.run")
 		route.Put("/platform/tenants/{tenant}/plan", tenantplans.Update).Name("platform.tenants.plan.update")
 		route.Post("/platform/tenants/{tenant}/impersonation", impersonation.Store).Name("platform.tenants.impersonation.store")
 		route.Post("/platform/tenants/{tenant}/invites", invites.Store).Name("platform.tenants.invites.store")

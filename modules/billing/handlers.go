@@ -5,16 +5,19 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/handlers/entitlements"
 	"app/internal/features"
 	"app/internal/tenancy"
@@ -29,13 +32,26 @@ func ShowPlan(r *web.Request) *web.Response {
 }
 
 type CheckoutForm struct {
-	Plan string `json:"plan" transform:"lowercase"`
+	Plan   string   `json:"plan" transform:"lowercase"`
+	Addons []string `json:"addons"`
 }
 
 func (f *CheckoutForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Plan, rule.Required, rule.Func(checkoutOK)),
+		rule.Field(&f.Addons, rule.Max(20), rule.Each(rule.Max(50), rule.Func(addonOK))),
 	)
+}
+
+func addonOK(ctx context.Context, field validation.Field) error {
+	offers, err := addonOffers(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(offers, func(a models.PlanAddon) bool { return a.Slug == field.String() }) {
+		return field.Fail("This add-on can't be bought here.")
+	}
+	return nil
 }
 
 func checkoutOK(ctx context.Context, field validation.Field) error {
@@ -80,6 +96,19 @@ type planOption struct {
 	Name string `json:"name"`
 }
 
+// addonOffers are the add-ons a tenant can add to a plan at checkout.
+func addonOffers(ctx context.Context) ([]models.PlanAddon, error) {
+	return model.Query[models.PlanAddon]().
+		Where("enabled", "=", true).Where("stripe_price", "!=", "").
+		OrderBy("sort").OrderBy("id").Get(tenancy.Platform(ctx))
+}
+
+type addonOption struct {
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
 type PortalForm struct {
 	Note string `json:"note"`
 }
@@ -117,13 +146,50 @@ func Show(r *web.Request) *web.Response {
 	for _, p := range offers(r) {
 		options = append(options, planOption{Slug: p.Slug, Name: p.Name})
 	}
+	var addons, active []addonOption
+	subscribed := false
+	if t := tenancy.From(r).Tenant; t != nil {
+		subscribed = t.StripePaid() || (t.StripeSubscriptionID != nil && *t.StripeSubscriptionID != "")
+		offered, err := addonOffers(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		addons = addonOptions(offered)
+		carried, err := carriedAddons(r, *t)
+		if err != nil {
+			return web.Fail(err)
+		}
+		active = addonOptions(carried)
+	}
 	return inertia.Render("admin/billing/Index", inertia.Props{
 		"plan":            planOption{Slug: plan, Name: current.Name},
 		"offers":          options,
+		"addons":          addons,
+		"active_addons":   active,
+		"subscribed":      subscribed,
 		"tenant_managed":  tenantManaged,
 		"stripe_enabled":  payments.Enabled(paymentProvider),
 		"stripe_customer": stripeCustomer,
 	})
+}
+
+func addonOptions(addons []models.PlanAddon) []addonOption {
+	var out []addonOption
+	for _, a := range addons {
+		out = append(out, addonOption{Slug: a.Slug, Name: a.Name, Description: a.Description})
+	}
+	return out
+}
+
+// carriedAddons are the add-ons the tenant's subscription includes now, even
+// ones the platform has since turned off.
+func carriedAddons(ctx context.Context, tenant models.Tenant) ([]models.PlanAddon, error) {
+	ids, err := actions.ActiveAddonIDs(ctx, tenant)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return model.Query[models.PlanAddon]().WhereIn("id", ids).
+		OrderBy("sort").OrderBy("id").Get(tenancy.Platform(ctx))
 }
 
 func Checkout(r *web.Request) *web.Response {
@@ -133,6 +199,30 @@ func Checkout(r *web.Request) *web.Response {
 	}
 	tenant := tenancy.From(r).Tenant
 	plan, _ := offer(r, form.Plan)
+	chosen, err := chosenAddons(r, form.Addons)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var addonSlugs, addonPrices []string
+	for _, addon := range chosen {
+		addonSlugs = append(addonSlugs, addon.Slug)
+		addonPrices = append(addonPrices, addon.StripePrice)
+	}
+	metadata := map[string]string{
+		"plan":        plan.Slug,
+		"tenant_code": tenant.Code,
+		"tenant_id":   strconv.FormatInt(tenant.ID, 10),
+	}
+	params := map[string]string{
+		"plan":       plan.Slug,
+		"price_id":   plan.StripePrice,
+		"client_ref": tenant.Code,
+	}
+	if len(chosen) > 0 {
+		metadata["addons"] = strings.Join(addonSlugs, ",")
+		params["addon_slugs"] = metadata["addons"]
+		params["addon_prices"] = strings.Join(addonPrices, ",")
+	}
 	customer := ""
 	if tenant.StripeCustomerID != nil {
 		customer = *tenant.StripeCustomerID
@@ -146,24 +236,29 @@ func Checkout(r *web.Request) *web.Response {
 		Source:         "billing",
 		SourceID:       tenant.Code,
 		IdempotencyKey: fmt.Sprintf("billing:%s:%s:%s", tenant.Code, plan.Slug, uuid.NewString()),
-		Metadata: map[string]string{
-			"plan":        plan.Slug,
-			"tenant_code": tenant.Code,
-			"tenant_id":   strconv.FormatInt(tenant.ID, 10),
-		},
-		SuccessURL: success,
-		CancelURL:  cancel,
-		CustomerID: customer,
-		Params: map[string]string{
-			"plan":       plan.Slug,
-			"price_id":   plan.StripePrice,
-			"client_ref": tenant.Code,
-		},
+		Metadata:       metadata,
+		SuccessURL:     success,
+		CancelURL:      cancel,
+		CustomerID:     customer,
+		Params:         params,
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Location(result.URL)
+}
+
+// chosenAddons returns the offered add-ons whose slugs were ticked, in catalog
+// order and without repeats.
+func chosenAddons(ctx context.Context, slugs []string) ([]models.PlanAddon, error) {
+	if len(slugs) == 0 {
+		return nil, nil
+	}
+	offered, err := addonOffers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(offered, func(a models.PlanAddon) bool { return !slices.Contains(slugs, a.Slug) }), nil
 }
 
 func Portal(r *web.Request) *web.Response {

@@ -1,0 +1,166 @@
+import { Link, router } from '@inertiajs/react';
+import { Pin } from 'lucide-react';
+
+import { EmptyState } from '@/components/empty-state';
+import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { MarkdownPreview } from '@/components/markdown-preview';
+import { Page } from '@/components/page';
+import { Pagination } from '@/components/pagination';
+import { RecordActions } from '@/components/record-actions';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { useFormatDateTime, useT } from '@/lib/i18n';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
+import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
+import type { Announcement, Paginator } from '@/types';
+
+export default function AnnouncementsIndex({
+    announcements,
+    media_urls: mediaUrls = {},
+    unread_count: unreadCount,
+    q = '',
+    unread = '',
+}: {
+    announcements: Paginator<Announcement>;
+    media_urls?: Record<string, string>;
+    unread_count: number;
+    q?: string;
+    unread?: string;
+}) {
+    const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const can = useCan();
+    const { busy, run } = useVisitLock();
+    const canEdit = can('announcements.update');
+    const canDelete = can('announcements.delete');
+    const list = useListQuery('/announcements', { q, unread });
+
+    return (
+        <Page
+            title={t('Announcements')}
+            actions={
+                <div className="flex items-center gap-2">
+                    {unreadCount > 0 && <Badge variant="success">{t('{count} unread', { count: unreadCount })}</Badge>}
+                    {can('announcements.create') && (
+                        <Button asChild>
+                            <Link href="/announcements/create">{t('New announcement')}</Link>
+                        </Button>
+                    )}
+                </div>
+            }
+        >
+            <div className="space-y-4">
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Title starts with…')}
+                    fields={{ unread: { label: t('Status'), display: () => t('Unread') } }}
+                >
+                    <FilterField id="unread" label={t('Status')}>
+                        <select
+                            id="unread"
+                            className={filterSelectClass}
+                            value={list.values.unread}
+                            onChange={(e) => list.set({ unread: e.target.value })}
+                        >
+                            <option value="">{t('All statuses')}</option>
+                            <option value="1">{t('Unread')}</option>
+                        </select>
+                    </FilterField>
+                </ListFilters>
+                {announcements.data.length === 0 ? (
+                    <EmptyState title={listEmptyMessage(t, list, { empty: t('No announcements.') })} />
+                ) : (
+                    announcements.data.map((announcement) => {
+                        const published = announcement.published_at !== null;
+                        const own = !announcement.platform_id;
+                        const byline = [
+                            announcement.author?.name,
+                            formatDateTime(announcement.published_at ?? announcement.created_at),
+                        ]
+                            .filter(Boolean)
+                            .join(' · ');
+                        return (
+                            <Card key={announcement.id}>
+                                <CardContent className="space-y-3 p-6">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {announcement.pinned_at && (
+                                                    <Pin
+                                                        className="h-4 w-4 text-zinc-500 dark:text-zinc-400"
+                                                        aria-label={t('Pinned')}
+                                                    />
+                                                )}
+                                                <h2 className="font-medium">{announcement.title}</h2>
+                                                {published && !announcement.read && (
+                                                    <Badge variant="success">{t('Unread')}</Badge>
+                                                )}
+                                                {!published && <Badge variant="secondary">{t('Draft')}</Badge>}
+                                                {!own && <Badge variant="outline">{t('Platform')}</Badge>}
+                                            </div>
+                                            <p className="text-xs text-zinc-500 dark:text-zinc-400">{byline}</p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            {published && !announcement.read && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        run((opts) =>
+                                                            router.post(
+                                                                `/announcements/${announcement.id}/read`,
+                                                                {},
+                                                                opts,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    {t('Mark read')}
+                                                </Button>
+                                            )}
+                                            <RecordActions
+                                                href={`/announcements/${announcement.id}`}
+                                                name={announcement.title}
+                                                canEdit={canEdit && own}
+                                                canDelete={canDelete}
+                                            >
+                                                {canEdit && own && (
+                                                    <DropdownMenuItem
+                                                        disabled={busy}
+                                                        onSelect={() =>
+                                                            run((opts) =>
+                                                                announcement.pinned_at
+                                                                    ? router.delete(
+                                                                          `/announcements/${announcement.id}/pin`,
+                                                                          opts,
+                                                                      )
+                                                                    : router.post(
+                                                                          `/announcements/${announcement.id}/pin`,
+                                                                          {},
+                                                                          opts,
+                                                                      ),
+                                                            )
+                                                        }
+                                                    >
+                                                        {announcement.pinned_at ? t('Unpin') : t('Pin')}
+                                                    </DropdownMenuItem>
+                                                )}
+                                            </RecordActions>
+                                        </div>
+                                    </div>
+                                    <MarkdownPreview value={announcement.body} mediaUrls={mediaUrls} />
+                                </CardContent>
+                            </Card>
+                        );
+                    })
+                )}
+                <Pagination paginator={announcements} />
+            </div>
+        </Page>
+    );
+}

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
@@ -143,6 +144,22 @@ type PaymentProvider struct {
 	PayoutConfirm func(r *web.Request) (PaymentNotifyResult, error)
 	Portal        func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
 	CustomerURL   func(customerID string) string
+	// Invoices lists the customer's invoices, newest first.
+	Invoices func(ctx context.Context, customerID string) ([]PaymentInvoice, error)
+}
+
+// PaymentInvoice is one provider invoice as the billing page lists it.
+// Amount is in the currency's minor unit (cents).
+type PaymentInvoice struct {
+	ID        string    `json:"id"`
+	Number    string    `json:"number"`
+	Status    string    `json:"status"`
+	Currency  string    `json:"currency"`
+	Amount    int64     `json:"amount"`
+	CreatedAt time.Time `json:"created_at"`
+	// HostedURL is the provider's invoice page; PDFURL downloads it.
+	HostedURL string `json:"hosted_url"`
+	PDFURL    string `json:"pdf_url"`
 }
 
 // PaymentQuery looks up a collect or payout by our id or the provider's ref.
