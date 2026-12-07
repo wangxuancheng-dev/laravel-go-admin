@@ -20,7 +20,7 @@ export function ParamPairsEditor({
     disabled?: boolean;
 }) {
     const t = useT();
-    const rows = value.length ? value : [{ key: '', value: '' }];
+    const rows = value?.length ? value : [{ key: '', value: '' }];
 
     function update(index: number, patch: Partial<ParamPair>) {
         const next = rows.map((row, i) => (i === index ? { ...row, ...patch } : row));

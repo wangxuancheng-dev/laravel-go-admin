@@ -31,11 +31,11 @@ type ProviderOption = { name: string; amount_scale: number; capabilities: string
 const columnHelper = createColumnHelper<Credential>();
 
 export default function CredentialsIndex({
-    credentials,
-    providers,
+    credentials = [],
+    providers = [],
 }: {
-    credentials: Credential[];
-    providers: ProviderOption[];
+    credentials?: Credential[];
+    providers?: ProviderOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const emptyForm = {

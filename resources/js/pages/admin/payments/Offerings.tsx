@@ -23,7 +23,7 @@ type Offering = {
     enabled: boolean;
 };
 
-export default function OfferingsIndex({ offerings }: { offerings: Offering[] }) {
+export default function OfferingsIndex({ offerings = [] }: { offerings?: Offering[] }) {
     const t = useT();
     const base = useBase();
     const canManage = useCan()('payments.manage');

@@ -47,9 +47,13 @@ func CredentialIndex(r *web.Request) *web.Response {
 			Gateway: cfg["gateway"], Merchant: cfg["merchant_sn"], Extras: mapToPairs(extras),
 		})
 	}
+	providers := RegisteredProviders()
+	if providers == nil {
+		providers = []ProviderOption{}
+	}
 	return inertia.Render("admin/payments/Credentials", inertia.Props{
 		"credentials": out,
-		"providers":   RegisteredProviders(),
+		"providers":   providers,
 	})
 }
 

@@ -27,17 +27,38 @@ func ProductIndex(r *web.Request) *web.Response {
 		opts = append(opts, credOpt{ID: c.ID, Name: c.Name})
 	}
 	type productDTO struct {
-		Product
-		ParamPairs []ParamPair `json:"param_pairs"`
+		ID           int64       `json:"id"`
+		Name         string      `json:"name"`
+		Provider     string      `json:"provider"`
+		CredentialID int64       `json:"credential_id"`
+		Direction    string      `json:"direction"`
+		Currency     string      `json:"currency"`
+		PayMethod    string      `json:"pay_method"`
+		AccountType  string      `json:"account_type"`
+		ScopeUse     string      `json:"scope_use"`
+		AmountScale  int64       `json:"amount_scale"`
+		RequiresBank bool        `json:"requires_bank"`
+		Status       string      `json:"status"`
+		ParamPairs   []ParamPair `json:"param_pairs"`
 	}
 	out := make([]productDTO, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, productDTO{Product: p, ParamPairs: mapToPairs(DecodeParams(p.Params))})
+		out = append(out, productDTO{
+			ID: p.ID, Name: p.Name, Provider: p.Provider, CredentialID: p.CredentialID,
+			Direction: p.Direction, Currency: p.Currency, PayMethod: p.PayMethod,
+			AccountType: p.AccountType, ScopeUse: p.ScopeUse, AmountScale: p.AmountScale,
+			RequiresBank: p.RequiresBank, Status: p.Status,
+			ParamPairs: mapToPairs(DecodeParams(p.Params)),
+		})
+	}
+	providers := RegisteredProviders()
+	if providers == nil {
+		providers = []ProviderOption{}
 	}
 	return inertia.Render("admin/payments/Products", inertia.Props{
 		"products":    out,
 		"credentials": opts,
-		"providers":   RegisteredProviders(),
+		"providers":   providers,
 	})
 }
 

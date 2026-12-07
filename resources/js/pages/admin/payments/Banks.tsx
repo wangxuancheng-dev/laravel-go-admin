@@ -10,7 +10,7 @@ type Bank = {
     currency: string;
 };
 
-export default function BanksIndex({ banks }: { banks: Bank[] }) {
+export default function BanksIndex({ banks = [] }: { banks?: Bank[] }) {
     const t = useT();
 
     return (

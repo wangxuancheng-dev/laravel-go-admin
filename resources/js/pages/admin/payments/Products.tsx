@@ -39,13 +39,13 @@ type ProviderOption = { name: string; amount_scale: number; capabilities: string
 const columnHelper = createColumnHelper<Product>();
 
 export default function ProductsIndex({
-    products,
-    credentials,
-    providers,
+    products = [],
+    credentials = [],
+    providers = [],
 }: {
-    products: Product[];
-    credentials: CredentialOption[];
-    providers: ProviderOption[];
+    products?: Product[];
+    credentials?: CredentialOption[];
+    providers?: ProviderOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const emptyForm = {
@@ -83,7 +83,7 @@ export default function ProductsIndex({
         scope_use: data.scope_use,
         amount_scale: Number(data.amount_scale) || 0,
         requires_bank: data.requires_bank,
-        params: data.params.filter((p) => p.key.trim() !== ''),
+        params: (data.params ?? []).filter((p) => (p?.key ?? '').trim() !== ''),
         status: data.status,
     }));
 
