@@ -121,9 +121,9 @@ func TestEntitlementsDefaults(t *testing.T) {
 	// The modules declare the defaults. Plugins' features (custom_mail) are
 	// checked by their own modules' tests, so removing one leaves this alone.
 	want := map[string][]string{
-		"free":       {"api", "articles", "tasks", "dictionaries"},
-		"pro":        {"api", "webhooks", "backups", "articles", "tasks", "media_protect", "dictionaries"},
-		"enterprise": {"api", "webhooks", "backups", "sso", "ip_allowlist", "articles", "tasks", "media_protect", "dictionaries"},
+		"free":       {"api", "articles", "tasks", "dictionaries", "members"},
+		"pro":        {"api", "webhooks", "backups", "articles", "tasks", "media_protect", "dictionaries", "members"},
+		"enterprise": {"api", "webhooks", "backups", "sso", "ip_allowlist", "articles", "tasks", "media_protect", "dictionaries", "members"},
 	}
 	known := slices.Concat(want["free"], want["pro"], want["enterprise"])
 	for plan, slugs := range want {

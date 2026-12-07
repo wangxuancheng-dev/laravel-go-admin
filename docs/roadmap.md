@@ -44,6 +44,7 @@
 - Second payagg driver `justpay` (JustPay-protocol twin of Ocean; `JUSTPAY_*` env)
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)
 - Static plugin catalog ([docs/plugins-catalog.md](plugins-catalog.md)); no hosted marketplace / public SDK
+- Tenant members admin MVP (`modules/members`): CRUD name / phone / email / note / status; plan feature + record limit; no C-end login yet
 
 ## Next
 
@@ -52,4 +53,5 @@
 ## Later (only if needed)
 
 - Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
-- Tenant B2C 会员 / 商品目录 modules: skip for the current SaaS + payment-channel shape (staff users, payment products, storefront order snapshots + public API). Add only if a tenant must run an in-console shop or membership site
+- C-end member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
+- Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay

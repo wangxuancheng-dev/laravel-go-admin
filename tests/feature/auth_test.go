@@ -141,13 +141,14 @@ func TestMenusOnlyListPagesTheUserMayOpen(t *testing.T) {
 		AssertProp("menus.7.section", "Billing").
 		AssertProp("menus.8.href", "/wallet").
 		AssertProp("menus.9.href", "/billing/plan").
-		AssertProp("menus.10.href", "/payments").
-		AssertProp("menus.11.href", "/payments/statements").
-		AssertProp("menus.12.href", "/payments/credentials").
-		AssertProp("menus.13.href", "/payments/products").
-		AssertProp("menus.14.href", "/notifications").
-		AssertProp("menus.14.account", true).
-		AssertProp("menus.15.href", "/profile").
+		AssertProp("menus.10.href", "/members").
+		AssertProp("menus.11.href", "/payments").
+		AssertProp("menus.12.href", "/payments/statements").
+		AssertProp("menus.13.href", "/payments/credentials").
+		AssertProp("menus.14.href", "/payments/products").
+		AssertProp("menus.15.href", "/notifications").
 		AssertProp("menus.15.account", true).
-		AssertPropMissing("menus.16")
+		AssertProp("menus.16.href", "/profile").
+		AssertProp("menus.16.account", true).
+		AssertPropMissing("menus.17")
 }

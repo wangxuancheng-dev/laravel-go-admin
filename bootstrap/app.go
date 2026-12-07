@@ -45,6 +45,7 @@ import (
 	"app/modules/dingtalk"
 	"app/modules/feishu"
 	"app/modules/media"
+	"app/modules/members"
 	"app/modules/orders"
 	"app/modules/oss"
 	"app/modules/payagg"
@@ -77,6 +78,7 @@ func init() {
 		media.Module,
 		payments.Module,
 		orders.Module,
+		members.Module,
 		wallet.Module,
 		dictionaries.Module,
 		settings.Module,

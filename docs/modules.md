@@ -16,6 +16,7 @@ modules/
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
   orders/               C-end orders (`storefront_orders`): public create + pay, settled by the payments Paid / Failed events; admin list and cancel
+  members/              feature: C-end customer records in tenant admin (name, phone, email, note, status); no visitor sign-in yet
   wallet/               feature: balance ledger (wallet_accounts, wallet_entries) fed by the payment core's events; /wallet page
   billing/              “My plan”; checkout/portal through payments (Stripe), or a one-off payment through a billing-scoped platform product that extends the plan
   platform/             foundation: platform console (tenants, operations, plans, entitlements)

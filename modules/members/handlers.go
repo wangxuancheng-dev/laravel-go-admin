@@ -1,0 +1,115 @@
+package members
+
+import (
+	"errors"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/internal/queryutil"
+)
+
+type IndexQuery struct {
+	Q      string `json:"q"`
+	Status string `json:"status" transform:"lowercase"`
+}
+
+func (q *IndexQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Q, rule.Max(100)),
+		rule.Field(&q.Status, rule.In("", StatusActive, StatusDisabled)),
+	)
+}
+
+type Form struct {
+	Name   string `json:"name"`
+	Phone  string `json:"phone"`
+	Email  string `json:"email" transform:"lowercase"`
+	Note   string `json:"note"`
+	Status string `json:"status" transform:"lowercase"`
+}
+
+func (f *Form) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(120)),
+		rule.Field(&f.Phone, rule.Max(32)),
+		rule.Field(&f.Email, rule.Max(255), rule.Email),
+		rule.Field(&f.Note, rule.Max(500)),
+		rule.Field(&f.Status, rule.Required, rule.In(StatusActive, StatusDisabled)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	q, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := model.Query[Member]().OrderByDesc("id")
+	term := strings.TrimSpace(q.Q)
+	if term != "" {
+		pattern := queryutil.EscapeLike(term) + "%"
+		query = query.WhereGroup(func(g *model.Builder[Member]) *model.Builder[Member] {
+			return g.WhereLike("name", pattern, false).
+				OrWhereLike("phone", pattern, false).
+				OrWhereLike("email", pattern, false)
+		})
+	}
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	rows, err := query.Paginate(r, queryutil.Page(r, 15))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/members/Index", inertia.Props{
+		"items":  rows.WithQueryString(),
+		"q":      term,
+		"status": q.Status,
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := create(r, &form); errors.Is(err, errLimit) {
+		return web.Invalid("name", "Your plan's limit is reached. Upgrade to add more.")
+	} else if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Member created.")
+	return web.RedirectRoute("members.index")
+}
+
+func Update(r *web.Request) *web.Response {
+	row, err := model.FromRoute[Member](r, "member")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := update(r, &row, &form); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Member updated.")
+	return web.RedirectRoute("members.index")
+}
+
+func Destroy(r *web.Request) *web.Response {
+	row, err := model.FromRoute[Member](r, "member")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := destroy(r, &row); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Member deleted.")
+	return web.RedirectRoute("members.index")
+}
