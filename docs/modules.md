@@ -19,6 +19,7 @@ modules/
   platform/             foundation: platform console (tenants, operations, plans, entitlements)
   smtp/                 plugin module: SMTP mailer, a workspace's own mail server (plan feature: custom_mail)
   feishu/               plugin module: a workspace's Feishu group and Feishu login app
+  dingtalk/             plugin module: a workspace's DingTalk group and DingTalk login app
   telegram/             plugin module: a workspace's Telegram chat for team alerts
   stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
   payagg/               plugin module: JustPay-like aggregator (Ocean / 海洋支付 first)

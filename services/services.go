@@ -19,6 +19,9 @@ type Services struct {
 	socialLogins []string
 	// operatorGroups are the operators' group chats, by notification channel.
 	operatorGroups map[string]module.GroupRoutes
+	// platformLogins are the env apps of providers a module runs itself
+	// (module.LoginProvider.Platform), by provider.
+	platformLogins map[string]*module.WorkspaceLogin
 	// privateMailServers lets workspaces send through servers on private
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
@@ -42,6 +45,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			tenancy:            cfg,
 			pool:               tenancy.NewPool(cfg.MaxConnections),
 			operatorGroups:     map[string]module.GroupRoutes{},
+			platformLogins:     map[string]*module.WorkspaceLogin{},
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 			metricsToken:       env.String("METRICS_TOKEN", ""),
@@ -49,6 +53,16 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 		for _, channel := range module.GroupChannels() {
 			if channel.Operators != nil {
 				s.operatorGroups[channel.Channel] = channel.Operators(env)
+			}
+		}
+		for _, hook := range module.LoginProviders() {
+			if hook.Platform == nil {
+				continue
+			}
+			for _, provider := range hook.Providers {
+				if login := hook.Platform(env, provider); login != nil {
+					s.platformLogins[provider] = login
+				}
 			}
 		}
 		for _, p := range packages {
@@ -84,6 +98,12 @@ func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
 // SocialLogins lists the social login providers that installed packages
 // registered and have credentials for.
 func (s *Services) SocialLogins() []string { return s.socialLogins }
+
+// PlatformLogin returns the env app a module runs for provider on the
+// platform console, or nil.
+func (s *Services) PlatformLogin(provider string) *module.WorkspaceLogin {
+	return s.platformLogins[provider]
+}
 
 // OperatorGroups are the platform operators' group chats configured in env,
 // by notification channel.

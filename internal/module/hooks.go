@@ -103,6 +103,11 @@ type LoginProvider struct {
 	// Workspace returns the current workspace's own app for provider: nil
 	// when it has none.
 	Workspace func(ctx context.Context, provider string) (*WorkspaceLogin, error)
+	// Platform, when set, runs the platform console's login for provider
+	// from env, read at boot, for a provider the framework's social.OAuth2
+	// can't serve (a non-standard token endpoint). Nil leaves the login to
+	// the registered social provider.
+	Platform func(env *config.Env, provider string) *WorkspaceLogin
 	// Refused, when set, explains a login refused for want of a trusted
 	// email; an empty result keeps the default message.
 	Refused func(profile *social.Profile) string

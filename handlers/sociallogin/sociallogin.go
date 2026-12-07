@@ -123,7 +123,7 @@ func workspaceLogin(ctx context.Context, provider social.Provider) (*module.Work
 		}
 	}
 	if platformLogin(ctx) {
-		return nil, nil
+		return services.From(ctx).PlatformLogin(string(provider)), nil
 	}
 	return nil, social.ErrNotConfigured
 }

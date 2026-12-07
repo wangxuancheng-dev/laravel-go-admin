@@ -40,6 +40,7 @@ import (
 	"app/modules/billing"
 	"app/modules/core"
 	"app/modules/dictionaries"
+	"app/modules/dingtalk"
 	"app/modules/feishu"
 	"app/modules/media"
 	"app/modules/payagg"
@@ -74,6 +75,7 @@ func init() {
 		// directories, to uninstall one.
 		smtp.Module,
 		feishu.Module,
+		dingtalk.Module,
 		telegram.Module,
 		stripe.Module,
 		payagg.Module,

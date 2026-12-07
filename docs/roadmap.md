@@ -34,6 +34,8 @@
 
 ## Done (continued)
 
+- DingTalk plugin (`plugins/dingtalk` + `modules/dingtalk`), mirroring Feishu: OAuth login with the `DINGTALK_*` app on the platform and each workspace's own app (trusted by corp ID), and signed custom group bot alerts (`dingtalk-bot`) to a workspace's group (Settings) and the operators' (`DINGTALK_BOT_WEBHOOK`, `DINGTALK_BOT_WEBHOOKS`); `LoginProvider.Platform` lets a module run a provider the framework's OAuth2 can't
+
 - Announcements (`modules/announcements`): in-tenant posts (Markdown with `media.SyncUsages`, pinning, per-user read state, `announcement.published` notifications to users who can read them) and platform broadcasts (`/platform/announcements`) that a queued `Broadcast` job copies into every tenant, keeps in sync and notifies once
 - Workspace logo (settings + crop on upload, login/sidebar, `media.SyncIDs`) and optional logo overlay on image watermarks
 - Richer Stripe catalog: platform add-ons (`plan_addons`, Platform → Add-ons) bought together with a plan as extra checkout line items, `tenant_addons` kept in sync from subscription webhooks (the base plan is the item priced as a plan, the rest are add-ons); tenant invoices page (`/billing/invoices`, `billing.view`) through the payment provider's `Invoices` hook; `STRIPE_AUTOMATIC_TAX=true` turns on Stripe Tax at checkout
@@ -43,19 +45,29 @@
 - Sentry plugin (`plugins/sentry` + `modules/sentry`): with `SENTRY_DSN` set, server errors open issues through the report hook and error log lines are sent, tagged with the request ID; empty DSN is a no-op. OpenTelemetry traces use the framework's `OTEL_*` variables (documented in `.env.example`)
 - Discoverable passkeys: registration requires a resident key; login supports conditional mediation / autofill (`POST /passkeys/login/conditional-options` + `username webauthn` on the email field) while the email + button path remains
 
-## Next
+## Next (by priority)
 
-### Plugins
+Dual market (CN + intl). Plugins follow `plugins/feishu` / `plugins/dingtalk` / `plugins/smtp`.
 
-Follow the layout of `plugins/feishu` and `plugins/smtp`.
+### P0 — monetize & reach people
 
-- WeCom / DingTalk: login + bot notification channel (mirror the feishu plugin), completing the three major Chinese IMs
-- SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
-- Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth
-- WeChat Pay / Alipay as dedicated plugins where needed; more JustPay-like channels as `plugins/payagg` drivers. Optional refund/reconciliation capabilities; wallet / top-up UI on top of payments collect + payout events.
+1. **SMS** (Aliyun / Tencent first; Twilio-shaped adapter later): codes for login, password reset, and alerts
+2. **WeChat Pay / Alipay** as dedicated payment plugins (Stripe already covers intl)
+3. **C-end order payments**: bind `order_id` / SKU on collect, mark paid on notify (offerings exist; business order layer does not)
+
+### P1 — close the billing loop
+
+4. **Billing renewal via payment products** (not only Stripe): point checkout at `scope_use=billing` products / CN rails
+5. **More `payagg` drivers** + optional refund / reconciliation
+6. **Wallet / top-up UI** on collect + payout events
+
+### P2 — nice-to-have integrations
+
+7. **WeCom** (optional): login + bot, mirror Feishu/DingTalk — only if customers demand it; DingTalk + Feishu + Telegram cover most teams
+8. **Aliyun OSS / Tencent COS** native driver — only for native signing / CDN auth; S3-compatible mode already works
 
 ## Later
 
 - Optional Reverb fan-out beyond SSE
 - Generated SDKs from OpenAPI
-- Plugin marketplace (source-level, install means rebuild and redeploy): extract the `internal/module` hooks and the foundation APIs plugins use into a public SDK module so a plugin can ship its package, app module and frontend sections from its own repository; `plugin:install` / `plugin:remove` commands that do the steps in `docs/plugins.md` (go.mod, the `bootstrap` line, frontend files, env vars); signing or review before listing third-party plugins, since they run in-process with full access. Start after the WeCom, DingTalk and SMS plugins have settled the hooks
+- Plugin marketplace (source-level, install means rebuild and redeploy): extract the `internal/module` hooks and the foundation APIs plugins use into a public SDK module so a plugin can ship its package, app module and frontend sections from its own repository; `plugin:install` / `plugin:remove` commands that do the steps in `docs/plugins.md` (go.mod, the `bootstrap` line, frontend files, env vars); signing or review before listing third-party plugins, since they run in-process with full access. Start after SMS and the CN payment plugins have settled the hooks

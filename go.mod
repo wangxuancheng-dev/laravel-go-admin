@@ -12,6 +12,7 @@ require (
 	go.laravel.com v0.1.1
 	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
+	plugins/dingtalk v0.0.0
 	plugins/feishu v0.0.0
 	plugins/payagg v0.0.0
 	plugins/sentry v0.0.0
@@ -82,6 +83,8 @@ require (
 
 // Plugins developed in this repository; drop the replace once a plugin is
 // published and required at a version.
+replace plugins/dingtalk => ./plugins/dingtalk
+
 replace plugins/feishu => ./plugins/feishu
 
 replace plugins/payagg => ./plugins/payagg

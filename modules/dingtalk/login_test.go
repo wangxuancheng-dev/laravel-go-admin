@@ -1,0 +1,219 @@
+package dingtalk_test
+
+import (
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	"app/modules/dingtalk"
+	"app/tests"
+)
+
+var dingtalkCredentials = laraveltest.Env(map[string]string{
+	"DINGTALK_CLIENT_ID":     "ding_env",
+	"DINGTALK_CLIENT_SECRET": "env-secret",
+	"DINGTALK_CORP_IDS":      "ding_ours",
+})
+
+// useDingTalkApp saves a workspace DingTalk app that trusts ding_acme,
+// through the login security page.
+func useDingTalkApp(t *testing.T, admin *laraveltest.Client, base string) {
+	t.Helper()
+	admin.Put(base+"/login-security/dingtalk", url.Values{
+		"client_id": {"ding_acme"}, "client_secret": {"acme-secret"}, "corp_ids": {"ding_acme, ding_partner"},
+	}).AssertRedirect(base + "/login-security")
+}
+
+// fakeDingTalk answers DingTalk's token and profile APIs for a member of the
+// organization corpID.
+func fakeDingTalk(client *laraveltest.Client, email, corpID string) *httpclienttest.Fake {
+	return httpclienttest.New(client).
+		Respond("api.dingtalk.com/v1.0/oauth2/userAccessToken", httpclienttest.JSON(map[string]any{"accessToken": "u-token", "corpId": corpID})).
+		Respond("api.dingtalk.com/v1.0/contact/users/me", httpclienttest.JSON(map[string]any{
+			"nick": "Zhang San", "unionId": "uid_acme", "openId": "oid_acme", "email": email,
+		}))
+}
+
+// dingTalkLogin follows the redirect to DingTalk and back from it.
+func dingTalkLogin(t *testing.T, browser *laraveltest.Client, base string) (*webtest.Response, url.Values) {
+	t.Helper()
+	authorize, err := url.Parse(browser.Get(base + "/auth/dingtalk/redirect").Header.Get("Location"))
+	if err != nil || authorize.Host != "login.dingtalk.com" {
+		t.Fatalf("redirected to %v", authorize)
+	}
+	query := authorize.Query()
+	return browser.Get(base + "/auth/dingtalk/callback?authCode=the-code&state=" + url.QueryEscape(query.Get("state"))), query
+}
+
+func TestTheLoginPageOffersDingTalkOnceItsCredentialsAreSet(t *testing.T) {
+	without, _ := tests.Seeded(t, "admin@example.com")
+	with, _ := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+
+	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "dingtalk") {
+		t.Fatalf("offers %v without credentials", got)
+	}
+	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "dingtalk") {
+		t.Fatalf("offers %v, want dingtalk", got)
+	}
+}
+
+func TestWithoutCredentialsThereIsNoDingTalkLogin(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+
+	client.NewBrowser().Get("/auth/dingtalk/redirect").AssertNotFound()
+}
+
+func TestTheEnvAppLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+	api := fakeDingTalk(client, "admin@example.com", "ding_ours")
+
+	res, authorize := dingTalkLogin(t, client.NewBrowser(), "")
+
+	if authorize.Get("client_id") != "ding_env" || authorize.Get("scope") != "openid corpid" {
+		t.Fatalf("authorized with %v, want the env app", authorize)
+	}
+	res.AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
+	api.AssertSent(func(req *httpclienttest.Request) bool {
+		return strings.Contains(req.URL, "/v1.0/oauth2/userAccessToken") && strings.Contains(string(req.Body), `"clientSecret":"env-secret"`)
+	})
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "dingtalk", "provider_id": "uid_acme"})
+}
+
+func TestTheEnvAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+	fakeDingTalk(client, "admin@example.com", "ding_rival")
+	browser := client.NewBrowser()
+
+	res, _ := dingTalkLogin(t, browser, "")
+
+	res.AssertRedirect("/login").
+		AssertFlash("error", "Your DingTalk organization (ding_rival) isn't trusted here. Ask an administrator to add it.")
+	browser.Get("/dashboard").AssertRedirect("/login")
+	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
+}
+
+func TestAdminSavesTheWorkspaceDingTalkAppWithAnEncryptedSecret(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	browser := client.ActingAs(&admin)
+
+	browser.Put("/login-security/dingtalk", url.Values{"client_id": {"ding_acme"}}).AssertInvalid("client_secret")
+	useDingTalkApp(t, browser, "")
+
+	client.AssertDatabaseMissing("settings", db.Values{"key": dingtalk.KeyLoginSecret, "value": "acme-secret"})
+	page := client.ActingAs(&admin).Get("/login-security").AssertOK()
+	section := tests.Section(t, page, "dingtalk")
+	login := section["login"].(map[string]any)
+	if login["client_id"] != "ding_acme" || login["has_secret"] != true || !slices.Equal(login["corp_ids"].([]any), []any{"ding_acme", "ding_partner"}) {
+		t.Fatalf("login = %v", login)
+	}
+	if section["callback"] != "http://example.com/auth/dingtalk/callback" {
+		t.Fatalf("callback = %v", section["callback"])
+	}
+	if strings.Contains(page.Body, "acme-secret") {
+		t.Fatal("the page shows the secret")
+	}
+
+	client.ActingAs(&admin).Put("/login-security/dingtalk", url.Values{"client_id": {"ding_acme"}}).
+		AssertRedirect("/login-security")
+	if _, ok, _ := dingtalk.LoadLoginConfig(client.Context()); !ok {
+		t.Fatal("an empty secret should keep the saved one")
+	}
+
+	client.ActingAs(&admin).Put("/login-security/dingtalk", url.Values{}).AssertRedirect("/login-security")
+	if _, ok, _ := dingtalk.LoadLoginConfig(client.Context()); ok {
+		t.Fatal("an empty client ID should turn the login off")
+	}
+}
+
+func TestTheWorkspaceDingTalkAppSignsInItsOwnOrganization(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+	useDingTalkApp(t, client.ActingAs(&admin), "")
+	api := fakeDingTalk(client, "admin@example.com", "ding_acme")
+
+	res, authorize := dingTalkLogin(t, client.NewBrowser(), "")
+
+	if authorize.Get("client_id") != "ding_acme" {
+		t.Fatalf("authorized with %v, want the workspace's app", authorize)
+	}
+	res.AssertRedirect("/dashboard")
+	api.AssertSent(func(req *httpclienttest.Request) bool {
+		return strings.Contains(req.URL, "/v1.0/oauth2/userAccessToken") && strings.Contains(string(req.Body), `"clientSecret":"acme-secret"`)
+	})
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "dingtalk", "provider_id": "uid_acme"})
+}
+
+func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	useDingTalkApp(t, client.ActingAs(&admin), "")
+	fakeDingTalk(client, "admin@example.com", "ding_rival")
+
+	res, _ := dingTalkLogin(t, client.NewBrowser(), "")
+
+	res.AssertRedirect("/login").
+		AssertFlash("error", "Your DingTalk organization (ding_rival) isn't trusted here. Ask an administrator to add it.")
+	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
+}
+
+func TestWorkspacesSignInOnlyThroughTheirOwnDingTalkApp(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), dingtalkCredentials)
+	tenant := tests.ProvisionAcme(t, client)
+	tests.OnPlan(t, client, &tenant, "enterprise")
+	providers := func(base string) []string {
+		return client.NewBrowser().Get(base + "/login").AssertOK().Prop[[]string]("social_providers")
+	}
+
+	if got := providers(tests.PlatformURL); !slices.Contains(got, "dingtalk") {
+		t.Fatalf("the platform offers %v, want dingtalk", got)
+	}
+	if got := providers(tests.AcmeURL); slices.Contains(got, "dingtalk") {
+		t.Fatalf("acme offers the platform's DingTalk app: %v", got)
+	}
+	client.NewBrowser().Get(tests.AcmeURL + "/auth/dingtalk/redirect").AssertNotFound()
+	client.NewBrowser().Get(tests.AcmeURL + "/auth/dingtalk/callback?authCode=x&state=y").AssertNotFound()
+	if _, authorize := dingTalkLogin(t, client.NewBrowser(), tests.PlatformURL); authorize.Get("client_id") != "ding_env" {
+		t.Fatalf("the platform authorized with %v", authorize)
+	}
+
+	useDingTalkApp(t, tests.AcmeOwner(t, client), tests.AcmeURL)
+	if got := providers(tests.AcmeURL); !slices.Contains(got, "dingtalk") {
+		t.Fatalf("acme offers %v, want its own dingtalk", got)
+	}
+	fakeDingTalk(client, "owner@acme.test", "ding_acme")
+	res, authorize := dingTalkLogin(t, client.NewBrowser(), tests.AcmeURL)
+	if authorize.Get("client_id") != "ding_acme" {
+		t.Fatalf("authorized with %v", authorize)
+	}
+	res.AssertRedirect(tests.AcmeURL + "/dashboard")
+}
+
+func TestOnlyPlansWithSingleSignOnOfferTheDingTalkApp(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	tenant := tests.ProvisionAcme(t, client)
+	owner := tests.AcmeOwner(t, client)
+	form := url.Values{"client_id": {"ding_acme"}, "client_secret": {"s"}}
+
+	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/login-security").AssertOK(), "dingtalk"); ok {
+		t.Fatal("a plan without single sign-on shows the DingTalk app")
+	}
+	owner.Put(tests.AcmeURL+"/login-security/dingtalk", form).AssertForbidden()
+
+	tests.OnPlan(t, client, &tenant, "enterprise")
+	owner.Put(tests.AcmeURL+"/login-security/dingtalk", form).AssertRedirect(tests.AcmeURL + "/login-security")
+}
+
+// A settings manager could otherwise trust an organization of their own and
+// sign in as the owner.
+func TestOnlySecurityManagersChangeTheDingTalkApp(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
+	acting := client.ActingAs(&manager)
+
+	acting.Put("/login-security/dingtalk", url.Values{"client_id": {"ding_x"}, "client_secret": {"s"}}).AssertForbidden()
+	acting.Put("/settings/dingtalk-bot", url.Values{"webhook": {""}}).AssertRedirect("/settings")
+}
