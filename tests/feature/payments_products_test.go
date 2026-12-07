@@ -115,10 +115,11 @@ func TestPlatformGrantsTenantProducts(t *testing.T) {
 }
 
 func TestBanksPage(t *testing.T) {
-	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/payments/banks").
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client.ActingAs(&admin).Get(platformURL + "/platform/payments/banks").
 		AssertOK().
 		AssertInertia("admin/payments/Banks")
+	client.ActingAs(&admin).Get("/payments/banks").AssertNotFound()
 }
 
 func TestProductRejectsCredentialProviderMismatch(t *testing.T) {

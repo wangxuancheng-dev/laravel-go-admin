@@ -1,19 +1,25 @@
 package payments
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
-// Bank is one entry in the app's unified bank catalogue. Drivers map Code to
-// their own channel codes (see plugins/payagg/ocean.MapBankCode).
+// Bank is one entry in the platform bank catalogue shown when a payout product
+// requires bank selection. Only VN channels that need a bank code use this list;
+// other currencies leave RequiresBank off and pass a free-form bank_code or none.
+// Ocean maps Code → channel bankCode (VN_VCB → VCB); new packages need not.
 type Bank struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
-	Currency string `json:"currency"` // ISO 4217; empty = multi
+	Currency string `json:"currency"` // ISO 4217
 }
 
-// Banks lists unified codes used on payout forms. Add entries here; each
-// driver keeps its own map. Currencies with no banks (e.g. CNY) simply omit rows.
+// Banks lists platform bank codes for payout forms that require a bank.
 func Banks() []Bank {
-	return append(append([]Bank{}, vnBanks...), brBanks...)
+	out := make([]Bank, len(vnBanks))
+	copy(out, vnBanks)
+	return out
 }
 
 // BanksForCurrency returns banks for an ISO currency (case-insensitive).
@@ -32,7 +38,7 @@ func BanksForCurrency(currency string) []Bank {
 	return out
 }
 
-// BankByCode returns a unified bank, or false.
+// BankByCode returns a catalogue bank, or false.
 func BankByCode(code string) (Bank, bool) {
 	for _, b := range Banks() {
 		if b.Code == code {
@@ -47,13 +53,34 @@ func ProductNeedsBank(p Product) bool {
 	if p.Direction == DirectionCollect {
 		return false
 	}
-	if p.RequiresBank {
-		return true
-	}
-	// Explicit false stays false even when the currency has a catalogue.
-	return false
+	return p.RequiresBank
 }
 
+// payoutBankParams maps a submitted bank value for a payout product.
+// Required products must pick a catalogue code; optional products may send a
+// catalogue code, a free-form channel bank_code, or nothing.
+func payoutBankParams(product Product, submitted string) (map[string]string, error) {
+	code := strings.TrimSpace(submitted)
+	if ProductNeedsBank(product) {
+		if code == "" {
+			return nil, fmt.Errorf("payments: bank code required")
+		}
+		if _, ok := BankByCode(code); !ok {
+			return nil, fmt.Errorf("payments: unknown bank %q", code)
+		}
+		return map[string]string{"unified_bank_code": code}, nil
+	}
+	if code == "" {
+		return nil, nil
+	}
+	if _, ok := BankByCode(code); ok {
+		return map[string]string{"unified_bank_code": code}, nil
+	}
+	return map[string]string{"bank_code": code}, nil
+}
+
+// Platform-owned VN catalogue. Channels that need bank mapping (Ocean) keep
+// their own MapBankCode; packages for other currencies do not use this list.
 var vnBanks = []Bank{
 	{Code: "VN_VCB", Name: "Vietcombank", Currency: "VND"},
 	{Code: "VN_ICB", Name: "VietinBank", Currency: "VND"},
@@ -72,8 +99,4 @@ var vnBanks = []Bank{
 	{Code: "VN_MSB", Name: "MSB", Currency: "VND"},
 	{Code: "VN_OCB", Name: "OCB", Currency: "VND"},
 	{Code: "VN_MOMO", Name: "MoMo", Currency: "VND"},
-}
-
-var brBanks = []Bank{
-	// PIX payouts use account_type, not bank code; keep empty list for BR banks.
 }

@@ -120,13 +120,9 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if ProductNeedsBank(product) {
-		if form.UnifiedBankCode == "" {
-			return web.Fail(fmt.Errorf("payments: bank code required"))
-		}
-		if _, ok := BankByCode(form.UnifiedBankCode); !ok {
-			return web.Fail(fmt.Errorf("payments: unknown bank %q", form.UnifiedBankCode))
-		}
+	bankParams, err := payoutBankParams(product, form.UnifiedBankCode)
+	if err != nil {
+		return web.Fail(err)
 	}
 	callback := PayoutNotifyURL(r.Root(), product.Provider)
 	accountType := form.AccountType
@@ -136,19 +132,22 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 	if accountType == "" {
 		accountType = "PERSONAL_BANK_ACCOUNT"
 	}
+	params := map[string]string{
+		"account_no":   form.AccountNo,
+		"account_name": form.AccountName,
+		"account_type": accountType,
+		"user_id":      form.UserID,
+	}
+	for k, v := range bankParams {
+		params[k] = v
+	}
 	payout, _, err := payoutWithLoaded(r, form.Source, product, cfg, PayoutInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
 		IdempotencyKey: "storefront-payout:" + uuid.NewString(),
 		CallbackURL:    callback,
-		Params: map[string]string{
-			"unified_bank_code": form.UnifiedBankCode,
-			"account_no":        form.AccountNo,
-			"account_name":      form.AccountName,
-			"account_type":      accountType,
-			"user_id":           form.UserID,
-		},
+		Params:         params,
 	})
 	if err != nil {
 		return web.Fail(err)

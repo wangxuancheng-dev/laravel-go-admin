@@ -1,3 +1,6 @@
+import { useMemo, useState } from 'react';
+
+import { SelectField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { PaymentsNav } from '@/components/payments-nav';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,13 +15,38 @@ type Bank = {
 
 export default function BanksIndex({ banks = [] }: { banks?: Bank[] }) {
     const t = useT();
+    const [currency, setCurrency] = useState('');
+
+    const currencyOptions = useMemo(() => {
+        const seen = new Set<string>();
+        for (const bank of banks) {
+            const code = bank.currency.trim().toUpperCase();
+            if (code) seen.add(code);
+        }
+        return [...seen].sort().map((code) => ({ value: code, label: code }));
+    }, [banks]);
+
+    const rows = useMemo(() => {
+        if (!currency) return banks;
+        return banks.filter((bank) => bank.currency.toUpperCase() === currency);
+    }, [banks, currency]);
 
     return (
-        <Page title={t('Unified bank codes')}>
+        <Page title={t('Bank codes')}>
             <PaymentsNav active="banks" />
+            <div className="mb-4 max-w-xs">
+                <SelectField
+                    id="bank-currency"
+                    label={t('Currency')}
+                    value={currency}
+                    onChange={setCurrency}
+                    options={currencyOptions}
+                    allowEmpty
+                />
+            </div>
             <Card>
                 <CardContent className="p-0">
-                    {banks.length === 0 ? (
+                    {rows.length === 0 ? (
                         <p className="p-6 text-sm text-zinc-500 dark:text-zinc-400">{t('No bank codes.')}</p>
                     ) : (
                         <Table>
@@ -30,7 +58,7 @@ export default function BanksIndex({ banks = [] }: { banks?: Bank[] }) {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {banks.map((bank) => (
+                                {rows.map((bank) => (
                                     <TableRow key={bank.code}>
                                         <TableCell className="font-mono text-xs">{bank.code}</TableCell>
                                         <TableCell>{bank.name}</TableCell>

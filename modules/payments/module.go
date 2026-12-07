@@ -23,7 +23,6 @@ var Module = module.Module{
 			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
 			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
 			{Title: "C-end methods", Href: "/payments/offerings", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
-			{Title: "Bank codes", Href: "/payments/banks", Icon: "Building2", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 760},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_100000_create_payments_table", Run: createPaymentsTable},
@@ -60,7 +59,6 @@ func tenantRoutes(route *routing.Router) {
 		route.Get("/payments/credentials", CredentialIndex).Name("payments.credentials.index")
 		route.Get("/payments/products", ProductIndex).Name("payments.products.index")
 		route.Get("/payments/offerings", OfferingIndex).Name("payments.offerings.index")
-		route.Get("/payments/banks", BankIndex).Name("payments.banks.index")
 	})
 	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
 		route.Post("/payments/credentials", CredentialStore).Name("payments.credentials.store")

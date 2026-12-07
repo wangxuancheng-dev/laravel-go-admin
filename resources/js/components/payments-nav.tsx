@@ -11,13 +11,13 @@ export function PaymentsNav({ active }: { active: 'credentials' | 'products' | '
     const base = useBase();
     const can = useCan();
     const consoleName = usePage().props.console;
-    const tenantOnly = consoleName !== 'platform';
+    const isPlatform = consoleName === 'platform';
 
     const tabs: Tab[] = [
         { href: `${base}/payments/credentials`, label: t('Credentials') },
         { href: `${base}/payments/products`, label: t('Products') },
-        ...(tenantOnly ? [{ href: `${base}/payments/offerings`, label: t('C-end methods'), manage: true }] : []),
-        { href: `${base}/payments/banks`, label: t('Bank codes') },
+        ...(!isPlatform ? [{ href: `${base}/payments/offerings`, label: t('C-end methods'), manage: true }] : []),
+        ...(isPlatform ? [{ href: `${base}/payments/banks`, label: t('Bank codes') }] : []),
     ];
 
     return (

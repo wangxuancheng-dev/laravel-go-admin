@@ -1,6 +1,7 @@
 package ocean
 
-// MapBankCode maps an app unified bank code to JustPay's bankCode.
+// MapBankCode maps a platform catalogue code (VN_*) to Ocean/JustPay bankCode.
+// Only needed for VND payouts; other payagg channels omit this.
 func MapBankCode(unified string) (string, bool) {
 	code, ok := bankMap[unified]
 	return code, ok

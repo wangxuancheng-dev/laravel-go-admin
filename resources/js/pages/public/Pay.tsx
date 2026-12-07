@@ -193,6 +193,10 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
         setDone(false);
         const parsed = parseMethodKey(methodKeyValue);
         if (!parsed) return;
+        if (needsBank && !bankCode.trim()) {
+            setError(t('Select the bank of the receiving card.'));
+            return;
+        }
         setBusy(true);
         try {
             await requestJSON('/api/public/v1/payments/payout', {
@@ -202,7 +206,7 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                     source: parsed.source,
                     source_id: parsed.source_id,
                     amount: Number(amount),
-                    unified_bank_code: bankCode,
+                    unified_bank_code: bankCode.trim(),
                     account_no: accountNo,
                     account_name: accountName,
                 }),
@@ -253,8 +257,19 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                             value={bankCode}
                             onChange={setBankCode}
                             options={bankOptions}
+                            hint={t('Select the bank of the receiving card.')}
                         />
-                    ) : null}
+                    ) : (
+                        <TextField
+                            id="payout-bank-code"
+                            label={t('Bank code')}
+                            name="pay-bank-code"
+                            autoComplete="off"
+                            value={bankCode}
+                            onChange={(e) => setBankCode(e.target.value)}
+                            hint={t('Optional. Leave blank if only the account number is needed.')}
+                        />
+                    )}
                     <TextField
                         id="payout-account-no"
                         label={t('Account number')}
