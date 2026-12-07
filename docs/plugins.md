@@ -54,6 +54,17 @@ The reference plugin is Feishu. Its package shows both kinds of integration a pa
 - Make outbound HTTP calls with `go.laravel.com/httpclient` and log with `slog.*Context`, so they reach the app's fakes and log channels.
 - Never import `app/...`. When the app needs something from a package, the app module adapts it to a hook.
 
+### What goes in the package and what goes in the module
+
+`Register` receives the framework's own `*laravel.Registrar`, unfiltered, so a package can add anything the framework's `packages.md` lists. The framework doesn't know about consoles, workspaces or tenants, though, so a few of those registrations belong in the app module instead:
+
+| Need | Not in the package | Instead |
+|---|---|---|
+| Console pages, `/api/v1` routes, visitor pages | `app.Web`, `app.API`, `app.Bare`: these skip sign-in, tenancy, permissions, plan quotas and the IP allowlist | The module's `Console.Routes`, `Console.API`, `Console.Public` / `Console.PublicAPI`. Package routes are only for endpoints an outside service calls (an OAuth callback, a webhook) |
+| The plugin's own tables | `app.Migrations` | The module's `Console.Migrations`, so every tenant database gets them |
+| Cache, rate-limit keys, file paths per workspace | Building them in the package: it can't import `tenancy`, and `go test ./tests/lint` doesn't scan `plugins/`, so nothing catches keys shared across tenants | The module builds them with `tenancy.Key` / `tenancy.FilePath` and passes them to the package |
+| A setting each workspace picks | A custom store or driver (`CacheStore`, `SessionStore`, `Mailer`, `QueueConnection`, ...): env such as `CACHE_STORE=vault` selects it for the whole install | A hook such as `WorkspaceMail`, with the package's driver built per call from the workspace's settings |
+
 ## Writing the app module
 
 The module lists its package and fills in the hooks it needs. Feishu's ([modules/feishu/module.go](../modules/feishu/module.go)):
