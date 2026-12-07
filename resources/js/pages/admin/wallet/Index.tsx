@@ -194,7 +194,7 @@ export default function WalletIndex({
                 ),
             }),
             requestColumns.accessor('reference', {
-                header: t('Bank reference'),
+                header: kind === 'deposit' ? t('Bank reference') : t('Receiving account'),
                 cell: (info) => info.getValue() || '—',
             }),
             requestColumns.accessor('note', {
@@ -442,13 +442,16 @@ export default function WalletIndex({
                             onChange={(e) => withdrawForm.setData('amount', e.target.value)}
                             error={withdrawForm.errors.amount}
                         />
-                        <TextField
-                            id="withdraw-reference"
-                            label={t('Bank reference')}
-                            value={withdrawForm.data.reference}
-                            onChange={(e) => withdrawForm.setData('reference', e.target.value)}
-                            error={withdrawForm.errors.reference}
-                        />
+                        <div className="sm:col-span-2">
+                            <TextField
+                                id="withdraw-reference"
+                                label={t('Receiving account')}
+                                value={withdrawForm.data.reference}
+                                onChange={(e) => withdrawForm.setData('reference', e.target.value)}
+                                error={withdrawForm.errors.reference}
+                                hint={t('Bank, account name and number for the platform payout.')}
+                            />
+                        </div>
                         <div className="sm:col-span-2">
                             <TextField
                                 id="withdraw-note"

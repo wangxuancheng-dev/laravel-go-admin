@@ -28,8 +28,9 @@ func (f *withdrawalForm) Rules() validation.Rules {
 		rule.Field(&f.Currency, rule.Required, rule.Max(16)),
 		rule.Field(&f.Scale, rule.Min(1)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
+		// Reference is the tenant's receiving account (bank / name / number), not a transfer slip.
+		rule.Field(&f.Reference, rule.Required, rule.Max(255)),
 		rule.Field(&f.Note, rule.Max(500)),
-		rule.Field(&f.Reference, rule.Max(120)),
 	)
 }
 

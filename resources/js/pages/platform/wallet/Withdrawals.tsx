@@ -74,7 +74,7 @@ export default function WithdrawalsIndex({ items, status = '' }: { items: Pagina
                 ),
             }),
             column.accessor('reference', {
-                header: t('Bank reference'),
+                header: t('Receiving account'),
                 cell: (info) => info.getValue() || '—',
             }),
             column.accessor('note', {

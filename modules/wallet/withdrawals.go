@@ -29,13 +29,14 @@ var ErrInsufficientBalance = errors.New("wallet: insufficient balance")
 
 // WithdrawalRequest is a tenant payout ask reviewed on the platform database.
 type WithdrawalRequest struct {
-	ID         int64      `json:"id"`
-	TenantID   int64      `json:"tenant_id"`
-	TenantCode string     `json:"tenant_code"`
-	Currency   string     `json:"currency"`
-	Scale      int64      `json:"scale" db:",default"`
-	Amount     int64      `json:"amount"`
-	Note       string     `json:"note" db:",default"`
+	ID         int64  `json:"id"`
+	TenantID   int64  `json:"tenant_id"`
+	TenantCode string `json:"tenant_code"`
+	Currency   string `json:"currency"`
+	Scale      int64  `json:"scale" db:",default"`
+	Amount     int64  `json:"amount"`
+	Note       string `json:"note" db:",default"`
+	// Reference is where the platform should pay (bank, account name, number).
 	Reference  string     `json:"reference" db:",default"`
 	Status     string     `json:"status"`
 	Requester  string     `json:"requester" db:",default"`

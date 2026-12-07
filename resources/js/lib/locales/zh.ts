@@ -847,6 +847,8 @@ export const zh: Record<string, string> = {
     Withdraw: '提现',
     'Submit request': '提交申请',
     'Bank reference': '银行流水号',
+    'Receiving account': '收款账户',
+    'Bank, account name and number for the platform payout.': '填写银行、户名和账号，供平台打款。',
     'Pending review': '待审核',
     Approved: '已通过',
     Rejected: '已拒绝',

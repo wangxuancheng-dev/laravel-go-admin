@@ -133,8 +133,8 @@ export default function TenantWallet({
         [t, formatAmount, formatDateTime],
     );
 
-    const requestColumns = useMemo(
-        () => [
+    function requestColumnsFor(kind: 'deposit' | 'withdrawal') {
+        return [
             requestHelper.accessor('created_at', {
                 header: t('Date'),
                 cell: (info) => formatDateTime(info.getValue()),
@@ -153,7 +153,7 @@ export default function TenantWallet({
                 ),
             }),
             requestHelper.accessor('reference', {
-                header: t('Bank reference'),
+                header: kind === 'deposit' ? t('Bank reference') : t('Receiving account'),
                 cell: (info) => info.getValue() || '—',
             }),
             requestHelper.accessor('status', {
@@ -175,9 +175,11 @@ export default function TenantWallet({
                     );
                 },
             }),
-        ],
-        [formatAmount, formatDateTime, t],
-    );
+        ];
+    }
+
+    const depositColumns = useMemo(() => requestColumnsFor('deposit'), [formatAmount, formatDateTime, t]);
+    const withdrawalColumns = useMemo(() => requestColumnsFor('withdrawal'), [formatAmount, formatDateTime, t]);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -296,12 +298,16 @@ export default function TenantWallet({
 
                 <div className="space-y-3">
                     <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Deposit requests')}</h2>
-                    <DataTable columns={requestColumns} data={deposits} empty={t('No deposit requests yet.')} />
+                    <DataTable columns={depositColumns} data={deposits} empty={t('No deposit requests yet.')} />
                 </div>
 
                 <div className="space-y-3">
                     <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Withdrawal requests')}</h2>
-                    <DataTable columns={requestColumns} data={withdrawals} empty={t('No withdrawal requests yet.')} />
+                    <DataTable
+                        columns={withdrawalColumns}
+                        data={withdrawals}
+                        empty={t('No withdrawal requests yet.')}
+                    />
                 </div>
 
                 <div className="space-y-3">

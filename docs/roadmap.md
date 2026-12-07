@@ -58,3 +58,6 @@
 - Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
 - C-end member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay
+- Wallet request polish (deposit / withdrawal already work end-to-end): attach proof media on submit; platform lists filter by tenant; optional approve-and-payout that creates a real channel payout instead of ledger-only debit
+- Tenant payout bank accounts: saved receiving accounts (bank / name / number) for withdrawals to pick from, instead of retyping free text each time; needed before structured channel auto-payout
+- Wallet crypto (USDT / TRON and similar): treat as ledger currencies (e.g. USDT-TRC20) with deposit tx hash and withdrawal address fields instead of bank copy; chain confirm / auto on-chain payout only if a tenant needs it later

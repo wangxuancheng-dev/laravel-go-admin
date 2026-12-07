@@ -29,7 +29,7 @@ func TestTenantRequestsWithdrawalAndPlatformApproves(t *testing.T) {
 
 	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
 		"currency": "CNY", "scale": 100, "amount": 20,
-		"note": "Cash out", "reference": "BANK-OUT-1",
+		"note": "Cash out", "reference": "招商银行 · Owner · 6222",
 	}).AssertRedirect("/wallet")
 
 	platform := tenancy.Platform(client.Context())
@@ -77,7 +77,8 @@ func TestWithdrawalRejectsWhenBalanceTooLow(t *testing.T) {
 	}
 
 	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
-		"currency": "CNY", "scale": 100, "amount": 20, "note": "too much",
+		"currency": "CNY", "scale": 100, "amount": 20,
+		"note": "too much", "reference": "招商银行 · Owner · 6222",
 	}).AssertInvalid("amount")
 }
 
@@ -97,7 +98,8 @@ func TestPlatformRejectsWithdrawalWithoutDebiting(t *testing.T) {
 	}
 
 	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
-		"currency": "VND", "scale": 1, "amount": 40000, "note": "hold",
+		"currency": "VND", "scale": 1, "amount": 40000,
+		"note": "hold", "reference": "Vietcombank · Owner · 9704",
 	}).AssertRedirect("/wallet")
 
 	platform := tenancy.Platform(client.Context())
