@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
+	"app/internal/features"
 	"app/mails"
 	"app/modules/settings"
 	"app/modules/smtp"
@@ -199,4 +201,16 @@ func TestOnlySecurityManagersChangeTheMailServer(t *testing.T) {
 	client.ActingAs(&manager).Put("/settings/mail-server", url.Values{
 		"host": {"smtp.evil.test"}, "port": {"587"}, "encryption": {"starttls"}, "from_address": {"x@evil.test"},
 	}).AssertForbidden()
+}
+
+func TestOnlyEnterprisePlansIncludeCustomMailByDefault(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	features.Invalidate(client.Context())
+	features.EnsureLoaded(client.Context())
+
+	for plan, want := range map[string]bool{"free": false, "pro": false, "enterprise": true} {
+		if got := slices.Contains(features.FeaturesFor(plan), smtp.CustomMail); got != want {
+			t.Errorf("plan %s includes custom_mail: %v, want %v", plan, got, want)
+		}
+	}
 }

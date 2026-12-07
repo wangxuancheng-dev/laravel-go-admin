@@ -70,7 +70,8 @@ var Module = module.Module{
 		{Slug: features.API, Name: "API", Tiers: []string{"free", "pro", "enterprise"}},
 		{Slug: features.Webhooks, Name: "Webhooks", Tiers: paid},
 		{Slug: features.Backups, Name: "Backups", Tiers: paid, Available: dailyBackups},
-		// Always available: a workspace can sign in through its own Feishu app.
+		// Always available: a workspace can sign in through its own login app
+		// (a plugin's module.LoginProvider) as well as the platform's.
 		{Slug: features.SSO, Name: "Single sign-on", Tiers: []string{"enterprise"}},
 		{Slug: features.IPAllowlist, Name: "IP allowlist", Tiers: []string{"enterprise"}},
 	},

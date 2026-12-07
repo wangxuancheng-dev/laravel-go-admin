@@ -89,6 +89,9 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 // people were already notified, and a retry would notify them twice.
 func NotifyWorkspaceGroup(ctx context.Context, title, body string) {
 	for _, channel := range module.GroupChannels() {
+		if channel.Workspace == nil {
+			continue
+		}
 		route, err := channel.Workspace(ctx)
 		if err != nil {
 			laravel.Report(ctx, err)

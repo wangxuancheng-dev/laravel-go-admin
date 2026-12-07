@@ -19,9 +19,10 @@ type GroupChannel struct {
 	// Channel names the notification channel the posts go through.
 	Channel string
 	// Workspace loads the current workspace's group: nil when it has none.
+	// Optional, for a channel that only the operators use.
 	Workspace func(ctx context.Context) (route any, err error)
 	// Operators reads the platform operators' group from env at boot: nil
-	// when unset.
+	// when unset. Optional, for a channel only workspaces use.
 	Operators func(env *config.Env) any
 	// Message is the channel's post for an alert.
 	Message func(title, body string) any

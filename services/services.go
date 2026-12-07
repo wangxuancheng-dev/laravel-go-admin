@@ -46,6 +46,9 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 		}
 		for _, channel := range module.GroupChannels() {
+			if channel.Operators == nil {
+				continue
+			}
 			if route := channel.Operators(env); route != nil {
 				s.operatorGroups[channel.Channel] = route
 			}
