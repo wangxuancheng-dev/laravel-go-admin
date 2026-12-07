@@ -145,6 +145,11 @@ type PaymentProvider struct {
 	PayoutNotify  func(r *web.Request) (PaymentNotifyResult, error)
 	PayoutQuery   func(ctx context.Context, req PaymentQuery) (PaymentQueryResult, error)
 	Balance       func(ctx context.Context) ([]PaymentBalance, error)
+	// Refund returns money for a paid collect. Nil when the channel has no
+	// refund API: the core then only records a manual refund.
+	Refund func(ctx context.Context, req PaymentRefund) (PaymentRefundResult, error)
+	// Reconcile returns the channel's own statement of orders in a window.
+	Reconcile func(ctx context.Context, req PaymentReconcile) ([]PaymentReconcileItem, error)
 	// PayoutConfirm answers the channel's "did this payout come from you?" check.
 	PayoutConfirm func(r *web.Request) (PaymentNotifyResult, error)
 	Portal        func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
@@ -165,6 +170,45 @@ type PaymentInvoice struct {
 	// HostedURL is the provider's invoice page; PDFURL downloads it.
 	HostedURL string `json:"hosted_url"`
 	PDFURL    string `json:"pdf_url"`
+}
+
+// PaymentRefund is what the core passes a provider to return money. Amount is
+// in the same unit as the payment row.
+type PaymentRefund struct {
+	PaymentID   int64
+	RefundID    int64
+	Provider    string
+	ProviderRef string
+	Amount      int64
+	Currency    string
+	Reason      string
+	Metadata    map[string]string
+}
+
+// PaymentRefundResult is the channel's accept of a refund; Status is
+// "refunded" or "pending".
+type PaymentRefundResult struct {
+	ProviderRef string
+	Status      string
+	Raw         map[string]string
+}
+
+// PaymentReconcile asks a provider for its statement of a time window.
+type PaymentReconcile struct {
+	From, To time.Time
+	Currency string
+	Params   map[string]string
+}
+
+// PaymentReconcileItem is one order on a provider's statement.
+type PaymentReconcileItem struct {
+	Kind        string // collect, payout or refund
+	ProviderRef string
+	MerchantSn  string
+	Status      string
+	Amount      int64
+	Fee         int64
+	Currency    string
 }
 
 // PaymentQuery looks up a collect or payout by our id or the provider's ref.
@@ -259,7 +303,8 @@ type PaymentUpdate struct {
 // Settings. The page renders modules/<module>/<page>.tsx with
 // the props, and leaves the section out while Props returns nil.
 type Section struct {
-	// Page is "settings" or "login-security".
+	// Page is "settings", "login-security", "profile", or, for signed-out
+	// visitors, "login" or "forgot-password".
 	Page  string
 	Props func(r *web.Request) (any, error)
 }
@@ -280,6 +325,16 @@ func Packages() []laravel.Package {
 		}
 	}
 	return all
+}
+
+// Configure runs every module's Configure hook, from the application's
+// Configure option.
+func Configure(cfg *config.Config, env *config.Env) {
+	for _, m := range registered {
+		if m.Configure != nil {
+			m.Configure(cfg, env)
+		}
+	}
 }
 
 func GroupChannels() []GroupChannel {

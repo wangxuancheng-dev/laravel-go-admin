@@ -66,21 +66,16 @@ func PublicCollectStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	product, cfg, err := resolveEnabledOffering(r, form.Source, form.SourceID, DirectionCollect)
+	method, err := ResolveCollect(r, form.Source, form.SourceID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	callback := NotifyURL(r.Root(), product.Provider)
-	_, result, err := collectWithLoaded(r, form.Source, product, cfg, CreateInput{
+	_, result, err := method.Collect(r, CreateInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
 		IdempotencyKey: "storefront-collect:" + uuid.NewString(),
-		Params: map[string]string{
-			"callback_url": callback,
-			"return_url":   r.Root() + tenancy.Path(r, "/pay"),
-			"user_id":      form.UserID,
-		},
+		Params:         map[string]string{"user_id": form.UserID},
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -199,7 +194,7 @@ func resolveOfferingProductMeta(r *web.Request, o Offering) (Product, bool, erro
 	return product, true, nil
 }
 
-func resolveEnabledOffering(r *web.Request, source string, sourceID int64, wantDir string) (Product, CredentialConfig, error) {
+func resolveEnabledOffering(r context.Context, source string, sourceID int64, wantDir string) (Product, CredentialConfig, error) {
 	offering, err := model.Query[Offering]().
 		Where("source", "=", source).
 		Where("source_id", "=", sourceID).
@@ -230,7 +225,7 @@ func resolveEnabledOffering(r *web.Request, source string, sourceID int64, wantD
 	return product, cfg, nil
 }
 
-func loadOfferingProduct(r *web.Request, source string, sourceID int64) (Product, CredentialConfig, error) {
+func loadOfferingProduct(r context.Context, source string, sourceID int64) (Product, CredentialConfig, error) {
 	switch source {
 	case OfferingSourceLocal:
 		product, _, cfg, err := LoadProduct(r, sourceID)

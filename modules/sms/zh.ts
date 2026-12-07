@@ -1,0 +1,41 @@
+/** Chinese for the sms plugin's strings, merged into the locale by lib/i18n. */
+export const zh: Record<string, string> = {
+    'Sign in with a text message': '短信验证码登录',
+    'Reset password with a text message': '短信验证码重置密码',
+    'Sign in': '登录',
+    'Signing in...': '登录中...',
+    Save: '保存',
+    'Saving...': '保存中...',
+    'Sending...': '发送中...',
+    'Send test message': '发送测试消息',
+    Remove: '移除',
+    'Phone number': '手机号',
+    'New phone number': '新手机号',
+    'Send code': '发送验证码',
+    'Resend code in': '重新发送',
+    Code: '验证码',
+    'New password': '新密码',
+    'Confirm password': '确认密码',
+    'Reset password': '重置密码',
+    'Used to sign in with a text message.': '用于短信验证码登录。',
+    'SMS alerts': '短信提醒',
+    'Alert phone number': '提醒手机号',
+    'Empty turns SMS alerts off.': '留空则关闭短信提醒。',
+    "If that number is registered, we've texted it a code.": '如果该手机号已绑定账号，验证码已发送。',
+    "We've texted a code to that number.": '验证码已发送到该手机号。',
+    'Phone number saved.': '手机号已保存。',
+    'Phone number removed.': '手机号已移除。',
+    'SMS alert number saved.': '短信提醒号码已保存。',
+    'Save an SMS alert number first.': '请先保存短信提醒号码。',
+    'The code is invalid or has expired.': '验证码无效或已过期。',
+    'That number belongs to another account.': '该手机号已绑定其他账号。',
+    "We couldn't send the text message. Try again in a few minutes.": '短信发送失败，请几分钟后重试。',
+    'Too many text messages requested. Please try again later.': '短信请求过于频繁，请稍后再试。',
+    'Enter a phone number with its country code, such as +86 138 0013 8000.':
+        '请填写带国家区号的手机号，例如 +86 138 0013 8000。',
+    'A mainland China number has 11 digits.': '中国大陆手机号为 11 位。',
+};
+
+export const zhPatterns: [RegExp, string][] = [
+    [/^The gateway refused the text message: (.+)$/, '短信网关拒绝了这条短信：$1'],
+];

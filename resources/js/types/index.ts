@@ -117,6 +117,9 @@ export type Plan = {
     name: string;
     tier: string;
     stripe_price: string;
+    pay_amount: number;
+    pay_currency: string;
+    pay_days: number;
     self_serve: boolean;
     sort: number;
 };

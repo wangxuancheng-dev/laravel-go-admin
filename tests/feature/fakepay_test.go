@@ -1,0 +1,95 @@
+package feature_test
+
+import (
+	"context"
+	"strconv"
+	"sync"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/internal/module"
+	"app/modules/payments"
+)
+
+// fakepay is a payment channel that exists only in tests: checkout answers
+// with a redirect and records the request; notify trusts the posted form.
+const fakePayProvider = "fakepay"
+
+var (
+	fakePayMu        sync.Mutex
+	fakePayCheckouts = map[int64]module.PaymentCheckout{}
+	fakePayOnce      sync.Once
+)
+
+func registerFakePay() {
+	fakePayOnce.Do(func() {
+		module.Register(module.Module{
+			Name: "fakepay",
+			PaymentProviders: []module.PaymentProvider{{
+				Name:        fakePayProvider,
+				AmountScale: 100,
+				Checkout: func(_ context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
+					fakePayMu.Lock()
+					fakePayCheckouts[req.ID] = req
+					fakePayMu.Unlock()
+					return module.PaymentCheckoutResult{
+						Kind:        payments.CheckoutRedirect,
+						URL:         "https://pay.test/" + strconv.FormatInt(req.ID, 10),
+						ProviderRef: "FP-" + strconv.FormatInt(req.ID, 10),
+					}, nil
+				},
+				Notify: func(r *web.Request) (module.PaymentNotifyResult, error) {
+					if err := r.ParseForm(); err != nil {
+						return module.PaymentNotifyResult{}, err
+					}
+					id, _ := strconv.ParseInt(r.PostForm.Get("payment_id"), 10, 64)
+					return module.PaymentNotifyResult{
+						Updates:  []module.PaymentUpdate{{PaymentID: id, Provider: fakePayProvider, Status: r.PostForm.Get("status")}},
+						Response: web.Text("OK"),
+					}, nil
+				},
+			}},
+		})
+	})
+}
+
+func fakePayCheckout(t *testing.T, paymentID int64) module.PaymentCheckout {
+	t.Helper()
+	fakePayMu.Lock()
+	defer fakePayMu.Unlock()
+	req, ok := fakePayCheckouts[paymentID]
+	if !ok {
+		t.Fatalf("fakepay never started payment %d", paymentID)
+	}
+	return req
+}
+
+// seedFakePayProduct adds a fakepay credential and a VND collect product
+// (amounts are scaled by 100) with the given scope to client's database.
+func seedFakePayProduct(t *testing.T, client *laraveltest.Client, scope string) payments.Product {
+	t.Helper()
+	registerFakePay()
+	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{"api_secret": "sekrit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := payments.Credential{
+		Name: "Fake", Provider: fakePayProvider, Currency: "VND",
+		Config: sealed, Status: payments.CredentialActive,
+	}
+	if err := model.Create(client.Context(), &cred); err != nil {
+		t.Fatal(err)
+	}
+	product := payments.Product{
+		Name: "Fake QR", Provider: fakePayProvider, CredentialID: cred.ID,
+		Direction: payments.DirectionCollect, Currency: "VND",
+		ScopeUse: scope, AmountScale: 100, Status: payments.ProductActive,
+	}
+	if err := model.Create(client.Context(), &product); err != nil {
+		t.Fatal(err)
+	}
+	return product
+}

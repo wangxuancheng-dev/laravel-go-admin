@@ -41,9 +41,6 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 	if err != nil {
 		return Payment{}, module.PaymentCheckoutResult{}, err
 	}
-	if product.Direction != DirectionCollect && product.Direction != "" {
-		// allow both scopes; direction must be collect
-	}
 	if product.Direction == DirectionPayout {
 		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: product is payout-only")
 	}
@@ -62,8 +59,56 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = strconv.FormatInt(product.ID, 10)
-	in.Metadata["product_source"] = OfferingSourceLocal
+	if in.Metadata["product_source"] == "" {
+		in.Metadata["product_source"] = OfferingSourceLocal
+	}
 	return Create(ctx, in)
+}
+
+// CollectBillingProduct collects through a platform product that billing may
+// use (scope billing or both) and records it as a platform product so notify
+// loads the credential from the platform database.
+func CollectBillingProduct(platform context.Context, productID int64, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
+	product, err := model.Find[Product](platform, productID)
+	if err != nil {
+		return Payment{}, module.PaymentCheckoutResult{}, err
+	}
+	if !BillingUsable(product) {
+		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: product not available for billing")
+	}
+	if in.Metadata == nil {
+		in.Metadata = map[string]string{}
+	}
+	in.Metadata["product_source"] = OfferingSourcePlatform
+	return CollectWithProduct(platform, productID, in)
+}
+
+// BillingUsable reports whether a product can take tenant billing payments:
+// active, collect-capable, scoped for billing and its provider is configured.
+func BillingUsable(p Product) bool {
+	// Stripe bills plans by price id through the subscription path, not by amount.
+	if p.Status != ProductActive || p.Direction == DirectionPayout || p.Provider == "stripe" {
+		return false
+	}
+	if p.ScopeUse != ScopeBilling && p.ScopeUse != ScopeBoth && p.ScopeUse != "" {
+		return false
+	}
+	return Enabled(p.Provider)
+}
+
+// BillingProducts lists the platform products tenants can pay billing with.
+func BillingProducts(platform context.Context) ([]Product, error) {
+	all, err := model.Query[Product]().Where("status", "=", ProductActive).OrderBy("id").Get(platform)
+	if err != nil {
+		return nil, err
+	}
+	var out []Product
+	for _, p := range all {
+		if BillingUsable(p) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // PayoutWithProduct creates a payout using a product's credential.

@@ -1,0 +1,221 @@
+package feature_test
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/modules/orders"
+	"app/modules/payments"
+)
+
+func enableFakePayOffering(t *testing.T, client *laraveltest.Client) payments.Product {
+	t.Helper()
+	product := seedFakePayProduct(t, client, payments.ScopeStorefront)
+	offering := payments.Offering{Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true}
+	if err := model.Create(client.Context(), &offering); err != nil {
+		t.Fatal(err)
+	}
+	return product
+}
+
+type placedOrder struct {
+	Order struct {
+		Number   string `json:"number"`
+		Status   string `json:"status"`
+		Amount   int64  `json:"amount"`
+		Currency string `json:"currency"`
+	} `json:"order"`
+	Payment struct {
+		Kind string `json:"kind"`
+		URL  string `json:"url"`
+	} `json:"payment"`
+}
+
+func placeOrder(t *testing.T, client *laraveltest.Client, product payments.Product) placedOrder {
+	t.Helper()
+	return client.PostJSON("/api/public/v1/orders", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 25,
+		"product":  map[string]any{"sku": "SKU-1", "name": "Starter pack", "quantity": 2},
+		"metadata": map[string]string{"campaign": "spring"},
+	}).AssertOK().JSON[placedOrder]()
+}
+
+func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+
+	placed := placeOrder(t, client, product)
+	if placed.Order.Status != orders.StatusPending || placed.Order.Amount != 2500 || placed.Order.Currency != "vnd" {
+		t.Fatalf("order = %+v", placed.Order)
+	}
+	if placed.Payment.Kind != payments.CheckoutRedirect || placed.Payment.URL == "" {
+		t.Fatalf("payment = %+v", placed.Payment)
+	}
+
+	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if order.UserID != nil || order.PaymentID == nil {
+		t.Fatalf("order = %+v", order)
+	}
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "pending", "amount": int64(2500)})
+	client.AssertDatabaseHas("payments", db.Values{
+		"id": *order.PaymentID, "source": "order", "source_id": strconv.FormatInt(order.ID, 10),
+		"status": "pending", "amount": int64(2500), "currency": "vnd",
+	})
+	payment, err := model.Find[payments.Payment](client.Context(), *order.PaymentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta := payment.Meta(); meta["order_id"] != strconv.FormatInt(order.ID, 10) || meta["order_number"] != order.Number {
+		t.Fatalf("payment metadata = %v", meta)
+	}
+	snapshot := `"name":"Starter pack"`
+	if got := order.Product; !strings.Contains(got, snapshot) || !strings.Contains(got, `"quantity":2`) || !strings.Contains(order.Metadata, "spring") {
+		t.Fatalf("snapshot = %s / %s", order.Product, order.Metadata)
+	}
+
+	if got := publicOrderStatus(t, client, order.Number); got != "pending" {
+		t.Fatalf("status = %s", got)
+	}
+
+	notify := func() {
+		client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
+			"payment_id": {strconv.FormatInt(*order.PaymentID, 10)}, "status": {"paid"},
+		}).AssertOK()
+	}
+	notify()
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "paid"})
+	client.AssertDatabaseHas("payments", db.Values{"id": *order.PaymentID, "status": "paid"})
+	paid, err := model.Find[orders.Order](client.Context(), order.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if paid.PaidAt == nil {
+		t.Fatal("paid order has no paid_at")
+	}
+	notify() // a repeated callback changes nothing
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "paid"})
+
+	if got := publicOrderStatus(t, client, order.Number); got != "paid" {
+		t.Fatalf("status = %s", got)
+	}
+}
+
+func TestOrderFailsWhenThePaymentFails(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+	placed := placeOrder(t, client, product)
+	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
+		"payment_id": {strconv.FormatInt(*order.PaymentID, 10)}, "status": {"failed"},
+	}).AssertOK()
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "failed"})
+}
+
+func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := seedFakePayProduct(t, client, payments.ScopeStorefront) // no offering
+
+	client.PostJSON("/api/public/v1/orders", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 25,
+		"product": map[string]any{"name": "Starter pack"},
+	}).AssertInvalid("source_id")
+	client.PostJSON("/api/public/v1/orders", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 0,
+		"product": map[string]any{},
+	}).AssertInvalid("amount", "product.name")
+
+	if n, err := model.Query[orders.Order]().Count(client.Context()); err != nil || n != 0 {
+		t.Fatalf("orders = %d, %v", n, err)
+	}
+	client.GetJSON("/api/public/v1/orders/missing").AssertNotFound()
+}
+
+func TestOrderAmountMismatchIsNotMarkedPaid(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+	placed := placeOrder(t, client, product)
+	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[payments.Payment]().Where("id", "=", *order.PaymentID).
+		Update(client.Context(), db.Values{"amount": int64(1)}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
+		"payment_id": {strconv.FormatInt(*order.PaymentID, 10)}, "status": {"paid"},
+	}).AssertOK()
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "pending"})
+}
+
+func TestAdminListsAndCancelsOrders(t *testing.T) {
+	registerFakePay()
+	client, admin := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+	pending := placeOrder(t, client, product)
+	paidOrder := placeOrder(t, client, product)
+
+	byNumber := func(number string) orders.Order {
+		o, err := model.Query[orders.Order]().Where("number", "=", number).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	toPay := byNumber(paidOrder.Order.Number)
+	client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
+		"payment_id": {strconv.FormatInt(*toPay.PaymentID, 10)}, "status": {"paid"},
+	}).AssertOK()
+
+	as := client.ActingAs(&admin)
+	as.Get("/orders").AssertOK().
+		AssertInertia("admin/orders/Index").
+		AssertProp("orders.total", 2)
+	as.Get("/orders?status=paid").AssertOK().
+		AssertProp("orders.total", 1).
+		AssertProp("orders.data.0.number", paidOrder.Order.Number)
+	as.Get("/orders?q="+pending.Order.Number[:8]).AssertOK().
+		AssertProp("orders.data.0.number", pending.Order.Number)
+
+	open := byNumber(pending.Order.Number)
+	as.Post("/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": open.ID, "status": "cancelled"})
+
+	as.Post("/orders/"+strconv.FormatInt(toPay.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
+	client.AssertDatabaseHas("storefront_orders", db.Values{"id": toPay.ID, "status": "paid"})
+
+	viewer := userWith(t, client, "viewer@example.com", "orders.view")
+	client.ActingAs(&viewer).Get("/orders").AssertOK()
+	client.ActingAs(&viewer).Post("/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertForbidden()
+
+	other := userWith(t, client, "other@example.com", "articles.view")
+	client.ActingAs(&other).Get("/orders").AssertForbidden()
+}
+
+func publicOrderStatus(t *testing.T, client *laraveltest.Client, number string) string {
+	t.Helper()
+	body := client.GetJSON("/api/public/v1/orders/" + number).AssertOK().JSON[struct {
+		Order struct {
+			Status string `json:"status"`
+		} `json:"order"`
+	}]()
+	return body.Order.Status
+}

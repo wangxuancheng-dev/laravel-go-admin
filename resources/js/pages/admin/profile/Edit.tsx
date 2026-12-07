@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { FileField, TextField } from '@/components/form-fields';
+import { ModuleSections, type Section } from '@/components/module-sections';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,12 +28,14 @@ export default function ProfileEdit({
     two_factor_enabled,
     two_factor_required,
     passkeys = [],
+    sections = [],
 }: {
     user: ProfileUser;
     avatar_url?: string | null;
     two_factor_enabled?: boolean;
     two_factor_required?: boolean;
     passkeys?: Passkey[];
+    sections?: Section[];
 }) {
     const t = useT();
     const base = useBase();
@@ -275,6 +278,8 @@ export default function ProfileEdit({
                         </Button>
                     </CardContent>
                 </Card>
+
+                <ModuleSections page="profile" sections={sections} />
             </div>
         </Page>
     );

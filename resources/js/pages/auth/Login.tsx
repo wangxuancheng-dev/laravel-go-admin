@@ -6,6 +6,7 @@ import { AuthNotice } from '@/components/auth-notice';
 import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField } from '@/components/form-fields';
+import { ModuleSections, type Section } from '@/components/module-sections';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
@@ -27,6 +28,7 @@ type LoginProps = SharedProps & {
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
     social_providers?: string[];
+    sections?: Section[];
 };
 
 export default function Login() {
@@ -187,6 +189,7 @@ export default function Login() {
                         </form>
                     </CardContent>
                 </Card>
+                <ModuleSections page="login" sections={props.sections ?? []} />
             </AuthShell>
         </>
     );

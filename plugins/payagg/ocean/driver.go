@@ -16,8 +16,11 @@ func init() {
 	payagg.Register(Driver{})
 }
 
-// Driver implements payagg.Driver for JustPay / Ocean.
-type Driver struct{}
+// Driver implements payagg.Driver for JustPay / Ocean. Refund and statement
+// endpoints are not in the integration docs we have, so they stay
+// unsupported (and unadvertised) until they are: the host falls back to a
+// manual refund record, and reconciles by querying pending orders.
+type Driver struct{ payagg.Unsupported }
 
 func (Driver) Name() string       { return name }
 func (Driver) AmountScale() int64 { return 10000 }

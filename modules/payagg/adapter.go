@@ -17,7 +17,7 @@ import (
 
 // adapt wraps a portable Driver as this app's PaymentProvider.
 func adapt(d payaggplugin.Driver) module.PaymentProvider {
-	return module.PaymentProvider{
+	p := module.PaymentProvider{
 		Name:          d.Name(),
 		Capabilities:  append([]string{}, d.Capabilities()...),
 		AmountScale:   d.AmountScale(),
@@ -31,6 +31,47 @@ func adapt(d payaggplugin.Driver) module.PaymentProvider {
 		PayoutQuery:   adaptQueryPayout(d),
 		Balance:       adaptBalance(d),
 		PayoutConfirm: adaptPayoutConfirm(d),
+	}
+	if payaggplugin.Supports(d, "refund") {
+		p.Refund = adaptRefund(d)
+	}
+	if payaggplugin.Supports(d, "reconcile") {
+		p.Reconcile = adaptReconcile(d)
+	}
+	return p
+}
+
+func adaptRefund(d payaggplugin.Driver) func(context.Context, module.PaymentRefund) (module.PaymentRefundResult, error) {
+	return func(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
+		cfg, err := resolveConfig(ctx, d, req.PaymentID, false, req.ProviderRef)
+		if err != nil {
+			return module.PaymentRefundResult{}, err
+		}
+		result, err := d.Refund(ctx, cfg, payaggplugin.RefundRequest{
+			PaymentID: req.PaymentID, RefundID: req.RefundID, ProviderRef: req.ProviderRef,
+			Amount: req.Amount, Currency: req.Currency, Reason: req.Reason,
+		})
+		if err != nil {
+			return module.PaymentRefundResult{}, err
+		}
+		return module.PaymentRefundResult{ProviderRef: result.ProviderRef, Status: result.Status, Raw: result.Raw}, nil
+	}
+}
+
+func adaptReconcile(d payaggplugin.Driver) func(context.Context, module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+	return func(ctx context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+		cfg := d.ApplyParams(baseConfig(d), req.Params)
+		rows, err := d.Reconcile(ctx, cfg, payaggplugin.ReconcileRequest{
+			From: req.From, To: req.To, Currency: req.Currency, Params: req.Params,
+		})
+		if err != nil {
+			return nil, err
+		}
+		out := make([]module.PaymentReconcileItem, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, module.PaymentReconcileItem(row))
+		}
+		return out, nil
 	}
 }
 

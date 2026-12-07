@@ -11,6 +11,8 @@ import { useVisitLock } from '@/lib/visit-lock';
 
 type PlanOption = { slug: string; name: string };
 type AddonOption = PlanOption & { description: string };
+type PayOption = PlanOption & { amount: number; currency: string; days: number };
+type PayMethod = { id: number; name: string; provider: string; currency: string };
 
 type Props = {
     plan: PlanOption;
@@ -21,6 +23,8 @@ type Props = {
     tenant_managed: boolean;
     stripe_enabled: boolean;
     stripe_customer: string | null;
+    pay_options: PayOption[] | null;
+    pay_methods: PayMethod[] | null;
 };
 
 export default function BillingIndex({
@@ -32,16 +36,28 @@ export default function BillingIndex({
     tenant_managed,
     stripe_enabled,
     stripe_customer,
+    pay_options,
+    pay_methods,
 }: Props) {
     const t = useT();
     const base = useBase();
     const canManage = useCan()('billing.manage');
-    const checkout = useForm<{ plan: string; addons: string[] }>({ plan: '', addons: [] });
+    const checkout = useForm<{ plan: string; addons: string[]; product_id: number }>({
+        plan: '',
+        addons: [],
+        product_id: 0,
+    });
     const { busy, run } = useVisitLock();
 
     function startCheckout(target: string) {
         if (checkout.processing) return;
-        checkout.transform((data) => ({ ...data, plan: target }));
+        checkout.transform((data) => ({ ...data, plan: target, product_id: 0 }));
+        checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
+    }
+
+    function payWith(target: string, productId: number) {
+        if (checkout.processing) return;
+        checkout.transform((data) => ({ ...data, plan: target, addons: [], product_id: productId }));
         checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
     }
 
@@ -51,6 +67,8 @@ export default function BillingIndex({
             on ? [...checkout.data.addons, slug] : checkout.data.addons.filter((item) => item !== slug),
         );
     }
+
+    const canPay = tenant_managed && canManage && !subscribed && Boolean(pay_options?.length);
 
     return (
         <Page title={t('Billing')}>
@@ -87,7 +105,7 @@ export default function BillingIndex({
                     </CardContent>
                 </Card>
 
-                {tenant_managed && canManage && (
+                {tenant_managed && canManage && (stripe_enabled || !canPay) && (
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('Upgrade')}</CardTitle>
@@ -132,6 +150,40 @@ export default function BillingIndex({
                                     </Button>
                                 ))}
                             </div>
+                        </CardContent>
+                    </Card>
+                )}
+
+                {canPay && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Pay for a plan')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {(pay_methods ?? []).map((method) => {
+                                const options = (pay_options ?? []).filter(
+                                    (o) => o.currency.toLowerCase() === method.currency.toLowerCase(),
+                                );
+                                if (!options.length) return null;
+                                return (
+                                    <div key={method.id} className="space-y-2">
+                                        <div className="text-sm font-medium">{method.name}</div>
+                                        <div className="flex flex-wrap gap-3">
+                                            {options.map((option) => (
+                                                <Button
+                                                    key={`${method.id}:${option.slug}`}
+                                                    variant={plan.slug === option.slug ? 'outline' : 'default'}
+                                                    disabled={checkout.processing}
+                                                    onClick={() => payWith(option.slug, method.id)}
+                                                >
+                                                    {t(option.name)} · {option.amount.toLocaleString()}{' '}
+                                                    {option.currency.toUpperCase()} / {option.days} {t('days')}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </CardContent>
                     </Card>
                 )}

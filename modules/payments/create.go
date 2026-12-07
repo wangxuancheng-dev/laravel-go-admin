@@ -70,7 +70,7 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 		Source:         in.Source,
 		SourceID:       in.SourceID,
 		Amount:         in.Amount,
-		Currency:       strings.ToLower(strings.TrimSpace(in.Currency)),
+		Currency:       normalizeCurrency(in.Currency),
 		Metadata:       string(meta),
 		IdempotencyKey: in.IdempotencyKey,
 	}

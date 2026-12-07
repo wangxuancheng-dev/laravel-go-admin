@@ -26,3 +26,6 @@ func JSON(r *web.Request) *web.Response {
 	}
 	return web.JSON(doc)
 }
+
+// Spec is the OpenAPI document as written, for tools that generate from it.
+func Spec() []byte { return raw }

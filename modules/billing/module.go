@@ -3,6 +3,7 @@
 package billing
 
 import (
+	laravel "go.laravel.com"
 	"go.laravel.com/routing"
 
 	"app/authz"
@@ -22,6 +23,7 @@ var Module = module.Module{
 		},
 		Routes: routes,
 	},
+	Listeners: []laravel.Listener{laravel.Listen(Renew)},
 }
 
 func routes(route *routing.Router) {

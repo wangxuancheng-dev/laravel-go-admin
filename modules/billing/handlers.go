@@ -31,16 +31,58 @@ func ShowPlan(r *web.Request) *web.Response {
 	return entitlements.ShowMine(r)
 }
 
+// CheckoutForm starts a plan purchase. Without ProductID the plan is bought
+// as a Stripe subscription; with one, a single payment through that platform
+// payment product buys the plan's PayDays.
 type CheckoutForm struct {
-	Plan   string   `json:"plan" transform:"lowercase"`
-	Addons []string `json:"addons"`
+	Plan      string   `json:"plan" transform:"lowercase"`
+	Addons    []string `json:"addons"`
+	ProductID int64    `json:"product_id"`
 }
 
 func (f *CheckoutForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Plan, rule.Required, rule.Func(checkoutOK)),
-		rule.Field(&f.Addons, rule.Max(20), rule.Each(rule.Max(50), rule.Func(addonOK))),
+		rule.Field(&f.Plan, rule.Required, rule.Func(f.checkoutOK)),
+		rule.Field(&f.ProductID, rule.Min(0), rule.Func(f.productOK)),
+		rule.Field(&f.Addons, rule.Max(20), rule.Each(rule.Max(50), rule.Func(f.addonOK))),
 	)
+}
+
+func (f *CheckoutForm) addonOK(ctx context.Context, field validation.Field) error {
+	if f.ProductID > 0 {
+		return field.Fail("Add-ons are only sold with a Stripe subscription.")
+	}
+	return addonOK(ctx, field)
+}
+
+func (f *CheckoutForm) productOK(ctx context.Context, field validation.Field) error {
+	if f.ProductID == 0 {
+		return nil
+	}
+	if _, ok := payProduct(ctx, f.ProductID); !ok {
+		return field.Fail("This payment method can't be used for billing.")
+	}
+	return nil
+}
+
+func (f *CheckoutForm) checkoutOK(ctx context.Context, field validation.Field) error {
+	if f.ProductID == 0 {
+		return checkoutOK(ctx, field)
+	}
+	if !tenancy.Enabled(ctx) || tenancy.From(ctx).Tenant == nil {
+		return field.Fail("Billing requires tenancy")
+	}
+	if subscribedToStripe(*tenancy.From(ctx).Tenant) {
+		return field.Fail("This workspace already has a Stripe subscription. Manage it in the billing portal.")
+	}
+	if _, _, ok := payOffer(ctx, field.String(), f.ProductID); !ok {
+		return field.Fail("This plan can't be bought with that payment method.")
+	}
+	return nil
+}
+
+func subscribedToStripe(tenant models.Tenant) bool {
+	return tenant.StripePaid() || (tenant.StripeSubscriptionID != nil && *tenant.StripeSubscriptionID != "")
 }
 
 func addonOK(ctx context.Context, field validation.Field) error {
@@ -58,8 +100,7 @@ func checkoutOK(ctx context.Context, field validation.Field) error {
 	if !tenancy.Enabled(ctx) || tenancy.From(ctx).Tenant == nil {
 		return field.Fail("Billing requires tenancy")
 	}
-	tenant := tenancy.From(ctx).Tenant
-	if tenant.StripePaid() || (tenant.StripeSubscriptionID != nil && *tenant.StripeSubscriptionID != "") {
+	if subscribedToStripe(*tenancy.From(ctx).Tenant) {
 		return field.Fail("This workspace already has a Stripe subscription. Manage it in the billing portal.")
 	}
 	if !payments.Enabled(paymentProvider) {
@@ -149,7 +190,7 @@ func Show(r *web.Request) *web.Response {
 	var addons, active []addonOption
 	subscribed := false
 	if t := tenancy.From(r).Tenant; t != nil {
-		subscribed = t.StripePaid() || (t.StripeSubscriptionID != nil && *t.StripeSubscriptionID != "")
+		subscribed = subscribedToStripe(*t)
 		offered, err := addonOffers(r)
 		if err != nil {
 			return web.Fail(err)
@@ -161,6 +202,14 @@ func Show(r *web.Request) *web.Response {
 		}
 		active = addonOptions(carried)
 	}
+	var payOptions []payOption
+	var payMethods []payMethod
+	if tenantManaged && !subscribed {
+		var err error
+		if payOptions, payMethods, err = payChoices(r); err != nil {
+			return web.Fail(err)
+		}
+	}
 	return inertia.Render("admin/billing/Index", inertia.Props{
 		"plan":            planOption{Slug: plan, Name: current.Name},
 		"offers":          options,
@@ -170,6 +219,8 @@ func Show(r *web.Request) *web.Response {
 		"tenant_managed":  tenantManaged,
 		"stripe_enabled":  payments.Enabled(paymentProvider),
 		"stripe_customer": stripeCustomer,
+		"pay_options":     payOptions,
+		"pay_methods":     payMethods,
 	})
 }
 
@@ -196,6 +247,9 @@ func Checkout(r *web.Request) *web.Response {
 	form, err := r.Validate[CheckoutForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.ProductID > 0 {
+		return checkoutWithProduct(r, form)
 	}
 	tenant := tenancy.From(r).Tenant
 	plan, _ := offer(r, form.Plan)

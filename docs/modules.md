@@ -12,20 +12,31 @@ modules/
   tasks/                second sample module (sortable list + bulk actions)
   announcements/        workspace announcements with read state and pinning; platform broadcasts copied into every tenant
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
-  payments/             foundation: payment core (create / notify / portal), credentials, products, tenant grants, C-end offerings, platform bank codes
+  payments/             foundation: payment core (create / notify / portal / refund / reconcile), credentials, products, tenant grants, C-end offerings, platform bank codes
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
-  billing/              “My plan”; checkout/portal through payments (Stripe today)
+  orders/               C-end orders (`storefront_orders`): public create + pay, settled by the payments Paid / Failed events; admin list and cancel
+  wallet/               feature: balance ledger (wallet_accounts, wallet_entries) fed by the payment core's events; /wallet page
+  billing/              “My plan”; checkout/portal through payments (Stripe), or a one-off payment through a billing-scoped platform product that extends the plan
   platform/             foundation: platform console (tenants, operations, plans, entitlements)
   smtp/                 plugin module: SMTP mailer, a workspace's own mail server (plan feature: custom_mail)
   feishu/               plugin module: a workspace's Feishu group and Feishu login app
   dingtalk/             plugin module: a workspace's DingTalk group and DingTalk login app
+  wecom/                plugin module: a workspace's WeCom group and WeCom login app
+  oss/, cos/            plugin modules: Aliyun OSS and Tencent COS storage disks (S3-compatible, from env)
   telegram/             plugin module: a workspace's Telegram chat for team alerts
+  sms/                  plugin module: SMS code login / password reset, SMS alerts (Aliyun, Tencent)
   stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
+  wechatpay/            plugin module: WeChat Pay native / JSAPI / H5 collect as a PaymentProvider
+  alipay/               plugin module: Alipay page / wap / QR collect as a PaymentProvider
   payagg/               plugin module: JustPay-like aggregator (Ocean / 海洋支付 first)
 ```
 
 Platform and tenant each keep payment credentials and products. Platform grants products to a tenant (`tenant_payment_products`); the tenant enables C-end methods in `payment_offerings` (`source` = `platform` or `local`). Visitors list and pay via `/pay` and `/api/public/v1/payments/*`. Platform owns the bank-code catalogue (`payments.Banks`, VN for channels that need bank selection); Ocean maps `VN_VCB` → `VCB`. Other currencies leave `requires_bank` off—no mapping in the payment package.
+
+Orders (`modules/orders`) sit on top: `POST /api/public/v1/orders` (`source`, `source_id`, `amount` in whole currency units, `product` snapshot `{sku, name, quantity}`, optional `metadata`) stores an order, then creates the collect payment with `source=order`, `source_id` = order id and `order_id` in its metadata. The module's listeners on `payments.Paid` / `payments.Failed` (registered through `Module.Listeners`) mark the order, after checking amount and currency; `GET /api/public/v1/orders/{number}` reports its status.
+
+Billing renewals through payment products: the platform prices a plan for them (Platform → Plans: payment price, currency, days per payment) and marks products `scope_use` billing or both. `/billing` then lists those products next to Stripe; checkout calls `payments.CollectBillingProduct` on the platform database with the channel's callback on the platform host, and the `billing.Renew` listener extends the plan's expiry on `Paid`, from the current expiry while the same plan is still running. A workspace with a Stripe subscription renews through Stripe only.
 
 ## Declaring a module
 
@@ -60,6 +71,7 @@ var Module = module.Module{
 | `Module.APIScopes` | Public scopes API client keys may request for the module's routes, and the permissions each grants (`internal/apiscope` collects them). |
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
+| `Listeners` | Event listeners (`laravel.Listen(fn)`) added to `listeners.All` at boot, for a feature module that reacts to another's events (orders and billing listen to `payments.Paid`). |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `modules/<module>/<page>.tsx`. |
 | `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
 | `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels. See [plugins.md](plugins.md#hooks). |
@@ -190,3 +202,9 @@ Tests assert the event with `eventtest.New(client, eventtest.Only(...))` and cal
 ## Sample: settings
 
 `modules/settings` is a typical admin “workspace settings” package: a `settings` key/value table, Inertia edit form, and `GET`/`PUT /api/v1/settings` guarded by `settings.view` / `settings.manage`. Editors can view; only admins (or roles granted `settings.manage`) can update. Demo seed writes defaults via `Module.Demo`.
+
+## Refunds and the wallet
+
+The payment core records refunds in `payment_refunds`: `payments.RefundPayment` refunds part or all of a paid payment, through the channel's `PaymentProvider.Refund` when it has one, or as a manual record (money returned outside the system) when the caller says so. Amounts are in the channel's unit like the payment's, and a payment whose refunds add up to its amount becomes `refunded`. A channel without a refund API refuses a non-manual refund rather than pretend. `payments.ReconcilePending` asks the channel's `Query` about payments still pending past a cutoff and applies the answer through the same idempotent `ApplyUpdate` as a callback. Both are on the admin page `/payments` (`payments.view`; refunds and reconciling need `payments.manage`).
+
+`modules/wallet` is a feature module that imports the core and is imported by nothing else: it listens to `payments.Paid` (credit, less a reported fee), `payments.PayoutSucceedEvent` and `payments.Refunded` (debits) through `Module.Listeners`. Each posting has a unique key (`payment:{id}:paid`, `payout:{id}:succeed`, `refund:{id}`), so a replayed event changes nothing. An account is one currency in one channel unit (`scale`), so channels that count differently never mix. Billing payments are the platform's money, not the workspace's, and are skipped.

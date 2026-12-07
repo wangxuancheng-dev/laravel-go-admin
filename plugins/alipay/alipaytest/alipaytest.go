@@ -1,0 +1,133 @@
+// Package alipaytest signs Alipay notifications and responses, and checks
+// request signatures, so tests can play Alipay without the network.
+package alipaytest
+
+import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// Keys are an application key pair and a stand-in for Alipay's own pair.
+type Keys struct {
+	AppPrivatePEM   string
+	AppPublicPEM    string
+	AlipayPublicPEM string
+	alipayPrivate   *rsa.PrivateKey
+}
+
+var (
+	once   sync.Once
+	shared Keys
+)
+
+// NewKeys returns RSA key pairs, generated once per test binary.
+func NewKeys(t testing.TB) Keys {
+	t.Helper()
+	once.Do(func() {
+		app, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			panic(err)
+		}
+		ali, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			panic(err)
+		}
+		priv, _ := x509.MarshalPKCS8PrivateKey(app)
+		apub, _ := x509.MarshalPKIXPublicKey(&app.PublicKey)
+		lpub, _ := x509.MarshalPKIXPublicKey(&ali.PublicKey)
+		shared = Keys{
+			AppPrivatePEM:   string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: priv})),
+			AppPublicPEM:    string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: apub})),
+			AlipayPublicPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: lpub})),
+			alipayPrivate:   ali,
+		}
+	})
+	return shared
+}
+
+func content(p map[string]string, skip ...string) string {
+	keys := make([]string, 0, len(p))
+	for k, v := range p {
+		if v == "" || k == "sign" || contains(skip, k) {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = k + "=" + p[k]
+	}
+	return strings.Join(parts, "&")
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+func (k Keys) alipaySign(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	sig, _ := rsa.SignPKCS1v15(rand.Reader, k.alipayPrivate, crypto.SHA256, sum[:])
+	return base64.StdEncoding.EncodeToString(sig)
+}
+
+// Notification signs form fields as Alipay would POST them.
+func (k Keys) Notification(fields map[string]string) url.Values {
+	signed := map[string]string{"sign_type": "RSA2"}
+	for key, v := range fields {
+		signed[key] = v
+	}
+	form := url.Values{}
+	for key, v := range signed {
+		form.Set(key, v)
+	}
+	form.Set("sign", k.alipaySign(content(signed, "sign_type")))
+	return form
+}
+
+// Response builds the signed envelope Alipay answers a method call with.
+func (k Keys) Response(method string, node map[string]any) []byte {
+	raw, _ := json.Marshal(node)
+	key := strings.ReplaceAll(method, ".", "_") + "_response"
+	return []byte(fmt.Sprintf(`{%q:%s,"sign":%q}`, key, raw, k.alipaySign(string(raw))))
+}
+
+// VerifyRequest checks the application's signature on request parameters (a
+// form body or a page-pay URL's query).
+func (k Keys) VerifyRequest(params url.Values) error {
+	flat := map[string]string{}
+	for key := range params {
+		flat[key] = params.Get(key)
+	}
+	block, _ := pem.Decode([]byte(k.AppPublicPEM))
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return err
+	}
+	sig, err := base64.StdEncoding.DecodeString(flat["sign"])
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256([]byte(content(flat)))
+	if err := rsa.VerifyPKCS1v15(pub.(*rsa.PublicKey), crypto.SHA256, sum[:], sig); err != nil {
+		return fmt.Errorf("bad request signature: %w", err)
+	}
+	return nil
+}

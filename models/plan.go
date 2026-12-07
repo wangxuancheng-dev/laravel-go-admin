@@ -20,6 +20,12 @@ type Plan struct {
 	Tier string `json:"tier"`
 	// StripePrice is the Stripe price a subscription to the plan is billed at.
 	StripePrice string `json:"stripe_price"`
+	// PayAmount is the price, in whole PayCurrency units, of PayDays of the
+	// plan when a tenant pays with a payment product instead of Stripe; 0
+	// means the plan can't be bought that way.
+	PayAmount   int64  `json:"pay_amount" db:",default"`
+	PayCurrency string `json:"pay_currency" db:",default"`
+	PayDays     int    `json:"pay_days" db:",default"`
 	// SelfServe offers the plan to tenants at checkout.
 	SelfServe bool      `json:"self_serve"`
 	Sort      int       `json:"sort"`

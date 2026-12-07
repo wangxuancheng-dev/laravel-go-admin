@@ -34,40 +34,20 @@
 
 ## Done (continued)
 
-- DingTalk plugin (`plugins/dingtalk` + `modules/dingtalk`), mirroring Feishu: OAuth login with the `DINGTALK_*` app on the platform and each workspace's own app (trusted by corp ID), and signed custom group bot alerts (`dingtalk-bot`) to a workspace's group (Settings) and the operators' (`DINGTALK_BOT_WEBHOOK`, `DINGTALK_BOT_WEBHOOKS`); `LoginProvider.Platform` lets a module run a provider the framework's OAuth2 can't
+- WeChat Pay and Alipay plugins (`plugins/wechatpay` + `modules/wechatpay`, `plugins/alipay` + `modules/alipay`): CNY collect (native/JSAPI/H5 / page/wap/QR), notify, query, and `PaymentProvider.Refund`
+- DingTalk and WeCom plugins: OAuth login + signed group bots (mirror Feishu)
+- Announcements (tenant + platform broadcast), workspace logo / watermark overlay
+- Richer Stripe catalog: add-ons, invoices UI, `STRIPE_AUTOMATIC_TAX`
+- Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL env; discoverable passkeys
+- SMS plugin (Aliyun / Tencent): login and password-reset codes, alerts, `Module.GuestRoutes`
+- C-end orders (`modules/orders`) settled by `payments.Paid`/`Failed`
+- Billing renewal via payment products (`pay_amount` / `pay_currency` / `pay_days` + `billing.Renew`)
+- Payment refunds / reconcile admin (`payment_refunds`, `/payments`) and wallet ledger (`modules/wallet`)
+- Aliyun OSS / Tencent COS as S3-compatible disks (`Module.Configure`)
+- Reverb docs (`docs/realtime.md`); `openapi:sdk`; `plugin:install` / `plugin:remove`
 
-- Announcements (`modules/announcements`): in-tenant posts (Markdown with `media.SyncUsages`, pinning, per-user read state, `announcement.published` notifications to users who can read them) and platform broadcasts (`/platform/announcements`) that a queued `Broadcast` job copies into every tenant, keeps in sync and notifies once
-- Workspace logo (settings + crop on upload, login/sidebar, `media.SyncIDs`) and optional logo overlay on image watermarks
-- Richer Stripe catalog: platform add-ons (`plan_addons`, Platform → Add-ons) bought together with a plan as extra checkout line items, `tenant_addons` kept in sync from subscription webhooks (the base plan is the item priced as a plan, the rest are add-ons); tenant invoices page (`/billing/invoices`, `billing.view`) through the payment provider's `Invoices` hook; `STRIPE_AUTOMATIC_TAX=true` turns on Stripe Tax at checkout
+## Next
 
-- Scheduled tasks page (platform console, System): the scheduler's tasks (`commands.Tasks`) with frequency, last run time, duration and result, plus a manual "Run now" for operators who manage tenants; runs are stored in `scheduled_task_runs` (90 days)
-- Health and metrics on `Routes.Bare` (no session, CSRF, host check or IP allowlist): `/up` and `/healthz` liveness, `/readyz` checking the database, queue and storage (503 with per-check status), and Prometheus `/metrics` (`http_requests_total` by route pattern, `queue_jobs` backlog and `tenants` by status refreshed by the `metrics-refresh` tick; optional `METRICS_TOKEN` bearer); the Docker Compose `app` service health-checks `/readyz`
-- Sentry plugin (`plugins/sentry` + `modules/sentry`): with `SENTRY_DSN` set, server errors open issues through the report hook and error log lines are sent, tagged with the request ID; empty DSN is a no-op. OpenTelemetry traces use the framework's `OTEL_*` variables (documented in `.env.example`)
-- Discoverable passkeys: registration requires a resident key; login supports conditional mediation / autofill (`POST /passkeys/login/conditional-options` + `username webauthn` on the email field) while the email + button path remains
-
-## Next (by priority)
-
-Dual market (CN + intl). Plugins follow `plugins/feishu` / `plugins/dingtalk` / `plugins/smtp`.
-
-### P0 — monetize & reach people
-
-1. **SMS** (Aliyun / Tencent first; Twilio-shaped adapter later): codes for login, password reset, and alerts
-2. **WeChat Pay / Alipay** as dedicated payment plugins (Stripe already covers intl)
-3. **C-end order payments**: bind `order_id` / SKU on collect, mark paid on notify (offerings exist; business order layer does not)
-
-### P1 — close the billing loop
-
-4. **Billing renewal via payment products** (not only Stripe): point checkout at `scope_use=billing` products / CN rails
-5. **More `payagg` drivers** + optional refund / reconciliation
-6. **Wallet / top-up UI** on collect + payout events
-
-### P2 — nice-to-have integrations
-
-7. **WeCom** (optional): login + bot, mirror Feishu/DingTalk — only if customers demand it; DingTalk + Feishu + Telegram cover most teams
-8. **Aliyun OSS / Tencent COS** native driver — only for native signing / CDN auth; S3-compatible mode already works
-
-## Later
-
-- Optional Reverb fan-out beyond SSE
-- Generated SDKs from OpenAPI
-- Plugin marketplace (source-level, install means rebuild and redeploy): extract the `internal/module` hooks and the foundation APIs plugins use into a public SDK module so a plugin can ship its package, app module and frontend sections from its own repository; `plugin:install` / `plugin:remove` commands that do the steps in `docs/plugins.md` (go.mod, the `bootstrap` line, frontend files, env vars); signing or review before listing third-party plugins, since they run in-process with full access. Start after SMS and the CN payment plugins have settled the hooks
+- More `payagg` channel drivers as customers need them (Ocean stays without native refund until the aggregator documents it)
+- WeChat / Alipay statement download and refund notify webhooks
+- Twilio-shaped SMS driver; third-party plugin signing / review for a public marketplace

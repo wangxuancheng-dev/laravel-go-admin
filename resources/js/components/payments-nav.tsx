@@ -6,7 +6,7 @@ import { cn, useBase, useCan } from '@/lib/utils';
 type Tab = { href: string; label: string; manage?: boolean };
 
 /** In-page tabs shared by payment console pages. */
-export function PaymentsNav({ active }: { active: 'credentials' | 'products' | 'offerings' | 'banks' }) {
+export function PaymentsNav({ active }: { active: 'payments' | 'credentials' | 'products' | 'offerings' | 'banks' }) {
     const t = useT();
     const base = useBase();
     const can = useCan();
@@ -14,6 +14,7 @@ export function PaymentsNav({ active }: { active: 'credentials' | 'products' | '
     const isPlatform = consoleName === 'platform';
 
     const tabs: Tab[] = [
+        ...(!isPlatform ? [{ href: `${base}/payments`, label: t('Payments') }] : []),
         { href: `${base}/payments/credentials`, label: t('Credentials') },
         { href: `${base}/payments/products`, label: t('Products') },
         ...(!isPlatform ? [{ href: `${base}/payments/offerings`, label: t('C-end methods'), manage: true }] : []),

@@ -13,6 +13,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/loginsec"
+	"app/internal/module"
 	"app/internal/pwned"
 	"app/internal/tenancy"
 	"app/mails"
@@ -63,7 +64,12 @@ func Edit(r *web.Request) *web.Response {
 			passkeys = rows
 		}
 	}
+	sections, err := module.Sections(r, tenancy.ScopeOf(r), "profile")
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/profile/Edit", inertia.Props{
+		"sections":            sections,
 		"user":                user,
 		"avatar_url":          AvatarURL(r, user.Avatar),
 		"two_factor_enabled":  user != nil && user.HasTwoFactor(),

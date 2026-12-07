@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/internal/loginsec"
+	"app/internal/module"
 	"app/internal/pwned"
 	"app/internal/tenancy"
 )
@@ -41,7 +42,11 @@ func (f *NewPassword) Rules() validation.Rules {
 }
 
 func ShowForgotPassword(r *web.Request) *web.Response {
-	return inertia.Render("auth/ForgotPassword", nil)
+	sections, err := module.Sections(r, tenancy.ScopeOf(r), "forgot-password")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("auth/ForgotPassword", inertia.Props{"sections": sections})
 }
 
 func SendResetLink(r *web.Request) *web.Response {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 )
 
 // ErrUnsupported means this driver does not implement the called operation.
@@ -101,6 +102,57 @@ type ConfirmParse struct {
 	Raw      map[string]string
 }
 
+// RefundRequest asks the channel to return money for a paid collect. Amount
+// is in the channel's unit (as stored on the host's payment row).
+type RefundRequest struct {
+	PaymentID   int64
+	RefundID    int64 // host's refund row, the channel's idempotency key
+	ProviderRef string
+	MerchantSn  string
+	Amount      int64
+	Currency    string
+	Reason      string
+	Params      map[string]string
+}
+
+// RefundResult is the channel's accept of a refund. Status is "refunded" when
+// the money has moved, "pending" while the channel still processes it.
+type RefundResult struct {
+	ProviderRef string
+	Status      string
+	Raw         map[string]string
+}
+
+// ReconcileRequest asks for the channel's own statement of orders in a window.
+type ReconcileRequest struct {
+	From, To time.Time
+	Currency string
+	Params   map[string]string
+}
+
+// ReconcileItem is one order on the channel's statement.
+type ReconcileItem struct {
+	Kind        string // collect | payout | refund
+	ProviderRef string
+	MerchantSn  string
+	Status      string
+	Amount      int64
+	Fee         int64
+	Currency    string
+}
+
+// Unsupported is embedded by drivers that implement neither refunds nor a
+// statement, so a new channel only writes what its API documents.
+type Unsupported struct{}
+
+func (Unsupported) Refund(context.Context, Config, RefundRequest) (RefundResult, error) {
+	return RefundResult{}, ErrUnsupported
+}
+
+func (Unsupported) Reconcile(context.Context, Config, ReconcileRequest) ([]ReconcileItem, error) {
+	return nil, ErrUnsupported
+}
+
 // Driver is one payment channel. Hosts adapt this to their own HTTP/DB layer.
 // Methods the channel does not support should return ErrUnsupported.
 type Driver interface {
@@ -122,4 +174,19 @@ type Driver interface {
 
 	Balance(ctx context.Context, cfg Config) ([]Balance, error)
 	ParsePayoutConfirm(r *http.Request, cfg Config) (ConfirmParse, error)
+
+	// Refund and Reconcile are advertised through Capabilities ("refund",
+	// "reconcile"); embed Unsupported until the channel documents them.
+	Refund(ctx context.Context, cfg Config, req RefundRequest) (RefundResult, error)
+	Reconcile(ctx context.Context, cfg Config, req ReconcileRequest) ([]ReconcileItem, error)
+}
+
+// Supports reports whether d lists capability.
+func Supports(d Driver, capability string) bool {
+	for _, c := range d.Capabilities() {
+		if c == capability {
+			return true
+		}
+	}
+	return false
 }

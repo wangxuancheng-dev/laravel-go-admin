@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
 )
@@ -126,6 +127,11 @@ type Module struct {
 	// carry no console prefix, so a route both consoles need is registered
 	// once here rather than in each Console.API.
 	SharedAPI func(route *routing.Router)
+	// GuestRoutes registers pages and posts for people who are signed out, on
+	// either console's host: another way to sign in, such as an SMS code. They
+	// sit beside /login, so signed-in users are sent home and the IP
+	// allowlist applies.
+	GuestRoutes func(route *routing.Router)
 	// Features are the plan entitlements the module gates its tenant pages,
 	// API routes and menus behind.
 	Features []Feature
@@ -135,10 +141,17 @@ type Module struct {
 	APIScopes []APIScope
 	// Demo seeds sample data for local development; it never runs when provisioning a tenant.
 	Demo func(ctx context.Context) error
+	// Listeners are the module's event listeners, added to listeners.All at
+	// boot (a feature module's code can't be imported by that package).
+	Listeners []laravel.Listener
 
 	// Packages builds the framework packages the module installs: a plugin's
 	// package (docs/plugins.md).
 	Packages func() []laravel.Package
+	// Configure changes the framework's configuration before it is final,
+	// such as adding a storage disk: a package's Register can't, because
+	// the configuration is already final by then.
+	Configure func(cfg *config.Config, env *config.Env)
 	// GroupChannels, LoginProviders, WorkspaceMail and PaymentProviders are
 	// hooks a plugin's module fills in; see hooks.go.
 	GroupChannels    []GroupChannel
@@ -191,6 +204,14 @@ func Roles(scope Scope) []Role {
 	var all []Role
 	for _, m := range registered {
 		all = append(all, m.console(scope).Roles...)
+	}
+	return all
+}
+
+func Listeners() []laravel.Listener {
+	var all []laravel.Listener
+	for _, m := range registered {
+		all = append(all, m.Listeners...)
 	}
 	return all
 }
@@ -286,6 +307,15 @@ func MountPublicAPI(route *routing.Router) {
 	for _, m := range registered {
 		if m.Tenant.PublicAPI != nil {
 			m.Tenant.PublicAPI(route)
+		}
+	}
+}
+
+// MountGuest registers every module's routes for signed-out visitors.
+func MountGuest(route *routing.Router) {
+	for _, m := range registered {
+		if m.GuestRoutes != nil {
+			m.GuestRoutes(route)
 		}
 	}
 }

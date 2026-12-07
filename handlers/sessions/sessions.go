@@ -17,6 +17,7 @@ import (
 	"app/handlers/twofactor"
 	"app/internal/captcha"
 	"app/internal/loginsec"
+	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -26,6 +27,11 @@ import (
 func Create(r *web.Request) *web.Response {
 	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
 	props["social_providers"] = sociallogin.Providers(r)
+	sections, err := module.Sections(r, tenancy.ScopeOf(r), "login")
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["sections"] = sections
 	return inertia.Render("auth/Login", props)
 }
 

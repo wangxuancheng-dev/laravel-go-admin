@@ -60,6 +60,10 @@ func notify(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
+## Refund and reconciliation
+
+Both are optional. A driver that has a documented endpoint implements `Refund` (`RefundRequest` → `RefundResult`) and `Reconcile` (`ReconcileRequest` → `[]ReconcileItem`, the channel's statement for a time range) and lists `"refund"` / `"reconcile"` in `Capabilities`. Every other driver embeds `payagg.Unsupported`, which answers `ErrUnsupported`; `payagg.Supports(d, "refund")` tells a host whether to call. Ocean's integration docs list neither, so it embeds `Unsupported` and the host records a manual refund and reconciles by querying pending orders.
+
 ## HTTP client
 
 Ocean uses `ocean.HTTPClient` (`net/http`). Tests or hosts that already fake outbound HTTP can point it at their transport:

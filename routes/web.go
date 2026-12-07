@@ -59,6 +59,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/forgot-password", passwords.SendResetLink)
 			route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
 			route.Post("/reset-password", passwords.ResetPassword)
+
+			module.MountGuest(route)
 		})
 
 		route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")

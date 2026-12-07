@@ -12,13 +12,19 @@ require (
 	go.laravel.com v0.1.1
 	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
+	plugins/alipay v0.0.0
+	plugins/cos v0.0.0
 	plugins/dingtalk v0.0.0
 	plugins/feishu v0.0.0
 	plugins/payagg v0.0.0
 	plugins/sentry v0.0.0
+	plugins/sms v0.0.0
 	plugins/smtp v0.0.0
 	plugins/stripe v0.0.0
 	plugins/telegram v0.0.0
+	plugins/wechatpay v0.0.0
+	plugins/oss v0.0.0
+	plugins/wecom v0.0.0
 )
 
 require (
@@ -85,14 +91,26 @@ require (
 // published and required at a version.
 replace plugins/dingtalk => ./plugins/dingtalk
 
+replace plugins/wecom => ./plugins/wecom
+
 replace plugins/feishu => ./plugins/feishu
 
 replace plugins/payagg => ./plugins/payagg
+
+replace plugins/sms => ./plugins/sms
 
 replace plugins/smtp => ./plugins/smtp
 
 replace plugins/stripe => ./plugins/stripe
 
+replace plugins/wechatpay => ./plugins/wechatpay
+
+replace plugins/alipay => ./plugins/alipay
+
 replace plugins/telegram => ./plugins/telegram
 
 replace plugins/sentry => ./plugins/sentry
+
+replace plugins/oss => ./plugins/oss
+
+replace plugins/cos => ./plugins/cos

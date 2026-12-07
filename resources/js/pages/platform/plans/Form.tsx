@@ -16,6 +16,9 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
         name: plan?.name ?? '',
         based_on: plans[0]?.slug ?? '',
         stripe_price: plan?.stripe_price ?? '',
+        pay_amount: plan?.pay_amount ?? 0,
+        pay_currency: plan?.pay_currency ?? '',
+        pay_days: plan?.pay_days ?? 30,
         self_serve: plan?.self_serve ?? false,
         sort: plan?.sort ?? (plans.at(-1)?.sort ?? 0) + 10,
     });
@@ -73,10 +76,41 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                             onChange={(e) => form.setData('stripe_price', e.target.value)}
                             error={form.errors.stripe_price}
                         />
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <TextField
+                                id="pay_amount"
+                                type="number"
+                                min={0}
+                                label={t('Payment price')}
+                                hint={t('Whole currency units for one period; 0 turns payment products off.')}
+                                value={form.data.pay_amount}
+                                onChange={(e) => form.setData('pay_amount', Number(e.target.value) || 0)}
+                                error={form.errors.pay_amount}
+                            />
+                            <TextField
+                                id="pay_currency"
+                                label={t('Currency')}
+                                placeholder="vnd"
+                                value={form.data.pay_currency}
+                                onChange={(e) => form.setData('pay_currency', e.target.value)}
+                                error={form.errors.pay_currency}
+                            />
+                            <TextField
+                                id="pay_days"
+                                type="number"
+                                min={1}
+                                label={t('Days per payment')}
+                                value={form.data.pay_days}
+                                onChange={(e) => form.setData('pay_days', Number(e.target.value) || 0)}
+                                error={form.errors.pay_days}
+                            />
+                        </div>
                         <SwitchField
                             id="self_serve"
                             label={t('Offer at checkout')}
-                            description={t('Tenants can subscribe to it themselves; it needs a Stripe price.')}
+                            description={t(
+                                'Tenants can subscribe to it themselves; it needs a Stripe price or a payment price.',
+                            )}
                             checked={form.data.self_serve}
                             onCheckedChange={(checked) => form.setData('self_serve', checked)}
                         />

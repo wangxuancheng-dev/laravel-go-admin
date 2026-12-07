@@ -1,0 +1,378 @@
+package sms_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"net/url"
+	"strings"
+	"testing"
+
+	"go.laravel.com/config"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/actions"
+	"app/internal/module"
+	"app/internal/tenancy"
+	"app/models"
+	"app/modules/sms"
+	"app/tests"
+)
+
+const (
+	number     = "13800138000"
+	e164Number = "+8613800138000"
+	newSecret  = "Zx9-Quartz-Lantern-42"
+)
+
+var gatewayEnv = map[string]string{
+	"SMS_DRIVER":                   "aliyun",
+	"SMS_SIGN_NAME":                "Acme",
+	"SMS_TEMPLATE_CODE":            "SMS_1000",
+	"SMS_TEMPLATE_ALERT":           "SMS_2000",
+	"ALIYUN_SMS_ACCESS_KEY_ID":     "LTAI-demo",
+	"ALIYUN_SMS_ACCESS_KEY_SECRET": "aliyun-secret",
+}
+
+func env(extra map[string]string) laraveltest.Option {
+	merged := map[string]string{"SMS_LOGIN": "true"}
+	for k, v := range gatewayEnv {
+		merged[k] = v
+	}
+	for k, v := range extra {
+		merged[k] = v
+	}
+	return laraveltest.Env(merged)
+}
+
+// gateway answers every Aliyun request as accepted and records it.
+func gateway(client *laraveltest.Client) *httpclienttest.Fake {
+	return httpclienttest.New(client).PreventStrayRequests().
+		Respond("dysmsapi.aliyuncs.com/*", httpclienttest.JSON(map[string]any{"Code": "OK", "Message": "OK"}))
+}
+
+func form(t *testing.T, req *httpclienttest.Request) url.Values {
+	t.Helper()
+	values, err := url.ParseQuery(string(req.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return values
+}
+
+// lastCode is the verification code in the most recent text.
+func lastCode(t *testing.T, api *httpclienttest.Fake) string {
+	t.Helper()
+	sent := api.Sent()
+	if len(sent) == 0 {
+		t.Fatal("nothing was texted")
+	}
+	var params map[string]string
+	if err := json.Unmarshal([]byte(form(t, sent[len(sent)-1]).Get("TemplateParam")), &params); err != nil {
+		t.Fatal(err)
+	}
+	return params["code"]
+}
+
+// bound gives user a verified number, as the Profile form would.
+func bound(t *testing.T, ctx context.Context, user models.User, phone string) {
+	t.Helper()
+	row := sms.Phone{UserID: user.ID, Phone: phone, VerifiedAt: date.Now(ctx)}
+	if err := model.Create(ctx, &row); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAdminBindsANumberWithACodeTextedToIt(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	api := gateway(client)
+	acting := client.ActingAs(&admin)
+
+	acting.Post("/profile/phone/code", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/profile")
+	api.AssertSentCount(1)
+	if sent := form(t, api.Sent()[0]); sent.Get("PhoneNumbers") != number || sent.Get("TemplateCode") != "SMS_1000" || sent.Get("SignName") != "Acme" {
+		t.Fatalf("sent %v", sent)
+	}
+
+	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {"wrong"}}).AssertInvalid("code")
+	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
+
+	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertRedirect("/profile")
+	client.AssertDatabaseHas("sms_phones", db.Values{"user_id": admin.ID, "phone": e164Number})
+
+	page := acting.Get("/profile").AssertOK()
+	section := tests.Section(t, page, "sms")
+	if section["has_phone"] != true || section["phone"] != "+86138****8000" || strings.Contains(page.Body, number) {
+		t.Fatalf("section = %v", section)
+	}
+
+	acting.Delete("/profile/phone").AssertRedirect("/profile")
+	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
+}
+
+func TestACodeCannotBindANumberAnotherAccountHolds(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	editor := tests.UserWith(t, client, "editor@example.com", "settings.view")
+	bound(t, client.Context(), editor, e164Number)
+	api := gateway(client)
+	acting := client.ActingAs(&admin)
+
+	acting.Post("/profile/phone/code", url.Values{"phone": {number}}).AssertRedirect("/profile")
+	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertInvalid("phone")
+
+	client.AssertDatabaseHas("sms_phones", db.Values{"user_id": editor.ID})
+	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
+}
+
+func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	api := gateway(client)
+	guest := client.NewBrowser()
+
+	guest.From("/login").Post("/sms/login/code", url.Values{"phone": {"138-0013-8000"}}).AssertRedirectBack().
+		AssertFlash("status", "If that number is registered, we've texted it a code.")
+	api.AssertSentCount(1)
+	code := lastCode(t, api)
+
+	guest.Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect("/dashboard")
+	guest.Get("/dashboard").AssertOK()
+
+	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
+}
+
+func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", env(nil))
+	api := gateway(client)
+
+	client.NewBrowser().From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack().
+		AssertFlash("status", "If that number is registered, we've texted it a code.")
+	api.AssertNothingSent()
+
+	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {"123456"}}).AssertInvalid("code")
+}
+
+func TestADisabledAccountIsNotTexted(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	if err := model.Update(client.Context(), &admin, db.Values{"disabled_at": date.Now(client.Context())}); err != nil {
+		t.Fatal(err)
+	}
+	api := gateway(client)
+
+	client.NewBrowser().From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack()
+
+	api.AssertNothingSent()
+}
+
+func TestWrongCodesNeverSignIn(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	api := gateway(client)
+	guest := client.NewBrowser()
+	guest.From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack()
+	code := lastCode(t, api)
+
+	for range 5 {
+		guest.Post("/sms/login", url.Values{"phone": {number}, "code": {"wrong"}}).AssertInvalid("code")
+	}
+
+	guest.Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
+	guest.Get("/dashboard").AssertRedirect("/login")
+}
+
+func TestAskingForCodesIsRateLimited(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	api := gateway(client)
+	guest := client.NewBrowser().From("/login")
+
+	guest.Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack()
+	guest.Post("/sms/login/code", url.Values{"phone": {number}}).AssertInvalid("phone")
+
+	api.AssertSentCount(1)
+}
+
+func TestAGatewayFailureIsReportedWithoutLeavingACodeBehind(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	httpclienttest.New(client).Respond("dysmsapi.aliyuncs.com/*", httpclienttest.FailedConnection())
+
+	client.NewBrowser().From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertInvalid("phone")
+}
+
+func TestSignInByTextIsOffUntilSMSLoginIsSet(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(map[string]string{"SMS_LOGIN": "false"}))
+	bound(t, client.Context(), admin, e164Number)
+	api := gateway(client)
+
+	if _, ok := tests.FindSection(client.NewBrowser().Get("/login").AssertOK(), "sms"); ok {
+		t.Fatal("the login page offers SMS")
+	}
+	client.NewBrowser().Post("/sms/login/code", url.Values{"phone": {number}}).AssertNotFound()
+	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {"123456"}}).AssertNotFound()
+	api.AssertNothingSent()
+
+	on, _ := tests.Seeded(t, "admin@example.com", env(nil))
+	if _, ok := tests.FindSection(on.NewBrowser().Get("/login").AssertOK(), "sms"); !ok {
+		t.Fatal("the login page lacks the SMS section")
+	}
+}
+
+func TestNothingIsOfferedWithoutAGateway(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"SMS_LOGIN": "true"}))
+
+	for _, path := range []string{"/login", "/forgot-password"} {
+		if _, ok := tests.FindSection(client.NewBrowser().Get(path).AssertOK(), "sms"); ok {
+			t.Errorf("%s offers SMS", path)
+		}
+	}
+	client.NewBrowser().Post("/sms/login/code", url.Values{"phone": {number}}).AssertNotFound()
+	if _, ok := tests.FindSection(client.ActingAs(&admin).Get("/profile").AssertOK(), "sms"); ok {
+		t.Error("Profile offers a number form")
+	}
+}
+
+func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	bound(t, client.Context(), admin, e164Number)
+	api := gateway(client)
+	guest := client.NewBrowser().From("/forgot-password")
+
+	if _, ok := tests.FindSection(guest.Get("/forgot-password").AssertOK(), "sms"); !ok {
+		t.Fatal("the page lacks the SMS section")
+	}
+	guest.Post("/sms/password/code", url.Values{"phone": {number}}).AssertRedirectBack()
+	code := lastCode(t, api)
+	guest.Put("/sms/password", url.Values{
+		"phone": {number}, "code": {"wrong"}, "password": {newSecret}, "password_confirmation": {newSecret},
+	}).AssertInvalid("code")
+	guest.Put("/sms/password", url.Values{
+		"phone": {number}, "code": {code}, "password": {"short"}, "password_confirmation": {"short"},
+	}).AssertInvalid("password")
+
+	guest.Put("/sms/password", url.Values{
+		"phone": {number}, "code": {code}, "password": {newSecret}, "password_confirmation": {newSecret},
+	}).AssertRedirect("/login").AssertFlash("status", "Your password has been reset.")
+
+	client.NewBrowser().Post("/login", url.Values{"email": {"admin@example.com"}, "password": {newSecret}}).AssertRedirect("/dashboard")
+	client.NewBrowser().Put("/sms/password", url.Values{
+		"phone": {number}, "code": {code}, "password": {"Another-Secret-77"}, "password_confirmation": {"Another-Secret-77"},
+	}).AssertInvalid("code")
+}
+
+func TestPasswordResetByTextCanBeSwitchedOff(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(map[string]string{"SMS_PASSWORD_RESET": "false"}))
+	bound(t, client.Context(), admin, e164Number)
+
+	client.NewBrowser().Post("/sms/password/code", url.Values{"phone": {number}}).AssertNotFound()
+	if _, ok := tests.FindSection(client.NewBrowser().Get("/forgot-password").AssertOK(), "sms"); ok {
+		t.Fatal("the page offers SMS")
+	}
+}
+
+func TestACodeOpensOnlyTheWorkspaceItWasAskedIn(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), env(nil))
+	acme := tests.ProvisionAcme(t, client)
+	acmeCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := model.Query[models.User]().Where("email", "=", "owner@acme.test").First(acmeCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound(t, client.Context(), admin, e164Number)
+	bound(t, acmeCtx, owner, e164Number)
+	api := gateway(client)
+
+	acmeGuest := client.NewBrowser()
+	acmeGuest.From(tests.AcmeURL+"/login").Post(tests.AcmeURL+"/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack()
+	code := lastCode(t, api)
+
+	client.NewBrowser().Post(tests.PlatformURL+"/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
+	acmeGuest.Post(tests.AcmeURL+"/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect(tests.AcmeURL + "/dashboard")
+}
+
+func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	api := gateway(client)
+	acting := client.ActingAs(&admin)
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	api.AssertNothingSent()
+	acting.Post("/settings/sms/test", nil).AssertFlash("error", "Save an SMS alert number first.")
+
+	acting.Put("/settings/sms", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/settings")
+	client.AssertDatabaseHas("settings", db.Values{"key": sms.KeyAlertPhone, "value": e164Number})
+	if section := tests.Section(t, acting.Get("/settings").AssertOK(), "sms"); section["alerts"].(map[string]any)["phone"] != e164Number {
+		t.Fatalf("section = %v", section)
+	}
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	api.AssertSentCount(1)
+	sent := form(t, api.Sent()[0])
+	var params map[string]string
+	if err := json.Unmarshal([]byte(sent.Get("TemplateParam")), &params); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Get("PhoneNumbers") != number || sent.Get("TemplateCode") != "SMS_2000" ||
+		params["title"] != "Plan ending soon" || params["body"] != "Your pro plan ends s" {
+		t.Fatalf("sent %v", sent)
+	}
+
+	acting.Post("/settings/sms/test", nil).AssertFlash("status", "Test message sent.")
+	api.AssertSentCount(2)
+
+	acting.Put("/settings/sms", url.Values{"phone": {""}}).AssertRedirect("/settings")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	api.AssertSentCount(2)
+}
+
+func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"not a number"}}).AssertInvalid("phone")
+
+	editor := tests.UserWith(t, client, "editor@example.com", "settings.view")
+	client.ActingAs(&editor).Put("/settings/sms", url.Values{"phone": {number}}).AssertForbidden()
+	client.ActingAs(&editor).Post("/settings/sms/test", nil).AssertForbidden()
+}
+
+func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", env(map[string]string{
+		"SMS_ALERT_PHONE":  "13900139000",
+		"SMS_ALERT_PHONES": models.NotifyPlanEnding + "=13700137000",
+	}))
+	api := gateway(client)
+
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "acme's plan ends")
+
+	api.AssertSentCount(2)
+	if got := form(t, api.Sent()[0]).Get("PhoneNumbers"); got != "13900139000" {
+		t.Errorf("the default number is %s", got)
+	}
+	if got := form(t, api.Sent()[1]).Get("PhoneNumbers"); got != "13700137000" {
+		t.Errorf("the alert's own number is %s", got)
+	}
+}
+
+func TestAnUnknownAlertTypeInEnvStopsTheAppStarting(t *testing.T) {
+	tests.New(t) // registers the modules
+	cfg := func(alerts string) *config.Env {
+		return config.NewEnv(map[string]string{
+			"SMS_DRIVER": "aliyun", "SMS_SIGN_NAME": "Acme", "SMS_TEMPLATE_ALERT": "SMS_2000",
+			"ALIYUN_SMS_ACCESS_KEY_ID": "id", "ALIYUN_SMS_ACCESS_KEY_SECRET": "secret", "SMS_ALERT_PHONES": alerts,
+		})
+	}
+
+	if err := module.CheckOperatorGroups(cfg("plan.endng=13700137000")); err == nil || !strings.Contains(err.Error(), `"plan.endng"`) {
+		t.Fatalf("err = %v", err)
+	}
+	if err := module.CheckOperatorGroups(cfg(models.NotifyPlanEnding + "=13700137000")); err != nil {
+		t.Fatal(err)
+	}
+}

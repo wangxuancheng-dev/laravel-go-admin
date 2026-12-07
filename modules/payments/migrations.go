@@ -28,6 +28,25 @@ func createPaymentsTable(ctx context.Context) error {
 	})
 }
 
+func createPaymentRefundsTable(ctx context.Context) error {
+	return schema.Create(ctx, "payment_refunds", func(table *schema.Blueprint) {
+		table.ID()
+		table.BigInteger("payment_id")
+		table.BigInteger("amount").Default(0)
+		table.String("currency").Default("")
+		table.String("mode")
+		table.String("status").Default(RefundPending)
+		table.String("provider_ref").Nullable()
+		table.Text("reason").Default("")
+		table.Text("error").Default("")
+		table.BigInteger("user_id").Nullable()
+		table.Timestamps()
+
+		table.Index("payment_id")
+		table.Index("status")
+	})
+}
+
 func createPayoutsTable(ctx context.Context) error {
 	return schema.Create(ctx, "payouts", func(table *schema.Blueprint) {
 		table.ID()

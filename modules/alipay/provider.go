@@ -1,0 +1,148 @@
+package alipay
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.laravel.com/model"
+
+	"app/internal/module"
+	"app/modules/payments"
+	alipayplugin "plugins/alipay"
+)
+
+const providerName = "alipay"
+
+var provider = module.PaymentProvider{
+	Name:         providerName,
+	Capabilities: []string{payments.DirectionCollect, "query", "refund"},
+	// Products take yuan; the channel amounts are fen on our side.
+	AmountScale: 100,
+	// Credentials may live on a product, so the provider is always offered;
+	// checkout reports an app with nothing configured.
+	Enabled:       func() bool { return true },
+	MapCredential: mapCredential,
+	Checkout:      checkout,
+	Notify:        notify,
+	Query:         query,
+	Refund:        refund,
+}
+
+// mapCredential turns the credential form's core fields into the plugin's:
+// merchant number → app_id, secret → the app's private key, gateway as is.
+// Extras (alipay_public_key, seller_id, …) pass through.
+func mapCredential(cfg map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range cfg {
+		switch k {
+		case "merchant_sn":
+			out["app_id"] = v
+		case "api_secret":
+			out["private_key"] = v
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func envConfig(params map[string]string) alipayplugin.Config {
+	return alipayplugin.FromEnv().WithParams(params)
+}
+
+// checkout reads credential fields from Params (see mapCredential), plus
+// pay_method (page, wap, qr), callback_url for the notification, return_url
+// and subject.
+func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
+	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
+		return module.PaymentCheckoutResult{}, fmt.Errorf("alipay: only CNY is supported, got %s", c)
+	}
+	cfg := envConfig(req.Params)
+	sn := alipayplugin.OutTradeNo(req.ID, time.Now())
+	charge, err := alipayplugin.CreateTrade(ctx, cfg, alipayplugin.Trade{
+		OutTradeNo: sn,
+		Subject:    cmp.Or(req.Params["subject"], req.Params["description"], "Payment "+strconv.FormatInt(req.ID, 10)),
+		Amount:     req.Amount,
+		NotifyURL:  cmp.Or(req.Params["callback_url"], cfg.NotifyURL),
+		ReturnURL:  cmp.Or(req.Params["return_url"], req.SuccessURL, cfg.ReturnURL),
+		Method:     req.Params["pay_method"],
+	})
+	if err != nil {
+		return module.PaymentCheckoutResult{}, err
+	}
+	if charge.Method == alipayplugin.MethodQR {
+		return module.PaymentCheckoutResult{Kind: payments.CheckoutQRCode, QRCode: charge.QRCode, ProviderRef: sn}, nil
+	}
+	return module.PaymentCheckoutResult{Kind: payments.CheckoutRedirect, URL: charge.URL, ProviderRef: sn}, nil
+}
+
+// refund returns money with the credential the payment was collected on.
+func refund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
+	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
+		return module.PaymentRefundResult{}, fmt.Errorf("alipay: only CNY is supported, got %s", c)
+	}
+	if req.ProviderRef == "" {
+		return module.PaymentRefundResult{}, fmt.Errorf("alipay: order number required")
+	}
+	params, err := payments.CredentialParamsForPaymentID(ctx, req.PaymentID, providerName)
+	if err != nil {
+		return module.PaymentRefundResult{}, err
+	}
+	res, err := alipayplugin.Refund(ctx, envConfig(params), alipayplugin.RefundRequest{
+		OutTradeNo:   req.ProviderRef,
+		OutRequestNo: alipayplugin.RefundNo(req.RefundID, req.ProviderRef),
+		Amount:       req.Amount,
+		Reason:       req.Reason,
+	})
+	if err != nil {
+		return module.PaymentRefundResult{}, err
+	}
+	return module.PaymentRefundResult{
+		ProviderRef: alipayplugin.RefundNo(req.RefundID, req.ProviderRef),
+		Status:      res.Status(),
+		Raw:         map[string]string{"trade_no": res.TradeNo, "fund_change": res.FundChange},
+	}, nil
+}
+
+func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryResult, error) {
+	params := req.Params
+	if len(params) == 0 && req.PaymentID > 0 {
+		var err error
+		if params, err = payments.CredentialParamsForPaymentID(ctx, req.PaymentID, providerName); err != nil {
+			return module.PaymentQueryResult{}, err
+		}
+	}
+	sn := cmp.Or(req.ProviderRef, req.MerchantSn)
+	if sn == "" && req.PaymentID > 0 {
+		payment, err := model.Find[payments.Payment](ctx, req.PaymentID)
+		if err != nil {
+			return module.PaymentQueryResult{}, err
+		}
+		if payment.ProviderRef != nil {
+			sn = *payment.ProviderRef
+		}
+	}
+	if sn == "" {
+		return module.PaymentQueryResult{}, fmt.Errorf("alipay: order number required")
+	}
+	tx, err := alipayplugin.QueryTrade(ctx, envConfig(params), sn)
+	if err != nil {
+		return module.PaymentQueryResult{}, err
+	}
+	fen, err := tx.AmountFen()
+	if err != nil {
+		return module.PaymentQueryResult{}, err
+	}
+	return module.PaymentQueryResult{
+		ProviderRef: tx.OutTradeNo,
+		Status:      tx.Status(),
+		Amount:      fen,
+		Currency:    "cny",
+		PaidAmount:  fen,
+		Raw:         map[string]string{"trade_no": tx.TradeNo, "trade_status": tx.TradeStatus},
+	}, nil
+}

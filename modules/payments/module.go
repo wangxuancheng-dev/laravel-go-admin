@@ -20,6 +20,7 @@ var Module = module.Module{
 			{Slug: "payments.manage", Name: "Manage payments", Group: "Payments"},
 		},
 		Menus: []module.MenuItem{
+			{Title: "Payments", Href: "/payments", Icon: "Receipt", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 725},
 			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
 			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
 			{Title: "C-end methods", Href: "/payments/offerings", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
@@ -31,6 +32,7 @@ var Module = module.Module{
 			{Name: "2026_12_08_100300_create_payment_products_table", Run: createPaymentProductsTable},
 			{Name: "2026_12_08_100400_create_payment_offerings_table", Run: createPaymentOfferingsTable},
 			{Name: "2026_12_08_100600_add_product_params_and_requires_bank", Run: addProductParamsAndRequiresBank},
+			{Name: "2026_12_08_110000_create_payment_refunds_table", Run: createPaymentRefundsTable},
 		},
 		Routes:    tenantRoutes,
 		Public:    publicRoutes,
@@ -56,11 +58,14 @@ var Module = module.Module{
 
 func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "payments.view"}).Group(func(route *routing.Router) {
+		route.Get("/payments", PaymentIndex).Name("payments.index")
 		route.Get("/payments/credentials", CredentialIndex).Name("payments.credentials.index")
 		route.Get("/payments/products", ProductIndex).Name("payments.products.index")
 		route.Get("/payments/offerings", OfferingIndex).Name("payments.offerings.index")
 	})
 	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
+		route.Post("/payments/{payment}/refund", RefundStore).Name("payments.refund")
+		route.Post("/payments/reconcile", ReconcileStore).Name("payments.reconcile")
 		route.Post("/payments/credentials", CredentialStore).Name("payments.credentials.store")
 		route.Put("/payments/credentials/{credential}", CredentialUpdate).Name("payments.credentials.update")
 		route.Delete("/payments/credentials/{credential}", CredentialDestroy).Name("payments.credentials.destroy")

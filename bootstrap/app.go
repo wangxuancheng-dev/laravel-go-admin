@@ -35,23 +35,31 @@ import (
 	"app/mails"
 	appmw "app/middleware"
 	"app/models"
+	"app/modules/alipay"
 	"app/modules/announcements"
 	"app/modules/articles"
 	"app/modules/billing"
 	"app/modules/core"
+	"app/modules/cos"
 	"app/modules/dictionaries"
 	"app/modules/dingtalk"
 	"app/modules/feishu"
 	"app/modules/media"
+	"app/modules/orders"
+	"app/modules/oss"
 	"app/modules/payagg"
 	"app/modules/payments"
 	"app/modules/platform"
 	"app/modules/sentry"
 	"app/modules/settings"
+	"app/modules/sms"
 	"app/modules/smtp"
 	"app/modules/stripe"
 	"app/modules/tasks"
 	"app/modules/telegram"
+	"app/modules/wallet"
+	"app/modules/wechatpay"
+	"app/modules/wecom"
 	"app/resources"
 	"app/routes"
 	"app/services"
@@ -68,6 +76,8 @@ func init() {
 		tasks.Module,
 		media.Module,
 		payments.Module,
+		orders.Module,
+		wallet.Module,
 		dictionaries.Module,
 		settings.Module,
 		billing.Module,
@@ -76,8 +86,14 @@ func init() {
 		smtp.Module,
 		feishu.Module,
 		dingtalk.Module,
+		wecom.Module,
+		oss.Module,
+		cos.Module,
 		telegram.Module,
+		sms.Module,
 		stripe.Module,
+		wechatpay.Module,
+		alipay.Module,
 		payagg.Module,
 		sentry.Module,
 	)
@@ -106,6 +122,7 @@ func Options() laravel.Options {
 			if env == nil {
 				return
 			}
+			module.Configure(cfg, env)
 			trustedProxies = appmw.ParseTrustedProxies(env.String("TRUSTED_PROXIES", ""))
 			pwned.ApplyEnv(env)
 		},
@@ -178,7 +195,7 @@ func Options() laravel.Options {
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
 		Ticks:     []laravel.Tick{metrics.Tick},
-		Listeners: listeners.All,
+		Listeners: append(slices.Clone(listeners.All), module.Listeners()...),
 		Jobs:      scopedJobs(),
 		Workflows: workflows.All,
 
