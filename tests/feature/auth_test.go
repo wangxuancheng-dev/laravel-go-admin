@@ -40,10 +40,7 @@ func TestUserCanLogInAndOut(t *testing.T) {
 }
 
 func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *testing.T) {
-	t.Setenv("CAPTCHA_DRIVER", "turnstile")
-	t.Setenv("CAPTCHA_SITE_KEY", "site")
-	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
-	client, _ := seeded(t, "admin@example.com")
+	client, _ := seeded(t, "admin@example.com", turnstileOn)
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
 
 	turnstile := httpclienttest.New(client).
@@ -54,10 +51,7 @@ func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *tes
 }
 
 func TestLoginRejectsACaptchaTheProviderTurnsDown(t *testing.T) {
-	t.Setenv("CAPTCHA_DRIVER", "turnstile")
-	t.Setenv("CAPTCHA_SITE_KEY", "site")
-	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
-	client, _ := seeded(t, "admin@example.com")
+	client, _ := seeded(t, "admin@example.com", turnstileOn)
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
 
 	httpclienttest.New(client).

@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/captcha"
+	"app/services"
 )
 
 // SecurityHeaders adds conservative defaults for API and admin responses.
@@ -36,7 +37,7 @@ func (SecurityHeaders) Handle(r *web.Request, next web.Next) *web.Response {
 			res.Header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
 		if res.Header.Get("Content-Security-Policy") == "" {
-			res.Header.Set("Content-Security-Policy", contentSecurityPolicy(captcha.FromEnv()))
+			res.Header.Set("Content-Security-Policy", contentSecurityPolicy(services.From(r).Captcha()))
 		}
 	}
 	return res

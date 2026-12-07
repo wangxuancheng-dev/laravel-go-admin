@@ -15,7 +15,7 @@ First release in preparation; everything below is new.
 - WebAuthn passkeys (profile register + login)
 - `VERSION`, `laravel upgrade:check`, CI migrate/seed smoke, GitHub Release on `v*` tags
 - TOTP two-factor authentication with recovery codes (web challenge + API token `otp`)
-- Turnstile / hCaptcha provider hooks on login and registration
+- Captcha on login and registration, on by default: self-hosted, invisible ALTCHA proof of work (no outside service), or Turnstile / hCaptcha
 - Stripe Checkout / Customer Portal and signed webhook plan sync
 - Media library module with single-file and chunked uploads
 - Billing page for tenant workspaces

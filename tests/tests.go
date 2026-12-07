@@ -18,6 +18,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
 			"CACHE_STORE":          "memory",
+			// On by default in the app; tests that cover it turn it back on.
+			"CAPTCHA_DRIVER": "off",
 			// Each client gets its own in-memory SQLite database, so tests don't
 			// need .env (absent in CI). Postgres tenants are covered separately
 			// through TEST_TENANT_POSTGRES_URL.

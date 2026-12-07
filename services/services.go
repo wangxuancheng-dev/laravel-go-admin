@@ -7,11 +7,13 @@ import (
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 
+	"app/internal/captcha"
 	"app/internal/tenancy"
 	"plugins/feishu"
 )
 
 type Services struct {
+	captcha      captcha.Config
 	tenancy      tenancy.Config
 	pool         *tenancy.Pool
 	socialLogins []string
@@ -33,6 +35,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 	return func(env *config.Env, app *laravel.App) Services {
 		cfg := tenancy.ConfigFromEnv(env)
 		s := Services{
+			captcha: captcha.ConfigFromEnv(env),
 			tenancy: cfg,
 			pool:    tenancy.NewPool(cfg.MaxConnections),
 			operatorsBot: feishu.BotRoute{
@@ -55,6 +58,9 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }
+
+// Captcha is the sign-in and sign-up captcha, from CAPTCHA_* (on by default).
+func (s *Services) Captcha() captcha.Config { return s.captcha }
 
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }

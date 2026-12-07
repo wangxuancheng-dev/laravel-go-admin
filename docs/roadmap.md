@@ -1,4 +1,4 @@
-﻿# Roadmap
+# Roadmap
 
 ## Done
 
@@ -8,7 +8,7 @@
 - Dual console + database-per-tenant lifecycle, backups, tenant-aware queues
 - API tokens/clients, scopes, quotas, webhooks, metering, notifications
 - Settings, CSV + async exports/imports, Docker Compose, docs/CONTRIBUTING
-- TOTP 2FA, CAPTCHA hooks (login + register), Stripe checkout/portal/webhooks
+- TOTP 2FA, invisible ALTCHA captcha on by default (login + register; Turnstile/hCaptcha optional), Stripe checkout/portal/webhooks
 - Security audit logs with day/event/email filters + CSV export
 - Login security console (password/lockout policy + IP allowlist)
 - Plans as data (Platform → Plans: name, Stripe price, sold at checkout or not; new plans start from an existing one) and editable entitlements (platform matrix + tenant “My plan”)
@@ -27,7 +27,6 @@
 
 ## Next
 
-- Stronger CAPTCHA UX (invisible widgets)
 - Richer Stripe catalog (add-ons, invoices UI, tax)
 - Discoverable passkeys (conditional UI / autofill)
 

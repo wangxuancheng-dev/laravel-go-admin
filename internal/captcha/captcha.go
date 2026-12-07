@@ -4,36 +4,73 @@ package captcha
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/httpclient"
 )
 
 const (
-	DriverOff       = ""
+	DriverOff       = "off"
 	DriverTurnstile = "turnstile"
 	DriverHCaptcha  = "hcaptcha"
 	DriverALTCHA    = "altcha"
 )
 
-// Config is read from the process environment.
 type Config struct {
 	Driver    string
 	SiteKey   string
 	SecretKey string
 }
 
-func FromEnv() Config {
-	return Config{
-		Driver:    strings.ToLower(strings.TrimSpace(os.Getenv("CAPTCHA_DRIVER"))),
-		SiteKey:   strings.TrimSpace(os.Getenv("CAPTCHA_SITE_KEY")),
-		SecretKey: strings.TrimSpace(os.Getenv("CAPTCHA_SECRET_KEY")),
+// ConfigFromEnv reads CAPTCHA_*. The captcha is on unless CAPTCHA_DRIVER=off:
+// an unset driver means ALTCHA, which signs with a key derived from APP_KEY
+// when CAPTCHA_SECRET_KEY is empty, so a fresh install is protected without
+// any setup.
+func ConfigFromEnv(env *config.Env) Config {
+	cfg := Config{
+		Driver:    strings.ToLower(strings.TrimSpace(env.String("CAPTCHA_DRIVER", ""))),
+		SiteKey:   strings.TrimSpace(env.String("CAPTCHA_SITE_KEY", "")),
+		SecretKey: strings.TrimSpace(env.String("CAPTCHA_SECRET_KEY", "")),
 	}
+	if cfg.Driver == "" {
+		cfg.Driver = DriverALTCHA
+	}
+	if cfg.Driver == DriverALTCHA && cfg.SecretKey == "" {
+		if appKey := strings.TrimSpace(env.String("APP_KEY", "")); appKey != "" {
+			mac := hmac.New(sha256.New, []byte(appKey))
+			mac.Write([]byte("captcha:altcha"))
+			cfg.SecretKey = hex.EncodeToString(mac.Sum(nil))
+		}
+	}
+	return cfg
+}
+
+// Problem explains a configuration that would leave the captcha off without
+// anyone choosing that: an unknown driver or a hosted one missing its keys.
+func (c Config) Problem() string {
+	switch c.Driver {
+	case DriverOff:
+		return ""
+	case DriverALTCHA:
+		if c.SecretKey == "" {
+			return "CAPTCHA_DRIVER=altcha needs CAPTCHA_SECRET_KEY or APP_KEY"
+		}
+	case DriverTurnstile, DriverHCaptcha:
+		if c.SecretKey == "" || c.SiteKey == "" {
+			return "CAPTCHA_DRIVER=" + c.Driver + " needs CAPTCHA_SITE_KEY and CAPTCHA_SECRET_KEY"
+		}
+	default:
+		return "CAPTCHA_DRIVER=" + c.Driver + " is unknown (use altcha, turnstile, hcaptcha or off)"
+	}
+	return ""
 }
 
 // Enabled reports whether verification should run. ALTCHA runs on this

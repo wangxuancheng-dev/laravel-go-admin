@@ -153,10 +153,7 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 }
 
 func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
-	t.Setenv("CAPTCHA_DRIVER", "turnstile")
-	t.Setenv("CAPTCHA_SITE_KEY", "site")
-	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
-	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+	client, _ := seeded(t, "admin@example.com", turnstileOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
 	}))

@@ -21,6 +21,7 @@ import (
 	"app/internal/pwned"
 	"app/internal/tenancy"
 	"app/mails"
+	"app/services"
 )
 
 type SignUp struct {
@@ -47,7 +48,7 @@ func Create(r *web.Request) *web.Response {
 	if !Open(r) {
 		return web.Abort(404)
 	}
-	props := inertia.Props(captcha.PageProps(r, captcha.FromEnv()))
+	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
 	props["invite"] = r.URL.Query().Get("invite")
 	return inertia.Render("auth/Register", props)
 }
@@ -63,7 +64,7 @@ func Store(r *web.Request) *web.Response {
 	if form.Website != "" {
 		return web.RedirectRoute("login")
 	}
-	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
+	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		return web.Invalid("captcha_token", err.Error())
 	}
 	needInvite := InviteRequired(r)

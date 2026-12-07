@@ -10,7 +10,7 @@ This document describes what the admin ships with out of the box. It is not a pe
 | CSRF | Framework session CSRF on mutating form routes |
 | RBAC | `authz.Permission` middleware; menus filtered server-side |
 | Cross-tenant sessions | Session bound to console/tenant; cookies do not cross hosts |
-| Login | Rate limited; honeypot field (`website`); optional Turnstile/hCaptcha (`CAPTCHA_*`); TOTP 2FA with recovery codes (password, social, and passkey) |
+| Login | Rate limited; honeypot field (`website`); captcha on by default (invisible self-hosted ALTCHA; Turnstile/hCaptcha or `off` via `CAPTCHA_*`); TOTP 2FA with recovery codes (password, social, and passkey) |
 | Email verification | Console modules and personal API tokens require a verified address; service accounts are exempt |
 | API tokens | Password (+ `otp` when 2FA enabled) |
 | Passkeys | WebAuthn credentials on profile; optional sign-in from login page |

@@ -10,17 +10,19 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
 	"app/internal/captcha"
 )
 
-func altchaEnv(t *testing.T) {
-	t.Setenv("CAPTCHA_DRIVER", "altcha")
-	t.Setenv("CAPTCHA_SITE_KEY", "")
-	t.Setenv("CAPTCHA_SECRET_KEY", "altcha-secret")
-}
+var (
+	altchaOn    = laraveltest.Env(map[string]string{"CAPTCHA_DRIVER": "altcha", "CAPTCHA_SECRET_KEY": "altcha-secret"})
+	turnstileOn = laraveltest.Env(map[string]string{
+		"CAPTCHA_DRIVER": "turnstile", "CAPTCHA_SITE_KEY": "site", "CAPTCHA_SECRET_KEY": "secret",
+	})
+)
 
 func solveAltcha(t *testing.T, c captcha.Challenge) (string, int) {
 	t.Helper()
@@ -47,8 +49,7 @@ func altchaToken(t *testing.T, c captcha.Challenge, number int) string {
 }
 
 func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
-	altchaEnv(t)
-	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+	client, _ := seeded(t, "admin@example.com", altchaOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
 	}))
@@ -62,9 +63,25 @@ func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
 	}
 }
 
+func TestSignInAsksForALTCHASignedWithAPP_KEYWhenNothingIsConfigured(t *testing.T) {
+	appKey := "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
+		"APP_KEY": appKey, "CAPTCHA_DRIVER": "", "CAPTCHA_SITE_KEY": "", "CAPTCHA_SECRET_KEY": "",
+	}))
+	secret := captcha.ConfigFromEnv(config.NewEnv(map[string]string{"APP_KEY": appKey})).SecretKey
+
+	client.Get("/login").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("captcha_enabled", true).Equals("captcha_driver", "altcha").Has("captcha_challenge").Etc()
+	})
+	login := map[string]any{"email": "admin@example.com", "password": "Admin123"}
+	client.PostJSON("/login", login).AssertInvalid("captcha_token").AssertGuest()
+
+	login["captcha_token"], _ = solveAltcha(t, captcha.NewChallenge(client.Context(), secret))
+	client.PostJSON("/login", login).AssertRedirect("/dashboard").AssertAuthenticatedAs(&admin)
+}
+
 func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
-	altchaEnv(t)
-	client, admin := seeded(t, "admin@example.com")
+	client, admin := seeded(t, "admin@example.com", altchaOn)
 	token, _ := solveAltcha(t, captcha.NewChallenge(client.Context(), "altcha-secret"))
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": token}
 
@@ -74,8 +91,7 @@ func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
 }
 
 func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
-	altchaEnv(t)
-	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client, _ := seeded(t, "admin@example.com", altchaOn, tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	token, _ := solveAltcha(t, captcha.NewChallenge(client.Context(), "altcha-secret"))
 	login := map[string]any{"email": "owner@acme.test", "password": "wrong", "captcha_token": token}
@@ -86,8 +102,7 @@ func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
 }
 
 func TestALTCHARejectsMissingWrongForgedAndExpiredSolutions(t *testing.T) {
-	altchaEnv(t)
-	client, _ := seeded(t, "admin@example.com")
+	client, _ := seeded(t, "admin@example.com", altchaOn)
 	challenge := captcha.NewChallenge(client.Context(), "altcha-secret")
 	good, number := solveAltcha(t, challenge)
 	forged := captcha.NewChallenge(client.Context(), "someone-elses-secret")

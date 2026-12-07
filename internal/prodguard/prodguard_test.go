@@ -37,6 +37,24 @@ func TestCheckRejectsFileCacheInProduction(t *testing.T) {
 	}
 }
 
+func TestCheckLeavesTheCaptchaOffOnlyWhenAskedTo(t *testing.T) {
+	base := map[string]string{
+		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",
+		"CACHE_STORE": "redis", "SESSION_DRIVER": "database",
+	}
+	for driver, wantErr := range map[string]bool{
+		"": false, "altcha": false, "off": false, "turnstile": true, "turnstle": true,
+	} {
+		vars := map[string]string{"CAPTCHA_DRIVER": driver}
+		for k, v := range base {
+			vars[k] = v
+		}
+		if err := prodguard.Check(config.NewEnv(vars)); (err != nil) != wantErr {
+			t.Errorf("CAPTCHA_DRIVER=%q: err = %v, want error %v", driver, err, wantErr)
+		}
+	}
+}
+
 func TestCheckRejectsIncompleteTenancyHosts(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",

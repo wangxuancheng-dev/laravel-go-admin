@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"go.laravel.com/config"
+
+	"app/internal/captcha"
 )
 
 // Check returns a non-nil error when APP_ENV=production and critical defaults
@@ -37,6 +39,10 @@ func Check(env *config.Env) error {
 	switch session {
 	case "array", "memory", "cookie":
 		problems = append(problems, "SESSION_DRIVER="+session+" is not safe for multi-process production (use database or redis)")
+	}
+
+	if problem := captcha.ConfigFromEnv(env).Problem(); problem != "" {
+		problems = append(problems, problem)
 	}
 
 	if env.Bool("TENANCY_ENABLED", false) {

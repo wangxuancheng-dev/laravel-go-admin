@@ -20,10 +20,11 @@ import (
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
+	"app/services"
 )
 
 func Create(r *web.Request) *web.Response {
-	props := inertia.Props(captcha.PageProps(r, captcha.FromEnv()))
+	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
 	props["social_providers"] = sociallogin.Providers(r)
 	return inertia.Render("auth/Login", props)
 }
@@ -53,7 +54,7 @@ func Store(r *web.Request) *web.Response {
 	if form.Website != "" {
 		return web.RedirectRoute(authz.HomeRoute(r))
 	}
-	if err := captcha.Verify(r, captcha.FromEnv(), form.CaptchaToken, r.IP()); err != nil {
+	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha"})
 		return web.Invalid("captcha_token", err.Error())
 	}
