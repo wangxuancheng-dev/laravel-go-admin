@@ -34,7 +34,8 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).FromRoute(r, "article")
+	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).
+		Scope(authz.Visible[Article](r, "user_id")).FromRoute(r, "article")
 	if err != nil {
 		return web.Fail(err)
 	}

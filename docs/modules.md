@@ -71,6 +71,20 @@ Or create the package by hand from `modules/articles` / `modules/tasks`.
 
 Web and API handlers of one resource share its write path: persisting, syncing and publishing events live in the module's `actions.go` (`create`, `update`, `destroy`), and both handlers only validate input and shape the response.
 
+### Departments and data scope
+
+Tenant users can belong to one department (Access → Departments, a tree), and every role has a data scope: all data, their department and the ones under it, their department only, or only their own. A user with several roles gets the widest. Everyone always sees their own records; the admin role, the platform console and service-account API keys see everything.
+
+A module whose records belong to a user applies the scope wherever it reads them, on lists and when loading one record, so a record outside it is a 404:
+
+```go
+model.Query[Task]().Scope(authz.Visible[Task](r, "user_id"))
+```
+
+`articles` and `tasks` are the examples: the list, `owned`, the API show and the bulk `actionable` query all go through it, and `*.manage` lets someone change everyone's records *within* their scope. Users are scoped the same way by their own id (`authz.Visible[models.User](r, "id")`).
+
+Nobody can widen their own reach: a role's scope can't be broader than the editor's, a user can only be put in a department the editor's scope covers (editors with a limited scope must pick one), and `CanManage` refuses users whose scope is broader. Departments themselves are listed and managed within the same scope (`authz.Departments`); only someone who sees all data adds top-level departments, and a department with sub-departments or users can't be deleted.
+
 ### Foundation and feature modules
 
 | Kind | Modules | Handlers live in | Who may import it |

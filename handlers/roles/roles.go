@@ -24,6 +24,7 @@ type RoleForm struct {
 	Name          string  `json:"name"`
 	Slug          string  `json:"slug" transform:"lowercase"`
 	Description   *string `json:"description"`
+	DataScope     string  `json:"data_scope"`
 	PermissionIDs []int64 `json:"permission_ids"`
 	role          models.Role
 }
@@ -39,12 +40,13 @@ func (f *RoleForm) Rules() validation.Rules {
 			softdelete.Unique[models.Role]().Ignore(f.role.ID),
 		),
 		rule.Field(&f.Description, rule.Max(255)),
+		rule.Field(&f.DataScope, rule.In(append([]string{""}, models.DataScopes...)...)),
 		rule.Field(&f.PermissionIDs, rule.Max(200), rule.Each(model.Exists[models.Permission]())),
 	)
 }
 
 func (f *RoleForm) input() actions.RoleInput {
-	return actions.RoleInput{Name: f.Name, Slug: f.Slug, Description: f.Description, PermissionIDs: f.PermissionIDs}
+	return actions.RoleInput{Name: f.Name, Slug: f.Slug, Description: f.Description, DataScope: f.DataScope, PermissionIDs: f.PermissionIDs}
 }
 
 type IndexQuery struct {
@@ -101,6 +103,9 @@ func Store(r *web.Request) *web.Response {
 	if res := checkPermissions(r, nil, form.PermissionIDs); res != nil {
 		return res
 	}
+	if res := checkDataScope(r, nil, form.DataScope); res != nil {
+		return res
+	}
 
 	if _, err := actions.CreateRole(r, form.input()); err != nil {
 		return web.Fail(err)
@@ -131,19 +136,22 @@ func Update(r *web.Request) *web.Response {
 	if res := checkPermissions(r, &role, form.PermissionIDs); res != nil {
 		return res
 	}
+	if res := checkDataScope(r, &role, form.DataScope); res != nil {
+		return res
+	}
 
 	beforePerms := make([]int64, 0, len(role.Permissions))
 	for _, p := range role.Permissions {
 		beforePerms = append(beforePerms, p.ID)
 	}
-	before := map[string]any{"name": role.Name, "slug": role.Slug, "permission_ids": beforePerms}
+	before := map[string]any{"name": role.Name, "slug": role.Slug, "data_scope": role.Scope(), "permission_ids": beforePerms}
 
 	if err := actions.UpdateRole(r, &role, form.input()); err != nil {
 		return web.Fail(err)
 	}
 
 	oplog.SetChanges(r, before, map[string]any{
-		"name": form.Name, "slug": form.Slug, "permission_ids": form.PermissionIDs,
+		"name": form.Name, "slug": form.Slug, "data_scope": form.DataScope, "permission_ids": form.PermissionIDs,
 	})
 	inertia.Flash(r, "status", "Role updated.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
@@ -209,11 +217,28 @@ func checkPermissions(r *web.Request, role *models.Role, ids []int64) *web.Respo
 	return nil
 }
 
+// checkDataScope refuses a data scope broader than the actor's own; the one
+// the role already has may stay.
+func checkDataScope(r *web.Request, role *models.Role, scope string) *web.Response {
+	if scope == "" || (role != nil && role.Scope() == scope) {
+		return nil
+	}
+	if !authz.User(r).CanGrantScope(scope) {
+		return web.Invalid("data_scope", "You can't give a role a data scope broader than your own.")
+	}
+	return nil
+}
+
 func form(r *web.Request, role *models.Role) *web.Response {
 	permissions, err := model.Query[models.Permission]().WhereIn("slug", module.PermissionSlugs(tenancy.ScopeOf(r))).OrderBy("group").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/roles/Form", inertia.Props{"role": role, "permissions": permissions})
+	// Departments, and so data scopes, exist in the tenant console only.
+	var scopes []string
+	if tenancy.ScopeOf(r) == module.Tenant {
+		scopes = models.DataScopes
+	}
+	return inertia.Render("admin/roles/Form", inertia.Props{"role": role, "permissions": permissions, "data_scopes": scopes})
 }

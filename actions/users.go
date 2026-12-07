@@ -32,6 +32,8 @@ type UserInput struct {
 	Email    string
 	Password string
 	RoleIDs  []int64
+	// DepartmentID is the department the user belongs to, if any.
+	DepartmentID *int64
 	// SkipVerify leaves email_verified_at null (self-registration).
 	SkipVerify bool
 }
@@ -65,9 +67,10 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 	}
 
 	user := models.User{
-		Name:     in.Name,
-		Email:    in.Email,
-		Password: hashed,
+		Name:         in.Name,
+		Email:        in.Email,
+		Password:     hashed,
+		DepartmentID: in.DepartmentID,
 	}
 	if !in.SkipVerify {
 		now := date.Now(ctx)
@@ -85,7 +88,7 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 
 // UpdateUser keeps the current password when in.Password is empty.
 func UpdateUser(ctx context.Context, user *models.User, in UserInput) error {
-	values := db.Values{"name": in.Name, "email": in.Email}
+	values := db.Values{"name": in.Name, "email": in.Email, "department_id": in.DepartmentID}
 	if in.Password != "" {
 		hashed, err := hash.Make(ctx, in.Password)
 		if err != nil {

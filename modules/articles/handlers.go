@@ -99,7 +99,8 @@ func listArticles(r *web.Request, q IndexQuery) *model.Builder[Article] {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[Article]
 	}
-	query := model.Query[Article]().Scope(scope).With("user", "category").OrderByDesc("id")
+	query := model.Query[Article]().Scope(scope).Scope(authz.Visible[Article](r, "user_id")).
+		With("user", "category").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		query = queryutil.WhereStartsWith(r, query, term, "title", "slug")
 	}
@@ -221,9 +222,10 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 // owned loads the route's article for its author, or for someone who may
-// manage every article. Service accounts skip ownership (route permission only).
+// manage every article their data scope covers. Service accounts skip ownership (route permission only).
 func owned(r *web.Request) (Article, error) {
-	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).FromRoute(r, "article")
+	article, err := model.Query[Article]().Scope(softdelete.Alive[Article]).
+		Scope(authz.Visible[Article](r, "user_id")).FromRoute(r, "article")
 	if err != nil {
 		return article, err
 	}

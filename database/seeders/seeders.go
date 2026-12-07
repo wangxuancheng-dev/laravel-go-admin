@@ -38,6 +38,9 @@ func database(ctx context.Context) error {
 		if err := demoUsers(ctx, "editor"); err != nil {
 			return err
 		}
+		if err := demoDepartments(ctx); err != nil {
+			return err
+		}
 		for _, m := range module.All() {
 			if m.Demo == nil {
 				continue
@@ -48,6 +51,28 @@ func database(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// demoDepartments creates a small tree and puts demo@example.com in Sales,
+// unless departments already exist.
+func demoDepartments(ctx context.Context) error {
+	exists, err := model.Query[models.Department]().Exists(ctx)
+	if err != nil || exists {
+		return err
+	}
+	head, err := actions.CreateDepartment(ctx, actions.DepartmentInput{Name: "Head office"})
+	if err != nil {
+		return err
+	}
+	sales, err := actions.CreateDepartment(ctx, actions.DepartmentInput{Name: "Sales", ParentID: &head.ID, Position: 1})
+	if err != nil {
+		return err
+	}
+	if _, err := actions.CreateDepartment(ctx, actions.DepartmentInput{Name: "Engineering", ParentID: &head.ID, Position: 2}); err != nil {
+		return err
+	}
+	_, err = model.Query[models.User]().Where("email", "=", "demo@example.com").Update(ctx, db.Values{"department_id": sales.ID})
+	return err
 }
 
 // demoUsers creates admin@example.com and demo@example.com, whose role is demoRole.

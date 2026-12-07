@@ -123,9 +123,9 @@ func BulkDestroy(r *web.Request) *web.Response {
 }
 
 // actionable limits a bulk change to live articles the user owns, or to every
-// live article for someone who may manage them all.
+// live article their data scope covers for someone who may manage them all.
 func actionable(r *web.Request) *model.Builder[Article] {
-	q := model.Query[Article]().Scope(softdelete.Alive[Article])
+	q := model.Query[Article]().Scope(softdelete.Alive[Article]).Scope(authz.Visible[Article](r, "user_id"))
 	if authz.Can(r, ManageAll) {
 		return q
 	}

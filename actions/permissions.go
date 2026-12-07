@@ -34,7 +34,7 @@ func SyncPermissions(ctx context.Context, scopes ...module.Scope) error {
 				if def.Description != "" {
 					desc = &def.Description
 				}
-				role = models.Role{Slug: def.Slug, Name: def.Name, Description: desc}
+				role = models.Role{Slug: def.Slug, Name: def.Name, Description: desc, DataScope: models.DataScopeAll}
 				if err := model.Create(ctx, &role); err != nil {
 					return err
 				}

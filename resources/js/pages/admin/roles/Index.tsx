@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
@@ -9,10 +9,11 @@ import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Page } from '@/components/page';
+import { dataScopeLabels } from '@/lib/departments';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
-import type { Role } from '@/types';
+import type { Role, SharedProps } from '@/types';
 
 const columnHelper = createColumnHelper<Role>();
 
@@ -32,6 +33,8 @@ export default function RolesIndex({
     const base = useBase();
     const t = useT();
     const manage = useCan()('roles.manage');
+    // Departments, and so data scopes, exist in the tenant console only.
+    const scoped = usePage<SharedProps>().props.console === 'tenant';
     const list = useListQuery(
         `${base}/roles`,
         { q, sort, dir },
@@ -64,6 +67,20 @@ export default function RolesIndex({
                 header: t('Description'),
                 cell: (info) => info.getValue() || '-',
             }),
+            ...(scoped
+                ? [
+                      columnHelper.display({
+                          id: 'data_scope',
+                          header: t('Data scope'),
+                          cell: ({ row }) =>
+                              t(
+                                  dataScopeLabels[
+                                      row.original.slug === 'admin' ? 'all' : (row.original.data_scope ?? 'all')
+                                  ],
+                              ),
+                      }),
+                  ]
+                : []),
             columnHelper.display({
                 id: 'permissions',
                 header: t('Permissions'),
@@ -98,7 +115,7 @@ export default function RolesIndex({
                   ]
                 : []),
         ],
-        [base, t, manage, trash],
+        [base, t, manage, trash, scoped],
     );
 
     return (

@@ -24,12 +24,14 @@ type User struct {
 	TwoFactorConfirmedAt   *time.Time                 `json:"two_factor_confirmed_at"`
 	LastActiveAt           *time.Time                 `json:"last_active_at"`
 	DisabledAt             *time.Time                 `json:"disabled_at,omitempty"`
+	DepartmentID           *int64                     `json:"department_id"`
 	Provider               *string                    `json:"provider,omitempty"`
 	ProviderID             *string                    `json:"-"`
 	CreatedAt              time.Time                  `json:"created_at"`
 	UpdatedAt              time.Time                  `json:"updated_at"`
 	DeletedAt              *time.Time                 `json:"deleted_at,omitempty"`
 	Roles                  []Role                     `json:"roles,omitzero" model:"belongs_to_many,scope=Active"`
+	Department             *Department                `json:"department,omitzero" model:"belongs_to"`
 }
 
 // Active keeps users that have not been soft-deleted.
@@ -113,17 +115,30 @@ func (u *User) PermissionSlugs() []string {
 	return slugs
 }
 
+// DataScope is the broadest data scope among the user's roles, or self
+// without any.
+func (u *User) DataScope() string {
+	scope := DataScopeSelf
+	for _, role := range u.Roles {
+		if DataScopeRank(role.Scope()) > DataScopeRank(scope) {
+			scope = role.Scope()
+		}
+	}
+	return scope
+}
+
 // The checks below take the acting user with roles.permissions loaded
 // (authz.User), so a user can never hand out more than they hold.
 
 // CanManage reports whether u may edit or delete target. Admins may touch
-// anyone; others may only manage accounts whose every permission they hold,
-// so users.manage alone cannot take over a security.manage operator.
+// anyone; others may only manage accounts whose every permission they hold
+// and who see no more data than they do, so users.manage alone cannot take
+// over a security.manage operator.
 func (u *User) CanManage(target *User) bool {
 	if u.IsAdmin() {
 		return true
 	}
-	if target.IsAdmin() {
+	if target.IsAdmin() || DataScopeRank(target.DataScope()) > DataScopeRank(u.DataScope()) {
 		return false
 	}
 	for _, slug := range target.PermissionSlugs() {
@@ -135,12 +150,13 @@ func (u *User) CanManage(target *User) bool {
 }
 
 // CanGrantRole reports whether u may give role to someone: an admin may grant
-// any role; others only roles whose permissions they hold, never admin.
+// any role; others only roles whose permissions they hold and whose data
+// scope is no broader than theirs, never admin.
 func (u *User) CanGrantRole(role Role) bool {
 	if u.IsAdmin() {
 		return true
 	}
-	if role.IsAdmin() {
+	if role.IsAdmin() || !u.CanGrantScope(role.Scope()) {
 		return false
 	}
 	for _, permission := range role.Permissions {
@@ -149,6 +165,12 @@ func (u *User) CanGrantRole(role Role) bool {
 		}
 	}
 	return true
+}
+
+// CanGrantScope reports whether u may give a role this data scope: none
+// broader than their own.
+func (u *User) CanGrantScope(scope string) bool {
+	return DataScopeRank(scope) <= DataScopeRank(u.DataScope())
 }
 
 func DeleteUser(target *User) auth.Ability[User] {

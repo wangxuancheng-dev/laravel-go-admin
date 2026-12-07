@@ -18,7 +18,7 @@ import (
 
 // Store disables the user and ends their sessions so they cannot sign back in.
 func Store(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Scope(authz.Visible[models.User](r, "id")).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -48,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 
 // Destroy re-enables a disabled user so they can sign in again.
 func Destroy(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Scope(authz.Visible[models.User](r, "id")).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}

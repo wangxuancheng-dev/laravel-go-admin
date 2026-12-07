@@ -92,7 +92,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func listTasks(r *web.Request, q IndexQuery) *model.Builder[Task] {
-	query := model.Query[Task]().With("user").OrderByDesc("id")
+	query := model.Query[Task]().Scope(authz.Visible[Task](r, "user_id")).With("user").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		query = queryutil.WhereStartsWith(r, query, term, "title")
 	}
@@ -159,7 +159,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func owned(r *web.Request) (Task, error) {
-	task, err := model.FromRoute[Task](r, "task")
+	task, err := model.Query[Task]().Scope(authz.Visible[Task](r, "user_id")).FromRoute(r, "task")
 	if err != nil {
 		return task, err
 	}

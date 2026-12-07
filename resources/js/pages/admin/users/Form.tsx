@@ -2,17 +2,31 @@ import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
-import { IdCheckboxes, TextField } from '@/components/form-fields';
+import { IdCheckboxes, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Page } from '@/components/page';
+import { departmentOptions } from '@/lib/departments';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Role, User } from '@/types';
+import type { Department, Role, User } from '@/types';
 
-export default function UserForm({ user, roles }: { user: User | null; roles: Role[] }) {
+// Radix selects can't hold an empty value, so "no department" has its own.
+const noDepartment = 'none';
+
+export default function UserForm({
+    user,
+    roles,
+    departments = [],
+    department_required = false,
+}: {
+    user: User | null;
+    roles: Role[];
+    departments?: Department[];
+    department_required?: boolean;
+}) {
     const base = useBase();
     const t = useT();
     const title = user ? t('Edit user') : t('New user');
@@ -21,7 +35,12 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
         email: user?.email ?? '',
         password: '',
         role_ids: user?.roles?.map(({ id }) => id) ?? [],
+        department: user?.department_id ? String(user.department_id) : noDepartment,
     });
+    form.transform(({ department, ...data }) => ({
+        ...data,
+        department_id: department === noDepartment ? null : Number(department),
+    }));
     useUnsavedChanges(form.isDirty && !form.processing);
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
     const confirm = useConfirm();
@@ -141,6 +160,19 @@ export default function UserForm({ user, roles }: { user: User | null; roles: Ro
                             hint={t('At least 8 characters with upper, lower, and a number.')}
                             error={form.errors.password}
                         />
+                        {departments.length > 0 && (
+                            <SelectField
+                                id="department"
+                                label={t('Department')}
+                                value={form.data.department}
+                                onChange={(value) => form.setData('department', value)}
+                                options={[
+                                    ...(department_required ? [] : [{ value: noDepartment, label: t('None') }]),
+                                    ...departmentOptions(departments),
+                                ]}
+                                error={(form.errors as Record<string, string>).department_id}
+                            />
+                        )}
                         <IdCheckboxes
                             label={t('Roles')}
                             options={roles ?? []}

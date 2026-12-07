@@ -1,18 +1,27 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { FieldError, TextareaField, TextField } from '@/components/form-fields';
+import { FieldError, RadioField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { dataScopeLabels } from '@/lib/departments';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
-import type { Permission, Role } from '@/types';
+import type { DataScope, Permission, Role } from '@/types';
 
-export default function RoleForm({ role, permissions }: { role: Role | null; permissions: Permission[] }) {
+export default function RoleForm({
+    role,
+    permissions,
+    data_scopes,
+}: {
+    role: Role | null;
+    permissions: Permission[];
+    data_scopes?: DataScope[] | null;
+}) {
     const base = useBase();
     const t = useT();
     const title = role ? t('Edit role') : t('New role');
@@ -21,6 +30,7 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
         name: role?.name ?? '',
         slug: role?.slug ?? '',
         description: role?.description ?? '',
+        data_scope: role?.data_scope ?? 'all',
         permission_ids: role?.permissions?.map(({ id }) => id) ?? [],
     });
     useUnsavedChanges(form.isDirty && !form.processing);
@@ -68,6 +78,22 @@ export default function RoleForm({ role, permissions }: { role: Role | null; per
                             onChange={(e) => form.setData('description', e.target.value)}
                             error={form.errors.description}
                         />
+                        {data_scopes && !isAdmin && (
+                            <RadioField
+                                id="data_scope"
+                                label={t('Data scope')}
+                                value={form.data.data_scope}
+                                onChange={(value) => form.setData('data_scope', value as DataScope)}
+                                options={[...data_scopes].reverse().map((scope) => ({
+                                    value: scope,
+                                    label: t(dataScopeLabels[scope]),
+                                }))}
+                                hint={t(
+                                    'Whose users, articles and tasks people with this role see. Everyone sees their own; with several roles, the widest scope applies.',
+                                )}
+                                error={form.errors.data_scope}
+                            />
+                        )}
                         {isAdmin ? (
                             <p className="rounded-lg bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-600 dark:text-zinc-400">
                                 {t('The admin role always has every permission.')}

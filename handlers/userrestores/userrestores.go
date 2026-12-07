@@ -17,7 +17,7 @@ import (
 
 // Store restores a soft-deleted user.
 func Store(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.OnlyTrashed[models.User]).With("roles.permissions").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.OnlyTrashed[models.User]).Scope(authz.Visible[models.User](r, "id")).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -4,9 +4,11 @@ import (
 	"errors"
 
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -17,7 +19,9 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/events"
+	"app/handlers/departments"
 	"app/internal/loginsec"
+	"app/internal/module"
 	"app/internal/pwned"
 	"app/internal/queryutil"
 	"app/internal/quota"
@@ -31,7 +35,9 @@ type UserForm struct {
 	Email    string  `json:"email" transform:"lowercase"`
 	Password string  `json:"password"`
 	RoleIDs  []int64 `json:"role_ids"`
-	userID   int64
+	// DepartmentID is the user's department, or null for none.
+	DepartmentID *int64 `json:"department_id"`
+	userID       int64
 }
 
 func (f *UserForm) Rules() validation.Rules {
@@ -40,11 +46,12 @@ func (f *UserForm) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), actions.EmailUnique(f.userID)),
 		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(softdelete.Exists[models.Role]())),
+		rule.Field(&f.DepartmentID, model.Exists[models.Department]()),
 	)
 }
 
 func (f *UserForm) input() actions.UserInput {
-	return actions.UserInput{Name: f.Name, Email: f.Email, Password: f.Password, RoleIDs: f.RoleIDs}
+	return actions.UserInput{Name: f.Name, Email: f.Email, Password: f.Password, RoleIDs: f.RoleIDs, DepartmentID: f.DepartmentID}
 }
 
 type IndexQuery struct {
@@ -53,6 +60,8 @@ type IndexQuery struct {
 	RoleID int64  `json:"role_id"`
 	Online bool   `json:"online"`
 	Status string `json:"status"`
+	// DepartmentID narrows the list to a department and the ones under it.
+	DepartmentID int64 `json:"department_id"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -75,17 +84,23 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	depts, err := departmentOptions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("admin/users/Index", inertia.Props{
-		"users":        users.WithQueryString(),
-		"trash":        q.Trash,
-		"q":            strings.TrimSpace(q.Q),
-		"role_id":      q.RoleID,
-		"online":       q.Online,
-		"status":       q.Status,
-		"online_since": actions.OnlineSince(r),
-		"roles":        roles,
-		"user_limit":   userLimit(r),
+		"users":         users.WithQueryString(),
+		"trash":         q.Trash,
+		"q":             strings.TrimSpace(q.Q),
+		"role_id":       q.RoleID,
+		"department_id": q.DepartmentID,
+		"departments":   depts,
+		"online":        q.Online,
+		"status":        q.Status,
+		"online_since":  actions.OnlineSince(r),
+		"roles":         roles,
+		"user_limit":    userLimit(r),
 	})
 }
 
@@ -115,7 +130,8 @@ func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
 	if q.Trash {
 		scope = softdelete.OnlyTrashed[models.User]
 	}
-	query := model.Query[models.User]().Scope(scope).With("roles").OrderByDesc("id")
+	query := model.Query[models.User]().Scope(scope).Scope(authz.Visible[models.User](r, "id")).
+		With("roles", "department").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
 		pattern := queryutil.EscapeLike(term) + "%"
 		query = query.WhereGroup(func(g *model.Builder[models.User]) *model.Builder[models.User] {
@@ -124,6 +140,10 @@ func listUsers(r *web.Request, q IndexQuery) *model.Builder[models.User] {
 	}
 	if q.RoleID > 0 {
 		query = query.WhereRelationEq("roles", "id", q.RoleID)
+	}
+	if q.DepartmentID > 0 {
+		subtree := db.Table("departments").Select("id").WhereLike("path", "%/"+strconv.FormatInt(q.DepartmentID, 10)+"/%", true)
+		query = query.WhereIn("department_id", subtree)
 	}
 	if q.Online {
 		query = query.Where("last_active_at", ">=", actions.OnlineSince(r))
@@ -166,6 +186,9 @@ func Store(r *web.Request) *web.Response {
 	if res := checkRoles(r, nil, form.RoleIDs); res != nil {
 		return res
 	}
+	if res := checkDepartment(r, nil, form.DepartmentID); res != nil {
+		return res
+	}
 
 	if res := refuseOverLimit(r); res != nil {
 		return res
@@ -201,6 +224,9 @@ func Update(r *web.Request) *web.Response {
 	if res := checkRoles(r, &user, form.RoleIDs); res != nil {
 		return res
 	}
+	if res := checkDepartment(r, &user, form.DepartmentID); res != nil {
+		return res
+	}
 
 	if err := actions.UpdateUser(r, &user, form.input()); err != nil {
 		return web.Fail(err)
@@ -228,9 +254,10 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 // manageable loads the route's user with roles.permissions, refusing anyone
-// the actor may not manage.
+// the actor may not manage. Users outside the actor's data scope aren't found.
 func manageable(r *web.Request) (models.User, error) {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).
+		Scope(authz.Visible[models.User](r, "id")).FromRoute(r, "user")
 	if err != nil {
 		return user, err
 	}
@@ -283,11 +310,56 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 	return nil
 }
 
+// checkDepartment refuses a department outside the actor's data scope; one
+// the user is already in may stay. Someone whose scope is limited must keep
+// users in a department and can't take one out, or they would lose sight of them.
+func checkDepartment(r *web.Request, target *models.User, id *int64) *web.Response {
+	if id == nil {
+		if departmentOptional(r) || (target != nil && target.DepartmentID == nil) {
+			return nil
+		}
+		return web.Invalid("department_id", "Choose a department.")
+	}
+	if target != nil && target.DepartmentID != nil && *target.DepartmentID == *id {
+		return nil
+	}
+	department, err := model.Find[models.Department](r, *id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !authz.CanAssignDepartment(r, department) {
+		return web.Invalid("department_id", "You can only put users in departments you can see.")
+	}
+	return nil
+}
+
+func departmentOptional(r *web.Request) bool {
+	return tenancy.ScopeOf(r) == module.Platform || authz.User(r).DataScope() == models.DataScopeAll
+}
+
+// departmentOptions lists the departments the actor may pick, or none in the
+// platform console, which has no departments.
+func departmentOptions(r *web.Request) ([]models.Department, error) {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return []models.Department{}, nil
+	}
+	return departments.List(r)
+}
+
 func form(r *web.Request, user *models.User) *web.Response {
 	roles, err := model.Query[models.Role]().Scope(softdelete.Alive[models.Role]).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
+	depts, err := departmentOptions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return inertia.Render("admin/users/Form", inertia.Props{"user": user, "roles": roles})
+	return inertia.Render("admin/users/Form", inertia.Props{
+		"user":                user,
+		"roles":               roles,
+		"departments":         depts,
+		"department_required": !departmentOptional(r),
+	})
 }

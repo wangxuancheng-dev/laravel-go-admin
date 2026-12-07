@@ -16,7 +16,7 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	task, err := model.FromRoute[Task](r, "task")
+	task, err := model.Query[Task]().Scope(authz.Visible[Task](r, "user_id")).FromRoute(r, "task")
 	if err != nil {
 		return web.Fail(err)
 	}

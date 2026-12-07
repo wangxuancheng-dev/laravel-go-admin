@@ -81,7 +81,19 @@ export type Role = {
     name: string;
     slug: string;
     description?: string | null;
+    data_scope?: DataScope;
     permissions?: Permission[];
+};
+
+export type DataScope = 'self' | 'department' | 'department_tree' | 'all';
+
+export type Department = {
+    id: number;
+    parent_id: number | null;
+    name: string;
+    path: string;
+    position: number;
+    users_count?: number;
 };
 
 export type User = {
@@ -92,6 +104,8 @@ export type User = {
     last_active_at?: string | null;
     disabled_at?: string | null;
     two_factor_confirmed_at?: string | null;
+    department_id?: number | null;
+    department?: Department | null;
     roles?: Role[];
 };
 

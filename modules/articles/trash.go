@@ -44,7 +44,8 @@ func ForceDestroy(r *web.Request) *web.Response {
 }
 
 func trashedOwned(r *web.Request) (Article, error) {
-	article, err := model.Query[Article]().Scope(softdelete.OnlyTrashed[Article]).FromRoute(r, "article")
+	article, err := model.Query[Article]().Scope(softdelete.OnlyTrashed[Article]).
+		Scope(authz.Visible[Article](r, "user_id")).FromRoute(r, "article")
 	if err != nil {
 		return article, err
 	}

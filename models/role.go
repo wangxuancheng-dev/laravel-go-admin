@@ -15,6 +15,7 @@ type Role struct {
 	Name        string       `json:"name"`
 	Slug        string       `json:"slug"`
 	Description *string      `json:"description"`
+	DataScope   string       `json:"data_scope"`
 	CreatedAt   time.Time    `json:"created_at"`
 	UpdatedAt   time.Time    `json:"updated_at"`
 	DeletedAt   *time.Time   `json:"deleted_at,omitempty"`
@@ -29,6 +30,14 @@ func (Role) Active(q *model.Builder[Role]) *model.Builder[Role] {
 
 func (r Role) IsAdmin() bool {
 	return r.Slug == AdminRole
+}
+
+// Scope is the role's data scope; the admin role always sees everything.
+func (r Role) Scope() string {
+	if r.IsAdmin() || r.DataScope == "" {
+		return DataScopeAll
+	}
+	return r.DataScope
 }
 
 func DeleteRole(role *Role) auth.Ability[User] {

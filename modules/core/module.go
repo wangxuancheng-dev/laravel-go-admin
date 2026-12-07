@@ -15,6 +15,7 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/backups"
 	"app/handlers/dashboard"
+	"app/handlers/departments"
 	"app/handlers/exports"
 	"app/handlers/failedjobs"
 	"app/handlers/imports"
@@ -94,10 +95,13 @@ var Module = module.Module{
 		Permissions: append([]module.Permission{
 			{Slug: "dashboard.view", Name: "View dashboard", Group: "Dashboard", Roles: []string{"editor"}},
 			{Slug: "backups.download", Name: "Download backups", Group: "System"},
+			{Slug: "departments.view", Name: "View departments", Group: "Departments"},
+			{Slug: "departments.manage", Name: "Manage departments", Group: "Departments"},
 		}, accountPermissions...),
 		Menus: append([]module.MenuItem{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view", Order: 100},
 		}, append(accountMenus(""), []module.MenuItem{
+			{Title: "Departments", Href: "/departments", Icon: "Network", Permission: "departments.view", Section: "Access", Order: 415},
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Feature: features.Webhooks, Group: "API", Order: 540},
 			{Title: "Backups", Href: "/backups", Icon: "DatabaseBackup", Permission: "backups.download", Feature: features.Backups, Group: "System", Order: 655},
 			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
@@ -110,6 +114,7 @@ var Module = module.Module{
 			route.Middleware(authz.Permission{Slug: "dashboard.view"}).
 				Get("/dashboard", dashboard.Show).Name("dashboard")
 			accountRoutes(route, "", "")
+			departmentRoutes(route)
 			profileRoutes(route, "", "")
 			webhookRoutes(route)
 			route.Middleware(features.Require{Flag: features.Backups}, authz.Permission{Slug: "backups.download"}).Group(func(route *routing.Router) {
@@ -243,6 +248,18 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/imports", imports.Index).Name(name + "imports.index")
 		route.Post(prefix+"/imports/users", imports.StoreUsers).Name(name + "imports.users.store")
 		route.Get(prefix+"/imports/{importJob}/download", imports.Download).Name(name + "imports.download")
+	})
+}
+
+// departmentRoutes exist in the tenant console only: platform operators
+// aren't organized into departments.
+func departmentRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "departments.view"}).
+		Get("/departments", departments.Index).Name("departments.index")
+	route.Middleware(authz.Permission{Slug: "departments.manage"}).Group(func(route *routing.Router) {
+		route.Post("/departments", departments.Store).Name("departments.store")
+		route.Put("/departments/{department}", departments.Update).Name("departments.update")
+		route.Delete("/departments/{department}", departments.Destroy).Name("departments.destroy")
 	})
 }
 

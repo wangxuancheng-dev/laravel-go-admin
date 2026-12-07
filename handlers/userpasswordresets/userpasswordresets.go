@@ -17,7 +17,7 @@ import (
 
 // Store emails a password-reset link for the route user.
 func Store(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Scope(authz.Visible[models.User](r, "id")).With("roles.permissions").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}

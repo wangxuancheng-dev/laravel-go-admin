@@ -90,7 +90,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 }
 
 func actionable(r *web.Request) *model.Builder[Task] {
-	q := model.Query[Task]()
+	q := model.Query[Task]().Scope(authz.Visible[Task](r, "user_id"))
 	if authz.Can(r, "tasks.manage") {
 		return q
 	}

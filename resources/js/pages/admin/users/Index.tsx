@@ -13,11 +13,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Page } from '@/components/page';
+import { departmentOptions } from '@/lib/departments';
 import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Paginator, Role, SharedProps, User } from '@/types';
+import type { Department, Paginator, Role, SharedProps, User } from '@/types';
 
 const columnHelper = createColumnHelper<User>();
 
@@ -31,6 +32,8 @@ export default function UsersIndex({
     trash = false,
     q = '',
     role_id: roleID = 0,
+    department_id: departmentID = 0,
+    departments = [],
     online = false,
     status = '',
     online_since: onlineSince,
@@ -41,6 +44,9 @@ export default function UsersIndex({
     trash?: boolean;
     q?: string;
     role_id?: number;
+    department_id?: number;
+    /** Departments the viewer may filter by; empty in the platform console. */
+    departments?: Department[];
     online?: boolean;
     status?: string;
     online_since: string;
@@ -61,6 +67,7 @@ export default function UsersIndex({
         {
             q,
             role_id: roleID ? String(roleID) : '',
+            department_id: departmentID ? String(departmentID) : '',
             online: online ? '1' : '',
             status,
         },
@@ -110,6 +117,8 @@ export default function UsersIndex({
         [base, t, confirm, confirmThen],
     );
     const roleName = (id: string) => roles.find((item) => String(item.id) === id)?.name ?? id;
+    const departmentName = (id: string) => departments.find((item) => String(item.id) === id)?.name ?? id;
+    const hasDepartments = departments.length > 0;
 
     const columns = useMemo(
         () => [
@@ -137,6 +146,15 @@ export default function UsersIndex({
                 ),
             }),
             columnHelper.accessor('email', { header: t('Email') }),
+            ...(hasDepartments
+                ? [
+                      columnHelper.display({
+                          id: 'department',
+                          header: t('Department'),
+                          cell: ({ row }) => row.original.department?.name ?? '-',
+                      }),
+                  ]
+                : []),
             columnHelper.display({
                 id: 'roles',
                 header: t('Roles'),
@@ -226,6 +244,7 @@ export default function UsersIndex({
         [
             base,
             t,
+            hasDepartments,
             formatDateTime,
             locale,
             onlineSince,
@@ -271,6 +290,7 @@ export default function UsersIndex({
                     searchPlaceholder={t('Name or email starts with…')}
                     fields={{
                         role_id: { label: t('Role'), display: roleName },
+                        department_id: { label: t('Department'), display: departmentName },
                         status: {
                             label: t('Status'),
                             display: (value) => t(statusLabels[value] ?? value),
@@ -292,6 +312,19 @@ export default function UsersIndex({
                             onChange={(value) => list.set({ role_id: value })}
                         />
                     </FilterField>
+                    {hasDepartments && (
+                        <FilterField id="department_id" label={t('Department')}>
+                            <Combobox
+                                id="department_id"
+                                className="w-full sm:w-48"
+                                clearable
+                                placeholder={t('All departments')}
+                                options={departmentOptions(departments)}
+                                value={list.values.department_id}
+                                onChange={(value) => list.set({ department_id: value })}
+                            />
+                        </FilterField>
+                    )}
                     {!trash && (
                         <FilterField id="status" label={t('Status')}>
                             <select

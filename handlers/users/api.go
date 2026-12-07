@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/authz"
 	"app/internal/softdelete"
 	"app/models"
 )
@@ -17,7 +18,7 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIShow(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles").FromRoute(r, "user")
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Scope(authz.Visible[models.User](r, "id")).With("roles", "department").FromRoute(r, "user")
 	if err != nil {
 		return web.Fail(err)
 	}
