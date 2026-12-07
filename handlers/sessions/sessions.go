@@ -23,13 +23,9 @@ import (
 )
 
 func Create(r *web.Request) *web.Response {
-	cfg := captcha.FromEnv()
-	return inertia.Render("auth/Login", inertia.Props{
-		"captcha_driver":   cfg.Driver,
-		"captcha_site_key": cfg.SiteKey,
-		"captcha_enabled":  cfg.Enabled(),
-		"social_providers": sociallogin.Providers(r),
-	})
+	props := inertia.Props(captcha.PageProps(r, captcha.FromEnv()))
+	props["social_providers"] = sociallogin.Providers(r)
+	return inertia.Render("auth/Login", props)
 }
 
 type Login struct {

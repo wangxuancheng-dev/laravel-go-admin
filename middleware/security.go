@@ -50,7 +50,7 @@ func contentSecurityPolicy(cfg captcha.Config) string {
 	style := []string{"'self'", "'unsafe-inline'", "https://fonts.bunny.net"}
 	connect := []string{"'self'"}
 	frame := []string{"'self'"}
-	if cfg.Enabled() {
+	if cfg.Enabled() && cfg.Driver != captcha.DriverALTCHA {
 		hosts := []string{"https://challenges.cloudflare.com"}
 		if cfg.Driver == captcha.DriverHCaptcha {
 			hosts = []string{"https://hcaptcha.com", "https://*.hcaptcha.com"}

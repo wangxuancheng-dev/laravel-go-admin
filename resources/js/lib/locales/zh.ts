@@ -83,6 +83,8 @@ export const zh: Record<string, string> = {
     'These credentials do not match our records.': '邮箱或密码错误。',
     "Passkey sign-in isn't available for this email.": '该邮箱无法使用通行密钥登录。',
     'Too many login attempts. Please try again later.': '登录尝试过多，请稍后再试。',
+    'Captcha verification failed.': '人机验证未通过，请重试。',
+    "The captcha couldn't be checked right now. Please try again.": '暂时无法完成人机验证，请重试。',
     Timezone: '时区',
     'Switch timezone to {zone}': '切换到 {zone}',
     'Forgot password': '忘记密码',

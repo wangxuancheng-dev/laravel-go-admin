@@ -8,6 +8,7 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
@@ -16,12 +17,14 @@ type RegisterProps = SharedProps & {
     captcha_enabled?: boolean;
     captcha_driver?: string;
     captcha_site_key?: string;
+    captcha_challenge?: AltchaChallenge;
 };
 
 export default function Register() {
     const { props } = usePage<RegisterProps>();
     const t = useT();
     const captchaRef = useRef<CaptchaWidgetHandle>(null);
+    const solvingRef = useRef(false);
     const form = useForm({
         name: '',
         email: '',
@@ -32,12 +35,13 @@ export default function Register() {
         captcha_token: '',
     });
 
-    function submit(event: FormEvent) {
+    async function submit(event: FormEvent) {
         event.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            captcha_token: captchaRef.current?.token() ?? '',
-        }));
+        if (solvingRef.current || form.processing) return;
+        solvingRef.current = true;
+        const captchaToken = (await captchaRef.current?.token()) ?? '';
+        solvingRef.current = false;
+        form.transform((data) => ({ ...data, captcha_token: captchaToken }));
         form.post('/register', {
             onFinish: () => captchaRef.current?.reset(),
         });
@@ -97,11 +101,12 @@ export default function Register() {
                                 onChange={(e) => form.setData('website', e.target.value)}
                                 aria-hidden
                             />
-                            {props.captcha_enabled && props.captcha_site_key ? (
+                            {props.captcha_enabled ? (
                                 <CaptchaWidget
                                     ref={captchaRef}
                                     driver={props.captcha_driver}
                                     siteKey={props.captcha_site_key}
+                                    challenge={props.captcha_challenge}
                                 />
                             ) : null}
                             {form.errors.captcha_token ? (

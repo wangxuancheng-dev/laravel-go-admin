@@ -1,13 +1,16 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
+import { type AltchaChallenge, solveAltcha } from '@/lib/altcha';
+
 export type CaptchaWidgetHandle = {
-    token: () => string;
+    token: () => Promise<string>;
     reset: () => void;
 };
 
 type Props = {
     driver?: string;
-    siteKey: string;
+    siteKey?: string;
+    challenge?: AltchaChallenge;
 };
 
 type CaptchaApi = {
@@ -63,14 +66,54 @@ function loadCaptchaScript(driver?: string): Promise<void> {
     });
 }
 
+/** The configured captcha; renders nothing when the page has none. */
+export const CaptchaWidget = forwardRef<CaptchaWidgetHandle, Props>(function CaptchaWidget(
+    { driver, siteKey, challenge },
+    ref,
+) {
+    if (driver === 'altcha') {
+        return challenge ? <AltchaWidget ref={ref} challenge={challenge} /> : null;
+    }
+    return siteKey ? <HostedWidget ref={ref} driver={driver} siteKey={siteKey} /> : null;
+});
+
+/**
+ * Solves the page's ALTCHA challenge in the background as soon as it loads, so
+ * nobody has to read or click anything. Each render of the page brings a new
+ * challenge, which also replaces one spent on a failed submit.
+ */
+const AltchaWidget = forwardRef<CaptchaWidgetHandle, { challenge: AltchaChallenge }>(function AltchaWidget(
+    { challenge },
+    ref,
+) {
+    const solution = useRef<Promise<string>>(Promise.resolve(''));
+
+    useImperativeHandle(ref, () => ({
+        token: () => solution.current.catch(() => ''),
+        reset: () => {},
+    }));
+
+    useEffect(() => {
+        const abort = new AbortController();
+        solution.current = solveAltcha(challenge, abort.signal);
+        solution.current.catch(() => {});
+        return () => abort.abort();
+    }, [challenge]);
+
+    return null;
+});
+
 /** Explicit Turnstile/hCaptcha widget that re-renders on Inertia visits. */
-export const CaptchaWidget = forwardRef<CaptchaWidgetHandle, Props>(function CaptchaWidget({ driver, siteKey }, ref) {
+const HostedWidget = forwardRef<CaptchaWidgetHandle, { driver?: string; siteKey: string }>(function HostedWidget(
+    { driver, siteKey },
+    ref,
+) {
     const containerRef = useRef<HTMLDivElement>(null);
     const widgetIdRef = useRef<string | null>(null);
     const tokenRef = useRef('');
 
     useImperativeHandle(ref, () => ({
-        token: () => {
+        token: async () => {
             const id = widgetIdRef.current;
             const api = apiReady(driver);
             if (id != null && api) {

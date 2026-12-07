@@ -47,13 +47,9 @@ func Create(r *web.Request) *web.Response {
 	if !Open(r) {
 		return web.Abort(404)
 	}
-	cfg := captcha.FromEnv()
-	return inertia.Render("auth/Register", inertia.Props{
-		"invite":           r.URL.Query().Get("invite"),
-		"captcha_driver":   cfg.Driver,
-		"captcha_site_key": cfg.SiteKey,
-		"captcha_enabled":  cfg.Enabled(),
-	})
+	props := inertia.Props(captcha.PageProps(r, captcha.FromEnv()))
+	props["invite"] = r.URL.Query().Get("invite")
+	return inertia.Render("auth/Register", props)
 }
 
 func Store(r *web.Request) *web.Response {
