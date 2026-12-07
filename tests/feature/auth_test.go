@@ -7,8 +7,10 @@ import (
 
 	"go.laravel.com/factory"
 	"go.laravel.com/hash"
+	"go.laravel.com/httpclienttest"
 
 	"app/database/factories"
+	"app/internal/captcha"
 	"app/models"
 	"app/tests"
 )
@@ -35,6 +37,33 @@ func TestUserCanLogInAndOut(t *testing.T) {
 	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
 
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+}
+
+func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *testing.T) {
+	t.Setenv("CAPTCHA_DRIVER", "turnstile")
+	t.Setenv("CAPTCHA_SITE_KEY", "site")
+	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
+	client, _ := seeded(t, "admin@example.com")
+	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
+
+	turnstile := httpclienttest.New(client).
+		Respond("challenges.cloudflare.com/*", httpclienttest.FailedConnection())
+	client.PostJSON("/login", login).
+		AssertInvalidMessage("captcha_token", captcha.ErrUnavailable.Error()).AssertGuest()
+	turnstile.AssertSentCount(2)
+}
+
+func TestLoginRejectsACaptchaTheProviderTurnsDown(t *testing.T) {
+	t.Setenv("CAPTCHA_DRIVER", "turnstile")
+	t.Setenv("CAPTCHA_SITE_KEY", "site")
+	t.Setenv("CAPTCHA_SECRET_KEY", "secret")
+	client, _ := seeded(t, "admin@example.com")
+	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
+
+	httpclienttest.New(client).
+		Respond("challenges.cloudflare.com/*", httpclienttest.JSON(map[string]any{"success": false}))
+	client.PostJSON("/login", login).
+		AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error()).AssertGuest()
 }
 
 func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {

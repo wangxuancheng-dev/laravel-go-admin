@@ -3,6 +3,8 @@ package captcha
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/url"
 	"os"
 	"strings"
@@ -53,15 +55,27 @@ func Verify(ctx context.Context, cfg Config, token, remoteIP string) error {
 	if remoteIP != "" {
 		form.Set("remoteip", remoteIP)
 	}
-	res, err := httpclient.Form(form).Timeout(8*time.Second).Post(ctx, endpoint)
+	// Only a request that never got an answer is retried: the provider burns a
+	// token once it has seen it, so a second look at a rejection would fail anyway.
+	res, err := httpclient.Form(form).
+		Timeout(5*time.Second).
+		Retry(2, 300*time.Millisecond).
+		RetryWhen(func(err error, _ int) bool {
+			_, unreachable := errors.AsType[*httpclient.ConnectionError](err)
+			return unreachable
+		}).
+		TotalTimeout(10*time.Second).
+		Post(ctx, endpoint)
 	if err != nil {
-		return err
+		slog.WarnContext(ctx, "Captcha provider couldn't be reached.", "driver", cfg.Driver, "error", err)
+		return ErrUnavailable
 	}
 	out, err := res.JSON[struct {
 		Success bool `json:"success"`
 	}]()
 	if err != nil {
-		return err
+		slog.WarnContext(ctx, "Captcha provider sent an unreadable answer.", "driver", cfg.Driver, "status", res.Status, "error", err)
+		return ErrUnavailable
 	}
 	if !out.Success {
 		return ErrFailed
@@ -69,9 +83,9 @@ func Verify(ctx context.Context, cfg Config, token, remoteIP string) error {
 	return nil
 }
 
-// ErrFailed is returned when the provider rejects the token.
-var ErrFailed = errFailed{}
-
-type errFailed struct{}
-
-func (errFailed) Error() string { return "Captcha verification failed." }
+var (
+	// ErrFailed is returned when the provider rejects the token.
+	ErrFailed = errors.New("Captcha verification failed.")
+	// ErrUnavailable is returned when the provider can't be asked; the cause is logged.
+	ErrUnavailable = errors.New("The captcha couldn't be checked right now. Please try again.")
+)
