@@ -47,10 +47,12 @@ func PublicMethodIndex(r *web.Request) *web.Response {
 }
 
 type publicCollectForm struct {
-	Source   string `json:"source"`
-	SourceID int64  `json:"source_id"`
-	Amount   int64  `json:"amount"`
-	UserID   string `json:"user_id"`
+	Source          string            `json:"source"`
+	SourceID        int64             `json:"source_id"`
+	Amount          int64             `json:"amount"`
+	UserID          string            `json:"user_id"`
+	UnifiedBankCode string            `json:"unified_bank_code"`
+	Metadata        map[string]string `json:"metadata"`
 }
 
 func (f *publicCollectForm) Rules() validation.Rules {
@@ -58,6 +60,7 @@ func (f *publicCollectForm) Rules() validation.Rules {
 		rule.Field(&f.Source, rule.Required, rule.In(OfferingSourceLocal, OfferingSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
+		rule.Field(&f.Metadata, rule.Max(20)),
 	)
 }
 
@@ -70,18 +73,29 @@ func PublicCollectStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	params := map[string]string{"user_id": form.UserID}
+	banks, err := resolveBankParams(method.Product, form.UnifiedBankCode)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for k, v := range banks {
+		params[k] = v
+	}
+	meta := ClientMetadata(form.Metadata)
 	_, result, err := method.Collect(r, CreateInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
 		IdempotencyKey: "storefront-collect:" + uuid.NewString(),
-		Params:         map[string]string{"user_id": form.UserID},
+		Metadata:       meta,
+		Params:         params,
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{
 		"kind": result.Kind, "url": result.URL, "qrcode": result.QRCode, "params": result.Params,
+		"metadata": meta,
 	})
 }
 
@@ -115,7 +129,7 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	bankParams, err := payoutBankParams(product, form.UnifiedBankCode)
+	banks, err := resolveBankParams(product, form.UnifiedBankCode)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -133,7 +147,7 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 		"account_type": accountType,
 		"user_id":      form.UserID,
 	}
-	for k, v := range bankParams {
+	for k, v := range banks {
 		params[k] = v
 	}
 	payout, _, err := payoutWithLoaded(r, form.Source, product, cfg, PayoutInput{
@@ -262,11 +276,7 @@ func collectWithLoaded(ctx context.Context, productSource string, product Produc
 		in.Params,
 	)
 	in.Params = ProviderParams(product.Provider, cfg, params)
-	if in.Metadata == nil {
-		in.Metadata = map[string]string{}
-	}
-	in.Metadata["product_id"] = formatInt64(product.ID)
-	in.Metadata["product_source"] = productSource
+	in.Metadata = attachProductMeta(in.Metadata, product.ID, productSource)
 	return Create(ctx, in)
 }
 
@@ -282,10 +292,18 @@ func payoutWithLoaded(ctx context.Context, productSource string, product Product
 		in.Params,
 	)
 	in.Params = ProviderParams(product.Provider, cfg, params)
-	if in.Metadata == nil {
-		in.Metadata = map[string]string{}
-	}
-	in.Metadata["product_id"] = formatInt64(product.ID)
-	in.Metadata["product_source"] = productSource
+	in.Metadata = attachProductMeta(in.Metadata, product.ID, productSource)
 	return CreatePayout(ctx, in)
+}
+
+// attachProductMeta copies caller metadata then sets product binding keys so
+// the caller's echo map is never mutated.
+func attachProductMeta(in map[string]string, productID int64, productSource string) map[string]string {
+	out := map[string]string{}
+	for k, v := range in {
+		out[k] = v
+	}
+	out["product_id"] = formatInt64(productID)
+	out["product_source"] = productSource
+	return out
 }

@@ -63,15 +63,17 @@ func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, er
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
 
+	paymentMeta := map[string]string{
+		"order_id":     strconv.FormatInt(order.ID, 10),
+		"order_number": order.Number,
+	}
+	paymentMeta = payments.MergeMetadata(paymentMeta, payments.ClientMetadata(in.Metadata))
 	payment, result, err := method.Collect(r, payments.CreateInput{
 		Source:         SourceOrder,
 		SourceID:       strconv.FormatInt(order.ID, 10),
 		Amount:         in.Amount,
 		IdempotencyKey: "order:" + order.Number,
-		Metadata: map[string]string{
-			"order_id":     strconv.FormatInt(order.ID, 10),
-			"order_number": order.Number,
-		},
+		Metadata:       paymentMeta,
 	})
 	if err != nil {
 		_ = model.Update(r, &order, db.Values{"status": StatusFailed})

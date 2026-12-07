@@ -65,7 +65,7 @@ export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank
                 />
                 <div className="mt-6">
                     {mode === 'collect' ? (
-                        <CollectForm methods={collectMethods} />
+                        <CollectForm methods={collectMethods} banks={banks} />
                     ) : (
                         <PayoutForm methods={payoutMethods} banks={banks} />
                     )}
@@ -75,14 +75,26 @@ export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank
     );
 }
 
-function CollectForm({ methods }: { methods: Method[] }) {
+function CollectForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
     const t = useT();
     const [methodKeyValue, setMethodKeyValue] = useState(methods[0] ? methodKey(methods[0]) : '');
     const [amount, setAmount] = useState('');
+    const [bankCode, setBankCode] = useState('');
     const [userId, setUserId] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<CollectResult | null>(null);
+
+    const selected = methods.find((m) => methodKey(m) === methodKeyValue);
+    const needsBank = Boolean(selected?.requires_bank);
+    const bankOptions = useMemo(() => {
+        if (!needsBank || !selected) return [];
+        const list = banks.filter((b) => !b.currency || b.currency === selected.currency);
+        return list.map((b) => ({
+            value: b.code,
+            label: b.currency ? `${b.name} (${b.currency})` : b.name,
+        }));
+    }, [banks, needsBank, selected]);
 
     const methodOptions = useMemo(
         () => methods.map((m) => ({ value: methodKey(m), label: `${m.name} (${m.currency})` })),
@@ -95,6 +107,10 @@ function CollectForm({ methods }: { methods: Method[] }) {
         setResult(null);
         const parsed = parseMethodKey(methodKeyValue);
         if (!parsed) return;
+        if (needsBank && !bankCode.trim()) {
+            setError(t('Select the bank for deposit.'));
+            return;
+        }
         setBusy(true);
         try {
             const body = await requestJSON<CollectResult>('/api/public/v1/payments/collect', {
@@ -105,6 +121,7 @@ function CollectForm({ methods }: { methods: Method[] }) {
                     source_id: parsed.source_id,
                     amount: Number(amount),
                     user_id: userId,
+                    unified_bank_code: bankCode.trim(),
                 }),
             });
             setResult(body);
@@ -130,7 +147,10 @@ function CollectForm({ methods }: { methods: Method[] }) {
                         id="collect-method"
                         label={t('Payment method')}
                         value={methodKeyValue}
-                        onChange={setMethodKeyValue}
+                        onChange={(value) => {
+                            setMethodKeyValue(value);
+                            setBankCode('');
+                        }}
                         options={methodOptions}
                     />
                     <TextField
@@ -143,6 +163,16 @@ function CollectForm({ methods }: { methods: Method[] }) {
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                     />
+                    {needsBank ? (
+                        <SelectField
+                            id="collect-bank"
+                            label={t('Bank')}
+                            value={bankCode}
+                            onChange={setBankCode}
+                            options={bankOptions}
+                            hint={t('Select the bank for deposit.')}
+                        />
+                    ) : null}
                     <TextField
                         id="collect-user-id"
                         label={t('User ID')}

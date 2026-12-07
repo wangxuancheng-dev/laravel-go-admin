@@ -173,7 +173,7 @@ export default function ProductsIndex({
             }),
             columnHelper.accessor('currency', { header: t('Currency') }),
             columnHelper.accessor('requires_bank', {
-                header: t('Bank code'),
+                header: t('Bank selection'),
                 cell: (info) => (info.getValue() ? t('Required') : t('Optional')),
             }),
             columnHelper.accessor('scope_use', {
@@ -368,9 +368,8 @@ export default function ProductsIndex({
                                         id="requires_bank"
                                         checked={form.data.requires_bank}
                                         onCheckedChange={(checked) => form.setData('requires_bank', checked)}
-                                        disabled={form.data.direction !== 'payout'}
                                     />
-                                    <Label htmlFor="requires_bank">{t('Require bank code on payout')}</Label>
+                                    <Label htmlFor="requires_bank">{t('Require bank selection')}</Label>
                                 </div>
                                 <ParamPairsEditor
                                     id="product-params"

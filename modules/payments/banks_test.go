@@ -30,34 +30,34 @@ func TestProductNeedsBank(t *testing.T) {
 	if ProductNeedsBank(Product{Direction: DirectionPayout, RequiresBank: false, Currency: "VND"}) {
 		t.Fatal("explicit false must win")
 	}
-	if ProductNeedsBank(Product{Direction: DirectionCollect, RequiresBank: true}) {
-		t.Fatal("collect never needs bank")
+	if !ProductNeedsBank(Product{Direction: DirectionCollect, RequiresBank: true}) {
+		t.Fatal("collect may require bank")
 	}
 }
 
-func TestPayoutBankParams(t *testing.T) {
-	required := Product{Direction: DirectionPayout, RequiresBank: true}
-	if _, err := payoutBankParams(required, ""); err == nil {
+func TestResolveBankParams(t *testing.T) {
+	required := Product{Direction: DirectionCollect, RequiresBank: true}
+	if _, err := resolveBankParams(required, ""); err == nil {
 		t.Fatal("expected required error")
 	}
-	if _, err := payoutBankParams(required, "NOPE"); err == nil {
+	if _, err := resolveBankParams(required, "NOPE"); err == nil {
 		t.Fatal("expected unknown bank")
 	}
-	got, err := payoutBankParams(required, "VN_VCB")
+	got, err := resolveBankParams(required, "VN_VCB")
 	if err != nil || got["unified_bank_code"] != "VN_VCB" {
 		t.Fatalf("got %#v err=%v", got, err)
 	}
 
 	optional := Product{Direction: DirectionPayout, RequiresBank: false}
-	got, err = payoutBankParams(optional, "")
+	got, err = resolveBankParams(optional, "")
 	if err != nil || got != nil {
 		t.Fatalf("blank optional: %#v err=%v", got, err)
 	}
-	got, err = payoutBankParams(optional, "VN_VCB")
+	got, err = resolveBankParams(optional, "VN_VCB")
 	if err != nil || got["unified_bank_code"] != "VN_VCB" {
 		t.Fatalf("catalogue optional: %#v err=%v", got, err)
 	}
-	got, err = payoutBankParams(optional, "ICBC")
+	got, err = resolveBankParams(optional, "ICBC")
 	if err != nil || got["bank_code"] != "ICBC" || got["unified_bank_code"] != "" {
 		t.Fatalf("freeform optional: %#v err=%v", got, err)
 	}

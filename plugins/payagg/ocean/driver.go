@@ -70,11 +70,20 @@ func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.Colle
 	if payMethod == "" {
 		payMethod = "QR"
 	}
+	bankCode := req.Params["bank_code"]
+	if unified := req.Params["unified_bank_code"]; unified != "" {
+		mapped, ok := MapBankCode(unified)
+		if !ok {
+			return payagg.CollectResult{}, fmt.Errorf("ocean: unknown bank %q", unified)
+		}
+		bankCode = mapped
+	}
 	params := map[string]string{
 		"merchantTradeSn": merchantTradeSn,
 		"currency":        strings.ToUpper(req.Currency),
 		"payMethod":       payMethod,
 		"amount":          strconv.FormatInt(req.Amount, 10),
+		"bankCode":        bankCode,
 		"callbackUrl":     req.Params["callback_url"],
 		"returnUrl":       firstNonEmpty(req.Params["return_url"], req.Params["success_url"]),
 		"description":     req.Params["description"],

@@ -5,17 +5,17 @@ import (
 	"strings"
 )
 
-// Bank is one entry in the platform bank catalogue shown when a payout product
-// requires bank selection. Only VN channels that need a bank code use this list;
-// other currencies leave RequiresBank off and pass a free-form bank_code or none.
-// Ocean maps Code → channel bankCode (VN_VCB → VCB); new packages need not.
+// Bank is one entry in the platform bank catalogue shown when a product
+// requires bank selection (collect or payout). Only channels that need a bank
+// code use this list; others leave RequiresBank off and may pass a free-form
+// bank_code or none. Ocean maps Code → channel bankCode (VN_VCB → VCB).
 type Bank struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
 	Currency string `json:"currency"` // ISO 4217
 }
 
-// Banks lists platform bank codes for payout forms that require a bank.
+// Banks lists platform bank codes for forms that require a bank.
 func Banks() []Bank {
 	out := make([]Bank, len(vnBanks))
 	copy(out, vnBanks)
@@ -48,18 +48,15 @@ func BankByCode(code string) (Bank, bool) {
 	return Bank{}, false
 }
 
-// ProductNeedsBank reports whether a payout product must collect a bank code.
+// ProductNeedsBank reports whether a product must collect a bank code.
 func ProductNeedsBank(p Product) bool {
-	if p.Direction == DirectionCollect {
-		return false
-	}
 	return p.RequiresBank
 }
 
-// payoutBankParams maps a submitted bank value for a payout product.
+// resolveBankParams maps a submitted bank value for collect or payout.
 // Required products must pick a catalogue code; optional products may send a
 // catalogue code, a free-form channel bank_code, or nothing.
-func payoutBankParams(product Product, submitted string) (map[string]string, error) {
+func resolveBankParams(product Product, submitted string) (map[string]string, error) {
 	code := strings.TrimSpace(submitted)
 	if ProductNeedsBank(product) {
 		if code == "" {

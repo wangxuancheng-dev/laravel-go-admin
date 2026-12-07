@@ -64,9 +64,10 @@ func PublicStore(r *web.Request) *web.Response {
 	if form.Product.Quantity == 0 {
 		form.Product.Quantity = 1
 	}
+	meta := payments.ClientMetadata(form.Metadata)
 	order, result, err := place(r, newOrder{
 		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount,
-		Product: form.Product, Metadata: form.Metadata,
+		Product: form.Product, Metadata: meta,
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -75,6 +76,7 @@ func PublicStore(r *web.Request) *web.Response {
 		"order": publicView(order),
 		"payment": map[string]any{
 			"kind": result.Kind, "url": result.URL, "qrcode": result.QRCode, "params": result.Params,
+			"metadata": meta,
 		},
 	})
 }

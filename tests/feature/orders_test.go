@@ -32,18 +32,44 @@ type placedOrder struct {
 		Currency string `json:"currency"`
 	} `json:"order"`
 	Payment struct {
-		Kind string `json:"kind"`
-		URL  string `json:"url"`
+		Kind     string            `json:"kind"`
+		URL      string            `json:"url"`
+		Metadata map[string]string `json:"metadata"`
 	} `json:"payment"`
 }
 
 func placeOrder(t *testing.T, client *laraveltest.Client, product payments.Product) placedOrder {
 	t.Helper()
-	return client.PostJSON("/api/public/v1/orders", map[string]any{
+	placed := client.PostJSON("/api/public/v1/orders", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 25,
 		"product":  map[string]any{"sku": "SKU-1", "name": "Starter pack", "quantity": 2},
-		"metadata": map[string]string{"campaign": "spring"},
+		"metadata": map[string]string{"campaign": "spring", "order_id": "ignored"},
 	}).AssertOK().JSON[placedOrder]()
+	if placed.Payment.Metadata["campaign"] != "spring" {
+		t.Fatalf("payment metadata not echoed: %#v", placed.Payment.Metadata)
+	}
+	if _, ok := placed.Payment.Metadata["order_id"]; ok {
+		t.Fatalf("reserved metadata echoed: %#v", placed.Payment.Metadata)
+	}
+	return placed
+}
+
+func TestPublicCollectEchoesMetadata(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayOffering(t, client)
+
+	body := client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
+		"metadata": map[string]string{"cart": "C9", "product_id": "nope"},
+	}).AssertOK().JSON[map[string]any]()
+	meta, _ := body["metadata"].(map[string]any)
+	if meta["cart"] != "C9" {
+		t.Fatalf("metadata = %#v", body["metadata"])
+	}
+	if _, ok := meta["product_id"]; ok {
+		t.Fatalf("reserved key echoed: %#v", meta)
+	}
 }
 
 func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
@@ -75,7 +101,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if meta := payment.Meta(); meta["order_id"] != strconv.FormatInt(order.ID, 10) || meta["order_number"] != order.Number {
+	if meta := payment.Meta(); meta["order_id"] != strconv.FormatInt(order.ID, 10) || meta["order_number"] != order.Number || meta["campaign"] != "spring" {
 		t.Fatalf("payment metadata = %v", meta)
 	}
 	snapshot := `"name":"Starter pack"`
