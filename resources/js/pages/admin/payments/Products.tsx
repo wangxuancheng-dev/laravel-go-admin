@@ -43,14 +43,18 @@ type ProviderOption = {
 
 const columnHelper = createColumnHelper<Product>();
 
+type CurrencyOption = { code: string; name: string };
+
 export default function ProductsIndex({
     products = [],
     credentials = [],
     providers = [],
+    currencies = [],
 }: {
     products?: Product[];
     credentials?: CredentialOption[];
     providers?: ProviderOption[];
+    currencies?: CurrencyOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const emptyForm = {
@@ -227,6 +231,11 @@ export default function ProductsIndex({
 
     const providerOptions = useMemo(() => providers.map((p) => ({ value: p.name, label: p.name })), [providers]);
 
+    const currencyOptions = useMemo(
+        () => currencies.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` })),
+        [currencies],
+    );
+
     const directionOptions = useMemo(
         () => [
             { value: 'collect', label: t('Collect') },
@@ -296,13 +305,12 @@ export default function ProductsIndex({
                                     options={directionOptions}
                                     error={form.errors.direction}
                                 />
-                                <TextField
+                                <SelectField
                                     id="currency"
                                     label={t('Currency')}
-                                    required
-                                    autoComplete="off"
                                     value={form.data.currency}
-                                    onChange={(e) => form.setData('currency', e.target.value)}
+                                    onChange={(value) => form.setData('currency', value)}
+                                    options={currencyOptions}
                                     error={form.errors.currency}
                                 />
                                 <TextField

@@ -49,12 +49,16 @@ function emptyFields(defs: CredentialField[] | undefined): Record<string, string
     return out;
 }
 
+type CurrencyOption = { code: string; name: string };
+
 export default function CredentialsIndex({
     credentials = [],
     providers = [],
+    currencies = [],
 }: {
     credentials?: Credential[];
     providers?: ProviderOption[];
+    currencies?: CurrencyOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const providerByName = useMemo(() => new Map(providers.map((p) => [p.name, p])), [providers]);
@@ -195,6 +199,11 @@ export default function CredentialsIndex({
 
     const providerOptions = useMemo(() => providers.map((p) => ({ value: p.name, label: p.name })), [providers]);
 
+    const currencyOptions = useMemo(
+        () => currencies.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` })),
+        [currencies],
+    );
+
     const statusOptions = useMemo(
         () => [
             { value: 'active', label: t('Enabled') },
@@ -231,12 +240,13 @@ export default function CredentialsIndex({
                                     options={providerOptions}
                                     error={form.errors.provider}
                                 />
-                                <TextField
+                                <SelectField
                                     id="currency"
                                     label={t('Currency')}
-                                    autoComplete="off"
                                     value={form.data.currency}
-                                    onChange={(e) => form.setData('currency', e.target.value)}
+                                    onChange={(value) => form.setData('currency', value)}
+                                    options={currencyOptions}
+                                    allowEmpty
                                     error={form.errors.currency}
                                 />
                                 <SelectField

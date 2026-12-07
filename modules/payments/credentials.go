@@ -48,6 +48,7 @@ func CredentialIndex(r *web.Request) *web.Response {
 	return inertia.Render("admin/payments/Credentials", inertia.Props{
 		"credentials": out,
 		"providers":   providers,
+		"currencies":  Currencies(),
 	})
 }
 
@@ -63,7 +64,7 @@ func (f *credentialForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.Provider, rule.Required, rule.Func(providerOK)),
-		rule.Field(&f.Currency, rule.Max(8)),
+		rule.Field(&f.Currency, rule.Max(8), rule.Func(optionalCurrencyOK)),
 		rule.Field(&f.Status, rule.In(CredentialActive, CredentialDisabled, "")),
 	)
 }
@@ -73,6 +74,21 @@ func providerOK(ctx context.Context, field validation.Field) error {
 		return nil
 	}
 	return field.Fail("Unknown payment provider")
+}
+
+func optionalCurrencyOK(ctx context.Context, field validation.Field) error {
+	code := strings.TrimSpace(field.String())
+	if code == "" || KnownCurrency(code) {
+		return nil
+	}
+	return field.Fail("Unknown currency")
+}
+
+func requiredCurrencyOK(ctx context.Context, field validation.Field) error {
+	if KnownCurrency(field.String()) {
+		return nil
+	}
+	return field.Fail("Unknown currency")
 }
 
 func CredentialStore(r *web.Request) *web.Response {

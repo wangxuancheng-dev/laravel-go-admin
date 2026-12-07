@@ -66,6 +66,7 @@ func ProductIndex(r *web.Request) *web.Response {
 		"products":    out,
 		"credentials": opts,
 		"providers":   providers,
+		"currencies":  Currencies(),
 	})
 }
 
@@ -90,7 +91,7 @@ func (f *productForm) Rules() validation.Rules {
 		rule.Field(&f.Provider, rule.Required, rule.Func(providerOK)),
 		rule.Field(&f.CredentialID, rule.Required),
 		rule.Field(&f.Direction, rule.Required, rule.In(DirectionCollect, DirectionPayout)),
-		rule.Field(&f.Currency, rule.Required, rule.Max(8)),
+		rule.Field(&f.Currency, rule.Required, rule.Max(8), rule.Func(requiredCurrencyOK)),
 		rule.Field(&f.ScopeUse, rule.In(ScopeBilling, ScopeStorefront, ScopeBoth, "")),
 		rule.Field(&f.Status, rule.In(ProductActive, ProductDisabled, "")),
 	)
@@ -210,5 +211,8 @@ func ProductDestroy(r *web.Request) *web.Response {
 }
 
 func BankIndex(r *web.Request) *web.Response {
-	return inertia.Render("admin/payments/Banks", inertia.Props{"banks": Banks()})
+	return inertia.Render("admin/payments/Banks", inertia.Props{
+		"banks":      Banks(),
+		"currencies": Currencies(),
+	})
 }

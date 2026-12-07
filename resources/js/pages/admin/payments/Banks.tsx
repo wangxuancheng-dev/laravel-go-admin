@@ -13,18 +13,20 @@ type Bank = {
     currency: string;
 };
 
-export default function BanksIndex({ banks = [] }: { banks?: Bank[] }) {
+type CurrencyOption = { code: string; name: string };
+
+export default function BanksIndex({ banks = [], currencies = [] }: { banks?: Bank[]; currencies?: CurrencyOption[] }) {
     const t = useT();
     const [currency, setCurrency] = useState('');
 
     const currencyOptions = useMemo(() => {
-        const seen = new Set<string>();
-        for (const bank of banks) {
-            const code = bank.currency.trim().toUpperCase();
-            if (code) seen.add(code);
+        const present = new Set(banks.map((b) => b.currency.trim().toUpperCase()).filter(Boolean));
+        const fromList = currencies.filter((c) => present.has(c.code.toUpperCase()));
+        if (fromList.length > 0) {
+            return fromList.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` }));
         }
-        return [...seen].sort().map((code) => ({ value: code, label: code }));
-    }, [banks]);
+        return [...present].sort().map((code) => ({ value: code, label: code }));
+    }, [banks, currencies]);
 
     const rows = useMemo(() => {
         if (!currency) return banks;
