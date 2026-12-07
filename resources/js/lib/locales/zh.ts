@@ -627,8 +627,10 @@ export const zh: Record<string, string> = {
     'Enable two-factor': '启用两步验证',
     'Disable two-factor': '关闭两步验证',
     'Authenticator app': '身份验证器应用',
-    'Add this secret in your authenticator app, then confirm with a code.':
-        '请将密钥添加到身份验证器应用，然后输入验证码确认。',
+    'Scan the code with an authenticator app, such as Microsoft Authenticator, Google Authenticator or Tencent Authenticator, then enter the 6-digit code it shows.':
+        '用身份验证器应用扫描二维码，例如 Microsoft Authenticator、Google Authenticator 或腾讯身份验证器，然后输入应用显示的 6 位验证码。',
+    'Authenticator QR code': '身份验证器二维码',
+    "Can't scan? Enter this key in the app:": '无法扫码？在应用中手动输入此密钥：',
     Secret: '密钥',
     'Recovery codes': '恢复码',
     'Store these somewhere safe. Each code works once.': '请妥善保存，每个恢复码只能使用一次。',

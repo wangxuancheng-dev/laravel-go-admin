@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { QrCode } from '@/components/qr-code';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,15 +42,23 @@ export default function TwoFactorSetup({
                     <CardHeader>
                         <CardTitle>{t('Authenticator app')}</CardTitle>
                         <CardDescription>
-                            {t('Add this secret in your authenticator app, then confirm with a code.')}
+                            {t(
+                                'Scan the code with an authenticator app, such as Microsoft Authenticator, Google Authenticator or Tencent Authenticator, then enter the 6-digit code it shows.',
+                            )}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-3 text-sm">
-                        <p>
-                            <span className="font-medium">{t('Secret')}: </span>
-                            <code className="rounded bg-zinc-100 dark:bg-zinc-800 px-1">{secret}</code>
+                    <CardContent className="space-y-4 text-sm">
+                        <QrCode
+                            value={uri}
+                            label={t('Authenticator QR code')}
+                            className="border border-zinc-200 dark:border-zinc-700"
+                        />
+                        <p className="text-zinc-600 dark:text-zinc-400">
+                            {t("Can't scan? Enter this key in the app:")}{' '}
+                            <code className="select-all break-all rounded bg-zinc-100 px-1 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+                                {secret}
+                            </code>
                         </p>
-                        <p className="break-all text-zinc-600 dark:text-zinc-400">{uri}</p>
                         <form className="space-y-3" onSubmit={submit}>
                             <TextField
                                 id="code"
