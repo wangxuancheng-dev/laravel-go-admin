@@ -30,8 +30,31 @@
 
 - Richer Stripe catalog (add-ons, invoices UI, tax)
 - Discoverable passkeys (conditional UI / autofill)
+- Announcements: platform-wide (all tenants) and in-tenant scopes, read state and pinning; reuse notifications and `media.SyncUsages`
+- Workspace logo and branding: id-based media usage sync (`modules/media/usages.go`) plus logo watermark; login page and sidebar show the tenant's own logo and name
+- Scheduled tasks page (platform console): read-only list of scheduled tasks with last run time and result, plus a manual trigger
+- Health and metrics: `/healthz` and `/readyz` checking database, queue and storage; Prometheus metrics (request count, queue backlog, tenant count) for K8s and monitoring
+
+### Plugins
+
+Follow the layout of `plugins/feishu` and `plugins/smtp`.
+
+- First, make plugins install and remove by one line (the layout in `docs/plugins.md`, which describes the target): move the Feishu and SMTP app glue into `modules/feishu` and `modules/smtp` (settings forms, `custom_mail`, feature tests), add `Module.Packages` and the hooks (`GroupChannels`, `LoginProviders`, `WorkspaceMail`, `Console.Settings`) so `actions`, `notifications`, `services`, `sociallogin`, `mails` and `settings` stop importing plugins, load page sections from `resources/js/modules/<name>` with `import.meta.glob`, and have `tests/lint` allow plugin imports only in their own module
+- WeCom / DingTalk: login + bot notification channel (mirror the feishu plugin), completing the three major Chinese IMs
+- SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
+- Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth
+- WeChat Pay / Alipay: payments for Chinese customers; billing is tied to Stripe, so extract a payment interface first, one plugin per provider behind a `Module.PaymentProviders` hook. Billing keeps plans, subscription state, invoices and activation; a provider plugin only creates payments, verifies callbacks, queries and refunds. Design the interface against Stripe, WeChat Pay and Alipay together, since they differ enough to cover most providers:
+  - Checkout returns one of a redirect URL, a QR code or client-side parameters, and the page renders by kind
+  - Billing runs the subscription cycle itself; providers need only one-off payments, with native subscriptions as an optional capability
+  - Each provider registers its own callback route (`/payments/<name>/notify`) and turns a verified callback into a common paid / failed event for billing
+  - Refunds (full or partial) and reconciliation are optional capabilities a provider declares; the console shows actions by capability
+  - Amounts in the smallest currency unit plus a currency code
+  - Billing, not each plugin, checks amounts and makes callbacks idempotent
+  - Prefer an aggregator plugin (one plugin, many channels) over a plugin per minor provider; write dedicated plugins only where the aggregator falls short
+- Sentry / OpenTelemetry: error and trace reporting, before launch
 
 ## Later
 
 - Optional Reverb fan-out beyond SSE
 - Generated SDKs from OpenAPI
+- Plugin marketplace (source-level, install means rebuild and redeploy): extract the `internal/module` hooks and the foundation APIs plugins use into a public SDK module so a plugin can ship its package, app module and frontend sections from its own repository; `plugin:install` / `plugin:remove` commands that do the steps in `docs/plugins.md` (go.mod, the `bootstrap` line, frontend files, env vars); signing or review before listing third-party plugins, since they run in-process with full access. Start after the WeCom, DingTalk and SMS plugins have settled the hooks
