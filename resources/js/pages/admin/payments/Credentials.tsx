@@ -9,7 +9,7 @@ import { Page } from '@/components/page';
 import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -75,13 +75,15 @@ export default function CredentialsIndex({
     const canManage = can('payments.manage');
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
+    const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [secretsSet, setSecretsSet] = useState<string[]>([]);
     const form = useForm(emptyForm);
 
     const activeFields = providerByName.get(form.data.provider)?.fields ?? [];
 
-    function resetForm() {
+    function closeForm() {
+        setFormOpen(false);
         setEditingId(null);
         setSecretsSet([]);
         form.setData({
@@ -90,6 +92,18 @@ export default function CredentialsIndex({
             fields: emptyFields(providerByName.get(defaultProvider)?.fields),
         });
         form.clearErrors();
+    }
+
+    function openCreate() {
+        setEditingId(null);
+        setSecretsSet([]);
+        form.setData({
+            ...emptyForm,
+            provider: defaultProvider,
+            fields: emptyFields(providerByName.get(defaultProvider)?.fields),
+        });
+        form.clearErrors();
+        setFormOpen(true);
     }
 
     function changeProvider(value: string) {
@@ -125,6 +139,7 @@ export default function CredentialsIndex({
             status: row.status,
         });
         form.clearErrors();
+        setFormOpen(true);
     }
 
     async function destroy(row: Credential) {
@@ -192,7 +207,7 @@ export default function CredentialsIndex({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!canManage) return;
-        const options = { onSuccess: () => resetForm() };
+        const options = { onSuccess: () => closeForm() };
         if (editingId) form.put(`${base}/payments/credentials/${editingId}`, options);
         else form.post(`${base}/payments/credentials`, options);
     }
@@ -213,136 +228,139 @@ export default function CredentialsIndex({
     );
 
     return (
-        <Page title={t('Payment credentials')}>
+        <Page
+            title={t('Payment credentials')}
+            actions={
+                canManage ? (
+                    <Button type="button" onClick={openCreate}>
+                        {t('Add credential')}
+                    </Button>
+                ) : null
+            }
+        >
             <PaymentsNav active="credentials" />
-            <div className="space-y-6">
-                {canManage ? (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{editingId ? t('Edit credential') : t('Add credential')}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
-                                <TextField
-                                    id="name"
-                                    label={t('Name')}
-                                    required
-                                    autoComplete="off"
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    error={form.errors.name}
-                                />
-                                <SelectField
-                                    id="provider"
-                                    label={t('Provider')}
-                                    value={form.data.provider}
-                                    onChange={changeProvider}
-                                    options={providerOptions}
-                                    error={form.errors.provider}
-                                />
-                                <SelectField
-                                    id="currency"
-                                    label={t('Currency')}
-                                    value={form.data.currency}
-                                    onChange={(value) => form.setData('currency', value)}
-                                    options={currencyOptions}
-                                    allowEmpty
-                                    error={form.errors.currency}
-                                />
-                                <SelectField
-                                    id="status"
-                                    label={t('Status')}
-                                    value={form.data.status}
-                                    onChange={(value) => form.setData('status', value)}
-                                    options={statusOptions}
-                                    error={form.errors.status}
-                                />
-                                {activeFields.length === 0 ? (
-                                    <p className="sm:col-span-2 text-sm text-zinc-500 dark:text-zinc-400">
-                                        {t('This provider uses environment credentials.')}
-                                    </p>
-                                ) : (
-                                    activeFields.map((field) => {
-                                        const id = `cred-${field.key}`;
-                                        const label = t(field.label);
-                                        const value = form.data.fields[field.key] ?? '';
-                                        const error = form.errors[`fields.${field.key}`];
-                                        const secretHint =
-                                            field.secret && editingId && secretsSet.includes(field.key)
-                                                ? t('Leave blank to keep the current secret.')
-                                                : field.key === 'gateway'
-                                                  ? t('Provider API base URL.')
-                                                  : undefined;
-                                        const wide = field.multiline || field.key === 'gateway';
-                                        const wrap = wide ? 'sm:col-span-2' : undefined;
-                                        if (field.multiline) {
-                                            return (
-                                                <div key={field.key} className={wrap}>
-                                                    <TextareaField
-                                                        id={id}
-                                                        label={label}
-                                                        name={`payment-${field.key}`}
-                                                        autoComplete="off"
-                                                        required={field.required && !(field.secret && editingId)}
-                                                        value={value}
-                                                        onChange={(e) => setField(field.key, e.target.value)}
-                                                        error={error}
-                                                        hint={secretHint}
-                                                        rows={4}
-                                                        className="font-mono text-xs"
-                                                    />
-                                                </div>
-                                            );
-                                        }
-                                        if (field.secret) {
-                                            return (
-                                                <div key={field.key} className={wrap}>
-                                                    <PasswordField
-                                                        id={id}
-                                                        label={label}
-                                                        name={`payment-${field.key}`}
-                                                        autoComplete="new-password"
-                                                        required={field.required && !editingId}
-                                                        value={value}
-                                                        onChange={(e) => setField(field.key, e.target.value)}
-                                                        error={error}
-                                                        hint={secretHint}
-                                                    />
-                                                </div>
-                                            );
-                                        }
-                                        return (
-                                            <div key={field.key} className={wrap}>
-                                                <TextField
-                                                    id={id}
-                                                    label={label}
-                                                    name={`payment-${field.key}`}
-                                                    autoComplete="off"
-                                                    required={field.required}
-                                                    value={value}
-                                                    onChange={(e) => setField(field.key, e.target.value)}
-                                                    error={error}
-                                                    hint={secretHint}
-                                                />
-                                            </div>
-                                        );
-                                    })
-                                )}
-                                <div className="flex flex-wrap gap-2 sm:col-span-2">
-                                    <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
-                                    {editingId ? (
-                                        <Button type="button" variant="outline" onClick={resetForm}>
-                                            {t('Cancel')}
-                                        </Button>
-                                    ) : null}
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                ) : null}
-
+            <div className="space-y-4">
                 <DataTable columns={columns} data={credentials} empty={t('No payment credentials yet.')} />
             </div>
+
+            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+                <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+                    <DialogTitle>{editingId ? t('Edit credential') : t('Add credential')}</DialogTitle>
+                    <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
+                        <TextField
+                            id="name"
+                            label={t('Name')}
+                            required
+                            autoComplete="off"
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            error={form.errors.name}
+                        />
+                        <SelectField
+                            id="provider"
+                            label={t('Provider')}
+                            value={form.data.provider}
+                            onChange={changeProvider}
+                            options={providerOptions}
+                            error={form.errors.provider}
+                        />
+                        <SelectField
+                            id="currency"
+                            label={t('Currency')}
+                            value={form.data.currency}
+                            onChange={(value) => form.setData('currency', value)}
+                            options={currencyOptions}
+                            allowEmpty
+                            error={form.errors.currency}
+                        />
+                        <SelectField
+                            id="status"
+                            label={t('Status')}
+                            value={form.data.status}
+                            onChange={(value) => form.setData('status', value)}
+                            options={statusOptions}
+                            error={form.errors.status}
+                        />
+                        {activeFields.length === 0 ? (
+                            <p className="sm:col-span-2 text-sm text-zinc-500 dark:text-zinc-400">
+                                {t('This provider uses environment credentials.')}
+                            </p>
+                        ) : (
+                            activeFields.map((field) => {
+                                const id = `cred-${field.key}`;
+                                const label = t(field.label);
+                                const value = form.data.fields[field.key] ?? '';
+                                const error = form.errors[`fields.${field.key}`];
+                                const secretHint =
+                                    field.secret && editingId && secretsSet.includes(field.key)
+                                        ? t('Leave blank to keep the current secret.')
+                                        : field.key === 'gateway'
+                                          ? t('Provider API base URL.')
+                                          : undefined;
+                                const wide = field.multiline || field.key === 'gateway';
+                                const wrap = wide ? 'sm:col-span-2' : undefined;
+                                if (field.multiline) {
+                                    return (
+                                        <div key={field.key} className={wrap}>
+                                            <TextareaField
+                                                id={id}
+                                                label={label}
+                                                name={`payment-${field.key}`}
+                                                autoComplete="off"
+                                                required={field.required && !(field.secret && editingId)}
+                                                value={value}
+                                                onChange={(e) => setField(field.key, e.target.value)}
+                                                error={error}
+                                                hint={secretHint}
+                                                rows={4}
+                                                className="font-mono text-xs"
+                                            />
+                                        </div>
+                                    );
+                                }
+                                if (field.secret) {
+                                    return (
+                                        <div key={field.key} className={wrap}>
+                                            <PasswordField
+                                                id={id}
+                                                label={label}
+                                                name={`payment-${field.key}`}
+                                                autoComplete="new-password"
+                                                required={field.required && !editingId}
+                                                value={value}
+                                                onChange={(e) => setField(field.key, e.target.value)}
+                                                error={error}
+                                                hint={secretHint}
+                                            />
+                                        </div>
+                                    );
+                                }
+                                return (
+                                    <div key={field.key} className={wrap}>
+                                        <TextField
+                                            id={id}
+                                            label={label}
+                                            name={`payment-${field.key}`}
+                                            autoComplete="off"
+                                            required={field.required}
+                                            value={value}
+                                            onChange={(e) => setField(field.key, e.target.value)}
+                                            error={error}
+                                            hint={secretHint}
+                                        />
+                                    </div>
+                                );
+                            })
+                        )}
+                        <DialogFooter className="sm:col-span-2">
+                            <Button type="button" variant="outline" onClick={closeForm}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </Page>
     );
 }

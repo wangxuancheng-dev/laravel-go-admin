@@ -11,7 +11,7 @@ import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-edito
 import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useT } from '@/lib/i18n';
@@ -91,6 +91,7 @@ export default function ProductsIndex({
     const canManage = can('payments.manage');
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
+    const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
     const list = useListQuery(`${base}/payments/products`, {
@@ -128,10 +129,18 @@ export default function ProductsIndex({
 
     const credentialNames = useMemo(() => new Map(credentials.map((c) => [c.id, c.name])), [credentials]);
 
-    function resetForm() {
+    function closeForm() {
+        setFormOpen(false);
         setEditingId(null);
         form.setData({ ...emptyForm, provider: defaultProvider });
         form.clearErrors();
+    }
+
+    function openCreate() {
+        setEditingId(null);
+        form.setData({ ...emptyForm, provider: defaultProvider });
+        form.clearErrors();
+        setFormOpen(true);
     }
 
     function onProviderChange(value: string) {
@@ -163,6 +172,7 @@ export default function ProductsIndex({
             status: row.status,
         });
         form.clearErrors();
+        setFormOpen(true);
     }
 
     async function destroy(row: Product) {
@@ -246,7 +256,7 @@ export default function ProductsIndex({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!canManage) return;
-        const options = { onSuccess: () => resetForm() };
+        const options = { onSuccess: () => closeForm() };
         if (editingId) form.put(`${base}/payments/products/${editingId}`, options);
         else form.post(`${base}/payments/products`, options);
     }
@@ -284,134 +294,18 @@ export default function ProductsIndex({
     );
 
     return (
-        <Page title={t('Payment products')}>
+        <Page
+            title={t('Payment products')}
+            actions={
+                canManage ? (
+                    <Button type="button" onClick={openCreate}>
+                        {t('Add product')}
+                    </Button>
+                ) : null
+            }
+        >
             <PaymentsNav active="products" />
-            <div className="space-y-6">
-                {canManage ? (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{editingId ? t('Edit product') : t('Add product')}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
-                                <TextField
-                                    id="name"
-                                    label={t('Name')}
-                                    required
-                                    autoComplete="off"
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    error={form.errors.name}
-                                />
-                                <SelectField
-                                    id="provider"
-                                    label={t('Provider')}
-                                    value={form.data.provider}
-                                    onChange={onProviderChange}
-                                    options={providerOptions}
-                                    error={form.errors.provider}
-                                />
-                                <ComboboxField
-                                    id="credential_id"
-                                    label={t('Credential')}
-                                    options={credentialOptions}
-                                    value={form.data.credential_id}
-                                    onChange={(value) => form.setData('credential_id', value)}
-                                    error={form.errors.credential_id}
-                                />
-                                <SelectField
-                                    id="direction"
-                                    label={t('Direction')}
-                                    value={form.data.direction}
-                                    onChange={(value) => form.setData('direction', value)}
-                                    options={directionOptions}
-                                    error={form.errors.direction}
-                                />
-                                <SelectField
-                                    id="currency"
-                                    label={t('Currency')}
-                                    value={form.data.currency}
-                                    onChange={(value) => form.setData('currency', value)}
-                                    options={currencyOptions}
-                                    error={form.errors.currency}
-                                />
-                                <TextField
-                                    id="pay_method"
-                                    label={t('Pay method')}
-                                    autoComplete="off"
-                                    value={form.data.pay_method}
-                                    onChange={(e) => form.setData('pay_method', e.target.value)}
-                                    error={form.errors.pay_method}
-                                />
-                                <TextField
-                                    id="account_type"
-                                    label={t('Account type')}
-                                    autoComplete="off"
-                                    value={form.data.account_type}
-                                    onChange={(e) => form.setData('account_type', e.target.value)}
-                                    error={form.errors.account_type}
-                                />
-                                <SelectField
-                                    id="scope_use"
-                                    label={t('Scope')}
-                                    value={form.data.scope_use}
-                                    onChange={(value) => form.setData('scope_use', value)}
-                                    options={scopeOptions}
-                                    error={form.errors.scope_use}
-                                />
-                                <TextField
-                                    id="amount_scale"
-                                    label={t('Amount scale')}
-                                    type="number"
-                                    min={0}
-                                    autoComplete="off"
-                                    value={form.data.amount_scale}
-                                    onChange={(e) => form.setData('amount_scale', e.target.value)}
-                                    error={form.errors.amount_scale}
-                                    hint={
-                                        scaleByProvider.get(form.data.provider)
-                                            ? t('Default scale for {provider}: {scale}', {
-                                                  provider: form.data.provider,
-                                                  scale: String(scaleByProvider.get(form.data.provider)),
-                                              })
-                                            : undefined
-                                    }
-                                />
-                                <SelectField
-                                    id="status"
-                                    label={t('Status')}
-                                    value={form.data.status}
-                                    onChange={(value) => form.setData('status', value)}
-                                    options={statusOptions}
-                                    error={form.errors.status}
-                                />
-                                <div className="flex items-center gap-3 sm:col-span-2">
-                                    <Switch
-                                        id="requires_bank"
-                                        checked={form.data.requires_bank}
-                                        onCheckedChange={(checked) => form.setData('requires_bank', checked)}
-                                    />
-                                    <Label htmlFor="requires_bank">{t('Require bank selection')}</Label>
-                                </div>
-                                <ParamPairsEditor
-                                    id="product-params"
-                                    label={t('Extra parameters')}
-                                    value={form.data.params}
-                                    onChange={(params) => form.setData('params', params)}
-                                />
-                                <div className="flex flex-wrap gap-2 sm:col-span-2">
-                                    <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
-                                    {editingId ? (
-                                        <Button type="button" variant="outline" onClick={resetForm}>
-                                            {t('Cancel')}
-                                        </Button>
-                                    ) : null}
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                ) : null}
-
+            <div className="space-y-4">
                 <ListFilters
                     list={list}
                     search="q"
@@ -505,6 +399,125 @@ export default function ProductsIndex({
                     empty={listEmptyMessage(t, list, { empty: t('No payment products yet.') })}
                 />
             </div>
+
+            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+                <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+                    <DialogTitle>{editingId ? t('Edit product') : t('Add product')}</DialogTitle>
+                    <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
+                        <TextField
+                            id="name"
+                            label={t('Name')}
+                            required
+                            autoComplete="off"
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            error={form.errors.name}
+                        />
+                        <SelectField
+                            id="provider"
+                            label={t('Provider')}
+                            value={form.data.provider}
+                            onChange={onProviderChange}
+                            options={providerOptions}
+                            error={form.errors.provider}
+                        />
+                        <ComboboxField
+                            id="credential_id"
+                            label={t('Credential')}
+                            options={credentialOptions}
+                            value={form.data.credential_id}
+                            onChange={(value) => form.setData('credential_id', value)}
+                            error={form.errors.credential_id}
+                        />
+                        <SelectField
+                            id="direction"
+                            label={t('Direction')}
+                            value={form.data.direction}
+                            onChange={(value) => form.setData('direction', value)}
+                            options={directionOptions}
+                            error={form.errors.direction}
+                        />
+                        <SelectField
+                            id="currency"
+                            label={t('Currency')}
+                            value={form.data.currency}
+                            onChange={(value) => form.setData('currency', value)}
+                            options={currencyOptions}
+                            error={form.errors.currency}
+                        />
+                        <TextField
+                            id="pay_method"
+                            label={t('Pay method')}
+                            autoComplete="off"
+                            value={form.data.pay_method}
+                            onChange={(e) => form.setData('pay_method', e.target.value)}
+                            error={form.errors.pay_method}
+                        />
+                        <TextField
+                            id="account_type"
+                            label={t('Account type')}
+                            autoComplete="off"
+                            value={form.data.account_type}
+                            onChange={(e) => form.setData('account_type', e.target.value)}
+                            error={form.errors.account_type}
+                        />
+                        <SelectField
+                            id="scope_use"
+                            label={t('Scope')}
+                            value={form.data.scope_use}
+                            onChange={(value) => form.setData('scope_use', value)}
+                            options={scopeOptions}
+                            error={form.errors.scope_use}
+                        />
+                        <TextField
+                            id="amount_scale"
+                            label={t('Amount scale')}
+                            type="number"
+                            min={0}
+                            autoComplete="off"
+                            value={form.data.amount_scale}
+                            onChange={(e) => form.setData('amount_scale', e.target.value)}
+                            error={form.errors.amount_scale}
+                            hint={
+                                scaleByProvider.get(form.data.provider)
+                                    ? t('Default scale for {provider}: {scale}', {
+                                          provider: form.data.provider,
+                                          scale: String(scaleByProvider.get(form.data.provider)),
+                                      })
+                                    : undefined
+                            }
+                        />
+                        <SelectField
+                            id="status"
+                            label={t('Status')}
+                            value={form.data.status}
+                            onChange={(value) => form.setData('status', value)}
+                            options={statusOptions}
+                            error={form.errors.status}
+                        />
+                        <div className="flex items-center gap-3 sm:col-span-2">
+                            <Switch
+                                id="requires_bank"
+                                checked={form.data.requires_bank}
+                                onCheckedChange={(checked) => form.setData('requires_bank', checked)}
+                            />
+                            <Label htmlFor="requires_bank">{t('Require bank selection')}</Label>
+                        </div>
+                        <ParamPairsEditor
+                            id="product-params"
+                            label={t('Extra parameters')}
+                            value={form.data.params}
+                            onChange={(params) => form.setData('params', params)}
+                        />
+                        <DialogFooter className="sm:col-span-2">
+                            <Button type="button" variant="outline" onClick={closeForm}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </Page>
     );
 }

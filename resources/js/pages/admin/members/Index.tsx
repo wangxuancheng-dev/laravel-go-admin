@@ -10,7 +10,7 @@ import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
@@ -43,6 +43,7 @@ export default function Index({
     const confirm = useConfirm();
     const canManage = useCan()('members.manage');
     const { busy, confirmThen } = useVisitLock();
+    const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
     const list = useListQuery('/members', { q, status });
@@ -55,10 +56,18 @@ export default function Index({
         [t],
     );
 
-    function resetForm() {
+    function closeForm() {
+        setFormOpen(false);
         setEditingId(null);
         form.setData(emptyForm);
         form.clearErrors();
+    }
+
+    function openCreate() {
+        setEditingId(null);
+        form.setData(emptyForm);
+        form.clearErrors();
+        setFormOpen(true);
     }
 
     function startEdit(row: Member) {
@@ -71,12 +80,13 @@ export default function Index({
             status: row.status,
         });
         form.clearErrors();
+        setFormOpen(true);
     }
 
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!canManage) return;
-        const options = { onSuccess: () => resetForm() };
+        const options = { onSuccess: () => closeForm() };
         if (editingId) form.put(`/members/${editingId}`, options);
         else form.post('/members', options);
     }
@@ -143,71 +153,17 @@ export default function Index({
     );
 
     return (
-        <Page title={t('Members')}>
-            <div className="space-y-6">
-                {canManage ? (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>{editingId ? t('Edit member') : t('Add member')}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <form className="grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
-                                <TextField
-                                    id="name"
-                                    label={t('Name')}
-                                    required
-                                    autoComplete="off"
-                                    value={form.data.name}
-                                    onChange={(e) => form.setData('name', e.target.value)}
-                                    error={form.errors.name}
-                                />
-                                <TextField
-                                    id="phone"
-                                    label={t('Phone')}
-                                    autoComplete="off"
-                                    value={form.data.phone}
-                                    onChange={(e) => form.setData('phone', e.target.value)}
-                                    error={form.errors.phone}
-                                />
-                                <TextField
-                                    id="email"
-                                    label={t('Email')}
-                                    type="email"
-                                    autoComplete="off"
-                                    value={form.data.email}
-                                    onChange={(e) => form.setData('email', e.target.value)}
-                                    error={form.errors.email}
-                                />
-                                <SelectField
-                                    id="status"
-                                    label={t('Status')}
-                                    value={form.data.status}
-                                    onChange={(value) => form.setData('status', value)}
-                                    options={statusOptions}
-                                    error={form.errors.status}
-                                />
-                                <TextField
-                                    id="note"
-                                    label={t('Notes')}
-                                    autoComplete="off"
-                                    value={form.data.note}
-                                    onChange={(e) => form.setData('note', e.target.value)}
-                                    error={form.errors.note}
-                                    className="sm:col-span-2"
-                                />
-                                <div className="flex flex-wrap gap-2 sm:col-span-2">
-                                    <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
-                                    {editingId ? (
-                                        <Button type="button" variant="outline" onClick={resetForm}>
-                                            {t('Cancel')}
-                                        </Button>
-                                    ) : null}
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                ) : null}
-
+        <Page
+            title={t('Members')}
+            actions={
+                canManage ? (
+                    <Button type="button" onClick={openCreate}>
+                        {t('Add member')}
+                    </Button>
+                ) : null
+            }
+        >
+            <div className="space-y-4">
                 <ListFilters
                     list={list}
                     search="q"
@@ -240,6 +196,63 @@ export default function Index({
                 />
                 <Pagination paginator={items} />
             </div>
+
+            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>{editingId ? t('Edit member') : t('Add member')}</DialogTitle>
+                    <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>
+                        <TextField
+                            id="name"
+                            label={t('Name')}
+                            required
+                            autoComplete="off"
+                            value={form.data.name}
+                            onChange={(e) => form.setData('name', e.target.value)}
+                            error={form.errors.name}
+                        />
+                        <TextField
+                            id="phone"
+                            label={t('Phone')}
+                            autoComplete="off"
+                            value={form.data.phone}
+                            onChange={(e) => form.setData('phone', e.target.value)}
+                            error={form.errors.phone}
+                        />
+                        <TextField
+                            id="email"
+                            label={t('Email')}
+                            type="email"
+                            autoComplete="off"
+                            value={form.data.email}
+                            onChange={(e) => form.setData('email', e.target.value)}
+                            error={form.errors.email}
+                        />
+                        <SelectField
+                            id="status"
+                            label={t('Status')}
+                            value={form.data.status}
+                            onChange={(value) => form.setData('status', value)}
+                            options={statusOptions}
+                            error={form.errors.status}
+                        />
+                        <TextField
+                            id="note"
+                            label={t('Notes')}
+                            autoComplete="off"
+                            value={form.data.note}
+                            onChange={(e) => form.setData('note', e.target.value)}
+                            error={form.errors.note}
+                            className="sm:col-span-2"
+                        />
+                        <DialogFooter className="sm:col-span-2">
+                            <Button type="button" variant="outline" onClick={closeForm}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </Page>
     );
 }
