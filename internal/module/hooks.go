@@ -61,6 +61,25 @@ func (r GroupRoutes) All() []any {
 	return all
 }
 
+// CheckOperatorGroups refuses operators' groups set in env for an alert type
+// no module declares in the platform console, such as a typo, which would
+// otherwise send that alert to the default group without a word.
+func CheckOperatorGroups(env *config.Env) error {
+	known := GroupAlerts(Platform)
+	for _, channel := range GroupChannels() {
+		if channel.Operators == nil {
+			continue
+		}
+		for alert := range channel.Operators(env).ByAlert {
+			if !slices.Contains(known, alert) {
+				return fmt.Errorf("%s: the operators' groups name alert type %q; use one of %s",
+					channel.Channel, alert, strings.Join(known, ", "))
+			}
+		}
+	}
+	return nil
+}
+
 // ParseAlertMap reads an env value that gives a value per alert type, such
 // as "plan.ending=-100111, tenant_operation.failed=-100222".
 func ParseAlertMap(value string) map[string]string {

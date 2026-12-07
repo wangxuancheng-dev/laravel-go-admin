@@ -98,6 +98,9 @@ func Options() laravel.Options {
 			if err := prodguard.Check(app.Env()); err != nil {
 				return err
 			}
+			if err := module.CheckOperatorGroups(app.Env()); err != nil {
+				return err
+			}
 			// Read OIDC from config.Env so .env works without recompiling / without
 			// relying on App.Run's late os.Setenv export.
 			if name, provider, ok := sociallogin.OIDCProviderFrom(app.Env()); ok {

@@ -5,15 +5,19 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/notificationtest"
 
 	"app/actions"
 	"app/events"
+	"app/internal/module"
 	"app/listeners"
 	"app/models"
 	"app/modules/telegram"
+	"app/notifications"
 	"app/tests"
 	telegramplugin "plugins/telegram"
 )
@@ -222,5 +226,31 @@ func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
 	api.AssertSentCount(1)
 	if body, _ := api.Sent()[0].JSON[map[string]any](); body["chat_id"] != "-100222" {
 		t.Fatalf("body = %v", body)
+	}
+}
+
+// The queue posts group alerts, so a slow or unreachable chat service never
+// holds up the request or task that raised one.
+func TestGroupAlertsAreQueued(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	sent := notificationtest.New(client)
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+
+	sent.AssertSent(func(s notificationtest.Sent[notifications.GroupNotice]) bool { return s.Queued })
+}
+
+func TestAnUnknownAlertTypeInEnvStopsTheAppStarting(t *testing.T) {
+	env := func(chats string) *config.Env {
+		return config.NewEnv(map[string]string{"TELEGRAM_BOT_TOKEN": botToken, "TELEGRAM_CHAT_IDS": chats})
+	}
+	tests.New(t) // registers the modules
+
+	if err := module.CheckOperatorGroups(env("plan.endng=-100111")); err == nil || !strings.Contains(err.Error(), `"plan.endng"`) {
+		t.Fatalf("err = %v", err)
+	}
+	if err := module.CheckOperatorGroups(env(models.NotifyPlanEnding + "=-100111," + models.NotifyOperationFailed + "=-100222")); err != nil {
+		t.Fatal(err)
 	}
 }

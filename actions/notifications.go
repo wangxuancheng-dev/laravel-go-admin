@@ -84,10 +84,12 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 	return errors.Join(errs...)
 }
 
-// NotifyWorkspaceGroup posts a team alert to the group chats the workspace
+// NotifyWorkspaceGroup queues a team alert for the group chats the workspace
 // set up for alert, an alert type its module declares in
-// Console.GroupAlerts. A failure is reported, not returned: the people were
-// already notified, and a retry would notify them twice.
+// Console.GroupAlerts. The queue posts it, retrying when the chat service
+// fails, so a slow one never holds up the caller. A failure to queue is
+// reported, not returned: the people were already notified, and a retry
+// would notify them twice.
 func NotifyWorkspaceGroup(ctx context.Context, alert, title, body string) {
 	for _, channel := range module.GroupChannels() {
 		if channel.Workspace == nil {
@@ -102,8 +104,8 @@ func NotifyWorkspaceGroup(ctx context.Context, alert, title, body string) {
 	}
 }
 
-// NotifyOperatorsGroup posts a platform alert to the operators' group chats
-// configured in env for alert.
+// NotifyOperatorsGroup queues a platform alert for the operators' group
+// chats configured in env for alert.
 func NotifyOperatorsGroup(ctx context.Context, alert, title, body string) {
 	routes := services.From(ctx).OperatorGroups()
 	for _, channel := range module.GroupChannels() {
@@ -116,7 +118,7 @@ func notifyGroup(ctx context.Context, channel module.GroupChannel, route any, ti
 		return
 	}
 	notice := notifications.GroupNotice{Message: channel.Message(title, body)}
-	if err := notification.Send(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
+	if err := notification.Queue(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }
