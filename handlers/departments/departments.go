@@ -113,13 +113,18 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 // checkParent refuses a parent outside the actor's data scope; only someone
-// who sees every department may add one at the top level.
+// who sees every department may add one at the top level, and only someone
+// who also sees the departments under their own may add those.
 func checkParent(r *web.Request, parentID *int64) *web.Response {
+	scope := authz.User(r).DataScope()
 	if parentID == nil {
-		if authz.User(r).DataScope() != models.DataScopeAll {
+		if scope != models.DataScopeAll {
 			return web.Invalid("parent_id", "Choose a parent department.")
 		}
 		return nil
+	}
+	if scope != models.DataScopeAll && scope != models.DataScopeDepartmentTree {
+		return web.Invalid("parent_id", "You can only add departments inside your own.")
 	}
 	parent, err := model.Find[models.Department](r, *parentID)
 	if err != nil {

@@ -160,7 +160,7 @@ export default function UserForm({
                             hint={t('At least 8 characters with upper, lower, and a number.')}
                             error={form.errors.password}
                         />
-                        {departments.length > 0 && (
+                        {(departments.length > 0 || department_required) && (
                             <SelectField
                                 id="department"
                                 label={t('Department')}

@@ -196,3 +196,16 @@ func taskFor(t *testing.T, client *laraveltest.Client, user models.User, title s
 	}
 	return task
 }
+
+func TestOnlyManagersWhoSeeSubDepartmentsMayAddThem(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	head := department(t, client, "HQ", nil)
+	headID := strconv.FormatInt(head.ID, 10)
+
+	own := scopedUser(t, client, "own@example.com", models.DataScopeDepartment, &head.ID, "departments.view", "departments.manage")
+	client.ActingAs(&own).Post("/departments", url.Values{"name": {"Hidden"}, "parent_id": {headID}}).AssertInvalid("parent_id")
+
+	tree := scopedUser(t, client, "tree@example.com", models.DataScopeDepartmentTree, &head.ID, "dashboard.view", "departments.view", "departments.manage")
+	client.ActingAs(&tree).Post("/departments", url.Values{"name": {"Visible"}, "parent_id": {headID}}).AssertOK()
+	client.AssertDatabaseHas("departments", db.Values{"name": "Visible", "parent_id": head.ID})
+}

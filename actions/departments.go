@@ -45,7 +45,7 @@ func CreateDepartment(ctx context.Context, in DepartmentInput) (models.Departmen
 // changes, moves its whole subtree along.
 func UpdateDepartment(ctx context.Context, department *models.Department, in DepartmentInput) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		parent, err := parentOf(ctx, in.ParentID)
+		parent, err := lockForMove(ctx, department, in.ParentID)
 		if err != nil {
 			return err
 		}
@@ -96,6 +96,35 @@ func DeleteDepartment(ctx context.Context, department *models.Department) error 
 		}
 		return model.Delete(ctx, department)
 	})
+}
+
+// lockForMove locks department and its new parent, in one statement so two
+// moves take the locks in the same order, and refreshes department's path:
+// a move that committed meanwhile may have changed either, and checking a
+// stale path could let two crossing moves build a cycle.
+func lockForMove(ctx context.Context, department *models.Department, parentID *int64) (models.Department, error) {
+	ids := []int64{department.ID}
+	if parentID != nil {
+		ids = append(ids, *parentID)
+	}
+	locked, err := model.Query[models.Department]().WhereIn("id", ids).OrderBy("id").LockForUpdate().Get(ctx)
+	if err != nil {
+		return models.Department{}, err
+	}
+	parent := models.Department{Path: "/"}
+	for _, d := range locked {
+		if d.ID == department.ID {
+			department.Path = d.Path
+		}
+		if parentID != nil && d.ID == *parentID {
+			parent = d
+		}
+	}
+	// The parent went away since validation; Find reports it as a 404.
+	if parentID != nil && parent.ID == 0 {
+		return model.Find[models.Department](ctx, *parentID)
+	}
+	return parent, nil
 }
 
 // parentOf loads the parent department, or a root with path "/" for none.
