@@ -1,5 +1,7 @@
 /** Chinese for the telegram plugin's strings, merged into the locale by lib/i18n. */
 export const zh: Record<string, string> = {
+    'Send test message': '发送测试消息',
+    'Per alert type': '按提醒类型',
     'Telegram chat': 'Telegram 群组',
     'Team alerts, such as a plan ending, are also posted to this chat by its bot.':
         '套餐即将到期等团队提醒也会由机器人发到这个群组或频道。',

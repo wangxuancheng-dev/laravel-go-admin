@@ -1,5 +1,7 @@
 /** Chinese for the feishu plugin's strings, merged into the locale by lib/i18n. */
 export const zh: Record<string, string> = {
+    'Send test message': '发送测试消息',
+    'Per alert type': '按提醒类型',
     'Feishu group': '飞书群',
     'Leave empty to use the group above.': '留空则发到上面的群。',
     'Team alerts, such as a plan ending, are also posted to this group by its custom bot.':

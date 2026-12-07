@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @source '../js';
+@source '../../modules';
 
 @source not '../../storage';
 

@@ -2,13 +2,12 @@
 
 A plugin is an optional integration that only some installs need: a login provider, a notification or SMS channel, a mail or storage driver, a payment provider. Installing one is a `go.mod` entry and one line in `bootstrap/app.go`; removing one is deleting that line and the plugin's directories.
 
-Each plugin comes in two halves, plus its frontend:
+Each plugin is two directories:
 
 | | Where | What it holds | Imports |
 | --- | --- | --- | --- |
 | Package | `plugins/<name>` | Its own Go module, installed as a framework package (`laravel.Package`, see the framework's `packages.md`): the provider, channel or driver itself, configured from env | `go.laravel.com` only, never `app` |
-| App module | `modules/<name>` | A feature module: workspace settings forms and their stored values, plan features, routes, the app's hooks, and its feature tests | `app` foundation packages and its own `plugins/<name>` |
-| Frontend | `resources/js/modules/<name>` | Settings sections and translations, found by the pages through `import.meta.glob` | — |
+| App module | `modules/<name>` | Everything on the app's side: workspace settings forms and their stored values, plan features, routes, the app's hooks and its feature tests in Go, beside its page sections (`<page>.tsx`) and translations (`zh.ts`), which the pages find through `import.meta.glob` | `app` foundation packages and its own `plugins/<name>`; the `.tsx` files import `@/components/...` |
 
 Only `bootstrap/app.go` imports a plugin's app module, and only that module imports its package. No other app code names a plugin: login, notifications, mail and the settings pages reach plugins through the hooks below. That is what keeps removal down to deleting directories; `go test ./tests/lint` (`TestOnlyAPluginsOwnModuleReachesIt`) fails on an import that breaks the rule, tests included.
 
@@ -28,7 +27,6 @@ modules/feishu/                app module
   login.go                     the workspace's own Feishu app: setting, form, LoginProvider, Login security section
   bot_test.go, login_test.go   feature tests (package feishu_test)
   export_test.go               unexported loaders the tests read
-resources/js/modules/feishu/
   settings.tsx                 section on Settings (default export)
   login-security.tsx           section on Login security
   zh.ts                        its strings (zh, zhPatterns), merged into the locale
@@ -97,7 +95,7 @@ The hook types live in [internal/module/hooks.go](../internal/module/hooks.go) a
 | `Module.GroupChannels` | `actions.NotifyWorkspaceGroup` / `NotifyOperatorsGroup` | Team alerts (a plan ending, a failed tenant operation). Each alert has a type, a notification event key the sending module declares in `Console.GroupAlerts`. A `GroupChannel` names its notification channel, loads the workspace's `GroupRoutes` (`Workspace`), reads the operators' from env at boot (`Operators`), and builds its message (`Message`). `GroupRoutes` holds a `Default` route and one per alert type in `ByAlert`, so each type can go to a group of its own; a nil route posts nothing. An alert goes to every channel that has a route for it, queued: a queue worker posts it and retries a failed post (unless the error is `Permanent()`), so routes and messages must encode to JSON. Routes the operators' env gives an alert type no module declares stop the app from starting (`module.CheckOperatorGroups`). |
 | `Module.LoginProviders` | `handlers/sociallogin` | Logins with an app each workspace configures. A `LoginProvider` lists the provider names it serves and returns the workspace's own app for one (`Workspace`: its redirect and profile), or nil; `Refused` words the message for a person it turned away. For these providers the app configured in env signs people in on the platform console only. Providers configured only by env need no hook. |
 | `Module.WorkspaceMail` | `mails.Workspace` | Sends a workspace's email through its own server, reporting `handled` false when the workspace has none or its plan doesn't allow one; the platform's `MAIL_MAILER` sends it then, and also takes password reset and verification emails the server failed. One module at most. |
-| `Console.Sections` | Settings and Login security pages | A `Section` names its page (`"settings"`, `"login-security"`) and loads its props, or nil to hide it. The page receives `sections` (`[{module, props}]`) and renders `resources/js/modules/<module>/<page>.tsx` for each, through `components/module-sections.tsx`. |
+| `Console.Sections` | Settings and Login security pages | A `Section` names its page (`"settings"`, `"login-security"`) and loads its props, or nil to hide it. The page receives `sections` (`[{module, props}]`) and renders `modules/<module>/<page>.tsx` for each, through `components/module-sections.tsx`. |
 | `Console.GroupAlerts` | the plugins' Settings forms and env maps | The alert types the module posts to group chats in that console; a channel offers a group for each. Declare one here when a module first calls `Notify*Group` with it. |
 | `Console.Routes`, `Console.Migrations`, `Module.Features` | as for any module | The plugin's forms, its own tables, and its plan entitlements (`custom_mail` belongs to `modules/smtp`). |
 
@@ -111,7 +109,7 @@ A plugin that accepts a URL from a settings page must restrict where it sends (`
 
 ### Frontend
 
-Each file in `resources/js/modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. Strings go in its `zh.ts` as `export const zh` (and `zhPatterns` for messages with values in them); `lib/i18n` merges every module's. Keep strings other pages share in `lib/locales/zh.ts`.
+Each `.tsx` file in `modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. Strings go in its `zh.ts` as `export const zh` (and `zhPatterns` for messages with values in them); `lib/i18n` merges every module's. A plugin carries every string it uses, even one another plugin or `lib/locales/zh.ts` also has, so it never edits the app's frontend. `tsconfig.json` and the Tailwind `@source` in `resources/css/app.css` cover `modules/`, so these files are type-checked, linted and styled like the rest.
 
 ## Installing
 
@@ -124,17 +122,17 @@ Each file in `resources/js/modules/<name>/` named after a page (`settings.tsx`, 
 
 2. Add `feishu.Module` to the module list in `bootstrap/app.go`.
 3. Add its variables to `.env.example`, and set them in `.env`.
-4. `npm run build`: the pages pick up `resources/js/modules/feishu` by themselves.
+4. `npm run build`: the pages pick up the sections in `modules/feishu` by themselves.
 
 ## Removing
 
 A plugin you don't need is off already while its env vars are unset: a package with no credentials registers nothing, and the workspace forms it adds do nothing until someone fills them in. To take it out of the build:
 
 1. Delete `feishu.Module` from `bootstrap/app.go`.
-2. Delete its directories: `modules/feishu`, `resources/js/modules/feishu`, and `plugins/feishu` if it lives in this repository.
+2. Delete its directories: `modules/feishu`, and `plugins/feishu` if it lives in this repository.
 3. Drop it from `go.mod`: `go mod edit -droprequire=plugins/feishu -dropreplace=plugins/feishu`, then `go mod tidy`.
 4. Delete its variables from `.env.example` and `.env`.
-5. `go build ./... && npm run types:check`. Nothing else names the plugin, so both pass; a failure means code outside the plugin reached into it, which `go test ./tests/lint` also reports.
+5. `go build ./... && npm run types:check && npm run build`. Nothing else names the plugin, so both pass; a failure means code outside the plugin reached into it, which `go test ./tests/lint` also reports.
 
 What a removed plugin stored stays in each database: its settings keys and tables, which nothing reads any more. Migrations are forward-only, so dropping its tables is a new migration of the app's, if you want them gone. Removing SMTP also removes the `smtp` mailer: point `MAIL_MAILER` at another one first.
 

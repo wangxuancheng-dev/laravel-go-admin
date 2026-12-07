@@ -9,9 +9,9 @@ export type Translate = (text: string, vars?: Vars) => string;
 
 type ModuleLocale = { zh?: Record<string, string>; zhPatterns?: [RegExp, string][] };
 
-// Plugins keep their strings in resources/js/modules/<module>/zh.ts, so
+// Plugins keep their strings beside their Go code, in modules/<module>/zh.ts, so
 // removing a plugin's directory removes them too.
-const moduleLocales = Object.values(import.meta.glob<ModuleLocale>('../modules/*/zh.ts', { eager: true }));
+const moduleLocales = Object.values(import.meta.glob<ModuleLocale>('/modules/*/zh.ts', { eager: true }));
 
 /** English source strings are the keys; a missing translation falls back to the English text. */
 const dictionaries: Record<Locale, Record<string, string>> = {

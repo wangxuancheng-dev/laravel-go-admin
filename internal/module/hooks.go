@@ -119,7 +119,7 @@ type WorkspaceLogin struct {
 type WorkspaceMail func(ctx context.Context, email *mail.Email) (handled bool, err error)
 
 // Section is a part a module adds to a console page, such as a form on
-// Settings. The page renders resources/js/modules/<module>/<page>.tsx with
+// Settings. The page renders modules/<module>/<page>.tsx with
 // the props, and leaves the section out while Props returns nil.
 type Section struct {
 	// Page is "settings" or "login-security".
