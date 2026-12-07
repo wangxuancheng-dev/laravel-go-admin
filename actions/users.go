@@ -15,6 +15,18 @@ import (
 	"app/models"
 )
 
+// EmailTakenMsg is shown when an email belongs to any user, including trash.
+const EmailTakenMsg = "That email is already in use. If the account is in the trash, restore it or delete it forever first."
+
+// EmailUnique rejects an email any user already has (alive or trashed).
+func EmailUnique(ignoreUserID int64) model.UniqueRule[models.User] {
+	unique := model.Unique[models.User]().Message(EmailTakenMsg)
+	if ignoreUserID > 0 {
+		return unique.Ignore(ignoreUserID)
+	}
+	return unique
+}
+
 type UserInput struct {
 	Name     string
 	Email    string

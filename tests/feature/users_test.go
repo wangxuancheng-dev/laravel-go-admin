@@ -94,7 +94,7 @@ func TestUserCannotDeleteThemselves(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID})
 }
 
-func TestSoftDeletedUserEmailCanBeReused(t *testing.T) {
+func TestSoftDeletedUserEmailMustBeRestored(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -111,8 +111,7 @@ func TestSoftDeletedUserEmailCanBeReused(t *testing.T) {
 		"name":     {"Demo Again"},
 		"email":    {"demo@example.com"},
 		"password": {"Password123"},
-	}).AssertRedirect("/users")
-	client.AssertDatabaseHas("users", db.Values{"email": "demo@example.com", "name": "Demo Again"})
+	}).AssertInvalid("email")
 }
 
 func TestAdminCanSendUserPasswordReset(t *testing.T) {

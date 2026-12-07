@@ -37,7 +37,8 @@ func createUsersTable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := schemautil.UniqueAmongActive(ctx, "users_email_unique", "users", "email"); err != nil {
+	// Email stays unique in the trash so admins restore instead of recreating.
+	if err := schemautil.Unique(ctx, "users_email_unique", "users", "email"); err != nil {
 		return err
 	}
 	if err := schemautil.UniqueAmongActive(ctx, "users_provider_provider_id_unique", "users", "provider", "provider_id"); err != nil {

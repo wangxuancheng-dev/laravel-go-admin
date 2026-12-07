@@ -21,7 +21,6 @@ import (
 	"app/internal/csvsafe"
 	"app/internal/loginsec"
 	"app/internal/pwned"
-	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -192,7 +191,7 @@ type importRow struct {
 func (r *importRow) Rules() validation.Rules {
 	return validation.For(r,
 		rule.Field(&r.Name, rule.Required, rule.Max(100)),
-		rule.Field(&r.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]()),
+		rule.Field(&r.Email, rule.Required, rule.Email, rule.Max(150), actions.EmailUnique(0)),
 		rule.Field(&r.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 	)
 }

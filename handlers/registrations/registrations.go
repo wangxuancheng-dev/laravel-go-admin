@@ -19,10 +19,8 @@ import (
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/pwned"
-	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/mails"
-	"app/models"
 )
 
 type SignUp struct {
@@ -38,7 +36,7 @@ type SignUp struct {
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]()),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), actions.EmailUnique(0)),
 		rule.Field(&f.Password, rule.Required, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed),
 		rule.Field(&f.Website, rule.Max(0)),
 		rule.Field(&f.CaptchaToken, rule.Max(2048)),

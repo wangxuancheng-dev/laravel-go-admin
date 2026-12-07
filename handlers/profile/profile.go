@@ -14,7 +14,6 @@ import (
 	"app/authz"
 	"app/internal/loginsec"
 	"app/internal/pwned"
-	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/mails"
 	"app/models"
@@ -84,7 +83,7 @@ type UpdateForm struct {
 func (f *UpdateForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), softdelete.Unique[models.User]().Ignore(f.userID)),
+		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), actions.EmailUnique(f.userID)),
 		rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed),
 		rule.Field(&f.CurrentPassword, rule.Max(255)),
 		rule.Field(&f.Avatar, rule.Image, rule.Max(2048)),
