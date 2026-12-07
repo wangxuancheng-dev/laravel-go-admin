@@ -45,6 +45,8 @@
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)
 - Static plugin catalog ([docs/plugins-catalog.md](plugins-catalog.md)); no hosted marketplace / public SDK
 - Tenant members admin MVP (`modules/members`): CRUD name / phone / email / note / status; plan feature + record limit; no C-end login yet
+- Platform manual wallet adjust on a tenant (`/platform/tenants/{id}/wallet`): credit/debit with required reason; day-to-day top-up stays on payment channels
+- Tenant deposit requests (`wallet_deposit_requests` on platform DB): tenant submits amount + optional bank ref; platform approves (credits once) or rejects; no fake payment row
 
 ## Next
 

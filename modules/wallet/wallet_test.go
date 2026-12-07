@@ -97,6 +97,45 @@ func TestAccountsKeepChannelUnitsApart(t *testing.T) {
 	client.AssertDatabaseHas("wallet_accounts", db.Values{"currency": "CNY", "scale": int64(100), "balance": int64(500)})
 }
 
+func TestPlatformAdjustCreditsAndDebitsWithActorNote(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	ctx := client.Context()
+
+	if _, err := wallet.Adjust(ctx, wallet.AdjustInput{
+		Kind: wallet.KindCredit, Currency: "CNY", Scale: 100, Amount: 10,
+		Reason: "Offline bank transfer", Actor: "ops@example.com",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(t, client, "CNY"); got != 1000 {
+		t.Fatalf("balance = %d, want 1000", got)
+	}
+	client.AssertDatabaseHas("wallet_entries", db.Values{
+		"kind": "credit", "amount": int64(1000), "ref": "platform-adjust",
+		"note": "Platform · ops@example.com: Offline bank transfer",
+	})
+
+	if _, err := wallet.Adjust(ctx, wallet.AdjustInput{
+		Kind: wallet.KindDebit, Currency: "CNY", Scale: 100, Amount: 3,
+		Reason: "Correction", Actor: "ops@example.com",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(t, client, "CNY"); got != 700 {
+		t.Fatalf("balance = %d, want 700", got)
+	}
+}
+
+func TestPlatformAdjustRequiresReason(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	_, err := wallet.Adjust(client.Context(), wallet.AdjustInput{
+		Kind: wallet.KindCredit, Currency: "CNY", Scale: 100, Amount: 1, Reason: "  ",
+	})
+	if err == nil {
+		t.Fatal("expected reason required")
+	}
+}
+
 func TestWalletPageShowsBalancesForPeopleWithAccess(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()

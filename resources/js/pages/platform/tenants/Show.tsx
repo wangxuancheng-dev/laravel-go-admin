@@ -689,6 +689,17 @@ export default function TenantShow({
 
                         <Card>
                             <CardHeader>
+                                <CardTitle>{t('Wallet')}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Button asChild variant="outline">
+                                    <Link href={`/platform/tenants/${tenant.id}/wallet`}>{t('Adjust wallet')}</Link>
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
                                 <CardTitle>{t('Plan')}</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-3">
