@@ -11,7 +11,7 @@ modules/
   articles/             sample business module (plan feature: articles)
   tasks/                second sample module (sortable list + bulk actions)
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
-  payments/             foundation: shared payment core (create / notify / portal); provider plugins register here
+  payments/             foundation: payment core (create / notify / portal), credentials, products, tenant grants, C-end offerings, unified banks
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace settings (KV: site name, support email, timezone)
   billing/              “My plan”; checkout/portal through payments (Stripe today)
@@ -20,7 +20,10 @@ modules/
   feishu/               plugin module: a workspace's Feishu group and Feishu login app
   telegram/             plugin module: a workspace's Telegram chat for team alerts
   stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
+  payagg/               plugin module: JustPay-like aggregator (Ocean / 海洋支付 first)
 ```
+
+Platform and tenant each keep payment credentials and products. Platform grants products to a tenant (`tenant_payment_products`); the tenant enables C-end methods in `payment_offerings` (`source` = `platform` or `local`). Visitors list and pay via `/pay` and `/api/public/v1/payments/*`. Payout forms use unified bank codes from `payments.Banks`; each driver maps them (Ocean: `VN_VCB` → `VCB`).
 
 ## Declaring a module
 

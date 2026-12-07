@@ -1,0 +1,305 @@
+import { Head } from '@inertiajs/react';
+import { useMemo, useState, type FormEvent } from 'react';
+
+import { RadioField, SelectField, TextField } from '@/components/form-fields';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { RequestError, requestJSON } from '@/lib/http';
+import { useT } from '@/lib/i18n';
+
+type Method = {
+    source: string;
+    source_id: number;
+    name: string;
+    direction: string;
+    currency: string;
+    provider: string;
+    requires_bank?: boolean;
+};
+
+type Bank = {
+    code: string;
+    name: string;
+    currency: string;
+};
+
+type CollectResult = {
+    kind: string;
+    url?: string;
+    qrcode?: string;
+    params?: Record<string, string>;
+};
+
+function methodKey(method: Method) {
+    return `${method.source}:${method.source_id}`;
+}
+
+function parseMethodKey(key: string): { source: string; source_id: number } | null {
+    const i = key.indexOf(':');
+    if (i < 0) return null;
+    const source_id = Number(key.slice(i + 1));
+    if (!Number.isFinite(source_id)) return null;
+    return { source: key.slice(0, i), source_id };
+}
+
+export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
+    const t = useT();
+    const collectMethods = useMemo(() => methods.filter((m) => m.direction === 'collect'), [methods]);
+    const payoutMethods = useMemo(() => methods.filter((m) => m.direction === 'payout'), [methods]);
+    const [mode, setMode] = useState<'collect' | 'payout'>(collectMethods.length ? 'collect' : 'payout');
+
+    return (
+        <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+            <Head title={t('Pay')} />
+            <div className="mx-auto max-w-lg px-4 py-10">
+                <h1 className="mb-6 text-2xl font-semibold tracking-tight">{t('Pay')}</h1>
+                <RadioField
+                    id="pay-mode"
+                    label={t('Direction')}
+                    value={mode}
+                    onChange={(value) => setMode(value as 'collect' | 'payout')}
+                    options={[
+                        { value: 'collect', label: t('Collect') },
+                        { value: 'payout', label: t('Payout') },
+                    ]}
+                />
+                <div className="mt-6">
+                    {mode === 'collect' ? (
+                        <CollectForm methods={collectMethods} />
+                    ) : (
+                        <PayoutForm methods={payoutMethods} banks={banks} />
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function CollectForm({ methods }: { methods: Method[] }) {
+    const t = useT();
+    const [methodKeyValue, setMethodKeyValue] = useState(methods[0] ? methodKey(methods[0]) : '');
+    const [amount, setAmount] = useState('');
+    const [userId, setUserId] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [result, setResult] = useState<CollectResult | null>(null);
+
+    const methodOptions = useMemo(
+        () => methods.map((m) => ({ value: methodKey(m), label: `${m.name} (${m.currency})` })),
+        [methods],
+    );
+
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        setError(null);
+        setResult(null);
+        const parsed = parseMethodKey(methodKeyValue);
+        if (!parsed) return;
+        setBusy(true);
+        try {
+            const body = await requestJSON<CollectResult>('/api/public/v1/payments/collect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    source: parsed.source,
+                    source_id: parsed.source_id,
+                    amount: Number(amount),
+                    user_id: userId,
+                }),
+            });
+            setResult(body);
+        } catch (err) {
+            setError(err instanceof RequestError ? err.message : t('Something went wrong on our side.'));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    if (methods.length === 0) {
+        return <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No collect methods.')}</p>;
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{t('Collect')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <form className="space-y-4" onSubmit={submit}>
+                    <SelectField
+                        id="collect-method"
+                        label={t('Payment method')}
+                        value={methodKeyValue}
+                        onChange={setMethodKeyValue}
+                        options={methodOptions}
+                    />
+                    <TextField
+                        id="collect-amount"
+                        label={t('Amount')}
+                        type="number"
+                        min={1}
+                        required
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                    />
+                    <TextField
+                        id="collect-user-id"
+                        label={t('User ID')}
+                        value={userId}
+                        onChange={(e) => setUserId(e.target.value)}
+                    />
+                    {error ? <p className="text-sm text-red-600">{error}</p> : null}
+                    <Button disabled={busy}>{busy ? t('Processing...') : t('Pay')}</Button>
+                </form>
+                {result ? <CheckoutResult result={result} /> : null}
+            </CardContent>
+        </Card>
+    );
+}
+
+function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
+    const t = useT();
+    const [methodKeyValue, setMethodKeyValue] = useState(methods[0] ? methodKey(methods[0]) : '');
+    const [amount, setAmount] = useState('');
+    const [bankCode, setBankCode] = useState('');
+    const [accountNo, setAccountNo] = useState('');
+    const [accountName, setAccountName] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [done, setDone] = useState(false);
+
+    const selected = methods.find((m) => methodKey(m) === methodKeyValue);
+    const needsBank = Boolean(selected?.requires_bank);
+    const bankOptions = useMemo(() => {
+        if (!needsBank || !selected) return [];
+        const list = banks.filter((b) => !b.currency || b.currency === selected.currency);
+        return list.map((b) => ({
+            value: b.code,
+            label: b.currency ? `${b.name} (${b.currency})` : b.name,
+        }));
+    }, [banks, needsBank, selected]);
+
+    const methodOptions = useMemo(
+        () => methods.map((m) => ({ value: methodKey(m), label: `${m.name} (${m.currency})` })),
+        [methods],
+    );
+
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        setError(null);
+        setDone(false);
+        const parsed = parseMethodKey(methodKeyValue);
+        if (!parsed) return;
+        setBusy(true);
+        try {
+            await requestJSON('/api/public/v1/payments/payout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    source: parsed.source,
+                    source_id: parsed.source_id,
+                    amount: Number(amount),
+                    unified_bank_code: bankCode,
+                    account_no: accountNo,
+                    account_name: accountName,
+                }),
+            });
+            setDone(true);
+        } catch (err) {
+            setError(err instanceof RequestError ? err.message : t('Something went wrong on our side.'));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    if (methods.length === 0) {
+        return <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No payout methods.')}</p>;
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>{t('Payout')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <form className="space-y-4" onSubmit={submit}>
+                    <SelectField
+                        id="payout-method"
+                        label={t('Payment method')}
+                        value={methodKeyValue}
+                        onChange={(value) => {
+                            setMethodKeyValue(value);
+                            setBankCode('');
+                        }}
+                        options={methodOptions}
+                    />
+                    <TextField
+                        id="payout-amount"
+                        label={t('Amount')}
+                        type="number"
+                        min={1}
+                        required
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                    />
+                    {needsBank ? (
+                        <SelectField
+                            id="payout-bank"
+                            label={t('Bank')}
+                            value={bankCode}
+                            onChange={setBankCode}
+                            options={bankOptions}
+                        />
+                    ) : null}
+                    <TextField
+                        id="payout-account-no"
+                        label={t('Account number')}
+                        required
+                        value={accountNo}
+                        onChange={(e) => setAccountNo(e.target.value)}
+                    />
+                    <TextField
+                        id="payout-account-name"
+                        label={t('Account name')}
+                        required
+                        value={accountName}
+                        onChange={(e) => setAccountName(e.target.value)}
+                    />
+                    {error ? <p className="text-sm text-red-600">{error}</p> : null}
+                    {done ? (
+                        <p className="text-sm text-emerald-700 dark:text-emerald-400">{t('Payout submitted.')}</p>
+                    ) : null}
+                    <Button disabled={busy}>{busy ? t('Processing...') : t('Submit payout')}</Button>
+                </form>
+            </CardContent>
+        </Card>
+    );
+}
+
+function CheckoutResult({ result }: { result: CollectResult }) {
+    const t = useT();
+
+    return (
+        <div className="mt-6 space-y-3 rounded-md border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+            <p className="font-medium">{t('Checkout result')}</p>
+            <p className="text-zinc-500 dark:text-zinc-400">
+                {t('Result kind')}: <span className="font-mono">{result.kind}</span>
+            </p>
+            {result.url ? (
+                <p>
+                    <a href={result.url} className="break-all text-zinc-900 underline dark:text-zinc-100">
+                        {result.url}
+                    </a>
+                </p>
+            ) : null}
+            {result.qrcode ? (
+                <p className="break-all font-mono text-xs text-zinc-600 dark:text-zinc-300">{result.qrcode}</p>
+            ) : null}
+            {result.params && Object.keys(result.params).length > 0 ? (
+                <pre className="overflow-x-auto rounded bg-zinc-100 p-2 text-xs dark:bg-zinc-900">
+                    {JSON.stringify(result.params, null, 2)}
+                </pre>
+            ) : null}
+        </div>
+    );
+}

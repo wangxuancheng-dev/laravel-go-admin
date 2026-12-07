@@ -120,17 +120,75 @@ type WorkspaceMail func(ctx context.Context, email *mail.Email) (handled bool, e
 
 // PaymentProvider is a payment channel a plugin registers. The payment core
 // (modules/payments) owns records, amount checks and idempotency; the
-// provider only creates charges, verifies callbacks, and optionally opens a
-// customer portal. Capabilities lists optional verbs such as "portal",
-// "refund" and "query".
+// provider only talks to the channel. Capabilities lists optional verbs such
+// as "portal", "refund", "query", "payout" and "balance".
 type PaymentProvider struct {
 	Name         string
 	Capabilities []string
-	Enabled      func() bool
-	Checkout     func(ctx context.Context, req PaymentCheckout) (PaymentCheckoutResult, error)
-	Notify       func(r *web.Request) (PaymentNotifyResult, error)
-	Portal       func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
-	CustomerURL  func(customerID string) string
+	// AmountScale converts major units to the channel's minor unit (ocean=10000).
+	// Zero means 1 (no scaling).
+	AmountScale int64
+	Enabled     func() bool
+	// MapCredential turns a decrypted credential config into checkout/payout
+	// Params. Nil copies every config key as-is.
+	MapCredential func(cfg map[string]string) map[string]string
+	Checkout      func(ctx context.Context, req PaymentCheckout) (PaymentCheckoutResult, error)
+	Notify        func(r *web.Request) (PaymentNotifyResult, error)
+	Query         func(ctx context.Context, req PaymentQuery) (PaymentQueryResult, error)
+	Payout        func(ctx context.Context, req PaymentPayout) (PaymentPayoutResult, error)
+	PayoutNotify  func(r *web.Request) (PaymentNotifyResult, error)
+	PayoutQuery   func(ctx context.Context, req PaymentQuery) (PaymentQueryResult, error)
+	Balance       func(ctx context.Context) ([]PaymentBalance, error)
+	// PayoutConfirm answers the channel's "did this payout come from you?" check.
+	PayoutConfirm func(r *web.Request) (PaymentNotifyResult, error)
+	Portal        func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
+	CustomerURL   func(customerID string) string
+}
+
+// PaymentQuery looks up a collect or payout by our id or the provider's ref.
+type PaymentQuery struct {
+	PaymentID   int64
+	ProviderRef string
+	MerchantSn  string // our idempotency / merchant order sn
+	Params      map[string]string
+}
+
+// PaymentQueryResult is the channel's view of an order.
+type PaymentQueryResult struct {
+	ProviderRef string
+	Status      string // paid, failed, pending, succeed, …
+	Amount      int64
+	Currency    string
+	PaidAmount  int64
+	Fee         int64
+	Raw         map[string]string
+}
+
+// PaymentPayout is what the core passes a provider to start a disbursement.
+type PaymentPayout struct {
+	ID          int64
+	Provider    string
+	Source      string
+	SourceID    string
+	Amount      int64
+	Currency    string
+	Metadata    map[string]string
+	CallbackURL string
+	Params      map[string]string // account_type, account_no, account_name, bank_code…
+}
+
+// PaymentPayoutResult is the channel's accept of a payout create.
+type PaymentPayoutResult struct {
+	ProviderRef string
+	Raw         map[string]string
+}
+
+// PaymentBalance is one currency balance on the channel.
+type PaymentBalance struct {
+	Currency          string
+	AvailableAmount   int64
+	UnsettledAmount   int64
+	UnavailableAmount int64
 }
 
 // PaymentCheckout is what the core passes a provider to start a charge.

@@ -27,3 +27,96 @@ func createPaymentsTable(ctx context.Context) error {
 		table.Index("status")
 	})
 }
+
+func createPayoutsTable(ctx context.Context) error {
+	return schema.Create(ctx, "payouts", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("provider")
+		table.String("provider_ref").Nullable()
+		table.String("status").Default(PayoutPending)
+		table.String("source")
+		table.String("source_id")
+		table.BigInteger("amount").Default(0)
+		table.String("currency").Default("")
+		table.Text("metadata").Default("{}")
+		table.String("idempotency_key")
+		table.Timestamp("finished_at").Nullable()
+		table.Timestamps()
+
+		table.Unique("idempotency_key")
+		table.Index("provider", "provider_ref")
+		table.Index("source", "source_id")
+		table.Index("status")
+	})
+}
+
+func createPaymentCredentialsTable(ctx context.Context) error {
+	return schema.Create(ctx, "payment_credentials", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("provider")
+		table.String("currency").Default("")
+		table.Text("config")
+		table.String("status").Default(CredentialActive)
+		table.Timestamps()
+
+		table.Index("provider")
+		table.Index("status")
+	})
+}
+
+func createPaymentProductsTable(ctx context.Context) error {
+	return schema.Create(ctx, "payment_products", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("provider")
+		table.ForeignID("credential_id").References("payment_credentials").CascadeOnDelete()
+		table.String("direction")
+		table.String("currency")
+		table.String("pay_method").Default("")
+		table.String("account_type").Default("")
+		table.String("scope_use").Default(ScopeBoth)
+		table.BigInteger("amount_scale").Default(1)
+		table.String("status").Default(ProductActive)
+		table.Timestamps()
+
+		table.Index("provider", "direction")
+		table.Index("status")
+		table.Index("scope_use")
+	})
+}
+
+func addProductParamsAndRequiresBank(ctx context.Context) error {
+	return schema.Alter(ctx, "payment_products", func(table *schema.Blueprint) {
+		table.Text("params").Default("{}")
+		table.Boolean("requires_bank").Default(false)
+	})
+}
+
+func createPaymentOfferingsTable(ctx context.Context) error {
+	return schema.Create(ctx, "payment_offerings", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("source")
+		table.BigInteger("source_id")
+		table.String("name").Default("")
+		table.Boolean("enabled").Default(true)
+		table.Integer("sort_order").Default(0)
+		table.Timestamps()
+
+		table.Unique("source", "source_id")
+		table.Index("enabled")
+	})
+}
+
+func createTenantPaymentProductsTable(ctx context.Context) error {
+	return schema.Create(ctx, "tenant_payment_products", func(table *schema.Blueprint) {
+		table.ID()
+		table.BigInteger("tenant_id")
+		table.BigInteger("payment_product_id")
+		table.Boolean("enabled").Default(true)
+		table.Timestamps()
+
+		table.Unique("tenant_id", "payment_product_id")
+		table.Index("tenant_id")
+	})
+}

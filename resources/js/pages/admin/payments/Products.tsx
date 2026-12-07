@@ -1,0 +1,379 @@
+import { router, useForm } from '@inertiajs/react';
+import { createColumnHelper } from '@tanstack/react-table';
+import { useMemo, useState, type FormEvent } from 'react';
+
+import { useConfirm } from '@/components/confirm-dialog';
+import { DataTable } from '@/components/data-table';
+import { ComboboxField, SelectField, TextField } from '@/components/form-fields';
+import { Page } from '@/components/page';
+import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-editor';
+import { PaymentsNav } from '@/components/payments-nav';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { useT } from '@/lib/i18n';
+import { useBase, useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
+
+type Product = {
+    id: number;
+    name: string;
+    provider: string;
+    credential_id: number;
+    direction: string;
+    currency: string;
+    pay_method: string;
+    account_type: string;
+    scope_use: string;
+    amount_scale: number;
+    requires_bank: boolean;
+    param_pairs: ParamPair[];
+    status: string;
+};
+
+type CredentialOption = { id: number; name: string };
+type ProviderOption = { name: string; amount_scale: number; capabilities: string[] };
+
+const columnHelper = createColumnHelper<Product>();
+
+export default function ProductsIndex({
+    products,
+    credentials,
+    providers,
+}: {
+    products: Product[];
+    credentials: CredentialOption[];
+    providers: ProviderOption[];
+}) {
+    const defaultProvider = providers[0]?.name ?? '';
+    const emptyForm = {
+        name: '',
+        provider: defaultProvider,
+        credential_id: '',
+        direction: 'collect',
+        currency: '',
+        pay_method: '',
+        account_type: '',
+        scope_use: 'both',
+        amount_scale: '',
+        requires_bank: false,
+        params: [{ key: '', value: '' }] as ParamPair[],
+        status: 'active',
+    };
+    const t = useT();
+    const base = useBase();
+    const can = useCan();
+    const canManage = can('payments.manage');
+    const confirm = useConfirm();
+    const { busy, confirmThen } = useVisitLock();
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const form = useForm(emptyForm);
+    const scaleByProvider = useMemo(() => new Map(providers.map((p) => [p.name, p.amount_scale])), [providers]);
+
+    form.transform((data) => ({
+        name: data.name,
+        provider: data.provider,
+        credential_id: Number(data.credential_id),
+        direction: data.direction,
+        currency: data.currency,
+        pay_method: data.pay_method,
+        account_type: data.account_type,
+        scope_use: data.scope_use,
+        amount_scale: Number(data.amount_scale) || 0,
+        requires_bank: data.requires_bank,
+        params: data.params.filter((p) => p.key.trim() !== ''),
+        status: data.status,
+    }));
+
+    const credentialOptions = useMemo(
+        () => credentials.map((c) => ({ value: String(c.id), label: c.name })),
+        [credentials],
+    );
+
+    const credentialNames = useMemo(() => new Map(credentials.map((c) => [c.id, c.name])), [credentials]);
+
+    function resetForm() {
+        setEditingId(null);
+        form.setData({ ...emptyForm, provider: defaultProvider });
+        form.clearErrors();
+    }
+
+    function onProviderChange(value: string) {
+        form.setData({
+            ...form.data,
+            provider: value,
+            amount_scale: form.data.amount_scale || String(scaleByProvider.get(value) || ''),
+        });
+    }
+
+    function startEdit(row: Product) {
+        setEditingId(row.id);
+        form.setData({
+            name: row.name,
+            provider: row.provider,
+            credential_id: String(row.credential_id),
+            direction: row.direction,
+            currency: row.currency,
+            pay_method: row.pay_method,
+            account_type: row.account_type,
+            scope_use: row.scope_use,
+            amount_scale: String(row.amount_scale),
+            requires_bank: row.requires_bank,
+            params: row.param_pairs?.length ? row.param_pairs : [{ key: '', value: '' }],
+            status: row.status,
+        });
+        form.clearErrors();
+    }
+
+    async function destroy(row: Product) {
+        await confirmThen(
+            () =>
+                confirm({
+                    title: t('Delete product "{name}"?', { name: row.name }),
+                    description: t("This can't be undone."),
+                    confirmLabel: t('Delete'),
+                    destructive: true,
+                }),
+            (opts) => router.delete(`${base}/payments/products/${row.id}`, opts),
+        );
+    }
+
+    const columns = useMemo(
+        () => [
+            columnHelper.accessor('name', { header: t('Name') }),
+            columnHelper.accessor('provider', {
+                header: t('Provider'),
+                cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
+            }),
+            columnHelper.accessor('credential_id', {
+                header: t('Credential'),
+                cell: (info) => credentialNames.get(info.getValue()) ?? `#${info.getValue()}`,
+            }),
+            columnHelper.accessor('direction', {
+                header: t('Direction'),
+                cell: (info) => (info.getValue() === 'payout' ? t('Payout') : t('Collect')),
+            }),
+            columnHelper.accessor('currency', { header: t('Currency') }),
+            columnHelper.accessor('requires_bank', {
+                header: t('Bank code'),
+                cell: (info) => (info.getValue() ? t('Required') : t('Optional')),
+            }),
+            columnHelper.accessor('scope_use', {
+                header: t('Scope'),
+                cell: (info) => scopeLabel(t, info.getValue()),
+            }),
+            columnHelper.accessor('status', {
+                header: t('Status'),
+                cell: (info) => (
+                    <Badge variant={info.getValue() === 'active' ? 'success' : 'secondary'}>
+                        {info.getValue() === 'active' ? t('Enabled') : t('Disabled')}
+                    </Badge>
+                ),
+            }),
+            ...(canManage
+                ? [
+                      columnHelper.display({
+                          id: 'actions',
+                          header: t('Actions'),
+                          cell: ({ row }) => (
+                              <div className="flex flex-wrap gap-2">
+                                  <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={busy}
+                                      onClick={() => startEdit(row.original)}
+                                  >
+                                      {t('Edit')}
+                                  </Button>
+                                  <Button
+                                      size="sm"
+                                      variant="destructive"
+                                      disabled={busy}
+                                      onClick={() => destroy(row.original)}
+                                  >
+                                      {t('Delete')}
+                                  </Button>
+                              </div>
+                          ),
+                      }),
+                  ]
+                : []),
+        ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [busy, canManage, credentialNames, t],
+    );
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (!canManage) return;
+        const options = { onSuccess: () => resetForm() };
+        if (editingId) form.put(`${base}/payments/products/${editingId}`, options);
+        else form.post(`${base}/payments/products`, options);
+    }
+
+    const providerOptions = useMemo(() => providers.map((p) => ({ value: p.name, label: p.name })), [providers]);
+
+    const directionOptions = useMemo(
+        () => [
+            { value: 'collect', label: t('Collect') },
+            { value: 'payout', label: t('Payout') },
+        ],
+        [t],
+    );
+
+    const scopeOptions = useMemo(
+        () => [
+            { value: 'billing', label: t('Billing only') },
+            { value: 'storefront', label: t('Storefront only') },
+            { value: 'both', label: t('Billing and storefront') },
+        ],
+        [t],
+    );
+
+    const statusOptions = useMemo(
+        () => [
+            { value: 'active', label: t('Enabled') },
+            { value: 'disabled', label: t('Disabled') },
+        ],
+        [t],
+    );
+
+    return (
+        <Page title={t('Payment products')}>
+            <PaymentsNav active="products" />
+            <div className="space-y-6">
+                {canManage ? (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{editingId ? t('Edit product') : t('Add product')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+                                <TextField
+                                    id="name"
+                                    label={t('Name')}
+                                    required
+                                    value={form.data.name}
+                                    onChange={(e) => form.setData('name', e.target.value)}
+                                    error={form.errors.name}
+                                />
+                                <SelectField
+                                    id="provider"
+                                    label={t('Provider')}
+                                    value={form.data.provider}
+                                    onChange={onProviderChange}
+                                    options={providerOptions}
+                                    error={form.errors.provider}
+                                />
+                                <ComboboxField
+                                    id="credential_id"
+                                    label={t('Credential')}
+                                    options={credentialOptions}
+                                    value={form.data.credential_id}
+                                    onChange={(value) => form.setData('credential_id', value)}
+                                    error={form.errors.credential_id}
+                                />
+                                <SelectField
+                                    id="direction"
+                                    label={t('Direction')}
+                                    value={form.data.direction}
+                                    onChange={(value) => form.setData('direction', value)}
+                                    options={directionOptions}
+                                    error={form.errors.direction}
+                                />
+                                <TextField
+                                    id="currency"
+                                    label={t('Currency')}
+                                    required
+                                    value={form.data.currency}
+                                    onChange={(e) => form.setData('currency', e.target.value)}
+                                    error={form.errors.currency}
+                                />
+                                <TextField
+                                    id="pay_method"
+                                    label={t('Pay method')}
+                                    value={form.data.pay_method}
+                                    onChange={(e) => form.setData('pay_method', e.target.value)}
+                                    error={form.errors.pay_method}
+                                />
+                                <TextField
+                                    id="account_type"
+                                    label={t('Account type')}
+                                    value={form.data.account_type}
+                                    onChange={(e) => form.setData('account_type', e.target.value)}
+                                    error={form.errors.account_type}
+                                />
+                                <SelectField
+                                    id="scope_use"
+                                    label={t('Scope')}
+                                    value={form.data.scope_use}
+                                    onChange={(value) => form.setData('scope_use', value)}
+                                    options={scopeOptions}
+                                    error={form.errors.scope_use}
+                                />
+                                <TextField
+                                    id="amount_scale"
+                                    label={t('Amount scale')}
+                                    type="number"
+                                    min={0}
+                                    value={form.data.amount_scale}
+                                    onChange={(e) => form.setData('amount_scale', e.target.value)}
+                                    error={form.errors.amount_scale}
+                                    hint={
+                                        scaleByProvider.get(form.data.provider)
+                                            ? t('Default scale for {provider}: {scale}', {
+                                                  provider: form.data.provider,
+                                                  scale: String(scaleByProvider.get(form.data.provider)),
+                                              })
+                                            : undefined
+                                    }
+                                />
+                                <SelectField
+                                    id="status"
+                                    label={t('Status')}
+                                    value={form.data.status}
+                                    onChange={(value) => form.setData('status', value)}
+                                    options={statusOptions}
+                                    error={form.errors.status}
+                                />
+                                <div className="flex items-center gap-3 sm:col-span-2">
+                                    <Switch
+                                        id="requires_bank"
+                                        checked={form.data.requires_bank}
+                                        onCheckedChange={(checked) => form.setData('requires_bank', checked)}
+                                        disabled={form.data.direction !== 'payout'}
+                                    />
+                                    <Label htmlFor="requires_bank">{t('Require bank code on payout')}</Label>
+                                </div>
+                                <ParamPairsEditor
+                                    id="product-params"
+                                    label={t('Extra parameters')}
+                                    value={form.data.params}
+                                    onChange={(params) => form.setData('params', params)}
+                                />
+                                <div className="flex flex-wrap gap-2 sm:col-span-2">
+                                    <Button disabled={form.processing}>{editingId ? t('Save') : t('Create')}</Button>
+                                    {editingId ? (
+                                        <Button type="button" variant="outline" onClick={resetForm}>
+                                            {t('Cancel')}
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            </form>
+                        </CardContent>
+                    </Card>
+                ) : null}
+
+                <DataTable columns={columns} data={products} empty={t('No payment products yet.')} />
+            </div>
+        </Page>
+    );
+}
+
+function scopeLabel(t: (text: string) => string, scope: string) {
+    if (scope === 'billing') return t('Billing only');
+    if (scope === 'storefront') return t('Storefront only');
+    return t('Billing and storefront');
+}

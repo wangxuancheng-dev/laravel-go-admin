@@ -13,6 +13,7 @@ import (
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/payments"
 )
 
 var All = []laravel.Seeder{
@@ -29,7 +30,14 @@ func database(ctx context.Context) error {
 			if err := actions.SyncPermissions(ctx, module.Platform); err != nil {
 				return err
 			}
-			return demoUsers(ctx, "viewer")
+			if err := demoUsers(ctx, "viewer"); err != nil {
+				return err
+			}
+			// Platform payment products for tenant grants / billing samples.
+			if err := payments.SeedDemo(ctx); err != nil {
+				return fmt.Errorf("seed module payments: %w", err)
+			}
+			return nil
 		}
 
 		if err := actions.SyncPermissions(ctx, module.Tenant); err != nil {

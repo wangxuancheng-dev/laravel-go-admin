@@ -10,20 +10,41 @@ import (
 	"app/internal/tenancy"
 )
 
-// Notify is the unified provider callback entry: /payments/{provider}/notify.
-// Providers verify the request themselves; the core applies payment updates
-// on the platform database (billing and other platform-scoped charges).
+// Notify is the unified collect callback: /payments/{provider}/notify.
 func Notify(r *web.Request) *web.Response {
-	return notify(r, r.RouteField("provider"))
+	return notifyCollect(r, r.RouteField("provider"))
+}
+
+// NotifyPayout is the unified payout callback: /payments/{provider}/payout/notify.
+func NotifyPayout(r *web.Request) *web.Response {
+	return notifyPayout(r, r.RouteField("provider"))
+}
+
+// ConfirmPayout answers a channel's payout-confirm check:
+// /payments/{provider}/payout/confirm.
+func ConfirmPayout(r *web.Request) *web.Response {
+	name := r.RouteField("provider")
+	provider := module.PaymentProviderNamed(name)
+	if provider == nil || provider.PayoutConfirm == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	result, err := provider.PayoutConfirm(r)
+	if err != nil {
+		return web.Abort(http.StatusBadRequest)
+	}
+	if result.Response != nil {
+		return result.Response
+	}
+	return web.Text("OK")
 }
 
 // NotifyStripe keeps the historical /stripe/webhook path working for
 // dashboards already pointed at it.
 func NotifyStripe(r *web.Request) *web.Response {
-	return notify(r, "stripe")
+	return notifyCollect(r, "stripe")
 }
 
-func notify(r *web.Request, name string) *web.Response {
+func notifyCollect(r *web.Request, name string) *web.Response {
 	provider := module.PaymentProviderNamed(name)
 	if provider == nil || provider.Notify == nil {
 		return web.Abort(http.StatusNotFound)
@@ -32,10 +53,31 @@ func notify(r *web.Request, name string) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusBadRequest)
 	}
+	return applyNotify(r, result, false)
+}
 
+func notifyPayout(r *web.Request, name string) *web.Response {
+	provider := module.PaymentProviderNamed(name)
+	if provider == nil || provider.PayoutNotify == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	result, err := provider.PayoutNotify(r)
+	if err != nil {
+		return web.Abort(http.StatusBadRequest)
+	}
+	return applyNotify(r, result, true)
+}
+
+func applyNotify(r *web.Request, result module.PaymentNotifyResult, payout bool) *web.Response {
 	platform := tenancy.Platform(r)
 	for _, update := range result.Updates {
-		if _, err := ApplyUpdate(platform, update); err != nil {
+		var err error
+		if payout {
+			_, err = ApplyPayoutUpdate(platform, update)
+		} else {
+			_, err = ApplyUpdate(platform, update)
+		}
+		if err != nil {
 			if db.IsNotFound(err) {
 				continue
 			}
@@ -44,6 +86,9 @@ func notify(r *web.Request, name string) *web.Response {
 	}
 	if result.Response != nil {
 		return result.Response
+	}
+	if payout {
+		return web.Text("SUCCESS")
 	}
 	return web.JSON(map[string]string{"received": "true"})
 }

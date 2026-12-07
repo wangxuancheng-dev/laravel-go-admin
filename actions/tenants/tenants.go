@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -20,6 +21,7 @@ import (
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/payments"
 )
 
 type Input struct {
@@ -255,7 +257,13 @@ func migrateDatabase(ctx context.Context, conn *db.DB) error {
 		return err
 	}
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		return actions.SyncPermissions(ctx, module.Tenant)
+		if err := actions.SyncPermissions(ctx, module.Tenant); err != nil {
+			return err
+		}
+		if cfg := config.From(ctx); cfg != nil && cfg.App.Env == config.Local {
+			return payments.SeedDemo(ctx)
+		}
+		return nil
 	})
 }
 

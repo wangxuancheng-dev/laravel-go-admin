@@ -2,20 +2,105 @@ package payments
 
 import (
 	"go.laravel.com/db"
+	"go.laravel.com/routing"
 
+	"app/authz"
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
-// Module is the foundation payment core. Provider plugins register with
-// module.PaymentProviders; feature modules call Create / Portal / CustomerURL.
-// The payments table is a tenant migration so every database has it: the
-// platform DB (All includes Tenant) for billing, and each tenant DB for
-// later shop / top-up charges.
+// Module is the foundation payment core: records, products, credentials,
+// tenant grants and C-end offerings. Provider plugins register through
+// module.PaymentProviders.
 var Module = module.Module{
 	Name: "payments",
 	Tenant: module.Console{
-		Migrations: []db.Migration{
-			{Name: "2026_03_07_100000_create_payments_table", Run: createPaymentsTable},
+		Permissions: []module.Permission{
+			{Slug: "payments.view", Name: "View payments", Group: "Payments", Roles: []string{"editor"}},
+			{Slug: "payments.manage", Name: "Manage payments", Group: "Payments"},
 		},
+		Menus: []module.MenuItem{
+			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
+			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
+			{Title: "C-end methods", Href: "/payments/offerings", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
+			{Title: "Bank codes", Href: "/payments/banks", Icon: "Building2", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 760},
+		},
+		Migrations: []db.Migration{
+			{Name: "2026_12_08_100000_create_payments_table", Run: createPaymentsTable},
+			{Name: "2026_12_08_100100_create_payouts_table", Run: createPayoutsTable},
+			{Name: "2026_12_08_100200_create_payment_credentials_table", Run: createPaymentCredentialsTable},
+			{Name: "2026_12_08_100300_create_payment_products_table", Run: createPaymentProductsTable},
+			{Name: "2026_12_08_100400_create_payment_offerings_table", Run: createPaymentOfferingsTable},
+			{Name: "2026_12_08_100600_add_product_params_and_requires_bank", Run: addProductParamsAndRequiresBank},
+		},
+		Routes:    tenantRoutes,
+		Public:    publicRoutes,
+		PublicAPI: publicAPIRoutes,
 	},
+	Platform: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "payments.view", Name: "View payments", Group: "Payments"},
+			{Slug: "payments.manage", Name: "Manage payments", Group: "Payments"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Credentials", Href: "/platform/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
+			{Title: "Products", Href: "/platform/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
+			{Title: "Bank codes", Href: "/platform/payments/banks", Icon: "Building2", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 760},
+		},
+		Migrations: []db.Migration{
+			{Name: "2026_12_08_100500_create_tenant_payment_products_table", Run: createTenantPaymentProductsTable},
+		},
+		Routes: platformRoutes,
+	},
+	Demo: SeedDemo,
+}
+
+func tenantRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "payments.view"}).Group(func(route *routing.Router) {
+		route.Get("/payments/credentials", CredentialIndex).Name("payments.credentials.index")
+		route.Get("/payments/products", ProductIndex).Name("payments.products.index")
+		route.Get("/payments/offerings", OfferingIndex).Name("payments.offerings.index")
+		route.Get("/payments/banks", BankIndex).Name("payments.banks.index")
+	})
+	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
+		route.Post("/payments/credentials", CredentialStore).Name("payments.credentials.store")
+		route.Put("/payments/credentials/{credential}", CredentialUpdate).Name("payments.credentials.update")
+		route.Delete("/payments/credentials/{credential}", CredentialDestroy).Name("payments.credentials.destroy")
+		route.Post("/payments/products", ProductStore).Name("payments.products.store")
+		route.Put("/payments/products/{product}", ProductUpdate).Name("payments.products.update")
+		route.Delete("/payments/products/{product}", ProductDestroy).Name("payments.products.destroy")
+		route.Put("/payments/offerings", OfferingUpdate).Name("payments.offerings.update")
+	})
+}
+
+func platformRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "payments.view"}).Group(func(route *routing.Router) {
+		route.Get("/platform/payments/credentials", CredentialIndex).Name("platform.payments.credentials.index")
+		route.Get("/platform/payments/products", ProductIndex).Name("platform.payments.products.index")
+		route.Get("/platform/payments/banks", BankIndex).Name("platform.payments.banks.index")
+		route.Get("/platform/payments/tenants/{tenant}/products", TenantGrantIndex).Name("platform.payments.tenants.products.index")
+	})
+	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
+		route.Post("/platform/payments/credentials", CredentialStore).Name("platform.payments.credentials.store")
+		route.Put("/platform/payments/credentials/{credential}", CredentialUpdate).Name("platform.payments.credentials.update")
+		route.Delete("/platform/payments/credentials/{credential}", CredentialDestroy).Name("platform.payments.credentials.destroy")
+		route.Post("/platform/payments/products", ProductStore).Name("platform.payments.products.store")
+		route.Put("/platform/payments/products/{product}", ProductUpdate).Name("platform.payments.products.update")
+		route.Delete("/platform/payments/products/{product}", ProductDestroy).Name("platform.payments.products.destroy")
+		route.Put("/platform/payments/tenants/{tenant}/products", TenantGrantUpdate).Name("platform.payments.tenants.products.update")
+	})
+}
+
+func publicRoutes(route *routing.Router) {
+	route.Middleware(tenancy.ThrottlePerMinute(60, "payments-public")).Group(func(route *routing.Router) {
+		route.Get("/pay", PublicPayShow).Name("public.payments.show")
+	})
+}
+
+func publicAPIRoutes(route *routing.Router) {
+	route.Middleware(tenancy.ThrottlePerMinute(60, "payments-public-api")).Group(func(route *routing.Router) {
+		route.Get("/payments/methods", PublicMethodIndex).Name("public.payments.methods")
+		route.Post("/payments/collect", PublicCollectStore).Name("public.payments.collect")
+		route.Post("/payments/payout", PublicPayoutStore).Name("public.payments.payout")
+	})
 }

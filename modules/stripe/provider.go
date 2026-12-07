@@ -15,6 +15,7 @@ const providerName = "stripe"
 var provider = module.PaymentProvider{
 	Name:         providerName,
 	Capabilities: []string{"portal"},
+	AmountScale:  1,
 	Enabled:      func() bool { return stripeplugin.FromEnv().Enabled() },
 	Checkout:     checkout,
 	Notify:       notify,

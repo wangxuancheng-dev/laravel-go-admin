@@ -39,6 +39,7 @@ import (
 	"app/modules/dictionaries"
 	"app/modules/feishu"
 	"app/modules/media"
+	"app/modules/payagg"
 	"app/modules/payments"
 	"app/modules/platform"
 	"app/modules/settings"
@@ -70,6 +71,7 @@ func init() {
 		feishu.Module,
 		telegram.Module,
 		stripe.Module,
+		payagg.Module,
 	)
 }
 
@@ -123,7 +125,12 @@ func Options() laravel.Options {
 				}
 			}
 			// Payment providers sign their callbacks; they have no session or CSRF token.
-			m.Replace(middleware.ValidateCSRFToken{Except: []string{"stripe/webhook", "payments/*/notify"}})
+			m.Replace(middleware.ValidateCSRFToken{Except: []string{
+				"stripe/webhook",
+				"payments/*/notify",
+				"payments/*/payout/notify",
+				"payments/*/payout/confirm",
+			}})
 			for i, mw := range m.Web {
 				if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
 					m.Web[i] = middleware.StartSession{Store: tenancy.Sessions{Store: start.Store}}

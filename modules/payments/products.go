@@ -1,0 +1,147 @@
+package payments
+
+import (
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+func ProductIndex(r *web.Request) *web.Response {
+	rows, err := model.Query[Product]().OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	creds, err := model.Query[Credential]().OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	type credOpt struct {
+		ID   int64  `json:"id"`
+		Name string `json:"name"`
+	}
+	opts := make([]credOpt, 0, len(creds))
+	for _, c := range creds {
+		opts = append(opts, credOpt{ID: c.ID, Name: c.Name})
+	}
+	type productDTO struct {
+		Product
+		ParamPairs []ParamPair `json:"param_pairs"`
+	}
+	out := make([]productDTO, 0, len(rows))
+	for _, p := range rows {
+		out = append(out, productDTO{Product: p, ParamPairs: mapToPairs(DecodeParams(p.Params))})
+	}
+	return inertia.Render("admin/payments/Products", inertia.Props{
+		"products":    out,
+		"credentials": opts,
+		"providers":   RegisteredProviders(),
+	})
+}
+
+type productForm struct {
+	Name         string      `json:"name"`
+	Provider     string      `json:"provider" transform:"lowercase"`
+	CredentialID int64       `json:"credential_id"`
+	Direction    string      `json:"direction" transform:"lowercase"`
+	Currency     string      `json:"currency" transform:"uppercase"`
+	PayMethod    string      `json:"pay_method"`
+	AccountType  string      `json:"account_type"`
+	ScopeUse     string      `json:"scope_use" transform:"lowercase"`
+	AmountScale  int64       `json:"amount_scale"`
+	RequiresBank bool        `json:"requires_bank"`
+	Params       []ParamPair `json:"params"`
+	Status       string      `json:"status" transform:"lowercase"`
+}
+
+func (f *productForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(120)),
+		rule.Field(&f.Provider, rule.Required, rule.Func(providerOK)),
+		rule.Field(&f.CredentialID, rule.Required),
+		rule.Field(&f.Direction, rule.Required, rule.In(DirectionCollect, DirectionPayout)),
+		rule.Field(&f.Currency, rule.Required, rule.Max(8)),
+		rule.Field(&f.ScopeUse, rule.In(ScopeBilling, ScopeStorefront, ScopeBoth, "")),
+		rule.Field(&f.Status, rule.In(ProductActive, ProductDisabled, "")),
+	)
+}
+
+func ProductStore(r *web.Request) *web.Response {
+	form, err := r.Validate[productForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.ScopeUse == "" {
+		form.ScopeUse = ScopeBoth
+	}
+	if form.Status == "" {
+		form.Status = ProductActive
+	}
+	if form.AmountScale <= 0 {
+		form.AmountScale = DefaultAmountScale(form.Provider)
+	}
+	if _, err := model.Find[Credential](r, form.CredentialID); err != nil {
+		return web.Fail(err)
+	}
+	p := Product{
+		Name: form.Name, Provider: form.Provider, CredentialID: form.CredentialID,
+		Direction: form.Direction, Currency: form.Currency, PayMethod: form.PayMethod,
+		AccountType: form.AccountType, ScopeUse: form.ScopeUse, AmountScale: form.AmountScale,
+		Params: EncodeParams(pairsToMap(form.Params)), RequiresBank: form.RequiresBank,
+		Status: form.Status,
+	}
+	if err := model.Create(r, &p); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Product created.")
+	return web.Redirect(tenancyPath(r, "/payments/products"))
+}
+
+func ProductUpdate(r *web.Request) *web.Response {
+	product, err := model.FromRoute[Product](r, "product")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[productForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.ScopeUse == "" {
+		form.ScopeUse = product.ScopeUse
+	}
+	if form.Status == "" {
+		form.Status = product.Status
+	}
+	if form.AmountScale <= 0 {
+		form.AmountScale = product.AmountScale
+	}
+	if err := model.Update(r, &product, db.Values{
+		"name": form.Name, "provider": form.Provider, "credential_id": form.CredentialID,
+		"direction": form.Direction, "currency": form.Currency, "pay_method": form.PayMethod,
+		"account_type": form.AccountType, "scope_use": form.ScopeUse, "amount_scale": form.AmountScale,
+		"params": EncodeParams(pairsToMap(form.Params)), "requires_bank": form.RequiresBank,
+		"status": form.Status,
+	}); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Product updated.")
+	return web.Redirect(tenancyPath(r, "/payments/products"))
+}
+
+func ProductDestroy(r *web.Request) *web.Response {
+	product, err := model.FromRoute[Product](r, "product")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &product); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "Product deleted.")
+	return web.Redirect(tenancyPath(r, "/payments/products"))
+}
+
+func BankIndex(r *web.Request) *web.Response {
+	return inertia.Render("admin/payments/Banks", inertia.Props{"banks": Banks()})
+}

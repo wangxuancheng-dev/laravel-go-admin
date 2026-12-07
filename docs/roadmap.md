@@ -29,6 +29,8 @@
 - Telegram plugin: team alerts to a workspace's own bot and chat (Settings) and to the operators' chat (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); `TELEGRAM_API_URL` for a self-hosted Bot API server or relay
 - Group alerts by type: each alert carries its type (`Console.GroupAlerts`), and Feishu and Telegram send each type to a group of its own or the default one, for workspaces (Settings) and operators (`FEISHU_BOT_WEBHOOKS`, `TELEGRAM_CHAT_IDS`); group alerts are queued, and an unknown alert type in env stops the app starting
 - Shared payment core (`modules/payments`) with `Module.PaymentProviders`; Stripe extracted as `plugins/stripe` + `modules/stripe`; billing checkout/portal go through the core; `/payments/{provider}/notify` unified callback (legacy `/stripe/webhook` kept)
+- Payment aggregator (`plugins/payagg` + `modules/payagg`): Ocean / JustPay as the first driver (collect, payout, query, balance, payout confirm); more similar channels add a driver, not a new plugin
+- Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant C-end offerings, unified bank codes (drivers map e.g. `VN_VCB` → Ocean `VCB`); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
 ## Next
 
@@ -46,7 +48,7 @@ Follow the layout of `plugins/feishu` and `plugins/smtp`.
 - WeCom / DingTalk: login + bot notification channel (mirror the feishu plugin), completing the three major Chinese IMs
 - SMS (Aliyun / Tencent Cloud): notification channel for SMS code login, password reset and alerts
 - Aliyun OSS / Tencent COS: storage driver; S3-compatible mode works today through the S3 disk, so a native plugin only for native signing or CDN auth
-- WeChat Pay / Alipay (and an aggregator for minor channels) behind the existing `Module.PaymentProviders` hook and `modules/payments` core. Design against Stripe + WeChat Pay + Alipay: checkout as redirect / QR / client params; optional refund and reconciliation capabilities; amounts in the smallest currency unit plus a currency code. Billing keeps plans, subscription state, invoices and activation (native subscriptions remain an optional provider capability); other modules subscribe to payment Paid / Failed events.
+- WeChat Pay / Alipay as dedicated plugins where needed; more JustPay-like channels as `plugins/payagg` drivers. Optional refund/reconciliation capabilities; wallet / top-up UI on top of payments collect + payout events.
 - Sentry / OpenTelemetry: error and trace reporting, before launch
 
 ## Later

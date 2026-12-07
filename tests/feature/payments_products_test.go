@@ -1,0 +1,180 @@
+package feature_test
+
+import (
+	"net/url"
+	"strconv"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/modules/payments"
+)
+
+func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).Get("/payments/credentials").
+		AssertOK().
+		AssertInertia("admin/payments/Credentials")
+
+	client.ActingAs(&admin).Post("/payments/credentials", url.Values{
+		"name":        {"Ocean VN"},
+		"provider":    {"ocean"},
+		"currency":    {"VND"},
+		"merchant_sn": {"M-TEST"},
+		"api_secret":  {"secret"},
+		"gateway":     {"https://ocean.test"},
+		"status":      {"active"},
+	}).AssertRedirect("/payments/credentials")
+
+	client.AssertDatabaseHas("payment_credentials", db.Values{
+		"name": "Ocean VN", "provider": "ocean", "currency": "VND", "status": "active",
+	})
+
+	cred, err := model.Query[payments.Credential]().Where("name", "=", "Ocean VN").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get("/payments/products").
+		AssertOK().
+		AssertInertia("admin/payments/Products")
+
+	client.ActingAs(&admin).Post("/payments/products", url.Values{
+		"name":          {"VN QR collect"},
+		"provider":      {"ocean"},
+		"credential_id": {strconv.FormatInt(cred.ID, 10)},
+		"direction":     {"collect"},
+		"currency":      {"VND"},
+		"pay_method":    {"QR"},
+		"scope_use":     {"storefront"},
+		"amount_scale":  {"10000"},
+		"status":        {"active"},
+	}).AssertRedirect("/payments/products")
+
+	client.AssertDatabaseHas("payment_products", db.Values{
+		"name": "VN QR collect", "direction": "collect", "provider": "ocean",
+	})
+}
+
+func TestTenantOfferingsAndPublicMethods(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	cred, product := seedLocalCollectProduct(t, client)
+
+	client.ActingAs(&admin).Get("/payments/offerings").
+		AssertOK().
+		AssertInertia("admin/payments/Offerings")
+
+	client.ActingAs(&admin).PutJSON("/payments/offerings", map[string]any{
+		"items": []map[string]any{{
+			"source": "local", "source_id": product.ID, "name": "Top up QR", "enabled": true,
+		}},
+	}).AssertRedirect("/payments/offerings")
+
+	client.AssertDatabaseHas("payment_offerings", db.Values{
+		"source": "local", "source_id": product.ID, "enabled": true, "name": "Top up QR",
+	})
+
+	body := client.GetJSON("/api/public/v1/payments/methods").AssertOK().JSON[map[string]any]()
+	methods, _ := body["methods"].([]any)
+	found := false
+	for _, raw := range methods {
+		m := raw.(map[string]any)
+		if m["name"] == "Top up QR" && m["direction"] == "collect" && m["source"] == "local" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("missing Top up QR in %#v", body)
+	}
+
+	client.Get("/pay").AssertOK().AssertInertia("public/Pay")
+	_ = cred
+}
+
+func TestPublicCollectUsesProductCredential(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	_, product := seedLocalCollectProduct(t, client)
+	offering := payments.Offering{
+		Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true,
+	}
+	if err := model.Create(client.Context(), &offering); err != nil {
+		t.Fatal(err)
+	}
+
+	httpclienttest.New(client).Respond("ocean.test/*", httpclienttest.JSON(map[string]any{
+		"errorCode": "SUCCEED",
+		"message":   "ok",
+		"data": map[string]any{
+			"tradeSn":     "T-1",
+			"payDataType": "URL",
+			"payData":     "https://pay.example/checkout",
+		},
+	}))
+
+	res := client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
+	}).AssertOK().JSON[map[string]any]()
+	if res["kind"] != "redirect" || res["url"] != "https://pay.example/checkout" {
+		t.Fatalf("got %#v", res)
+	}
+	client.AssertDatabaseHas("payments", db.Values{
+		"provider": "ocean", "status": "pending", "amount": int64(100000), "currency": "vnd",
+	})
+}
+
+func TestPlatformGrantsTenantProducts(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	_, product := seedLocalCollectProduct(t, client)
+	acme := provisionAcme(t, client)
+
+	path := "/platform/payments/tenants/" + strconv.FormatInt(acme.ID, 10) + "/products"
+	client.ActingAs(&admin).Get(platformURL + path).
+		AssertOK().
+		AssertInertia("platform/payments/TenantGrants")
+
+	client.ActingAs(&admin).PutJSON(platformURL+path, map[string]any{
+		"product_ids": []int64{product.ID},
+	}).AssertRedirect(path)
+
+	client.AssertDatabaseHas("tenant_payment_products", db.Values{
+		"tenant_id": acme.ID, "payment_product_id": product.ID, "enabled": true,
+	})
+}
+
+func TestBanksPage(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Get("/payments/banks").
+		AssertOK().
+		AssertInertia("admin/payments/Banks")
+}
+
+func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments.Credential, payments.Product) {
+	t.Helper()
+	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{
+		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://ocean.test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := payments.Credential{
+		Name: "Ocean fake", Provider: "ocean", Currency: "VND",
+		Config: sealed, Status: payments.CredentialActive,
+	}
+	if err := model.Create(client.Context(), &cred); err != nil {
+		t.Fatal(err)
+	}
+	product := payments.Product{
+		Name: "QR", Provider: "ocean", CredentialID: cred.ID,
+		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
+		ScopeUse: payments.ScopeBoth, AmountScale: 10000, Status: payments.ProductActive,
+	}
+	if err := model.Create(client.Context(), &product); err != nil {
+		t.Fatal(err)
+	}
+	return cred, product
+}

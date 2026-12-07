@@ -27,6 +27,7 @@ import {
     Upload,
     UserRound,
     Users,
+    Wallet,
     Webhook,
     type LucideIcon,
 } from 'lucide-react';
@@ -76,6 +77,7 @@ const icons: Record<string, LucideIcon> = {
     Upload,
     UserRound,
     Users,
+    Wallet,
     Webhook,
 };
 
