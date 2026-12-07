@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Children, useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -82,7 +82,27 @@ export function ListFilters({
                         ) : null}
                     </Button>
                 ) : null}
-                <div className={cn('w-full flex-wrap items-end gap-3', filtersOpen ? 'flex' : 'hidden', 'md:flex')}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    // Far right of the first row; after the filters when there's no search box to share it with.
+                    className={cn('ml-auto h-9 w-9 shrink-0 p-0', !search && 'md:order-last')}
+                    aria-label={t('Refresh')}
+                    title={t('Refresh')}
+                    disabled={list.pending}
+                    onClick={list.refresh}
+                >
+                    <RefreshCw className={cn('h-4 w-4', list.pending && 'animate-spin')} />
+                </Button>
+                <div
+                    className={cn(
+                        'w-full flex-wrap items-end gap-3',
+                        filtersOpen ? 'flex' : 'hidden',
+                        'md:flex',
+                        !search && 'md:w-auto md:flex-1',
+                    )}
+                >
                     {children}
                 </div>
             </div>

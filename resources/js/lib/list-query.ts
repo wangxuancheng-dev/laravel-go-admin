@@ -73,6 +73,13 @@ export function useListQuery(path: string, initial: ListValues, options: Options
         visit(values);
     }
 
+    /** Reloads the current page of results, keeping filters, sort and page. */
+    function refresh() {
+        clearTimeout(timer.current);
+        setPending(true);
+        router.reload({ onFinish: () => setPending(false) });
+    }
+
     function clear() {
         const next: ListValues = {};
         for (const key of Object.keys(values)) {
@@ -98,6 +105,7 @@ export function useListQuery(path: string, initial: ListValues, options: Options
         values,
         set,
         flush,
+        refresh,
         clear,
         sorting,
         onSortingChange,
