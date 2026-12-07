@@ -48,3 +48,8 @@
 ## Next
 
 - More aggregator-specific drivers as customers need them (Ocean/JustPay stay without native refund until those APIs are documented)
+
+## Later (only if needed)
+
+- Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
+- Tenant B2C 会员 / 商品目录 modules: skip for the current SaaS + payment-channel shape (staff users, payment products, storefront order snapshots + public API). Add only if a tenant must run an in-console shop or membership site
