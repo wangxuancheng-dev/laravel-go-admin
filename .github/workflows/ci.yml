@@ -145,7 +145,7 @@ jobs:
               run: |
                   mkdir -p storage
                   touch storage/database.sqlite
-                  export APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGt5dGVzdA==
+                  export APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
                   export APP_ENV=local
                   export APP_DEBUG=true
                   export DATABASE_URL=sqlite:storage/database.sqlite
@@ -159,7 +159,7 @@ jobs:
             - name: Migrate and seed smoke (MySQL)
               run: |
                   mysql -h 127.0.0.1 -uroot -proot -e "create database platform_ci"
-                  export APP_KEY=base64:dGVzdGtleXRlc3RrZXl0ZXN0a2V5dGVzdGt5dGVzdA==
+                  export APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
                   export APP_ENV=local
                   export APP_DEBUG=true
                   export DATABASE_URL=mysql://root:root@127.0.0.1:3306/platform_ci
