@@ -2,10 +2,8 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { AuthShell } from '@/components/auth-shell';
 import { TextField } from '@/components/form-fields';
-import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeSwitcher } from '@/components/theme-switcher';
-import { TimezoneSwitcher } from '@/components/timezone-switcher';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -22,8 +20,8 @@ export default function ForgotPassword() {
     return (
         <>
             <Head title={t('Forgot password')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell showTimezone>
+                <Card>
                     <CardHeader>
                         <CardTitle>{t('Forgot password')}</CardTitle>
                     </CardHeader>
@@ -47,7 +45,7 @@ export default function ForgotPassword() {
                             <p className="text-center text-sm">
                                 <Link
                                     href="/login"
-                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
+                                    className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
                                 >
                                     {t('Back to sign in')}
                                 </Link>
@@ -55,12 +53,7 @@ export default function ForgotPassword() {
                         </form>
                     </CardContent>
                 </Card>
-                <div className="flex items-center gap-1">
-                    <TimezoneSwitcher />
-                    <LocaleSwitcher />
-                    <ThemeSwitcher />
-                </div>
-            </div>
+            </AuthShell>
         </>
     );
 }

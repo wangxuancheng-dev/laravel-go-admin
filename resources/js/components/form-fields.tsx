@@ -1,8 +1,11 @@
+import { Eye, EyeOff } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { useState } from 'react';
 
 import { Combobox, MultiCombobox } from '@/components/combobox';
 import { DatePicker } from '@/components/date-picker';
 import { FileUpload } from '@/components/file-upload';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,6 +33,46 @@ export function TextField({ id, label, error, hint, ...props }: ComponentProps<t
         <div className="space-y-2">
             <Label htmlFor={id}>{label}</Label>
             <Input id={id} aria-invalid={Boolean(error)} {...props} />
+            {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
+            <FieldError message={error} />
+        </div>
+    );
+}
+
+export function PasswordField({
+    id,
+    label,
+    error,
+    hint,
+    className,
+    ...props
+}: Omit<ComponentProps<typeof Input>, 'type'> & FieldProps) {
+    const t = useT();
+    const [visible, setVisible] = useState(false);
+
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <div className="relative">
+                <Input
+                    id={id}
+                    type={visible ? 'text' : 'password'}
+                    aria-invalid={Boolean(error)}
+                    className={cn('pr-10', className)}
+                    {...props}
+                />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-1/2 right-0.5 h-8 w-8 -translate-y-1/2 text-zinc-500 hover:bg-transparent hover:text-zinc-900 dark:hover:text-zinc-100"
+                    onClick={() => setVisible((current) => !current)}
+                    aria-label={visible ? t('Hide password') : t('Show password')}
+                    title={visible ? t('Hide password') : t('Show password')}
+                >
+                    {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+            </div>
             {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
         </div>

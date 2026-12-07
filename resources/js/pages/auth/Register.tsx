@@ -2,10 +2,9 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
+import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
-import { TextField } from '@/components/form-fields';
-import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeSwitcher } from '@/components/theme-switcher';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
@@ -50,8 +49,8 @@ export default function Register() {
     return (
         <>
             <Head title={t('Create account')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell>
+                <Card>
                     <CardHeader>
                         <CardTitle>{t('Create account')}</CardTitle>
                     </CardHeader>
@@ -74,20 +73,18 @@ export default function Register() {
                                 onChange={(e) => form.setData('email', e.target.value)}
                                 error={form.errors.email}
                             />
-                            <TextField
+                            <PasswordField
                                 id="password"
                                 label={t('Password')}
-                                type="password"
                                 autoComplete="new-password"
                                 required
                                 value={form.data.password}
                                 onChange={(e) => form.setData('password', e.target.value)}
                                 error={form.errors.password}
                             />
-                            <TextField
+                            <PasswordField
                                 id="password_confirmation"
                                 label={t('Confirm password')}
-                                type="password"
                                 autoComplete="new-password"
                                 required
                                 value={form.data.password_confirmation}
@@ -120,7 +117,7 @@ export default function Register() {
                             <p className="text-center text-sm">
                                 <Link
                                     href="/login"
-                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
+                                    className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
                                 >
                                     {t('Back to sign in')}
                                 </Link>
@@ -128,11 +125,7 @@ export default function Register() {
                         </form>
                     </CardContent>
                 </Card>
-                <div className="flex items-center gap-1">
-                    <LocaleSwitcher />
-                    <ThemeSwitcher />
-                </div>
-            </div>
+            </AuthShell>
         </>
     );
 }

@@ -79,6 +79,8 @@ export const zh: Record<string, string> = {
         '仅在你从平台控制台发起时继续。这将以租户用户身份登录。',
     'Signing in...': '登录中…',
     'Remember me': '记住我',
+    'Show password': '显示密码',
+    'Hide password': '隐藏密码',
     Demo: '演示账号',
     'These credentials do not match our records.': '邮箱或密码错误。',
     "Passkey sign-in isn't available for this email.": '该邮箱无法使用通行密钥登录。',

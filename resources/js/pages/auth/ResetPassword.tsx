@@ -1,10 +1,8 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
-import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeSwitcher } from '@/components/theme-switcher';
-import { TimezoneSwitcher } from '@/components/timezone-switcher';
+import { AuthShell } from '@/components/auth-shell';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -28,8 +26,8 @@ export default function ResetPassword({ token, email }: { token: string; email: 
     return (
         <>
             <Head title={t('Reset password')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell showTimezone>
+                <Card>
                     <CardHeader>
                         <CardTitle>{t('Reset password')}</CardTitle>
                     </CardHeader>
@@ -46,10 +44,9 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                                 onChange={(e) => form.setData('email', e.target.value)}
                                 error={form.errors.email}
                             />
-                            <TextField
+                            <PasswordField
                                 id="password"
                                 label={t('Password')}
-                                type="password"
                                 autoComplete="new-password"
                                 required
                                 autoFocus
@@ -58,10 +55,9 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                                 hint={t('At least 8 characters with upper, lower, and a number.')}
                                 error={form.errors.password}
                             />
-                            <TextField
+                            <PasswordField
                                 id="password_confirmation"
                                 label={t('Confirm password')}
-                                type="password"
                                 autoComplete="new-password"
                                 required
                                 value={form.data.password_confirmation}
@@ -74,12 +70,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
                         </form>
                     </CardContent>
                 </Card>
-                <div className="flex items-center gap-1">
-                    <TimezoneSwitcher />
-                    <LocaleSwitcher />
-                    <ThemeSwitcher />
-                </div>
-            </div>
+            </AuthShell>
         </>
     );
 }

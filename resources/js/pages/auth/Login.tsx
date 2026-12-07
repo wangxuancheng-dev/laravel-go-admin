@@ -3,11 +3,9 @@ import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
-import { TextField } from '@/components/form-fields';
-import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeSwitcher } from '@/components/theme-switcher';
-import { TimezoneSwitcher } from '@/components/timezone-switcher';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
@@ -64,8 +62,8 @@ export default function Login() {
     return (
         <>
             <Head title={t('Sign in')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell showTimezone>
+                <Card>
                     <CardHeader>
                         <CardTitle>{props.name}</CardTitle>
                     </CardHeader>
@@ -83,24 +81,31 @@ export default function Login() {
                                 onChange={(event) => form.setData('email', event.target.value)}
                                 error={form.errors.email}
                             />
-                            <TextField
+                            <PasswordField
                                 id="password"
                                 label={t('Password')}
-                                type="password"
                                 autoComplete="current-password"
                                 required
                                 value={form.data.password}
                                 onChange={(event) => form.setData('password', event.target.value)}
                                 error={form.errors.password}
                             />
-                            <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-                                <input
-                                    type="checkbox"
-                                    checked={form.data.remember}
-                                    onChange={(event) => form.setData('remember', event.target.checked)}
-                                />
-                                {t('Remember me')}
-                            </label>
+                            <div className="flex items-center justify-between gap-3">
+                                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.remember}
+                                        onChange={(event) => form.setData('remember', event.target.checked)}
+                                    />
+                                    {t('Remember me')}
+                                </label>
+                                <Link
+                                    href="/forgot-password"
+                                    className="text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+                                >
+                                    {t('Forgot password')}
+                                </Link>
+                            </div>
                             <input
                                 tabIndex={-1}
                                 autoComplete="off"
@@ -153,14 +158,6 @@ export default function Login() {
                             >
                                 {passkeyBusy ? t('Waiting...') : t('Sign in with passkey')}
                             </Button>
-                            <p className="text-center text-sm">
-                                <Link
-                                    href="/forgot-password"
-                                    className="text-zinc-600 dark:text-zinc-400 underline-offset-4 hover:underline"
-                                >
-                                    {t('Forgot password')}
-                                </Link>
-                            </p>
                             {props.demo && (
                                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                                     {t('Demo')}: admin@example.com / Admin123
@@ -169,12 +166,7 @@ export default function Login() {
                         </form>
                     </CardContent>
                 </Card>
-                <div className="flex items-center gap-1">
-                    <TimezoneSwitcher />
-                    <LocaleSwitcher />
-                    <ThemeSwitcher />
-                </div>
-            </div>
+            </AuthShell>
         </>
     );
 }

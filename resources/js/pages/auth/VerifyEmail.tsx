@@ -2,8 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
-import { LocaleSwitcher } from '@/components/locale-switcher';
-import { ThemeSwitcher } from '@/components/theme-switcher';
+import { AuthShell } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -20,8 +19,8 @@ export default function VerifyEmail() {
     return (
         <>
             <Head title={t('Verify email')} />
-            <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell>
+                <Card>
                     <CardHeader>
                         <CardTitle>{t('Verify email')}</CardTitle>
                         <CardDescription>
@@ -37,11 +36,7 @@ export default function VerifyEmail() {
                         </form>
                     </CardContent>
                 </Card>
-                <div className="flex items-center gap-1">
-                    <LocaleSwitcher />
-                    <ThemeSwitcher />
-                </div>
-            </div>
+            </AuthShell>
         </>
     );
 }

@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { AuthShell } from '@/components/auth-shell';
 import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,8 +19,8 @@ export default function TwoFactorChallenge() {
     return (
         <>
             <Head title={t('Two-factor authentication')} />
-            <div className="flex min-h-screen items-center justify-center bg-zinc-100 dark:bg-zinc-800 px-4">
-                <Card className="w-full max-w-md">
+            <AuthShell>
+                <Card>
                     <CardHeader>
                         <CardTitle>{t('Two-factor authentication')}</CardTitle>
                     </CardHeader>
@@ -40,7 +41,7 @@ export default function TwoFactorChallenge() {
                         </form>
                     </CardContent>
                 </Card>
-            </div>
+            </AuthShell>
         </>
     );
 }
