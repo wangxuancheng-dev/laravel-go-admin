@@ -61,3 +61,4 @@
 - Wallet request polish (deposit / withdrawal already work end-to-end): attach proof media on submit; platform lists filter by tenant; optional approve-and-payout that creates a real channel payout instead of ledger-only debit
 - Tenant payout bank accounts: saved receiving accounts (bank / name / number) for withdrawals to pick from, instead of retyping free text each time; needed before structured channel auto-payout
 - Wallet crypto (USDT / TRON and similar): treat as ledger currencies (e.g. USDT-TRC20) with deposit tx hash and withdrawal address fields instead of bank copy; chain confirm / auto on-chain payout only if a tenant needs it later
+- Amount limits: wallet deposit/withdrawal min–max per currency (or workspace defaults); payment products (collect/payout) min–max enforced at checkout and on wallet requests; C-end methods (`payment_offerings` / `/pay`) inherit the product limits when listing and collecting (optional per-offering override later if needed)

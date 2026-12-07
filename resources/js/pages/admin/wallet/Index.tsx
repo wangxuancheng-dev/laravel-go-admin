@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
@@ -281,6 +282,12 @@ export default function WalletIndex({
         return options;
     }, [can_request_deposit, can_top_up, t]);
 
+    const pendingDeposits = useMemo(() => deposits.filter((row) => row.status === 'pending').length, [deposits]);
+    const pendingWithdrawals = useMemo(
+        () => withdrawals.filter((row) => row.status === 'pending').length,
+        [withdrawals],
+    );
+
     return (
         <Page
             title={t('Wallet')}
@@ -320,20 +327,36 @@ export default function WalletIndex({
                     ))}
                 </div>
 
-                <div className="space-y-3">
-                    <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Deposit requests')}</h2>
-                    {requestTable(deposits, 'deposit', can_request_deposit, t('No deposit requests yet.'))}
-                </div>
-
-                <div className="space-y-3">
-                    <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Withdrawal requests')}</h2>
-                    {requestTable(withdrawals, 'withdrawal', can_withdraw, t('No withdrawal requests yet.'))}
-                </div>
-
-                <div className="space-y-3">
-                    <h2 className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('Ledger')}</h2>
-                    <DataTable columns={ledgerColumns} data={entries} empty={t('No ledger entries yet.')} />
-                </div>
+                <Tabs defaultValue="ledger">
+                    <TabsList>
+                        <TabsTrigger value="ledger">{t('Ledger')}</TabsTrigger>
+                        <TabsTrigger value="deposits">
+                            {t('Deposit requests')}
+                            {pendingDeposits > 0 ? (
+                                <Badge className="ml-2" variant="default">
+                                    {pendingDeposits}
+                                </Badge>
+                            ) : null}
+                        </TabsTrigger>
+                        <TabsTrigger value="withdrawals">
+                            {t('Withdrawal requests')}
+                            {pendingWithdrawals > 0 ? (
+                                <Badge className="ml-2" variant="default">
+                                    {pendingWithdrawals}
+                                </Badge>
+                            ) : null}
+                        </TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="ledger">
+                        <DataTable columns={ledgerColumns} data={entries} empty={t('No ledger entries yet.')} />
+                    </TabsContent>
+                    <TabsContent value="deposits">
+                        {requestTable(deposits, 'deposit', can_request_deposit, t('No deposit requests yet.'))}
+                    </TabsContent>
+                    <TabsContent value="withdrawals">
+                        {requestTable(withdrawals, 'withdrawal', can_withdraw, t('No withdrawal requests yet.'))}
+                    </TabsContent>
+                </Tabs>
             </div>
 
             <Dialog open={topUpOpen} onOpenChange={(next) => !next && closeTopUp()}>
