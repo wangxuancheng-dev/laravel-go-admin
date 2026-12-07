@@ -31,12 +31,23 @@ func ApplyPayoutUpdate(ctx context.Context, update module.PaymentUpdate) (Payout
 
 func findPayoutForUpdate(ctx context.Context, update module.PaymentUpdate) (Payout, error) {
 	if update.PaymentID > 0 {
-		return model.Find[Payout](ctx, update.PaymentID)
+		payout, err := model.Find[Payout](ctx, update.PaymentID)
+		if err != nil {
+			return Payout{}, err
+		}
+		if update.Provider != "" && payout.Provider != "" && payout.Provider != update.Provider {
+			return Payout{}, fmt.Errorf("payments: provider mismatch for payout %d", payout.ID)
+		}
+		return payout, nil
 	}
 	if update.ProviderRef == "" {
 		return Payout{}, fmt.Errorf("payments: payout update needs id or provider ref")
 	}
-	return model.Query[Payout]().Where("provider_ref", "=", update.ProviderRef).First(ctx)
+	q := model.Query[Payout]().Where("provider_ref", "=", update.ProviderRef)
+	if update.Provider != "" {
+		q = q.Where("provider", "=", update.Provider)
+	}
+	return q.First(ctx)
 }
 
 func markPayoutSucceed(ctx context.Context, payout Payout, update module.PaymentUpdate) (Payout, error) {

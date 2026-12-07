@@ -7,23 +7,22 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/module"
-	"app/internal/tenancy"
 )
 
 // Notify is the unified collect callback: /payments/{provider}/notify.
 func Notify(r *web.Request) *web.Response {
-	return notifyCollect(r, r.RouteField("provider"))
+	return notifyCollect(r, r.PathValue("provider"))
 }
 
 // NotifyPayout is the unified payout callback: /payments/{provider}/payout/notify.
 func NotifyPayout(r *web.Request) *web.Response {
-	return notifyPayout(r, r.RouteField("provider"))
+	return notifyPayout(r, r.PathValue("provider"))
 }
 
 // ConfirmPayout answers a channel's payout-confirm check:
 // /payments/{provider}/payout/confirm.
 func ConfirmPayout(r *web.Request) *web.Response {
-	name := r.RouteField("provider")
+	name := r.PathValue("provider")
 	provider := module.PaymentProviderNamed(name)
 	if provider == nil || provider.PayoutConfirm == nil {
 		return web.Abort(http.StatusNotFound)
@@ -69,13 +68,14 @@ func notifyPayout(r *web.Request, name string) *web.Response {
 }
 
 func applyNotify(r *web.Request, result module.PaymentNotifyResult, payout bool) *web.Response {
-	platform := tenancy.Platform(r)
+	// Apply on the request DB: tenant callbacks hit the tenant host (checkout
+	// built NotifyURL from r.Root()); Stripe billing uses PLATFORM_HOST.
 	for _, update := range result.Updates {
 		var err error
 		if payout {
-			_, err = ApplyPayoutUpdate(platform, update)
+			_, err = ApplyPayoutUpdate(r, update)
 		} else {
-			_, err = ApplyUpdate(platform, update)
+			_, err = ApplyUpdate(r, update)
 		}
 		if err != nil {
 			if db.IsNotFound(err) {

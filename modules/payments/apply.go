@@ -37,12 +37,19 @@ func findForUpdate(ctx context.Context, update module.PaymentUpdate) (Payment, e
 		if err != nil {
 			return Payment{}, err
 		}
+		if update.Provider != "" && payment.Provider != "" && payment.Provider != update.Provider {
+			return Payment{}, fmt.Errorf("payments: provider mismatch for payment %d", payment.ID)
+		}
 		return payment, nil
 	}
 	if update.ProviderRef == "" {
 		return Payment{}, fmt.Errorf("payments: update needs payment id or provider ref")
 	}
-	return model.Query[Payment]().Where("provider_ref", "=", update.ProviderRef).First(ctx)
+	q := model.Query[Payment]().Where("provider_ref", "=", update.ProviderRef)
+	if update.Provider != "" {
+		q = q.Where("provider", "=", update.Provider)
+	}
+	return q.First(ctx)
 }
 
 func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate) (Payment, error) {

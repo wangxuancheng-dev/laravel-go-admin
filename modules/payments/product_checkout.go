@@ -62,6 +62,7 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = strconv.FormatInt(product.ID, 10)
+	in.Metadata["product_source"] = OfferingSourceLocal
 	return Create(ctx, in)
 }
 
@@ -89,6 +90,7 @@ func PayoutWithProduct(ctx context.Context, productID int64, in PayoutInput) (Pa
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = strconv.FormatInt(product.ID, 10)
+	in.Metadata["product_source"] = OfferingSourceLocal
 	return CreatePayout(ctx, in)
 }
 

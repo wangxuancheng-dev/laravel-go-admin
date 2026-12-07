@@ -50,7 +50,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Retry(r *web.Request) *web.Response {
-	id := r.RouteField("job")
+	id := r.PathValue("job")
 	store := queue.From(r).Failed()
 	if store == nil {
 		return web.Abort(404)
@@ -70,7 +70,7 @@ func Retry(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	id := r.RouteField("job")
+	id := r.PathValue("job")
 	store := queue.From(r).Failed()
 	if store == nil {
 		return web.Abort(404)

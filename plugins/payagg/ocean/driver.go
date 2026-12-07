@@ -1,43 +1,31 @@
-package payagg
+package ocean
 
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
-	"go.laravel.com/db"
-	"go.laravel.com/model"
-	"go.laravel.com/web"
-
-	"app/internal/module"
-	"app/internal/tenancy"
-	"app/modules/payments"
 	"plugins/payagg"
-	"plugins/payagg/ocean"
 )
 
-const oceanName = "ocean"
+const name = "ocean"
 
-var oceanProvider = module.PaymentProvider{
-	Name:         oceanName,
-	Capabilities: []string{"collect", "payout", "query", "balance"},
-	AmountScale:  10000,
-	// Env credentials are the install-level default; product checkout can
-	// still supply ocean_* params from a DB credential when env is empty.
-	Enabled:       func() bool { return true },
-	MapCredential: mapOceanCredential,
-	Checkout:      oceanCheckout,
-	Notify:        oceanNotifyCollect,
-	Query:         oceanQueryCollect,
-	Payout:        oceanCreatePayout,
-	PayoutNotify:  oceanNotifyPayout,
-	PayoutQuery:   oceanQueryPayout,
-	Balance:       oceanBalance,
-	PayoutConfirm: oceanConfirmPayout,
+func init() {
+	payagg.Register(Driver{})
 }
 
-func mapOceanCredential(cfg map[string]string) map[string]string {
+// Driver implements payagg.Driver for JustPay / Ocean.
+type Driver struct{}
+
+func (Driver) Name() string       { return name }
+func (Driver) AmountScale() int64 { return 10000 }
+func (Driver) Capabilities() []string {
+	return []string{"collect", "payout", "query", "balance"}
+}
+
+func (Driver) MapCredential(cfg map[string]string) map[string]string {
 	out := map[string]string{}
 	for k, v := range cfg {
 		switch k {
@@ -54,7 +42,7 @@ func mapOceanCredential(cfg map[string]string) map[string]string {
 	return out
 }
 
-func oceanConfigFromParams(cfg ocean.Config, params map[string]string) ocean.Config {
+func (Driver) ApplyParams(cfg payagg.Config, params map[string]string) payagg.Config {
 	if v := strings.TrimSpace(params["ocean_merchant_sn"]); v != "" {
 		cfg.MerchantSn = v
 	}
@@ -67,10 +55,9 @@ func oceanConfigFromParams(cfg ocean.Config, params map[string]string) ocean.Con
 	return cfg
 }
 
-func oceanCheckout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
-	cfg := oceanConfigFromParams(ocean.FromEnv(), req.Params)
+func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.CollectRequest) (payagg.CollectResult, error) {
 	if !cfg.Enabled() {
-		return module.PaymentCheckoutResult{}, fmt.Errorf("ocean: merchant credentials required")
+		return payagg.CollectResult{}, fmt.Errorf("ocean: merchant credentials required")
 	}
 	merchantTradeSn := req.Params["merchant_trade_sn"]
 	if merchantTradeSn == "" {
@@ -86,7 +73,7 @@ func oceanCheckout(ctx context.Context, req module.PaymentCheckout) (module.Paym
 		"payMethod":       payMethod,
 		"amount":          strconv.FormatInt(req.Amount, 10),
 		"callbackUrl":     req.Params["callback_url"],
-		"returnUrl":       firstNonEmpty(req.SuccessURL, req.Params["return_url"]),
+		"returnUrl":       firstNonEmpty(req.Params["return_url"], req.Params["success_url"]),
 		"description":     req.Params["description"],
 		"userId":          req.Params["user_id"],
 		"payerName":       req.Params["payer_name"],
@@ -94,46 +81,38 @@ func oceanCheckout(ctx context.Context, req module.PaymentCheckout) (module.Paym
 		"payerAccountNo":  req.Params["payer_account_no"],
 		"requestContext":  req.Params["request_context"],
 	}
-	data, err := ocean.CreatePayin(ctx, cfg, params)
+	data, err := CreatePayin(ctx, cfg, params)
 	if err != nil {
-		return module.PaymentCheckoutResult{}, err
+		return payagg.CollectResult{}, err
 	}
-	return checkoutFromPayData(data), nil
-}
-
-func checkoutFromPayData(data map[string]string) module.PaymentCheckoutResult {
-	out := module.PaymentCheckoutResult{
-		ProviderRef: data["tradeSn"],
-		Params:      data,
-	}
+	out := payagg.CollectResult{ProviderRef: data["tradeSn"], Raw: data}
 	switch strings.ToUpper(data["payDataType"]) {
 	case "URL":
-		out.Kind = payments.CheckoutRedirect
+		out.Kind = "redirect"
 		out.URL = data["payData"]
 	case "QR", "QR_IMAGE":
-		out.Kind = payments.CheckoutQRCode
+		out.Kind = "qrcode"
 		out.QRCode = data["payData"]
 	default:
-		out.Kind = payments.CheckoutParams
+		out.Kind = "params"
 	}
-	return out
+	return out, nil
 }
 
-func oceanNotifyCollect(r *web.Request) (module.PaymentNotifyResult, error) {
-	cfg := ocean.FromEnv()
+func (Driver) ParseCollectNotify(r *http.Request, cfg payagg.Config) (payagg.NotifyResult, error) {
 	if err := r.ParseForm(); err != nil {
-		return module.PaymentNotifyResult{}, err
+		return payagg.NotifyResult{}, err
 	}
 	params := payagg.FormValues(r.PostForm)
 	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return module.PaymentNotifyResult{}, fmt.Errorf("ocean: bad collect signature")
+		return payagg.NotifyResult{}, fmt.Errorf("ocean: bad collect signature")
 	}
 	status := mapCollectStatus(params["status"])
-	result := module.PaymentNotifyResult{Response: web.Text("SUCCESS")}
-	if status != payments.StatusPaid && status != payments.StatusFailed {
+	result := payagg.NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
+	if status != "paid" && status != "failed" {
 		return result, nil
 	}
-	update := module.PaymentUpdate{
+	update := payagg.NotifyUpdate{
 		ProviderRef: params["tradeSn"],
 		Status:      status,
 		Metadata: map[string]string{
@@ -147,24 +126,23 @@ func oceanNotifyCollect(r *web.Request) (module.PaymentNotifyResult, error) {
 	if id := parsePrefixedID(params["merchantTradeSn"], "P"); id > 0 {
 		update.PaymentID = id
 	}
-	result.Updates = []module.PaymentUpdate{update}
+	result.Updates = []payagg.NotifyUpdate{update}
 	return result, nil
 }
 
-func oceanQueryCollect(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryResult, error) {
-	cfg := ocean.FromEnv()
+func (Driver) QueryCollect(ctx context.Context, cfg payagg.Config, req payagg.QueryRequest) (payagg.QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_trade_sn"])
 	if sn == "" && req.PaymentID > 0 {
 		sn = fmt.Sprintf("P%d", req.PaymentID)
 	}
 	if sn == "" {
-		return module.PaymentQueryResult{}, fmt.Errorf("ocean: merchant trade sn required")
+		return payagg.QueryResult{}, fmt.Errorf("ocean: merchant trade sn required")
 	}
-	data, err := ocean.PayinStatus(ctx, cfg, sn)
+	data, err := PayinStatus(ctx, cfg, sn)
 	if err != nil {
-		return module.PaymentQueryResult{}, err
+		return payagg.QueryResult{}, err
 	}
-	return module.PaymentQueryResult{
+	return payagg.QueryResult{
 		ProviderRef: data["tradeSn"],
 		Status:      mapCollectStatus(data["status"]),
 		Amount:      parseInt64(data["amount"]),
@@ -175,10 +153,9 @@ func oceanQueryCollect(ctx context.Context, req module.PaymentQuery) (module.Pay
 	}, nil
 }
 
-func oceanCreatePayout(ctx context.Context, req module.PaymentPayout) (module.PaymentPayoutResult, error) {
-	cfg := oceanConfigFromParams(ocean.FromEnv(), req.Params)
+func (d Driver) Payout(ctx context.Context, cfg payagg.Config, req payagg.PayoutRequest) (payagg.PayoutResult, error) {
 	if !cfg.Enabled() {
-		return module.PaymentPayoutResult{}, fmt.Errorf("ocean: merchant credentials required")
+		return payagg.PayoutResult{}, fmt.Errorf("ocean: merchant credentials required")
 	}
 	merchantPaymentSn := req.Params["merchant_payment_sn"]
 	if merchantPaymentSn == "" {
@@ -186,9 +163,9 @@ func oceanCreatePayout(ctx context.Context, req module.PaymentPayout) (module.Pa
 	}
 	bankCode := req.Params["bank_code"]
 	if unified := req.Params["unified_bank_code"]; unified != "" {
-		mapped, ok := ocean.MapBankCode(unified)
+		mapped, ok := MapBankCode(unified)
 		if !ok {
-			return module.PaymentPayoutResult{}, fmt.Errorf("ocean: unknown bank %q", unified)
+			return payagg.PayoutResult{}, fmt.Errorf("ocean: unknown bank %q", unified)
 		}
 		bankCode = mapped
 	}
@@ -210,30 +187,29 @@ func oceanCreatePayout(ctx context.Context, req module.PaymentPayout) (module.Pa
 		"callbackUrl":       firstNonEmpty(req.CallbackURL, req.Params["callback_url"]),
 	}
 	if err := payagg.RequireKeys(params, "accountType", "accountNo", "accountName"); err != nil {
-		return module.PaymentPayoutResult{}, err
+		return payagg.PayoutResult{}, err
 	}
-	data, err := ocean.CreatePayout(ctx, cfg, params)
+	data, err := CreatePayout(ctx, cfg, params)
 	if err != nil {
-		return module.PaymentPayoutResult{}, err
+		return payagg.PayoutResult{}, err
 	}
-	return module.PaymentPayoutResult{ProviderRef: data["paymentSn"], Raw: data}, nil
+	return payagg.PayoutResult{ProviderRef: data["paymentSn"], Raw: data}, nil
 }
 
-func oceanNotifyPayout(r *web.Request) (module.PaymentNotifyResult, error) {
-	cfg := ocean.FromEnv()
+func (Driver) ParsePayoutNotify(r *http.Request, cfg payagg.Config) (payagg.NotifyResult, error) {
 	if err := r.ParseForm(); err != nil {
-		return module.PaymentNotifyResult{}, err
+		return payagg.NotifyResult{}, err
 	}
 	params := payagg.FormValues(r.PostForm)
 	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return module.PaymentNotifyResult{}, fmt.Errorf("ocean: bad payout signature")
+		return payagg.NotifyResult{}, fmt.Errorf("ocean: bad payout signature")
 	}
 	status := mapPayoutStatus(params["status"])
-	result := module.PaymentNotifyResult{Response: web.Text("SUCCESS")}
-	if status != payments.PayoutSucceed && status != payments.PayoutFailed {
+	result := payagg.NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
+	if status != "succeed" && status != "failed" {
 		return result, nil
 	}
-	update := module.PaymentUpdate{
+	update := payagg.NotifyUpdate{
 		ProviderRef: params["paymentSn"],
 		Status:      status,
 		Metadata: map[string]string{
@@ -246,24 +222,23 @@ func oceanNotifyPayout(r *web.Request) (module.PaymentNotifyResult, error) {
 	if id := parsePrefixedID(params["merchantPaymentSn"], "O"); id > 0 {
 		update.PaymentID = id
 	}
-	result.Updates = []module.PaymentUpdate{update}
+	result.Updates = []payagg.NotifyUpdate{update}
 	return result, nil
 }
 
-func oceanQueryPayout(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryResult, error) {
-	cfg := ocean.FromEnv()
+func (Driver) QueryPayout(ctx context.Context, cfg payagg.Config, req payagg.QueryRequest) (payagg.QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_payment_sn"])
 	if sn == "" && req.PaymentID > 0 {
 		sn = fmt.Sprintf("O%d", req.PaymentID)
 	}
 	if sn == "" {
-		return module.PaymentQueryResult{}, fmt.Errorf("ocean: merchant payment sn required")
+		return payagg.QueryResult{}, fmt.Errorf("ocean: merchant payment sn required")
 	}
-	data, err := ocean.PayoutStatus(ctx, cfg, sn)
+	data, err := PayoutStatus(ctx, cfg, sn)
 	if err != nil {
-		return module.PaymentQueryResult{}, err
+		return payagg.QueryResult{}, err
 	}
-	return module.PaymentQueryResult{
+	return payagg.QueryResult{
 		ProviderRef: data["paymentSn"],
 		Status:      mapPayoutStatus(data["status"]),
 		Amount:      parseInt64(data["amount"]),
@@ -273,15 +248,14 @@ func oceanQueryPayout(ctx context.Context, req module.PaymentQuery) (module.Paym
 	}, nil
 }
 
-func oceanBalance(ctx context.Context) ([]module.PaymentBalance, error) {
-	cfg := ocean.FromEnv()
-	rows, err := ocean.Balance(ctx, cfg)
+func (Driver) Balance(ctx context.Context, cfg payagg.Config) ([]payagg.Balance, error) {
+	rows, err := FetchBalance(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]module.PaymentBalance, 0, len(rows))
+	out := make([]payagg.Balance, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, module.PaymentBalance{
+		out = append(out, payagg.Balance{
 			Currency:          fmt.Sprint(row["currency"]),
 			AvailableAmount:   asInt64(row["availableAmount"]),
 			UnsettledAmount:   asInt64(row["unsettledAmount"]),
@@ -291,60 +265,40 @@ func oceanBalance(ctx context.Context) ([]module.PaymentBalance, error) {
 	return out, nil
 }
 
-func oceanConfirmPayout(r *web.Request) (module.PaymentNotifyResult, error) {
-	cfg := ocean.FromEnv()
+func (Driver) ParsePayoutConfirm(r *http.Request, cfg payagg.Config) (payagg.ConfirmParse, error) {
 	if err := r.ParseForm(); err != nil {
-		return module.PaymentNotifyResult{}, err
+		return payagg.ConfirmParse{}, err
 	}
 	params := payagg.FormValues(r.PostForm)
-	deny := module.PaymentNotifyResult{Response: web.Text("DENY")}
 	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return deny, nil
+		return payagg.ConfirmParse{}, fmt.Errorf("ocean: bad confirm signature")
 	}
-	sn := params["merchantPaymentSn"]
-	id := parsePrefixedID(sn, "O")
-	if id == 0 {
-		return deny, nil
-	}
-	platform := tenancy.Platform(r)
-	payout, err := model.Find[payments.Payout](platform, id)
-	if err != nil {
-		if db.IsNotFound(err) {
-			return deny, nil
-		}
-		return module.PaymentNotifyResult{}, err
-	}
-	if payout.Provider != oceanName {
-		return deny, nil
-	}
+	id := parsePrefixedID(params["merchantPaymentSn"], "O")
 	amount, _ := strconv.ParseInt(params["amount"], 10, 64)
-	if amount > 0 && payout.Amount != amount {
-		return deny, nil
-	}
-	return module.PaymentNotifyResult{Response: web.Text("OK")}, nil
+	return payagg.ConfirmParse{RecordID: id, Amount: amount, Raw: params}, nil
 }
 
 func mapCollectStatus(status string) string {
 	switch strings.ToUpper(status) {
 	case "PAID":
-		return payments.StatusPaid
+		return "paid"
 	case "PAY_FAILED", "REFUNDED":
-		return payments.StatusFailed
+		return "failed"
 	default:
-		return payments.StatusPending
+		return "pending"
 	}
 }
 
 func mapPayoutStatus(status string) string {
 	switch strings.ToUpper(status) {
 	case "SUCCEED", "SUCCESS", "PAID":
-		return payments.PayoutSucceed
+		return "succeed"
 	case "FAILED":
-		return payments.PayoutFailed
+		return "failed"
 	case "AUDITING", "PENDING", "PROCESSING":
-		return payments.PayoutProcessing
+		return "processing"
 	default:
-		return payments.PayoutPending
+		return "pending"
 	}
 }
 

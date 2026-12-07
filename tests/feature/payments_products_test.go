@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
-	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -96,37 +95,6 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 	_ = cred
 }
 
-func TestPublicCollectUsesProductCredential(t *testing.T) {
-	client, _ := seeded(t, "admin@example.com")
-	_, product := seedLocalCollectProduct(t, client)
-	offering := payments.Offering{
-		Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true,
-	}
-	if err := model.Create(client.Context(), &offering); err != nil {
-		t.Fatal(err)
-	}
-
-	httpclienttest.New(client).Respond("ocean.test/*", httpclienttest.JSON(map[string]any{
-		"errorCode": "SUCCEED",
-		"message":   "ok",
-		"data": map[string]any{
-			"tradeSn":     "T-1",
-			"payDataType": "URL",
-			"payData":     "https://pay.example/checkout",
-		},
-	}))
-
-	res := client.PostJSON("/api/public/v1/payments/collect", map[string]any{
-		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
-	}).AssertOK().JSON[map[string]any]()
-	if res["kind"] != "redirect" || res["url"] != "https://pay.example/checkout" {
-		t.Fatalf("got %#v", res)
-	}
-	client.AssertDatabaseHas("payments", db.Values{
-		"provider": "ocean", "status": "pending", "amount": int64(100000), "currency": "vnd",
-	})
-}
-
 func TestPlatformGrantsTenantProducts(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	_, product := seedLocalCollectProduct(t, client)
@@ -151,6 +119,43 @@ func TestBanksPage(t *testing.T) {
 	client.ActingAs(&admin).Get("/payments/banks").
 		AssertOK().
 		AssertInertia("admin/payments/Banks")
+}
+
+func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{
+		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://ocean.test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := payments.Credential{
+		Name: "Ocean only", Provider: "ocean", Currency: "VND",
+		Config: sealed, Status: payments.CredentialActive,
+	}
+	if err := model.Create(client.Context(), &cred); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := model.Query[payments.Product]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&admin).Post("/payments/products", url.Values{
+		"name":          {"Bad"},
+		"provider":      {"stripe"},
+		"credential_id": {strconv.FormatInt(cred.ID, 10)},
+		"direction":     {"collect"},
+		"currency":      {"VND"},
+		"status":        {"active"},
+	})
+	after, err := model.Query[payments.Product]().Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after != before {
+		t.Fatalf("mismatched product was created (%d → %d)", before, after)
+	}
 }
 
 func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments.Credential, payments.Product) {

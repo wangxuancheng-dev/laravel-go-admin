@@ -71,7 +71,7 @@ func PublicCollectStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	callback := NotifyURL(r.Root(), product.Provider)
-	_, result, err := collectWithLoaded(r, product, cfg, CreateInput{
+	_, result, err := collectWithLoaded(r, form.Source, product, cfg, CreateInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
@@ -136,7 +136,7 @@ func PublicPayoutStore(r *web.Request) *web.Response {
 	if accountType == "" {
 		accountType = "PERSONAL_BANK_ACCOUNT"
 	}
-	payout, _, err := payoutWithLoaded(r, product, cfg, PayoutInput{
+	payout, _, err := payoutWithLoaded(r, form.Source, product, cfg, PayoutInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
@@ -256,7 +256,7 @@ func loadOfferingProduct(r *web.Request, source string, sourceID int64) (Product
 	}
 }
 
-func collectWithLoaded(ctx context.Context, product Product, cfg CredentialConfig, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
+func collectWithLoaded(ctx context.Context, productSource string, product Product, cfg CredentialConfig, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
 	in.Provider = product.Provider
 	in.Currency = product.Currency
 	if in.Amount > 0 && product.AmountScale > 1 {
@@ -272,11 +272,11 @@ func collectWithLoaded(ctx context.Context, product Product, cfg CredentialConfi
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = formatInt64(product.ID)
-	in.Metadata["product_source"] = "offering"
+	in.Metadata["product_source"] = productSource
 	return Create(ctx, in)
 }
 
-func payoutWithLoaded(ctx context.Context, product Product, cfg CredentialConfig, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
+func payoutWithLoaded(ctx context.Context, productSource string, product Product, cfg CredentialConfig, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
 	in.Provider = product.Provider
 	in.Currency = product.Currency
 	if in.Amount > 0 && product.AmountScale > 1 {
@@ -292,6 +292,6 @@ func payoutWithLoaded(ctx context.Context, product Product, cfg CredentialConfig
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = formatInt64(product.ID)
-	in.Metadata["product_source"] = "offering"
+	in.Metadata["product_source"] = productSource
 	return CreatePayout(ctx, in)
 }

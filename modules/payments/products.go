@@ -1,12 +1,18 @@
 package payments
 
 import (
+	"context"
+	"fmt"
+	"strings"
+
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/internal/module"
 )
 
 func ProductIndex(r *web.Request) *web.Response {
@@ -19,12 +25,13 @@ func ProductIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	type credOpt struct {
-		ID   int64  `json:"id"`
-		Name string `json:"name"`
+		ID       int64  `json:"id"`
+		Name     string `json:"name"`
+		Provider string `json:"provider"`
 	}
 	opts := make([]credOpt, 0, len(creds))
 	for _, c := range creds {
-		opts = append(opts, credOpt{ID: c.ID, Name: c.Name})
+		opts = append(opts, credOpt{ID: c.ID, Name: c.Name, Provider: c.Provider})
 	}
 	type productDTO struct {
 		ID           int64       `json:"id"`
@@ -94,6 +101,9 @@ func ProductStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := alignProductForm(r, &form); err != nil {
+		return web.Fail(err)
+	}
 	if form.ScopeUse == "" {
 		form.ScopeUse = ScopeBoth
 	}
@@ -102,9 +112,6 @@ func ProductStore(r *web.Request) *web.Response {
 	}
 	if form.AmountScale <= 0 {
 		form.AmountScale = DefaultAmountScale(form.Provider)
-	}
-	if _, err := model.Find[Credential](r, form.CredentialID); err != nil {
-		return web.Fail(err)
 	}
 	p := Product{
 		Name: form.Name, Provider: form.Provider, CredentialID: form.CredentialID,
@@ -129,6 +136,9 @@ func ProductUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := alignProductForm(r, &form); err != nil {
+		return web.Fail(err)
+	}
 	if form.ScopeUse == "" {
 		form.ScopeUse = product.ScopeUse
 	}
@@ -149,6 +159,42 @@ func ProductUpdate(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "status", "Product updated.")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
+}
+
+// alignProductForm forces provider from the credential and checks currency /
+// direction capabilities so products cannot drift from their channel config.
+func alignProductForm(ctx context.Context, form *productForm) error {
+	cred, err := model.Find[Credential](ctx, form.CredentialID)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(cred.Provider, form.Provider) {
+		return fmt.Errorf("payments: credential provider %q does not match product %q", cred.Provider, form.Provider)
+	}
+	form.Provider = strings.ToLower(strings.TrimSpace(cred.Provider))
+	if cred.Currency != "" && form.Currency != "" && !strings.EqualFold(cred.Currency, form.Currency) {
+		return fmt.Errorf("payments: credential currency %q does not match product %q", cred.Currency, form.Currency)
+	}
+	if !providerAllowsDirection(form.Provider, form.Direction) {
+		return fmt.Errorf("payments: provider %q does not support %s", form.Provider, form.Direction)
+	}
+	return nil
+}
+
+func providerAllowsDirection(provider, direction string) bool {
+	p := module.PaymentProviderNamed(provider)
+	if p == nil {
+		return false
+	}
+	if len(p.Capabilities) == 0 {
+		return true
+	}
+	for _, c := range p.Capabilities {
+		if c == direction {
+			return true
+		}
+	}
+	return false
 }
 
 func ProductDestroy(r *web.Request) *web.Response {

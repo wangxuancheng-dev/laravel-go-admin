@@ -1,4 +1,3 @@
-// Package ocean talks to JustPay (海洋支付): collect, payout, query, balance.
 package ocean
 
 import (
@@ -7,34 +6,27 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	"go.laravel.com/httpclient"
-
 	"plugins/payagg"
 )
 
-// Config is read from OCEAN_* env (JustPay merchant credentials).
-type Config struct {
-	MerchantSn string
-	APISecret  string
-	Gateway    string // e.g. https://api.example.com
-}
+// Config is an alias so callers can use ocean.Config or payagg.Config.
+type Config = payagg.Config
 
+// FromEnv reads OCEAN_* install-level defaults.
 func FromEnv() Config {
 	return Config{
 		MerchantSn: strings.TrimSpace(os.Getenv("OCEAN_MERCHANT_SN")),
 		APISecret:  strings.TrimSpace(os.Getenv("OCEAN_API_SECRET")),
 		Gateway:    strings.TrimRight(strings.TrimSpace(os.Getenv("OCEAN_GATEWAY")), "/"),
 	}
-}
-
-func (c Config) Enabled() bool {
-	return c.MerchantSn != "" && c.APISecret != "" && c.Gateway != ""
 }
 
 type apiResponse struct {
@@ -83,8 +75,8 @@ func PayoutStatus(ctx context.Context, cfg Config, merchantPaymentSn string) (ma
 	return postForm(ctx, cfg, "/api/v1/merchant/payout/status", body)
 }
 
-// Balance lists balances per currency.
-func Balance(ctx context.Context, cfg Config) ([]map[string]any, error) {
+// FetchBalance lists balances per currency.
+func FetchBalance(ctx context.Context, cfg Config) ([]map[string]any, error) {
 	body := baseParams(cfg)
 	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
 	raw, err := getRaw(ctx, cfg, "/api/v1/merchant/balance", body)
@@ -113,7 +105,7 @@ func nonce() string {
 }
 
 func postForm(ctx context.Context, cfg Config, path string, form map[string]string) (map[string]string, error) {
-	raw, err := do(ctx, cfg, "POST", path, form)
+	raw, err := do(ctx, cfg, http.MethodPost, path, form)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +113,7 @@ func postForm(ctx context.Context, cfg Config, path string, form map[string]stri
 }
 
 func getForm(ctx context.Context, cfg Config, path string, form map[string]string) (map[string]string, error) {
-	raw, err := do(ctx, cfg, "GET", path, form)
+	raw, err := do(ctx, cfg, http.MethodGet, path, form)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +121,20 @@ func getForm(ctx context.Context, cfg Config, path string, form map[string]strin
 }
 
 func getRaw(ctx context.Context, cfg Config, path string, form map[string]string) (json.RawMessage, error) {
-	return do(ctx, cfg, "GET", path, form)
+	return do(ctx, cfg, http.MethodGet, path, form)
+}
+
+// HTTPClient is used for channel API calls. Hosts/tests may replace it
+// (e.g. with httpclienttest.Fake.Transport) without forking the driver.
+var HTTPClient = &http.Client{Timeout: 20 * time.Second}
+
+// SetHTTPClient sets the client used for Ocean API calls. Pass nil to restore the default.
+func SetHTTPClient(c *http.Client) {
+	if c == nil {
+		HTTPClient = &http.Client{Timeout: 20 * time.Second}
+		return
+	}
+	HTTPClient = c
 }
 
 func do(ctx context.Context, cfg Config, method, path string, form map[string]string) (json.RawMessage, error) {
@@ -137,23 +142,37 @@ func do(ctx context.Context, cfg Config, method, path string, form map[string]st
 	for k, v := range form {
 		values.Set(k, v)
 	}
-	endpoint := cfg.Gateway + path
-	var res *httpclient.Response
+	endpoint := strings.TrimRight(cfg.Gateway, "/") + path
+
+	var req *http.Request
 	var err error
 	switch method {
-	case "GET":
-		res, err = httpclient.Query(values).Timeout(20*time.Second).Get(ctx, endpoint)
+	case http.MethodGet:
+		req, err = http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+values.Encode(), nil)
 	default:
-		res, err = httpclient.Form(values).Timeout(20*time.Second).Post(ctx, endpoint)
+		req, err = http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(values.Encode()))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !res.Successful() {
-		return nil, fmt.Errorf("ocean: http failed: %s", strings.TrimSpace(res.Text()))
+
+	res, err := HTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return nil, fmt.Errorf("ocean: http failed: %s", strings.TrimSpace(string(body)))
 	}
 	var out apiResponse
-	if err := json.Unmarshal(res.Body, &out); err != nil {
+	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
 	if out.ErrorCode != "SUCCEED" {

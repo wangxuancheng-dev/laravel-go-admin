@@ -33,7 +33,7 @@ type Product = {
     status: string;
 };
 
-type CredentialOption = { id: number; name: string };
+type CredentialOption = { id: number; name: string; provider: string };
 type ProviderOption = { name: string; amount_scale: number; capabilities: string[] };
 
 const columnHelper = createColumnHelper<Product>();
@@ -88,8 +88,11 @@ export default function ProductsIndex({
     }));
 
     const credentialOptions = useMemo(
-        () => credentials.map((c) => ({ value: String(c.id), label: c.name })),
-        [credentials],
+        () =>
+            credentials
+                .filter((c) => !form.data.provider || c.provider === form.data.provider)
+                .map((c) => ({ value: String(c.id), label: c.name })),
+        [credentials, form.data.provider],
     );
 
     const credentialNames = useMemo(() => new Map(credentials.map((c) => [c.id, c.name])), [credentials]);
@@ -101,9 +104,13 @@ export default function ProductsIndex({
     }
 
     function onProviderChange(value: string) {
+        const keepCredential = credentials.some(
+            (c) => String(c.id) === form.data.credential_id && c.provider === value,
+        );
         form.setData({
             ...form.data,
             provider: value,
+            credential_id: keepCredential ? form.data.credential_id : '',
             amount_scale: form.data.amount_scale || String(scaleByProvider.get(value) || ''),
         });
     }

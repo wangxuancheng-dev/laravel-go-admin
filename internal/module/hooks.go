@@ -227,6 +227,7 @@ type PaymentNotifyResult struct {
 // PaymentUpdate applies one paid / failed transition through the payment core.
 type PaymentUpdate struct {
 	PaymentID   int64
+	Provider    string // when set, provider_ref lookups are scoped to this channel
 	ProviderRef string
 	Status      string // "paid" or "failed"
 	Metadata    map[string]string

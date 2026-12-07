@@ -1,9 +1,17 @@
 package payagg
 
-import "testing"
+import (
+	"testing"
 
-func TestMapOceanCredential(t *testing.T) {
-	out := mapOceanCredential(map[string]string{
+	payaggplugin "plugins/payagg"
+)
+
+func TestOceanMapCredential(t *testing.T) {
+	d := payaggplugin.Named("ocean")
+	if d == nil {
+		t.Fatal("ocean driver not registered")
+	}
+	out := d.MapCredential(map[string]string{
 		"merchant_sn": "M1",
 		"api_secret":  "sec",
 		"gateway":     "https://gw.test",

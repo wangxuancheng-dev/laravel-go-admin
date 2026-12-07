@@ -1,6 +1,6 @@
-// Package payagg is a payment aggregator: thin drivers that share signing and
-// HTTP. Ocean (JustPay) is the first driver; more channels add a file under
-// drivers/ without a new plugin.
+// Package payagg is a portable payment driver kit: shared signing helpers and
+// a Driver registry. Channel packages (e.g. ocean) register themselves; host
+// apps adapt drivers to their own HTTP and ledger.
 package payagg
 
 import (
