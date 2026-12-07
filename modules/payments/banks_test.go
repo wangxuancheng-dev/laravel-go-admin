@@ -7,6 +7,10 @@ func TestBankByCode(t *testing.T) {
 	if !ok || b.Name != "Vietcombank" || b.Currency != "VND" {
 		t.Fatalf("got %#v ok=%v", b, ok)
 	}
+	cn, ok := BankByCode("CN_ICBC")
+	if !ok || cn.Name != "工商银行" || cn.Currency != "CNY" {
+		t.Fatalf("got %#v ok=%v", cn, ok)
+	}
 	if _, ok := BankByCode("NOPE"); ok {
 		t.Fatal("expected missing")
 	}
@@ -18,8 +22,13 @@ func TestBanksForCurrency(t *testing.T) {
 		t.Fatal("expected VND banks")
 	}
 	cny := BanksForCurrency("CNY")
-	if len(cny) != 0 {
-		t.Fatalf("CNY should have no banks, got %d", len(cny))
+	if len(cny) == 0 {
+		t.Fatal("expected CNY banks")
+	}
+	for _, b := range cny {
+		if b.Currency != "CNY" {
+			t.Fatalf("unexpected %#v", b)
+		}
 	}
 }
 

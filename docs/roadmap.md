@@ -30,7 +30,7 @@
 - Group alerts by type: each alert carries its type (`Console.GroupAlerts`), and Feishu and Telegram send each type to a group of its own or the default one, for workspaces (Settings) and operators (`FEISHU_BOT_WEBHOOKS`, `TELEGRAM_CHAT_IDS`); group alerts are queued, and an unknown alert type in env stops the app starting
 - Shared payment core (`modules/payments`) with `Module.PaymentProviders`; Stripe extracted as `plugins/stripe` + `modules/stripe`; billing checkout/portal go through the core; `/payments/{provider}/notify` unified callback (legacy `/stripe/webhook` kept)
 - Payment aggregator (`plugins/payagg` + `modules/payagg`): Ocean / JustPay as the first driver (collect, payout, query, balance, payout confirm); more similar channels add a driver, not a new plugin
-- Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant C-end offerings, platform bank codes for VN channels that need them (Ocean maps `VN_VCB` → `VCB`; other currencies skip mapping); public `/pay` and `/api/public/v1/payments/*` for enabled methods
+- Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant C-end offerings, platform bank codes (VN + CNY; Ocean/JustPay map `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
 ## Done (continued)
 

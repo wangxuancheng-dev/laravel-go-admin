@@ -88,13 +88,14 @@ function CollectForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
     const selected = methods.find((m) => methodKey(m) === methodKeyValue);
     const needsBank = Boolean(selected?.requires_bank);
     const bankOptions = useMemo(() => {
-        if (!needsBank || !selected) return [];
+        if (!selected) return [];
         const list = banks.filter((b) => !b.currency || b.currency === selected.currency);
         return list.map((b) => ({
             value: b.code,
             label: b.currency ? `${b.name} (${b.currency})` : b.name,
         }));
-    }, [banks, needsBank, selected]);
+    }, [banks, selected]);
+    const showBankSelect = needsBank || bankOptions.length > 0;
 
     const methodOptions = useMemo(
         () => methods.map((m) => ({ value: methodKey(m), label: `${m.name} (${m.currency})` })),
@@ -163,14 +164,20 @@ function CollectForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                     />
-                    {needsBank ? (
+                    {showBankSelect ? (
                         <SelectField
                             id="collect-bank"
                             label={t('Bank')}
                             value={bankCode}
                             onChange={setBankCode}
                             options={bankOptions}
-                            hint={t('Select the bank for deposit.')}
+                            allowEmpty={!needsBank}
+                            emptyLabel={t('None')}
+                            hint={
+                                needsBank
+                                    ? t('Select the bank for deposit.')
+                                    : t('Optional. Leave blank if only the account number is needed.')
+                            }
                         />
                     ) : null}
                     <TextField
@@ -204,13 +211,14 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
     const selected = methods.find((m) => methodKey(m) === methodKeyValue);
     const needsBank = Boolean(selected?.requires_bank);
     const bankOptions = useMemo(() => {
-        if (!needsBank || !selected) return [];
+        if (!selected) return [];
         const list = banks.filter((b) => !b.currency || b.currency === selected.currency);
         return list.map((b) => ({
             value: b.code,
             label: b.currency ? `${b.name} (${b.currency})` : b.name,
         }));
-    }, [banks, needsBank, selected]);
+    }, [banks, selected]);
+    const showBankSelect = needsBank || bankOptions.length > 0;
 
     const methodOptions = useMemo(
         () => methods.map((m) => ({ value: methodKey(m), label: `${m.name} (${m.currency})` })),
@@ -280,14 +288,20 @@ function PayoutForm({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                     />
-                    {needsBank ? (
+                    {showBankSelect ? (
                         <SelectField
                             id="payout-bank"
                             label={t('Bank')}
                             value={bankCode}
                             onChange={setBankCode}
                             options={bankOptions}
-                            hint={t('Select the bank of the receiving card.')}
+                            allowEmpty={!needsBank}
+                            emptyLabel={t('None')}
+                            hint={
+                                needsBank
+                                    ? t('Select the bank of the receiving card.')
+                                    : t('Optional. Leave blank if only the account number is needed.')
+                            }
                         />
                     ) : (
                         <TextField

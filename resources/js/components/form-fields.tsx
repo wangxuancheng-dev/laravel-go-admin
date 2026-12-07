@@ -133,6 +133,7 @@ export function SelectField({
     placeholder,
     disabled,
     allowEmpty,
+    emptyLabel,
 }: FieldProps & {
     value: string;
     onChange: (value: string) => void;
@@ -140,6 +141,8 @@ export function SelectField({
     placeholder?: string;
     disabled?: boolean;
     allowEmpty?: boolean;
+    /** Label for the empty choice when allowEmpty is set (default: All). */
+    emptyLabel?: string;
 }) {
     const t = useT();
     // Radix forbids empty SelectItem values; map "" through a sentinel.
@@ -157,7 +160,7 @@ export function SelectField({
                     <SelectValue placeholder={placeholder ?? t('Select...')} />
                 </SelectTrigger>
                 <SelectContent>
-                    {allowEmpty ? <SelectItem value={emptyValue}>{t('All')}</SelectItem> : null}
+                    {allowEmpty ? <SelectItem value={emptyValue}>{emptyLabel ?? t('All')}</SelectItem> : null}
                     {options
                         .filter((option) => option.value !== '')
                         .map((option) => (

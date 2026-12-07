@@ -5,10 +5,11 @@ import (
 	"strings"
 )
 
-// Bank is one entry in the platform bank catalogue shown when a product
-// requires bank selection (collect or payout). Only channels that need a bank
-// code use this list; others leave RequiresBank off and may pass a free-form
-// bank_code or none. Ocean maps Code → channel bankCode (VN_VCB → VCB).
+// Bank is one entry in the platform bank catalogue shown on collect/payout
+// when the product's currency has listed banks (or RequiresBank is on).
+// Channels that need a channel-specific code map unified Code → bankCode
+// (Ocean: VN_VCB → VCB). Free-form bank_code remains when there is no catalogue
+// match and RequiresBank is off.
 type Bank struct {
 	Code     string `json:"code"`
 	Name     string `json:"name"`
@@ -17,8 +18,9 @@ type Bank struct {
 
 // Banks lists platform bank codes for forms that require a bank.
 func Banks() []Bank {
-	out := make([]Bank, len(vnBanks))
-	copy(out, vnBanks)
+	out := make([]Bank, 0, len(vnBanks)+len(cnBanks))
+	out = append(out, vnBanks...)
+	out = append(out, cnBanks...)
 	return out
 }
 
@@ -76,8 +78,9 @@ func resolveBankParams(product Product, submitted string) (map[string]string, er
 	return map[string]string{"bank_code": code}, nil
 }
 
-// Platform-owned VN catalogue. Channels that need bank mapping (Ocean) keep
-// their own MapBankCode; packages for other currencies do not use this list.
+// Platform-owned catalogues. Channels that need a channel-specific bank code
+// keep their own MapBankCode (Ocean/JustPay map VN_*; a CN payout driver maps
+// CN_* when its API documents codes). Unified codes stay stable for /pay.
 var vnBanks = []Bank{
 	{Code: "VN_VCB", Name: "Vietcombank", Currency: "VND"},
 	{Code: "VN_ICB", Name: "VietinBank", Currency: "VND"},
@@ -96,4 +99,26 @@ var vnBanks = []Bank{
 	{Code: "VN_MSB", Name: "MSB", Currency: "VND"},
 	{Code: "VN_OCB", Name: "OCB", Currency: "VND"},
 	{Code: "VN_MOMO", Name: "MoMo", Currency: "VND"},
+}
+
+var cnBanks = []Bank{
+	{Code: "CN_ICBC", Name: "工商银行", Currency: "CNY"},
+	{Code: "CN_CCB", Name: "建设银行", Currency: "CNY"},
+	{Code: "CN_ABC", Name: "农业银行", Currency: "CNY"},
+	{Code: "CN_BOC", Name: "中国银行", Currency: "CNY"},
+	{Code: "CN_COMM", Name: "交通银行", Currency: "CNY"},
+	{Code: "CN_PSBC", Name: "邮储银行", Currency: "CNY"},
+	{Code: "CN_CMB", Name: "招商银行", Currency: "CNY"},
+	{Code: "CN_SPDB", Name: "浦发银行", Currency: "CNY"},
+	{Code: "CN_CIB", Name: "兴业银行", Currency: "CNY"},
+	{Code: "CN_CMBC", Name: "民生银行", Currency: "CNY"},
+	{Code: "CN_CEB", Name: "光大银行", Currency: "CNY"},
+	{Code: "CN_CITIC", Name: "中信银行", Currency: "CNY"},
+	{Code: "CN_PAB", Name: "平安银行", Currency: "CNY"},
+	{Code: "CN_HXB", Name: "华夏银行", Currency: "CNY"},
+	{Code: "CN_GDB", Name: "广发银行", Currency: "CNY"},
+	{Code: "CN_BOB", Name: "北京银行", Currency: "CNY"},
+	{Code: "CN_BOS", Name: "上海银行", Currency: "CNY"},
+	{Code: "CN_NJCB", Name: "南京银行", Currency: "CNY"},
+	{Code: "CN_NBCB", Name: "宁波银行", Currency: "CNY"},
 }

@@ -1,6 +1,7 @@
 package justpay
 
 // MapBankCode maps a platform catalogue code (VN_*) to JustPay bankCode.
+// CN_* catalogue codes are not mapped here—add entries only if the channel documents them.
 // Only needed for VND payouts; other payagg channels omit this.
 func MapBankCode(unified string) (string, bool) {
 	code, ok := bankMap[unified]
