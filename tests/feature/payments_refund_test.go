@@ -66,6 +66,16 @@ func registerFakeChannels() {
 						return module.PaymentQueryResult{Status: "paid", PaidAmount: 500}, nil
 					},
 				},
+				{
+					Name: "statementfake",
+					Reconcile: func(_ context.Context, _ module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+						return []module.PaymentReconcileItem{
+							{Kind: "collect", ProviderRef: "SF-1", MerchantSn: "SF-1", Status: "paid", Amount: 1000, Currency: "cny"},
+							{Kind: "collect", ProviderRef: "SF-2", MerchantSn: "SF-2", Status: "paid", Amount: 500, Currency: "cny"},
+							{Kind: "collect", ProviderRef: "SF-missing", MerchantSn: "SF-missing", Status: "paid", Amount: 200, Currency: "cny"},
+						}, nil
+					},
+				},
 			},
 		})
 	})
@@ -216,6 +226,36 @@ func TestRefundNotifySettlesAPendingRefund(t *testing.T) {
 	// A repeat, even a contradicting one, leaves a settled refund alone.
 	notify(*refund.ProviderRef, "failed", 400)
 	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "succeeded"})
+}
+
+func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
+	registerFakeChannels()
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	ref1, ref2 := "SF-1", "SF-2"
+	ok := payments.Payment{
+		Provider: "statementfake", Status: payments.StatusPaid, Source: "storefront",
+		Amount: 1000, Currency: "cny", ProviderRef: &ref1, IdempotencyKey: "stmt-ok",
+	}
+	mismatch := payments.Payment{
+		Provider: "statementfake", Status: payments.StatusPaid, Source: "storefront",
+		Amount: 999, Currency: "cny", ProviderRef: &ref2, IdempotencyKey: "stmt-amt",
+	}
+	if err := model.Create(ctx, &ok); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(ctx, &mismatch); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get("/payments/statements").AssertOK().AssertInertia("admin/payments/Statement")
+	client.ActingAs(&admin).Get("/payments/statements?provider=statementfake&day=2026-12-01").
+		AssertOK().AssertInertia("admin/payments/Statement").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("result.counts.matched", float64(1))
+			props.Equals("result.counts.amount_mismatch", float64(1))
+			props.Equals("result.counts.unmatched_statement", float64(1))
+		})
 }
 
 func TestRefundNotifyClosesAndReopensThePayment(t *testing.T) {

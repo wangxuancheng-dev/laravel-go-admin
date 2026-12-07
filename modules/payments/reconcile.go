@@ -82,3 +82,238 @@ func Statement(ctx context.Context, providerName string, req module.PaymentRecon
 	}
 	return provider.Reconcile(ctx, req)
 }
+
+// Statement providers that expose Reconcile (bill download).
+func StatementProviders() []string {
+	var names []string
+	for _, p := range module.PaymentProviders() {
+		if p.Reconcile == nil {
+			continue
+		}
+		if p.Enabled != nil && !p.Enabled() {
+			continue
+		}
+		names = append(names, p.Name)
+	}
+	return names
+}
+
+const (
+	MatchOK               = "matched"
+	MatchAmountMismatch   = "amount_mismatch"
+	MatchStatusMismatch   = "status_mismatch"
+	MatchUnmatchedChannel = "unmatched_statement"
+	MatchUnmatchedLocal   = "unmatched_local"
+)
+
+// StatementMatch is one row of a statement compared to the local ledger.
+type StatementMatch struct {
+	Match       string `json:"match"`
+	Kind        string `json:"kind"`
+	ProviderRef string `json:"provider_ref"`
+	MerchantSn  string `json:"merchant_sn"`
+	Status      string `json:"status"`
+	Amount      int64  `json:"amount"`
+	Fee         int64  `json:"fee"`
+	Currency    string `json:"currency"`
+	LocalID     *int64 `json:"local_id"`
+	LocalAmount *int64 `json:"local_amount"`
+	LocalStatus string `json:"local_status"`
+}
+
+// StatementMatchResult is the channel bill plus how it lines up with payments.
+type StatementMatchResult struct {
+	Provider string           `json:"provider"`
+	Items    []StatementMatch `json:"items"`
+	Counts   map[string]int   `json:"counts"`
+}
+
+// MatchStatement downloads the channel's statement and pairs each line with a
+// local payment or refund by merchant order / refund number.
+func MatchStatement(ctx context.Context, providerName string, req module.PaymentReconcile) (StatementMatchResult, error) {
+	out := StatementMatchResult{Provider: providerName, Counts: map[string]int{}}
+	items, err := Statement(ctx, providerName, req)
+	if err != nil {
+		return out, err
+	}
+	refs := make([]string, 0, len(items)*2)
+	for _, item := range items {
+		if item.ProviderRef != "" {
+			refs = append(refs, item.ProviderRef)
+		}
+		if item.MerchantSn != "" && item.MerchantSn != item.ProviderRef {
+			refs = append(refs, item.MerchantSn)
+		}
+	}
+	paymentsByRef := map[string]Payment{}
+	refundsByRef := map[string]Refund{}
+	seenLocal := map[int64]bool{}
+	if len(refs) > 0 {
+		rows, err := model.Query[Payment]().Where("provider", "=", providerName).WhereIn("provider_ref", refs).Get(ctx)
+		if err != nil {
+			return out, err
+		}
+		for _, p := range rows {
+			if p.ProviderRef != nil {
+				paymentsByRef[*p.ProviderRef] = p
+			}
+		}
+		refunds, err := model.Query[Refund]().WhereIn("provider_ref", refs).Get(ctx)
+		if err != nil {
+			return out, err
+		}
+		for _, r := range refunds {
+			if r.ProviderRef == nil {
+				continue
+			}
+			p, err := model.Query[Payment]().Find(ctx, r.PaymentID)
+			if err != nil || p.Provider != providerName {
+				continue
+			}
+			refundsByRef[*r.ProviderRef] = r
+		}
+	}
+
+	out.Items = make([]StatementMatch, 0, len(items))
+	for _, item := range items {
+		m := StatementMatch{
+			Kind: item.Kind, ProviderRef: item.ProviderRef, MerchantSn: item.MerchantSn,
+			Status: item.Status, Amount: item.Amount, Fee: item.Fee, Currency: item.Currency,
+		}
+		switch item.Kind {
+		case "refund":
+			r, ok := refundsByRef[item.ProviderRef]
+			if !ok {
+				m.Match = MatchUnmatchedChannel
+				break
+			}
+			id, amount := r.ID, r.Amount
+			m.LocalID, m.LocalAmount, m.LocalStatus = &id, &amount, r.Status
+			seenLocal[r.PaymentID] = true
+			m.Match = compareRefund(item, r)
+		default:
+			p, ok := findPayment(paymentsByRef, item)
+			if !ok {
+				m.Match = MatchUnmatchedChannel
+				break
+			}
+			id, amount := p.ID, p.Amount
+			m.LocalID, m.LocalAmount, m.LocalStatus = &id, &amount, p.Status
+			seenLocal[p.ID] = true
+			m.Match = compareCollect(item, p)
+		}
+		out.Counts[m.Match]++
+		out.Items = append(out.Items, m)
+	}
+
+	if !req.From.IsZero() {
+		locals, err := unmatchedLocalPayments(ctx, providerName, req, seenLocal, paymentsByRef)
+		if err != nil {
+			return out, err
+		}
+		for _, m := range locals {
+			out.Counts[m.Match]++
+			out.Items = append(out.Items, m)
+		}
+	}
+	return out, nil
+}
+
+func findPayment(byRef map[string]Payment, item module.PaymentReconcileItem) (Payment, bool) {
+	if p, ok := byRef[item.ProviderRef]; ok {
+		return p, true
+	}
+	if item.MerchantSn != "" {
+		if p, ok := byRef[item.MerchantSn]; ok {
+			return p, true
+		}
+	}
+	return Payment{}, false
+}
+
+func compareCollect(item module.PaymentReconcileItem, p Payment) string {
+	if item.Amount > 0 && item.Amount != p.Amount {
+		return MatchAmountMismatch
+	}
+	if !collectStatusesAgree(item.Status, p.Status) {
+		return MatchStatusMismatch
+	}
+	return MatchOK
+}
+
+func compareRefund(item module.PaymentReconcileItem, r Refund) string {
+	if item.Amount > 0 && item.Amount != r.Amount {
+		return MatchAmountMismatch
+	}
+	if !refundStatusesAgree(item.Status, r.Status) {
+		return MatchStatusMismatch
+	}
+	return MatchOK
+}
+
+func collectStatusesAgree(statement, local string) bool {
+	switch statement {
+	case StatusPaid:
+		return local == StatusPaid || local == StatusRefunded
+	case StatusFailed:
+		return local == StatusFailed
+	case StatusPending:
+		return local == StatusPending
+	default:
+		return statement == local
+	}
+}
+
+func refundStatusesAgree(statement, local string) bool {
+	switch statement {
+	case StatusRefunded:
+		return local == RefundSucceeded
+	case StatusPending:
+		return local == RefundPending
+	case StatusFailed:
+		return local == RefundFailed
+	default:
+		return statement == local
+	}
+}
+
+func unmatchedLocalPayments(ctx context.Context, provider string, req module.PaymentReconcile, seen map[int64]bool, already map[string]Payment) ([]StatementMatch, error) {
+	to := req.To
+	if to.IsZero() {
+		to = req.From
+	}
+	// PaidAt falls inside the bill window for settled collects.
+	rows, err := model.Query[Payment]().
+		Where("provider", "=", provider).
+		WhereIn("status", []string{StatusPaid, StatusRefunded}).
+		Where("paid_at", ">=", req.From).
+		Where("paid_at", "<=", to.Add(24*time.Hour)).
+		OrderBy("id").
+		Limit(500).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []StatementMatch
+	for _, p := range rows {
+		if seen[p.ID] {
+			continue
+		}
+		if p.ProviderRef != nil {
+			if _, ok := already[*p.ProviderRef]; ok {
+				continue
+			}
+		}
+		id, amount := p.ID, p.Amount
+		ref := ""
+		if p.ProviderRef != nil {
+			ref = *p.ProviderRef
+		}
+		out = append(out, StatementMatch{
+			Match: MatchUnmatchedLocal, Kind: DirectionCollect, ProviderRef: ref, MerchantSn: ref,
+			Status: p.Status, Amount: p.Amount, Currency: p.Currency,
+			LocalID: &id, LocalAmount: &amount, LocalStatus: p.Status,
+		})
+	}
+	return out, nil
+}

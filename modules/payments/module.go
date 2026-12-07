@@ -21,6 +21,7 @@ var Module = module.Module{
 		},
 		Menus: []module.MenuItem{
 			{Title: "Payments", Href: "/payments", Icon: "Receipt", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 725},
+			{Title: "Statements", Href: "/payments/statements", Icon: "FileText", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 727},
 			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
 			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
 			{Title: "C-end methods", Href: "/payments/offerings", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
@@ -59,6 +60,7 @@ var Module = module.Module{
 func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "payments.view"}).Group(func(route *routing.Router) {
 		route.Get("/payments", PaymentIndex).Name("payments.index")
+		route.Get("/payments/statements", StatementShow).Name("payments.statements")
 		route.Get("/payments/credentials", CredentialIndex).Name("payments.credentials.index")
 		route.Get("/payments/products", ProductIndex).Name("payments.products.index")
 		route.Get("/payments/offerings", OfferingIndex).Name("payments.offerings.index")
@@ -66,6 +68,7 @@ func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
 		route.Post("/payments/{payment}/refund", RefundStore).Name("payments.refund")
 		route.Post("/payments/reconcile", ReconcileStore).Name("payments.reconcile")
+		route.Post("/payments/statements", StatementStore).Name("payments.statements.store")
 		route.Post("/payments/credentials", CredentialStore).Name("payments.credentials.store")
 		route.Put("/payments/credentials/{credential}", CredentialUpdate).Name("payments.credentials.update")
 		route.Delete("/payments/credentials/{credential}", CredentialDestroy).Name("payments.credentials.destroy")

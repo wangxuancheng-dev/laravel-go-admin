@@ -2,8 +2,10 @@ package payments
 
 import (
 	"errors"
+	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -11,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/module"
 )
 
 const paymentListLimit = 100
@@ -133,4 +136,66 @@ func ReconcileStore(r *web.Request) *web.Response {
 		inertia.Flash(r, "status", "Updated "+formatInt64(int64(result.Updated))+" of "+formatInt64(int64(result.Checked))+" pending payments.")
 	}
 	return web.Redirect(tenancyPath(r, "/payments"))
+}
+
+type statementForm struct {
+	Provider string `json:"provider"`
+	Day      string `json:"day"`
+}
+
+func (f *statementForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Provider, rule.Required, rule.Max(64)),
+		rule.Field(&f.Day, rule.Required, rule.Max(32)),
+	)
+}
+
+// StatementShow is GET /payments/statements: pick a channel and day, or show a match.
+func StatementShow(r *web.Request) *web.Response {
+	provider := strings.TrimSpace(r.URL.Query().Get("provider"))
+	day := strings.TrimSpace(r.URL.Query().Get("day"))
+	props := inertia.Props{
+		"providers": StatementProviders(),
+		"provider":  provider,
+		"day":       day,
+	}
+	if provider == "" || day == "" {
+		return inertia.Render("admin/payments/Statement", props)
+	}
+	from, err := parseStatementDay(r, day)
+	if err != nil {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
+	}
+	result, err := MatchStatement(r, provider, module.PaymentReconcile{From: from, To: from})
+	if err != nil {
+		inertia.Flash(r, "error", err.Error())
+		return inertia.Render("admin/payments/Statement", props)
+	}
+	scale := DefaultAmountScale(provider)
+	props["result"] = result
+	props["scale"] = scale
+	return inertia.Render("admin/payments/Statement", props)
+}
+
+// StatementStore redirects to the statement page with provider + day query.
+func StatementStore(r *web.Request) *web.Response {
+	form, err := r.Validate[statementForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if module.PaymentProviderNamed(form.Provider) == nil {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{"Unknown payment provider."}}}})
+	}
+	if _, err := parseStatementDay(r, form.Day); err != nil {
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
+	}
+	return web.Redirect(tenancyPath(r, "/payments/statements?provider="+form.Provider+"&day="+form.Day))
+}
+
+func parseStatementDay(r *web.Request, day string) (time.Time, error) {
+	t, err := time.ParseInLocation("2006-01-02", day, date.Now(r).Location())
+	if err != nil {
+		return time.Time{}, err
+	}
+	return t, nil
 }

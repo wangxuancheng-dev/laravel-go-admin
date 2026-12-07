@@ -42,9 +42,9 @@
 - C-end orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
 - Aliyun OSS / Tencent COS disks; Reverb docs; `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
 - Second payagg driver `justpay` (JustPay-protocol twin of Ocean; `JUSTPAY_*` env)
+- Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)
 
 ## Next
 
 - More aggregator-specific drivers as customers need them (Ocean/JustPay stay without native refund until those APIs are documented)
-- Optional: auto-match downloaded statements against payment rows in the admin UI
 - A public plugin SDK module and hosted marketplace index, if third-party plugins live only in their own repositories
