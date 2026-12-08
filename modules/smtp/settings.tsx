@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { SelectField, TextField } from '@/components/form-fields';
+import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -106,11 +106,11 @@ export default function MailServerForm({ server }: { server: MailServer }) {
                         onChange={(e) => form.setData('username', e.target.value)}
                         error={form.errors.username}
                     />
-                    <TextField
+                    <PasswordField
                         id="mail_password"
                         label={t('Password')}
-                        type="password"
                         autoComplete="new-password"
+                        saved={server.has_password}
                         hint={server.has_password ? t('Set. Leave empty to keep it.') : undefined}
                         disabled={!editable}
                         value={form.data.password}

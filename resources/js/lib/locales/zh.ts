@@ -81,6 +81,7 @@ export const zh: Record<string, string> = {
     'Remember me': '记住我',
     'Show password': '显示密码',
     'Hide password': '隐藏密码',
+    Set: '已设置',
     Demo: '演示账号',
     'These credentials do not match our records.': '邮箱或密码错误。',
     "Passkey sign-in isn't available for this email.": '该邮箱无法使用通行密钥登录。',

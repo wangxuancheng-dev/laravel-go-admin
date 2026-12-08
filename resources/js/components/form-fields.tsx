@@ -44,15 +44,23 @@ export function PasswordField({
     label,
     error,
     hint,
+    saved,
     className,
     ...props
-}: Omit<ComponentProps<typeof Input>, 'type'> & FieldProps) {
+}: Omit<ComponentProps<typeof Input>, 'type'> & FieldProps & { saved?: boolean }) {
     const t = useT();
     const [visible, setVisible] = useState(false);
 
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
+            <div className="flex items-center gap-2">
+                <Label htmlFor={id}>{label}</Label>
+                {saved ? (
+                    <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        {t('Set')}
+                    </span>
+                ) : null}
+            </div>
             <div className="relative">
                 <Input
                     id={id}

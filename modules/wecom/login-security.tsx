@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -57,11 +57,11 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                         onChange={(e) => form.setData('agent_id', e.target.value)}
                         error={form.errors.agent_id}
                     />
-                    <TextField
+                    <PasswordField
                         id="wecom_login_secret"
                         label={t('App secret')}
-                        type="password"
                         autoComplete="off"
+                        saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.secret}
                         onChange={(e) => form.setData('secret', e.target.value)}

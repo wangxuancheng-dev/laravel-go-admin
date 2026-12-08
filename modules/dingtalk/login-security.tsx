@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -49,11 +49,11 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                         onChange={(e) => form.setData('client_id', e.target.value)}
                         error={form.errors.client_id}
                     />
-                    <TextField
+                    <PasswordField
                         id="dingtalk_login_client_secret"
                         label={t('Client secret')}
-                        type="password"
                         autoComplete="off"
+                        saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.client_secret}
                         onChange={(e) => form.setData('client_secret', e.target.value)}

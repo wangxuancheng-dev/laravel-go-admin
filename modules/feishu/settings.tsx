@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { SwitchField, TextField } from '@/components/form-fields';
+import { PasswordField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -77,11 +77,11 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
                         onChange={(e) => form.setData('webhook', e.target.value)}
                         error={form.errors.webhook}
                     />
-                    <TextField
+                    <PasswordField
                         id="feishu_bot_secret"
                         label={t('Signing secret')}
-                        type="password"
                         autoComplete="new-password"
+                        saved={bot.has_secret}
                         hint={
                             bot.has_secret
                                 ? t('Set. Leave empty to keep it.')
@@ -121,11 +121,11 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
                                         onChange={(e) => setAlert(index, 'webhook', e.target.value)}
                                         error={errors[`alerts.${index}.webhook`]}
                                     />
-                                    <TextField
+                                    <PasswordField
                                         id={`feishu_bot_secret_${alert.alert}`}
                                         label={t('Signing secret')}
-                                        type="password"
                                         autoComplete="new-password"
+                                        saved={bot.alerts[index]?.has_secret}
                                         hint={
                                             bot.alerts[index]?.has_secret
                                                 ? t('Set. Leave empty to keep it.')

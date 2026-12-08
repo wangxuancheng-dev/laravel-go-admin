@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { SelectField, TextField } from '@/components/form-fields';
+import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -68,11 +68,11 @@ export default function FeishuLoginForm({
                         onChange={(e) => form.setData('app_id', e.target.value)}
                         error={form.errors.app_id}
                     />
-                    <TextField
+                    <PasswordField
                         id="feishu_login_app_secret"
                         label={t('App secret')}
-                        type="password"
                         autoComplete="off"
+                        saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.app_secret}
                         onChange={(e) => form.setData('app_secret', e.target.value)}

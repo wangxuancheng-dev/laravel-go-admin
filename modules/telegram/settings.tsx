@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -68,12 +68,12 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
                         onChange={(e) => form.setData('chat_id', e.target.value)}
                         error={form.errors.chat_id}
                     />
-                    <TextField
+                    <PasswordField
                         id="telegram_bot_token"
                         label={t('Bot token')}
-                        type="password"
                         autoComplete="new-password"
                         placeholder="123456789:AA..."
+                        saved={chat.has_token}
                         hint={chat.has_token ? t('Set. Leave empty to keep it.') : t('From @BotFather.')}
                         disabled={!editable}
                         value={form.data.token}
