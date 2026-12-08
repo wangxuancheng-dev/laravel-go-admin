@@ -21,6 +21,7 @@ export default function PlatformDashboard({
         pending: number;
         suspended: number;
         ending: number;
+        needs_migration: number;
         online?: number;
     };
     active_ops?: TenantOperation[];
@@ -34,7 +35,7 @@ export default function PlatformDashboard({
     return (
         <Page title={t('Platform dashboard')}>
             <div className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
+                <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
                     <StatCard title={t('Tenants')} value={stats.tenants} href="/platform/tenants" />
                     <StatCard title={t('Ready')} value={stats.ready} href="/platform/tenants?status=ready" />
                     <StatCard title={t('Pending')} value={stats.pending} href="/platform/tenants?status=pending" />
@@ -42,6 +43,11 @@ export default function PlatformDashboard({
                         title={t('Suspended')}
                         value={stats.suspended}
                         href="/platform/tenants?status=suspended"
+                    />
+                    <StatCard
+                        title={t('Needs migration')}
+                        value={stats.needs_migration}
+                        href="/platform/tenants?migration=pending"
                     />
                     <StatCard
                         title={t('Plans ending in 7 days')}

@@ -21,11 +21,12 @@ import (
 const usageDays = 7
 
 func Show(r *web.Request) *web.Response {
-	var total, ready, pending, suspended, ending, online int
+	var total, ready, pending, suspended, ending, needsMigration, online int
 	var activeOps, failedOps []models.TenantOperation
 	var topUsage []metering.TenantCalls
 	canUsers := authz.Can(r, "users.view")
 	now := date.Now(r)
+	schemaVersion := tenants.SchemaVersion()
 
 	g := task.NewGroup(r)
 	g.Go(func(ctx context.Context) (err error) {
@@ -46,6 +47,12 @@ func Show(r *web.Request) *web.Response {
 	})
 	g.Go(func(ctx context.Context) (err error) {
 		ending, err = tenants.EndingBetween(model.Query[models.Tenant](), now, now.AddDate(0, 0, 7)).Count(ctx)
+		return err
+	})
+	g.Go(func(ctx context.Context) (err error) {
+		needsMigration, err = tenants.FilterMigration(
+			model.Query[models.Tenant](), tenants.MigrationPending, schemaVersion,
+		).Count(ctx)
 		return err
 	})
 	g.Go(func(ctx context.Context) (err error) {
@@ -79,11 +86,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	stats := map[string]int{
-		"tenants":   total,
-		"ready":     ready,
-		"pending":   pending,
-		"suspended": suspended,
-		"ending":    ending,
+		"tenants":         total,
+		"ready":           ready,
+		"pending":         pending,
+		"suspended":       suspended,
+		"ending":          ending,
+		"needs_migration": needsMigration,
 	}
 	if canUsers {
 		stats["online"] = online

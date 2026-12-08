@@ -210,6 +210,28 @@ func TestPlatformDashboardListsOps(t *testing.T) {
 		})
 }
 
+func TestPlatformDashboardCountsNeedsMigration(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	version := tenants.SchemaVersion()
+	current := models.Tenant{
+		Code: "curco", Name: "Current Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"), SchemaVersion: &version,
+	}
+	behind := models.Tenant{
+		Code: "oldco", Name: "Old Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"),
+	}
+	for _, tenant := range []*models.Tenant{&current, &behind} {
+		if err := model.Create(client.Context(), tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.ActingAs(&admin).Get(platformURL+"/platform/dashboard").
+		AssertOK().
+		AssertProp("stats.needs_migration", 1)
+}
+
 func TestPlatformViewerCanOnlyLook(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
