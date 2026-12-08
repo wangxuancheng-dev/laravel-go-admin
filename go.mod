@@ -17,7 +17,7 @@ require (
 	plugins/dingtalk v0.0.0
 	plugins/feishu v0.0.0
 	plugins/oss v0.0.0
-	plugins/payagg v0.0.0
+	plugins/ocean v0.0.0
 	plugins/sentry v0.0.0
 	plugins/sms v0.0.0
 	plugins/smtp v0.0.0
@@ -95,7 +95,7 @@ replace plugins/wecom => ./plugins/wecom
 
 replace plugins/feishu => ./plugins/feishu
 
-replace plugins/payagg => ./plugins/payagg
+replace plugins/ocean => ./plugins/ocean
 
 replace plugins/sms => ./plugins/sms
 

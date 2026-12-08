@@ -14,7 +14,7 @@ func Invoices(r *web.Request) *web.Response {
 	invoices := []module.PaymentInvoice{}
 	failed := false
 	if t := tenancy.From(r).Tenant; t != nil && t.StripeCustomerID != nil && *t.StripeCustomerID != "" &&
-		payments.Enabled(paymentProvider) {
+		payments.Enabled(r, paymentProvider) {
 		list, err := payments.Invoices(r, paymentProvider, *t.StripeCustomerID)
 		if err != nil {
 			failed = true

@@ -5,8 +5,8 @@ package stripe
 
 import laravel "go.laravel.com"
 
-// Package is the installable package. Stripe credentials are read per call
-// from the environment; Register only confirms the package is installed.
+// Package is the installable package. Merchant credentials live in the app's
+// payment_credentials table; Register only confirms the package is installed.
 type Package struct {
 	configure []func(*Config)
 }
@@ -22,9 +22,9 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	return nil
 }
 
-// ConfigFrom reads env and applies the package's configure functions.
+// ConfigFrom returns DefaultConfig and applies the package's configure functions.
 func (p *Package) ConfigFrom() Config {
-	cfg := FromEnv()
+	cfg := DefaultConfig()
 	for _, configure := range p.configure {
 		configure(&cfg)
 	}

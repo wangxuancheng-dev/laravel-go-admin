@@ -6,9 +6,8 @@ package wechatpay
 
 import laravel "go.laravel.com"
 
-// Package is the installable package. Credentials are read per call from the
-// environment (or from a payment credential the app passes in); Register only
-// confirms the package is installed.
+// Package is the installable package. Credentials come from payment
+// credentials the app passes in; Register only confirms the package is installed.
 type Package struct {
 	configure []func(*Config)
 }
@@ -24,9 +23,9 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	return nil
 }
 
-// ConfigFrom reads env and applies the package's configure functions.
+// ConfigFrom returns DefaultConfig and applies the package's configure functions.
 func (p *Package) ConfigFrom() Config {
-	cfg := FromEnv()
+	cfg := DefaultConfig()
 	for _, configure := range p.configure {
 		configure(&cfg)
 	}

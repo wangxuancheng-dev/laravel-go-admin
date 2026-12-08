@@ -1,6 +1,13 @@
 /** Chinese for the smtp plugin's strings, merged into the locale by lib/i18n. */
 export const zh: Record<string, string> = {
     'Mail server': '邮件服务器',
+    'Mail servers': '邮件服务器',
+    'Add mail server': '添加邮件服务器',
+    'Leave every host empty to send through the platform. Enabled servers are tried in turn; password reset and verification fall back to the platform if they all fail.':
+        '主机全部留空则通过平台发信。已启用的服务器会轮流尝试；若全部失败，重置密码和邮箱验证邮件会改由平台发出。',
+    'Leave every host empty to use the install mailer from the environment. Enabled servers are tried in turn.':
+        '主机全部留空则使用环境变量中的安装发信配置。已启用的服务器会轮流尝试。',
+    Console: '控制台',
     'Leave the host empty to send through the platform. Password reset and verification emails fall back to the platform if this server fails.':
         '主机留空则通过平台发信。此服务器发送失败时，重置密码和邮箱验证邮件会改由平台发出。',
     'Last delivery failed:': '最近一次发送失败：',
@@ -12,6 +19,7 @@ export const zh: Record<string, string> = {
     'From name': '发件人名称',
     'Send test email': '发送测试邮件',
     'Mail server saved.': '邮件服务器设置已保存。',
+    'Mail servers saved.': '邮件服务器设置已保存。',
     'Save a mail server first.': '请先保存邮件服务器。',
     "Enter the server's host name only, such as smtp.example.com.": '只需填写服务器主机名，例如 smtp.example.com。',
 };

@@ -12,6 +12,7 @@ import (
 	"app/internal/features"
 	"app/internal/module"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 	"app/modules/media"
 	"app/oplog"
 )
@@ -82,20 +83,23 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	scope := tenancy.ScopeOf(r)
 	watermark, err := LoadWatermark(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	sections, err := module.Sections(r, module.Tenant, "settings")
+	sections, err := module.Sections(r, scope, "settings")
 	if err != nil {
 		return web.Fail(err)
 	}
+	brandingMedia := scope != module.Platform
 	return inertia.Render("admin/settings/Edit", inertia.Props{
 		"settings":  values,
 		"logo_url":  LogoURL(r),
 		"watermark": watermark,
 		// Without media protection the tenant has nothing to stamp.
-		"watermark_enabled": features.Enabled(r, features.MediaProtect),
+		"watermark_enabled": brandingMedia && features.Enabled(r, features.MediaProtect),
+		"branding_media":    brandingMedia,
 		"sections":          sections,
 	})
 }
@@ -104,6 +108,23 @@ func Update(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if tenancy.ScopeOf(r) == module.Platform {
+		before, err := general(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		values := map[string]string{
+			KeySiteName:     form.SiteName,
+			KeySupportEmail: form.SupportEmail,
+			KeyDefaultTz:    form.DefaultTimezone,
+		}
+		if err := PutMany(r, values); err != nil {
+			return web.Fail(err)
+		}
+		oplog.SetChanges(r, anyValues(before), anyValues(values))
+		inertia.Flash(r, "status", "Settings saved.")
+		return web.RedirectRoute("platform.settings.edit")
 	}
 	before, err := save(r, &form)
 	if err != nil {

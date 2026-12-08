@@ -57,7 +57,7 @@ var notPlanPrice = rule.Func(func(ctx context.Context, field validation.Field) e
 
 func stripePriceKnown(ctx context.Context, field validation.Field) error {
 	id := strings.TrimSpace(field.String())
-	if id == "" || !payments.CatalogPricesEnabled() {
+	if id == "" || !payments.CatalogPricesEnabled(ctx) {
 		return nil
 	}
 	if _, ok := payments.LookupCatalogPrice(ctx, id); !ok {
@@ -86,7 +86,7 @@ func formProps(r *web.Request, addon *models.PlanAddon, addons []models.PlanAddo
 		"addon":             addon,
 		"addons":            addons,
 		"stripe_prices":     prices,
-		"stripe_prices_url": payments.CatalogPricesURL(),
+		"stripe_prices_url": payments.CatalogPricesURL(r),
 	}
 }
 

@@ -74,14 +74,22 @@ func ReconcilePending(ctx context.Context, olderThan time.Duration, limit int) (
 }
 
 // Statement returns the provider's own list of orders in a window, for
-// channels that publish one.
+// channels that publish one. When Params is empty, the first active
+// credential for the provider is used.
 func Statement(ctx context.Context, providerName string, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
 	provider := module.PaymentProviderNamed(providerName)
 	if provider == nil || provider.Reconcile == nil {
 		return nil, fmt.Errorf("payments: provider %q has no statement", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return nil, fmt.Errorf("payments: provider %q is not configured", providerName)
+	}
+	if len(req.Params) == 0 {
+		params, err := ActiveProviderParams(ctx, providerName)
+		if err != nil {
+			return nil, err
+		}
+		req.Params = params
 	}
 	return provider.Reconcile(ctx, req)
 }

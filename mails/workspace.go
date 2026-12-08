@@ -17,13 +17,17 @@ import (
 // through; bootstrap registers Workspace under it.
 const WorkspaceMailer = "workspace"
 
+// PlatformConsoleMailer is the mailer for the platform console and for
+// workspace fall-backs; bootstrap registers Platform under it.
+const PlatformConsoleMailer = "platform"
+
 // Mailer returns the mailer for email sent from ctx: Workspace inside a
-// workspace, else the platform's (MAIL_MAILER).
+// workspace, else the platform console mailer (Settings SMTP, then MAIL_MAILER).
 func Mailer(ctx context.Context) *mail.Mailer {
 	if tenancy.OnTenantDatabase(ctx) {
 		return mail.Use(WorkspaceMailer)
 	}
-	return mail.Use(config.From(ctx).Mail.Mailer)
+	return mail.Use(PlatformConsoleMailer)
 }
 
 // Workspace sends a workspace's email when it's delivered, in the request or
@@ -59,12 +63,36 @@ func (Workspace) Send(ctx context.Context, email *mail.Email) error {
 	})
 }
 
-var errWorkspaceDefault = errors.New("mails: MAIL_MAILER can't be workspace: it names the platform's own mailer")
+// Platform sends platform-console email (and workspace fall-backs): through
+// SMTP accounts saved under platform Settings when present, else MAIL_MAILER
+// (env SMTP_* when that mailer is smtp).
+type Platform struct{}
+
+func (Platform) Send(ctx context.Context, email *mail.Email) error {
+	return platform(ctx, email)
+}
+
+var (
+	errWorkspaceDefault = errors.New("mails: MAIL_MAILER can't be workspace: it names the platform's own mailer")
+	errPlatformDefault  = errors.New("mails: MAIL_MAILER can't be platform: it names the platform console mailer")
+)
 
 func platform(ctx context.Context, email *mail.Email) error {
+	if own := module.PlatformMailer(); own != nil {
+		handled, err := own(ctx, email)
+		if handled {
+			return err
+		}
+		if err != nil {
+			return err
+		}
+	}
 	name := config.From(ctx).Mail.Mailer
 	if name == WorkspaceMailer {
 		return errWorkspaceDefault
+	}
+	if name == PlatformConsoleMailer {
+		return errPlatformDefault
 	}
 	return mail.Use(name).SendEmail(ctx, email)
 }

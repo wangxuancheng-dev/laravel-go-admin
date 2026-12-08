@@ -44,7 +44,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}
-	tx, err := alipayplugin.VerifyNotify(envConfig(params), form)
+	tx, err := alipayplugin.VerifyNotify(configFromParams(params), form)
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}

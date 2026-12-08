@@ -2,7 +2,6 @@
 package stripe
 
 import (
-	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -10,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -25,22 +23,14 @@ type Config struct {
 	CancelURL     string
 	// APIBase is Stripe's API root; tests and local mocks point it elsewhere.
 	APIBase string
-	// AutomaticTax has Checkout calculate and collect tax (STRIPE_AUTOMATIC_TAX);
-	// it needs Stripe Tax set up in the dashboard.
+	// AutomaticTax has Checkout calculate and collect tax; needs Stripe Tax
+	// set up in the dashboard.
 	AutomaticTax bool
 }
 
-func FromEnv() Config {
-	tax, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv("STRIPE_AUTOMATIC_TAX")))
-	return Config{
-		AutomaticTax:  tax,
-		SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
-		WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
-		SuccessURL:    strings.TrimSpace(os.Getenv("STRIPE_SUCCESS_URL")),
-		CancelURL:     strings.TrimSpace(os.Getenv("STRIPE_CANCEL_URL")),
-		APIBase:       strings.TrimRight(cmp.Or(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "https://api.stripe.com"), "/"),
-	}
-}
+// FromEnv is an alias of DefaultConfig. Merchant secrets live in admin
+// payment credentials, not environment variables.
+func FromEnv() Config { return DefaultConfig() }
 
 // Enabled reports whether Stripe is set up; each plan sold through it
 // carries its own price.

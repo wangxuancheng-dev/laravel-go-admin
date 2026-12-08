@@ -168,7 +168,7 @@ func reserveRefund(ctx context.Context, in RefundInput) (refundReservation, erro
 		if provider == nil || provider.Refund == nil {
 			return refundReservation{}, fmt.Errorf("payments: provider %q has no refund API; record a manual refund", payment.Provider)
 		}
-		if provider.Enabled != nil && !provider.Enabled() {
+		if !Enabled(ctx, payment.Provider) {
 			return refundReservation{}, fmt.Errorf("payments: provider %q is not configured", payment.Provider)
 		}
 	}

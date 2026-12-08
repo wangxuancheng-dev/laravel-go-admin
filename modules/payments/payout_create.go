@@ -37,7 +37,7 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 	if provider == nil || provider.Payout == nil {
 		return Payout{}, module.PaymentPayoutResult{}, fmt.Errorf("payments: provider %q has no payout", in.Provider)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, in.Provider) {
 		return Payout{}, module.PaymentPayoutResult{}, fmt.Errorf("payments: provider %q is not configured", in.Provider)
 	}
 	if strings.TrimSpace(in.IdempotencyKey) == "" {

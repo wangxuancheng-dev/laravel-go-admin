@@ -1,4 +1,4 @@
-package justpay
+package ocean
 
 import (
 	"context"
@@ -9,25 +9,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
-
-	"plugins/payagg"
 )
-
-// Config is an alias so callers can use justpay.Config or payagg.Config.
-type Config = payagg.Config
-
-// FromEnv reads JUSTPAY_* install-level defaults.
-func FromEnv() Config {
-	return Config{
-		MerchantSn: strings.TrimSpace(os.Getenv("JUSTPAY_MERCHANT_SN")),
-		APISecret:  strings.TrimSpace(os.Getenv("JUSTPAY_API_SECRET")),
-		Gateway:    strings.TrimRight(strings.TrimSpace(os.Getenv("JUSTPAY_GATEWAY")), "/"),
-	}
-}
 
 type apiResponse struct {
 	ErrorCode string          `json:"errorCode"`
@@ -35,7 +20,7 @@ type apiResponse struct {
 	Data      json.RawMessage `json:"data"`
 }
 
-// CreatePayin creates a JustPay collect order. Amount is in 厘 (1 unit = 1/10000).
+// CreatePayin creates a collect order. Amount is in 厘 (1 unit = 1/10000).
 func CreatePayin(ctx context.Context, cfg Config, params map[string]string) (map[string]string, error) {
 	body := baseParams(cfg)
 	for k, v := range params {
@@ -43,7 +28,7 @@ func CreatePayin(ctx context.Context, cfg Config, params map[string]string) (map
 			body[k] = v
 		}
 	}
-	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
+	body["sign"] = SignSortedMD5(body, cfg.APISecret)
 	return postForm(ctx, cfg, "/api/v1/merchant/payin/create", body)
 }
 
@@ -51,11 +36,11 @@ func CreatePayin(ctx context.Context, cfg Config, params map[string]string) (map
 func PayinStatus(ctx context.Context, cfg Config, merchantTradeSn string) (map[string]string, error) {
 	body := baseParams(cfg)
 	body["merchantTradeSn"] = merchantTradeSn
-	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
+	body["sign"] = SignSortedMD5(body, cfg.APISecret)
 	return getForm(ctx, cfg, "/api/v1/merchant/payin/status", body)
 }
 
-// CreatePayout creates a JustPay payout. Amount is in 厘.
+// CreatePayout creates a payout. Amount is in 厘.
 func CreatePayout(ctx context.Context, cfg Config, params map[string]string) (map[string]string, error) {
 	body := baseParams(cfg)
 	for k, v := range params {
@@ -63,7 +48,7 @@ func CreatePayout(ctx context.Context, cfg Config, params map[string]string) (ma
 			body[k] = v
 		}
 	}
-	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
+	body["sign"] = SignSortedMD5(body, cfg.APISecret)
 	return postForm(ctx, cfg, "/api/v1/merchant/payout/create", body)
 }
 
@@ -71,14 +56,14 @@ func CreatePayout(ctx context.Context, cfg Config, params map[string]string) (ma
 func PayoutStatus(ctx context.Context, cfg Config, merchantPaymentSn string) (map[string]string, error) {
 	body := baseParams(cfg)
 	body["merchantPaymentSn"] = merchantPaymentSn
-	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
+	body["sign"] = SignSortedMD5(body, cfg.APISecret)
 	return postForm(ctx, cfg, "/api/v1/merchant/payout/status", body)
 }
 
 // FetchBalance lists balances per currency.
 func FetchBalance(ctx context.Context, cfg Config) ([]map[string]any, error) {
 	body := baseParams(cfg)
-	body["sign"] = payagg.SignJustPay(body, cfg.APISecret)
+	body["sign"] = SignSortedMD5(body, cfg.APISecret)
 	raw, err := getRaw(ctx, cfg, "/api/v1/merchant/balance", body)
 	if err != nil {
 		return nil, err
@@ -124,11 +109,10 @@ func getRaw(ctx context.Context, cfg Config, path string, form map[string]string
 	return do(ctx, cfg, http.MethodGet, path, form)
 }
 
-// HTTPClient is used for channel API calls. Hosts/tests may replace it
-// (e.g. with httpclienttest.Fake.Transport) without forking the driver.
+// HTTPClient is used for channel API calls. Hosts/tests may replace it.
 var HTTPClient = &http.Client{Timeout: 20 * time.Second}
 
-// SetHTTPClient sets the client used for JustPay API calls. Pass nil to restore the default.
+// SetHTTPClient sets the client used for Ocean API calls. Pass nil to restore the default.
 func SetHTTPClient(c *http.Client) {
 	if c == nil {
 		HTTPClient = &http.Client{Timeout: 20 * time.Second}
@@ -169,14 +153,14 @@ func do(ctx context.Context, cfg Config, method, path string, form map[string]st
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, fmt.Errorf("justpay: http failed: %s", strings.TrimSpace(string(body)))
+		return nil, fmt.Errorf("ocean: http failed: %s", strings.TrimSpace(string(body)))
 	}
 	var out apiResponse
 	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
 	if out.ErrorCode != "SUCCEED" {
-		return nil, fmt.Errorf("justpay: %s: %s", out.ErrorCode, out.Message)
+		return nil, fmt.Errorf("ocean: %s: %s", out.ErrorCode, out.Message)
 	}
 	return out.Data, nil
 }

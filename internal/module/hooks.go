@@ -124,6 +124,11 @@ type WorkspaceLogin struct {
 // one), and the platform's mailer sends the email instead.
 type WorkspaceMail func(ctx context.Context, email *mail.Email) (handled bool, err error)
 
+// PlatformMail sends through SMTP accounts saved on the platform console
+// (Settings). handled is false when none are configured, and MAIL_MAILER
+// (including env SMTP_*) sends instead.
+type PlatformMail func(ctx context.Context, email *mail.Email) (handled bool, err error)
+
 // PaymentCredentialField is one admin input for a channel's merchant config.
 // Keys should use the shared vocabulary (merchant_sn, app_id, api_secret,
 // gateway, private_key, platform_public_key, serial_no); MapCredential remaps.
@@ -149,6 +154,10 @@ type PaymentProvider struct {
 	// channel uses install env only (e.g. Stripe) and needs no DB secrets.
 	CredentialFields []PaymentCredentialField
 	Enabled          func() bool
+	// Configured reports whether merchant credentials are usable for this
+	// request (e.g. an active platform Stripe credential). Nil falls back to
+	// Enabled.
+	Configured func(ctx context.Context) bool
 	// MapCredential turns a decrypted credential config into checkout/payout
 	// Params. Nil copies every config key as-is.
 	MapCredential func(cfg map[string]string) map[string]string
@@ -433,6 +442,16 @@ func WorkspaceMailer() WorkspaceMail {
 	return nil
 }
 
+// PlatformMailer returns the installed platform mail hook, or nil.
+func PlatformMailer() PlatformMail {
+	for _, m := range registered {
+		if m.PlatformMail != nil {
+			return m.PlatformMail
+		}
+	}
+	return nil
+}
+
 func PaymentProviders() []PaymentProvider {
 	var all []PaymentProvider
 	for _, m := range registered {
@@ -477,6 +496,9 @@ func Sections(r *web.Request, scope Scope, page string) ([]SectionProps, error) 
 func checkHooks(m Module) {
 	if m.WorkspaceMail != nil && WorkspaceMailer() != nil {
 		panic(fmt.Sprintf("module: %q adds a second workspace mailer", m.Name))
+	}
+	if m.PlatformMail != nil && PlatformMailer() != nil {
+		panic(fmt.Sprintf("module: %q adds a second platform mailer", m.Name))
 	}
 	for _, hook := range m.LoginProviders {
 		for _, p := range hook.Providers {

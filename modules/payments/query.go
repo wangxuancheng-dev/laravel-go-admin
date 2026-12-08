@@ -13,7 +13,7 @@ func Query(ctx context.Context, providerName string, req module.PaymentQuery) (m
 	if provider == nil || provider.Query == nil {
 		return module.PaymentQueryResult{}, fmt.Errorf("payments: provider %q has no query", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return module.PaymentQueryResult{}, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
 	return provider.Query(ctx, req)
@@ -25,7 +25,7 @@ func QueryPayout(ctx context.Context, providerName string, req module.PaymentQue
 	if provider == nil || provider.PayoutQuery == nil {
 		return module.PaymentQueryResult{}, fmt.Errorf("payments: provider %q has no payout query", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return module.PaymentQueryResult{}, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
 	return provider.PayoutQuery(ctx, req)
@@ -37,7 +37,7 @@ func Balance(ctx context.Context, providerName string) ([]module.PaymentBalance,
 	if provider == nil || provider.Balance == nil {
 		return nil, fmt.Errorf("payments: provider %q has no balance", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return nil, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
 	return provider.Balance(ctx)

@@ -46,9 +46,9 @@ import (
 	"app/modules/feishu"
 	"app/modules/media"
 	"app/modules/members"
+	"app/modules/ocean"
 	"app/modules/orders"
 	"app/modules/oss"
-	"app/modules/payagg"
 	"app/modules/payments"
 	"app/modules/platform"
 	"app/modules/sentry"
@@ -96,7 +96,7 @@ func init() {
 		stripe.Module,
 		wechatpay.Module,
 		alipay.Module,
-		payagg.Module,
+		ocean.Module,
 		sentry.Module,
 	)
 }
@@ -141,6 +141,7 @@ func Options() laravel.Options {
 				app.SocialProvider(name, provider)
 			}
 			app.Mailer(mails.WorkspaceMailer, mails.Workspace{})
+			app.Mailer(mails.PlatformConsoleMailer, mails.Platform{})
 			return nil
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {

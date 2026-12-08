@@ -1,8 +1,8 @@
-package payagg
+package ocean
 
 import "testing"
 
-func TestSignJustPayMatchesDocExampleShape(t *testing.T) {
+func TestSignSortedMD5MatchesDocExampleShape(t *testing.T) {
 	params := map[string]string{
 		"amount":     "100",
 		"merchantSn": "M001",
@@ -10,9 +10,8 @@ func TestSignJustPayMatchesDocExampleShape(t *testing.T) {
 		"sign":       "ignore",
 		"empty":      "",
 	}
-	got := SignJustPay(params, "secret")
-	// amount=100&merchantSn=M001&timestamp=123&secret=secret
-	want := SignJustPay(map[string]string{
+	got := SignSortedMD5(params, "secret")
+	want := SignSortedMD5(map[string]string{
 		"amount":     "100",
 		"merchantSn": "M001",
 		"timestamp":  "123",
@@ -20,10 +19,10 @@ func TestSignJustPayMatchesDocExampleShape(t *testing.T) {
 	if got != want || len(got) != 32 {
 		t.Fatalf("sign=%q", got)
 	}
-	if !VerifyJustPay(params, "secret", got) {
+	if !VerifySortedMD5(params, "secret", got) {
 		t.Fatal("verify failed")
 	}
-	if VerifyJustPay(params, "secret", "deadbeef") {
+	if VerifySortedMD5(params, "secret", "deadbeef") {
 		t.Fatal("expected mismatch")
 	}
 }

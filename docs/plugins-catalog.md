@@ -8,13 +8,13 @@ Built-in optional integrations. Each is a `plugins/<name>` package plus a `modul
 | [dingtalk](../plugins/dingtalk) | Login + group bot | DingTalk OAuth; signed robot alerts | `DINGTALK_*` |
 | [wecom](../plugins/wecom) | Login + group bot | WeCom QR login; group bot alerts | `WECOM_*` |
 | [telegram](../plugins/telegram) | Group bot | Alerts to a Telegram chat | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` / `_IDS` |
-| [smtp](../plugins/smtp) | Mail | Platform or workspace SMTP | `MAIL_*` / workspace mail settings |
+| [smtp](../plugins/smtp) | Mail | Platform / workspace SMTP pools | Platform Settings (else `SMTP_HOST`); tenant Settings |
 | [sms](../plugins/sms) | SMS | Aliyun, Tencent Cloud, or Twilio; login / reset codes and alerts | `SMS_DRIVER`, gateway credentials |
 | [sentry](../plugins/sentry) | Observability | Errors and error logs to Sentry | `SENTRY_DSN` (empty = off); traces use `OTEL_*` |
-| [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | `STRIPE_*` |
-| [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | `WECHAT_PAY_*` |
-| [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | `ALIPAY_*` |
-| [payagg](../plugins/payagg) | Payments | JustPay-style aggregators: drivers `ocean`, `justpay` | `OCEAN_*`, `JUSTPAY_*` |
+| [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | Admin → Payments → Credentials |
+| [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | Admin → Payments → Credentials |
+| [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | Admin → Payments → Credentials |
+| [ocean](../plugins/ocean) | Payments | Ocean / 海洋支付 collect, payout, query, balance | Admin → Payments → Credentials |
 | [oss](../plugins/oss) | Storage | Aliyun OSS as an S3-compatible disk `oss` | `ALIYUN_OSS_*` |
 | [cos](../plugins/cos) | Storage | Tencent COS as an S3-compatible disk `cos` | `TENCENT_COS_*` |
 

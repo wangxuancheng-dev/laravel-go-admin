@@ -2,6 +2,7 @@ package stripe
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -24,7 +25,6 @@ import (
 const maxWebhookBody = 2 << 20
 
 func notify(r *web.Request) (module.PaymentNotifyResult, error) {
-	cfg := stripeplugin.FromEnv()
 	payload, err := io.ReadAll(io.LimitReader(r.Body, maxWebhookBody+1))
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
@@ -32,7 +32,8 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	if len(payload) > maxWebhookBody {
 		return module.PaymentNotifyResult{Response: web.Abort(http.StatusRequestEntityTooLarge)}, nil
 	}
-	ev, err := stripeplugin.VerifyAndParse(cfg.WebhookSecret, payload, r.Header.Get("Stripe-Signature"))
+	header := r.Header.Get("Stripe-Signature")
+	ev, err := verifyWithPlatformSecrets(r, payload, header)
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}
@@ -57,6 +58,33 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		Updates:  updates,
 		Response: web.JSON(map[string]string{"received": "true"}),
 	}, nil
+}
+
+func verifyWithPlatformSecrets(r *web.Request, payload []byte, header string) (stripeplugin.Event, error) {
+	platform := tenancy.Platform(r)
+	list, err := payments.ActiveCredentialParamsList(platform, providerName)
+	if err != nil {
+		return stripeplugin.Event{}, err
+	}
+	if len(list) == 0 {
+		return stripeplugin.Event{}, fmt.Errorf("stripe: no active credentials (configure Payments → Credentials)")
+	}
+	var last error
+	for _, params := range list {
+		secret := strings.TrimSpace(params["webhook_secret"])
+		if secret == "" {
+			continue
+		}
+		ev, verr := stripeplugin.VerifyAndParse(secret, payload, header)
+		if verr == nil {
+			return ev, nil
+		}
+		last = verr
+	}
+	if last == nil {
+		last = fmt.Errorf("stripe: webhook secret missing on credentials")
+	}
+	return stripeplugin.Event{}, last
 }
 
 type errString string

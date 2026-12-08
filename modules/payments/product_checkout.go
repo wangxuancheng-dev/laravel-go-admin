@@ -99,7 +99,7 @@ func BillingUsable(p Product) bool {
 	if p.ScopeUse != ScopeBilling && p.ScopeUse != ScopeBoth && p.ScopeUse != "" {
 		return false
 	}
-	return Enabled(p.Provider)
+	return Enabled(context.Background(), p.Provider)
 }
 
 // BillingProducts lists the platform products tenants can pay billing with.

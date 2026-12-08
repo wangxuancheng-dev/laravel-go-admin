@@ -62,8 +62,8 @@ func mapCredential(cfg map[string]string) map[string]string {
 	return out
 }
 
-func envConfig(params map[string]string) wechatpayplugin.Config {
-	return wechatpayplugin.FromEnv().WithParams(params)
+func configFromParams(params map[string]string) wechatpayplugin.Config {
+	return wechatpayplugin.DefaultConfig().WithParams(params)
 }
 
 // checkout reads credential fields from Params (see mapCredential), plus
@@ -73,7 +73,7 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
 		return module.PaymentCheckoutResult{}, fmt.Errorf("wechatpay: only CNY is supported, got %s", c)
 	}
-	cfg := envConfig(req.Params)
+	cfg := configFromParams(req.Params)
 	sn := wechatpayplugin.OutTradeNo(req.ID, time.Now())
 	charge, err := wechatpayplugin.CreateOrder(ctx, cfg, wechatpayplugin.Order{
 		OutTradeNo:  sn,
@@ -119,7 +119,7 @@ func refund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefund
 		return module.PaymentRefundResult{}, err
 	}
 	outRefundNo := wechatpayplugin.RefundNo(req.RefundID, req.ProviderRef)
-	res, err := wechatpayplugin.Refund(ctx, envConfig(params), wechatpayplugin.RefundRequest{
+	res, err := wechatpayplugin.Refund(ctx, configFromParams(params), wechatpayplugin.RefundRequest{
 		OutTradeNo:  req.ProviderRef,
 		OutRefundNo: outRefundNo,
 		Amount:      req.Amount,
@@ -158,7 +158,7 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 	if sn == "" {
 		return module.PaymentQueryResult{}, fmt.Errorf("wechatpay: order number required")
 	}
-	tx, err := wechatpayplugin.QueryOrder(ctx, envConfig(params), sn)
+	tx, err := wechatpayplugin.QueryOrder(ctx, configFromParams(params), sn)
 	if err != nil {
 		return module.PaymentQueryResult{}, err
 	}
@@ -178,7 +178,7 @@ const maxStatementDays = 31
 // reconcile downloads the trade statement for each Beijing-time day from
 // req.From to req.To (a lone From is that day). Collects come back as paid
 // and refunds as refunded, pending or failed, under our own order and refund
-// numbers. Pass Params to use a credential other than the environment's.
+// numbers. Pass Params to select a credential's mapped fields.
 func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
 	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
 		return nil, fmt.Errorf("wechatpay: only CNY is supported, got %s", c)
@@ -193,7 +193,7 @@ func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.Payme
 	if to.Before(req.From) {
 		return nil, fmt.Errorf("wechatpay: statement window ends before it starts")
 	}
-	cfg := envConfig(req.Params)
+	cfg := configFromParams(req.Params)
 
 	zone := time.FixedZone("CST", 8*3600)
 	first := req.From.In(zone)

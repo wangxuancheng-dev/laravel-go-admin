@@ -226,25 +226,28 @@ func TestQueryReadsTheOrderWithTheProductCredential(t *testing.T) {
 	}
 }
 
-func TestEnvCredentialsServeChecksOutsideProducts(t *testing.T) {
+func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	fakeWeChat(client)
 	in := payments.CreateInput{
 		Provider: "wechatpay", Source: "billing", SourceID: "acme", Amount: 2500, Currency: "cny",
-		IdempotencyKey: "env-1", Params: map[string]string{"callback_url": "https://shop.test/payments/wechatpay/notify"},
+		IdempotencyKey: "cred-1", Params: map[string]string{"callback_url": "https://shop.test/payments/wechatpay/notify"},
 	}
 
 	if _, _, err := payments.Create(client.Context(), in); err == nil {
 		t.Fatal("want an error while WeChat Pay has no credentials")
 	}
 
-	t.Setenv("WECHAT_PAY_APP_ID", "wx-env")
-	t.Setenv("WECHAT_PAY_MCH_ID", mchID)
-	t.Setenv("WECHAT_PAY_SERIAL_NO", wechatpaytest.SerialNo)
-	t.Setenv("WECHAT_PAY_PRIVATE_KEY", strings.ReplaceAll(keys.MerchantPrivatePEM, "\n", `\n`))
-	t.Setenv("WECHAT_PAY_API_V3_KEY", wechatpaytest.APIV3Key)
-	in.IdempotencyKey = "env-2"
+	in.IdempotencyKey = "cred-2"
+	in.Params = map[string]string{
+		"callback_url": "https://shop.test/payments/wechatpay/notify",
+		"app_id":       "wx-env",
+		"mch_id":       mchID,
+		"serial_no":    wechatpaytest.SerialNo,
+		"private_key":  keys.MerchantPrivatePEM,
+		"api_v3_key":   wechatpaytest.APIV3Key,
+	}
 	payment, result, err := payments.Create(client.Context(), in)
 	if err != nil {
 		t.Fatal(err)

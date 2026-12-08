@@ -36,7 +36,7 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 	if provider == nil || provider.Checkout == nil {
 		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: unknown provider %q", in.Provider)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, in.Provider) {
 		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: provider %q is not configured", in.Provider)
 	}
 	if strings.TrimSpace(in.IdempotencyKey) == "" {

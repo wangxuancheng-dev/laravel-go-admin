@@ -84,7 +84,7 @@ func resolveBankParams(product Product, submitted string) (map[string]string, er
 }
 
 // Platform-owned catalogues. Channels that need a channel-specific bank code
-// keep their own MapBankCode (Ocean/JustPay map VN_*; a CN payout driver maps
+// keep their own MapBankCode (Ocean maps VN_*; a CN payout driver maps
 // CN_* when its API documents codes). Unified codes stay stable for /pay.
 var vnBanks = []Bank{
 	{Code: "VN_VCB", Name: "Vietcombank", Currency: "VND"},

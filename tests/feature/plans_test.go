@@ -65,9 +65,9 @@ func TestOperatorsAddPlansThatStartFromAnother(t *testing.T) {
 }
 
 func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
-	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
-	stripe := fakeStripe(t)
+	stripe, apiBase := fakeStripe(t)
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, apiBase, nil)
 	provisionAcme(t, client)
 	as := client.ActingAs(&admin)
 	as.Post(platformURL+"/platform/plans", url.Values{
@@ -96,15 +96,16 @@ func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
 }
 
 func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
-	_ = fakeStripe(t)
+	_, apiBase := fakeStripe(t)
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, apiBase, nil)
 	as := client.ActingAs(&admin)
 
 	as.Get(platformURL+"/platform/plans/create").AssertOK().
 		AssertInertia("platform/plans/Form").
 		AssertProp("stripe_prices.0.id", "price_team").
 		AssertProp("stripe_prices.0.currency", "usd").
-		AssertProp("stripe_prices_url", "https://dashboard.stripe.com/test/prices")
+		AssertProp("stripe_prices_url", "https://dashboard.stripe.com/prices")
 
 	as.Post(platformURL+"/platform/plans", url.Values{
 		"slug": {"usd-plan"}, "name": {"USD plan"}, "based_on": {"pro"},
@@ -131,7 +132,6 @@ func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
 }
 
 func TestPlanFormAllowsStripePriceWhenStripeIsOff(t *testing.T) {
-	t.Setenv("STRIPE_SECRET_KEY", "")
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	as := client.ActingAs(&admin)
 

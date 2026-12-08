@@ -32,6 +32,16 @@ var Module = module.Module{
 		Routes: routes,
 		API:    apiRoutes,
 	},
+	Platform: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "settings.view", Name: "View settings", Group: "Settings", Roles: []string{"viewer"}},
+			{Slug: "settings.manage", Name: "Manage settings", Group: "Settings"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Settings", Href: "/platform/settings", Icon: "Settings", Permission: "settings.view", Section: "Configuration", Order: 320},
+		},
+		Routes: platformRoutes,
+	},
 	Demo: demo,
 }
 
@@ -43,6 +53,13 @@ func routes(route *routing.Router) {
 		route.Middleware(features.Require{Flag: features.MediaProtect}).
 			Put("/settings/watermark", UpdateWatermark).Name("settings.watermark.update")
 	})
+}
+
+func platformRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "settings.view"}).
+		Get("/platform/settings", Edit).Name("platform.settings.edit")
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).
+		Put("/platform/settings", Update).Name("platform.settings.update")
 }
 
 func demo(ctx context.Context) error {

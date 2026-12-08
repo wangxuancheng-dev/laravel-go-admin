@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,8 +30,8 @@ const (
 	defaultGateway = "https://openapi.alipay.com/gateway.do"
 )
 
-// Config is one Alipay application. Credentials come from ALIPAY_* env or,
-// per payment, from a credential the app maps onto WithParams.
+// Config is one Alipay application. Credentials come from a payment
+// credential the app maps onto WithParams.
 type Config struct {
 	AppID string
 	// PrivateKey is the application's RSA2 private key (PEM, or the bare
@@ -50,32 +49,17 @@ type Config struct {
 	PayMethod string
 }
 
-func FromEnv() Config {
+// DefaultConfig returns non-secret Alipay defaults.
+func DefaultConfig() Config {
 	return Config{
-		AppID:           env("ALIPAY_APP_ID"),
-		PrivateKey:      keyEnv("ALIPAY_PRIVATE_KEY", "ALIPAY_PRIVATE_KEY_PATH"),
-		AlipayPublicKey: keyEnv("ALIPAY_PUBLIC_KEY", "ALIPAY_PUBLIC_KEY_PATH"),
-		Gateway:         cmp.Or(env("ALIPAY_GATEWAY"), defaultGateway),
-		NotifyURL:       env("ALIPAY_NOTIFY_URL"),
-		ReturnURL:       env("ALIPAY_RETURN_URL"),
-		SellerID:        env("ALIPAY_SELLER_ID"),
-		PayMethod:       cmp.Or(env("ALIPAY_PAY_METHOD"), MethodPage),
+		Gateway:   defaultGateway,
+		PayMethod: MethodPage,
 	}
 }
 
-func env(key string) string { return strings.TrimSpace(os.Getenv(key)) }
-
-func keyEnv(key, pathKey string) string {
-	if v := env(key); v != "" {
-		return normalizeKey(v)
-	}
-	if path := env(pathKey); path != "" {
-		if b, err := os.ReadFile(path); err == nil {
-			return strings.TrimSpace(string(b))
-		}
-	}
-	return ""
-}
+// FromEnv is an alias of DefaultConfig. Merchant secrets live in admin
+// payment credentials, not environment variables.
+func FromEnv() Config { return DefaultConfig() }
 
 func normalizeKey(s string) string {
 	return strings.TrimSpace(strings.ReplaceAll(s, `\n`, "\n"))
@@ -98,6 +82,12 @@ func (c Config) WithParams(p map[string]string) Config {
 	set(&c.Gateway, "gateway", false)
 	set(&c.SellerID, "seller_id", false)
 	set(&c.PayMethod, "pay_method", false)
+	if c.Gateway == "" {
+		c.Gateway = defaultGateway
+	}
+	if c.PayMethod == "" {
+		c.PayMethod = MethodPage
+	}
 	return c
 }
 

@@ -2,6 +2,7 @@ package smtp_test
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/url"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"go.laravel.com/mailtest"
 
 	"app/internal/features"
+	"app/internal/tenancy"
 	"app/mails"
 	"app/modules/settings"
 	"app/modules/smtp"
@@ -25,19 +27,51 @@ import (
 
 var privateMailServers = laraveltest.Env(map[string]string{"WORKSPACE_MAIL_PRIVATE_SERVERS": "true"})
 
+func serverForm(host, port, encryption, username, password, from string) url.Values {
+	values := url.Values{
+		"servers[0][host]":         {host},
+		"servers[0][port]":         {port},
+		"servers[0][encryption]":   {encryption},
+		"servers[0][from_address]": {from},
+		"servers[0][enabled]":      {"true"},
+	}
+	if username != "" {
+		values.Set("servers[0][username]", username)
+	}
+	if password != "" {
+		values.Set("servers[0][password]", password)
+	}
+	return values
+}
+
 // useMailServer saves a workspace server at port on this machine. It skips
-
 // the form, which requires TLS that smtptest doesn't speak.
-
 func useMailServer(t *testing.T, ctx context.Context, port int) {
 	t.Helper()
-	err := settings.PutMany(ctx, map[string]string{
-		smtp.KeyHost:        "127.0.0.1",
-		smtp.KeyPort:        strconv.Itoa(port),
-		smtp.KeyEncryption:  "none",
-		smtp.KeyFromAddress: "news@acme.test",
-	})
+	useMailServers(t, ctx, port)
+}
+
+func useMailServers(t *testing.T, ctx context.Context, ports ...int) {
+	t.Helper()
+	servers := make([]map[string]any, 0, len(ports))
+	for _, port := range ports {
+		servers = append(servers, map[string]any{
+			"host":         "127.0.0.1",
+			"port":         port,
+			"encryption":   "none",
+			"from_address": "news@acme.test",
+			"enabled":      true,
+			"username":     "",
+			"password":     "",
+			"from_name":    "",
+			"last_error":   "",
+		})
+	}
+	raw, err := json.Marshal(servers)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Put(ctx, smtp.KeyServers, string(raw)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,15 +99,19 @@ func renderTo(t *testing.T, ctx context.Context, to string, mailable mail.Mailab
 func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/mail-server", url.Values{
-		"host": {"smtp.acme.test"}, "port": {"587"}, "encryption": {"starttls"},
-		"username": {"mailer"}, "password": {"hunter2"}, "from_address": {"News@Acme.test"},
-	}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+		"smtp.acme.test", "587", "starttls", "mailer", "hunter2", "News@Acme.test",
+	)).AssertRedirect("/settings")
 
-	client.AssertDatabaseHas("settings", db.Values{"key": smtp.KeyFromAddress, "value": "news@acme.test"})
+	client.AssertDatabaseHas("settings", db.Values{"key": smtp.KeyServers})
 	client.AssertDatabaseMissing("settings", db.Values{"key": smtp.KeyPassword, "value": "hunter2"})
 	page := client.ActingAs(&admin).Get("/settings").AssertOK()
-	server := tests.Section(t, page, "smtp")["server"].(map[string]any)
+	section := tests.Section(t, page, "smtp")
+	servers := section["servers"].([]any)
+	if len(servers) != 1 {
+		t.Fatalf("servers = %v", servers)
+	}
+	server := servers[0].(map[string]any)
 	if server["host"] != "smtp.acme.test" || server["has_password"] != true {
 		t.Fatalf("server = %v", server)
 	}
@@ -81,7 +119,7 @@ func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 		t.Fatal("the settings page shows the password")
 	}
 
-	client.ActingAs(&admin).Put("/settings/mail-server", url.Values{"host": {""}}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/settings/mail-server", url.Values{}).AssertRedirect("/settings")
 	if _, ok, _ := smtp.LoadServer(client.Context()); ok {
 		t.Fatal("an empty host should turn the server off")
 	}
@@ -90,16 +128,16 @@ func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 func TestTheMailServerFormRefusesUnsafeSettings(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/mail-server", url.Values{
-		"host": {"http://10.0.0.1/"}, "port": {"6379"}, "encryption": {"none"}, "from_address": {"x"},
-	}).AssertInvalid("host", "port", "encryption", "from_address")
+	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+		"http://10.0.0.1/", "6379", "none", "", "", "x",
+	)).AssertInvalid("servers.0.host", "servers.0.port", "servers.0.encryption", "servers.0.from_address")
 }
 
 func TestOnlyPlansWithCustomMailOfferTheMailServer(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
-	form := url.Values{"host": {"smtp.acme.test"}, "port": {"587"}, "encryption": {"starttls"}, "from_address": {"news@acme.test"}}
+	form := serverForm("smtp.acme.test", "587", "starttls", "", "", "news@acme.test")
 
 	tests.OnPlan(t, client, &tenant, "pro")
 	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/settings").AssertOK(), "smtp"); ok {
@@ -136,6 +174,40 @@ func TestTheWorkspaceServerDeliversItsEmail(t *testing.T) {
 	got := server.Last()
 	if !strings.Contains(got.From, "news@acme.test") || !strings.Contains(got.Data, "Subject: Hello") {
 		t.Fatalf("delivered %+v", got)
+	}
+}
+
+func TestWorkspacePoolFailsOverToTheNextServer(t *testing.T) {
+	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
+	bad := smtptest.New(t)
+	bad.RejectRecipients = true
+	good := smtptest.New(t)
+	useMailServers(t, client.Context(), bad.Port(), good.Port())
+
+	email := renderTo(t, client.Context(), "ada@example.com", mail.Message{Subject: "Hello", Text: "Hi"})
+	if err := (mails.Workspace{}).Send(client.Context(), email); err != nil {
+		t.Fatal(err)
+	}
+	if good.Last().Data == "" {
+		t.Fatal("the second server should have accepted the email")
+	}
+}
+
+func TestWorkspacePoolDedupesMatchingServers(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+
+	values := url.Values{
+		"servers[0][host]": {"smtp.acme.test"}, "servers[0][port]": {"587"}, "servers[0][encryption]": {"starttls"},
+		"servers[0][username]": {"mailer"}, "servers[0][from_address]": {"a@acme.test"}, "servers[0][enabled]": {"true"},
+		"servers[1][host]": {"SMTP.acme.test"}, "servers[1][port]": {"587"}, "servers[1][encryption]": {"starttls"},
+		"servers[1][username]": {"Mailer"}, "servers[1][from_address]": {"b@acme.test"}, "servers[1][enabled]": {"true"},
+	}
+	client.ActingAs(&admin).Put("/settings/mail-server", values).AssertRedirect("/settings")
+
+	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	servers := tests.Section(t, page, "smtp")["servers"].([]any)
+	if len(servers) != 1 {
+		t.Fatalf("deduped servers = %v", servers)
 	}
 }
 
@@ -192,15 +264,37 @@ func TestWithoutAServerWorkspaceEmailGoesThroughThePlatform(t *testing.T) {
 	}
 }
 
+func TestLegacySingleServerSettingsStillLoad(t *testing.T) {
+	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
+	server := smtptest.New(t)
+	err := settings.PutMany(client.Context(), map[string]string{
+		smtp.KeyHost:        "127.0.0.1",
+		smtp.KeyPort:        strconv.Itoa(server.Port()),
+		smtp.KeyEncryption:  "none",
+		smtp.KeyFromAddress: "news@acme.test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	email := renderTo(t, client.Context(), "ada@example.com", mail.Message{Subject: "Hello", Text: "Hi"})
+	if err := (mails.Workspace{}).Send(client.Context(), email); err != nil {
+		t.Fatal(err)
+	}
+	if server.Last().Data == "" {
+		t.Fatal("legacy settings should still deliver")
+	}
+}
+
 // A settings manager could otherwise read every password reset link through
 // a mail server of their own.
 func TestOnlySecurityManagersChangeTheMailServer(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 
-	client.ActingAs(&manager).Put("/settings/mail-server", url.Values{
-		"host": {"smtp.evil.test"}, "port": {"587"}, "encryption": {"starttls"}, "from_address": {"x@evil.test"},
-	}).AssertForbidden()
+	client.ActingAs(&manager).Put("/settings/mail-server", serverForm(
+		"smtp.evil.test", "587", "starttls", "", "", "x@evil.test",
+	)).AssertForbidden()
 }
 
 func TestOnlyEnterprisePlansIncludeCustomMailByDefault(t *testing.T) {
@@ -212,5 +306,40 @@ func TestOnlyEnterprisePlansIncludeCustomMailByDefault(t *testing.T) {
 		if got := slices.Contains(features.FeaturesFor(plan), smtp.CustomMail); got != want {
 			t.Errorf("plan %s includes custom_mail: %v, want %v", plan, got, want)
 		}
+	}
+}
+
+func TestPlatformSettingsOfferMailServersWithoutAPlanGate(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	tests.ProvisionAcme(t, client)
+
+	page := client.ActingAs(&admin).Get(tests.PlatformURL + "/platform/settings").AssertOK()
+	section := tests.Section(t, page, "smtp")
+	if _, ok := section["servers"]; !ok {
+		t.Fatalf("platform settings missing mail servers: %v", section)
+	}
+
+	client.ActingAs(&admin).Put(tests.PlatformURL+"/platform/settings/mail-server", serverForm(
+		"smtp.platform.test", "587", "starttls", "", "", "ops@platform.test",
+	)).AssertRedirect(tests.PlatformURL + "/platform/settings")
+}
+
+func TestPlatformConfiguredSMTPIsUsedBeforeEnvMailer(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers)
+	tests.ProvisionAcme(t, client)
+	emails := mailtest.New(client)
+	server := smtptest.New(t)
+	platform := tenancy.Platform(client.Context())
+	useMailServer(t, platform, server.Port())
+
+	email := renderTo(t, platform, "ada@example.com", mail.Message{Subject: "Hello", Text: "Hi"})
+	if err := (mails.Platform{}).Send(platform, email); err != nil {
+		t.Fatal(err)
+	}
+	if server.Last().Data == "" {
+		t.Fatal("platform Settings SMTP should send before the env mailer")
+	}
+	if len(emails.Emails()) != 0 {
+		t.Fatal("env mailer should not run when Settings SMTP is configured")
 	}
 }

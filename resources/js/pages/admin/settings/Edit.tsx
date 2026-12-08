@@ -51,12 +51,14 @@ export default function SettingsEdit({
     logo_url: initialLogoURL,
     watermark,
     watermark_enabled: watermarkEnabled,
+    branding_media: brandingMedia = true,
     sections,
 }: {
     settings: SettingsMap;
     logo_url?: string | null;
     watermark: Watermark;
     watermark_enabled: boolean;
+    branding_media?: boolean;
     sections: Section[];
 }) {
     const t = useT();
@@ -91,7 +93,7 @@ export default function SettingsEdit({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings', { onSuccess: () => form.setDefaults() });
+        form.put(`${base}/settings`, { onSuccess: () => form.setDefaults() });
     }
 
     function setLogo(id: number | null, url: string) {
@@ -153,74 +155,78 @@ export default function SettingsEdit({
                             onChange={(e) => form.setData('site_name', e.target.value)}
                             error={form.errors.site_name}
                         />
-                        <div className="space-y-2">
-                            <Label>{t('Logo')}</Label>
-                            <div className="flex items-center gap-3">
-                                {previewURL ? (
-                                    <img
-                                        src={previewURL}
-                                        alt=""
-                                        className="h-12 w-12 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
-                                    />
-                                ) : (
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400 dark:border-zinc-700">
-                                        —
-                                    </div>
-                                )}
-                                {editable ? (
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={uploading || form.processing}
-                                            onClick={() => setPickerOpen(true)}
-                                        >
-                                            {t('From library')}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={uploading || form.processing}
-                                            onClick={() => fileInput.current?.click()}
-                                        >
-                                            {uploading ? t('Uploading...') : t('Upload')}
-                                        </Button>
-                                        {form.data.logo_media_id ? (
+                        {brandingMedia ? (
+                            <div className="space-y-2">
+                                <Label>{t('Logo')}</Label>
+                                <div className="flex items-center gap-3">
+                                    {previewURL ? (
+                                        <img
+                                            src={previewURL}
+                                            alt=""
+                                            className="h-12 w-12 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
+                                        />
+                                    ) : (
+                                        <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400 dark:border-zinc-700">
+                                            —
+                                        </div>
+                                    )}
+                                    {editable ? (
+                                        <div className="flex flex-wrap gap-2">
                                             <Button
                                                 type="button"
-                                                variant="ghost"
+                                                variant="outline"
                                                 size="sm"
                                                 disabled={uploading || form.processing}
-                                                onClick={() => setLogo(null, '')}
+                                                onClick={() => setPickerOpen(true)}
                                             >
-                                                {t('Remove')}
+                                                {t('From library')}
                                             </Button>
-                                        ) : null}
-                                    </div>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={uploading || form.processing}
+                                                onClick={() => fileInput.current?.click()}
+                                            >
+                                                {uploading ? t('Uploading...') : t('Upload')}
+                                            </Button>
+                                            {form.data.logo_media_id ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    disabled={uploading || form.processing}
+                                                    onClick={() => setLogo(null, '')}
+                                                >
+                                                    {t('Remove')}
+                                                </Button>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
+                                </div>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                    {t('Square crop; public image for login, sidebar, and watermarks.')}
+                                </p>
+                                {form.errors.logo_media_id ? (
+                                    <p className="text-sm text-red-600 dark:text-red-400">
+                                        {form.errors.logo_media_id}
+                                    </p>
                                 ) : null}
+                                <input
+                                    ref={fileInput}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(event) => onPickFile(event.target.files)}
+                                />
                             </div>
-                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                                {t('Square crop; public image for login, sidebar, and watermarks.')}
-                            </p>
-                            {form.errors.logo_media_id ? (
-                                <p className="text-sm text-red-600 dark:text-red-400">{form.errors.logo_media_id}</p>
-                            ) : null}
-                            <input
-                                ref={fileInput}
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(event) => onPickFile(event.target.files)}
-                            />
-                        </div>
+                        ) : null}
                     </CardContent>
                 </Card>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t('Workspace')}</CardTitle>
+                        <CardTitle>{brandingMedia ? t('Workspace') : t('Console')}</CardTitle>
                     </CardHeader>
                     <CardContent className="max-w-xl space-y-4">
                         <TextField
@@ -251,23 +257,32 @@ export default function SettingsEdit({
                 ) : null}
             </form>
 
-            <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={onPickLibrary} />
-            <ImageCropDialog
-                open={cropOpen}
-                imageSrc={cropSrc}
-                onOpenChange={(open) => {
-                    setCropOpen(open);
-                    if (!open && cropObjectURL.current) {
-                        URL.revokeObjectURL(cropObjectURL.current);
-                        cropObjectURL.current = null;
-                        setCropSrc(null);
-                    }
-                }}
-                onCropped={(file) => void uploadCropped(file)}
-            />
+            {brandingMedia ? (
+                <>
+                    <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={onPickLibrary} />
+                    <ImageCropDialog
+                        open={cropOpen}
+                        imageSrc={cropSrc}
+                        onOpenChange={(open) => {
+                            setCropOpen(open);
+                            if (!open && cropObjectURL.current) {
+                                URL.revokeObjectURL(cropObjectURL.current);
+                                cropObjectURL.current = null;
+                                setCropSrc(null);
+                            }
+                        }}
+                        onCropped={(file) => void uploadCropped(file)}
+                    />
+                </>
+            ) : null}
 
             {watermarkEnabled ? (
-                <WatermarkForm watermark={watermark} editable={editable} hasLogo={Boolean(form.data.logo_media_id)} />
+                <WatermarkForm
+                    watermark={watermark}
+                    editable={editable}
+                    hasLogo={Boolean(form.data.logo_media_id)}
+                    base={base}
+                />
             ) : null}
 
             <ModuleSections page="settings" sections={sections} />
@@ -279,10 +294,12 @@ function WatermarkForm({
     watermark,
     editable,
     hasLogo,
+    base,
 }: {
     watermark: Watermark;
     editable: boolean;
     hasLogo: boolean;
+    base: string;
 }) {
     const t = useT();
     const form = useForm({ ...watermark, logo: watermark.logo && hasLogo });
@@ -290,7 +307,7 @@ function WatermarkForm({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings/watermark', { preserveScroll: true, onSuccess: () => form.setDefaults() });
+        form.put(`${base}/settings/watermark`, { preserveScroll: true, onSuccess: () => form.setDefaults() });
     }
 
     return (

@@ -14,13 +14,13 @@ modules/
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
   payments/             foundation: payment core (create / notify / portal / refund / reconcile), credentials, products, tenant grants, collect methods, platform bank codes
   dictionaries/         code/value dictionaries + cached API by code
-  settings/             foundation: workspace settings (KV: site name, support email, timezone)
+  settings/             foundation: workspace + platform settings (KV: site name, support email, timezone)
   orders/               visitor orders (`orders`): public create + pay, settled by the payments Paid / Failed events; admin list and cancel
   members/              feature: customer records in tenant admin (name, phone, email, note, status); no visitor sign-in yet
   wallet/               feature: balance ledger (wallet_accounts, wallet_entries) fed by the payment core's events; /wallet page; tenant deposit/withdrawal requests + platform review; platform manual adjust
   billing/              “My plan”; checkout/portal through payments (Stripe), or a one-off payment through a billing-scoped platform product that extends the plan
   platform/             foundation: platform console (tenants, operations, plans, entitlements)
-  smtp/                 plugin module: SMTP mailer, a workspace's own mail server (plan feature: custom_mail)
+  smtp/                 plugin module: SMTP mailer, a workspace's own mail servers (plan feature: custom_mail)
   feishu/               plugin module: a workspace's Feishu group and Feishu login app
   dingtalk/             plugin module: a workspace's DingTalk group and DingTalk login app
   wecom/                plugin module: a workspace's WeCom group and WeCom login app
@@ -30,10 +30,10 @@ modules/
   stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
   wechatpay/            plugin module: WeChat Pay native / JSAPI / H5 collect as a PaymentProvider
   alipay/               plugin module: Alipay page / wap / QR collect as a PaymentProvider
-  payagg/               plugin module: JustPay-like aggregator (Ocean / 海洋支付 first)
+  ocean/                plugin module: Ocean / 海洋支付 collect + payout
 ```
 
-Platform and tenant each keep payment credentials and products. Platform grants products to a tenant (`tenant_payment_products`); the tenant enables collect methods in `collect_methods` (`source` = `platform` or `local`). Visitors list and pay via `/pay` and `/api/public/v1/payments/methods|collect` (collect only; channel payout stays internal for wallet/admin flows). Platform owns the bank-code catalogue (`payments.Banks`: VN and CNY lists for `/pay` selection). Channels that need a channel-specific code keep `MapBankCode` (Ocean/JustPay map `VN_*`; a CN payout driver maps `CN_*` when its API documents codes). Products with `requires_bank` require a catalogue pick; others may omit the bank or still choose from the list when the currency has one.
+Platform and tenant each keep payment credentials and products. Platform grants products to a tenant (`tenant_payment_products`); the tenant enables collect methods in `collect_methods` (`source` = `platform` or `local`). Visitors list and pay via `/pay` and `/api/public/v1/payments/methods|collect` (collect only; channel payout stays internal for wallet/admin flows). Platform owns the bank-code catalogue (`payments.Banks`: VN and CNY lists for `/pay` selection). Channels that need a channel-specific code keep `MapBankCode` (Ocean maps `VN_*`; a CN payout driver maps `CN_*` when its API documents codes). Products with `requires_bank` require a catalogue pick; others may omit the bank or still choose from the list when the currency has one.
 
 Orders (`modules/orders`) sit on top: `POST /api/public/v1/orders` (`source`, `source_id`, `amount` in whole currency units, `product` snapshot `{sku, name, quantity}`, optional `metadata`) stores an order, then creates the collect payment with `source=order`, `source_id` = order id and `order_id` in its metadata. Client `metadata` (up to 20 keys; reserved keys like `order_id` are ignored) is echoed on the payment payload and kept on the order/payment rows. The same `metadata` field works on `POST /api/public/v1/payments/collect`. The module's listeners on `payments.Paid` / `payments.Failed` (registered through `Module.Listeners`) mark the order, after checking amount and currency; `GET /api/public/v1/orders/{number}` reports its status.
 

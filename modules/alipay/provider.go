@@ -27,6 +27,7 @@ var provider = module.PaymentProvider{
 		{Key: "private_key", Label: "App private key", Secret: true, Required: true, Multiline: true},
 		{Key: "platform_public_key", Label: "Alipay public key", Required: true, Multiline: true},
 		{Key: "gateway", Label: "Gateway"},
+		{Key: "seller_id", Label: "Seller ID"},
 	},
 	// Credentials may live on a product, so the provider is always offered;
 	// checkout reports an app with nothing configured.
@@ -72,8 +73,8 @@ func mapCredential(cfg map[string]string) map[string]string {
 	return out
 }
 
-func envConfig(params map[string]string) alipayplugin.Config {
-	return alipayplugin.FromEnv().WithParams(params)
+func configFromParams(params map[string]string) alipayplugin.Config {
+	return alipayplugin.DefaultConfig().WithParams(params)
 }
 
 // checkout reads credential fields from Params (see mapCredential), plus
@@ -83,7 +84,7 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
 		return module.PaymentCheckoutResult{}, fmt.Errorf("alipay: only CNY is supported, got %s", c)
 	}
-	cfg := envConfig(req.Params)
+	cfg := configFromParams(req.Params)
 	sn := alipayplugin.OutTradeNo(req.ID, time.Now())
 	charge, err := alipayplugin.CreateTrade(ctx, cfg, alipayplugin.Trade{
 		OutTradeNo: sn,
@@ -114,7 +115,7 @@ func refund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefund
 	if err != nil {
 		return module.PaymentRefundResult{}, err
 	}
-	res, err := alipayplugin.Refund(ctx, envConfig(params), alipayplugin.RefundRequest{
+	res, err := alipayplugin.Refund(ctx, configFromParams(params), alipayplugin.RefundRequest{
 		OutTradeNo:   req.ProviderRef,
 		OutRequestNo: alipayplugin.RefundNo(req.RefundID, req.ProviderRef),
 		Amount:       req.Amount,
@@ -151,7 +152,7 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 	if sn == "" {
 		return module.PaymentQueryResult{}, fmt.Errorf("alipay: order number required")
 	}
-	tx, err := alipayplugin.QueryTrade(ctx, envConfig(params), sn)
+	tx, err := alipayplugin.QueryTrade(ctx, configFromParams(params), sn)
 	if err != nil {
 		return module.PaymentQueryResult{}, err
 	}
@@ -175,7 +176,7 @@ const maxStatementDays = 31
 // reconcile downloads the business statement for each Beijing-time day from
 // req.From to req.To (a lone From is that day). Trades come back as paid and
 // refunds as refunded, under our own order and refund request numbers. Pass
-// Params to use a credential other than the environment's.
+// Params to select a credential's mapped fields.
 func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
 	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
 		return nil, fmt.Errorf("alipay: only CNY is supported, got %s", c)
@@ -190,7 +191,7 @@ func reconcile(ctx context.Context, req module.PaymentReconcile) ([]module.Payme
 	if to.Before(req.From) {
 		return nil, fmt.Errorf("alipay: statement window ends before it starts")
 	}
-	cfg := envConfig(req.Params)
+	cfg := configFromParams(req.Params)
 
 	zone := time.FixedZone("CST", 8*3600)
 	first := req.From.In(zone)

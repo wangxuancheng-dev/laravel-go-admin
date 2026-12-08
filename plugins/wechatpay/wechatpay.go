@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -32,8 +31,8 @@ const (
 	MethodH5     = "h5"
 )
 
-// Config is one WeChat Pay merchant. Credentials come from WECHAT_PAY_* env
-// or, per payment, from a credential the app maps onto WithParams.
+// Config is one WeChat Pay merchant. Credentials come from a payment
+// credential the app maps onto WithParams.
 type Config struct {
 	AppID    string
 	MchID    string
@@ -52,36 +51,19 @@ type Config struct {
 	APIBase string
 }
 
-func FromEnv() Config {
+const defaultAPIBase = "https://api.mch.weixin.qq.com"
+
+// DefaultConfig returns non-secret WeChat Pay defaults.
+func DefaultConfig() Config {
 	return Config{
-		AppID:               env("WECHAT_PAY_APP_ID"),
-		MchID:               env("WECHAT_PAY_MCH_ID"),
-		SerialNo:            env("WECHAT_PAY_SERIAL_NO"),
-		PrivateKey:          pemEnv("WECHAT_PAY_PRIVATE_KEY", "WECHAT_PAY_PRIVATE_KEY_PATH"),
-		APIV3Key:            env("WECHAT_PAY_API_V3_KEY"),
-		PlatformPublicKey:   pemEnv("WECHAT_PAY_PLATFORM_PUBLIC_KEY", "WECHAT_PAY_PLATFORM_PUBLIC_KEY_PATH"),
-		PlatformPublicKeyID: env("WECHAT_PAY_PLATFORM_PUBLIC_KEY_ID"),
-		NotifyURL:           env("WECHAT_PAY_NOTIFY_URL"),
-		TradeType:           cmp.Or(env("WECHAT_PAY_TRADE_TYPE"), MethodNative),
-		APIBase:             strings.TrimRight(cmp.Or(env("WECHAT_PAY_API_BASE"), "https://api.mch.weixin.qq.com"), "/"),
+		TradeType: MethodNative,
+		APIBase:   defaultAPIBase,
 	}
 }
 
-func env(key string) string { return strings.TrimSpace(os.Getenv(key)) }
-
-// pemEnv reads a PEM from env (with literal \n allowed) or from the file the
-// path variable names.
-func pemEnv(key, pathKey string) string {
-	if v := env(key); v != "" {
-		return normalizePEM(v)
-	}
-	if path := env(pathKey); path != "" {
-		if b, err := os.ReadFile(path); err == nil {
-			return string(b)
-		}
-	}
-	return ""
-}
+// FromEnv is an alias of DefaultConfig. Merchant secrets live in admin
+// payment credentials, not environment variables.
+func FromEnv() Config { return DefaultConfig() }
 
 func normalizePEM(s string) string {
 	return strings.TrimSpace(strings.ReplaceAll(s, `\n`, "\n"))
@@ -109,6 +91,12 @@ func (c Config) WithParams(p map[string]string) Config {
 	set(&c.TradeType, "trade_type", false)
 	set(&c.APIBase, "api_base", false)
 	c.APIBase = strings.TrimRight(c.APIBase, "/")
+	if c.APIBase == "" {
+		c.APIBase = defaultAPIBase
+	}
+	if c.TradeType == "" {
+		c.TradeType = MethodNative
+	}
 	return c
 }
 

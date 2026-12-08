@@ -7,11 +7,15 @@ import (
 	"app/internal/module"
 )
 
-// Enabled reports whether the named provider is registered and configured.
-func Enabled(name string) bool {
+// Enabled reports whether the named provider is registered and configured
+// for ctx (Configured when set, else Enabled).
+func Enabled(ctx context.Context, name string) bool {
 	provider := module.PaymentProviderNamed(name)
 	if provider == nil {
 		return false
+	}
+	if provider.Configured != nil {
+		return provider.Configured(ctx)
 	}
 	if provider.Enabled != nil {
 		return provider.Enabled()
@@ -25,7 +29,7 @@ func Portal(ctx context.Context, providerName, customerID, returnURL string) (mo
 	if provider == nil || provider.Portal == nil {
 		return module.PaymentCheckoutResult{}, fmt.Errorf("payments: provider %q has no portal", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return module.PaymentCheckoutResult{}, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
 	return provider.Portal(ctx, customerID, returnURL)
@@ -37,7 +41,7 @@ func Invoices(ctx context.Context, providerName, customerID string) ([]module.Pa
 	if provider == nil || provider.Invoices == nil {
 		return nil, fmt.Errorf("payments: provider %q has no invoices", providerName)
 	}
-	if provider.Enabled != nil && !provider.Enabled() {
+	if !Enabled(ctx, providerName) {
 		return nil, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
 	return provider.Invoices(ctx, customerID)

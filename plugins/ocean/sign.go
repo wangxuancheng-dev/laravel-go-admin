@@ -1,7 +1,4 @@
-// Package payagg is a portable payment driver kit: shared signing helpers and
-// a Driver registry. Channel packages (e.g. ocean) register themselves; host
-// apps adapt drivers to their own HTTP and ledger.
-package payagg
+package ocean
 
 import (
 	"crypto/md5"
@@ -11,9 +8,9 @@ import (
 	"strings"
 )
 
-// SignJustPay builds the JustPay / Ocean MD5 signature: drop sign and empty
-// values, sort keys, join as k=v&, append secret=…, MD5 lowercase.
-func SignJustPay(params map[string]string, secret string) string {
+// SignSortedMD5 builds the Ocean MD5 signature: drop sign and empty values,
+// sort keys, join as k=v&, append secret=…, MD5 lowercase.
+func SignSortedMD5(params map[string]string, secret string) string {
 	keys := make([]string, 0, len(params))
 	for k, v := range params {
 		if k == "sign" || v == "" {
@@ -35,12 +32,12 @@ func SignJustPay(params map[string]string, secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// VerifyJustPay reports whether sign matches the JustPay rules.
-func VerifyJustPay(params map[string]string, secret, sign string) bool {
+// VerifySortedMD5 reports whether sign matches SignSortedMD5.
+func VerifySortedMD5(params map[string]string, secret, sign string) bool {
 	if sign == "" || secret == "" {
 		return false
 	}
-	expected := SignJustPay(params, secret)
+	expected := SignSortedMD5(params, secret)
 	return strings.EqualFold(expected, sign)
 }
 
@@ -59,7 +56,7 @@ func FormValues(form map[string][]string) map[string]string {
 func RequireKeys(params map[string]string, keys ...string) error {
 	for _, k := range keys {
 		if strings.TrimSpace(params[k]) == "" {
-			return fmt.Errorf("payagg: missing %s", k)
+			return fmt.Errorf("ocean: missing %s", k)
 		}
 	}
 	return nil

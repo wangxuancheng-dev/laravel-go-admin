@@ -14,7 +14,7 @@ import (
 
 // ProviderParamsForRecord resolves credential-driven params from a payment or
 // payout metadata that stores product_id (+ optional product_source).
-// Nil map means no product binding (env-only / legacy Stripe billing).
+// Nil map means no product binding (e.g. Stripe subscription billing).
 func ProviderParamsForRecord(ctx context.Context, provider, metadata string) (map[string]string, error) {
 	meta := decodeMeta(metadata)
 	pid, _ := strconv.ParseInt(strings.TrimSpace(meta["product_id"]), 10, 64)

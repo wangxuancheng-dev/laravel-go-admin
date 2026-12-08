@@ -2,14 +2,12 @@ package payments
 
 import (
 	"context"
-	"os"
-	"strings"
 
 	"go.laravel.com/model"
 )
 
 // SeedDemo fills one Ocean credential and VND collect/payout products when
-// the tables are empty. Credentials prefer OCEAN_* env; otherwise placeholders.
+// the tables are empty. Placeholders must be replaced in Payments → Credentials.
 func SeedDemo(ctx context.Context) error {
 	exists, err := model.Query[Credential]().Exists(ctx)
 	if err != nil || exists {
@@ -17,18 +15,9 @@ func SeedDemo(ctx context.Context) error {
 	}
 
 	cfg := CredentialConfig{
-		"merchant_sn": strings.TrimSpace(os.Getenv("OCEAN_MERCHANT_SN")),
-		"api_secret":  strings.TrimSpace(os.Getenv("OCEAN_API_SECRET")),
-		"gateway":     strings.TrimRight(strings.TrimSpace(os.Getenv("OCEAN_GATEWAY")), "/"),
-	}
-	if cfg["merchant_sn"] == "" {
-		cfg["merchant_sn"] = "DEMO_MERCHANT"
-	}
-	if cfg["api_secret"] == "" {
-		cfg["api_secret"] = "demo-secret-change-me"
-	}
-	if cfg["gateway"] == "" {
-		cfg["gateway"] = "https://ocean.example.com"
+		"merchant_sn": "DEMO_MERCHANT",
+		"api_secret":  "demo-secret-change-me",
+		"gateway":     "https://ocean.example.com",
 	}
 	sealed, err := SealConfig(ctx, cfg)
 	if err != nil {

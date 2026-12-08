@@ -29,8 +29,8 @@
 - Telegram plugin: team alerts to a workspace's own bot and chat (Settings) and to the operators' chat (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); `TELEGRAM_API_URL` for a self-hosted Bot API server or relay
 - Group alerts by type: each alert carries its type (`Console.GroupAlerts`), and Feishu and Telegram send each type to a group of its own or the default one, for workspaces (Settings) and operators (`FEISHU_BOT_WEBHOOKS`, `TELEGRAM_CHAT_IDS`); group alerts are queued, and an unknown alert type in env stops the app starting
 - Shared payment core (`modules/payments`) with `Module.PaymentProviders`; Stripe extracted as `plugins/stripe` + `modules/stripe`; billing checkout/portal go through the core; `/payments/{provider}/notify` unified callback (legacy `/stripe/webhook` kept)
-- Payment aggregator (`plugins/payagg` + `modules/payagg`): Ocean / JustPay as the first driver (collect, payout, query, balance, payout confirm); more similar channels add a driver, not a new plugin
-- Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant collect methods, platform bank codes (VN + CNY; Ocean/JustPay map `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
+- Ocean payment plugin (`plugins/ocean` + `modules/ocean`): collect, payout, query, balance, payout confirm; same independent shape as WeChat / Alipay / Stripe
+- Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant collect methods, platform bank codes (VN + CNY; Ocean maps `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
 ## Done (continued)
 
@@ -41,7 +41,6 @@
 - SMS (Aliyun / Tencent / Twilio): login and reset codes, alerts
 - Visitor orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
 - Aliyun OSS / Tencent COS disks; Reverb docs; `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
-- Second payagg driver `justpay` (JustPay-protocol twin of Ocean; `JUSTPAY_*` env)
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)
 - Static plugin catalog ([docs/plugins-catalog.md](plugins-catalog.md)); no hosted marketplace / public SDK
 - Tenant members admin MVP (`modules/members`): CRUD name / phone / email / note / status; plan feature + record limit; no visitor login yet
@@ -54,14 +53,14 @@
 - Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
 - Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, `tenants:status`
 - Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
+- Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); env keeps a single `SMTP_HOST` fallback; layers stay separate (no cross merge)
 
 ## Next
 
-- More aggregator-specific drivers as customers need them (Ocean/JustPay stay without native refund until those APIs are documented)
+- More payment plugins as customers need them (Ocean stays without native refund until that API is documented)
 
 ## Later (only if needed)
 
-- Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
 - Visitor member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
-- Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay
+- Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows

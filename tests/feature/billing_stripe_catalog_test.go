@@ -15,11 +15,12 @@ import (
 
 	"app/internal/module"
 	"app/models"
+	"app/modules/payments"
 )
 
 // fakeStripeCatalog is fakeStripe plus the invoice list, and records the
 // customer each invoice request asked for.
-func fakeStripeCatalog(t *testing.T) (posted map[string]url.Values, invoiceCustomers *[]string) {
+func fakeStripeCatalog(t *testing.T) (posted map[string]url.Values, invoiceCustomers *[]string, apiBase string) {
 	t.Helper()
 	posted = map[string]url.Values{}
 	invoiceCustomers = &[]string{}
@@ -38,9 +39,7 @@ func fakeStripeCatalog(t *testing.T) (posted map[string]url.Values, invoiceCusto
 		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("STRIPE_API_BASE", srv.URL)
-	t.Setenv("STRIPE_SECRET_KEY", "sk_test")
-	return posted, invoiceCustomers
+	return posted, invoiceCustomers, srv.URL
 }
 
 func findAddon(t *testing.T, client *laraveltest.Client, slug string) models.PlanAddon {
@@ -66,6 +65,7 @@ func addAddon(t *testing.T, client *laraveltest.Client, slug, price string, enab
 
 func TestOperatorsManageAddons(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	// No Stripe credential: catalog validation is off, so any price id is accepted.
 	stripePrices(t, client)
 	as := client.ActingAs(&admin)
 
@@ -111,8 +111,9 @@ func TestOperatorsManageAddons(t *testing.T) {
 }
 
 func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
-	posted, _ := fakeStripeCatalog(t)
+	posted, _, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, apiBase, nil)
 	stripePrices(t, client)
 	provisionAcme(t, client)
 	addAddon(t, client, "seats", "price_seats", true)
@@ -161,8 +162,9 @@ func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
 }
 
 func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
-	posted, _ := fakeStripeCatalog(t)
+	posted, _, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, apiBase, nil)
 	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	acme := acmeOwner(t, client)
@@ -172,7 +174,11 @@ func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
 		t.Fatalf("tax sent while off: %v", sent)
 	}
 
-	t.Setenv("STRIPE_AUTOMATIC_TAX", "true")
+	if _, err := model.Query[payments.Credential]().Where("provider", "=", "stripe").Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	seedStripeCred(t, client, apiBase, map[string]string{"automatic_tax": "true"})
+
 	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
 	sent := posted["/v1/checkout/sessions"]
 	if sent.Get("automatic_tax[enabled]") != "true" {
@@ -201,8 +207,8 @@ func subscriptionItems(prices ...string) map[string]any {
 }
 
 func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
-	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	seats := addAddon(t, client, "seats", "price_seats", true)
@@ -255,8 +261,8 @@ func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
 }
 
 func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {
-	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	trial := date.Now(client.Context()).Add(10 * 24 * time.Hour)
@@ -285,8 +291,9 @@ func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {
 }
 
 func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {
-	_, customers := fakeStripeCatalog(t)
+	_, customers, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	seedStripeCred(t, client, apiBase, nil)
 	stripePrices(t, client)
 	tenant := provisionAcme(t, client)
 	acme := acmeOwner(t, client)

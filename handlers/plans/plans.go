@@ -70,7 +70,7 @@ func planCurrencyOK(ctx context.Context, field validation.Field) error {
 
 func (f *Form) stripePriceOK(ctx context.Context, field validation.Field) error {
 	id := strings.TrimSpace(field.String())
-	if id == "" || !payments.CatalogPricesEnabled() {
+	if id == "" || !payments.CatalogPricesEnabled(ctx) {
 		return nil
 	}
 	price, ok := payments.LookupCatalogPrice(ctx, id)
@@ -92,7 +92,7 @@ func formProps(r *web.Request, plan *models.Plan) inertia.Props {
 		"plan":              plan,
 		"plans":             features.Catalog(r),
 		"stripe_prices":     prices,
-		"stripe_prices_url": payments.CatalogPricesURL(),
+		"stripe_prices_url": payments.CatalogPricesURL(r),
 	}
 }
 

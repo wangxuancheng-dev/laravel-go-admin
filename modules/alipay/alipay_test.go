@@ -260,11 +260,11 @@ func TestQueryReadsTheTradeWithTheProductCredential(t *testing.T) {
 	}
 }
 
-func TestEnvCredentialsServeChecksOutsideProducts(t *testing.T) {
+func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	in := payments.CreateInput{
-		Provider: "alipay", Source: "billing", SourceID: "acme", Amount: 2500, Currency: "cny", IdempotencyKey: "env-1",
+		Provider: "alipay", Source: "billing", SourceID: "acme", Amount: 2500, Currency: "cny", IdempotencyKey: "cred-1",
 		Params: map[string]string{"callback_url": "https://shop.test/payments/alipay/notify", "return_url": "https://shop.test/billing"},
 	}
 
@@ -272,10 +272,14 @@ func TestEnvCredentialsServeChecksOutsideProducts(t *testing.T) {
 		t.Fatal("want an error while Alipay has no credentials")
 	}
 
-	t.Setenv("ALIPAY_APP_ID", appID)
-	t.Setenv("ALIPAY_PRIVATE_KEY", strings.ReplaceAll(keys.AppPrivatePEM, "\n", `\n`))
-	t.Setenv("ALIPAY_PUBLIC_KEY", strings.ReplaceAll(keys.AlipayPublicPEM, "\n", `\n`))
-	in.IdempotencyKey = "env-2"
+	in.IdempotencyKey = "cred-2"
+	in.Params = map[string]string{
+		"callback_url":      "https://shop.test/payments/alipay/notify",
+		"return_url":        "https://shop.test/billing",
+		"app_id":            appID,
+		"private_key":       keys.AppPrivatePEM,
+		"alipay_public_key": keys.AlipayPublicPEM,
+	}
 	payment, result, err := payments.Create(client.Context(), in)
 	if err != nil {
 		t.Fatal(err)
@@ -294,12 +298,15 @@ func TestEnvCredentialsServeChecksOutsideProducts(t *testing.T) {
 
 func TestOnlyCNYIsAccepted(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
-	t.Setenv("ALIPAY_APP_ID", appID)
-	t.Setenv("ALIPAY_PRIVATE_KEY", strings.ReplaceAll(alipaytest.NewKeys(t).AppPrivatePEM, "\n", `\n`))
+	keys := alipaytest.NewKeys(t)
 
 	_, _, err := payments.Create(client.Context(), payments.CreateInput{
 		Provider: "alipay", Source: "billing", SourceID: "acme", Amount: 100, Currency: "usd", IdempotencyKey: "usd-1",
-		Params: map[string]string{"callback_url": "https://shop.test/n"},
+		Params: map[string]string{
+			"callback_url": "https://shop.test/n",
+			"app_id":       appID,
+			"private_key":  keys.AppPrivatePEM,
+		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "only CNY") {
 		t.Fatalf("err = %v", err)

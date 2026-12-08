@@ -1,10 +1,8 @@
 package billing
 
 import (
-	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -112,7 +110,7 @@ func checkoutOK(ctx context.Context, field validation.Field) error {
 	if subscribedToStripe(*tenancy.From(ctx).Tenant) {
 		return field.Fail("This workspace already has a Stripe subscription. Manage it in the billing portal.")
 	}
-	if !payments.Enabled(paymentProvider) {
+	if !payments.Enabled(ctx, paymentProvider) {
 		return field.Fail("Stripe billing is not configured")
 	}
 	if _, ok := offer(ctx, field.String()); !ok {
@@ -177,7 +175,7 @@ func portalOK(ctx context.Context, field validation.Field) error {
 	if tenant.StripeCustomerID == nil || *tenant.StripeCustomerID == "" {
 		return field.Fail("No Stripe customer for this workspace")
 	}
-	if !payments.Enabled(paymentProvider) {
+	if !payments.Enabled(ctx, paymentProvider) {
 		return field.Fail("Stripe billing is not configured")
 	}
 	return nil
@@ -238,7 +236,7 @@ func Show(r *web.Request) *web.Response {
 		"active_addons":   active,
 		"subscribed":      subscribed,
 		"tenant_managed":  tenantManaged,
-		"stripe_enabled":  payments.Enabled(paymentProvider),
+		"stripe_enabled":  payments.Enabled(r, paymentProvider),
 		"stripe_customer": stripeCustomer,
 		"pay_options":     payOptions,
 		"pay_methods":     payMethods,
@@ -309,8 +307,8 @@ func Checkout(r *web.Request) *web.Response {
 	if tenant.StripeCustomerID != nil {
 		customer = *tenant.StripeCustomerID
 	}
-	success := cmp.Or(envTrim("STRIPE_SUCCESS_URL"), billingURL(r)+"?status=success")
-	cancel := cmp.Or(envTrim("STRIPE_CANCEL_URL"), billingURL(r))
+	success := billingURL(r) + "?status=success"
+	cancel := billingURL(r)
 
 	platform := tenancy.Platform(r)
 	_, result, err := payments.Create(platform, payments.CreateInput{
@@ -348,7 +346,7 @@ func Portal(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenant := tenancy.From(r).Tenant
-	returnURL := cmp.Or(envTrim("STRIPE_SUCCESS_URL"), billingURL(r))
+	returnURL := billingURL(r)
 	result, err := payments.Portal(r, paymentProvider, *tenant.StripeCustomerID, returnURL)
 	if err != nil {
 		return web.Fail(err)
@@ -360,8 +358,4 @@ func Portal(r *web.Request) *web.Response {
 // the POST-only endpoint that started the visit.
 func billingURL(r *web.Request) string {
 	return r.Root() + tenancy.Path(r, "/billing")
-}
-
-func envTrim(key string) string {
-	return strings.TrimSpace(os.Getenv(key))
 }

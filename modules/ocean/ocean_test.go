@@ -1,4 +1,4 @@
-package payagg_test
+package ocean_test
 
 import (
 	"net/http"
@@ -13,11 +13,10 @@ import (
 	"go.laravel.com/model"
 
 	"app/internal/module"
-	modpayagg "app/modules/payagg"
+	modocean "app/modules/ocean"
 	"app/modules/payments"
 	"app/tests"
-	payaggplugin "plugins/payagg"
-	"plugins/payagg/ocean"
+	oceanplugin "plugins/ocean"
 )
 
 func TestPublicCollectUsesProductCredential(t *testing.T) {
@@ -90,7 +89,7 @@ func TestOceanNotifyUsesProductCredentialAndRequestDB(t *testing.T) {
 		"paidAmount":      "100000",
 		"fee":             "0",
 	}
-	params["sign"] = payaggplugin.SignJustPay(params, "sekrit")
+	params["sign"] = oceanplugin.SignSortedMD5(params, "sekrit")
 
 	client.NewBrowser().Post("/payments/ocean/notify", url.Values{
 		"merchantTradeSn": {params["merchantTradeSn"]},
@@ -109,7 +108,7 @@ func TestOceanNotifyUsesProductCredentialAndRequestDB(t *testing.T) {
 func fakeOceanHTTP(t *testing.T, client *laraveltest.Client) *httpclienttest.Fake {
 	t.Helper()
 	fake := httpclienttest.New(client)
-	modpayagg.UseOceanHTTPFake(t, fake)
+	modocean.UseOceanHTTPFake(t, fake)
 	return fake
 }
 
@@ -140,9 +139,9 @@ func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments
 }
 
 func TestOceanHTTPClientIsReplaceable(t *testing.T) {
-	ocean.SetHTTPClient(&http.Client{Timeout: time.Second})
-	t.Cleanup(func() { ocean.SetHTTPClient(nil) })
-	if ocean.HTTPClient.Timeout != time.Second {
+	oceanplugin.SetHTTPClient(&http.Client{Timeout: time.Second})
+	t.Cleanup(func() { oceanplugin.SetHTTPClient(nil) })
+	if oceanplugin.HTTPClient.Timeout != time.Second {
 		t.Fatal("SetHTTPClient did not stick")
 	}
 }

@@ -1,4 +1,4 @@
-package justpay
+package ocean
 
 import (
 	"context"
@@ -6,62 +6,97 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"plugins/payagg"
 )
 
-const name = "justpay"
+// AmountScale is 厘: 1 currency unit = 10000.
+const AmountScale int64 = 10000
 
-func init() {
-	payagg.Register(Driver{})
+// CollectRequest starts a collect / pay-in.
+type CollectRequest struct {
+	ID       int64
+	Amount   int64
+	Currency string
+	Params   map[string]string
 }
 
-// Driver implements payagg.Driver for a JustPay-protocol channel with its own
-// JUSTPAY_* credentials, independent of the ocean driver. Refund and statement
-// endpoints are not in the integration docs we have, so they stay
-// unsupported (and unadvertised) until they are: the host falls back to a
-// manual refund record, and reconciles by querying pending orders.
-type Driver struct{ payagg.Unsupported }
-
-func (Driver) Name() string       { return name }
-func (Driver) AmountScale() int64 { return 10000 }
-func (Driver) Capabilities() []string {
-	return []string{"collect", "payout", "query", "balance"}
+// CollectResult is what the channel returns for checkout.
+type CollectResult struct {
+	ProviderRef string
+	Kind        string // redirect | qrcode | params
+	URL         string
+	QRCode      string
+	Raw         map[string]string
 }
 
-func (Driver) MapCredential(cfg map[string]string) map[string]string {
-	out := map[string]string{}
-	for k, v := range cfg {
-		switch k {
-		case "merchant_sn":
-			out["justpay_merchant_sn"] = v
-		case "api_secret":
-			out["justpay_api_secret"] = v
-		case "gateway":
-			out["justpay_gateway"] = v
-		default:
-			out[k] = v
-		}
-	}
-	return out
+// PayoutRequest starts a disbursement.
+type PayoutRequest struct {
+	ID          int64
+	Amount      int64
+	Currency    string
+	CallbackURL string
+	Params      map[string]string
 }
 
-func (Driver) ApplyParams(cfg payagg.Config, params map[string]string) payagg.Config {
-	if v := strings.TrimSpace(params["justpay_merchant_sn"]); v != "" {
-		cfg.MerchantSn = v
-	}
-	if v := strings.TrimSpace(params["justpay_api_secret"]); v != "" {
-		cfg.APISecret = v
-	}
-	if v := strings.TrimSpace(params["justpay_gateway"]); v != "" {
-		cfg.Gateway = strings.TrimRight(v, "/")
-	}
-	return cfg
+// PayoutResult is the channel's accept of a payout create.
+type PayoutResult struct {
+	ProviderRef string
+	Raw         map[string]string
 }
 
-func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.CollectRequest) (payagg.CollectResult, error) {
+// QueryRequest looks up a collect or payout.
+type QueryRequest struct {
+	PaymentID   int64
+	ProviderRef string
+	MerchantSn  string
+	Params      map[string]string
+}
+
+// QueryResult is the channel's view of an order.
+type QueryResult struct {
+	ProviderRef string
+	Status      string
+	Amount      int64
+	Currency    string
+	PaidAmount  int64
+	Fee         int64
+	Raw         map[string]string
+}
+
+// NotifyUpdate is one paid/failed transition the host should apply.
+type NotifyUpdate struct {
+	PaymentID   int64
+	ProviderRef string
+	Status      string
+	PaidAmount  int64
+	Metadata    map[string]string
+}
+
+// NotifyResult is a verified callback payload plus the HTTP body the channel expects.
+type NotifyResult struct {
+	Updates      []NotifyUpdate
+	ResponseBody string
+	StatusCode   int // 0 means 200
+}
+
+// Balance is one currency wallet row.
+type Balance struct {
+	Currency          string
+	AvailableAmount   int64
+	UnsettledAmount   int64
+	UnavailableAmount int64
+}
+
+// ConfirmParse is a verified payout-confirm callback before the host checks its DB.
+type ConfirmParse struct {
+	RecordID int64
+	Amount   int64
+	Raw      map[string]string
+}
+
+// Collect creates a pay-in order.
+func Collect(ctx context.Context, cfg Config, req CollectRequest) (CollectResult, error) {
 	if !cfg.Enabled() {
-		return payagg.CollectResult{}, fmt.Errorf("justpay: merchant credentials required")
+		return CollectResult{}, fmt.Errorf("ocean: merchant credentials required")
 	}
 	merchantTradeSn := req.Params["merchant_trade_sn"]
 	if merchantTradeSn == "" {
@@ -75,7 +110,7 @@ func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.Colle
 	if unified := req.Params["unified_bank_code"]; unified != "" {
 		mapped, ok := MapBankCode(unified)
 		if !ok {
-			return payagg.CollectResult{}, fmt.Errorf("justpay: unknown bank %q", unified)
+			return CollectResult{}, fmt.Errorf("ocean: unknown bank %q", unified)
 		}
 		bankCode = mapped
 	}
@@ -96,9 +131,9 @@ func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.Colle
 	}
 	data, err := CreatePayin(ctx, cfg, params)
 	if err != nil {
-		return payagg.CollectResult{}, err
+		return CollectResult{}, err
 	}
-	out := payagg.CollectResult{ProviderRef: data["tradeSn"], Raw: data}
+	out := CollectResult{ProviderRef: data["tradeSn"], Raw: data}
 	switch strings.ToUpper(data["payDataType"]) {
 	case "URL":
 		out.Kind = "redirect"
@@ -112,20 +147,21 @@ func (d Driver) Collect(ctx context.Context, cfg payagg.Config, req payagg.Colle
 	return out, nil
 }
 
-func (Driver) ParseCollectNotify(r *http.Request, cfg payagg.Config) (payagg.NotifyResult, error) {
+// ParseCollectNotify verifies and parses a collect callback.
+func ParseCollectNotify(r *http.Request, cfg Config) (NotifyResult, error) {
 	if err := r.ParseForm(); err != nil {
-		return payagg.NotifyResult{}, err
+		return NotifyResult{}, err
 	}
-	params := payagg.FormValues(r.PostForm)
-	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return payagg.NotifyResult{}, fmt.Errorf("justpay: bad collect signature")
+	params := FormValues(r.PostForm)
+	if !VerifySortedMD5(params, cfg.APISecret, params["sign"]) {
+		return NotifyResult{}, fmt.Errorf("ocean: bad collect signature")
 	}
 	status := mapCollectStatus(params["status"])
-	result := payagg.NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
+	result := NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
 	if status != "paid" && status != "failed" {
 		return result, nil
 	}
-	update := payagg.NotifyUpdate{
+	update := NotifyUpdate{
 		ProviderRef: params["tradeSn"],
 		Status:      status,
 		PaidAmount:  parseInt64(params["paidAmount"]),
@@ -137,26 +173,27 @@ func (Driver) ParseCollectNotify(r *http.Request, cfg payagg.Config) (payagg.Not
 			"error_msg":         params["errorMsg"],
 		},
 	}
-	if id := parsePrefixedID(params["merchantTradeSn"], "P"); id > 0 {
+	if id := ParsePrefixedID(params["merchantTradeSn"], "P"); id > 0 {
 		update.PaymentID = id
 	}
-	result.Updates = []payagg.NotifyUpdate{update}
+	result.Updates = []NotifyUpdate{update}
 	return result, nil
 }
 
-func (Driver) QueryCollect(ctx context.Context, cfg payagg.Config, req payagg.QueryRequest) (payagg.QueryResult, error) {
+// QueryCollect looks up a pay-in by merchant trade sn.
+func QueryCollect(ctx context.Context, cfg Config, req QueryRequest) (QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_trade_sn"])
 	if sn == "" && req.PaymentID > 0 {
 		sn = fmt.Sprintf("P%d", req.PaymentID)
 	}
 	if sn == "" {
-		return payagg.QueryResult{}, fmt.Errorf("justpay: merchant trade sn required")
+		return QueryResult{}, fmt.Errorf("ocean: merchant trade sn required")
 	}
 	data, err := PayinStatus(ctx, cfg, sn)
 	if err != nil {
-		return payagg.QueryResult{}, err
+		return QueryResult{}, err
 	}
-	return payagg.QueryResult{
+	return QueryResult{
 		ProviderRef: data["tradeSn"],
 		Status:      mapCollectStatus(data["status"]),
 		Amount:      parseInt64(data["amount"]),
@@ -167,9 +204,10 @@ func (Driver) QueryCollect(ctx context.Context, cfg payagg.Config, req payagg.Qu
 	}, nil
 }
 
-func (d Driver) Payout(ctx context.Context, cfg payagg.Config, req payagg.PayoutRequest) (payagg.PayoutResult, error) {
+// Payout creates a disbursement order.
+func Payout(ctx context.Context, cfg Config, req PayoutRequest) (PayoutResult, error) {
 	if !cfg.Enabled() {
-		return payagg.PayoutResult{}, fmt.Errorf("justpay: merchant credentials required")
+		return PayoutResult{}, fmt.Errorf("ocean: merchant credentials required")
 	}
 	merchantPaymentSn := req.Params["merchant_payment_sn"]
 	if merchantPaymentSn == "" {
@@ -179,7 +217,7 @@ func (d Driver) Payout(ctx context.Context, cfg payagg.Config, req payagg.Payout
 	if unified := req.Params["unified_bank_code"]; unified != "" {
 		mapped, ok := MapBankCode(unified)
 		if !ok {
-			return payagg.PayoutResult{}, fmt.Errorf("justpay: unknown bank %q", unified)
+			return PayoutResult{}, fmt.Errorf("ocean: unknown bank %q", unified)
 		}
 		bankCode = mapped
 	}
@@ -200,30 +238,31 @@ func (d Driver) Payout(ctx context.Context, cfg payagg.Config, req payagg.Payout
 		"requestContext":    req.Params["request_context"],
 		"callbackUrl":       firstNonEmpty(req.CallbackURL, req.Params["callback_url"]),
 	}
-	if err := payagg.RequireKeys(params, "accountType", "accountNo", "accountName"); err != nil {
-		return payagg.PayoutResult{}, err
+	if err := RequireKeys(params, "accountType", "accountNo", "accountName"); err != nil {
+		return PayoutResult{}, err
 	}
 	data, err := CreatePayout(ctx, cfg, params)
 	if err != nil {
-		return payagg.PayoutResult{}, err
+		return PayoutResult{}, err
 	}
-	return payagg.PayoutResult{ProviderRef: data["paymentSn"], Raw: data}, nil
+	return PayoutResult{ProviderRef: data["paymentSn"], Raw: data}, nil
 }
 
-func (Driver) ParsePayoutNotify(r *http.Request, cfg payagg.Config) (payagg.NotifyResult, error) {
+// ParsePayoutNotify verifies and parses a payout callback.
+func ParsePayoutNotify(r *http.Request, cfg Config) (NotifyResult, error) {
 	if err := r.ParseForm(); err != nil {
-		return payagg.NotifyResult{}, err
+		return NotifyResult{}, err
 	}
-	params := payagg.FormValues(r.PostForm)
-	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return payagg.NotifyResult{}, fmt.Errorf("justpay: bad payout signature")
+	params := FormValues(r.PostForm)
+	if !VerifySortedMD5(params, cfg.APISecret, params["sign"]) {
+		return NotifyResult{}, fmt.Errorf("ocean: bad payout signature")
 	}
 	status := mapPayoutStatus(params["status"])
-	result := payagg.NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
+	result := NotifyResult{ResponseBody: "SUCCESS", StatusCode: 200}
 	if status != "succeed" && status != "failed" {
 		return result, nil
 	}
-	update := payagg.NotifyUpdate{
+	update := NotifyUpdate{
 		ProviderRef: params["paymentSn"],
 		Status:      status,
 		Metadata: map[string]string{
@@ -233,26 +272,27 @@ func (Driver) ParsePayoutNotify(r *http.Request, cfg payagg.Config) (payagg.Noti
 			"error_msg":           params["errorMsg"],
 		},
 	}
-	if id := parsePrefixedID(params["merchantPaymentSn"], "O"); id > 0 {
+	if id := ParsePrefixedID(params["merchantPaymentSn"], "O"); id > 0 {
 		update.PaymentID = id
 	}
-	result.Updates = []payagg.NotifyUpdate{update}
+	result.Updates = []NotifyUpdate{update}
 	return result, nil
 }
 
-func (Driver) QueryPayout(ctx context.Context, cfg payagg.Config, req payagg.QueryRequest) (payagg.QueryResult, error) {
+// QueryPayout looks up a payout by merchant payment sn.
+func QueryPayout(ctx context.Context, cfg Config, req QueryRequest) (QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_payment_sn"])
 	if sn == "" && req.PaymentID > 0 {
 		sn = fmt.Sprintf("O%d", req.PaymentID)
 	}
 	if sn == "" {
-		return payagg.QueryResult{}, fmt.Errorf("justpay: merchant payment sn required")
+		return QueryResult{}, fmt.Errorf("ocean: merchant payment sn required")
 	}
 	data, err := PayoutStatus(ctx, cfg, sn)
 	if err != nil {
-		return payagg.QueryResult{}, err
+		return QueryResult{}, err
 	}
-	return payagg.QueryResult{
+	return QueryResult{
 		ProviderRef: data["paymentSn"],
 		Status:      mapPayoutStatus(data["status"]),
 		Amount:      parseInt64(data["amount"]),
@@ -262,14 +302,15 @@ func (Driver) QueryPayout(ctx context.Context, cfg payagg.Config, req payagg.Que
 	}, nil
 }
 
-func (Driver) Balance(ctx context.Context, cfg payagg.Config) ([]payagg.Balance, error) {
+// BalanceList returns wallet balances per currency.
+func BalanceList(ctx context.Context, cfg Config) ([]Balance, error) {
 	rows, err := FetchBalance(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]payagg.Balance, 0, len(rows))
+	out := make([]Balance, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, payagg.Balance{
+		out = append(out, Balance{
 			Currency:          fmt.Sprint(row["currency"]),
 			AvailableAmount:   asInt64(row["availableAmount"]),
 			UnsettledAmount:   asInt64(row["unsettledAmount"]),
@@ -279,17 +320,27 @@ func (Driver) Balance(ctx context.Context, cfg payagg.Config) ([]payagg.Balance,
 	return out, nil
 }
 
-func (Driver) ParsePayoutConfirm(r *http.Request, cfg payagg.Config) (payagg.ConfirmParse, error) {
+// ParsePayoutConfirm verifies a payout-confirm callback.
+func ParsePayoutConfirm(r *http.Request, cfg Config) (ConfirmParse, error) {
 	if err := r.ParseForm(); err != nil {
-		return payagg.ConfirmParse{}, err
+		return ConfirmParse{}, err
 	}
-	params := payagg.FormValues(r.PostForm)
-	if !payagg.VerifyJustPay(params, cfg.APISecret, params["sign"]) {
-		return payagg.ConfirmParse{}, fmt.Errorf("justpay: bad confirm signature")
+	params := FormValues(r.PostForm)
+	if !VerifySortedMD5(params, cfg.APISecret, params["sign"]) {
+		return ConfirmParse{}, fmt.Errorf("ocean: bad confirm signature")
 	}
-	id := parsePrefixedID(params["merchantPaymentSn"], "O")
+	id := ParsePrefixedID(params["merchantPaymentSn"], "O")
 	amount, _ := strconv.ParseInt(params["amount"], 10, 64)
-	return payagg.ConfirmParse{RecordID: id, Amount: amount, Raw: params}, nil
+	return ConfirmParse{RecordID: id, Amount: amount, Raw: params}, nil
+}
+
+// ParsePrefixedID extracts a numeric id after prefix (e.g. P123 → 123).
+func ParsePrefixedID(sn, prefix string) int64 {
+	if !strings.HasPrefix(sn, prefix) {
+		return 0
+	}
+	id, _ := strconv.ParseInt(strings.TrimPrefix(sn, prefix), 10, 64)
+	return id
 }
 
 func mapCollectStatus(status string) string {
@@ -323,14 +374,6 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-func parsePrefixedID(sn, prefix string) int64 {
-	if !strings.HasPrefix(sn, prefix) {
-		return 0
-	}
-	id, _ := strconv.ParseInt(strings.TrimPrefix(sn, prefix), 10, 64)
-	return id
 }
 
 func parseInt64(s string) int64 {

@@ -131,7 +131,7 @@ func paymentFor(r *web.Request, outTradeNo, mchID string) (payment payments.Paym
 	if err != nil {
 		return payments.Payment{}, false, err
 	}
-	if mch := envConfig(params).MchID; mch == "" || mch != mchID {
+	if mch := configFromParams(params).MchID; mch == "" || mch != mchID {
 		return payments.Payment{}, false, errors.New("wechatpay: notification is for another merchant")
 	}
 	return payment, true, nil
@@ -149,15 +149,15 @@ func decryptWithAny(configs []wechatpayplugin.Config, header http.Header, body [
 	return wechatpayplugin.Event{}, err
 }
 
-// candidates are the env merchant plus every active WeChat Pay credential the
-// request's database holds, and the platform's when tenancy is on (a tenant
-// may sell through a platform product).
+// candidates are every active WeChat Pay credential the request's database
+// holds, and the platform's when tenancy is on (a tenant may sell through a
+// platform product).
 func candidates(r *web.Request) ([]wechatpayplugin.Config, error) {
 	scopes := []context.Context{r}
 	if tenancy.Enabled(r) {
 		scopes = append(scopes, tenancy.Platform(r))
 	}
-	out := []wechatpayplugin.Config{envConfig(nil)}
+	var out []wechatpayplugin.Config
 	for _, ctx := range scopes {
 		rows, err := model.Query[payments.Credential]().
 			Where("provider", "=", providerName).
@@ -171,7 +171,7 @@ func candidates(r *web.Request) ([]wechatpayplugin.Config, error) {
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, envConfig(payments.ProviderParams(providerName, cfg, nil)))
+			out = append(out, configFromParams(payments.ProviderParams(providerName, cfg, nil)))
 		}
 	}
 	return out, nil

@@ -2,8 +2,10 @@ package smtp
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/crypt"
@@ -16,6 +18,7 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
 	"app/services"
@@ -23,6 +26,9 @@ import (
 )
 
 const (
+	KeyServers = "mail_servers" // JSON list; preferred store
+
+	// Legacy single-server keys; read once then migrated into KeyServers.
 	KeyHost        = "mail_host"
 	KeyPort        = "mail_port"
 	KeyEncryption  = "mail_encryption"
@@ -30,12 +36,14 @@ const (
 	KeyPassword    = "mail_password" // encrypted with APP_KEY
 	KeyFromAddress = "mail_from_address"
 	KeyFromName    = "mail_from_name"
-	// KeyLastError is the last delivery error, or empty after a success.
-	KeyLastError = "mail_last_error"
+	KeyLastError   = "mail_last_error"
+
+	maxServers = 10
+	rrCacheKey = "smtp:rr"
 )
 
-// Server is the workspace's own SMTP server. Its email goes there instead
-// of through the platform's mailer while the plan includes custom mail.
+// Server is one workspace SMTP account. Enabled servers are tried in
+// round-robin order with fail-over; duplicates of host+port+username are kept once.
 type Server struct {
 	Host        string `json:"host"`
 	Port        int    `json:"port"`
@@ -44,18 +52,77 @@ type Server struct {
 	HasPassword bool   `json:"has_password"`
 	FromAddress string `json:"from_address"`
 	FromName    string `json:"from_name"`
+	Enabled     bool   `json:"enabled"`
 	LastError   string `json:"last_error"`
 
 	password string
 }
 
-// loadServer returns the workspace's server; ok is false when it has none.
-func loadServer(ctx context.Context) (server Server, ok bool, err error) {
+type storedServer struct {
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Encryption  string `json:"encryption"`
+	Username    string `json:"username"`
+	Password    string `json:"password,omitempty"`
+	FromAddress string `json:"from_address"`
+	FromName    string `json:"from_name"`
+	Enabled     bool   `json:"enabled"`
+	LastError   string `json:"last_error"`
+}
+
+// loadServers returns the workspace's SMTP pool (may be empty).
+func loadServers(ctx context.Context) ([]Server, error) {
 	values, err := settings.Map(ctx)
 	if err != nil {
-		return Server{}, false, err
+		return nil, err
 	}
-	server = Server{
+	if raw := values[KeyServers]; raw != "" {
+		return decodeServers(ctx, raw)
+	}
+	return legacyServers(ctx, values)
+}
+
+func decodeServers(ctx context.Context, raw string) ([]Server, error) {
+	var stored []storedServer
+	if err := json.Unmarshal([]byte(raw), &stored); err != nil {
+		return nil, err
+	}
+	out := make([]Server, 0, len(stored))
+	for _, row := range stored {
+		server := Server{
+			Host:        row.Host,
+			Port:        row.Port,
+			Encryption:  row.Encryption,
+			Username:    row.Username,
+			HasPassword: row.Password != "",
+			FromAddress: row.FromAddress,
+			FromName:    row.FromName,
+			Enabled:     row.Enabled,
+			LastError:   row.LastError,
+		}
+		if server.Port == 0 {
+			server.Port = 587
+		}
+		if server.Encryption == "" {
+			server.Encryption = string(smtpplugin.StartTLS)
+		}
+		if server.HasPassword {
+			password, err := crypt.DecryptString(ctx, row.Password)
+			if err != nil {
+				return nil, err
+			}
+			server.password = password
+		}
+		out = append(out, server)
+	}
+	return out, nil
+}
+
+func legacyServers(ctx context.Context, values map[string]string) ([]Server, error) {
+	if values[KeyHost] == "" {
+		return nil, nil
+	}
+	server := Server{
 		Host:        values[KeyHost],
 		Port:        587,
 		Encryption:  values[KeyEncryption],
@@ -63,6 +130,7 @@ func loadServer(ctx context.Context) (server Server, ok bool, err error) {
 		HasPassword: values[KeyPassword] != "",
 		FromAddress: values[KeyFromAddress],
 		FromName:    values[KeyFromName],
+		Enabled:     true,
 		LastError:   values[KeyLastError],
 	}
 	if port, err := strconv.Atoi(values[KeyPort]); err == nil {
@@ -71,15 +139,32 @@ func loadServer(ctx context.Context) (server Server, ok bool, err error) {
 	if server.Encryption == "" {
 		server.Encryption = string(smtpplugin.StartTLS)
 	}
-	if server.Host == "" {
-		return server, false, nil
-	}
 	if server.HasPassword {
-		if server.password, err = crypt.DecryptString(ctx, values[KeyPassword]); err != nil {
-			return Server{}, false, err
+		password, err := crypt.DecryptString(ctx, values[KeyPassword])
+		if err != nil {
+			return nil, err
+		}
+		server.password = password
+	}
+	return []Server{server}, nil
+}
+
+// loadServer is the first enabled server, for tests that still check a single
+// account's last error after a failed send.
+func loadServer(ctx context.Context) (Server, bool, error) {
+	servers, err := loadServers(ctx)
+	if err != nil {
+		return Server{}, false, err
+	}
+	for _, s := range servers {
+		if s.Host != "" && s.Enabled {
+			return s, true, nil
 		}
 	}
-	return server, true, nil
+	if len(servers) > 0 && servers[0].Host != "" {
+		return servers[0], true, nil
+	}
+	return Server{}, false, nil
 }
 
 // Transport sends through the server. Only an install that allows it
@@ -105,24 +190,50 @@ func (s Server) From(fallback string) mail.Address {
 	return mail.Address{Name: name, Email: s.FromAddress}
 }
 
-// recordError keeps the outcome of the last delivery for the settings page.
-func recordError(ctx context.Context, sendErr error) error {
-	message := ""
-	if sendErr != nil {
-		message = sendErr.Error()
-		if len(message) > 500 {
-			message = message[:500]
-		}
-	}
-	current, err := settings.Get(ctx, KeyLastError, "")
-	if err != nil || current == message {
-		return err
-	}
-	return settings.Put(ctx, KeyLastError, message)
+func fingerprint(s Server) string {
+	return strings.ToLower(strings.TrimSpace(s.Host)) + "|" + strconv.Itoa(s.Port) + "|" + strings.ToLower(strings.TrimSpace(s.Username))
 }
 
-// ServerForm leaves the saved password alone when Password is empty. An
-// empty Host turns the workspace's server off.
+func dedupeServers(servers []Server) []Server {
+	seen := map[string]bool{}
+	out := make([]Server, 0, len(servers))
+	for _, s := range servers {
+		if s.Host == "" {
+			continue
+		}
+		key := fingerprint(s)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, s)
+	}
+	return out
+}
+
+func enabledServers(servers []Server) []Server {
+	out := make([]Server, 0, len(servers))
+	for _, s := range servers {
+		if s.Enabled && s.Host != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func pickStart(ctx context.Context, n int) int {
+	if n <= 1 {
+		return 0
+	}
+	total, err := tenancy.Cache(ctx).IncrementOrAdd(ctx, rrCacheKey, 1, 30*24*time.Hour)
+	if err != nil {
+		return 0
+	}
+	return int((total - 1) % int64(n))
+}
+
+// ServerForm is one account on the settings form. An empty Password keeps the
+// saved secret for the same host+port+username.
 type ServerForm struct {
 	Host        string `json:"host"`
 	Port        int    `json:"port"`
@@ -131,6 +242,7 @@ type ServerForm struct {
 	Password    string `json:"password"`
 	FromAddress string `json:"from_address" transform:"lowercase"`
 	FromName    string `json:"from_name"`
+	Enabled     bool   `json:"enabled"`
 }
 
 func (f *ServerForm) Rules() validation.Rules {
@@ -148,74 +260,190 @@ func (f *ServerForm) Rules() validation.Rules {
 	)
 }
 
+type ServersForm struct {
+	Servers []ServerForm `json:"servers"`
+}
+
+func (f *ServersForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Servers, rule.Max(maxServers)))
+}
+
 func hostName(_ context.Context, field validation.Field) error {
 	host := field.String()
 	if strings.ContainsAny(host, " /:@?#[]") {
-		return field.Fail("Enter the server's host name only, such as smtpplugin.example.com.")
+		return field.Fail("Enter the server's host name only, such as smtp.example.com.")
 	}
 	return nil
 }
 
-func saveServer(ctx context.Context, form *ServerForm) error {
-	if form.Host == "" {
-		return settings.PutMany(ctx, map[string]string{
-			KeyHost: "", KeyPort: "", KeyEncryption: "", KeyUsername: "",
-			KeyPassword: "", KeyFromAddress: "", KeyFromName: "", KeyLastError: "",
+func saveServers(ctx context.Context, forms []ServerForm) error {
+	existing, err := loadServers(ctx)
+	if err != nil {
+		return err
+	}
+	byKey := map[string]Server{}
+	for _, s := range existing {
+		byKey[fingerprint(s)] = s
+	}
+
+	stored := make([]storedServer, 0, len(forms))
+	seen := map[string]bool{}
+	for _, form := range forms {
+		if form.Host == "" {
+			continue
+		}
+		server := Server{
+			Host:        form.Host,
+			Port:        form.Port,
+			Encryption:  form.Encryption,
+			Username:    form.Username,
+			FromAddress: form.FromAddress,
+			FromName:    form.FromName,
+			Enabled:     form.Enabled,
+		}
+		key := fingerprint(server)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+
+		password := ""
+		prev, had := byKey[key]
+		if form.Username == "" {
+			password = ""
+		} else if form.Password != "" {
+			sealed, err := crypt.EncryptString(ctx, form.Password)
+			if err != nil {
+				return err
+			}
+			password = sealed
+		} else if had && prev.HasPassword {
+			sealed, err := crypt.EncryptString(ctx, prev.password)
+			if err != nil {
+				return err
+			}
+			password = sealed
+		}
+
+		stored = append(stored, storedServer{
+			Host:        server.Host,
+			Port:        server.Port,
+			Encryption:  server.Encryption,
+			Username:    server.Username,
+			Password:    password,
+			FromAddress: server.FromAddress,
+			FromName:    server.FromName,
+			Enabled:     server.Enabled,
+			LastError:   "",
+		})
+		if len(stored) >= maxServers {
+			break
+		}
+	}
+
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		return err
+	}
+	return settings.PutMany(ctx, map[string]string{
+		KeyServers:     string(raw),
+		KeyHost:        "",
+		KeyPort:        "",
+		KeyEncryption:  "",
+		KeyUsername:    "",
+		KeyPassword:    "",
+		KeyFromAddress: "",
+		KeyFromName:    "",
+		KeyLastError:   "",
+	})
+}
+
+func persistServers(ctx context.Context, servers []Server) error {
+	stored := make([]storedServer, 0, len(servers))
+	for _, s := range servers {
+		password := ""
+		if s.HasPassword || s.password != "" {
+			sealed, err := crypt.EncryptString(ctx, s.password)
+			if err != nil {
+				return err
+			}
+			password = sealed
+		}
+		stored = append(stored, storedServer{
+			Host: s.Host, Port: s.Port, Encryption: s.Encryption, Username: s.Username,
+			Password: password, FromAddress: s.FromAddress, FromName: s.FromName,
+			Enabled: s.Enabled, LastError: s.LastError,
 		})
 	}
-	values := map[string]string{
-		KeyHost:        form.Host,
-		KeyPort:        strconv.Itoa(form.Port),
-		KeyEncryption:  form.Encryption,
-		KeyUsername:    form.Username,
-		KeyFromAddress: form.FromAddress,
-		KeyFromName:    form.FromName,
-		KeyLastError:   "",
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		return err
 	}
-	if form.Username == "" {
-		values[KeyPassword] = ""
-	} else if form.Password != "" {
-		sealed, err := crypt.EncryptString(ctx, form.Password)
-		if err != nil {
-			return err
+	return settings.Put(ctx, KeyServers, string(raw))
+}
+
+func recordServerError(ctx context.Context, servers []Server, index int, sendErr error) error {
+	if index < 0 || index >= len(servers) {
+		return nil
+	}
+	message := ""
+	if sendErr != nil {
+		message = sendErr.Error()
+		if len(message) > 500 {
+			message = message[:500]
 		}
-		values[KeyPassword] = sealed
 	}
-	return settings.PutMany(ctx, values)
+	if servers[index].LastError == message {
+		return nil
+	}
+	servers[index].LastError = message
+	return persistServers(ctx, servers)
 }
 
 func UpdateServer(r *web.Request) *web.Response {
-	form, err := r.Validate[ServerForm]()
+	form, err := r.Validate[ServersForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	before, _, err := loadServer(r)
+	before, err := loadServers(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := saveServer(r, &form); err != nil {
+	if err := saveServers(r, form.Servers); err != nil {
 		return web.Fail(err)
 	}
-	after, _, err := loadServer(r)
+	after, err := loadServers(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	oplog.SetChanges(r, serverChanges(before), serverChanges(after))
-	inertia.Flash(r, "status", "Mail server saved.")
-	return web.RedirectRoute("settings.edit")
+	oplog.SetChanges(r, map[string]any{"servers": serverListChanges(before)}, map[string]any{"servers": serverListChanges(after)})
+	inertia.Flash(r, "status", "Mail servers saved.")
+	return redirectSettings(r)
 }
 
-// StoreServerTest sends a test email to the signed-in user through the
-// saved server alone, never the platform's, so its error is the server's.
+type TestForm struct {
+	Index int `json:"index"`
+}
+
+func (f *TestForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Index, rule.Min(0), rule.Max(maxServers-1)))
+}
+
+// StoreServerTest sends a test email through one saved server alone.
 func StoreServerTest(r *web.Request) *web.Response {
-	server, ok, err := loadServer(r)
+	form, err := r.Validate[TestForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !ok {
-		inertia.Flash(r, "error", "Save a mail server first.")
-		return web.RedirectRoute("settings.edit")
+	servers, err := loadServers(r)
+	if err != nil {
+		return web.Fail(err)
 	}
+	if form.Index < 0 || form.Index >= len(servers) || servers[form.Index].Host == "" {
+		inertia.Flash(r, "error", "Save a mail server first.")
+		return redirectSettings(r)
+	}
+	server := servers[form.Index]
 	user := authz.User(r)
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	email, err := mail.To(user).Render(r, mail.Message{
@@ -228,54 +456,118 @@ func StoreServerTest(r *web.Request) *web.Response {
 	email.From = server.From(site)
 
 	sendErr := server.Transport(r).Send(r, email)
-	if err := recordError(r, sendErr); err != nil {
+	if err := recordServerError(r, servers, form.Index, sendErr); err != nil {
 		return web.Fail(err)
 	}
 	if sendErr != nil {
 		inertia.Flash(r, "error", "The mail server refused the test email: "+sendErr.Error())
-		return web.RedirectRoute("settings.edit")
+		return redirectSettings(r)
 	}
 	inertia.Flash(r, "status", "Test email sent to "+user.Email+".")
+	return redirectSettings(r)
+}
+
+func redirectSettings(r *web.Request) *web.Response {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return web.RedirectRoute("platform.settings.edit")
+	}
 	return web.RedirectRoute("settings.edit")
 }
 
-func serverChanges(s Server) map[string]any {
-	return map[string]any{
-		KeyHost: s.Host, KeyPort: s.Port, KeyEncryption: s.Encryption, KeyUsername: s.Username,
-		KeyFromAddress: s.FromAddress, KeyFromName: s.FromName, "mail_password_set": s.HasPassword,
+func serverListChanges(servers []Server) []map[string]any {
+	out := make([]map[string]any, 0, len(servers))
+	for _, s := range servers {
+		out = append(out, map[string]any{
+			"host": s.Host, "port": s.Port, "encryption": s.Encryption, "username": s.Username,
+			"from_address": s.FromAddress, "from_name": s.FromName, "enabled": s.Enabled,
+			"mail_password_set": s.HasPassword,
+		})
 	}
+	return out
 }
 
-// send is the workspace mailer's hook: the workspace's own server, while its
-// plan includes custom mail and it saved one.
+// send is the workspace mailer's hook: enabled servers on a plan with custom
+// mail, tried round-robin with fail-over.
 func send(ctx context.Context, email *mail.Email) (bool, error) {
-	server, ok, err := loadServer(ctx)
+	if !features.Enabled(ctx, CustomMail) {
+		return false, nil
+	}
+	return sendPool(ctx, email)
+}
+
+// sendPlatform is the platform mailer's hook: SMTP accounts saved on the
+// platform database. With tenancy off there is only one settings table, so
+// workspace send already owns it and this returns false (env MAIL_MAILER).
+// With tenancy on, reads go through tenancy.Platform so a tenant fall-back
+// never picks up the workspace's servers.
+func sendPlatform(ctx context.Context, email *mail.Email) (bool, error) {
+	if !tenancy.Enabled(ctx) {
+		return false, nil
+	}
+	return sendPool(tenancy.Platform(ctx), email)
+}
+
+func sendPool(ctx context.Context, email *mail.Email) (bool, error) {
+	servers, err := loadServers(ctx)
 	if err != nil {
 		return false, err
 	}
-	if !ok || !features.Enabled(ctx, CustomMail) {
+	pool := enabledServers(dedupeServers(servers))
+	if len(pool) == 0 {
 		return false, nil
 	}
-	own := *email
-	own.From = server.From(email.From.Name)
-	sendErr := server.Transport(ctx).Send(ctx, &own)
-	if err := recordError(ctx, sendErr); err != nil {
-		laravel.Report(ctx, err)
+	start := pickStart(ctx, len(pool))
+	var last error
+	for i := 0; i < len(pool); i++ {
+		idx := (start + i) % len(pool)
+		server := pool[idx]
+		own := *email
+		own.From = server.From(email.From.Name)
+		sendErr := server.Transport(ctx).Send(ctx, &own)
+		fullIdx := indexOfServer(servers, server)
+		if err := recordServerError(ctx, servers, fullIdx, sendErr); err != nil {
+			laravel.Report(ctx, err)
+		}
+		if sendErr != nil {
+			last = sendErr
+			continue
+		}
+		return true, nil
 	}
-	return true, sendErr
+	return true, last
 }
 
-// serverSection is the server's form on Settings, on plans with custom mail.
+func indexOfServer(servers []Server, want Server) int {
+	key := fingerprint(want)
+	for i, s := range servers {
+		if fingerprint(s) == key {
+			return i
+		}
+	}
+	return -1
+}
+
+// serverSection is the servers form on tenant Settings (custom_mail plans).
 var serverSection = module.Section{
 	Page: "settings",
 	Props: func(r *web.Request) (any, error) {
 		if !features.Enabled(r, CustomMail) {
 			return nil, nil
 		}
-		server, _, err := loadServer(r)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"server": server}, nil
+		return serversProps(r)
 	},
+}
+
+// platformServerSection is the same form on platform Settings (no plan gate).
+var platformServerSection = module.Section{
+	Page:  "settings",
+	Props: serversProps,
+}
+
+func serversProps(r *web.Request) (any, error) {
+	servers, err := loadServers(r)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"servers": servers}, nil
 }

@@ -8,21 +8,22 @@ import (
 )
 
 // CatalogPricesEnabled reports whether any payment provider can list
-// subscription catalog prices (Stripe when STRIPE_SECRET_KEY is set).
-func CatalogPricesEnabled() bool {
+// subscription catalog prices for ctx.
+func CatalogPricesEnabled(ctx context.Context) bool {
 	for _, p := range module.PaymentProviders() {
-		if p.Prices != nil && p.Enabled != nil && p.Enabled() {
-			return true
+		if p.Prices == nil || !providerReady(ctx, p) {
+			continue
 		}
+		return true
 	}
 	return false
 }
 
 // CatalogPricesURL is a dashboard link to create or browse catalog prices,
 // or empty when no enabled provider exposes one.
-func CatalogPricesURL() string {
+func CatalogPricesURL(ctx context.Context) string {
 	for _, p := range module.PaymentProviders() {
-		if p.PricesURL == nil || p.Enabled == nil || !p.Enabled() {
+		if p.PricesURL == nil || !providerReady(ctx, p) {
 			continue
 		}
 		if u := strings.TrimSpace(p.PricesURL()); u != "" {
@@ -32,13 +33,23 @@ func CatalogPricesURL() string {
 	return ""
 }
 
+func providerReady(ctx context.Context, p module.PaymentProvider) bool {
+	if p.Configured != nil {
+		return p.Configured(ctx)
+	}
+	if p.Enabled != nil {
+		return p.Enabled()
+	}
+	return true
+}
+
 // CatalogPrices returns active recurring prices from every enabled provider
 // that exposes them. A provider error is ignored so the form still loads.
 // Always returns a non-nil slice for stable Inertia props.
 func CatalogPrices(ctx context.Context) []module.PaymentPrice {
 	out := []module.PaymentPrice{}
 	for _, p := range module.PaymentProviders() {
-		if p.Prices == nil || p.Enabled == nil || !p.Enabled() {
+		if p.Prices == nil || !providerReady(ctx, p) {
 			continue
 		}
 		list, err := p.Prices(ctx)
@@ -64,7 +75,7 @@ func LookupCatalogPrice(ctx context.Context, id string) (module.PaymentPrice, bo
 		}
 	}
 	for _, p := range module.PaymentProviders() {
-		if p.Price == nil || p.Enabled == nil || !p.Enabled() {
+		if p.Price == nil || !providerReady(ctx, p) {
 			continue
 		}
 		price, err := p.Price(ctx, id)

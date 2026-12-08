@@ -1,5 +1,6 @@
 // Package smtp wires plugins/smtp into the app: the platform's SMTP mailer
-// (MAIL_MAILER=smtp) and a workspace's own mail server.
+// (Settings pool, else MAIL_MAILER / env SMTP_HOST), and a workspace's own
+// mail servers (Settings; round-robin with fail-over).
 package smtp
 
 import (
@@ -24,7 +25,12 @@ var Module = module.Module{
 		Routes:   routes,
 		Sections: []module.Section{serverSection},
 	},
+	Platform: module.Console{
+		Routes:   platformRoutes,
+		Sections: []module.Section{platformServerSection},
+	},
 	WorkspaceMail: send,
+	PlatformMail:  sendPlatform,
 }
 
 // A mail server sees every password reset link, so it takes the permission
@@ -38,5 +44,16 @@ func routes(route *routing.Router) {
 		route.Put("/settings/mail-server", UpdateServer).Name("smtp.server.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "mail-server-test")).
 			Post("/settings/mail-server/test", StoreServerTest).Name("smtp.server.test")
+	})
+}
+
+func platformRoutes(route *routing.Router) {
+	route.Middleware(
+		authz.Permission{Slug: "settings.manage"},
+		authz.Permission{Slug: "security.manage"},
+	).Group(func(route *routing.Router) {
+		route.Put("/platform/settings/mail-server", UpdateServer).Name("platform.smtp.server.update")
+		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-mail-server-test")).
+			Post("/platform/settings/mail-server/test", StoreServerTest).Name("platform.smtp.server.test")
 	})
 }
