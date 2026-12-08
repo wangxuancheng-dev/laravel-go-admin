@@ -6,7 +6,6 @@ import (
 	"context"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -14,7 +13,6 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/actions"
 	"app/authz"
 	"app/commands"
 	"app/internal/tenancy"
@@ -25,9 +23,10 @@ import (
 const lockFor = time.Hour
 
 type taskRow struct {
-	Name       string                   `json:"name"`
-	Expression string                   `json:"expression"`
-	LastRun    *models.ScheduledTaskRun `json:"last_run"`
+	Name        string                   `json:"name"`
+	Expression  string                   `json:"expression"`
+	Description string                   `json:"description"`
+	LastRun     *models.ScheduledTaskRun `json:"last_run"`
 }
 
 type runRow struct {
@@ -38,6 +37,7 @@ type runRow struct {
 	DurationMs   int64     `json:"duration_ms"`
 	Success      bool      `json:"success"`
 	Error        *string   `json:"error"`
+	Output       *string   `json:"output"`
 	Trigger      string    `json:"trigger"`
 	OperatorID   *int64    `json:"operator_id"`
 	OperatorName *string   `json:"operator_name"`
@@ -64,7 +64,7 @@ func Index(r *web.Request) *web.Response {
 			Where("task_name", "=", def.Name).
 			OrderByDesc("id").
 			First(platform)
-		row := taskRow{Name: def.Name, Expression: def.Expression}
+		row := taskRow{Name: def.Name, Expression: def.Expression, Description: def.Description}
 		switch {
 		case err == nil:
 			row.LastRun = &last
@@ -92,7 +92,7 @@ func Show(r *web.Request) *web.Response {
 		LeftJoin("users as u", "u.id", "=", "r.operator_id").
 		Select(
 			"r.id", "r.task_name", "r.started_at", "r.finished_at",
-			"r.duration_ms", "r.success", "r.error", "r.trigger",
+			"r.duration_ms", "r.success", "r.error", "r.output", "r.trigger",
 			"r.operator_id", "u.name as operator_name",
 			"r.created_at", "r.updated_at",
 		).
@@ -110,7 +110,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("platform/scheduled-tasks/Show", inertia.Props{
-		"task":    taskRow{Name: def.Name, Expression: def.Expression},
+		"task":    taskRow{Name: def.Name, Expression: def.Expression, Description: def.Description},
 		"runs":    page.WithQueryString(),
 		"success": q.Success,
 	})
@@ -129,9 +129,8 @@ func Run(r *web.Request) *web.Response {
 	lock := tenancy.Cache(platform).Lock("scheduled-task:"+def.Name, lockFor)
 	var runErr error
 	ran, err := lock.Run(platform, func(ctx context.Context) error {
-		started := date.Now(ctx)
-		runErr = def.Run(ctx)
-		return actions.RecordScheduledTaskRun(ctx, def.Name, started, date.Now(ctx), runErr, models.TaskTriggerManual, operator, actions.ScheduledTaskRunKeep(def.Expression))
+		runErr = commands.RunTask(ctx, def, models.TaskTriggerManual, operator)
+		return nil
 	})
 	switch {
 	case err != nil:

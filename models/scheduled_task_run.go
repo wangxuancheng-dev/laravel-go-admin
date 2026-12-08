@@ -17,6 +17,7 @@ type ScheduledTaskRun struct {
 	DurationMs int64     `json:"duration_ms"`
 	Success    bool      `json:"success"`
 	Error      *string   `json:"error"`
+	Output     *string   `json:"output"`
 	Trigger    string    `json:"trigger"`
 	OperatorID *int64    `json:"operator_id"`
 	CreatedAt  time.Time `json:"created_at"`

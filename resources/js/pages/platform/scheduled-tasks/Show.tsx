@@ -5,6 +5,7 @@ import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
@@ -17,7 +18,7 @@ export default function ScheduledTasksShow({
     runs,
     success = '',
 }: {
-    task: Pick<ScheduledTask, 'name' | 'expression'>;
+    task: Pick<ScheduledTask, 'name' | 'expression' | 'description'>;
     runs: CursorPaginator<ScheduledTaskRun>;
     success?: string;
 }) {
@@ -52,6 +53,10 @@ export default function ScheduledTasksShow({
                 header: t('By'),
                 cell: (info) => info.getValue() || t('System'),
             }),
+            column.accessor('output', {
+                header: t('Output'),
+                cell: (info) => <RunOutput value={info.getValue()} preview={320} />,
+            }),
             column.accessor('error', {
                 header: t('Error'),
                 cell: (info) => <span className="block max-w-md text-xs break-words">{info.getValue() || '-'}</span>,
@@ -66,7 +71,10 @@ export default function ScheduledTasksShow({
             breadcrumbs={[{ label: t('Scheduled tasks'), href: '/platform/scheduled-tasks' }, { label: task.name }]}
         >
             <div className="space-y-4">
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(task.expression)}</p>
+                <div className="space-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    <p>{t(task.expression)}</p>
+                    {task.description ? <p>{t(task.description)}</p> : null}
+                </div>
                 <ListFilters
                     list={list}
                     fields={{

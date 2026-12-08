@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -28,7 +29,9 @@ type TaskDef struct {
 	Name string
 	// Expression describes the frequency for operators, such as "Daily at 03:00".
 	Expression string
-	Run        func(context.Context) error
+	// Description is a short operator-facing summary of what the task does.
+	Description string
+	Run         func(context.Context) error
 
 	every func(*schedule.Task) *schedule.Task
 }
@@ -36,15 +39,15 @@ type TaskDef struct {
 // Tasks lists the scheduled tasks in the order they are registered.
 func Tasks() []TaskDef {
 	return []TaskDef{
-		{Name: "prune-operation-logs", Expression: "Daily", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
-		{Name: "prune-security-logs", Expression: "Daily", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
-		{Name: "backup-tenants", Expression: "Daily at 03:00", Run: BackupTenants, every: dailyAt("03:00")},
-		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
-		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
-		{Name: "purge-media-trash", Expression: "Daily", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
-		{Name: "prune-orphan-media", Expression: "Daily", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
-		{Name: "roll-up-tenant-usage", Expression: "Hourly", Run: metering.RollUp, every: (*schedule.Task).Hourly},
-		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Run: RemindEndingPlans, every: dailyAt("09:00")},
+		{Name: "prune-operation-logs", Expression: "Daily", Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
+		{Name: "prune-security-logs", Expression: "Daily", Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
+		{Name: "backup-tenants", Expression: "Daily at 03:00", Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
+		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Description: "Removes SQLite tenant database files that no tenant record uses anymore.", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
+		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Description: "Deletes incomplete media upload chunks left behind by abandoned uploads.", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
+		{Name: "purge-media-trash", Expression: "Daily", Description: "Permanently deletes media that has stayed in the trash past retention.", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
+		{Name: "prune-orphan-media", Expression: "Daily", Description: "Deletes stored media objects that no file or size variant row points to.", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
+		{Name: "roll-up-tenant-usage", Expression: "Hourly", Description: "Copies each ready tenant's daily API counters into the platform usage table.", Run: rollUpTenantUsage, every: (*schedule.Task).Hourly},
+		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Description: "Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.", Run: RemindEndingPlans, every: dailyAt("09:00")},
 	}
 }
 
@@ -58,11 +61,26 @@ func TaskByName(name string) (TaskDef, bool) {
 	return TaskDef{}, false
 }
 
+// RunTask executes a scheduled task and stores its result, including any
+// lines the task wrote with actions.WriteRunOutput.
+func RunTask(ctx context.Context, def TaskDef, trigger string, operator *models.User) error {
+	ctx = actions.WithRunOutput(ctx)
+	started := date.Now(ctx)
+	runErr := def.Run(ctx)
+	if err := actions.RecordScheduledTaskRun(ctx, def.Name, started, date.Now(ctx), runErr, trigger, operator, actions.ScheduledTaskRunKeep(def.Expression), actions.RunOutput(ctx)); err != nil {
+		laravel.Report(ctx, err)
+	}
+	return runErr
+}
+
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	for _, task := range Tasks() {
+		def := task
 		// OnOneRunner: with schedule:work on several servers, each task still
 		// runs once (the lock lives in the shared cache).
-		task.every(s.Call(task.Name, task.Run)).OnOneRunner()
+		def.every(s.Call(def.Name, func(ctx context.Context) error {
+			return RunTask(ctx, def, models.TaskTriggerCron, nil)
+		})).OnOneRunner()
 	}
 }
 
@@ -75,62 +93,109 @@ func dailyAt(at string) func(*schedule.Task) *schedule.Task {
 func pruneOperationLogs(ctx context.Context) error {
 	days := logretention.Load(ctx).OperationDays
 	if tenancy.Enabled(ctx) {
-		if _, err := oplog.Prune(ctx, time.Duration(days)*24*time.Hour); err != nil {
+		n, err := oplog.Prune(ctx, time.Duration(days)*24*time.Hour)
+		if err != nil {
 			return err
 		}
+		actions.WriteRunOutput(ctx, "platform: pruned %d operation logs (keep %d days)", n, days)
 	}
-	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+	queued := 0
+	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		days := logretention.Load(ctx).OperationDays
-		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
-		return err
+		if _, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days}); err != nil {
+			return err
+		}
+		queued++
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "queued prune-operation-logs for %d tenants", queued)
+	return nil
 }
 
 func pruneSecurityLogs(ctx context.Context) error {
 	days := logretention.Load(ctx).SecurityDays
 	if tenancy.Enabled(ctx) {
-		if _, err := seclog.Prune(ctx, time.Duration(days)*24*time.Hour); err != nil {
+		n, err := seclog.Prune(ctx, time.Duration(days)*24*time.Hour)
+		if err != nil {
 			return err
 		}
+		actions.WriteRunOutput(ctx, "platform: pruned %d security logs (keep %d days)", n, days)
 	}
-	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+	queued := 0
+	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		days := logretention.Load(ctx).SecurityDays
-		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
-		return err
+		if _, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days}); err != nil {
+			return err
+		}
+		queued++
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "queued prune-security-logs for %d tenants", queued)
+	return nil
 }
 
 func pruneOrphanTenantDatabases(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
+		actions.WriteRunOutput(ctx, "tenancy off; nothing to prune")
 		return nil
 	}
-	_, err := tenants.PruneOrphanDatabases(ctx)
-	return err
+	n, err := tenants.PruneOrphanDatabases(ctx)
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "deleted %d orphan tenant database files", n)
+	return nil
 }
 
 func pruneAbandonedMediaChunks(ctx context.Context) error {
-	return eachMediaLibrary(ctx, media.PruneAbandonedChunks)
+	return eachMediaLibrary(ctx, "abandoned media chunks", media.PruneAbandonedChunks)
 }
 
 func purgeMediaTrash(ctx context.Context) error {
-	return eachMediaLibrary(ctx, media.PurgeTrash)
+	return eachMediaLibrary(ctx, "trashed media", media.PurgeTrash)
 }
 
 func pruneOrphanMedia(ctx context.Context) error {
-	return eachMediaLibrary(ctx, media.PruneOrphanObjects)
+	return eachMediaLibrary(ctx, "orphan media objects", media.PruneOrphanObjects)
+}
+
+func rollUpTenantUsage(ctx context.Context) error {
+	if err := metering.RollUp(ctx); err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "rolled up tenant API usage")
+	return nil
 }
 
 // eachMediaLibrary runs task on the app's own media library, or with tenancy
 // on, on every tenant's.
-func eachMediaLibrary(ctx context.Context, task func(context.Context) (int, error)) error {
+func eachMediaLibrary(ctx context.Context, label string, task func(context.Context) (int, error)) error {
 	if !tenancy.Enabled(ctx) {
-		_, err := task(ctx)
-		return err
+		n, err := task(ctx)
+		if err != nil {
+			return err
+		}
+		actions.WriteRunOutput(ctx, "removed %d %s", n, label)
+		return nil
 	}
-	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		_, err := task(ctx)
+	total, tenants := 0, 0
+	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		tenants++
+		n, err := task(ctx)
+		total += n
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "removed %d %s across %d tenants", total, label, tenants)
+	return nil
 }
 
 // BackupTenants queues a backup of every ready tenant when TENANT_BACKUP_DAILY
@@ -138,6 +203,7 @@ func eachMediaLibrary(ctx context.Context, task func(context.Context) (int, erro
 // tenant busy with another operation is skipped until the next run.
 func BackupTenants(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) || !tenancy.ConfigFrom(ctx).BackupDaily {
+		actions.WriteRunOutput(ctx, "daily tenant backups off; nothing queued")
 		return nil
 	}
 	ready, err := model.Query[models.Tenant]().Where("status", "=", models.TenantReady).OrderBy("id").Get(ctx)
@@ -146,12 +212,19 @@ func BackupTenants(ctx context.Context) error {
 	}
 
 	var errs []error
+	queued, skipped := 0, 0
 	for _, tenant := range ready {
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)
-		if err != nil && !errors.Is(err, jobs.ErrTenantBusy) {
+		switch {
+		case errors.Is(err, jobs.ErrTenantBusy):
+			skipped++
+		case err != nil:
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
+		default:
+			queued++
 		}
 	}
+	actions.WriteRunOutput(ctx, "queued %d backups, skipped busy %d", queued, skipped)
 	return errors.Join(errs...)
 }
 
@@ -162,11 +235,13 @@ func BackupTenants(ctx context.Context) error {
 // tenant; each ready tenant's billing managers hear about their own.
 func RemindEndingPlans(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
+		actions.WriteRunOutput(ctx, "tenancy off; nothing to remind")
 		return nil
 	}
 	platform := tenancy.Platform(ctx)
 	now := date.Now(ctx).UTC().Truncate(time.Hour)
 	var errs []error
+	reminded := 0
 	for _, days := range []int{7, 1} {
 		to := now.AddDate(0, 0, days)
 		ending, err := tenants.EndingBetween(model.Query[models.Tenant](), to.AddDate(0, 0, -1), to).OrderBy("id").Get(platform)
@@ -176,9 +251,12 @@ func RemindEndingPlans(ctx context.Context) error {
 		for _, tenant := range ending {
 			if err := remindEndingPlan(ctx, tenant); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
+				continue
 			}
+			reminded++
 		}
 	}
+	actions.WriteRunOutput(ctx, "sent plan-ending reminders for %d tenants", reminded)
 	return errors.Join(errs...)
 }
 

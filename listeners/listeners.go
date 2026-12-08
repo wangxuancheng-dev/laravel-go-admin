@@ -15,7 +15,6 @@ var All = []laravel.Listener{
 	laravel.Listen(DeliverWebhooks),
 	laravel.Listen(WelcomeNewUser),
 	laravel.Listen(NotifyOperatorsOfFailedOperation),
-	laravel.Listen(RecordScheduledTask),
 }
 
 // DeliverWebhooks reports its own failure instead of returning it: an error

@@ -502,6 +502,25 @@ export const zh: Record<string, string> = {
     'No runs yet.': '暂无执行记录。',
     'All results': '全部结果',
     Trigger: '触发方式',
+    Output: '输出',
+    'Show more': '展开',
+    'Show less': '收起',
+    'Deletes old operation logs on the platform and queues the same prune for each tenant.':
+        '删除平台过期操作日志，并为每个租户排队执行同样的清理。',
+    'Deletes old security logs on the platform and queues the same prune for each tenant.':
+        '删除平台过期安全日志，并为每个租户排队执行同样的清理。',
+    'Queues a database backup for every ready tenant when daily backups are enabled.':
+        '在开启每日备份时，为每个就绪租户排队创建数据库备份。',
+    'Removes SQLite tenant database files that no tenant record uses anymore.':
+        '删除已无租户记录引用的 SQLite 租户数据库文件。',
+    'Deletes incomplete media upload chunks left behind by abandoned uploads.': '删除中断上传遗留的未完成媒体分片。',
+    'Permanently deletes media that has stayed in the trash past retention.': '永久删除超过保留期的回收站媒体。',
+    'Deletes stored media objects that no file or size variant row points to.':
+        '删除没有任何文件或尺寸变体引用的存储对象。',
+    "Copies each ready tenant's daily API counters into the platform usage table.":
+        '将每个就绪租户的每日 API 计数汇总到平台用量表。',
+    'Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.':
+        '在套餐或试用还剩 7 天或 1 天时通知运营与账单管理员。',
     'Task finished.': '任务已执行完毕。',
     'The task failed. Its result is in the list.': '任务执行失败，结果见列表。',
     'The task is already running.': '该任务正在运行。',

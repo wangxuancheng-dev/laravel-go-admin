@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
+import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -58,6 +59,14 @@ export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] 
                     </Link>
                 ),
             }),
+            column.accessor('description', {
+                header: t('Description'),
+                cell: (info) => (
+                    <span className="block max-w-md text-sm text-zinc-600 dark:text-zinc-300">
+                        {t(info.getValue())}
+                    </span>
+                ),
+            }),
             column.accessor('expression', {
                 header: t('Schedule'),
                 cell: (info) => t(info.getValue()),
@@ -96,6 +105,7 @@ export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] 
                                     {run.trigger === 'manual' ? t('Manual') : t('Scheduler')}
                                 </span>
                             </div>
+                            {run.output ? <RunOutput value={run.output} preview={160} /> : null}
                             {run.error && <span className="block max-w-md text-xs break-words">{run.error}</span>}
                         </div>
                     );

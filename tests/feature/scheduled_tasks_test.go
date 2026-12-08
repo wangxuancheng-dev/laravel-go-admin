@@ -1,8 +1,10 @@
 package feature_test
 
 import (
+	"context"
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +14,6 @@ import (
 
 	"app/actions"
 	"app/commands"
-	"app/listeners"
 	"app/models"
 )
 
@@ -40,9 +41,10 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	first := commands.Tasks()[0]
 	message := "disk full"
+	output := "pruned 3 rows"
 	run := models.ScheduledTaskRun{
 		TaskName: first.Name, StartedAt: time.Now().Add(-time.Minute), FinishedAt: time.Now(),
-		DurationMs: 60000, Success: false, Error: &message, Trigger: models.TaskTriggerCron,
+		DurationMs: 60000, Success: false, Error: &message, Output: &output, Trigger: models.TaskTriggerCron,
 	}
 	if err := model.Create(client.Context(), &run); err != nil {
 		t.Fatal(err)
@@ -54,7 +56,9 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 			props.Count("tasks", len(commands.Tasks()))
 			props.Equals("tasks.0.name", first.Name)
 			props.Equals("tasks.0.expression", first.Expression)
+			props.Equals("tasks.0.description", first.Description)
 			props.Equals("tasks.0.last_run.error", message)
+			props.Equals("tasks.0.last_run.output", output)
 			props.Equals("tasks.0.last_run.trigger", models.TaskTriggerCron)
 			props.Equals("tasks.0.last_run.success", false)
 		})
@@ -63,25 +67,32 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 func TestSchedulerRunsAreRecorded(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
-	task := schedule.TaskInfo{Name: "prune-security-logs"}
-
-	if err := listeners.RecordScheduledTask(ctx, schedule.TaskFinished{Result: schedule.Result{Task: task, Duration: time.Second}}); err != nil {
-		t.Fatal(err)
-	}
-	failure := schedule.Result{Task: task, Err: errors.New("queue is down"), ExitCode: -1}
-	if err := listeners.RecordScheduledTask(ctx, schedule.TaskFinished{Result: failure}); err != nil {
-		t.Fatal(err)
+	def, ok := commands.TaskByName("prune-security-logs")
+	if !ok {
+		t.Fatal("prune-security-logs missing")
 	}
 
-	runs, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", task.Name).OrderBy("id").Get(ctx)
+	if err := commands.RunTask(ctx, def, models.TaskTriggerCron, nil); err != nil {
+		t.Fatal(err)
+	}
+	failing := def
+	failing.Run = func(context.Context) error { return errors.New("queue is down") }
+	if err := commands.RunTask(ctx, failing, models.TaskTriggerCron, nil); err == nil {
+		t.Fatal("expected failing task error")
+	}
+
+	runs, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", def.Name).OrderBy("id").Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(runs) != 2 {
 		t.Fatalf("recorded %d runs, want 2", len(runs))
 	}
-	if !runs[0].Success || runs[0].Error != nil || runs[0].Trigger != models.TaskTriggerCron || runs[0].DurationMs != 1000 {
+	if !runs[0].Success || runs[0].Error != nil || runs[0].Trigger != models.TaskTriggerCron {
 		t.Fatalf("unexpected successful run: %+v", runs[0])
+	}
+	if runs[0].Output == nil || !strings.Contains(*runs[0].Output, "queued prune-security-logs") {
+		t.Fatalf("expected run output, got %+v", runs[0].Output)
 	}
 	if runs[1].Success || runs[1].Error == nil || *runs[1].Error != "queue is down" {
 		t.Fatalf("unexpected failed run: %+v", runs[1])
@@ -99,7 +110,7 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily")); err != nil {
+	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -110,6 +121,29 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 	if len(runs) != 1 || runs[0].ID == old.ID {
 		t.Fatalf("expected only the new run, got %+v", runs)
 	}
+}
+
+func TestScheduledTaskRunOutputIsTruncated(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	ctx := client.Context()
+	long := strings.Repeat("x", 9000)
+	if err := actions.RecordScheduledTaskRun(ctx, "prune-orphan-media", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), long); err != nil {
+		t.Fatal(err)
+	}
+	run, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", "prune-orphan-media").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Output == nil || len(*run.Output) > 8000 || !strings.HasSuffix(*run.Output, "… (truncated)") {
+		t.Fatalf("expected truncated output, got len=%d value=%q", len(ptrStr(run.Output)), ptrStr(run.Output))
+	}
+}
+
+func ptrStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
@@ -138,7 +172,7 @@ func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
 		t.Fatalf("second keep = %v, want 1 day", got)
 	}
 
-	if err := actions.RecordScheduledTaskRun(ctx, name, time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, keep); err != nil {
+	if err := actions.RecordScheduledTaskRun(ctx, name, time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, keep, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -166,6 +200,9 @@ func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
 	if !run.Success || run.Trigger != models.TaskTriggerManual || run.OperatorID == nil || *run.OperatorID != admin.ID {
 		t.Fatalf("unexpected manual run: %+v", run)
 	}
+	if run.Output == nil || !strings.Contains(*run.Output, "queued prune-security-logs") {
+		t.Fatalf("expected manual run output, got %+v", run.Output)
+	}
 
 	as.Post(scheduledTasksURL+"/no-such-task/run", url.Values{}).AssertNotFound()
 }
@@ -174,9 +211,10 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	name := "prune-security-logs"
+	output := "queued prune-security-logs for 1 tenants"
 	older := models.ScheduledTaskRun{
 		TaskName: name, StartedAt: time.Now().Add(-2 * time.Minute), FinishedAt: time.Now().Add(-2 * time.Minute),
-		DurationMs: 10, Success: true, Trigger: models.TaskTriggerCron,
+		DurationMs: 10, Success: true, Output: &output, Trigger: models.TaskTriggerCron,
 	}
 	newer := models.ScheduledTaskRun{
 		TaskName: name, StartedAt: time.Now().Add(-time.Minute), FinishedAt: time.Now().Add(-time.Minute),
@@ -198,6 +236,7 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("task.name", name)
 			props.Equals("task.expression", "Daily")
+			props.Equals("task.description", "Deletes old security logs on the platform and queues the same prune for each tenant.")
 			props.Count("runs.data", 2)
 			props.Equals("runs.data.0.id", newer.ID)
 			props.Equals("runs.data.0.success", false)
@@ -205,6 +244,7 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 			props.Equals("runs.data.0.operator_name", admin.Name)
 			props.Equals("runs.data.1.id", older.ID)
 			props.Equals("runs.data.1.success", true)
+			props.Equals("runs.data.1.output", output)
 			props.Equals("runs.data.1.operator_name", nil)
 		})
 
