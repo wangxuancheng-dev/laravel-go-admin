@@ -1,16 +1,28 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useMemo } from 'react';
 
-import { SwitchField, TextField } from '@/components/form-fields';
+import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useCurrencies } from '@/lib/currencies';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
+import { stripePriceSelectOptions, type StripePriceOption } from '@/lib/stripe-prices';
 import type { PlanAddon } from '@/types';
 
-export default function AddonForm({ addon, addons }: { addon: PlanAddon | null; addons: PlanAddon[] }) {
+export default function AddonForm({
+    addon,
+    addons,
+    stripe_prices = [],
+}: {
+    addon: PlanAddon | null;
+    addons: PlanAddon[];
+    stripe_prices?: StripePriceOption[];
+}) {
     const t = useT();
+    const currencies = useCurrencies();
     const form = useForm({
         slug: addon?.slug ?? '',
         name: addon?.name ?? '',
@@ -20,6 +32,11 @@ export default function AddonForm({ addon, addons }: { addon: PlanAddon | null; 
         sort: addon?.sort ?? (addons.at(-1)?.sort ?? 0) + 10,
     });
     useUnsavedChanges(form.isDirty && !form.processing);
+
+    const stripePriceOptions = useMemo(
+        () => stripePriceSelectOptions(stripe_prices, currencies),
+        [stripe_prices, currencies],
+    );
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -54,13 +71,12 @@ export default function AddonForm({ addon, addons }: { addon: PlanAddon | null; 
                             onChange={(e) => form.setData('slug', e.target.value)}
                             error={form.errors.slug}
                         />
-                        <TextField
+                        <SelectField
                             id="stripe_price"
-                            label={t('Stripe price ID')}
-                            placeholder="price_..."
-                            required
+                            label={t('Stripe price')}
                             value={form.data.stripe_price}
-                            onChange={(e) => form.setData('stripe_price', e.target.value)}
+                            onChange={(value) => form.setData('stripe_price', value)}
+                            options={stripePriceOptions}
                             error={form.errors.stripe_price}
                         />
                         <TextField

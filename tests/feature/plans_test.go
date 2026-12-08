@@ -95,6 +95,56 @@ func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
 	client.AssertDatabaseHas("tenants", db.Values{"code": "acme", "plan": "team"})
 }
 
+func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
+	_ = fakeStripe(t)
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	as := client.ActingAs(&admin)
+
+	as.Get(platformURL+"/platform/plans/create").AssertOK().
+		AssertInertia("platform/plans/Form").
+		AssertProp("stripe_prices.0.id", "price_team").
+		AssertProp("stripe_prices.0.currency", "usd")
+
+	as.Post(platformURL+"/platform/plans", url.Values{
+		"slug": {"usd-plan"}, "name": {"USD plan"}, "based_on": {"pro"},
+		"stripe_price": {"price_team"}, "pay_currency": {"cny"}, "self_serve": {"1"},
+	}).AssertInvalid("stripe_price")
+
+	as.Post(platformURL+"/platform/plans", url.Values{
+		"slug": {"usd-plan"}, "name": {"USD plan"}, "based_on": {"pro"},
+		"stripe_price": {"price_missing"}, "pay_currency": {"usd"}, "self_serve": {"1"},
+	}).AssertInvalid("stripe_price")
+
+	as.Post(platformURL+"/platform/plans", url.Values{
+		"slug": {"usd-plan"}, "name": {"USD plan"}, "based_on": {"pro"},
+		"stripe_price": {"price_team"}, "pay_currency": {"usd"}, "self_serve": {"1"},
+	}).AssertRedirect("/platform/plans")
+	client.AssertDatabaseHas("plans", db.Values{
+		"slug": "usd-plan", "stripe_price": "price_team", "pay_currency": "usd",
+	})
+
+	as.Post(platformURL+"/platform/plans", url.Values{
+		"slug": {"cny-plan"}, "name": {"CNY plan"}, "based_on": {"pro"},
+		"stripe_price": {"price_cny"}, "pay_currency": {"cny"}, "self_serve": {"1"},
+	}).AssertRedirect("/platform/plans")
+}
+
+func TestPlanFormAllowsStripePriceWhenStripeIsOff(t *testing.T) {
+	t.Setenv("STRIPE_SECRET_KEY", "")
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	as := client.ActingAs(&admin)
+
+	as.Get(platformURL+"/platform/plans/create").AssertOK().
+		AssertInertia("platform/plans/Form").
+		AssertProp("stripe_prices", []any{})
+
+	as.Post(platformURL+"/platform/plans", url.Values{
+		"slug": {"manual"}, "name": {"Manual"}, "based_on": {"pro"},
+		"stripe_price": {"price_manual"}, "self_serve": {"1"},
+	}).AssertRedirect("/platform/plans")
+	client.AssertDatabaseHas("plans", db.Values{"slug": "manual", "stripe_price": "price_manual"})
+}
+
 func findPlan(t *testing.T, client *laraveltest.Client, slug string) models.Plan {
 	t.Helper()
 	plan, err := model.Query[models.Plan]().Where("slug", "=", slug).First(client.Context())

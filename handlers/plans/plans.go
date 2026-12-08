@@ -44,7 +44,7 @@ func (f *Form) Rules() validation.Rules {
 		)),
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.BasedOn, rule.When(creating, rule.Required, knownPlan)),
-		rule.Field(&f.StripePrice, rule.Max(100), rule.When(f.StripePrice != "", priced)),
+		rule.Field(&f.StripePrice, rule.Max(100), rule.When(f.StripePrice != "", priced), rule.Func(f.stripePriceOK)),
 		rule.Field(&f.PayAmount, rule.Min(0), rule.Max(1_000_000_000)),
 		rule.Field(&f.PayCurrency, rule.Max(20), rule.When(f.PayAmount > 0, rule.Required), rule.Func(planCurrencyOK)),
 		rule.Field(&f.PayPeriodUnit, rule.In("", models.PayPeriodDay, models.PayPeriodMonth, models.PayPeriodQuarter, models.PayPeriodYear)),
@@ -68,10 +68,30 @@ func planCurrencyOK(ctx context.Context, field validation.Field) error {
 	return field.Fail("Unknown currency")
 }
 
+func (f *Form) stripePriceOK(ctx context.Context, field validation.Field) error {
+	id := strings.TrimSpace(field.String())
+	if id == "" || !payments.CatalogPricesEnabled() {
+		return nil
+	}
+	price, ok := payments.LookupCatalogPrice(ctx, id)
+	if !ok {
+		return field.Fail("Unknown Stripe price")
+	}
+	if cur := strings.TrimSpace(f.PayCurrency); cur != "" && !payments.SameCurrency(cur, price.Currency) {
+		return field.Fail("Currency must match the Stripe price")
+	}
+	return nil
+}
+
 func formProps(r *web.Request, plan *models.Plan) inertia.Props {
+	prices := payments.CatalogPrices(r)
+	if plan != nil {
+		prices = payments.EnsureCatalogPrice(r, prices, plan.StripePrice)
+	}
 	return inertia.Props{
-		"plan":  plan,
-		"plans": features.Catalog(r),
+		"plan":          plan,
+		"plans":         features.Catalog(r),
+		"stripe_prices": prices,
 	}
 }
 

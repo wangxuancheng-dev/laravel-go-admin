@@ -170,6 +170,21 @@ type PaymentProvider struct {
 	CustomerURL   func(customerID string) string
 	// Invoices lists the customer's invoices, newest first.
 	Invoices func(ctx context.Context, customerID string) ([]PaymentInvoice, error)
+	// Prices lists active recurring catalog prices for plan / add-on selects.
+	Prices func(ctx context.Context) ([]PaymentPrice, error)
+	// Price fetches one catalog price by ID (including inactive).
+	Price func(ctx context.Context, id string) (PaymentPrice, error)
+}
+
+// PaymentPrice is one subscription catalog price for admin selects.
+// UnitAmount is in the currency's minor unit (cents for USD).
+type PaymentPrice struct {
+	ID          string `json:"id"`
+	Currency    string `json:"currency"`
+	UnitAmount  int64  `json:"unit_amount"`
+	Nickname    string `json:"nickname"`
+	ProductName string `json:"product_name"`
+	Interval    string `json:"interval"`
 }
 
 // PaymentInvoice is one provider invoice as the billing page lists it.

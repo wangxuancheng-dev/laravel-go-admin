@@ -16,7 +16,7 @@ const providerName = "stripe"
 
 var provider = module.PaymentProvider{
 	Name:             providerName,
-	Capabilities:     []string{"portal", "invoices"},
+	Capabilities:     []string{"portal", "invoices", "prices"},
 	AmountScale:      1,
 	CredentialFields: nil, // STRIPE_* env only; no per-tenant merchant config in DB
 	Enabled:          func() bool { return stripeplugin.FromEnv().Enabled() },
@@ -24,6 +24,8 @@ var provider = module.PaymentProvider{
 	Notify:           notify,
 	Portal:           portal,
 	Invoices:         invoices,
+	Prices:           prices,
+	Price:            price,
 	CustomerURL:      func(customerID string) string { return stripeplugin.FromEnv().CustomerURL(customerID) },
 }
 
@@ -105,4 +107,31 @@ func invoices(ctx context.Context, customerID string) ([]module.PaymentInvoice, 
 		})
 	}
 	return out, nil
+}
+
+func prices(ctx context.Context) ([]module.PaymentPrice, error) {
+	list, err := stripeplugin.ListPrices(ctx, stripeplugin.FromEnv())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]module.PaymentPrice, 0, len(list))
+	for _, p := range list {
+		out = append(out, toPaymentPrice(p))
+	}
+	return out, nil
+}
+
+func price(ctx context.Context, id string) (module.PaymentPrice, error) {
+	p, err := stripeplugin.GetPrice(ctx, stripeplugin.FromEnv(), id)
+	if err != nil {
+		return module.PaymentPrice{}, err
+	}
+	return toPaymentPrice(p), nil
+}
+
+func toPaymentPrice(p stripeplugin.Price) module.PaymentPrice {
+	return module.PaymentPrice{
+		ID: p.ID, Currency: p.Currency, UnitAmount: p.UnitAmount,
+		Nickname: p.Nickname, ProductName: p.ProductName, Interval: p.Interval,
+	}
 }

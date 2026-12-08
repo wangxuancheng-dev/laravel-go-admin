@@ -460,11 +460,55 @@ func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
 		AssertInvalidMessage("email", "Too many login attempts. Please try again later.")
 }
 
+var stripeCatalogPrices = map[string]string{
+	"price_team":       "usd",
+	"price_pro":        "usd",
+	"price_enterprise": "usd",
+	"price_seats":      "usd",
+	"price_support":    "usd",
+	"price_other":      "usd",
+	"price_retired":    "usd",
+	"price_cny":        "cny",
+}
+
+// writeStripePriceJSON answers GET /v1/prices and GET /v1/prices/:id for catalog selects.
+func writeStripePriceJSON(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	if r.URL.Path == "/v1/prices" {
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"price_team","currency":"usd","unit_amount":2900,"nickname":"Team","product":{"name":"Team"},"recurring":{"interval":"month"}},
+			{"id":"price_pro","currency":"usd","unit_amount":2000,"nickname":"Pro","product":{"name":"Pro"},"recurring":{"interval":"month"}},
+			{"id":"price_enterprise","currency":"usd","unit_amount":5000,"nickname":"Enterprise","product":{"name":"Enterprise"},"recurring":{"interval":"month"}},
+			{"id":"price_seats","currency":"usd","unit_amount":500,"nickname":"Seats","product":{"name":"Seats"},"recurring":{"interval":"month"}},
+			{"id":"price_support","currency":"usd","unit_amount":1000,"nickname":"Support","product":{"name":"Support"},"recurring":{"interval":"month"}},
+			{"id":"price_cny","currency":"cny","unit_amount":9900,"nickname":"CNY","product":{"name":"CNY plan"},"recurring":{"interval":"month"}}
+		]}`))
+		return true
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/v1/prices/"); ok && id != "" {
+		currency, known := stripeCatalogPrices[id]
+		if !known {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"message":"No such price"}}`))
+			return true
+		}
+		_, _ = w.Write([]byte(`{"id":` + strconv.Quote(id) + `,"currency":` + strconv.Quote(currency) +
+			`,"unit_amount":1000,"nickname":"","product":{"name":"Test"},"recurring":{"interval":"month"}}`))
+		return true
+	}
+	return false
+}
+
 // fakeStripe serves Checkout and Portal sessions and records what each was asked for.
 func fakeStripe(t *testing.T) map[string]url.Values {
 	t.Helper()
 	got := map[string]url.Values{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if writeStripePriceJSON(w, r) {
+			return
+		}
 		_ = r.ParseForm()
 		got[r.URL.Path] = r.PostForm
 		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))

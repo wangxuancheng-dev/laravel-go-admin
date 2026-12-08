@@ -16,6 +16,7 @@ import (
 	"app/actions"
 	"app/internal/features"
 	"app/models"
+	"app/modules/payments"
 )
 
 type Form struct {
@@ -39,7 +40,7 @@ func (f *Form) Rules() validation.Rules {
 			rule.Required, rule.Max(50), rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`), model.Unique[models.PlanAddon](),
 		)),
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.StripePrice, rule.Required, rule.Max(100), priced, notPlanPrice),
+		rule.Field(&f.StripePrice, rule.Required, rule.Max(100), priced, notPlanPrice, rule.Func(stripePriceKnown)),
 		rule.Field(&f.Description, rule.Max(255)),
 		rule.Field(&f.Sort, rule.Min(0), rule.Max(100_000)),
 	)
@@ -54,6 +55,17 @@ var notPlanPrice = rule.Func(func(ctx context.Context, field validation.Field) e
 	return nil
 })
 
+func stripePriceKnown(ctx context.Context, field validation.Field) error {
+	id := strings.TrimSpace(field.String())
+	if id == "" || !payments.CatalogPricesEnabled() {
+		return nil
+	}
+	if _, ok := payments.LookupCatalogPrice(ctx, id); !ok {
+		return field.Fail("Unknown Stripe price")
+	}
+	return nil
+}
+
 func (f *Form) input() actions.AddonInput {
 	return actions.AddonInput{
 		Slug: f.Slug, Name: f.Name, StripePrice: strings.TrimSpace(f.StripePrice),
@@ -63,6 +75,14 @@ func (f *Form) input() actions.AddonInput {
 
 func list(r *web.Request) ([]models.PlanAddon, error) {
 	return model.Query[models.PlanAddon]().OrderBy("sort").OrderBy("id").Get(r)
+}
+
+func formProps(r *web.Request, addon *models.PlanAddon, addons []models.PlanAddon) inertia.Props {
+	prices := payments.CatalogPrices(r)
+	if addon != nil {
+		prices = payments.EnsureCatalogPrice(r, prices, addon.StripePrice)
+	}
+	return inertia.Props{"addon": addon, "addons": addons, "stripe_prices": prices}
 }
 
 func Index(r *web.Request) *web.Response {
@@ -78,7 +98,7 @@ func Create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("platform/addons/Form", inertia.Props{"addon": nil, "addons": addons})
+	return inertia.Render("platform/addons/Form", formProps(r, nil, addons))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -98,7 +118,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("platform/addons/Form", inertia.Props{"addon": addon, "addons": []models.PlanAddon{}})
+	return inertia.Render("platform/addons/Form", formProps(r, &addon, []models.PlanAddon{}))
 }
 
 func Update(r *web.Request) *web.Response {

@@ -30,6 +30,9 @@ func fakeStripeCatalog(t *testing.T) (posted map[string]url.Values, invoiceCusto
 				"total":2500,"created":1780000000,"hosted_invoice_url":"https://stripe.test/i/1","invoice_pdf":"https://stripe.test/i/1.pdf"}]}`))
 			return
 		}
+		if writeStripePriceJSON(w, r) {
+			return
+		}
 		_ = r.ParseForm()
 		posted[r.URL.Path] = r.PostForm
 		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))

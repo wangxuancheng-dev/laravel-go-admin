@@ -1,0 +1,80 @@
+package payments
+
+import (
+	"context"
+	"strings"
+
+	"app/internal/module"
+)
+
+// CatalogPricesEnabled reports whether any payment provider can list
+// subscription catalog prices (Stripe when STRIPE_SECRET_KEY is set).
+func CatalogPricesEnabled() bool {
+	for _, p := range module.PaymentProviders() {
+		if p.Prices != nil && p.Enabled != nil && p.Enabled() {
+			return true
+		}
+	}
+	return false
+}
+
+// CatalogPrices returns active recurring prices from every enabled provider
+// that exposes them. A provider error is ignored so the form still loads.
+// Always returns a non-nil slice for stable Inertia props.
+func CatalogPrices(ctx context.Context) []module.PaymentPrice {
+	out := []module.PaymentPrice{}
+	for _, p := range module.PaymentProviders() {
+		if p.Prices == nil || p.Enabled == nil || !p.Enabled() {
+			continue
+		}
+		list, err := p.Prices(ctx)
+		if err != nil {
+			continue
+		}
+		out = append(out, list...)
+	}
+	return out
+}
+
+// LookupCatalogPrice finds a price by ID in the active catalog, then falls
+// back to each provider's single-price fetch (covers inactive prices still
+// saved on a plan).
+func LookupCatalogPrice(ctx context.Context, id string) (module.PaymentPrice, bool) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return module.PaymentPrice{}, false
+	}
+	for _, p := range CatalogPrices(ctx) {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	for _, p := range module.PaymentProviders() {
+		if p.Price == nil || p.Enabled == nil || !p.Enabled() {
+			continue
+		}
+		price, err := p.Price(ctx, id)
+		if err == nil && price.ID != "" {
+			return price, true
+		}
+	}
+	return module.PaymentPrice{}, false
+}
+
+// EnsureCatalogPrice keeps a saved price ID in the select options even when
+// it is no longer returned by the active list.
+func EnsureCatalogPrice(ctx context.Context, prices []module.PaymentPrice, id string) []module.PaymentPrice {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return prices
+	}
+	for _, p := range prices {
+		if p.ID == id {
+			return prices
+		}
+	}
+	if p, ok := LookupCatalogPrice(ctx, id); ok {
+		return append([]module.PaymentPrice{p}, prices...)
+	}
+	return append([]module.PaymentPrice{{ID: id}}, prices...)
+}

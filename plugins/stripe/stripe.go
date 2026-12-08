@@ -171,6 +171,80 @@ func ListInvoices(ctx context.Context, cfg Config, customerID string) ([]Invoice
 	return out.Data, nil
 }
 
+// Price is a recurring Stripe price for plan / add-on selects.
+type Price struct {
+	ID          string `json:"id"`
+	Currency    string `json:"currency"`
+	UnitAmount  int64  `json:"unit_amount"`
+	Nickname    string `json:"nickname"`
+	ProductName string `json:"product_name"`
+	Interval    string `json:"interval"`
+}
+
+type priceObject struct {
+	ID         string `json:"id"`
+	Currency   string `json:"currency"`
+	UnitAmount int64  `json:"unit_amount"`
+	Nickname   string `json:"nickname"`
+	Recurring  *struct {
+		Interval string `json:"interval"`
+	} `json:"recurring"`
+	// Product is expanded to an object when expand[]=data.product (or product).
+	Product json.RawMessage `json:"product"`
+}
+
+func (p priceObject) toPrice() Price {
+	out := Price{
+		ID: p.ID, Currency: p.Currency, UnitAmount: p.UnitAmount, Nickname: p.Nickname,
+	}
+	if p.Recurring != nil {
+		out.Interval = p.Recurring.Interval
+	}
+	var product struct {
+		Name string `json:"name"`
+	}
+	if len(p.Product) > 0 && p.Product[0] == '{' {
+		_ = json.Unmarshal(p.Product, &product)
+		out.ProductName = product.Name
+	}
+	return out
+}
+
+// ListPrices returns active recurring prices, newest first (up to 100).
+func ListPrices(ctx context.Context, cfg Config) ([]Price, error) {
+	query := url.Values{}
+	query.Set("active", "true")
+	query.Set("type", "recurring")
+	query.Set("limit", "100")
+	query.Add("expand[]", "data.product")
+	var out struct {
+		Data []priceObject `json:"data"`
+	}
+	if err := get(ctx, cfg, "/v1/prices", query, &out); err != nil {
+		return nil, err
+	}
+	prices := make([]Price, 0, len(out.Data))
+	for _, row := range out.Data {
+		prices = append(prices, row.toPrice())
+	}
+	return prices, nil
+}
+
+// GetPrice fetches one price by ID (active or not).
+func GetPrice(ctx context.Context, cfg Config, id string) (Price, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Price{}, fmt.Errorf("stripe: price id required")
+	}
+	query := url.Values{}
+	query.Add("expand[]", "product")
+	var out priceObject
+	if err := get(ctx, cfg, "/v1/prices/"+url.PathEscape(id), query, &out); err != nil {
+		return Price{}, err
+	}
+	return out.toPrice(), nil
+}
+
 func get(ctx context.Context, cfg Config, path string, query url.Values, out any) error {
 	res, err := httpclient.BasicAuth(cfg.SecretKey, "").
 		Query(query).

@@ -10,6 +10,7 @@ import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { normalizePeriodUnit, type PeriodUnit } from '@/lib/plan-period';
+import { stripePriceSelectOptions, type StripePriceOption } from '@/lib/stripe-prices';
 import type { Plan } from '@/types';
 
 function initialPayDays(plan: Plan | null): string {
@@ -20,7 +21,15 @@ function initialPayDays(plan: Plan | null): string {
     return String(plan?.pay_days && plan.pay_days > 0 ? plan.pay_days : 30);
 }
 
-export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Plan[] }) {
+export default function PlanForm({
+    plan,
+    plans,
+    stripe_prices = [],
+}: {
+    plan: Plan | null;
+    plans: Plan[];
+    stripe_prices?: StripePriceOption[];
+}) {
     const t = useT();
     const currencies = useCurrencies();
     const form = useForm({
@@ -43,6 +52,10 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
         () => currencySelectOptions(currencies, { current: form.data.pay_currency, translate: t }),
         [currencies, form.data.pay_currency, t],
     );
+    const stripePriceOptions = useMemo(
+        () => stripePriceSelectOptions(stripe_prices, currencies),
+        [stripe_prices, currencies],
+    );
     const periodUnitOptions = useMemo(
         () => [
             { value: 'month', label: t('Month') },
@@ -52,6 +65,27 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
         ],
         [t],
     );
+
+    function setStripePrice(id: string) {
+        const price = stripe_prices.find((row) => row.id === id);
+        form.setData((data) => ({
+            ...data,
+            stripe_price: id,
+            pay_currency: price ? price.currency.toUpperCase() : data.pay_currency,
+        }));
+    }
+
+    function setCurrency(value: string) {
+        form.setData((data) => {
+            const selected = stripe_prices.find((row) => row.id === data.stripe_price);
+            const mismatch = selected && value !== '' && selected.currency.toUpperCase() !== value.toUpperCase();
+            return {
+                ...data,
+                pay_currency: value,
+                stripe_price: mismatch ? '' : data.stripe_price,
+            };
+        });
+    }
 
     function setPeriodUnit(unit: PeriodUnit) {
         form.setData((data) => ({
@@ -115,12 +149,15 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                                 error={form.errors.based_on}
                             />
                         )}
-                        <TextField
+                        <SelectField
                             id="stripe_price"
-                            label={t('Stripe price ID')}
-                            placeholder="price_..."
+                            label={t('Stripe price')}
+                            hint={t('Selecting a price fills the payment currency.')}
                             value={form.data.stripe_price}
-                            onChange={(e) => form.setData('stripe_price', e.target.value)}
+                            onChange={setStripePrice}
+                            options={stripePriceOptions}
+                            allowEmpty
+                            emptyLabel={t('None')}
                             error={form.errors.stripe_price}
                         />
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -138,7 +175,7 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                                 id="pay_currency"
                                 label={t('Currency')}
                                 value={form.data.pay_currency}
-                                onChange={(value) => form.setData('pay_currency', value)}
+                                onChange={setCurrency}
                                 options={currencyOptions}
                                 allowEmpty
                                 emptyLabel={t('None')}

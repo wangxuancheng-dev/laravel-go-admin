@@ -1060,6 +1060,10 @@ export const zh: Record<string, string> = {
     'Based on': '基于',
     'The new plan starts with its features and limits.': '新套餐先沿用它的功能和限额。',
     'Stripe price ID': 'Stripe 价格 ID',
+    'Stripe price': 'Stripe 价格',
+    'Selecting a price fills the payment currency.': '选择后会自动填入支付币种。',
+    'Unknown Stripe price': '未知的 Stripe 价格',
+    'Currency must match the Stripe price': '币种必须与 Stripe 价格一致',
     'Offer at checkout': '允许自助购买',
     'Tenants can subscribe to it themselves; it needs a Stripe price or a payment price.':
         '租户可自行订阅；需设置 Stripe 价格或支付价格。',
