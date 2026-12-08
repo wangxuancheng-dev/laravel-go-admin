@@ -14,16 +14,7 @@ import {
 import { useT } from '@/lib/i18n';
 import { useVisitLock } from '@/lib/visit-lock';
 
-export function RecordActions({
-    href,
-    name,
-    canEdit = true,
-    canDelete = true,
-    canRestore,
-    trash = false,
-    deleteBlockedReason,
-    children,
-}: {
+type RecordActionsProps = {
     href: string;
     name: string;
     canEdit?: boolean;
@@ -35,7 +26,29 @@ export function RecordActions({
     deleteBlockedReason?: string;
     /** Extra items for a live record, shown between Edit and Delete. */
     children?: ReactNode;
-}) {
+};
+
+function recordActionsEmpty({
+    canEdit = true,
+    canDelete = true,
+    canRestore,
+    deleteBlockedReason,
+    children,
+}: Pick<RecordActionsProps, 'canEdit' | 'canDelete' | 'canRestore' | 'deleteBlockedReason' | 'children'>) {
+    const restoreAllowed = canRestore ?? canDelete;
+    return !canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason && !children;
+}
+
+export function RecordActions({
+    href,
+    name,
+    canEdit = true,
+    canDelete = true,
+    canRestore,
+    trash = false,
+    deleteBlockedReason,
+    children,
+}: RecordActionsProps) {
     const t = useT();
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
@@ -66,7 +79,7 @@ export function RecordActions({
         );
     }
 
-    if (!canEdit && !canDelete && !restoreAllowed && !deleteBlockedReason && !children) return null;
+    if (recordActionsEmpty({ canEdit, canDelete, canRestore, deleteBlockedReason, children })) return null;
 
     return (
         <DropdownMenu>
@@ -144,3 +157,5 @@ export function RecordActions({
         </DropdownMenu>
     );
 }
+
+RecordActions.isEmpty = (props: RecordActionsProps) => recordActionsEmpty(props);

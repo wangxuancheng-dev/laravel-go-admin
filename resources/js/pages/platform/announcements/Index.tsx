@@ -57,7 +57,7 @@ export default function PlatformAnnouncementsIndex({ announcements }: { announce
                                     <th className="px-4 py-3">{t('Status')}</th>
                                     <th className="px-4 py-3">{t('Author')}</th>
                                     <th className="px-4 py-3">{t('Updated')}</th>
-                                    <th className="px-4 py-3" />
+                                    {manage ? <th className="px-4 py-3 text-right">{t('Actions')}</th> : null}
                                 </tr>
                             </thead>
                             <tbody>
@@ -90,8 +90,8 @@ export default function PlatformAnnouncementsIndex({ announcements }: { announce
                                         </td>
                                         <td className="px-4 py-3">{announcement.author?.name ?? '-'}</td>
                                         <td className="px-4 py-3">{formatDateTime(announcement.updated_at)}</td>
-                                        <td className="px-4 py-3 text-right">
-                                            {manage && (
+                                        {manage ? (
+                                            <td className="px-4 py-3 text-right">
                                                 <div className="flex justify-end gap-1">
                                                     <Button
                                                         variant="ghost"
@@ -123,8 +123,8 @@ export default function PlatformAnnouncementsIndex({ announcements }: { announce
                                                         {t('Delete')}
                                                     </Button>
                                                 </div>
-                                            )}
-                                        </td>
+                                            </td>
+                                        ) : null}
                                     </tr>
                                 ))}
                             </tbody>

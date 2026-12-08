@@ -10,7 +10,7 @@ import {
     type Table as TanstackTable,
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, isValidElement, useMemo, type ReactNode } from 'react';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useT } from '@/lib/i18n';
@@ -51,10 +51,11 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
     const t = useT();
     const selectable = Boolean(enableRowSelection);
+    const visibleColumns = useMemo(() => columnsWithActionsWhenUsed(columns, data), [columns, data]);
 
     const table = useReactTable({
         data,
-        columns: selectable ? [selectionColumn<T>(), ...columns] : columns,
+        columns: selectable ? [selectionColumn<T>(), ...visibleColumns] : visibleColumns,
         getCoreRowModel: getCoreRowModel(),
         getRowId,
         enableRowSelection,
@@ -183,6 +184,66 @@ const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'e
 
 function isActionColumn(columnId: string) {
     return columnId === 'actions' || columnId === 'retry';
+}
+
+/** Drop action columns that render nothing for every row (empty menus, no buttons). */
+function columnsWithActionsWhenUsed<T>(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    columns: ColumnDef<T, any>[],
+    data: T[],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): ColumnDef<T, any>[] {
+    return columns.filter((column) => {
+        const id = resolveColumnId(column);
+        if (!isActionColumn(id)) return true;
+        if (data.length === 0) return false;
+        return data.some((original, index) => !isEmptyNode(previewActionCell(column, original, index)));
+    });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function resolveColumnId<T>(column: ColumnDef<T, any>): string {
+    if (column.id) return column.id;
+    if ('accessorKey' in column && column.accessorKey != null) return String(column.accessorKey);
+    return '';
+}
+
+/** Action cells typically only read `row.original`; probe without a live table instance. */
+function previewActionCell<T>(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    column: ColumnDef<T, any>,
+    original: T,
+    index: number,
+): ReactNode {
+    const cell = column.cell;
+    if (cell == null) return null;
+    if (typeof cell !== 'function') return cell;
+    return cell({
+        row: { original, index, id: String(index) },
+        column: { id: resolveColumnId(column) },
+        getValue: () => undefined,
+        renderValue: () => undefined,
+    } as never);
+}
+
+type EmptyAwareComponent = { isEmpty?: (props: never) => boolean };
+
+function isEmptyNode(node: ReactNode): boolean {
+    if (node == null || typeof node === 'boolean') return true;
+    if (typeof node === 'string' || typeof node === 'number') return String(node).trim() === '';
+    if (Array.isArray(node)) return node.every(isEmptyNode);
+    if (isValidElement(node)) {
+        if (node.type === Fragment || typeof node.type === 'string') {
+            return isEmptyNode((node.props as { children?: ReactNode }).children);
+        }
+        // Action widgets that early-return null (hooks prevent probing the body).
+        if (typeof node.type === 'function') {
+            const isEmpty = (node.type as EmptyAwareComponent).isEmpty;
+            if (typeof isEmpty === 'function') return isEmpty(node.props as never);
+        }
+        return false;
+    }
+    return false;
 }
 
 function pickPrimaryCell<T>(dataCells: ReturnType<Row<T>['getVisibleCells']>) {

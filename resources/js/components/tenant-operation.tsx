@@ -28,12 +28,16 @@ export function OperationStatusBadge({ status }: { status: TenantOperation['stat
     );
 }
 
+export function canRetryOperation(operation: TenantOperation) {
+    return operation.status === 'failed';
+}
+
 /** Queues a failed operation again from where it stopped: same kind, same backup. */
 export function RetryOperationButton({ operation }: { operation: TenantOperation }) {
     const t = useT();
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
-    if (operation.status !== 'failed') return null;
+    if (!canRetryOperation(operation)) return null;
 
     async function retry() {
         const kind = t(operationKindLabels[operation.kind] ?? operation.kind);
@@ -62,3 +66,5 @@ export function RetryOperationButton({ operation }: { operation: TenantOperation
         </Button>
     );
 }
+
+RetryOperationButton.isEmpty = (props: { operation: TenantOperation }) => !canRetryOperation(props.operation);

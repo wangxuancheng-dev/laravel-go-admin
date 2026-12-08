@@ -7,7 +7,12 @@ import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
-import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
+import {
+    canRetryOperation,
+    OperationStatusBadge,
+    operationKindLabels,
+    RetryOperationButton,
+} from '@/components/tenant-operation';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
@@ -96,7 +101,10 @@ export default function OperationsIndex({
                       column.display({
                           id: 'actions',
                           header: t('Actions'),
-                          cell: ({ row }) => <RetryOperationButton operation={row.original} />,
+                          cell: ({ row }) =>
+                              canRetryOperation(row.original) ? (
+                                  <RetryOperationButton operation={row.original} />
+                              ) : null,
                       }),
                   ]
                 : []),

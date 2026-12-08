@@ -60,3 +60,64 @@ describe('DataTable sorting', () => {
         expect(screen.queryByRole('button', { name: /Email/ })).toBeNull();
     });
 });
+
+describe('DataTable actions column', () => {
+    afterEach(cleanup);
+
+    it('hides the actions column when every row has no buttons', () => {
+        const withEmptyActions = [
+            ...columns,
+            column.display({
+                id: 'actions',
+                header: 'Actions',
+                cell: () => <div className="flex gap-2">{null}</div>,
+            }),
+        ];
+
+        render(<DataTable columns={withEmptyActions} data={rows} />);
+
+        expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+    });
+
+    it('keeps the actions column when at least one row has a button', () => {
+        const withSomeActions = [
+            ...columns,
+            column.display({
+                id: 'actions',
+                header: 'Actions',
+                cell: ({ row }) =>
+                    row.original.id === 1 ? (
+                        <button type="button">Edit</button>
+                    ) : (
+                        <div className="flex gap-2">{null}</div>
+                    ),
+            }),
+        ];
+
+        render(<DataTable columns={withSomeActions} data={rows} />);
+
+        expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBeGreaterThan(0);
+    });
+
+    it('hides actions when a component marks itself empty via isEmpty', () => {
+        function ActionWidget({ show }: { show: boolean }) {
+            if (!show) return null;
+            return <button type="button">Retry</button>;
+        }
+        ActionWidget.isEmpty = (props: { show: boolean }) => !props.show;
+
+        const withWidget = [
+            ...columns,
+            column.display({
+                id: 'actions',
+                header: 'Actions',
+                cell: () => <ActionWidget show={false} />,
+            }),
+        ];
+
+        render(<DataTable columns={withWidget} data={rows} />);
+
+        expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+    });
+});
