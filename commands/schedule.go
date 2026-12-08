@@ -24,6 +24,13 @@ import (
 	"app/seclog"
 )
 
+const (
+	// TaskScopePlatform is work on the platform database or shared storage.
+	TaskScopePlatform = "platform"
+	// TaskScopeTenants is work that fans out to ready tenant workspaces.
+	TaskScopeTenants = "tenants"
+)
+
 // TaskDef is a scheduled task the platform console lists and can run by hand.
 type TaskDef struct {
 	Name string
@@ -31,7 +38,9 @@ type TaskDef struct {
 	Expression string
 	// Description is a short operator-facing summary of what the task does.
 	Description string
-	Run         func(context.Context) error
+	// Scope is TaskScopePlatform or TaskScopeTenants for the console grouping.
+	Scope string
+	Run   func(context.Context) error
 
 	every func(*schedule.Task) *schedule.Task
 }
@@ -39,15 +48,16 @@ type TaskDef struct {
 // Tasks lists the scheduled tasks in the order they are registered.
 func Tasks() []TaskDef {
 	return []TaskDef{
-		{Name: "prune-operation-logs", Expression: "Daily", Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
-		{Name: "prune-security-logs", Expression: "Daily", Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
-		{Name: "backup-tenants", Expression: "Daily at 03:00", Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
-		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Description: "Removes SQLite tenant database files that no tenant record uses anymore.", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
-		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Description: "Deletes incomplete media upload chunks left behind by abandoned uploads.", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
-		{Name: "purge-media-trash", Expression: "Daily", Description: "Permanently deletes media that has stayed in the trash past retention.", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
-		{Name: "prune-orphan-media", Expression: "Daily", Description: "Deletes stored media objects that no file or size variant row points to.", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
-		{Name: "roll-up-tenant-usage", Expression: "Hourly", Description: "Copies each ready tenant's daily API counters into the platform usage table.", Run: rollUpTenantUsage, every: (*schedule.Task).Hourly},
-		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Description: "Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.", Run: RemindEndingPlans, every: dailyAt("09:00")},
+		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Scope: TaskScopePlatform, Description: "Removes SQLite tenant database files that no tenant record uses anymore.", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
+		{Name: "roll-up-tenant-usage", Expression: "Hourly", Scope: TaskScopePlatform, Description: "Copies each ready tenant's daily API counters into the platform usage table.", Run: rollUpTenantUsage, every: (*schedule.Task).Hourly},
+		{Name: "tenant-schedule-ping", Expression: "Every five minutes", Scope: TaskScopeTenants, Description: "Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.", Run: tenantSchedulePing, every: (*schedule.Task).EveryFiveMinutes},
+		{Name: "prune-operation-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
+		{Name: "prune-security-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
+		{Name: "backup-tenants", Expression: "Daily at 03:00", Scope: TaskScopeTenants, Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
+		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Scope: TaskScopeTenants, Description: "Deletes incomplete media upload chunks left behind by abandoned uploads.", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
+		{Name: "purge-media-trash", Expression: "Daily", Scope: TaskScopeTenants, Description: "Permanently deletes media that has stayed in the trash past retention.", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
+		{Name: "prune-orphan-media", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes stored media objects that no file or size variant row points to.", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
+		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Scope: TaskScopeTenants, Description: "Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.", Run: RemindEndingPlans, every: dailyAt("09:00")},
 	}
 }
 
@@ -62,7 +72,7 @@ func TaskByName(name string) (TaskDef, bool) {
 }
 
 // RunTask executes a scheduled task and stores its result, including any
-// lines the task wrote with actions.WriteRunOutput.
+// lines the task wrote with actions.WriteRunOutput and per-tenant notes.
 func RunTask(ctx context.Context, def TaskDef, trigger string, operator *models.User) error {
 	ctx = actions.WithRunOutput(ctx)
 	started := date.Now(ctx)
@@ -88,6 +98,28 @@ func dailyAt(at string) func(*schedule.Task) *schedule.Task {
 	return func(task *schedule.Task) *schedule.Task { return task.DailyAt(at) }
 }
 
+// tenantSchedulePing notes one cheap line per ready tenant for schedule history tests.
+func tenantSchedulePing(ctx context.Context) error {
+	if !tenancy.Enabled(ctx) {
+		actions.WriteRunOutput(ctx, "tenancy off; ping skipped")
+		return nil
+	}
+	n := 0
+	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		started := date.Now(ctx)
+		tenant := *tenancy.From(ctx).Tenant
+		msg := "ping ok at " + started.UTC().Format(time.RFC3339)
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, msg)
+		n++
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, "pinged %d tenants", n)
+	return nil
+}
+
 // pruneOperationLogs prunes the default database's logs here and queues one
 // job per tenant, each bound to its tenant's database.
 func pruneOperationLogs(ctx context.Context) error {
@@ -101,8 +133,12 @@ func pruneOperationLogs(ctx context.Context) error {
 	}
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		started := date.Now(ctx)
+		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).OperationDays
-		if _, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days}); err != nil {
+		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("queued prune-operation-logs (keep %d days)", days))
+		if err != nil {
 			return err
 		}
 		queued++
@@ -126,8 +162,12 @@ func pruneSecurityLogs(ctx context.Context) error {
 	}
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		started := date.Now(ctx)
+		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).SecurityDays
-		if _, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days}); err != nil {
+		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("queued prune-security-logs (keep %d days)", days))
+		if err != nil {
 			return err
 		}
 		queued++
@@ -184,17 +224,23 @@ func eachMediaLibrary(ctx context.Context, label string, task func(context.Conte
 		actions.WriteRunOutput(ctx, "removed %d %s", n, label)
 		return nil
 	}
-	total, tenants := 0, 0
+	total, count := 0, 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		tenants++
+		started := date.Now(ctx)
+		tenant := *tenancy.From(ctx).Tenant
 		n, err := task(ctx)
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("removed %d %s", n, label))
+		if err != nil {
+			return err
+		}
+		count++
 		total += n
-		return err
+		return nil
 	})
 	if err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "removed %d %s across %d tenants", total, label, tenants)
+	actions.WriteRunOutput(ctx, "removed %d %s across %d tenants", total, label, count)
 	return nil
 }
 
@@ -214,14 +260,18 @@ func BackupTenants(ctx context.Context) error {
 	var errs []error
 	queued, skipped := 0, 0
 	for _, tenant := range ready {
+		started := date.Now(ctx)
 		_, err := jobs.StartTenantOperation(ctx, tenant, models.OperationBackup, "", nil)
 		switch {
 		case errors.Is(err, jobs.ErrTenantBusy):
 			skipped++
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, "skipped: tenant busy")
 		case err != nil:
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, "")
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
 		default:
 			queued++
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, "queued backup")
 		}
 	}
 	actions.WriteRunOutput(ctx, "queued %d backups, skipped busy %d", queued, skipped)
@@ -249,10 +299,14 @@ func RemindEndingPlans(ctx context.Context) error {
 			return err
 		}
 		for _, tenant := range ending {
-			if err := remindEndingPlan(ctx, tenant); err != nil {
+			started := date.Now(ctx)
+			err := remindEndingPlan(ctx, tenant)
+			if err != nil {
+				actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("%dd window", days))
 				errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
 				continue
 			}
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, fmt.Sprintf("reminded (%dd window)", days))
 			reminded++
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,9 @@ func TestScheduleRegistersEveryTask(t *testing.T) {
 	if _, ok := commands.TaskByName("backup-tenants"); !ok {
 		t.Fatal("backup-tenants is not in the registry")
 	}
+	if _, ok := commands.TaskByName("tenant-schedule-ping"); !ok {
+		t.Fatal("tenant-schedule-ping is not in the registry")
+	}
 	if _, ok := commands.TaskByName("nope"); ok {
 		t.Fatal("found a task that does not exist")
 	}
@@ -57,6 +61,7 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 			props.Equals("tasks.0.name", first.Name)
 			props.Equals("tasks.0.expression", first.Expression)
 			props.Equals("tasks.0.description", first.Description)
+			props.Equals("tasks.0.scope", first.Scope)
 			props.Equals("tasks.0.last_run.error", message)
 			props.Equals("tasks.0.last_run.output", output)
 			props.Equals("tasks.0.last_run.trigger", models.TaskTriggerCron)
@@ -65,7 +70,8 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 }
 
 func TestSchedulerRunsAreRecorded(t *testing.T) {
-	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
 	ctx := client.Context()
 	def, ok := commands.TaskByName("prune-security-logs")
 	if !ok {
@@ -96,6 +102,45 @@ func TestSchedulerRunsAreRecorded(t *testing.T) {
 	}
 	if runs[1].Success || runs[1].Error == nil || *runs[1].Error != "queue is down" {
 		t.Fatalf("unexpected failed run: %+v", runs[1])
+	}
+
+	tenants, err := model.Query[models.ScheduledTaskTenantRun]().Where("task_name", "=", def.Name).Where("run_id", "=", runs[0].ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tenants) != 1 || tenants[0].TenantCode != tenant.Code {
+		t.Fatalf("expected one tenant result for %s, got %+v", tenant.Code, tenants)
+	}
+}
+
+func TestTenantSchedulePingRecordsPerTenant(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	ctx := client.Context()
+	def, ok := commands.TaskByName("tenant-schedule-ping")
+	if !ok {
+		t.Fatal("tenant-schedule-ping missing")
+	}
+	if err := commands.RunTask(ctx, def, models.TaskTriggerCron, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	run, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", def.Name).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Output == nil || !strings.Contains(*run.Output, "pinged") {
+		t.Fatalf("unexpected ping output: %+v", run.Output)
+	}
+	rows, err := model.Query[models.ScheduledTaskTenantRun]().Where("task_name", "=", def.Name).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].TenantCode != tenant.Code || rows[0].Output == nil || !strings.Contains(*rows[0].Output, "ping ok") {
+		t.Fatalf("expected tenant ping line for %s, got %+v", tenant.Code, rows)
+	}
+	if rows[0].RunID == nil || *rows[0].RunID != run.ID {
+		t.Fatalf("tenant row not linked to parent run: %+v", rows[0])
 	}
 }
 
@@ -231,12 +276,22 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 	}
 
 	as := client.ActingAs(&admin)
+	tenantOut := "queued prune-security-logs (keep 30 days)"
+	tenantRow := models.ScheduledTaskTenantRun{
+		RunID: &newer.ID, TaskName: name, TenantID: 1, TenantCode: "acme",
+		StartedAt: newer.StartedAt, FinishedAt: newer.FinishedAt, Success: true, Output: &tenantOut,
+	}
+	if err := model.Create(ctx, &tenantRow); err != nil {
+		t.Fatal(err)
+	}
+
 	as.Get(scheduledTasksURL + "/" + name).AssertOK().
 		AssertInertia("platform/scheduled-tasks/Show").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("task.name", name)
 			props.Equals("task.expression", "Daily")
 			props.Equals("task.description", "Deletes old security logs on the platform and queues the same prune for each tenant.")
+			props.Equals("task.scope", commands.TaskScopeTenants)
 			props.Count("runs.data", 2)
 			props.Equals("runs.data.0.id", newer.ID)
 			props.Equals("runs.data.0.success", false)
@@ -246,6 +301,16 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 			props.Equals("runs.data.1.success", true)
 			props.Equals("runs.data.1.output", output)
 			props.Equals("runs.data.1.operator_name", nil)
+			props.Count("tenant_runs.data", 1)
+			props.Equals("tenant_runs.data.0.tenant_code", "acme")
+			props.Equals("tenant_runs.data.0.output", tenantOut)
+		})
+
+	as.Get(scheduledTasksURL + "/" + name + "?run_id=" + strconv.FormatInt(newer.ID, 10) + "&q=ac").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("tenant_runs.data", 1)
+			props.Equals("run_id", strconv.FormatInt(newer.ID, 10))
+			props.Equals("q", "ac")
 		})
 
 	as.Get(scheduledTasksURL + "/" + name + "?success=1").AssertOK().

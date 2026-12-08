@@ -231,7 +231,22 @@ export type ScheduledTask = {
     name: string;
     expression: string;
     description: string;
+    scope: 'platform' | 'tenants';
     last_run: ScheduledTaskRun | null;
+};
+
+export type ScheduledTaskTenantRun = {
+    id: number;
+    run_id: number | null;
+    task_name: string;
+    tenant_id: number;
+    tenant_code: string;
+    started_at: string;
+    finished_at: string;
+    duration_ms: number;
+    success: boolean;
+    error: string | null;
+    output: string | null;
 };
 
 export type TenantBackup = {

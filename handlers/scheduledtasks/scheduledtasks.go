@@ -4,6 +4,8 @@ package scheduledtasks
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -15,6 +17,7 @@ import (
 
 	"app/authz"
 	"app/commands"
+	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -26,6 +29,7 @@ type taskRow struct {
 	Name        string                   `json:"name"`
 	Expression  string                   `json:"expression"`
 	Description string                   `json:"description"`
+	Scope       string                   `json:"scope"`
 	LastRun     *models.ScheduledTaskRun `json:"last_run"`
 }
 
@@ -47,11 +51,15 @@ type runRow struct {
 
 type ShowQuery struct {
 	Success string `json:"success"`
+	Q       string `json:"q"`
+	RunID   string `json:"run_id"`
 }
 
 func (q *ShowQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Success, rule.In("", "1", "0")),
+		rule.Field(&q.Q, rule.Max(50)),
+		rule.Field(&q.RunID, rule.Max(20)),
 	)
 }
 
@@ -64,7 +72,7 @@ func Index(r *web.Request) *web.Response {
 			Where("task_name", "=", def.Name).
 			OrderByDesc("id").
 			First(platform)
-		row := taskRow{Name: def.Name, Expression: def.Expression, Description: def.Description}
+		row := taskRow{Name: def.Name, Expression: def.Expression, Description: def.Description, Scope: def.Scope}
 		switch {
 		case err == nil:
 			row.LastRun = &last
@@ -76,7 +84,8 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("platform/scheduled-tasks/Index", inertia.Props{"tasks": rows})
 }
 
-// Show lists past runs for one scheduled task, newest first.
+// Show lists past runs for one scheduled task, newest first, plus per-tenant
+// detail rows operators use when debugging one workspace.
 func Show(r *web.Request) *web.Response {
 	def, ok := commands.TaskByName(r.PathValue("name"))
 	if !ok {
@@ -109,10 +118,40 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	tenantQuery := model.Query[models.ScheduledTaskTenantRun]().
+		Where("task_name", "=", def.Name).
+		OrderByDesc("id")
+	if code := strings.TrimSpace(q.Q); code != "" {
+		tenantQuery = tenantQuery.WhereLike("tenant_code", queryutil.EscapeLike(code)+"%", false)
+	}
+	if q.RunID != "" {
+		id, parseErr := strconv.ParseInt(q.RunID, 10, 64)
+		if parseErr != nil {
+			return web.Abort(404)
+		}
+		tenantQuery = tenantQuery.Where("run_id", "=", id)
+	}
+	switch q.Success {
+	case "1":
+		tenantQuery = tenantQuery.Where("success", "=", true)
+	case "0":
+		tenantQuery = tenantQuery.Where("success", "=", false)
+	}
+	tenantPage, err := tenantQuery.CursorPaginate(platform, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("platform/scheduled-tasks/Show", inertia.Props{
-		"task":    taskRow{Name: def.Name, Expression: def.Expression, Description: def.Description},
-		"runs":    page.WithQueryString(),
-		"success": q.Success,
+		"task": taskRow{
+			Name: def.Name, Expression: def.Expression, Description: def.Description, Scope: def.Scope,
+		},
+		"runs":        page.WithQueryString(),
+		"tenant_runs": tenantPage.WithQueryString(),
+		"success":     q.Success,
+		"q":           strings.TrimSpace(q.Q),
+		"run_id":      q.RunID,
 	})
 }
 

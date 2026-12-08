@@ -483,6 +483,8 @@ export const zh: Record<string, string> = {
         '将删除租户、域名及其数据库，删除前会保留一份最终备份。',
     'Operation queued.': '操作已加入队列。',
     'Scheduled tasks': '计划任务',
+    'Platform tasks': '平台任务',
+    'Tenant tasks': '租户任务',
     Task: '任务',
     Schedule: '执行频率',
     'Last run': '最近运行',
@@ -500,11 +502,18 @@ export const zh: Record<string, string> = {
         '任务将立即运行（不影响其计划），页面会等待其执行完毕。',
     'No scheduled tasks.': '暂无计划任务。',
     'No runs yet.': '暂无执行记录。',
+    'No tenant results yet.': '暂无租户执行明细。',
     'All results': '全部结果',
     Trigger: '触发方式',
     Output: '输出',
+    Runs: '执行记录',
+    Run: '执行',
+    'Tenant results': '租户明细',
+    'Every five minutes': '每 5 分钟',
     'Show more': '展开',
     'Show less': '收起',
+    'Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.':
+        '为每个就绪租户写一行轻量 ping，便于核对租户级执行历史。',
     'Deletes old operation logs on the platform and queues the same prune for each tenant.':
         '删除平台过期操作日志，并为每个租户排队执行同样的清理。',
     'Deletes old security logs on the platform and queues the same prune for each tenant.':

@@ -41,10 +41,9 @@ function RunTaskButton({ task }: { task: ScheduledTask }) {
     );
 }
 
-export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] }) {
+function TaskTable({ tasks, manage }: { tasks: ScheduledTask[]; manage: boolean }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
-    const manage = useCan()('platform.tenants.manage');
 
     const columns = useMemo(
         () => [
@@ -124,9 +123,27 @@ export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] 
         [t, formatDateTime, manage],
     );
 
+    return <DataTable columns={columns} data={tasks} empty={t('No scheduled tasks.')} />;
+}
+
+export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] }) {
+    const t = useT();
+    const manage = useCan()('platform.tenants.manage');
+    const platformTasks = useMemo(() => tasks.filter((task) => task.scope === 'platform'), [tasks]);
+    const tenantTasks = useMemo(() => tasks.filter((task) => task.scope === 'tenants'), [tasks]);
+
     return (
         <Page title={t('Scheduled tasks')}>
-            <DataTable columns={columns} data={tasks} empty={t('No scheduled tasks.')} />
+            <div className="space-y-8">
+                <section className="space-y-4">
+                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Platform tasks')}</h2>
+                    <TaskTable tasks={platformTasks} manage={manage} />
+                </section>
+                <section className="space-y-4">
+                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Tenant tasks')}</h2>
+                    <TaskTable tasks={tenantTasks} manage={manage} />
+                </section>
+            </div>
         </Page>
     );
 }
