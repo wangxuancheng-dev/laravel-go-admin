@@ -1,0 +1,41 @@
+# VCS / editor / local tooling
+.git
+.githooks
+.github
+.agents
+.claude
+.cursor
+.air.toml
+.air.queue.toml
+
+# Secrets (image copies .env.example explicitly)
+.env
+.env.*
+!.env.example
+
+# Local deps and build outputs (rebuilt in the image)
+node_modules
+.app
+app.exe
+.vite
+public/build
+public/hot
+bootstrap/ssr
+
+# Runtime data mounted or created at run time
+storage/framework/air
+storage/framework/air-queue
+storage/*.sqlite*
+storage/tenants
+storage/backups
+storage/logs/**
+storage/app/private/**
+storage/app/public/**
+!storage/logs/.gitignore
+!storage/app/private/.gitignore
+!storage/app/public/.gitignore
+
+# Not needed to build the binary or frontend assets
+tests
+docs
+*.md
