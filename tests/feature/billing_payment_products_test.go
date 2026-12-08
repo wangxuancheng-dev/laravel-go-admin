@@ -112,7 +112,7 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
 	priceProPlan(t, client, 100, "VND")
-	storefrontOnly := seedFakePayProduct(t, client, payments.ScopeStorefront)
+	collectOnly := seedFakePayProduct(t, client, payments.ScopeCollect)
 	usable := seedFakePayProduct(t, client, payments.ScopeBoth)
 	acme := acmeOwner(t, client)
 
@@ -121,7 +121,7 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 		AssertProp("pay_methods.0.id", usable.ID).
 		AssertPropMissing("pay_methods.1")
 
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": storefrontOnly.ID}).
+	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": collectOnly.ID}).
 		AssertInvalid("product_id")
 	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": 9999}).
 		AssertInvalid("product_id")

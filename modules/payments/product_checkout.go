@@ -66,7 +66,7 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 	}
 	in.Metadata["product_id"] = strconv.FormatInt(product.ID, 10)
 	if in.Metadata["product_source"] == "" {
-		in.Metadata["product_source"] = OfferingSourceLocal
+		in.Metadata["product_source"] = CollectSourceLocal
 	}
 	return Create(ctx, in)
 }
@@ -85,7 +85,7 @@ func CollectBillingProduct(platform context.Context, productID int64, in CreateI
 	if in.Metadata == nil {
 		in.Metadata = map[string]string{}
 	}
-	in.Metadata["product_source"] = OfferingSourcePlatform
+	in.Metadata["product_source"] = CollectSourcePlatform
 	return CollectWithProduct(platform, productID, in)
 }
 
@@ -145,7 +145,7 @@ func PayoutWithProduct(ctx context.Context, productID int64, in PayoutInput) (Pa
 		in.Metadata = map[string]string{}
 	}
 	in.Metadata["product_id"] = strconv.FormatInt(product.ID, 10)
-	in.Metadata["product_source"] = OfferingSourceLocal
+	in.Metadata["product_source"] = CollectSourceLocal
 	return CreatePayout(ctx, in)
 }
 

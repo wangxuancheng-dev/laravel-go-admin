@@ -3,12 +3,12 @@ package payments
 import "time"
 
 const (
-	OfferingSourcePlatform = "platform"
-	OfferingSourceLocal    = "local"
+	CollectSourcePlatform = "platform"
+	CollectSourceLocal    = "local"
 )
 
-// Offering (tenant DB) is a C-end method the tenant enabled.
-type Offering struct {
+// CollectMethod (tenant DB) is a product the tenant enabled for public collect.
+type CollectMethod struct {
 	ID        int64     `json:"id"`
 	Source    string    `json:"source"` // platform | local
 	SourceID  int64     `json:"source_id"`
@@ -19,4 +19,4 @@ type Offering struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-func (Offering) TableName() string { return "payment_offerings" }
+func (CollectMethod) TableName() string { return "collect_methods" }

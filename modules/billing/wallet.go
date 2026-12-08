@@ -37,11 +37,26 @@ type walletOption struct {
 	Scale      int64  `json:"scale"`
 }
 
-func walletChoices(ctx context.Context) ([]walletOption, error) {
-	accounts, err := model.Query[wallet.Account]().OrderBy("currency").OrderBy("scale").Get(ctx)
-	if err != nil {
-		return nil, err
+// walletBalance is one currency ledger on the billing page.
+type walletBalance struct {
+	Currency string `json:"currency"`
+	Scale    int64  `json:"scale"`
+	Balance  int64  `json:"balance"`
+}
+
+func walletAccounts(ctx context.Context) ([]wallet.Account, error) {
+	return model.Query[wallet.Account]().OrderBy("currency").OrderBy("scale").Get(ctx)
+}
+
+func walletBalances(accounts []wallet.Account) []walletBalance {
+	out := make([]walletBalance, 0, len(accounts))
+	for _, a := range accounts {
+		out = append(out, walletBalance{Currency: a.Currency, Scale: a.Scale, Balance: a.Balance})
 	}
+	return out
+}
+
+func walletChoices(ctx context.Context, accounts []wallet.Account) []walletOption {
 	var out []walletOption
 	for _, plan := range payPlans(ctx) {
 		if account, ok := walletAccountFor(plan, accounts); ok {
@@ -52,7 +67,7 @@ func walletChoices(ctx context.Context) ([]walletOption, error) {
 			})
 		}
 	}
-	return out, nil
+	return out
 }
 
 func walletAccountFor(plan models.Plan, accounts []wallet.Account) (wallet.Account, bool) {
@@ -76,7 +91,7 @@ func walletAccountFor(plan models.Plan, accounts []wallet.Account) (wallet.Accou
 }
 
 func walletOffer(ctx context.Context, slug string) (models.Plan, wallet.Account, bool) {
-	accounts, err := model.Query[wallet.Account]().OrderBy("currency").OrderBy("scale").Get(ctx)
+	accounts, err := walletAccounts(ctx)
 	if err != nil {
 		return models.Plan{}, wallet.Account{}, false
 	}

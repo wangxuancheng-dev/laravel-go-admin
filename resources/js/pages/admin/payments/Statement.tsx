@@ -3,7 +3,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { SelectField, TextField } from '@/components/form-fields';
+import { DateField, SelectField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
@@ -122,7 +122,7 @@ export default function PaymentsStatement({
         <Page title={t('Statements')}>
             <PaymentsNav active="statements" />
             <div className="space-y-6">
-                <form className="flex flex-wrap items-end gap-3" autoComplete="off" onSubmit={submit}>
+                <form className="flex flex-wrap items-start gap-3" autoComplete="off" onSubmit={submit}>
                     <div className="w-48">
                         <SelectField
                             id="provider"
@@ -134,16 +134,17 @@ export default function PaymentsStatement({
                         />
                     </div>
                     <div className="w-48">
-                        <TextField
+                        <DateField
                             id="day"
                             label={t('Day')}
-                            type="date"
                             value={form.data.day}
-                            onChange={(e) => form.setData('day', e.target.value)}
+                            onChange={(value) => form.setData('day', value)}
                             error={form.errors.day}
                         />
                     </div>
-                    <Button disabled={form.processing || !providers.length}>{t('Match statement')}</Button>
+                    <div className="pt-6">
+                        <Button disabled={form.processing || !providers.length}>{t('Match statement')}</Button>
+                    </div>
                 </form>
 
                 {!providers.length ? (

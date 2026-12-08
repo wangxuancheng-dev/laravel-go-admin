@@ -44,7 +44,7 @@ func seedProduct(t *testing.T, client *laraveltest.Client, keys alipaytest.Keys,
 	if err := model.Create(client.Context(), &product); err != nil {
 		t.Fatal(err)
 	}
-	offering := payments.Offering{Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true}
+	offering := payments.CollectMethod{Source: payments.CollectSourceLocal, SourceID: product.ID, Enabled: true}
 	if err := model.Create(client.Context(), &offering); err != nil {
 		t.Fatal(err)
 	}

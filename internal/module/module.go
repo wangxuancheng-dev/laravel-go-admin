@@ -99,8 +99,8 @@ type Console struct {
 	// API registers the module's /api/v1 routes for this console only; the
 	// router has already authenticated the token and checked the console scope.
 	API func(route *routing.Router)
-	// Public registers pages anyone may open on the tenant's domain, such as a
-	// storefront: no sign-in, limited per visitor IP, outside the IP allowlist
+	// Public registers pages anyone may open on the tenant's domain (pay page,
+	// public APIs): no sign-in, limited per visitor IP, outside the IP allowlist
 	// and the operation log. Give them a path prefix of the module's own and
 	// "public." route names. Tenant console only.
 	Public func(route *routing.Router)

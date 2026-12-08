@@ -3,7 +3,7 @@ package payments
 import "strings"
 
 // reservedMetadataKeys are owned by the payment core and must not be set by
-// storefront clients (they would be overwritten or confuse settlement).
+// public clients (they would be overwritten or confuse settlement).
 var reservedMetadataKeys = map[string]struct{}{
 	"order_id":       {},
 	"order_number":   {},
@@ -11,7 +11,7 @@ var reservedMetadataKeys = map[string]struct{}{
 	"product_source": {},
 }
 
-// ClientMetadata copies storefront-supplied metadata for persistence and echo.
+// ClientMetadata copies client-supplied metadata for persistence and echo.
 // Empty keys and reserved payment keys are dropped; the result is never nil.
 func ClientMetadata(in map[string]string) map[string]string {
 	out := map[string]string{}

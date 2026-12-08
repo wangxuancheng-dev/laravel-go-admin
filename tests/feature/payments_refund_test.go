@@ -84,7 +84,7 @@ func registerFakeChannels() {
 func paidPayment(t *testing.T, ctx context.Context, provider string, amount int64) payments.Payment {
 	t.Helper()
 	p := payments.Payment{
-		Provider: provider, Status: payments.StatusPaid, Source: "storefront", SourceID: "u1",
+		Provider: provider, Status: payments.StatusPaid, Source: "collect", SourceID: "u1",
 		Amount: amount, AmountScale: payments.DefaultAmountScale(provider), Currency: "vnd",
 		IdempotencyKey: fmt.Sprintf("test-%s-%d", t.Name(), amount),
 	}
@@ -170,7 +170,7 @@ func TestReconcilePendingAppliesTheChannelsAnswer(t *testing.T) {
 	registerFakeChannels()
 	client, admin := seeded(t, "admin@example.com")
 	pending := payments.Payment{
-		Provider: "queryfake", Status: payments.StatusPending, Source: "storefront",
+		Provider: "queryfake", Status: payments.StatusPending, Source: "collect",
 		Amount: 500, Currency: "usd", IdempotencyKey: "reconcile-1",
 	}
 	if err := model.Create(client.Context(), &pending); err != nil {
@@ -238,11 +238,11 @@ func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
 	ctx := client.Context()
 	ref1, ref2 := "SF-1", "SF-2"
 	ok := payments.Payment{
-		Provider: "statementfake", Status: payments.StatusPaid, Source: "storefront",
+		Provider: "statementfake", Status: payments.StatusPaid, Source: "collect",
 		Amount: 1000, Currency: "cny", ProviderRef: &ref1, IdempotencyKey: "stmt-ok",
 	}
 	mismatch := payments.Payment{
-		Provider: "statementfake", Status: payments.StatusPaid, Source: "storefront",
+		Provider: "statementfake", Status: payments.StatusPaid, Source: "collect",
 		Amount: 999, Currency: "cny", ProviderRef: &ref2, IdempotencyKey: "stmt-amt",
 	}
 	if err := model.Create(ctx, &ok); err != nil {

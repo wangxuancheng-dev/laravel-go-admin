@@ -30,7 +30,7 @@ type methodDTO struct {
 }
 
 func PublicPayShow(r *web.Request) *web.Response {
-	// /pay is storefront collect only; payout stays on the public API.
+	// /pay is collect-scope only; payout stays on the public API.
 	methods, err := listEnabledMethods(r, DirectionCollect)
 	if err != nil {
 		return web.Fail(err)
@@ -42,7 +42,7 @@ func PublicPayShow(r *web.Request) *web.Response {
 }
 
 func PublicMethodIndex(r *web.Request) *web.Response {
-	// Public methods are collect-only; payout is admin/wallet, not storefront.
+	// Public methods are collect-only; payout is admin/wallet, not /pay.
 	methods, err := listEnabledMethods(r, DirectionCollect)
 	if err != nil {
 		return web.Fail(err)
@@ -61,7 +61,7 @@ type publicCollectForm struct {
 
 func (f *publicCollectForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Source, rule.Required, rule.In(OfferingSourceLocal, OfferingSourcePlatform)),
+		rule.Field(&f.Source, rule.Required, rule.In(CollectSourceLocal, CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
 		rule.Field(&f.Metadata, rule.Max(20)),
@@ -94,10 +94,10 @@ func PublicCollectStore(r *web.Request) *web.Response {
 		idem = uuid.NewString()
 	}
 	_, result, err := method.Collect(r, CreateInput{
-		Source:         "storefront",
+		Source:         "collect",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
-		IdempotencyKey: "storefront-collect:" + idem,
+		IdempotencyKey: "collect:" + idem,
 		Metadata:       meta,
 		Params:         params,
 	})
@@ -111,13 +111,13 @@ func PublicCollectStore(r *web.Request) *web.Response {
 }
 
 func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
-	offerings, err := model.Query[Offering]().Where("enabled", "=", true).OrderBy("sort_order").OrderBy("id").Get(r)
+	methods, err := model.Query[CollectMethod]().Where("enabled", "=", true).OrderBy("sort_order").OrderBy("id").Get(r)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]methodDTO, 0, len(offerings))
-	for _, o := range offerings {
-		product, ok, err := resolveOfferingProductMeta(r, o)
+	out := make([]methodDTO, 0, len(methods))
+	for _, m := range methods {
+		product, ok, err := resolveCollectProductMeta(r, m)
 		if err != nil {
 			return nil, err
 		}
@@ -128,11 +128,11 @@ func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
 			continue
 		}
 		name := product.Name
-		if o.Name != "" {
-			name = o.Name
+		if m.Name != "" {
+			name = m.Name
 		}
 		out = append(out, methodDTO{
-			Source: o.Source, SourceID: o.SourceID, Name: name,
+			Source: m.Source, SourceID: m.SourceID, Name: name,
 			Direction: product.Direction, Currency: product.Currency, Provider: product.Provider,
 			MinAmount: product.MinAmount, MaxAmount: product.MaxAmount,
 			RequiresBank: ProductNeedsBank(product),
@@ -141,8 +141,8 @@ func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
 	return out, nil
 }
 
-func resolveOfferingProductMeta(r *web.Request, o Offering) (Product, bool, error) {
-	product, _, err := loadOfferingProduct(r, o.Source, o.SourceID)
+func resolveCollectProductMeta(r *web.Request, m CollectMethod) (Product, bool, error) {
+	product, _, err := loadCollectProduct(r, m.Source, m.SourceID)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return Product{}, false, nil
@@ -155,8 +155,8 @@ func resolveOfferingProductMeta(r *web.Request, o Offering) (Product, bool, erro
 	return product, true, nil
 }
 
-func resolveEnabledOffering(r context.Context, source string, sourceID int64, wantDir string) (Product, CredentialConfig, error) {
-	offering, err := model.Query[Offering]().
+func resolveEnabledCollect(r context.Context, source string, sourceID int64, wantDir string) (Product, CredentialConfig, error) {
+	method, err := model.Query[CollectMethod]().
 		Where("source", "=", source).
 		Where("source_id", "=", sourceID).
 		Where("enabled", "=", true).
@@ -167,7 +167,7 @@ func resolveEnabledOffering(r context.Context, source string, sourceID int64, wa
 		}
 		return Product{}, nil, err
 	}
-	product, cfg, err := loadOfferingProduct(r, offering.Source, offering.SourceID)
+	product, cfg, err := loadCollectProduct(r, method.Source, method.SourceID)
 	if err != nil {
 		return Product{}, nil, err
 	}
@@ -175,7 +175,7 @@ func resolveEnabledOffering(r context.Context, source string, sourceID int64, wa
 		return Product{}, nil, fmt.Errorf("payments: product disabled")
 	}
 	if product.ScopeUse == ScopeBilling {
-		return Product{}, nil, fmt.Errorf("payments: product not available on storefront")
+		return Product{}, nil, fmt.Errorf("payments: product not available for collect")
 	}
 	if wantDir == DirectionCollect && product.Direction == DirectionPayout {
 		return Product{}, nil, fmt.Errorf("payments: product is payout-only")
@@ -186,12 +186,12 @@ func resolveEnabledOffering(r context.Context, source string, sourceID int64, wa
 	return product, cfg, nil
 }
 
-func loadOfferingProduct(r context.Context, source string, sourceID int64) (Product, CredentialConfig, error) {
+func loadCollectProduct(r context.Context, source string, sourceID int64) (Product, CredentialConfig, error) {
 	switch source {
-	case OfferingSourceLocal:
+	case CollectSourceLocal:
 		product, _, cfg, err := LoadProduct(r, sourceID)
 		return product, cfg, err
-	case OfferingSourcePlatform:
+	case CollectSourcePlatform:
 		if !tenancy.Enabled(r) || tenancy.From(r).Tenant == nil {
 			return Product{}, nil, fmt.Errorf("payments: platform product requires tenant")
 		}
@@ -207,7 +207,7 @@ func loadOfferingProduct(r context.Context, source string, sourceID int64) (Prod
 		product, _, cfg, err := LoadProduct(platform, sourceID)
 		return product, cfg, err
 	default:
-		return Product{}, nil, fmt.Errorf("payments: unknown offering source %q", source)
+		return Product{}, nil, fmt.Errorf("payments: unknown collect source %q", source)
 	}
 }
 

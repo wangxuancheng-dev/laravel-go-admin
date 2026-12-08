@@ -7,7 +7,7 @@ import (
 )
 
 func createOrdersTable(ctx context.Context) error {
-	return schema.Create(ctx, "storefront_orders", func(table *schema.Blueprint) {
+	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("number").Unique()
 		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()

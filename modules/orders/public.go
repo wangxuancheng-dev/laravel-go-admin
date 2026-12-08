@@ -24,7 +24,7 @@ type publicOrderForm struct {
 
 func (f *publicOrderForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Source, rule.Required, rule.In(payments.OfferingSourceLocal, payments.OfferingSourcePlatform)),
+		rule.Field(&f.Source, rule.Required, rule.In(payments.CollectSourceLocal, payments.CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required, rule.Func(f.methodOK)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
 		// Name/SKU are ignored; place() snapshots the offering's product.

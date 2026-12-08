@@ -10,18 +10,18 @@ import (
 	"app/internal/tenancy"
 )
 
-func OfferingIndex(r *web.Request) *web.Response {
+func CollectMethodIndex(r *web.Request) *web.Response {
 	local, err := model.Query[Product]().Where("status", "=", ProductActive).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	offerings, err := model.Query[Offering]().OrderBy("sort_order").OrderBy("id").Get(r)
+	methods, err := model.Query[CollectMethod]().OrderBy("sort_order").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	byKey := map[string]Offering{}
-	for _, o := range offerings {
-		byKey[o.Source+":"+itoa64(o.SourceID)] = o
+	byKey := map[string]CollectMethod{}
+	for _, m := range methods {
+		byKey[m.Source+":"+itoa64(m.SourceID)] = m
 	}
 
 	type item struct {
@@ -39,17 +39,17 @@ func OfferingIndex(r *web.Request) *web.Response {
 		if p.ScopeUse == ScopeBilling {
 			continue
 		}
-		o, ok := byKey[OfferingSourceLocal+":"+itoa64(p.ID)]
+		row, ok := byKey[CollectSourceLocal+":"+itoa64(p.ID)]
 		name := p.Name
 		enabled := false
 		if ok {
-			enabled = o.Enabled
-			if o.Name != "" {
-				name = o.Name
+			enabled = row.Enabled
+			if row.Name != "" {
+				name = row.Name
 			}
 		}
 		items = append(items, item{
-			Source: OfferingSourceLocal, SourceID: p.ID, Name: name,
+			Source: CollectSourceLocal, SourceID: p.ID, Name: name,
 			Direction: p.Direction, Currency: p.Currency, Provider: p.Provider, Enabled: enabled,
 		})
 	}
@@ -75,26 +75,26 @@ func OfferingIndex(r *web.Request) *web.Response {
 			if p.Status != ProductActive || p.ScopeUse == ScopeBilling {
 				continue
 			}
-			o, ok := byKey[OfferingSourcePlatform+":"+itoa64(p.ID)]
+			row, ok := byKey[CollectSourcePlatform+":"+itoa64(p.ID)]
 			name := p.Name
 			enabled := false
 			if ok {
-				enabled = o.Enabled
-				if o.Name != "" {
-					name = o.Name
+				enabled = row.Enabled
+				if row.Name != "" {
+					name = row.Name
 				}
 			}
 			items = append(items, item{
-				Source: OfferingSourcePlatform, SourceID: p.ID, Name: name,
+				Source: CollectSourcePlatform, SourceID: p.ID, Name: name,
 				Direction: p.Direction, Currency: p.Currency, Provider: p.Provider, Enabled: enabled,
 			})
 		}
 	}
 
-	return inertia.Render("admin/payments/Offerings", inertia.Props{"offerings": items})
+	return inertia.Render("admin/payments/CollectMethods", inertia.Props{"methods": items})
 }
 
-type offeringUpdateForm struct {
+type collectMethodUpdateForm struct {
 	Items []struct {
 		Source   string `json:"source"`
 		SourceID int64  `json:"source_id"`
@@ -103,20 +103,20 @@ type offeringUpdateForm struct {
 	} `json:"items"`
 }
 
-func (f *offeringUpdateForm) Rules() validation.Rules {
+func (f *collectMethodUpdateForm) Rules() validation.Rules {
 	return validation.For(f)
 }
 
-func OfferingUpdate(r *web.Request) *web.Response {
-	form, err := r.Validate[offeringUpdateForm]()
+func CollectMethodUpdate(r *web.Request) *web.Response {
+	form, err := r.Validate[collectMethodUpdateForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
 	for _, item := range form.Items {
-		if item.Source != OfferingSourceLocal && item.Source != OfferingSourcePlatform {
+		if item.Source != CollectSourceLocal && item.Source != CollectSourcePlatform {
 			continue
 		}
-		existing, err := model.Query[Offering]().
+		existing, err := model.Query[CollectMethod]().
 			Where("source", "=", item.Source).
 			Where("source_id", "=", item.SourceID).
 			First(r)
@@ -124,8 +124,8 @@ func OfferingUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if db.IsNotFound(err) {
-			o := Offering{Source: item.Source, SourceID: item.SourceID, Name: item.Name, Enabled: item.Enabled}
-			if err := model.Create(r, &o); err != nil {
+			m := CollectMethod{Source: item.Source, SourceID: item.SourceID, Name: item.Name, Enabled: item.Enabled}
+			if err := model.Create(r, &m); err != nil {
 				return web.Fail(err)
 			}
 			continue
@@ -134,8 +134,8 @@ func OfferingUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	inertia.Flash(r, "status", "C-end payment methods updated.")
-	return web.Redirect(tenancyPath(r, "/payments/offerings"))
+	inertia.Flash(r, "status", "Collect methods updated.")
+	return web.Redirect(tenancyPath(r, "/payments/collect-methods"))
 }
 
 func itoa64(id int64) string {

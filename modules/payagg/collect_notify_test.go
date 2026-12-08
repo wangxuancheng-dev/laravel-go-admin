@@ -23,8 +23,8 @@ import (
 func TestPublicCollectUsesProductCredential(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	_, product := seedLocalCollectProduct(t, client)
-	offering := payments.Offering{
-		Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true,
+	offering := payments.CollectMethod{
+		Source: payments.CollectSourceLocal, SourceID: product.ID, Enabled: true,
 	}
 	if err := model.Create(client.Context(), &offering); err != nil {
 		t.Fatal(err)
@@ -57,8 +57,8 @@ func TestOceanNotifyUsesProductCredentialAndRequestDB(t *testing.T) {
 		t.Fatal("ocean payment provider is not registered")
 	}
 	_, product := seedLocalCollectProduct(t, client)
-	offering := payments.Offering{
-		Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true,
+	offering := payments.CollectMethod{
+		Source: payments.CollectSourceLocal, SourceID: product.ID, Enabled: true,
 	}
 	if err := model.Create(client.Context(), &offering); err != nil {
 		t.Fatal(err)

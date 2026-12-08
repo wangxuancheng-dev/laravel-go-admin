@@ -112,8 +112,8 @@ func createPaymentProductsTable(ctx context.Context) error {
 	})
 }
 
-func createPaymentOfferingsTable(ctx context.Context) error {
-	return schema.Create(ctx, "payment_offerings", func(table *schema.Blueprint) {
+func createCollectMethodsTable(ctx context.Context) error {
+	return schema.Create(ctx, "collect_methods", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("source")
 		table.BigInteger("source_id")

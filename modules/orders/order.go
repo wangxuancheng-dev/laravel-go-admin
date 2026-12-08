@@ -32,4 +32,4 @@ type Order struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
-func (Order) TableName() string { return "storefront_orders" }
+func (Order) TableName() string { return "orders" }

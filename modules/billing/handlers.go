@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"go.laravel.com/date"
@@ -185,10 +186,13 @@ func portalOK(ctx context.Context, field validation.Field) error {
 func Show(r *web.Request) *web.Response {
 	plan := models.FreePlan
 	var stripeCustomer *string
+	var trialEndsAt, planExpiresAt *time.Time
 	tenantManaged := tenancy.Enabled(r) && tenancy.From(r).Tenant != nil
 	if t := tenancy.From(r).Tenant; t != nil {
 		plan = t.EffectivePlan(date.Now(r))
 		stripeCustomer = t.StripeCustomerID
+		trialEndsAt = t.TrialEndsAt
+		planExpiresAt = t.PlanExpiresAt
 	}
 	current, _ := features.Find(r, plan)
 	var options []planOption
@@ -213,13 +217,18 @@ func Show(r *web.Request) *web.Response {
 	var payOptions []payOption
 	var payMethods []payMethod
 	var walletOptions []walletOption
-	if tenantManaged && !subscribed {
-		var err error
-		if payOptions, payMethods, err = payChoices(r); err != nil {
+	var balances []walletBalance
+	if tenantManaged {
+		accounts, err := walletAccounts(r)
+		if err != nil {
 			return web.Fail(err)
 		}
-		if walletOptions, err = walletChoices(r); err != nil {
-			return web.Fail(err)
+		balances = walletBalances(accounts)
+		if !subscribed {
+			if payOptions, payMethods, err = payChoices(r); err != nil {
+				return web.Fail(err)
+			}
+			walletOptions = walletChoices(r, accounts)
 		}
 	}
 	return inertia.Render("admin/billing/Index", inertia.Props{
@@ -234,6 +243,9 @@ func Show(r *web.Request) *web.Response {
 		"pay_options":     payOptions,
 		"pay_methods":     payMethods,
 		"wallet_options":  walletOptions,
+		"wallet_balances": balances,
+		"trial_ends_at":   trialEndsAt,
+		"plan_expires_at": planExpiresAt,
 	})
 }
 

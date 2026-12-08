@@ -12,9 +12,9 @@ const (
 	DirectionCollect = "collect"
 	DirectionPayout  = "payout"
 
-	ScopeBilling    = "billing"
-	ScopeStorefront = "storefront"
-	ScopeBoth       = "both"
+	ScopeBilling = "billing"
+	ScopeCollect = "collect" // public /pay only; not for workspace billing
+	ScopeBoth    = "both"
 
 	ProductActive   = "active"
 	ProductDisabled = "disabled"

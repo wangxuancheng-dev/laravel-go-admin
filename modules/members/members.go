@@ -7,7 +7,7 @@ const (
 	StatusDisabled = "disabled"
 )
 
-// Member is a C-end customer record managed in the tenant admin. Sign-in for
+// Member is a customer record managed in the tenant admin. Sign-in for
 // visitors is out of scope for this minimal module.
 type Member struct {
 	ID        int64     `json:"id"`

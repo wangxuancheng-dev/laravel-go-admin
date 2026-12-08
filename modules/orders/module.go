@@ -1,7 +1,7 @@
-// Package orders is the C-end order layer on top of the payments core: an
+// Package orders is the visitor order layer on top of the payments core: an
 // order is created through the public API, its collect payment carries
 // source=order and the order's id, and the payment's Paid / Failed events
-// settle it. It uses the payments foundation module's offerings.
+// settle it. It uses the payments foundation module's collect methods.
 package orders
 
 import (
@@ -37,7 +37,7 @@ var Module = module.Module{
 			{Title: "Orders", Href: "/orders", Icon: "Package", Permission: "orders.view", Section: "Billing", Group: "Payments", Order: 755},
 		},
 		Migrations: []db.Migration{
-			{Name: "2026_12_08_120000_create_storefront_orders_table", Run: createOrdersTable},
+			{Name: "2026_12_08_120000_create_orders_table", Run: createOrdersTable},
 		},
 		Routes:        routes,
 		PublicAPI:     publicAPIRoutes,

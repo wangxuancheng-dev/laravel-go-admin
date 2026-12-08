@@ -9,7 +9,7 @@ type Tab = { href: string; label: string; manage?: boolean };
 export function PaymentsNav({
     active,
 }: {
-    active: 'payments' | 'statements' | 'credentials' | 'products' | 'offerings' | 'banks';
+    active: 'payments' | 'statements' | 'credentials' | 'products' | 'collect-methods' | 'banks';
 }) {
     const t = useT();
     const base = useBase();
@@ -22,7 +22,9 @@ export function PaymentsNav({
         ...(!isPlatform ? [{ href: `${base}/payments/statements`, label: t('Statements') }] : []),
         { href: `${base}/payments/credentials`, label: t('Credentials') },
         { href: `${base}/payments/products`, label: t('Products') },
-        ...(!isPlatform ? [{ href: `${base}/payments/offerings`, label: t('C-end methods'), manage: true }] : []),
+        ...(!isPlatform
+            ? [{ href: `${base}/payments/collect-methods`, label: t('Collect methods'), manage: true }]
+            : []),
         ...(isPlatform ? [{ href: `${base}/payments/banks`, label: t('Bank codes') }] : []),
     ];
 

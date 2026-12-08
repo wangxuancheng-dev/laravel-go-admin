@@ -35,7 +35,10 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 	acme.Get(acmeURL+"/billing").AssertOK().
 		AssertProp("wallet_options.0.slug", "pro").
 		AssertProp("wallet_options.0.amount", 100).
-		AssertProp("wallet_options.0.scale", 100)
+		AssertProp("wallet_options.0.scale", 100).
+		AssertProp("wallet_balances.0.currency", "VND").
+		AssertProp("wallet_balances.0.scale", 100).
+		AssertProp("wallet_balances.0.balance", 20000)
 
 	acme.WithHeader("Idempotency-Key", "wallet-renew-1").
 		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
@@ -48,6 +51,9 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 	if d := time.Until(*renewed.PlanExpiresAt); d < 29*24*time.Hour || d > 31*24*time.Hour {
 		t.Fatalf("plan runs %s, want about 30 days", d)
 	}
+	acme.Get(acmeURL+"/billing").AssertOK().
+		AssertProp("plan.slug", "pro").
+		AssertProp("plan_expires_at", renewed.PlanExpiresAt.UTC().Format(time.RFC3339Nano))
 
 	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
 	if err != nil {
@@ -119,7 +125,9 @@ func TestBillingWalletRenewRequiresEnoughBalance(t *testing.T) {
 	}
 
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL + "/billing").AssertOK().AssertPropMissing("wallet_options.0")
+	acme.Get(acmeURL+"/billing").AssertOK().
+		AssertPropMissing("wallet_options.0").
+		AssertProp("wallet_balances.0.balance", 5000)
 	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
 		AssertInvalid("plan")
 

@@ -30,7 +30,7 @@ func (q *ProductIndexQuery) Rules() validation.Rules {
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Provider, rule.Max(40), rule.Func(optionalProviderOK)),
 		rule.Field(&q.Direction, rule.In("", DirectionCollect, DirectionPayout)),
-		rule.Field(&q.ScopeUse, rule.In("", ScopeBilling, ScopeStorefront, ScopeBoth)),
+		rule.Field(&q.ScopeUse, rule.In("", ScopeBilling, ScopeCollect, ScopeBoth)),
 		rule.Field(&q.Status, rule.In("", ProductActive, ProductDisabled)),
 		rule.Field(&q.Currency, rule.Func(optionalCurrencyOK)),
 	)
@@ -149,7 +149,7 @@ func (f *productForm) Rules() validation.Rules {
 		rule.Field(&f.Currency, rule.Required, rule.Func(requiredCurrencyOK)),
 		rule.Field(&f.MinAmount, rule.Min(0)),
 		rule.Field(&f.MaxAmount, rule.Min(0), rule.When(f.MinAmount > 0 && f.MaxAmount > 0, rule.GTE(&f.MinAmount))),
-		rule.Field(&f.ScopeUse, rule.In(ScopeBilling, ScopeStorefront, ScopeBoth, "")),
+		rule.Field(&f.ScopeUse, rule.In(ScopeBilling, ScopeCollect, ScopeBoth, "")),
 		rule.Field(&f.Status, rule.In(ProductActive, ProductDisabled, "")),
 	)
 }

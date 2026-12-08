@@ -294,8 +294,8 @@ export default function ProductsIndex({
     const scopeOptions = useMemo(
         () => [
             { value: 'billing', label: t('Billing only') },
-            { value: 'storefront', label: t('Storefront only') },
-            { value: 'both', label: t('Billing and storefront') },
+            { value: 'collect', label: t('Collect only') },
+            { value: 'both', label: t('Billing and collect') },
         ],
         [t],
     );
@@ -375,8 +375,8 @@ export default function ProductsIndex({
                         >
                             <option value="">{t('All scopes')}</option>
                             <option value="billing">{t('Billing only')}</option>
-                            <option value="storefront">{t('Storefront only')}</option>
-                            <option value="both">{t('Billing and storefront')}</option>
+                            <option value="collect">{t('Collect only')}</option>
+                            <option value="both">{t('Billing and collect')}</option>
                         </select>
                     </FilterField>
                     <FilterField id="filter-status" label={t('Status')}>
@@ -562,6 +562,6 @@ export default function ProductsIndex({
 
 function scopeLabel(t: (text: string) => string, scope: string) {
     if (scope === 'billing') return t('Billing only');
-    if (scope === 'storefront') return t('Storefront only');
-    return t('Billing and storefront');
+    if (scope === 'collect') return t('Collect only');
+    return t('Billing and collect');
 }

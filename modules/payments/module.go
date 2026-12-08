@@ -10,7 +10,7 @@ import (
 )
 
 // Module is the foundation payment core: records, products, credentials,
-// tenant grants and C-end offerings. Provider plugins register through
+// tenant grants and collect methods. Provider plugins register through
 // module.PaymentProviders.
 var Module = module.Module{
 	Name: "payments",
@@ -24,14 +24,14 @@ var Module = module.Module{
 			{Title: "Statements", Href: "/payments/statements", Icon: "FileText", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 727},
 			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
 			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
-			{Title: "C-end methods", Href: "/payments/offerings", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
+			{Title: "Collect methods", Href: "/payments/collect-methods", Icon: "Wallet", Permission: "payments.manage", Section: "Billing", Group: "Payments", Order: 750},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_100000_create_payments_table", Run: createPaymentsTable},
 			{Name: "2026_12_08_100100_create_payouts_table", Run: createPayoutsTable},
 			{Name: "2026_12_08_100200_create_payment_credentials_table", Run: createPaymentCredentialsTable},
 			{Name: "2026_12_08_100300_create_payment_products_table", Run: createPaymentProductsTable},
-			{Name: "2026_12_08_100400_create_payment_offerings_table", Run: createPaymentOfferingsTable},
+			{Name: "2026_12_08_100400_create_collect_methods_table", Run: createCollectMethodsTable},
 			{Name: "2026_12_08_110000_create_payment_refunds_table", Run: createPaymentRefundsTable},
 		},
 		Routes:    tenantRoutes,
@@ -62,7 +62,7 @@ func tenantRoutes(route *routing.Router) {
 		route.Get("/payments/statements", StatementShow).Name("payments.statements")
 		route.Get("/payments/credentials", CredentialIndex).Name("payments.credentials.index")
 		route.Get("/payments/products", ProductIndex).Name("payments.products.index")
-		route.Get("/payments/offerings", OfferingIndex).Name("payments.offerings.index")
+		route.Get("/payments/collect-methods", CollectMethodIndex).Name("payments.collect-methods.index")
 	})
 	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
 		route.Post("/payments/{payment}/refund", RefundStore).Name("payments.refund")
@@ -74,7 +74,7 @@ func tenantRoutes(route *routing.Router) {
 		route.Post("/payments/products", ProductStore).Name("payments.products.store")
 		route.Put("/payments/products/{product}", ProductUpdate).Name("payments.products.update")
 		route.Delete("/payments/products/{product}", ProductDestroy).Name("payments.products.destroy")
-		route.Put("/payments/offerings", OfferingUpdate).Name("payments.offerings.update")
+		route.Put("/payments/collect-methods", CollectMethodUpdate).Name("payments.collect-methods.update")
 	})
 }
 

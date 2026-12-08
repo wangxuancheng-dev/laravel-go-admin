@@ -14,10 +14,10 @@ import (
 	"app/modules/payments"
 )
 
-func enableFakePayOffering(t *testing.T, client *laraveltest.Client) payments.Product {
+func enableFakePayCollectMethod(t *testing.T, client *laraveltest.Client) payments.Product {
 	t.Helper()
-	product := seedFakePayProduct(t, client, payments.ScopeStorefront)
-	offering := payments.Offering{Source: payments.OfferingSourceLocal, SourceID: product.ID, Enabled: true}
+	product := seedFakePayProduct(t, client, payments.ScopeCollect)
+	offering := payments.CollectMethod{Source: payments.CollectSourceLocal, SourceID: product.ID, Enabled: true}
 	if err := model.Create(client.Context(), &offering); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func placeOrder(t *testing.T, client *laraveltest.Client, product payments.Produ
 func TestPublicCollectEchoesMetadata(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 
 	body := client.PostJSON("/api/public/v1/payments/collect", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
@@ -75,7 +75,7 @@ func TestPublicCollectEchoesMetadata(t *testing.T) {
 func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 
 	placed := placeOrder(t, client, product)
 	if placed.Order.Status != orders.StatusPending || placed.Order.Amount != 2500 || placed.Order.Currency != "vnd" {
@@ -92,9 +92,9 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	if order.UserID != nil || order.PaymentID == nil {
 		t.Fatalf("order = %+v", order)
 	}
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "pending", "amount": int64(2500)})
+	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "pending", "amount": int64(2500)})
 	if !strings.Contains(order.Product, `"name":"`+product.Name+`"`) || !strings.Contains(order.Product, `"sku":"`+strconv.FormatInt(product.ID, 10)+`"`) {
-		t.Fatalf("order product snapshot not from offering: %s", order.Product)
+		t.Fatalf("order product snapshot not from collect method: %s", order.Product)
 	}
 	client.AssertDatabaseHas("payments", db.Values{
 		"id": *order.PaymentID, "source": "order", "source_id": strconv.FormatInt(order.ID, 10),
@@ -121,7 +121,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 		}).AssertOK()
 	}
 	notify()
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "paid"})
+	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "paid"})
 	client.AssertDatabaseHas("payments", db.Values{"id": *order.PaymentID, "status": "paid"})
 	paid, err := model.Find[orders.Order](client.Context(), order.ID)
 	if err != nil {
@@ -131,7 +131,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 		t.Fatal("paid order has no paid_at")
 	}
 	notify() // a repeated callback changes nothing
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "paid"})
+	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "paid"})
 
 	if got := publicOrderStatus(t, client, order.Number); got != "paid" {
 		t.Fatalf("status = %s", got)
@@ -141,7 +141,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 func TestOrderFailsWhenThePaymentFails(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 	placed := placeOrder(t, client, product)
 	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
 	if err != nil {
@@ -151,13 +151,13 @@ func TestOrderFailsWhenThePaymentFails(t *testing.T) {
 	client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
 		"payment_id": {strconv.FormatInt(*order.PaymentID, 10)}, "status": {"failed"},
 	}).AssertOK()
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "failed"})
+	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "failed"})
 }
 
 func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := seedFakePayProduct(t, client, payments.ScopeStorefront) // no offering
+	product := seedFakePayProduct(t, client, payments.ScopeCollect) // no collect method
 
 	client.PostJSON("/api/public/v1/orders", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 25,
@@ -177,7 +177,7 @@ func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
 func TestOrderAmountMismatchIsNotMarkedPaid(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 	placed := placeOrder(t, client, product)
 	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
 	if err != nil {
@@ -191,13 +191,13 @@ func TestOrderAmountMismatchIsNotMarkedPaid(t *testing.T) {
 	client.NewBrowser().Post("/payments/fakepay/notify", url.Values{
 		"payment_id": {strconv.FormatInt(*order.PaymentID, 10)}, "status": {"paid"},
 	}).AssertOK()
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "pending"})
+	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "pending"})
 }
 
 func TestAdminListsAndCancelsOrders(t *testing.T) {
 	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 	pending := placeOrder(t, client, product)
 	paidOrder := placeOrder(t, client, product)
 
@@ -225,10 +225,10 @@ func TestAdminListsAndCancelsOrders(t *testing.T) {
 
 	open := byNumber(pending.Order.Number)
 	as.Post("/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": open.ID, "status": "cancelled"})
+	client.AssertDatabaseHas("orders", db.Values{"id": open.ID, "status": "cancelled"})
 
 	as.Post("/orders/"+strconv.FormatInt(toPay.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
-	client.AssertDatabaseHas("storefront_orders", db.Values{"id": toPay.ID, "status": "paid"})
+	client.AssertDatabaseHas("orders", db.Values{"id": toPay.ID, "status": "paid"})
 
 	viewer := userWith(t, client, "viewer@example.com", "orders.view")
 	client.ActingAs(&viewer).Get("/orders").AssertOK()

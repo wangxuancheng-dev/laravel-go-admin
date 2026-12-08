@@ -27,7 +27,7 @@ type Snapshot struct {
 type newOrder struct {
 	Source   string
 	SourceID int64
-	// Amount is in whole currency units, as the storefront shows it.
+	// Amount is in whole currency units, as shown at checkout.
 	Amount   int64
 	Product  Snapshot
 	Metadata map[string]string
@@ -47,7 +47,7 @@ func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, er
 	if qty < 1 {
 		qty = 1
 	}
-	// Snapshot comes from the offering, not the client: a visitor can pick
+	// Snapshot comes from the collect method, not the client: a visitor can pick
 	// quantity and amount, not rename or re-SKU what they bought.
 	product, err := json.Marshal(Snapshot{
 		SKU:      strconv.FormatInt(method.Product.ID, 10),
@@ -105,7 +105,7 @@ func cancel(ctx context.Context, order *Order) error {
 	if order.Status != StatusPending {
 		return fmt.Errorf("orders: only a pending order can be cancelled")
 	}
-	n, err := db.Table("storefront_orders").
+	n, err := db.Table("orders").
 		WhereEq("id", order.ID).
 		WhereEq("status", StatusPending).
 		Update(ctx, db.Values{"status": StatusCancelled})
@@ -164,7 +164,7 @@ func MarkPaid(ctx context.Context, e payments.Paid) error {
 	if e.Payment.PaidAt != nil {
 		paidAt = *e.Payment.PaidAt
 	}
-	n, err := db.Table("storefront_orders").
+	n, err := db.Table("orders").
 		WhereEq("id", order.ID).
 		WhereIn("status", []string{StatusPending, StatusCancelled}).
 		Update(ctx, db.Values{
@@ -195,7 +195,7 @@ func MarkFailed(ctx context.Context, e payments.Failed) error {
 	if err != nil || order == nil || order.Status != StatusPending {
 		return err
 	}
-	n, err := db.Table("storefront_orders").
+	n, err := db.Table("orders").
 		WhereEq("id", order.ID).
 		WhereEq("status", StatusPending).
 		Update(ctx, db.Values{"status": StatusFailed})

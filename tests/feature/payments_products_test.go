@@ -52,7 +52,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		"direction":     {"collect"},
 		"currency":      {"USDT-TRC20"},
 		"pay_method":    {"QR"},
-		"scope_use":     {"storefront"},
+		"scope_use":     {"collect"},
 		"amount_scale":  {"10000"},
 		"min_amount":    {"5"},
 		"max_amount":    {"50"},
@@ -93,7 +93,7 @@ func TestPaymentProductsFilter(t *testing.T) {
 	disabled := payments.Product{
 		Name: prefix + "-disabled", Provider: "ocean", CredentialID: cred.ID,
 		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
-		ScopeUse: payments.ScopeStorefront, AmountScale: 10000, Status: payments.ProductDisabled,
+		ScopeUse: payments.ScopeCollect, AmountScale: 10000, Status: payments.ProductDisabled,
 	}
 	for _, p := range []*payments.Product{&active, &disabled} {
 		if err := model.Create(client.Context(), p); err != nil {
@@ -110,31 +110,31 @@ func TestPaymentProductsFilter(t *testing.T) {
 			row.Equals("name", active.Name).Equals("status", "active").Etc()
 		}).Equals("status", "active")
 	})
-	as.Get("/payments/products?q=" + prefix + "&scope_use=storefront").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/payments/products?q=" + prefix + "&scope_use=collect").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 1).First("products", func(row *webtest.JSON) {
 			row.Equals("name", disabled.Name).Etc()
-		}).Equals("scope_use", "storefront")
+		}).Equals("scope_use", "collect")
 	})
 	as.Get("/payments/products?q=" + prefix + "&direction=payout").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 0)
 	})
 }
 
-func TestTenantOfferingsAndPublicMethods(t *testing.T) {
+func TestTenantCollectMethodsAndPublicMethods(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	_, product := seedLocalCollectProduct(t, client)
 
-	client.ActingAs(&admin).Get("/payments/offerings").
+	client.ActingAs(&admin).Get("/payments/collect-methods").
 		AssertOK().
-		AssertInertia("admin/payments/Offerings")
+		AssertInertia("admin/payments/CollectMethods")
 
-	client.ActingAs(&admin).PutJSON("/payments/offerings", map[string]any{
+	client.ActingAs(&admin).PutJSON("/payments/collect-methods", map[string]any{
 		"items": []map[string]any{{
 			"source": "local", "source_id": product.ID, "name": "Top up QR", "enabled": true,
 		}},
-	}).AssertRedirect("/payments/offerings")
+	}).AssertRedirect("/payments/collect-methods")
 
-	client.AssertDatabaseHas("payment_offerings", db.Values{
+	client.AssertDatabaseHas("collect_methods", db.Values{
 		"source": "local", "source_id": product.ID, "enabled": true, "name": "Top up QR",
 	})
 
@@ -148,7 +148,7 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 		m := raw.(map[string]any)
 		if m["name"] == "Top up QR" && m["direction"] == "collect" && m["source"] == "local" {
 			if m["min_amount"] != float64(10) || m["max_amount"] != float64(30) {
-				t.Fatalf("offering did not inherit product limits: %#v", m)
+				t.Fatalf("collect method did not inherit product limits: %#v", m)
 			}
 			found = true
 			break
@@ -176,7 +176,7 @@ func TestTenantOfferingsAndPublicMethods(t *testing.T) {
 func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	product := enableFakePayOffering(t, client)
+	product := enableFakePayCollectMethod(t, client)
 	ctx := client.Context()
 	if err := model.Update(ctx, &product, db.Values{"min_amount": 5, "max_amount": 10}); err != nil {
 		t.Fatal(err)

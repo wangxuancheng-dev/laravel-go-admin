@@ -13,7 +13,7 @@ import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
-type Offering = {
+type CollectMethodRow = {
     source: string;
     source_id: number;
     name: string;
@@ -23,23 +23,23 @@ type Offering = {
     enabled: boolean;
 };
 
-export default function OfferingsIndex({ offerings = [] }: { offerings?: Offering[] }) {
+export default function CollectMethodsIndex({ methods = [] }: { methods?: CollectMethodRow[] }) {
     const t = useT();
     const base = useBase();
     const canManage = useCan()('payments.manage');
     const form = useForm({
-        items: offerings.map((o) => ({
-            source: o.source,
-            source_id: o.source_id,
-            name: o.name,
-            enabled: o.enabled,
+        items: methods.map((m) => ({
+            source: m.source,
+            source_id: m.source_id,
+            name: m.name,
+            enabled: m.enabled,
         })),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
 
-    const keys = useMemo(() => offerings.map((o) => `${o.source}:${o.source_id}`), [offerings]);
+    const keys = useMemo(() => methods.map((m) => `${m.source}:${m.source_id}`), [methods]);
 
-    function setItem(index: number, patch: Partial<Offering>) {
+    function setItem(index: number, patch: Partial<CollectMethodRow>) {
         const next = form.data.items.map((item, i) => (i === index ? { ...item, ...patch } : item));
         form.setData('items', next);
     }
@@ -47,25 +47,23 @@ export default function OfferingsIndex({ offerings = [] }: { offerings?: Offerin
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!canManage) return;
-        form.put(`${base}/payments/offerings`, { onSuccess: () => form.setDefaults() });
+        form.put(`${base}/payments/collect-methods`, { onSuccess: () => form.setDefaults() });
     }
 
     return (
-        <Page title={t('C-end payment methods')}>
-            <PaymentsNav active="offerings" />
+        <Page title={t('Collect methods')}>
+            <PaymentsNav active="collect-methods" />
             <form className="space-y-4" onSubmit={submit}>
                 <Card>
                     <CardContent className="p-0">
-                        {offerings.length === 0 ? (
-                            <p className="p-6 text-sm text-zinc-500 dark:text-zinc-400">
-                                {t('No C-end payment methods.')}
-                            </p>
+                        {methods.length === 0 ? (
+                            <p className="p-6 text-sm text-zinc-500 dark:text-zinc-400">{t('No collect methods.')}</p>
                         ) : (
                             <Table>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>{t('Name')}</TableHead>
-                                        <TableHead>{t('Offering source')}</TableHead>
+                                        <TableHead>{t('Method source')}</TableHead>
                                         <TableHead>{t('Direction')}</TableHead>
                                         <TableHead>{t('Currency')}</TableHead>
                                         <TableHead>{t('Provider')}</TableHead>
@@ -74,7 +72,7 @@ export default function OfferingsIndex({ offerings = [] }: { offerings?: Offerin
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {offerings.map((row, index) => (
+                                    {methods.map((row, index) => (
                                         <TableRow key={keys[index]}>
                                             <TableCell className="font-medium">{row.name}</TableCell>
                                             <TableCell>
@@ -112,7 +110,7 @@ export default function OfferingsIndex({ offerings = [] }: { offerings?: Offerin
                         )}
                     </CardContent>
                 </Card>
-                {offerings.length > 0 && canManage ? (
+                {methods.length > 0 && canManage ? (
                     <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                 ) : null}
             </form>
