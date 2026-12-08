@@ -52,7 +52,7 @@
 - Tenant payout bank accounts: save receiving details and a default per currency; each withdrawal keeps its own copy even if the account changes.
 - USDT-TRC20 and USDT-ERC20 ledger currencies: deposit transaction hash and withdrawal address, without chain confirmation or on-chain payout.
 - Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
-- Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, migrate-behind batch (`behind_only` / `tenants:migrate --pending`), `tenants:status`
+- Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, `tenants:status`
 - Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
 
 ## Next

@@ -54,20 +54,6 @@ export default function OperationsIndex({
         );
     }
 
-    async function migrateBehind() {
-        await confirmThen(
-            () =>
-                confirm({
-                    title: t('Migrate behind tenants?'),
-                    description: t(
-                        'Queues a migration for tenants whose schema is behind or whose latest migrate failed. Busy tenants are skipped.',
-                    ),
-                    confirmLabel: t('Queue migrations'),
-                }),
-            (opts) => router.post('/platform/tenant-migrations', { behind_only: true }, opts),
-        );
-    }
-
     const columns = useMemo(
         () => [
             column.accessor('tenant_code', {
@@ -123,14 +109,9 @@ export default function OperationsIndex({
             title={t('Operations')}
             actions={
                 manage ? (
-                    <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" disabled={busy} onClick={migrateBehind}>
-                            {t('Migrate behind tenants')}
-                        </Button>
-                        <Button type="button" variant="outline" disabled={busy} onClick={migrateAll}>
-                            {t('Migrate all tenants')}
-                        </Button>
-                    </div>
+                    <Button type="button" variant="outline" disabled={busy} onClick={migrateAll}>
+                        {t('Migrate all tenants')}
+                    </Button>
                 ) : undefined
             }
         >

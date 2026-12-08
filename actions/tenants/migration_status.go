@@ -128,20 +128,6 @@ func FilterMigration(query *model.Builder[models.Tenant], status, current string
 	}
 }
 
-// FilterNeedsMigration keeps tenants whose schema is behind or whose latest
-// migrate failed (and who are not already migrating).
-func FilterNeedsMigration(query *model.Builder[models.Tenant], current string) *model.Builder[models.Tenant] {
-	return query.
-		WhereNotExists(activeMigrateExists()).
-		WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
-			return g.WhereNull("schema_version").
-				OrWhere("schema_version", "!=", current).
-				OrWhereGroup(func(inner *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
-					return inner.WhereExists(failedLatestMigrateExists())
-				})
-		})
-}
-
 func activeMigrateExists() *db.Query {
 	return db.Table("tenant_operations").
 		SelectRaw("1").

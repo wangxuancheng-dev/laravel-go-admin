@@ -20,11 +20,9 @@ import (
 // after a deploy. Run `laravel migrate` first for the platform database. Each
 // tenant is migrated as a tenant operation, so it never runs alongside a
 // backup, restore or another migration of the same tenant. --queue hands the
-// tenants to the queue workers to migrate in parallel. --pending limits the
-// run to tenants whose schema is behind or whose latest migrate failed.
+// tenants to the queue workers to migrate in parallel.
 type MigrateTenants struct {
-	queue   bool
-	pending bool
+	queue bool
 }
 
 func (*MigrateTenants) Name() string        { return "tenants:migrate" }
@@ -32,7 +30,6 @@ func (*MigrateTenants) Description() string { return "Run pending migrations on 
 
 func (m *MigrateTenants) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&m.queue, "queue", false, "Queue one migration per tenant instead of running them here")
-	flags.BoolVar(&m.pending, "pending", false, "Only tenants whose schema is behind or whose latest migrate failed")
 }
 
 func (m *MigrateTenants) Run(ctx context.Context, c *console.Console) error {
@@ -42,7 +39,7 @@ func (m *MigrateTenants) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	if m.queue {
-		queued, busy, err := jobs.QueueTenantMigrations(ctx, nil, nil, m.pending)
+		queued, busy, err := jobs.QueueTenantMigrations(ctx, nil, nil)
 		if err != nil {
 			return err
 		}
@@ -51,7 +48,7 @@ func (m *MigrateTenants) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	var errs []error
-	err := jobs.EachMigratableTenant(ctx, m.pending, func(tenant models.Tenant) error {
+	err := jobs.EachMigratableTenant(ctx, func(tenant models.Tenant) error {
 		if err := m.migrateNow(ctx, tenant); err != nil {
 			c.Error(fmt.Sprintf("%s: %v", tenant.Code, err))
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))

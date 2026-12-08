@@ -458,12 +458,6 @@ export const zh: Record<string, string> = {
     'Run migrations': '执行迁移',
     'Migrate all tenants': '批量迁移租户',
     'Migrate all tenants?': '批量迁移所有租户？',
-    'Migrate behind tenants': '迁移落后租户',
-    'Migrate behind tenants?': '迁移落后租户？',
-    'Queues a migration for tenants whose schema is behind or whose latest migrate failed. Busy tenants are skipped.':
-        '将为 Schema 落后或最近一次迁移失败的租户排队执行迁移；忙碌中的租户会跳过。',
-    'No tenants need a migration.': '没有需要迁移的租户。',
-    'No selected tenants need a migration.': '所选租户均不需要迁移。',
     'Migrate selected': '迁移所选',
     'Migrate {count} selected tenants?': '迁移选中的 {count} 个租户？',
     'Busy tenants are skipped.': '忙碌中的租户会跳过。',
