@@ -205,6 +205,8 @@ func createDepositRequestsTable(ctx context.Context) error {
 		table.BigInteger("amount")
 		table.String("note").Default("")
 		table.String("reference").Default("")
+		table.BigInteger("proof_media_id").Nullable()
+		table.String("tx_hash").Default("")
 		table.String("status")
 		table.String("requester").Default("")
 		table.String("review_note").Default("")

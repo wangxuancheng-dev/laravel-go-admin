@@ -96,26 +96,16 @@ func createPaymentProductsTable(ctx context.Context) error {
 		table.String("account_type").Default("")
 		table.String("scope_use").Default(ScopeBoth)
 		table.BigInteger("amount_scale").Default(1)
+		table.Text("params").Default("{}")
+		table.Boolean("requires_bank").Default(false)
+		table.BigInteger("min_amount").Default(0)
+		table.BigInteger("max_amount").Default(0)
 		table.String("status").Default(ProductActive)
 		table.Timestamps()
 
 		table.Index("provider", "direction")
 		table.Index("status")
 		table.Index("scope_use")
-	})
-}
-
-func addProductParamsAndRequiresBank(ctx context.Context) error {
-	return schema.Alter(ctx, "payment_products", func(table *schema.Blueprint) {
-		table.Text("params").Default("{}")
-		table.Boolean("requires_bank").Default(false)
-	})
-}
-
-func addProductAmountLimits(ctx context.Context) error {
-	return schema.Alter(ctx, "payment_products", func(table *schema.Blueprint) {
-		table.BigInteger("min_amount").Default(0)
-		table.BigInteger("max_amount").Default(0)
 	})
 }
 

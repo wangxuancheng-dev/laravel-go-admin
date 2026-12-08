@@ -6,8 +6,9 @@ import (
 	"go.laravel.com/schema"
 )
 
-// createDepartmentsTable adds the department tree, each user's department and
-// each role's data scope.
+// createDepartmentsTable adds the department tree and each user's department.
+// users.department_id stays here (not in create_users) so the FK can reference
+// departments after that table exists. roles.data_scope lives on create_roles.
 func createDepartmentsTable(ctx context.Context) error {
 	err := schema.Create(ctx, "departments", func(table *schema.Blueprint) {
 		table.ID()
@@ -26,15 +27,8 @@ func createDepartmentsTable(ctx context.Context) error {
 		return err
 	}
 
-	err = schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 		table.ForeignID("department_id").Nullable().Constrained().NullOnDelete()
 		table.Index("department_id")
-	})
-	if err != nil {
-		return err
-	}
-
-	return schema.Alter(ctx, "roles", func(table *schema.Blueprint) {
-		table.String("data_scope").Default("all")
 	})
 }

@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/schema"
 	"go.laravel.com/web"
 
 	"app/internal/softdelete"
@@ -33,30 +32,6 @@ func IsCryptoCurrency(code string) bool {
 		return true
 	}
 	return false
-}
-
-func addDepositDetails(ctx context.Context) error {
-	return schema.Alter(ctx, "wallet_deposit_requests", func(t *schema.Blueprint) {
-		t.BigInteger("proof_media_id").Nullable()
-		t.String("tx_hash").Default("")
-	})
-}
-
-func addWithdrawalDetails(ctx context.Context) error {
-	return schema.Alter(ctx, "wallet_withdrawal_requests", func(t *schema.Blueprint) {
-		t.BigInteger("proof_media_id").Nullable()
-		t.BigInteger("payout_account_id").Nullable()
-		t.String("bank_code").Default("")
-		t.String("account_name").Default("")
-		t.String("account_no").Default("")
-		t.String("address").Default("")
-	})
-}
-
-func addWithdrawalPayoutID(ctx context.Context) error {
-	return schema.Alter(ctx, "wallet_withdrawal_requests", func(t *schema.Blueprint) {
-		t.BigInteger("payout_id").Nullable()
-	})
 }
 
 // Keep the request invisible to reviewers until its tenant-local proof usage exists.

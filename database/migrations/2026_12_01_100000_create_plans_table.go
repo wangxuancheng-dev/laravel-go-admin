@@ -18,6 +18,11 @@ func createPlansTable(ctx context.Context) error {
 		table.String("stripe_price").Default("")
 		table.Boolean("self_serve").Default(false)
 		table.Integer("sort").Default(0)
+		// pay_* prices a plan for non-Stripe renewals: amount in whole
+		// currency units, currency code, and days one payment extends.
+		table.BigInteger("pay_amount").Default(0)
+		table.String("pay_currency").Default("")
+		table.Integer("pay_days").Default(30)
 		table.Timestamps()
 	}); err != nil {
 		return err

@@ -14,6 +14,7 @@ func createRolesTable(ctx context.Context) error {
 		table.String("name")
 		table.String("slug")
 		table.String("description").Nullable()
+		table.String("data_scope").Default("all")
 		table.Timestamps()
 		table.SoftDeletes()
 	})

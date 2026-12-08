@@ -18,6 +18,7 @@ func createTenantsTable(ctx context.Context) error {
 		table.String("db_driver").Default("sqlite")
 		table.Text("database_url")
 		table.Timestamp("migrated_at").Nullable()
+		table.String("schema_version").Nullable()
 		table.String("stripe_customer_id").Nullable()
 		table.String("stripe_subscription_id").Nullable()
 		table.String("stripe_status").Nullable()
@@ -28,5 +29,6 @@ func createTenantsTable(ctx context.Context) error {
 		table.Index("name")
 		table.Index("status", "id")
 		table.Index("plan", "id")
+		table.Index("schema_version", "id")
 	})
 }
