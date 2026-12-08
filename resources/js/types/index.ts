@@ -28,6 +28,12 @@ export type Impersonating = {
     tenant?: string;
 };
 
+export type SharedCurrency = {
+    code: string;
+    name: string;
+    scale: number;
+};
+
 export type SharedProps = {
     name: string;
     /** Public URL of the tenant workspace logo; empty on the platform console. */
@@ -37,6 +43,8 @@ export type SharedProps = {
     demo: boolean;
     /** Offset lists stop paging past this many rows; see queryutil.MaxOffsetRows. */
     max_offset_rows: number;
+    /** Shared from payments.Currencies for every currency select. */
+    currencies?: SharedCurrency[];
     menus: MenuItem[];
     unread_notifications?: number;
     auth: SharedAuth;

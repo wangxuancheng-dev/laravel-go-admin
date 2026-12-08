@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFormatAmount } from '@/lib/amount';
+import { useCurrencies } from '@/lib/currencies';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import {
@@ -61,10 +62,11 @@ export default function TenantWallet({
     serving?: boolean;
 }) {
     const t = useT();
+    const currencies = useCurrencies();
     const canManage = useCan()('wallet.manage');
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
-    const initialCurrency = defaultWalletCurrency(accounts);
+    const initialCurrency = defaultWalletCurrency(accounts, currencies);
     const form = useForm({
         kind: 'credit',
         currency_key: walletCurrencyKey(initialCurrency),
@@ -89,7 +91,7 @@ export default function TenantWallet({
         ],
         [t],
     );
-    const currencyOptions = useMemo(() => walletCurrencyOptions(accounts), [accounts]);
+    const currencyOptions = useMemo(() => walletCurrencyOptions(accounts, currencies), [accounts, currencies]);
 
     const columns = useMemo(
         () => [

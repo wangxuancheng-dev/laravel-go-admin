@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { amountRange } from '@/lib/payment-amount';
@@ -48,13 +49,10 @@ type ProviderOption = {
 
 const columnHelper = createColumnHelper<Product>();
 
-type CurrencyOption = { code: string; name: string };
-
 export default function ProductsIndex({
     products = [],
     credentials = [],
     providers = [],
-    currencies = [],
     q = '',
     provider = '',
     direction = '',
@@ -65,7 +63,6 @@ export default function ProductsIndex({
     products?: Product[];
     credentials?: CredentialOption[];
     providers?: ProviderOption[];
-    currencies?: CurrencyOption[];
     q?: string;
     provider?: string;
     direction?: string;
@@ -91,6 +88,7 @@ export default function ProductsIndex({
         status: 'active',
     };
     const t = useT();
+    const currencies = useCurrencies();
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
@@ -281,8 +279,8 @@ export default function ProductsIndex({
     const providerOptions = useMemo(() => providers.map((p) => ({ value: p.name, label: p.name })), [providers]);
 
     const currencyOptions = useMemo(
-        () => currencies.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` })),
-        [currencies],
+        () => currencySelectOptions(currencies, { current: form.data.currency, translate: t }),
+        [currencies, form.data.currency, t],
     );
 
     const directionOptions = useMemo(

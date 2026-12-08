@@ -10,6 +10,7 @@ import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -49,16 +50,12 @@ function emptyFields(defs: CredentialField[] | undefined): Record<string, string
     return out;
 }
 
-type CurrencyOption = { code: string; name: string };
-
 export default function CredentialsIndex({
     credentials = [],
     providers = [],
-    currencies = [],
 }: {
     credentials?: Credential[];
     providers?: ProviderOption[];
-    currencies?: CurrencyOption[];
 }) {
     const defaultProvider = providers[0]?.name ?? '';
     const providerByName = useMemo(() => new Map(providers.map((p) => [p.name, p])), [providers]);
@@ -70,6 +67,7 @@ export default function CredentialsIndex({
         status: 'active',
     };
     const t = useT();
+    const currencies = useCurrencies();
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
@@ -215,8 +213,8 @@ export default function CredentialsIndex({
     const providerOptions = useMemo(() => providers.map((p) => ({ value: p.name, label: p.name })), [providers]);
 
     const currencyOptions = useMemo(
-        () => currencies.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` })),
-        [currencies],
+        () => currencySelectOptions(currencies, { current: form.data.currency, translate: t }),
+        [currencies, form.data.currency, t],
     );
 
     const statusOptions = useMemo(

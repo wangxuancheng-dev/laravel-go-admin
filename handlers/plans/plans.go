@@ -15,6 +15,7 @@ import (
 	"app/actions"
 	"app/internal/features"
 	"app/models"
+	"app/modules/payments"
 )
 
 type Form struct {
@@ -44,7 +45,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.BasedOn, rule.When(creating, rule.Required, knownPlan)),
 		rule.Field(&f.StripePrice, rule.Max(100), rule.When(f.StripePrice != "", priced)),
 		rule.Field(&f.PayAmount, rule.Min(0), rule.Max(1_000_000_000)),
-		rule.Field(&f.PayCurrency, rule.Max(10), rule.When(f.PayAmount > 0, rule.Required)),
+		rule.Field(&f.PayCurrency, rule.Max(20), rule.When(f.PayAmount > 0, rule.Required), rule.Func(planCurrencyOK)),
 		rule.Field(&f.PayDays, rule.Min(0), rule.Max(3660)),
 		rule.Field(&f.Sort, rule.Min(0), rule.Max(100_000)),
 	)
@@ -56,6 +57,21 @@ var knownPlan = rule.Func(func(ctx context.Context, field validation.Field) erro
 	}
 	return nil
 })
+
+func planCurrencyOK(ctx context.Context, field validation.Field) error {
+	code := strings.TrimSpace(field.String())
+	if code == "" || payments.KnownCurrency(code) {
+		return nil
+	}
+	return field.Fail("Unknown currency")
+}
+
+func formProps(r *web.Request, plan *models.Plan) inertia.Props {
+	return inertia.Props{
+		"plan":  plan,
+		"plans": features.Catalog(r),
+	}
+}
 
 func (f *Form) input() actions.PlanInput {
 	days := f.PayDays
@@ -87,7 +103,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("platform/plans/Form", inertia.Props{"plan": nil, "plans": features.Catalog(r)})
+	return inertia.Render("platform/plans/Form", formProps(r, nil))
 }
 
 func Store(r *web.Request) *web.Response {
@@ -107,7 +123,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("platform/plans/Form", inertia.Props{"plan": plan, "plans": features.Catalog(r)})
+	return inertia.Render("platform/plans/Form", formProps(r, &plan))
 }
 
 func Update(r *web.Request) *web.Response {

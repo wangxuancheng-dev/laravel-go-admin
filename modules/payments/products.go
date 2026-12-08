@@ -114,7 +114,6 @@ func ProductIndex(r *web.Request) *web.Response {
 		"products":    out,
 		"credentials": opts,
 		"providers":   providers,
-		"currencies":  Currencies(),
 		"q":           term,
 		"provider":    q.Provider,
 		"direction":   q.Direction,
@@ -272,7 +271,6 @@ func ProductDestroy(r *web.Request) *web.Response {
 
 func BankIndex(r *web.Request) *web.Response {
 	return inertia.Render("admin/payments/Banks", inertia.Props{
-		"banks":      Banks(),
-		"currencies": Currencies(),
+		"banks": Banks(),
 	})
 }

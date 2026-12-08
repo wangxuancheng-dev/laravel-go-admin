@@ -48,7 +48,6 @@ func CredentialIndex(r *web.Request) *web.Response {
 	return inertia.Render("admin/payments/Credentials", inertia.Props{
 		"credentials": out,
 		"providers":   providers,
-		"currencies":  Currencies(),
 	})
 }
 

@@ -226,6 +226,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"base":                 tenancy.Path(r, ""),
 		"demo":                 config.From(r).App.Env == config.Local,
 		"max_offset_rows":      queryutil.MaxOffsetRows,
+		"currencies":           payments.Currencies(),
 		"menus":                []module.MenuItem{},
 		"unread_notifications": 0,
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},

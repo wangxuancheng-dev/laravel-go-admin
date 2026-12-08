@@ -254,8 +254,16 @@ func TestOperatorsPricePlansForPaymentProducts(t *testing.T) {
 	}
 	path := platformURL + "/platform/plans/" + strconv.FormatInt(plan.ID, 10)
 
+	as.Get(path+"/edit").AssertOK().
+		AssertInertia("platform/plans/Form").
+		AssertProp("currencies.0.code", "CNY")
+
 	as.Put(path, url.Values{"name": {"Pro"}, "sort": {"20"}, "pay_amount": {"100"}}).
 		AssertInvalid("pay_currency")
+	as.Put(path, url.Values{
+		"name": {"Pro"}, "sort": {"20"}, "self_serve": {"1"},
+		"pay_amount": {"100"}, "pay_currency": {"zzz"}, "pay_days": {"31"},
+	}).AssertInvalid("pay_currency")
 	as.Put(path, url.Values{
 		"name": {"Pro"}, "sort": {"20"}, "self_serve": {"1"},
 		"pay_amount": {"100"}, "pay_currency": {"VND"}, "pay_days": {"31"},

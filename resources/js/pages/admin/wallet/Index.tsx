@@ -12,9 +12,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatAmount } from '@/lib/amount';
+import { useCurrencies } from '@/lib/currencies';
 import { useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
+import type { Currency } from '@/lib/currencies';
 import {
     defaultWalletCurrency,
     isCryptoCurrency,
@@ -63,10 +65,10 @@ type RequestRow = {
 const entryColumns = createColumnHelper<Entry>();
 const requestColumns = createColumnHelper<RequestRow>();
 
-function emptyTransferForm(accounts: Account[] = [], accountsOnly = false) {
+function emptyTransferForm(accounts: Account[] = [], currencies: Currency[] = [], accountsOnly = false) {
     const choice = accountsOnly
-        ? defaultWalletCurrency(accounts)
-        : defaultWalletCurrency(accounts.length ? accounts : undefined);
+        ? defaultWalletCurrency(accounts, currencies)
+        : defaultWalletCurrency(accounts.length ? accounts : [], currencies);
     return {
         currency_key: walletCurrencyKey(choice),
         amount: '',
@@ -105,6 +107,7 @@ export default function WalletIndex({
     can_withdraw?: boolean;
 }) {
     const t = useT();
+    const currencies = useCurrencies();
     const base = useBase();
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
@@ -122,7 +125,7 @@ export default function WalletIndex({
     const [uploading, setUploading] = useState(false);
     const [topUpMode, setTopUpMode] = useState<'online' | 'review'>(can_request_deposit ? 'review' : 'online');
 
-    const depositForm = useForm(emptyTransferForm(accounts));
+    const depositForm = useForm(emptyTransferForm(accounts, currencies));
     depositForm.transform((data) => {
         const choice = parseWalletCurrencyKey(data.currency_key);
         return {
@@ -136,7 +139,7 @@ export default function WalletIndex({
         };
     });
 
-    const withdrawForm = useForm(emptyTransferForm(accounts, true));
+    const withdrawForm = useForm(emptyTransferForm(accounts, currencies, true));
     withdrawForm.transform((data) => {
         const choice = parseWalletCurrencyKey(data.currency_key);
         return {
@@ -152,7 +155,10 @@ export default function WalletIndex({
         };
     });
 
-    const currencyOptions = useMemo(() => walletCurrencyOptions([...accounts, ...limits]), [accounts, limits]);
+    const currencyOptions = useMemo(
+        () => walletCurrencyOptions([...accounts, ...limits], currencies),
+        [accounts, limits, currencies],
+    );
     const depositCrypto = isCryptoCurrency(parseWalletCurrencyKey(depositForm.data.currency_key).currency);
     const withdrawCurrency = parseWalletCurrencyKey(withdrawForm.data.currency_key).currency;
     const withdrawCrypto = isCryptoCurrency(withdrawCurrency);
@@ -330,7 +336,7 @@ export default function WalletIndex({
     function closeTopUp() {
         if (uploading) return;
         setTopUpOpen(false);
-        depositForm.setData(emptyTransferForm(accounts));
+        depositForm.setData(emptyTransferForm(accounts, currencies));
         depositForm.clearErrors();
         setTopUpMode(can_request_deposit ? 'review' : 'online');
     }
@@ -338,7 +344,7 @@ export default function WalletIndex({
     function closeWithdraw() {
         if (uploading) return;
         setWithdrawOpen(false);
-        withdrawForm.setData(emptyTransferForm(accounts, true));
+        withdrawForm.setData(emptyTransferForm(accounts, currencies, true));
         withdrawForm.clearErrors();
     }
 
@@ -356,7 +362,7 @@ export default function WalletIndex({
 
     function openTopUp() {
         setTopUpMode(can_request_deposit ? 'review' : 'online');
-        depositForm.setData(emptyTransferForm(accounts));
+        depositForm.setData(emptyTransferForm(accounts, currencies));
         depositForm.clearErrors();
         setTopUpOpen(true);
     }
@@ -384,7 +390,7 @@ export default function WalletIndex({
                             type="button"
                             variant="outline"
                             onClick={() => {
-                                const data = emptyTransferForm(accounts, true);
+                                const data = emptyTransferForm(accounts, currencies, true);
                                 withdrawForm.setData({ ...data, payout_account_id: defaultPayout(data.currency_key) });
                                 setWithdrawOpen(true);
                             }}

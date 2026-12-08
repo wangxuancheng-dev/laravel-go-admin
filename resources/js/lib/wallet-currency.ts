@@ -1,17 +1,18 @@
-/** Common wallet currencies and their channel amount scales. */
-export const WALLET_CURRENCIES = [
-    { currency: 'CNY', scale: 100 },
-    { currency: 'VND', scale: 1 },
-    { currency: 'USD', scale: 100 },
-    { currency: 'USDT-TRC20', scale: 1_000_000 },
-    { currency: 'USDT-ERC20', scale: 1_000_000 },
-] as const;
+import type { Currency } from '@/lib/currencies';
+
+export type WalletCurrencyChoice = { currency: string; scale: number };
 
 export function isCryptoCurrency(code: string): boolean {
     return ['USDT-TRC20', 'USDT-ERC20'].includes(code.toUpperCase());
 }
 
-export type WalletCurrencyChoice = { currency: string; scale: number };
+/** Default wallet choices from the shared payments.Currencies list. */
+export function walletCurrencyChoices(currencies: Currency[] = []): WalletCurrencyChoice[] {
+    return currencies.map((c) => ({
+        currency: c.code.toUpperCase(),
+        scale: c.scale >= 1 ? c.scale : 1,
+    }));
+}
 
 export function walletCurrencyKey(choice: WalletCurrencyChoice): string {
     return `${choice.currency}:${choice.scale}`;
@@ -26,11 +27,18 @@ export function parseWalletCurrencyKey(key: string): WalletCurrencyChoice {
     };
 }
 
-export function defaultWalletCurrency(accounts: WalletCurrencyChoice[] = []): WalletCurrencyChoice {
+export function defaultWalletCurrency(
+    accounts: WalletCurrencyChoice[] = [],
+    currencies: Currency[] = [],
+): WalletCurrencyChoice {
     if (accounts[0]) {
         return { currency: accounts[0].currency, scale: accounts[0].scale };
     }
-    return { currency: WALLET_CURRENCIES[0].currency, scale: WALLET_CURRENCIES[0].scale };
+    const known = walletCurrencyChoices(currencies);
+    if (known[0]) {
+        return known[0];
+    }
+    return { currency: 'CNY', scale: 100 };
 }
 
 /** Only existing wallet accounts (for withdrawals). */
@@ -52,12 +60,16 @@ export function walletAccountOptions(
     return out;
 }
 
-/** Existing accounts first, then known currencies not already listed. */
-export function walletCurrencyOptions(accounts: WalletCurrencyChoice[] = []): { value: string; label: string }[] {
+/** Existing accounts first, then shared currencies not already listed. */
+export function walletCurrencyOptions(
+    accounts: WalletCurrencyChoice[] = [],
+    currencies: Currency[] = [],
+): { value: string; label: string }[] {
     const seen = new Set<string>();
     const out: { value: string; label: string }[] = [];
     const currencyScales = new Map<string, Set<number>>();
-    for (const { currency, scale } of [...accounts, ...WALLET_CURRENCIES]) {
+    const known = walletCurrencyChoices(currencies);
+    for (const { currency, scale } of [...accounts, ...known]) {
         const scales = currencyScales.get(currency) ?? new Set<number>();
         scales.add(scale);
         currencyScales.set(currency, scales);
@@ -77,8 +89,8 @@ export function walletCurrencyOptions(accounts: WalletCurrencyChoice[] = []): { 
     for (const account of accounts) {
         push({ currency: account.currency, scale: account.scale });
     }
-    for (const known of WALLET_CURRENCIES) {
-        push({ currency: known.currency, scale: known.scale });
+    for (const choice of known) {
+        push(choice);
     }
     return out;
 }

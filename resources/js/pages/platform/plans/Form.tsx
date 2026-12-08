@@ -1,28 +1,36 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useMemo } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import type { Plan } from '@/types';
 
 export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Plan[] }) {
     const t = useT();
+    const currencies = useCurrencies();
     const form = useForm({
         slug: plan?.slug ?? '',
         name: plan?.name ?? '',
         based_on: plans[0]?.slug ?? '',
         stripe_price: plan?.stripe_price ?? '',
         pay_amount: plan?.pay_amount ?? 0,
-        pay_currency: plan?.pay_currency ?? '',
+        pay_currency: (plan?.pay_currency ?? '').toUpperCase(),
         pay_days: plan?.pay_days ?? 30,
         self_serve: plan?.self_serve ?? false,
         sort: plan?.sort ?? (plans.at(-1)?.sort ?? 0) + 10,
     });
     useUnsavedChanges(form.isDirty && !form.processing);
+
+    const currencyOptions = useMemo(
+        () => currencySelectOptions(currencies, { current: form.data.pay_currency, translate: t }),
+        [currencies, form.data.pay_currency, t],
+    );
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -87,12 +95,14 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                                 onChange={(e) => form.setData('pay_amount', Number(e.target.value) || 0)}
                                 error={form.errors.pay_amount}
                             />
-                            <TextField
+                            <SelectField
                                 id="pay_currency"
                                 label={t('Currency')}
-                                placeholder="vnd"
                                 value={form.data.pay_currency}
-                                onChange={(e) => form.setData('pay_currency', e.target.value)}
+                                onChange={(value) => form.setData('pay_currency', value)}
+                                options={currencyOptions}
+                                allowEmpty
+                                emptyLabel={t('None')}
                                 error={form.errors.pay_currency}
                             />
                             <TextField

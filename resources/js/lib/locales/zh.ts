@@ -1065,6 +1065,7 @@ export const zh: Record<string, string> = {
         '租户可自行订阅；需设置 Stripe 价格或支付价格。',
     'Payment price': '支付价格',
     'Whole currency units for one period; 0 turns payment products off.': '一个周期的整数金额；0 表示不支持支付产品。',
+    'Unknown currency': '未知币种',
     'Days per payment': '每次支付天数',
     'Pay for a plan': '购买套餐',
     'Pay with balance': '用余额支付',
