@@ -110,11 +110,12 @@ export default function LoginSecurity({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={savePolicy}>
+                        <form className="grid max-w-xl gap-3 sm:grid-cols-3" autoComplete="off" onSubmit={savePolicy}>
                             <TextField
                                 id="min_password_length"
                                 label={t('Min password length')}
                                 type="number"
+                                autoComplete="off"
                                 value={String(form.data.min_password_length)}
                                 onChange={(e) => form.setData('min_password_length', Number(e.target.value) || 8)}
                                 error={form.errors.min_password_length}
@@ -125,6 +126,7 @@ export default function LoginSecurity({
                                 type="number"
                                 min={3}
                                 max={100}
+                                autoComplete="off"
                                 value={String(form.data.lockout_attempts)}
                                 onChange={(e) => form.setData('lockout_attempts', Number(e.target.value) || 5)}
                                 error={form.errors.lockout_attempts}
@@ -135,6 +137,7 @@ export default function LoginSecurity({
                                 type="number"
                                 min={1}
                                 max={60}
+                                autoComplete="off"
                                 value={String(form.data.lockout_minutes)}
                                 onChange={(e) => form.setData('lockout_minutes', Number(e.target.value) || 1)}
                                 error={form.errors.lockout_minutes}
@@ -143,6 +146,7 @@ export default function LoginSecurity({
                                 id="session_max_days"
                                 label={t('Sign-in lasts (days)')}
                                 type="number"
+                                autoComplete="off"
                                 value={String(form.data.session_max_days)}
                                 onChange={(e) => form.setData('session_max_days', Number(e.target.value) || 7)}
                                 error={form.errors.session_max_days}
@@ -152,6 +156,7 @@ export default function LoginSecurity({
                                 id="operation_days"
                                 label={t('Operation log retention (days)')}
                                 type="number"
+                                autoComplete="off"
                                 value={String(form.data.operation_days)}
                                 onChange={(e) => form.setData('operation_days', Number(e.target.value) || 90)}
                                 error={form.errors.operation_days}
@@ -161,6 +166,7 @@ export default function LoginSecurity({
                                 id="security_days"
                                 label={t('Security log retention (days)')}
                                 type="number"
+                                autoComplete="off"
                                 value={String(form.data.security_days)}
                                 onChange={(e) => form.setData('security_days', Number(e.target.value) || 365)}
                                 error={form.errors.security_days}
@@ -170,6 +176,7 @@ export default function LoginSecurity({
                                 <TextField
                                     id="oplog_redact_keys"
                                     label={t('Extra operation-log redact fields')}
+                                    autoComplete="off"
                                     value={form.data.oplog_redact_keys}
                                     onChange={(e) => form.setData('oplog_redact_keys', e.target.value)}
                                     error={form.errors.oplog_redact_keys}
@@ -241,11 +248,16 @@ export default function LoginSecurity({
                                 </table>
                             </div>
                             {allowlistEnabled ? (
-                                <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={addAllow}>
+                                <form
+                                    className="grid max-w-xl gap-3 sm:grid-cols-3"
+                                    autoComplete="off"
+                                    onSubmit={addAllow}
+                                >
                                     <TextField
                                         id="cidr"
                                         label={t('CIDR / IP')}
                                         required
+                                        autoComplete="off"
                                         value={allow.data.cidr}
                                         onChange={(e) => allow.setData('cidr', e.target.value)}
                                         error={allow.errors.cidr}
@@ -254,6 +266,7 @@ export default function LoginSecurity({
                                     <TextField
                                         id="note"
                                         label={t('Note')}
+                                        autoComplete="off"
                                         value={allow.data.note}
                                         onChange={(e) => allow.setData('note', e.target.value)}
                                     />

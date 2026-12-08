@@ -34,7 +34,7 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
     }
 
     return (
-        <form className="mt-6 space-y-6" onSubmit={submit}>
+        <form className="mt-6 space-y-6" autoComplete="off" onSubmit={submit}>
             <Card>
                 <CardHeader>
                     <CardTitle>{t('WeCom login')}</CardTitle>
@@ -44,6 +44,7 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                         id="wecom_login_corp_id"
                         label={t('Corp ID')}
                         placeholder="ww..."
+                        autoComplete="off"
                         hint={t('Leave empty to turn WeCom login off.')}
                         value={form.data.corp_id}
                         onChange={(e) => form.setData('corp_id', e.target.value)}
@@ -53,6 +54,7 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                         id="wecom_login_agent_id"
                         label={t('Agent ID')}
                         placeholder="1000002"
+                        autoComplete="off"
                         value={form.data.agent_id}
                         onChange={(e) => form.setData('agent_id', e.target.value)}
                         error={form.errors.agent_id}
@@ -60,7 +62,7 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                     <PasswordField
                         id="wecom_login_secret"
                         label={t('App secret')}
-                        autoComplete="off"
+                        autoComplete="new-password"
                         saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.secret}
@@ -71,6 +73,7 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                         id="wecom_login_callback"
                         label={t('Redirect URL')}
                         hint={t("Add the host as the app's trusted domain and this URL as its callback.")}
+                        autoComplete="off"
                         readOnly
                         value={callback}
                     />

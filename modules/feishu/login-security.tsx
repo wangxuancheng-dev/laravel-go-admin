@@ -42,7 +42,7 @@ export default function FeishuLoginForm({
     }
 
     return (
-        <form className="mt-6 space-y-6" onSubmit={submit}>
+        <form className="mt-6 space-y-6" autoComplete="off" onSubmit={submit}>
             <Card>
                 <CardHeader>
                     <CardTitle>{t('Feishu login')}</CardTitle>
@@ -63,6 +63,7 @@ export default function FeishuLoginForm({
                         id="feishu_login_app_id"
                         label={t('App ID')}
                         placeholder="cli_..."
+                        autoComplete="off"
                         hint={t('Leave empty to turn Feishu login off.')}
                         value={form.data.app_id}
                         onChange={(e) => form.setData('app_id', e.target.value)}
@@ -71,7 +72,7 @@ export default function FeishuLoginForm({
                     <PasswordField
                         id="feishu_login_app_secret"
                         label={t('App secret')}
-                        autoComplete="off"
+                        autoComplete="new-password"
                         saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.app_secret}
@@ -82,6 +83,7 @@ export default function FeishuLoginForm({
                         id="feishu_login_tenant_keys"
                         label={t('Trusted organizations')}
                         placeholder="tenant_key, ..."
+                        autoComplete="off"
                         hint={t(
                             "Tenant keys, comma-separated. Only these organizations' members can join by email; anyone else is shown their key when they try.",
                         )}
@@ -93,6 +95,7 @@ export default function FeishuLoginForm({
                         id="feishu_login_callback"
                         label={t('Redirect URL')}
                         hint={t("Add it to the app's security settings.")}
+                        autoComplete="off"
                         readOnly
                         value={callbacks[form.data.region]}
                     />

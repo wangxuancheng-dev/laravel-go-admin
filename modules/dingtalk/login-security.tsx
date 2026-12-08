@@ -34,7 +34,7 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
     }
 
     return (
-        <form className="mt-6 space-y-6" onSubmit={submit}>
+        <form className="mt-6 space-y-6" autoComplete="off" onSubmit={submit}>
             <Card>
                 <CardHeader>
                     <CardTitle>{t('DingTalk login')}</CardTitle>
@@ -44,6 +44,7 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                         id="dingtalk_login_client_id"
                         label={t('Client ID')}
                         placeholder="ding..."
+                        autoComplete="off"
                         hint={t('Leave empty to turn DingTalk login off.')}
                         value={form.data.client_id}
                         onChange={(e) => form.setData('client_id', e.target.value)}
@@ -52,7 +53,7 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                     <PasswordField
                         id="dingtalk_login_client_secret"
                         label={t('Client secret')}
-                        autoComplete="off"
+                        autoComplete="new-password"
                         saved={login.has_secret}
                         hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.client_secret}
@@ -63,6 +64,7 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                         id="dingtalk_login_corp_ids"
                         label={t('Trusted organizations')}
                         placeholder="corpId, ..."
+                        autoComplete="off"
                         hint={t(
                             "Corp IDs, comma-separated. Only these organizations' members can join by email; anyone else is shown their ID when they try.",
                         )}
@@ -74,6 +76,7 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                         id="dingtalk_login_callback"
                         label={t('Redirect URL')}
                         hint={t("Add it to the app's security settings.")}
+                        autoComplete="off"
                         readOnly
                         value={callback}
                     />
