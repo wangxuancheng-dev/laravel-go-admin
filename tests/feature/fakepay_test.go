@@ -41,6 +41,11 @@ func registerFakePay() {
 						ProviderRef: "FP-" + strconv.FormatInt(req.ID, 10),
 					}, nil
 				},
+				Payout: func(_ context.Context, req module.PaymentPayout) (module.PaymentPayoutResult, error) {
+					return module.PaymentPayoutResult{
+						ProviderRef: "FP-OUT-" + strconv.FormatInt(req.ID, 10),
+					}, nil
+				},
 				Notify: func(r *web.Request) (module.PaymentNotifyResult, error) {
 					if err := r.ParseForm(); err != nil {
 						return module.PaymentNotifyResult{}, err
@@ -87,6 +92,32 @@ func seedFakePayProduct(t *testing.T, client *laraveltest.Client, scope string) 
 		Name: "Fake QR", Provider: fakePayProvider, CredentialID: cred.ID,
 		Direction: payments.DirectionCollect, Currency: "VND",
 		ScopeUse: scope, AmountScale: 100, Status: payments.ProductActive,
+	}
+	if err := model.Create(client.Context(), &product); err != nil {
+		t.Fatal(err)
+	}
+	return product
+}
+
+// seedFakePayPayoutProduct adds a fakepay VND payout product (scale 1).
+func seedFakePayPayoutProduct(t *testing.T, client *laraveltest.Client) payments.Product {
+	t.Helper()
+	registerFakePay()
+	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{"api_secret": "sekrit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := payments.Credential{
+		Name: "Fake payout", Provider: fakePayProvider, Currency: "VND",
+		Config: sealed, Status: payments.CredentialActive,
+	}
+	if err := model.Create(client.Context(), &cred); err != nil {
+		t.Fatal(err)
+	}
+	product := payments.Product{
+		Name: "Fake bank payout", Provider: fakePayProvider, CredentialID: cred.ID,
+		Direction: payments.DirectionPayout, Currency: "VND",
+		ScopeUse: payments.ScopeBoth, AmountScale: 1, Status: payments.ProductActive,
 	}
 	if err := model.Create(client.Context(), &product); err != nil {
 		t.Fatal(err)

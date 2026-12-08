@@ -43,6 +43,15 @@ func (f *depositReviewForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.ReviewNote, rule.Max(500)))
 }
 
+type withdrawalReviewForm struct {
+	ReviewNote      string `json:"review_note"`
+	PayoutProductID *int64 `json:"payout_product_id"`
+}
+
+func (f *withdrawalReviewForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.ReviewNote, rule.Max(500)))
+}
+
 type requestListQuery struct {
 	Q      string `json:"q"`
 	Status string `json:"status"`

@@ -6,6 +6,7 @@ var All = []laravel.Command{
 	&CreateAdmin{},
 	&MakeModule{},
 	&MigrateTenants{},
+	&TenantStatus{},
 	&OpenAPISDK{},
 	&PluginInstall{},
 	&PluginRemove{},

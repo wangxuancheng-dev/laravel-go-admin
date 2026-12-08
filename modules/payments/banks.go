@@ -55,6 +55,11 @@ func ProductNeedsBank(p Product) bool {
 	return p.RequiresBank
 }
 
+// BankParams maps a submitted bank value for collect or payout.
+func BankParams(product Product, submitted string) (map[string]string, error) {
+	return resolveBankParams(product, submitted)
+}
+
 // resolveBankParams maps a submitted bank value for collect or payout.
 // Required products must pick a catalogue code; optional products may send a
 // catalogue code, a free-form channel bank_code, or nothing.

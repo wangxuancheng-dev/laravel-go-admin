@@ -13,6 +13,7 @@ import (
 	"app/authz"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
+	"app/modules/payments"
 )
 
 type withdrawalForm struct {
@@ -106,10 +107,20 @@ func WithdrawalIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	products, err := model.Query[payments.Product]().
+		Where("status", "=", payments.ProductActive).
+		Where("direction", "=", payments.DirectionPayout).
+		OrderBy("currency").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("platform/wallet/Withdrawals", inertia.Props{
-		"items":  page.WithQueryString(),
-		"q":      strings.TrimSpace(q.Q),
-		"status": q.Status,
+		"items":           page.WithQueryString(),
+		"q":               strings.TrimSpace(q.Q),
+		"status":          q.Status,
+		"payout_products": products,
 	})
 }
 
@@ -128,7 +139,7 @@ func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[depositReviewForm]()
+	form, err := r.Validate[withdrawalReviewForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,7 +153,7 @@ func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 	path := tenancy.Path(r, "/wallet/withdrawals")
 	var reviewErr error
 	if approve {
-		reviewErr = ApproveWithdrawal(r, row.ID, reviewer, form.ReviewNote)
+		reviewErr = ApproveWithdrawal(r, row.ID, reviewer, form.ReviewNote, form.PayoutProductID)
 	} else {
 		reviewErr = RejectWithdrawal(r, row.ID, reviewer, form.ReviewNote)
 	}

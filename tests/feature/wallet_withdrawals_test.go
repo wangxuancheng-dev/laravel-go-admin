@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -41,7 +42,7 @@ func TestTenantRequestsWithdrawalAndPlatformApproves(t *testing.T) {
 		t.Fatalf("got %#v", row)
 	}
 
-	client.ActingAs(&admin).Get(platformURL+"/platform/wallet/withdrawals").
+	client.ActingAs(&admin).Get(platformURL + "/platform/wallet/withdrawals").
 		AssertOK().
 		AssertInertia("platform/wallet/Withdrawals").
 		AssertInertiaMatches(func(props *webtest.JSON) {
@@ -80,6 +81,71 @@ func TestWithdrawalRejectsWhenBalanceTooLow(t *testing.T) {
 		"currency": "CNY", "scale": 100, "amount": 20,
 		"note": "too much", "reference": "招商银行 · Owner · 6222",
 	}).AssertInvalid("amount")
+}
+
+func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	acme := provisionAcme(t, client)
+	owner := tests.AcmeOwner(t, client)
+	product := seedFakePayPayoutProduct(t, client)
+
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 1, Amount: 100000, Key: "seed-payout", Ref: "seed", Note: "seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	owner.PostJSON(tests.AcmeURL+"/wallet/accounts", map[string]any{
+		"label": "Payroll", "bank_code": "VN_VCB", "currency": "VND",
+		"account_name": "Owner", "account_no": "970436", "is_default": true,
+	}).AssertRedirect("/wallet")
+	account, err := model.Query[wallet.PayoutAccount]().First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
+		"currency": "VND", "scale": 1, "amount": 40000,
+		"payout_account_id": account.ID,
+	}).AssertRedirect("/wallet")
+
+	platform := tenancy.Platform(client.Context())
+	row, err := model.Query[wallet.WithdrawalRequest]().Where("tenant_id", "=", acme.ID).First(platform)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/wallet/withdrawals").
+		AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Has("payout_products")
+		})
+
+	client.ActingAs(&admin).PostJSON(platformURL+"/platform/wallet/withdrawals/"+strconv.FormatInt(row.ID, 10)+"/approval", map[string]any{
+		"review_note":       "Sent via channel",
+		"payout_product_id": product.ID,
+	}).AssertRedirect("/platform/wallet/withdrawals")
+
+	updated, err := model.Find[wallet.WithdrawalRequest](platform, row.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != wallet.WithdrawalApproved || updated.PayoutID == nil {
+		t.Fatalf("got status=%s payout_id=%v", updated.Status, updated.PayoutID)
+	}
+	client.AssertDatabaseHas("payouts", db.Values{
+		"id": *updated.PayoutID, "source": "wallet_withdrawal", "idempotency_key": "withdrawal:" + strconv.FormatInt(row.ID, 10),
+	})
+	bal, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bal.Balance != 60000 {
+		t.Fatalf("balance = %d, want 60000", bal.Balance)
+	}
 }
 
 func TestPlatformRejectsWithdrawalWithoutDebiting(t *testing.T) {

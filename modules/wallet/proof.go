@@ -53,6 +53,12 @@ func addWithdrawalDetails(ctx context.Context) error {
 	})
 }
 
+func addWithdrawalPayoutID(ctx context.Context) error {
+	return schema.Alter(ctx, "wallet_withdrawal_requests", func(t *schema.Blueprint) {
+		t.BigInteger("payout_id").Nullable()
+	})
+}
+
 // Keep the request invisible to reviewers until its tenant-local proof usage exists.
 func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind string, proof *int64) error {
 	platform := tenancy.Platform(ctx)

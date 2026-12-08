@@ -99,6 +99,63 @@ func TestPlatformTenantMigrationBatchRejectsTooManyIDs(t *testing.T) {
 		AssertInvalid("ids")
 }
 
+func TestPlatformQueuesOnlyBehindTenantsWhenAsked(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	queue := queuetest.New(client)
+	version := tenants.SchemaVersion()
+	current := models.Tenant{
+		Code: "curco", Name: "Current Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"), SchemaVersion: &version,
+	}
+	behind := models.Tenant{
+		Code: "oldco", Name: "Old Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"),
+	}
+	failed := models.Tenant{
+		Code: "badco", Name: "Bad Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"), SchemaVersion: &version,
+	}
+	for _, tenant := range []*models.Tenant{&current, &behind, &failed} {
+		if err := model.Create(client.Context(), tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := model.Create(client.Context(), &models.TenantOperation{
+		TenantID: failed.ID, TenantCode: failed.Code,
+		Kind: models.OperationMigrate, Status: models.OperationFailed,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).From(platformURL+"/platform/tenants").
+		PostJSON(platformURL+"/platform/tenant-migrations", map[string]any{"behind_only": true}).
+		AssertRedirect("/platform/operations?kind=migrate")
+
+	client.AssertDatabaseHas("tenant_operations", db.Values{
+		"tenant_code": "oldco", "kind": models.OperationMigrate, "status": models.OperationQueued,
+	})
+	client.AssertDatabaseHas("tenant_operations", db.Values{
+		"tenant_code": "badco", "kind": models.OperationMigrate, "status": models.OperationQueued,
+	})
+	client.AssertDatabaseMissing("tenant_operations", db.Values{
+		"tenant_code": "curco", "kind": models.OperationMigrate, "status": models.OperationQueued,
+	})
+	queue.AssertPushedTimes[jobs.RunTenantOperation](2)
+}
+
+func TestTenantsStatusListsMigrationState(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	version := tenants.SchemaVersion()
+	tenant := models.Tenant{
+		Code: "statco", Name: "Status Co", Status: models.TenantReady,
+		DatabaseURL: crypt.NewEncrypted("unused"), SchemaVersion: &version,
+	}
+	if err := model.Create(client.Context(), &tenant); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("tenants:status").AssertSuccessful().AssertOutputContains("statco")
+}
+
 func TestTenantCacheKeysDoNotCollide(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)

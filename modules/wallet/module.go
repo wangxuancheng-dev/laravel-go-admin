@@ -45,6 +45,7 @@ var Module = module.Module{
 			{Name: "2026_12_08_140000_create_wallet_withdrawal_requests_table", Run: createWithdrawalRequestsTable},
 			{Name: "2026_12_08_152000_add_wallet_deposit_details", Run: addDepositDetails},
 			{Name: "2026_12_08_153000_add_wallet_withdrawal_details", Run: addWithdrawalDetails},
+			{Name: "2026_12_08_154000_add_wallet_withdrawal_payout_id", Run: addWithdrawalPayoutID},
 		},
 		Routes: platformRoutes,
 	},

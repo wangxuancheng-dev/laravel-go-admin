@@ -31,10 +31,18 @@ type Withdrawal = {
     account_no: string;
     address: string;
     status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    payout_id: number | null;
     requester: string;
     review_note: string;
     reviewed_by: string;
     created_at: string;
+};
+
+type PayoutProduct = {
+    id: number;
+    name: string;
+    provider: string;
+    currency: string;
 };
 
 const column = createColumnHelper<Withdrawal>();
@@ -43,18 +51,24 @@ export default function WithdrawalsIndex({
     items,
     q = '',
     status = '',
+    payout_products: payoutProducts = [],
 }: {
     items: Paginator<Withdrawal>;
     q?: string;
     status?: string;
+    payout_products?: PayoutProduct[];
 }) {
     const t = useT();
     const canManage = useCan()('wallet.manage');
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
     const list = useListQuery('/platform/wallet/withdrawals', { q, status });
-    const [review, setReview] = useState<{ id: number; approve: boolean } | null>(null);
-    const form = useForm({ review_note: '' });
+    const [review, setReview] = useState<{ row: Withdrawal; approve: boolean } | null>(null);
+    const form = useForm({ review_note: '', payout_product_id: '' as string });
+    const matchingProducts =
+        review?.approve && review.row.address === ''
+            ? payoutProducts.filter((p) => p.currency.toUpperCase() === review.row.currency.toUpperCase())
+            : [];
 
     const columns = useMemo(
         () => [
@@ -145,9 +159,9 @@ export default function WithdrawalsIndex({
                                       <Button
                                           size="sm"
                                           onClick={() => {
-                                              form.setData('review_note', '');
+                                              form.setData({ review_note: '', payout_product_id: '' });
                                               form.clearErrors();
-                                              setReview({ id: row.original.id, approve: true });
+                                              setReview({ row: row.original, approve: true });
                                           }}
                                       >
                                           {t('Approve')}
@@ -156,9 +170,9 @@ export default function WithdrawalsIndex({
                                           size="sm"
                                           variant="outline"
                                           onClick={() => {
-                                              form.setData('review_note', '');
+                                              form.setData({ review_note: '', payout_product_id: '' });
                                               form.clearErrors();
-                                              setReview({ id: row.original.id, approve: false });
+                                              setReview({ row: row.original, approve: false });
                                           }}
                                       >
                                           {t('Reject')}
@@ -181,14 +195,21 @@ export default function WithdrawalsIndex({
         event.preventDefault();
         if (!review) return;
         const path = review.approve
-            ? `/platform/wallet/withdrawals/${review.id}/approval`
-            : `/platform/wallet/withdrawals/${review.id}/rejection`;
+            ? `/platform/wallet/withdrawals/${review.row.id}/approval`
+            : `/platform/wallet/withdrawals/${review.row.id}/rejection`;
+        if (review.approve) {
+            form.transform((data) => ({
+                review_note: data.review_note,
+                payout_product_id: data.payout_product_id ? Number(data.payout_product_id) : null,
+            }));
+        }
         form.post(path, {
             onSuccess: () => {
                 setReview(null);
-                form.setData('review_note', '');
+                form.setData({ review_note: '', payout_product_id: '' });
                 form.clearErrors();
             },
+            onFinish: () => form.transform((data) => data),
         });
     }
 
@@ -250,6 +271,29 @@ export default function WithdrawalsIndex({
                             onChange={(e) => form.setData('review_note', e.target.value)}
                             error={form.errors.review_note}
                         />
+                        {review?.approve && matchingProducts.length > 0 ? (
+                            <div className="space-y-1.5">
+                                <label htmlFor="payout_product_id" className="text-sm font-medium">
+                                    {t('Payout product')}
+                                </label>
+                                <select
+                                    id="payout_product_id"
+                                    className={filterSelectClass}
+                                    value={form.data.payout_product_id}
+                                    onChange={(e) => form.setData('payout_product_id', e.target.value)}
+                                >
+                                    <option value="">{t('Ledger only (no channel payout)')}</option>
+                                    {matchingProducts.map((product) => (
+                                        <option key={product.id} value={String(product.id)}>
+                                            {product.name} · {product.provider} · {product.currency}
+                                        </option>
+                                    ))}
+                                </select>
+                                {form.errors.payout_product_id ? (
+                                    <p className="text-sm text-red-600">{form.errors.payout_product_id}</p>
+                                ) : null}
+                            </div>
+                        ) : null}
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setReview(null)}>
                                 {t('Cancel')}

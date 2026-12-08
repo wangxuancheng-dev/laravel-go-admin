@@ -45,6 +45,7 @@ type WithdrawalRequest struct {
 	AccountNo       string     `json:"account_no" db:",default"`
 	Address         string     `json:"address" db:",default"`
 	Status          string     `json:"status"`
+	PayoutID        *int64     `json:"payout_id"`
 	Requester       string     `json:"requester" db:",default"`
 	ReviewNote      string     `json:"review_note" db:",default"`
 	ReviewedBy      string     `json:"reviewed_by" db:",default"`
@@ -150,7 +151,10 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 }
 
 // ApproveWithdrawal debits the tenant wallet once and marks the request approved.
-func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string) error {
+// When payoutProductID is set for a bank withdrawal, a channel payout is created
+// first; on provider failure the request stays pending and nothing is debited.
+// Crypto withdrawals ignore payoutProductID and stay ledger-only.
+func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string, payoutProductID *int64) error {
 	platform := tenancy.Platform(ctx)
 	row, err := model.Find[WithdrawalRequest](platform, id)
 	if err != nil {
@@ -174,6 +178,16 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if err := ensureBalance(tenantCtx, row.Currency, row.Scale, minor); err != nil {
 		return err
 	}
+
+	var payoutID *int64
+	if payoutProductID != nil && !IsCryptoCurrency(row.Currency) {
+		payout, err := createWithdrawalPayout(platform, row, *payoutProductID)
+		if err != nil {
+			return err
+		}
+		payoutID = &payout.ID
+	}
+
 	reason := strings.TrimSpace(reviewNote)
 	if reason == "" {
 		reason = "Withdrawal approved"
@@ -190,13 +204,17 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	now := date.Now(ctx)
+	values := db.Values{
+		"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
+		"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
+	}
+	if payoutID != nil {
+		values["payout_id"] = *payoutID
+	}
 	n, err := db.Table("wallet_withdrawal_requests").
 		WhereEq("id", row.ID).
 		WhereEq("status", WithdrawalPending).
-		Update(platform, db.Values{
-			"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
-			"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
-		})
+		Update(platform, values)
 	if err != nil {
 		return err
 	}
@@ -204,6 +222,46 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return fmt.Errorf("wallet: withdrawal already reviewed")
 	}
 	return nil
+}
+
+func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productID int64) (payments.Payout, error) {
+	product, err := model.Find[payments.Product](ctx, productID)
+	if err != nil {
+		return payments.Payout{}, err
+	}
+	if product.Status != payments.ProductActive || product.Direction != payments.DirectionPayout {
+		return payments.Payout{}, fmt.Errorf("wallet: choose an active payout product")
+	}
+	if !strings.EqualFold(product.Currency, row.Currency) {
+		return payments.Payout{}, fmt.Errorf("wallet: payout product currency must match the withdrawal")
+	}
+	if strings.TrimSpace(row.AccountNo) == "" || strings.TrimSpace(row.AccountName) == "" {
+		return payments.Payout{}, fmt.Errorf("wallet: channel payout needs a receiving account name and number")
+	}
+	banks, err := payments.BankParams(product, row.BankCode)
+	if err != nil {
+		return payments.Payout{}, err
+	}
+	params := map[string]string{
+		"account_no":   strings.TrimSpace(row.AccountNo),
+		"account_name": strings.TrimSpace(row.AccountName),
+	}
+	for k, v := range banks {
+		params[k] = v
+	}
+	payout, _, err := payments.PayoutWithProduct(ctx, productID, payments.PayoutInput{
+		Source:         "wallet_withdrawal",
+		SourceID:       fmt.Sprintf("%d", row.ID),
+		Amount:         row.Amount,
+		Currency:       row.Currency,
+		IdempotencyKey: fmt.Sprintf("withdrawal:%d", row.ID),
+		Params:         params,
+		Metadata: map[string]string{
+			"tenant_id":   fmt.Sprintf("%d", row.TenantID),
+			"tenant_code": row.TenantCode,
+		},
+	})
+	return payout, err
 }
 
 // RejectWithdrawal marks a pending request rejected without touching the ledger.

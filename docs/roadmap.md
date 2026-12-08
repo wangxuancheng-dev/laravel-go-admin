@@ -52,6 +52,8 @@
 - Tenant payout bank accounts: save receiving details and a default per currency; each withdrawal keeps its own copy even if the account changes.
 - USDT-TRC20 and USDT-ERC20 ledger currencies: deposit transaction hash and withdrawal address, without chain confirmation or on-chain payout.
 - Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
+- Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, migrate-behind batch (`behind_only` / `tenants:migrate --pending`), `tenants:status`
+- Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
 
 ## Next
 
@@ -62,4 +64,3 @@
 - Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
 - C-end member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay
-- Optional approve-and-payout: create a real channel payout when approving a withdrawal.
