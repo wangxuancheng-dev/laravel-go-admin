@@ -1109,6 +1109,8 @@ export const zh: Record<string, string> = {
     'Offer at checkout': '允许自助购买',
     'Tenants can buy it themselves; it needs a Stripe price or a payment price.':
         '租户可自行购买；需设置 Stripe 价格或支付价格。',
+    'Sell through': '售卖方式',
+    Both: '两者',
     'Payment price': '支付价格',
     'Set up products': '配置支付产品',
     'Amount and currency must match the plan payment price.': '金额和币种须与套餐支付价格一致。',

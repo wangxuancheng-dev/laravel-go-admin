@@ -1,8 +1,8 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
-import { SelectField, SwitchField, TextField } from '@/components/form-fields';
+import { RadioField, SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { PaymentProductsLink } from '@/components/payment-products-link';
 import { StripePricesLink } from '@/components/stripe-prices-link';
@@ -15,12 +15,29 @@ import { normalizePeriodUnit, type PeriodUnit } from '@/lib/plan-period';
 import { stripePriceSelectOptions, type StripePriceOption } from '@/lib/stripe-prices';
 import type { Plan } from '@/types';
 
+type SellThrough = 'payment' | 'stripe' | 'both';
+
 function initialPayDays(plan: Plan | null): string {
     const unit = normalizePeriodUnit(plan?.pay_period_unit ?? (plan ? 'day' : 'month'));
     if (unit !== 'day') {
         return '1';
     }
     return String(plan?.pay_days && plan.pay_days > 0 ? plan.pay_days : 30);
+}
+
+function initialSellThrough(plan: Plan | null): SellThrough {
+    if (!plan) {
+        return 'payment';
+    }
+    const hasStripe = Boolean(plan.stripe_price);
+    const hasPay = plan.pay_amount > 0;
+    if (hasStripe && hasPay) {
+        return 'both';
+    }
+    if (hasStripe) {
+        return 'stripe';
+    }
+    return 'payment';
 }
 
 export default function PlanForm({
@@ -36,6 +53,7 @@ export default function PlanForm({
 }) {
     const t = useT();
     const currencies = useCurrencies();
+    const [sellThrough, setSellThrough] = useState<SellThrough>(() => initialSellThrough(plan));
     const form = useForm({
         slug: plan?.slug ?? '',
         name: plan?.name ?? '',
@@ -51,6 +69,9 @@ export default function PlanForm({
         sort: plan?.sort ?? (plans.at(-1)?.sort ?? 0) + 10,
     });
     useUnsavedChanges(form.isDirty && !form.processing);
+
+    const showPayment = sellThrough === 'payment' || sellThrough === 'both';
+    const showStripe = sellThrough === 'stripe' || sellThrough === 'both';
 
     const currencyOptions = useMemo(
         () => currencySelectOptions(currencies, { current: form.data.pay_currency, translate: t }),
@@ -69,6 +90,24 @@ export default function PlanForm({
         ],
         [t],
     );
+    const sellThroughOptions = useMemo(
+        () => [
+            { value: 'payment', label: t('Payment products') },
+            { value: 'stripe', label: t('Stripe') },
+            { value: 'both', label: t('Both') },
+        ],
+        [t],
+    );
+
+    function changeSellThrough(value: string) {
+        const next = value as SellThrough;
+        setSellThrough(next);
+        form.setData((data) => ({
+            ...data,
+            stripe_price: next === 'payment' ? '' : data.stripe_price,
+            pay_amount: next === 'stripe' ? '' : data.pay_amount,
+        }));
+    }
 
     function setStripePrice(id: string) {
         const price = stripe_prices.find((row) => row.id === id);
@@ -105,7 +144,8 @@ export default function PlanForm({
         const unit = normalizePeriodUnit(form.data.pay_period_unit);
         form.transform((data) => ({
             ...data,
-            pay_amount: data.pay_amount === '' ? 0 : Number(data.pay_amount),
+            stripe_price: showStripe ? data.stripe_price : '',
+            pay_amount: showPayment ? (data.pay_amount === '' ? 0 : Number(data.pay_amount)) : 0,
             pay_period_unit: unit,
             pay_days: unit === 'day' ? Math.max(1, Math.floor(Number(data.pay_days)) || 30) : 1,
         }));
@@ -153,60 +193,71 @@ export default function PlanForm({
                                 error={form.errors.based_on}
                             />
                         )}
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <TextField
-                                id="pay_amount"
-                                type="number"
-                                min={0}
-                                label={t('Payment price')}
-                                labelAction={<PaymentProductsLink />}
-                                hint={t('Whole currency units for one period; 0 turns payment products off.')}
-                                value={form.data.pay_amount}
-                                onChange={(e) => form.setData('pay_amount', e.target.value)}
-                                error={form.errors.pay_amount}
-                            />
+                        <RadioField
+                            id="sell_through"
+                            label={t('Sell through')}
+                            value={sellThrough}
+                            onChange={changeSellThrough}
+                            options={sellThroughOptions}
+                        />
+                        {showPayment ? (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <TextField
+                                    id="pay_amount"
+                                    type="number"
+                                    min={0}
+                                    label={t('Payment price')}
+                                    labelAction={<PaymentProductsLink />}
+                                    hint={t('Whole currency units for one period; 0 turns payment products off.')}
+                                    value={form.data.pay_amount}
+                                    onChange={(e) => form.setData('pay_amount', e.target.value)}
+                                    error={form.errors.pay_amount}
+                                />
+                                <SelectField
+                                    id="pay_currency"
+                                    label={t('Currency')}
+                                    value={form.data.pay_currency}
+                                    onChange={setCurrency}
+                                    options={currencyOptions}
+                                    allowEmpty
+                                    emptyLabel={t('None')}
+                                    error={form.errors.pay_currency}
+                                />
+                                <SelectField
+                                    id="pay_period_unit"
+                                    label={t('Billing period')}
+                                    value={periodUnit}
+                                    onChange={(value) => setPeriodUnit(value as PeriodUnit)}
+                                    options={periodUnitOptions}
+                                    error={form.errors.pay_period_unit}
+                                />
+                                {periodUnit === 'day' ? (
+                                    <TextField
+                                        id="pay_days"
+                                        type="number"
+                                        min={1}
+                                        label={t('Days per payment')}
+                                        value={form.data.pay_days}
+                                        onChange={(e) => form.setData('pay_days', e.target.value)}
+                                        error={form.errors.pay_days}
+                                    />
+                                ) : null}
+                            </div>
+                        ) : null}
+                        {showStripe ? (
                             <SelectField
-                                id="pay_currency"
-                                label={t('Currency')}
-                                value={form.data.pay_currency}
-                                onChange={setCurrency}
-                                options={currencyOptions}
+                                id="stripe_price"
+                                label={t('Stripe price')}
+                                labelAction={<StripePricesLink href={stripe_prices_url} />}
+                                hint={showPayment ? t('Selecting a price fills the payment currency.') : undefined}
+                                value={form.data.stripe_price}
+                                onChange={setStripePrice}
+                                options={stripePriceOptions}
                                 allowEmpty
                                 emptyLabel={t('None')}
-                                error={form.errors.pay_currency}
+                                error={form.errors.stripe_price}
                             />
-                            <SelectField
-                                id="pay_period_unit"
-                                label={t('Billing period')}
-                                value={periodUnit}
-                                onChange={(value) => setPeriodUnit(value as PeriodUnit)}
-                                options={periodUnitOptions}
-                                error={form.errors.pay_period_unit}
-                            />
-                            {periodUnit === 'day' ? (
-                                <TextField
-                                    id="pay_days"
-                                    type="number"
-                                    min={1}
-                                    label={t('Days per payment')}
-                                    value={form.data.pay_days}
-                                    onChange={(e) => form.setData('pay_days', e.target.value)}
-                                    error={form.errors.pay_days}
-                                />
-                            ) : null}
-                        </div>
-                        <SelectField
-                            id="stripe_price"
-                            label={t('Stripe price')}
-                            labelAction={<StripePricesLink href={stripe_prices_url} />}
-                            hint={t('Selecting a price fills the payment currency.')}
-                            value={form.data.stripe_price}
-                            onChange={setStripePrice}
-                            options={stripePriceOptions}
-                            allowEmpty
-                            emptyLabel={t('None')}
-                            error={form.errors.stripe_price}
-                        />
+                        ) : null}
                         <SwitchField
                             id="self_serve"
                             label={t('Offer at checkout')}
