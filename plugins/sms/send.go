@@ -61,17 +61,23 @@ func (e *Error) Error() string {
 // only repeat, such as a wrong credential or an unapproved template.
 func (e *Error) Permanent() bool { return e.permanent }
 
-// ErrDisabled is returned by [Package.Send] while no driver is configured.
-var ErrDisabled = errors.New("sms: no gateway is configured: set SMS_DRIVER and its credentials")
+// ErrDisabled is returned by [Package.Send] while no gateway is configured.
+var ErrDisabled = errors.New("sms: no gateway is configured: set SMS_DRIVER in Settings or env, with its credentials")
 
 var e164 = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
 
 // NormalizePhone returns phone in E.164 form, such as +8613800138000. Spaces,
 // dashes, dots and parentheses are dropped, and a number without a country
 // code gets the default one: 13800138000 and 138 0013 8000 are both
-// +8613800138000.
+// +8613800138000. Uses the env snapshot; prefer [Package.NormalizePhoneContext]
+// when a request context is available.
 func (p *Package) NormalizePhone(phone string) (string, error) {
 	return normalize(phone, p.cfg.DefaultCountry)
+}
+
+// NormalizePhoneContext is [Package.NormalizePhone] with ctx's effective config.
+func (p *Package) NormalizePhoneContext(ctx context.Context, phone string) (string, error) {
+	return normalize(phone, p.ConfigFor(ctx).DefaultCountry)
 }
 
 func normalize(phone, country string) (string, error) {
@@ -101,10 +107,11 @@ func normalize(phone, country string) (string, error) {
 // and returns once the gateway accepts it. A carrier may still refuse to
 // deliver it: look in the gateway's console for that.
 func (p *Package) Send(ctx context.Context, phone string, message Message) error {
-	if !p.Enabled() {
+	cfg := p.ConfigFor(ctx)
+	if !cfg.Enabled() {
 		return ErrDisabled
 	}
-	number, err := p.NormalizePhone(phone)
+	number, err := p.NormalizePhoneContext(ctx, phone)
 	if err != nil {
 		return err
 	}
@@ -112,19 +119,19 @@ func (p *Package) Send(ctx context.Context, phone string, message Message) error
 		return errors.New("sms: the message has no template")
 	}
 
-	switch p.cfg.Driver {
+	switch cfg.Driver {
 	case Tencent:
-		return p.cfg.sendTencent(ctx, number, message)
+		return cfg.sendTencent(ctx, number, message)
 	case Twilio:
-		return p.cfg.sendTwilio(ctx, number, message)
+		return cfg.sendTwilio(ctx, number, message)
 	}
 
-	return p.cfg.sendAliyun(ctx, number, message)
+	return cfg.sendAliyun(ctx, number, message)
 }
 
 // SendCode texts a verification code with the code template.
 func (p *Package) SendCode(ctx context.Context, phone, code string) error {
-	return p.Send(ctx, phone, Message{Template: p.cfg.CodeTemplate, Params: []Param{{Name: "code", Value: code}}})
+	return p.Send(ctx, phone, Message{Template: p.ConfigFor(ctx).CodeTemplate, Params: []Param{{Name: "code", Value: code}}})
 }
 
 // Alert builds an alert for the notification channel: its title and body fill
@@ -146,10 +153,11 @@ func clip(s string) string {
 }
 
 func (p *Package) deliver(ctx context.Context, route Route, message Message) error {
+	cfg := p.ConfigFor(ctx)
 	if message.Template == "" {
-		message.Template = p.cfg.AlertTemplate
+		message.Template = cfg.AlertTemplate
 	}
-	if p.cfg.Driver != Twilio {
+	if cfg.Driver != Twilio {
 		params := make([]Param, len(message.Params))
 		for i, param := range message.Params {
 			params[i] = Param{Name: param.Name, Value: clip(param.Value)}

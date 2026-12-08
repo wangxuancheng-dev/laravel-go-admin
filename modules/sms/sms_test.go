@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
@@ -15,9 +14,9 @@ import (
 	"go.laravel.com/model"
 
 	"app/actions"
-	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/settings"
 	"app/modules/sms"
 	"app/tests"
 )
@@ -342,10 +341,11 @@ func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
 }
 
 func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", env(map[string]string{
-		"SMS_ALERT_PHONE":  "13900139000",
-		"SMS_ALERT_PHONES": models.NotifyPlanEnding + "=13700137000",
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"13900139000"}}).AssertRedirect("/settings")
+	if err := settings.Put(client.Context(), sms.KeyAlertPhone+"."+models.NotifyPlanEnding, "+8613700137000"); err != nil {
+		t.Fatal(err)
+	}
 	api := gateway(client)
 
 	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
@@ -360,19 +360,44 @@ func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 	}
 }
 
-func TestAnUnknownAlertTypeInEnvStopsTheAppStarting(t *testing.T) {
-	tests.New(t) // registers the modules
-	cfg := func(alerts string) *config.Env {
-		return config.NewEnv(map[string]string{
-			"SMS_DRIVER": "aliyun", "SMS_SIGN_NAME": "Acme", "SMS_TEMPLATE_ALERT": "SMS_2000",
-			"ALIYUN_SMS_ACCESS_KEY_ID": "id", "ALIYUN_SMS_ACCESS_KEY_SECRET": "secret", "SMS_ALERT_PHONES": alerts,
-		})
+func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	client.ActingAs(&admin).PutJSON("/settings/sms", map[string]any{
+		"phone":  number,
+		"alerts": []map[string]any{{"alert": "nonsense", "phone": number}},
+	}).AssertRedirect("/settings")
+	client.AssertDatabaseMissing("settings", db.Values{"key": sms.KeyAlertPhone + ".nonsense"})
+}
+
+func TestSettingsGatewayOverridesTheEnvDriver(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", env(nil))
+	api := gateway(client)
+	acting := client.ActingAs(&admin)
+
+	page := acting.Get("/settings").AssertOK()
+	section := tests.Section(t, page, "sms")
+	if g, _ := section["gateway"].(map[string]any); g == nil || g["from_env"] != true {
+		t.Fatalf("expected env fallback gateway props, got %v", section["gateway"])
 	}
 
-	if err := module.CheckOperatorGroups(cfg("plan.endng=13700137000")); err == nil || !strings.Contains(err.Error(), `"plan.endng"`) {
-		t.Fatalf("err = %v", err)
-	}
-	if err := module.CheckOperatorGroups(cfg(models.NotifyPlanEnding + "=13700137000")); err != nil {
-		t.Fatal(err)
+	acting.PutJSON("/settings/sms-gateway", map[string]any{
+		"driver":                   "aliyun",
+		"sign_name":                "SettingsCo",
+		"code_template":            "SMS_1000",
+		"alert_template":           "SMS_2000",
+		"default_country":          "86",
+		"login":                    true,
+		"password_reset":           true,
+		"aliyun_access_key_id":     "LTAI-settings",
+		"aliyun_access_key_secret": "settings-secret",
+	}).AssertRedirect("/settings")
+	client.AssertDatabaseHas("settings", db.Values{"key": "sms_driver", "value": "aliyun"})
+	client.AssertDatabaseMissing("settings", db.Values{"key": "sms_aliyun_access_key_secret", "value": "settings-secret"})
+
+	acting.Put("/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/settings")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "body")
+	api.AssertSentCount(1)
+	if got := form(t, api.Sent()[0]).Get("SignName"); got != "SettingsCo" {
+		t.Fatalf("SignName = %q, want SettingsCo from Settings", got)
 	}
 }

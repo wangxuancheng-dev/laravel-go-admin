@@ -1,7 +1,6 @@
 // Package sms wires plugins/sms into the app: an SMS code as another way to
-// sign in (SMS_LOGIN) and to reset a password, with each account's verified
-// number kept in sms_phones, and text alerts to a workspace's number and the
-// operators'.
+// sign in and to reset a password, with each account's verified number kept
+// in sms_phones, and text alerts to a workspace's number and the operators'.
 package sms
 
 import (
@@ -15,20 +14,26 @@ import (
 	smsplugin "plugins/sms"
 )
 
+func smsPackage() laravel.Package {
+	p := smsplugin.New()
+	p.SetResolver(resolveGateway)
+	return p
+}
+
 var Module = module.Module{
 	Name:        "sms",
-	Packages:    func() []laravel.Package { return []laravel.Package{smsplugin.New()} },
+	Packages:    func() []laravel.Package { return []laravel.Package{smsPackage()} },
 	GuestRoutes: guestRoutes,
 	Tenant: module.Console{
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_130000_create_sms_phones_table", Run: createPhonesTable},
 		},
 		Routes:   routes,
-		Sections: []module.Section{loginSection, resetSection, profileSection, alertSection},
+		Sections: []module.Section{loginSection, resetSection, profileSection, settingsSection},
 	},
 	Platform: module.Console{
 		Routes:   platformRoutes,
-		Sections: []module.Section{loginSection, resetSection, profileSection},
+		Sections: []module.Section{loginSection, resetSection, profileSection, platformSettingsSection},
 	},
 	GroupChannels: []module.GroupChannel{alertChannel},
 }
@@ -48,11 +53,18 @@ func routes(route *routing.Router) {
 		route.Put("/settings/sms", UpdateAlerts).Name("sms.alerts.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "sms-alert-test")).
 			Post("/settings/sms/test", StoreAlertTest).Name("sms.alerts.test")
+		route.Put("/settings/sms-gateway", UpdateGateway).Name("sms.gateway.update")
 	})
 }
 
 func platformRoutes(route *routing.Router) {
 	phoneRoutes(route, "/platform", "platform.")
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
+		route.Put("/platform/settings/sms", UpdateAlerts).Name("platform.sms.alerts.update")
+		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-sms-alert-test")).
+			Post("/platform/settings/sms/test", StoreAlertTest).Name("platform.sms.alerts.test")
+		route.Put("/platform/settings/sms-gateway", UpdateGateway).Name("platform.sms.gateway.update")
+	})
 }
 
 func phoneRoutes(route *routing.Router, prefix, name string) {

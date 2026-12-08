@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -25,9 +24,9 @@ type GroupChannel struct {
 	// Workspace loads the current workspace's groups. Optional, for a
 	// channel that only the operators use.
 	Workspace func(ctx context.Context) (GroupRoutes, error)
-	// Operators reads the platform operators' groups from env at boot.
-	// Optional, for a channel only workspaces use.
-	Operators func(env *config.Env) GroupRoutes
+	// Operators loads the platform operators' groups from platform Settings
+	// (send-time). Optional, for a channel only workspaces use.
+	Operators func(ctx context.Context) (GroupRoutes, error)
 	// Message is the channel's post for an alert.
 	Message func(title, body string) any
 }
@@ -62,41 +61,16 @@ func (r GroupRoutes) All() []any {
 	return all
 }
 
-// CheckOperatorGroups refuses operators' groups set in env for an alert type
-// no module declares in the platform console, such as a typo, which would
-// otherwise send that alert to the default group without a word.
+// CheckOperatorGroups is kept for bootstrap compatibility. Operator alert
+// routes are saved in platform Settings and validated on that form.
 func CheckOperatorGroups(env *config.Env) error {
-	known := GroupAlerts(Platform)
-	for _, channel := range GroupChannels() {
-		if channel.Operators == nil {
-			continue
-		}
-		for alert := range channel.Operators(env).ByAlert {
-			if !slices.Contains(known, alert) {
-				return fmt.Errorf("%s: the operators' groups name alert type %q; use one of %s",
-					channel.Channel, alert, strings.Join(known, ", "))
-			}
-		}
-	}
+	_ = env
 	return nil
 }
 
-// ParseAlertMap reads an env value that gives a value per alert type, such
-// as "plan.ending=-100111, tenant_operation.failed=-100222".
-func ParseAlertMap(value string) map[string]string {
-	out := map[string]string{}
-	for pair := range strings.SplitSeq(value, ",") {
-		alert, v, ok := strings.Cut(pair, "=")
-		if alert, v = strings.TrimSpace(alert), strings.TrimSpace(v); ok && alert != "" && v != "" {
-			out[alert] = v
-		}
-	}
-	return out
-}
-
 // LoginProvider is a social login each workspace can point at an app of its
-// own. The app configured in env stays the platform console's: it trusts
-// people no workspace chose.
+// own. The platform console uses Settings (else install env) for the same
+// provider shape.
 type LoginProvider struct {
 	// Providers are the provider names it serves, as in /auth/{provider}.
 	Providers []string
@@ -104,10 +78,10 @@ type LoginProvider struct {
 	// when it has none.
 	Workspace func(ctx context.Context, provider string) (*WorkspaceLogin, error)
 	// Platform, when set, runs the platform console's login for provider
-	// from env, read at boot, for a provider the framework's social.OAuth2
-	// can't serve (a non-standard token endpoint). Nil leaves the login to
-	// the registered social provider.
-	Platform func(env *config.Env, provider string) *WorkspaceLogin
+	// from platform Settings (else env), for a provider the framework's
+	// social.OAuth2 can't serve (a non-standard token endpoint). Nil leaves
+	// the login to the registered social provider.
+	Platform func(ctx context.Context, provider string) (*WorkspaceLogin, error)
 	// Refused, when set, explains a login refused for want of a trusted
 	// email; an empty result keeps the default message.
 	Refused func(profile *social.Profile) string
@@ -154,9 +128,9 @@ type PaymentProvider struct {
 	// channel uses install env only (e.g. Stripe) and needs no DB secrets.
 	CredentialFields []PaymentCredentialField
 	Enabled          func() bool
-	// Configured reports whether merchant credentials are usable for this
-	// request (e.g. an active platform Stripe credential). Nil falls back to
-	// Enabled.
+	// Configured reports whether the provider is ready for ctx (e.g. a
+	// platform credential is saved). When set, payments prefer it over
+	// Enabled for runtime checks.
 	Configured func(ctx context.Context) bool
 	// MapCredential turns a decrypted credential config into checkout/payout
 	// Params. Nil copies every config key as-is.

@@ -15,10 +15,10 @@ import (
 
 	"app/internal/module"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 	"app/mails"
 	"app/models"
 	"app/notifications"
-	"app/services"
 )
 
 func NotifyUser(ctx context.Context, userID int64, typ, title, body string) error {
@@ -150,11 +150,19 @@ func NotifyWorkspaceGroup(ctx context.Context, alert, title, body string) {
 }
 
 // NotifyOperatorsGroup queues a platform alert for the operators' group
-// chats configured in env for alert.
+// chats configured in platform Settings for alert.
 func NotifyOperatorsGroup(ctx context.Context, alert, title, body string) {
-	routes := services.From(ctx).OperatorGroups()
+	platform := tenancy.Platform(ctx)
 	for _, channel := range module.GroupChannels() {
-		notifyGroup(ctx, channel, routes[channel.Channel].For(alert), title, body)
+		if channel.Operators == nil {
+			continue
+		}
+		routes, err := channel.Operators(platform)
+		if err != nil {
+			laravel.Report(ctx, err)
+			continue
+		}
+		notifyGroup(ctx, channel, routes.For(alert), title, body)
 	}
 }
 

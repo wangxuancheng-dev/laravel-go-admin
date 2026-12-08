@@ -5,7 +5,7 @@ import { PasswordField, SwitchField, TextField } from '@/components/form-fields'
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
-import { useCan } from '@/lib/utils';
+import { useBase, useCan } from '@/lib/utils';
 
 type AlertBot = { alert: string; webhook: string; has_secret: boolean };
 
@@ -17,6 +17,7 @@ type FeishuBot = {
 
 export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
     const t = useT();
+    const base = useBase();
     const editable = useCan()('settings.manage');
     const form = useForm({
         webhook: bot.webhook,
@@ -38,7 +39,7 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings/feishu-bot', {
+        form.put(`${base}/settings/feishu-bot`, {
             preserveScroll: true,
             onSuccess: () => {
                 form.setData((data) => ({
@@ -54,7 +55,11 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
 
     function sendTest() {
         setTesting(true);
-        router.post('/settings/feishu-bot/test', {}, { preserveScroll: true, onFinish: () => setTesting(false) });
+        router.post(
+            `${base}/settings/feishu-bot/test`,
+            {},
+            { preserveScroll: true, onFinish: () => setTesting(false) },
+        );
     }
 
     return (

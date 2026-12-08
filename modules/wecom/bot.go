@@ -2,9 +2,9 @@ package wecom
 
 import (
 	"context"
+	"slices"
 	"strings"
 
-	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/notification"
 	"go.laravel.com/validation"
@@ -13,6 +13,7 @@ import (
 
 	"app/authz"
 	"app/internal/module"
+	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/notifications"
 	"app/oplog"
@@ -27,7 +28,6 @@ func webhookKey(alert string) string {
 	if alert == "" {
 		return KeyBotWebhook
 	}
-
 	return KeyBotWebhook + "." + alert
 }
 
@@ -46,21 +46,20 @@ type AlertBot struct {
 	Webhook string `json:"webhook"`
 }
 
-func loadBot(ctx context.Context) (Bot, error) {
+func loadBot(ctx context.Context, scope module.Scope) (Bot, error) {
 	values, err := settings.Map(ctx)
 	if err != nil {
 		return Bot{}, err
 	}
 	bot := Bot{Webhook: values[KeyBotWebhook], Alerts: []AlertBot{}}
-	for _, alert := range module.GroupAlerts(module.Tenant) {
+	for _, alert := range module.GroupAlerts(scope) {
 		bot.Alerts = append(bot.Alerts, AlertBot{Alert: alert, Webhook: values[webhookKey(alert)]})
 	}
-
 	return bot, nil
 }
 
-// loadRoutes returns where the workspace posts each alert.
-func loadRoutes(ctx context.Context) (module.GroupRoutes, error) {
+// loadRoutes returns where posts go for each alert in scope.
+func loadRoutes(ctx context.Context, scope module.Scope) (module.GroupRoutes, error) {
 	values, err := settings.Map(ctx)
 	if err != nil {
 		return module.GroupRoutes{}, err
@@ -69,13 +68,20 @@ func loadRoutes(ctx context.Context) (module.GroupRoutes, error) {
 	if webhook := values[KeyBotWebhook]; webhook != "" {
 		routes.Default = wecomplugin.BotRoute{Webhook: webhook}
 	}
-	for _, alert := range module.GroupAlerts(module.Tenant) {
+	for _, alert := range module.GroupAlerts(scope) {
 		if webhook := values[webhookKey(alert)]; webhook != "" {
 			routes.ByAlert[alert] = wecomplugin.BotRoute{Webhook: webhook}
 		}
 	}
-
 	return routes, nil
+}
+
+func workspaceRoutes(ctx context.Context) (module.GroupRoutes, error) {
+	return loadRoutes(ctx, module.Tenant)
+}
+
+func operatorRoutes(ctx context.Context) (module.GroupRoutes, error) {
+	return loadRoutes(ctx, module.Platform)
 }
 
 // BotForm is the groups' webhooks; an empty one clears its group.
@@ -98,7 +104,7 @@ type AlertBotForm struct {
 
 func (a *AlertBotForm) Rules() validation.Rules {
 	return validation.For(a,
-		rule.Field(&a.Alert, rule.Required, rule.In(module.GroupAlerts(module.Tenant)...)),
+		rule.Field(&a.Alert, rule.Required, rule.Max(100)),
 		rule.Field(&a.Webhook, rule.Max(300), rule.Func(validWebhook)),
 	)
 }
@@ -107,19 +113,21 @@ func validWebhook(_ context.Context, field validation.Field) error {
 	if value := field.String(); value != "" && !wecomplugin.ValidWebhook(value) {
 		return field.Fail("Use the webhook URL of a WeCom group bot.")
 	}
-
 	return nil
 }
 
-func saveBot(ctx context.Context, form *BotForm) error {
+func saveBot(ctx context.Context, form *BotForm, scope module.Scope) error {
 	values := map[string]string{KeyBotWebhook: form.Webhook}
-	for _, alert := range module.GroupAlerts(module.Tenant) {
+	known := module.GroupAlerts(scope)
+	for _, alert := range known {
 		values[webhookKey(alert)] = ""
 	}
 	for _, a := range form.Alerts {
+		if !slices.Contains(known, a.Alert) {
+			continue
+		}
 		values[webhookKey(a.Alert)] = a.Webhook
 	}
-
 	return settings.PutMany(ctx, values)
 }
 
@@ -128,45 +136,51 @@ func UpdateBot(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	before, err := loadBot(r)
+	scope := tenancy.ScopeOf(r)
+	before, err := loadBot(r, scope)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := saveBot(r, &form); err != nil {
+	if err := saveBot(r, &form, scope); err != nil {
 		return web.Fail(err)
 	}
-	after, err := loadBot(r)
+	after, err := loadBot(r, scope)
 	if err != nil {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, botChanges(before), botChanges(after))
 	inertia.Flash(r, "status", "WeCom group saved.")
-
-	return web.RedirectRoute("settings.edit")
+	return redirectSettings(r)
 }
 
 // StoreBotTest posts a test message to every saved group, so a wrong webhook
 // shows up now rather than when an alert is lost.
 func StoreBotTest(r *web.Request) *web.Response {
-	routes, err := loadRoutes(r)
+	routes, err := loadRoutes(r, tenancy.ScopeOf(r))
 	if err != nil {
 		return web.Fail(err)
 	}
 	groups := routes.All()
 	if len(groups) == 0 {
 		inertia.Flash(r, "error", "Save a WeCom group webhook first.")
-		return web.RedirectRoute("settings.edit")
+		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: botMessage("Test message", strings.TrimSpace(site+" can post to this group."))}
 	for _, route := range groups {
 		if err := notification.Send(r, notice, notification.Routes{wecomplugin.BotChannelName: route}); err != nil {
 			inertia.Flash(r, "error", "WeCom refused the message: "+err.Error())
-			return web.RedirectRoute("settings.edit")
+			return redirectSettings(r)
 		}
 	}
 	inertia.Flash(r, "status", "Test message sent.")
+	return redirectSettings(r)
+}
 
+func redirectSettings(r *web.Request) *web.Response {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return web.RedirectRoute("platform.settings.edit")
+	}
 	return web.RedirectRoute("settings.edit")
 }
 
@@ -175,58 +189,47 @@ func botChanges(bot Bot) map[string]any {
 	for _, a := range bot.Alerts {
 		changes[webhookKey(a.Alert)] = a.Webhook
 	}
-
 	return changes
 }
 
 // botChannel posts team alerts to the workspace's groups, and platform
-// alerts to the operators' groups: WECOM_BOT_WEBHOOK, or the group
-// WECOM_BOT_WEBHOOKS gives the alert's type ("plan.ending=https://...,...").
+// alerts to the operators' groups from platform Settings.
 var botChannel = module.GroupChannel{
 	Channel:   wecomplugin.BotChannelName,
-	Workspace: loadRoutes,
-	Operators: func(env *config.Env) module.GroupRoutes {
-		routes := module.GroupRoutes{ByAlert: map[string]any{}}
-		if webhook := env.String("WECOM_BOT_WEBHOOK", ""); webhook != "" {
-			routes.Default = wecomplugin.BotRoute{Webhook: webhook}
-		}
-		for alert, webhook := range module.ParseAlertMap(env.String("WECOM_BOT_WEBHOOKS", "")) {
-			routes.ByAlert[alert] = wecomplugin.BotRoute{Webhook: webhook}
-		}
-
-		return routes
-	},
-	Message: func(title, body string) any { return botMessage(title, body) },
+	Workspace: workspaceRoutes,
+	Operators: operatorRoutes,
+	Message:   func(title, body string) any { return botMessage(title, body) },
 }
 
 func botMessage(title, body string) wecomplugin.BotMessage {
 	return wecomplugin.BotMessage{Title: title, Text: body}
 }
 
-// botSection is the groups' form on Settings. Anyone holding a webhook URL
-// can post to its group, so only settings managers see them.
-var botSection = module.Section{
-	Page: "settings",
-	Props: func(r *web.Request) (any, error) {
-		bot, err := loadBot(r)
-		if err != nil {
-			return nil, err
-		}
-		if !authz.Can(r, "settings.manage") {
-			bot.Webhook = masked(bot.Webhook)
-			for i := range bot.Alerts {
-				bot.Alerts[i].Webhook = masked(bot.Alerts[i].Webhook)
+func botSectionFor(scope module.Scope) module.Section {
+	return module.Section{
+		Page: "settings",
+		Props: func(r *web.Request) (any, error) {
+			bot, err := loadBot(r, scope)
+			if err != nil {
+				return nil, err
 			}
-		}
-
-		return map[string]any{"bot": bot}, nil
-	},
+			if !authz.Can(r, "settings.manage") {
+				bot.Webhook = masked(bot.Webhook)
+				for i := range bot.Alerts {
+					bot.Alerts[i].Webhook = masked(bot.Alerts[i].Webhook)
+				}
+			}
+			return map[string]any{"bot": bot}, nil
+		},
+	}
 }
+
+var botSection = botSectionFor(module.Tenant)
+var platformBotSection = botSectionFor(module.Platform)
 
 func masked(webhook string) string {
 	if webhook == "" {
 		return ""
 	}
-
 	return "********"
 }

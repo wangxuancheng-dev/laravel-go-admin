@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"go.laravel.com/auth/social"
-	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
@@ -17,6 +16,7 @@ import (
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
+	"app/services"
 	wecomplugin "plugins/wecom"
 )
 
@@ -133,7 +133,13 @@ func UpdateLogin(r *web.Request) *web.Response {
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
 	inertia.Flash(r, "status", "WeCom login saved.")
+	return redirectLoginSecurity(r)
+}
 
+func redirectLoginSecurity(r *web.Request) *web.Response {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return web.RedirectRoute("platform.login-security.edit")
+	}
 	return web.RedirectRoute("login-security.edit")
 }
 
@@ -154,8 +160,8 @@ func appLogin(cfg wecomplugin.Config) *module.WorkspaceLogin {
 }
 
 // workspaceLogin signs a workspace's people in through its own WeCom app, on
-// plans with single sign-on, and the platform console's through the app in
-// WECOM_*.
+// plans with single sign-on, and the platform console through Settings
+// (else WECOM_* env).
 var workspaceLogin = module.LoginProvider{
 	Providers: []string{string(wecomplugin.Provider)},
 	Workspace: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
@@ -163,32 +169,46 @@ var workspaceLogin = module.LoginProvider{
 		if err != nil || !ok {
 			return nil, err
 		}
-
 		return appLogin(cfg), nil
 	},
-	Platform: func(env *config.Env, _ string) *module.WorkspaceLogin {
-		cfg := wecomplugin.ConfigFromEnv(env)
-		if !cfg.Enabled() {
-			return nil
+	Platform: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
+		cfg, ok, err := loadLoginConfig(ctx)
+		if err != nil {
+			return nil, err
 		}
-
-		return appLogin(cfg)
+		if ok {
+			return appLogin(cfg), nil
+		}
+		envCfg := wecomplugin.ConfigFromEnv(services.From(ctx).Env())
+		if !envCfg.Enabled() {
+			return nil, nil
+		}
+		return appLogin(envCfg), nil
 	},
 }
 
+func loginSectionProps(r *web.Request) (any, error) {
+	login, err := loadLogin(r)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"login": login, "callback": urls.To(r, "/auth/wecom/callback")}, nil
+}
+
 // loginSection is the app's form on Login security, in a workspace whose
-// plan includes single sign-on; the platform console uses WECOM_*.
+// plan includes single sign-on.
 var loginSection = module.Section{
 	Page: "login-security",
 	Props: func(r *web.Request) (any, error) {
 		if !tenancy.OnTenantDatabase(r) || !features.Enabled(r, features.SSO) {
 			return nil, nil
 		}
-		login, err := loadLogin(r)
-		if err != nil {
-			return nil, err
-		}
-
-		return map[string]any{"login": login, "callback": urls.To(r, "/auth/wecom/callback")}, nil
+		return loginSectionProps(r)
 	},
+}
+
+// platformLoginSection is the same form on the platform Login security page.
+var platformLoginSection = module.Section{
+	Page:  "login-security",
+	Props: loginSectionProps,
 }

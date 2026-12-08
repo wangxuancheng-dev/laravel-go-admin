@@ -1,6 +1,6 @@
 package feishu
 
 var (
-	LoadRoutes      = loadRoutes
+	LoadRoutes      = workspaceRoutes
 	LoadLoginConfig = loadLoginConfig
 )

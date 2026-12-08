@@ -8,20 +8,18 @@ import (
 	"go.laravel.com/config"
 
 	"app/internal/captcha"
-	"app/internal/module"
 	"app/internal/tenancy"
 )
 
 type Services struct {
-	captcha      captcha.Config
-	tenancy      tenancy.Config
-	pool         *tenancy.Pool
+	captcha captcha.Config
+	tenancy tenancy.Config
+	pool    *tenancy.Pool
+	env     *config.Env
+	// socialLogins are providers registered by packages with env credentials
+	// (e.g. Feishu SocialProvider). Platform Settings apps are listed at
+	// request time via module.LoginProvider.Platform.
 	socialLogins []string
-	// operatorGroups are the operators' group chats, by notification channel.
-	operatorGroups map[string]module.GroupRoutes
-	// platformLogins are the env apps of providers a module runs itself
-	// (module.LoginProvider.Platform), by provider.
-	platformLogins map[string]*module.WorkspaceLogin
 	// privateMailServers lets workspaces send through servers on private
 	// addresses, for installs whose mail relay is on their own network.
 	privateMailServers bool
@@ -44,26 +42,10 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			captcha:            captcha.ConfigFromEnv(env),
 			tenancy:            cfg,
 			pool:               tenancy.NewPool(cfg.MaxConnections),
-			operatorGroups:     map[string]module.GroupRoutes{},
-			platformLogins:     map[string]*module.WorkspaceLogin{},
+			env:                env,
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 			metricsToken:       env.String("METRICS_TOKEN", ""),
-		}
-		for _, channel := range module.GroupChannels() {
-			if channel.Operators != nil {
-				s.operatorGroups[channel.Channel] = channel.Operators(env)
-			}
-		}
-		for _, hook := range module.LoginProviders() {
-			if hook.Platform == nil {
-				continue
-			}
-			for _, provider := range hook.Providers {
-				if login := hook.Platform(env, provider); login != nil {
-					s.platformLogins[provider] = login
-				}
-			}
 		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
@@ -99,15 +81,9 @@ func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
 // registered and have credentials for.
 func (s *Services) SocialLogins() []string { return s.socialLogins }
 
-// PlatformLogin returns the env app a module runs for provider on the
-// platform console, or nil.
-func (s *Services) PlatformLogin(provider string) *module.WorkspaceLogin {
-	return s.platformLogins[provider]
-}
-
-// OperatorGroups are the platform operators' group chats configured in env,
-// by notification channel.
-func (s *Services) OperatorGroups() map[string]module.GroupRoutes { return s.operatorGroups }
+// Env is the install environment the application started with (for Settings
+// fallbacks such as platform social login).
+func (s *Services) Env() *config.Env { return s.env }
 
 // PrivateMailServers reports whether a workspace's own mail server may be on
 // a private address (WORKSPACE_MAIL_PRIVATE_SERVERS).

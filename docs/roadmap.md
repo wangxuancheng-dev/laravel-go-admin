@@ -26,8 +26,8 @@
 - Per-tenant S3/MinIO disks (platform-configured, encrypted; `migrate_storage` copies shared-disk objects)
 - Departments (a tree; one per user) and role data scopes (all / department and below / department / own) applied to users, articles and tasks via `authz.Visible`
 - Plugins install and remove by one line: each is a package (`plugins/<name>`) plus an app module (`modules/feishu`, `modules/smtp`) wired in through `internal/module` hooks, page sections and translations kept beside the Go code in `modules/<name>`, feature tests beside the module, and a lint that keeps the rest of the app from naming a plugin
-- Telegram plugin: team alerts to a workspace's own bot and chat (Settings) and to the operators' chat (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); `TELEGRAM_API_URL` for a self-hosted Bot API server or relay
-- Group alerts by type: each alert carries its type (`Console.GroupAlerts`), and Feishu and Telegram send each type to a group of its own or the default one, for workspaces (Settings) and operators (`FEISHU_BOT_WEBHOOKS`, `TELEGRAM_CHAT_IDS`); group alerts are queued, and an unknown alert type in env stops the app starting
+- Telegram plugin: team and operators' chats under Settings; `TELEGRAM_API_URL` for a self-hosted Bot API server or relay
+- Group alerts by type: each alert carries its type (`Console.GroupAlerts`); Feishu / DingTalk / WeCom / Telegram / SMS route each type to its own destination or the default, for workspaces and operators (platform Settings); group alerts are queued
 - Shared payment core (`modules/payments`) with `Module.PaymentProviders`; Stripe extracted as `plugins/stripe` + `modules/stripe`; billing checkout/portal go through the core; `/payments/{provider}/notify` unified callback (legacy `/stripe/webhook` kept)
 - Ocean payment plugin (`plugins/ocean` + `modules/ocean`): collect, payout, query, balance, payout confirm; same independent shape as WeChat / Alipay / Stripe
 - Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant collect methods, platform bank codes (VN + CNY; Ocean maps `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
@@ -38,7 +38,7 @@
 - DingTalk and WeCom: OAuth login + signed group bots
 - Announcements, workspace logo / watermark, Stripe add-ons / invoices / tax
 - Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL; discoverable passkeys
-- SMS (Aliyun / Tencent / Twilio): login and reset codes, alerts
+- SMS (Aliyun / Tencent / Twilio): gateway + login/reset flags and alert numbers in Settings (env install fallback); login and reset codes, alerts
 - Visitor orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
 - Aliyun OSS / Tencent COS disks; Reverb docs; `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)

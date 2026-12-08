@@ -44,22 +44,9 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"TENANT_BACKUP_DISK":  "",
 			"TENANT_BACKUP_DAILY": "false",
 			"WORKFLOW_STORE":      "memory",
-			// Operator group alerts: clear developer .env so plugin bot tests
-			// only see the webhooks they set themselves.
-			"DINGTALK_BOT_WEBHOOK":  "",
-			"DINGTALK_BOT_SECRET":   "",
-			"DINGTALK_BOT_WEBHOOKS": "",
-			"DINGTALK_BOT_SECRETS":  "",
-			"FEISHU_BOT_WEBHOOK":    "",
-			"FEISHU_BOT_SECRET":     "",
-			"FEISHU_BOT_WEBHOOKS":   "",
-			"FEISHU_BOT_SECRETS":    "",
-			"TELEGRAM_BOT_TOKEN":    "",
-			"TELEGRAM_CHAT_ID":      "",
-			"TELEGRAM_CHAT_IDS":     "",
-			"TELEGRAM_API_URL":      "",
-			"WECOM_BOT_WEBHOOK":     "",
-			"WECOM_BOT_WEBHOOKS":    "",
+			// Bot API base only; chats live in Settings. Clear a developer
+			// .env relay so plugin tests hit the default Telegram host.
+			"TELEGRAM_API_URL": "",
 		}),
 		laraveltest.RefreshDatabase,
 		// Uploads, exports and imports go to a temporary directory per test,

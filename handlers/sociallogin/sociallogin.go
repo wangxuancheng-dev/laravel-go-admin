@@ -106,11 +106,10 @@ func profileOf(r *web.Request, provider social.Provider) (*social.Profile, error
 	return login.User(r)
 }
 
-// workspaceLogin returns the workspace's own app for provider, or nil to
-// leave the login to the app configured in env. For a provider workspaces
-// set up themselves (module.LoginProvider), that app belongs to the platform
-// console: it trusts people no workspace chose, so in a workspace without an
-// app of its own the provider isn't configured.
+// workspaceLogin returns the workspace's or platform's own app for provider,
+// or nil to leave the login to a framework social provider registered from
+// env. A workspace without an app of its own does not fall through to the
+// platform's app.
 func workspaceLogin(ctx context.Context, provider social.Provider) (*module.WorkspaceLogin, error) {
 	hook := module.LoginProviderFor(string(provider))
 	if hook == nil {
@@ -122,14 +121,20 @@ func workspaceLogin(ctx context.Context, provider social.Provider) (*module.Work
 			return login, err
 		}
 	}
+	if platformLogin(ctx) && hook.Platform != nil {
+		login, err := hook.Platform(ctx, string(provider))
+		if err != nil || login != nil {
+			return login, err
+		}
+	}
 	if platformLogin(ctx) {
-		return services.From(ctx).PlatformLogin(string(provider)), nil
+		return nil, nil
 	}
 	return nil, social.ErrNotConfigured
 }
 
-// platformLogin reports whether the apps configured in env sign people in
-// here for providers workspaces set up themselves.
+// platformLogin reports whether this console uses the install / platform app
+// for providers workspaces set up themselves.
 func platformLogin(ctx context.Context) bool {
 	return !tenancy.Enabled(ctx) || tenancy.ScopeOf(ctx) == module.Platform
 }
@@ -248,15 +253,19 @@ func Providers(ctx context.Context) []string {
 			out = append(out, provider)
 		}
 	}
-	if !tenancy.OnTenantDatabase(ctx) {
-		return out
-	}
 	for _, hook := range module.LoginProviders() {
 		for _, provider := range hook.Providers {
 			if slices.Contains(out, provider) {
 				continue
 			}
-			login, err := hook.Workspace(ctx, provider)
+			var login *module.WorkspaceLogin
+			var err error
+			switch {
+			case tenancy.OnTenantDatabase(ctx):
+				login, err = hook.Workspace(ctx, provider)
+			case platformLogin(ctx) && hook.Platform != nil:
+				login, err = hook.Platform(ctx, provider)
+			}
 			if err != nil {
 				laravel.Report(ctx, err)
 				continue

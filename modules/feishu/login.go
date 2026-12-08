@@ -153,6 +153,13 @@ func UpdateLogin(r *web.Request) *web.Response {
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
 	inertia.Flash(r, "status", "Feishu login saved.")
+	return redirectLoginSecurity(r)
+}
+
+func redirectLoginSecurity(r *web.Request) *web.Response {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return web.RedirectRoute("platform.login-security.edit")
+	}
 	return web.RedirectRoute("login-security.edit")
 }
 
@@ -174,8 +181,16 @@ func loginChanges(login Login) map[string]any {
 	}
 }
 
+func appLogin(cfg feishuplugin.Config) *module.WorkspaceLogin {
+	return &module.WorkspaceLogin{
+		Redirect: func(r *web.Request) *web.Response { return feishuplugin.Redirect(r, cfg) },
+		User:     func(r *web.Request) (*social.Profile, error) { return feishuplugin.User(r, cfg) },
+	}
+}
+
 // workspaceLogin signs a workspace's people in through its own Feishu app,
-// on plans with single sign-on.
+// on plans with single sign-on, and the platform console through Settings
+// (else the package's FEISHU_* SocialProvider).
 var workspaceLogin = module.LoginProvider{
 	Providers: feishuplugin.Regions,
 	Workspace: func(ctx context.Context, provider string) (*module.WorkspaceLogin, error) {
@@ -183,10 +198,17 @@ var workspaceLogin = module.LoginProvider{
 		if err != nil || !ok || cfg.Region != provider {
 			return nil, err
 		}
-		return &module.WorkspaceLogin{
-			Redirect: func(r *web.Request) *web.Response { return feishuplugin.Redirect(r, cfg) },
-			User:     func(r *web.Request) (*social.Profile, error) { return feishuplugin.User(r, cfg) },
-		}, nil
+		return appLogin(cfg), nil
+	},
+	Platform: func(ctx context.Context, provider string) (*module.WorkspaceLogin, error) {
+		cfg, ok, err := loadLoginConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if ok && cfg.Region == provider {
+			return appLogin(cfg), nil
+		}
+		return nil, nil
 	},
 	// A Feishu user outside the trusted organizations learns its key, for an
 	// administrator to add.
@@ -199,18 +221,28 @@ var workspaceLogin = module.LoginProvider{
 	},
 }
 
+func loginSectionProps(r *web.Request) (any, error) {
+	login, err := loadLogin(r)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"login": login, "callbacks": callbacks(r)}, nil
+}
+
 // loginSection is the app's form on Login security, in a workspace whose
-// plan includes single sign-on; the platform console uses FEISHU_*.
+// plan includes single sign-on.
 var loginSection = module.Section{
 	Page: "login-security",
 	Props: func(r *web.Request) (any, error) {
 		if !tenancy.OnTenantDatabase(r) || !features.Enabled(r, features.SSO) {
 			return nil, nil
 		}
-		login, err := loadLogin(r)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"login": login, "callbacks": callbacks(r)}, nil
+		return loginSectionProps(r)
 	},
+}
+
+// platformLoginSection is the same form on the platform Login security page.
+var platformLoginSection = module.Section{
+	Page:  "login-security",
+	Props: loginSectionProps,
 }

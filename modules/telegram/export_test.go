@@ -1,3 +1,3 @@
 package telegram
 
-var LoadRoutes = loadRoutes
+var LoadRoutes = workspaceRoutes

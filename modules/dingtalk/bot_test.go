@@ -15,6 +15,7 @@ import (
 	"app/listeners"
 	"app/models"
 	"app/modules/dingtalk"
+	"app/modules/settings"
 	"app/tests"
 	dingtalkplugin "plugins/dingtalk"
 )
@@ -146,7 +147,8 @@ func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"DINGTALK_BOT_WEBHOOK": dingtalkHook}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertRedirect("/settings")
 	api := dingtalkAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
@@ -202,10 +204,11 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	const opsHook = "https://oapi.dingtalk.com/robot/send?access_token=ops-1"
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"DINGTALK_BOT_WEBHOOK":  dingtalkHook,
-		"DINGTALK_BOT_WEBHOOKS": models.NotifyOperationFailed + "=" + opsHook,
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertRedirect("/settings")
+	if err := settings.Put(client.Context(), dingtalk.KeyBotWebhook+"."+models.NotifyOperationFailed, opsHook); err != nil {
+		t.Fatal(err)
+	}
 	api := dingtalkAccepts(client)
 
 	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")

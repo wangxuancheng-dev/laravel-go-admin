@@ -5,7 +5,7 @@ import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
-import { useCan } from '@/lib/utils';
+import { useBase, useCan } from '@/lib/utils';
 
 type AlertBot = { alert: string; webhook: string };
 
@@ -18,6 +18,7 @@ const placeholder = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...';
 
 export default function WeComBotForm({ bot }: { bot: WeComBot }) {
     const t = useT();
+    const base = useBase();
     const editable = useCan()('settings.manage');
     const form = useForm({
         webhook: bot.webhook,
@@ -37,12 +38,12 @@ export default function WeComBotForm({ bot }: { bot: WeComBot }) {
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings/wecom-bot', { preserveScroll: true, onSuccess: () => form.setDefaults() });
+        form.put(`${base}/settings/wecom-bot`, { preserveScroll: true, onSuccess: () => form.setDefaults() });
     }
 
     function sendTest() {
         setTesting(true);
-        router.post('/settings/wecom-bot/test', {}, { preserveScroll: true, onFinish: () => setTesting(false) });
+        router.post(`${base}/settings/wecom-bot/test`, {}, { preserveScroll: true, onFinish: () => setTesting(false) });
     }
 
     return (

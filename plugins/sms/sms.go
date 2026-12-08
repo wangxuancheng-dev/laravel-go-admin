@@ -100,12 +100,22 @@ func (c Config) Enabled() bool {
 type Package struct {
 	configure []func(cfg *Config)
 	cfg       Config
+	// resolve, when set by the app module, prefers platform Settings over the
+	// env snapshot taken at Register.
+	resolve func(ctx context.Context) (Config, error)
 }
 
 // New returns the package. Each configure function runs after the
 // environment is read, so code can override any setting.
 func New(configure ...func(cfg *Config)) *Package {
 	return &Package{configure: configure}
+}
+
+// SetResolver lets the app load Config from platform Settings at send time.
+// When the resolver returns an enabled config, it wins over env; otherwise
+// the package keeps the env snapshot from Register.
+func (p *Package) SetResolver(resolve func(ctx context.Context) (Config, error)) {
+	p.resolve = resolve
 }
 
 // Register registers the notification channel and the service. It fails on a
@@ -128,11 +138,29 @@ func From(ctx context.Context) *Package {
 	return laravel.ServicesOf[*Package](ctx)
 }
 
-// Config returns the settings in effect.
+// Config returns the env snapshot taken at Register.
 func (p *Package) Config() Config { return p.cfg }
 
-// Enabled reports whether messages can be sent.
+// ConfigFor returns the settings in effect for ctx: platform Settings when
+// the app set a resolver and that config is enabled, else the env snapshot.
+func (p *Package) ConfigFor(ctx context.Context) Config {
+	if p.resolve != nil {
+		if cfg, err := p.resolve(ctx); err == nil && cfg.Driver != "" {
+			if completed, err := cfg.Complete(); err == nil {
+				return completed
+			}
+		}
+	}
+	return p.cfg
+}
+
+// Enabled reports whether the env snapshot can send.
 func (p *Package) Enabled() bool { return p.cfg.Enabled() }
+
+// EnabledFor reports whether messages can be sent for ctx.
+func (p *Package) EnabledFor(ctx context.Context) bool {
+	return p.ConfigFor(ctx).Enabled()
+}
 
 // ConfigFromEnv reads the settings the package would start with, for code
 // that decides at boot whether SMS is on, such as the operators' alert

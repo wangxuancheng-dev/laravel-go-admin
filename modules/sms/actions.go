@@ -132,13 +132,13 @@ func tooMany(err error) *web.Response {
 // normalized returns phone in E.164 form for a form field that has already
 // passed validPhone.
 func normalized(ctx context.Context, phone string) string {
-	number, _ := smsplugin.From(ctx).NormalizePhone(phone)
+	number, _ := smsplugin.From(ctx).NormalizePhoneContext(ctx, phone)
 	return number
 }
 
 func validPhone(ctx context.Context, field validation.Field) error {
 	if value := field.String(); value != "" {
-		if _, err := smsplugin.From(ctx).NormalizePhone(value); err != nil {
+		if _, err := smsplugin.From(ctx).NormalizePhoneContext(ctx, value); err != nil {
 			return field.Fail(err.Error())
 		}
 	}
@@ -148,10 +148,12 @@ func validPhone(ctx context.Context, field validation.Field) error {
 
 func loginEnabled(ctx context.Context) bool {
 	p := smsplugin.From(ctx)
-	return p.Enabled() && p.Config().Login && p.Config().CodeTemplate != ""
+	cfg := p.ConfigFor(ctx)
+	return cfg.Enabled() && cfg.Login && cfg.CodeTemplate != ""
 }
 
 func resetEnabled(ctx context.Context) bool {
 	p := smsplugin.From(ctx)
-	return p.Enabled() && p.Config().PasswordReset && p.Config().CodeTemplate != ""
+	cfg := p.ConfigFor(ctx)
+	return cfg.Enabled() && cfg.PasswordReset && cfg.CodeTemplate != ""
 }

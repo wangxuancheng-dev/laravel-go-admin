@@ -5,7 +5,7 @@ import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
-import { useCan } from '@/lib/utils';
+import { useBase, useCan } from '@/lib/utils';
 
 type AlertChat = { alert: string; chat_id: string };
 
@@ -17,6 +17,7 @@ type TelegramChat = {
 
 export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
     const t = useT();
+    const base = useBase();
     const editable = useCan()('settings.manage');
     const form = useForm({ chat_id: chat.chat_id, token: '', alerts: chat.alerts });
     const errors = form.errors as Record<string, string | undefined>;
@@ -33,7 +34,7 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
-        form.put('/settings/telegram', {
+        form.put(`${base}/settings/telegram`, {
             preserveScroll: true,
             onSuccess: () => {
                 form.setData('token', '');
@@ -44,7 +45,7 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
 
     function sendTest() {
         setTesting(true);
-        router.post('/settings/telegram/test', {}, { preserveScroll: true, onFinish: () => setTesting(false) });
+        router.post(`${base}/settings/telegram/test`, {}, { preserveScroll: true, onFinish: () => setTesting(false) });
     }
 
     return (

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -13,9 +12,9 @@ import (
 
 	"app/actions"
 	"app/events"
-	"app/internal/module"
 	"app/listeners"
 	"app/models"
+	"app/modules/settings"
 	"app/modules/telegram"
 	"app/notifications"
 	"app/tests"
@@ -150,9 +149,10 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"TELEGRAM_BOT_TOKEN": botToken, "TELEGRAM_CHAT_ID": "-100999",
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
+		"chat_id": {"-100999"}, "token": {botToken},
+	}).AssertRedirect("/settings")
 	api := telegramAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
@@ -204,20 +204,27 @@ func TestAnAlertChatAloneIsEnough(t *testing.T) {
 	api.AssertSentCount(1)
 }
 
-func TestTheFormRefusesAnUnknownAlertType(t *testing.T) {
+func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
 		"chat_id": chatID, "token": botToken,
 		"alerts": []map[string]any{{"alert": "nonsense", "chat_id": "-100777"}},
-	}).AssertInvalid("alerts.0.alert")
+	}).AssertRedirect("/settings")
+	client.AssertDatabaseMissing("settings", db.Values{"key": telegram.KeyChatID + ".nonsense"})
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"TELEGRAM_BOT_TOKEN": botToken,
-		"TELEGRAM_CHAT_IDS":  models.NotifyOperationFailed + "=-100222",
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
+		"chat_id": {chatID}, "token": {botToken},
+	}).AssertRedirect("/settings")
+	if err := settings.PutMany(client.Context(), map[string]string{
+		telegram.KeyChatID: "",
+		telegram.KeyChatID + "." + models.NotifyOperationFailed: "-100222",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	api := telegramAccepts(client)
 
 	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
@@ -239,18 +246,4 @@ func TestGroupAlertsAreQueued(t *testing.T) {
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
 
 	sent.AssertSent(func(s notificationtest.Sent[notifications.GroupNotice]) bool { return s.Queued })
-}
-
-func TestAnUnknownAlertTypeInEnvStopsTheAppStarting(t *testing.T) {
-	env := func(chats string) *config.Env {
-		return config.NewEnv(map[string]string{"TELEGRAM_BOT_TOKEN": botToken, "TELEGRAM_CHAT_IDS": chats})
-	}
-	tests.New(t) // registers the modules
-
-	if err := module.CheckOperatorGroups(env("plan.endng=-100111")); err == nil || !strings.Contains(err.Error(), `"plan.endng"`) {
-		t.Fatalf("err = %v", err)
-	}
-	if err := module.CheckOperatorGroups(env(models.NotifyPlanEnding + "=-100111," + models.NotifyOperationFailed + "=-100222")); err != nil {
-		t.Fatal(err)
-	}
 }

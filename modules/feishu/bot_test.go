@@ -15,6 +15,7 @@ import (
 	"app/listeners"
 	"app/models"
 	"app/modules/feishu"
+	"app/modules/settings"
 	"app/tests"
 	feishuplugin "plugins/feishu"
 )
@@ -133,7 +134,8 @@ func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"FEISHU_BOT_WEBHOOK": feishuHook}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
 	api := feishuAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
@@ -189,10 +191,11 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	const opsHook = "https://open.feishu.cn/open-apis/bot/v2/hook/ops-1"
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"FEISHU_BOT_WEBHOOK":  feishuHook,
-		"FEISHU_BOT_WEBHOOKS": models.NotifyOperationFailed + "=" + opsHook,
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
+	if err := settings.Put(client.Context(), feishu.KeyBotWebhook+"."+models.NotifyOperationFailed, opsHook); err != nil {
+		t.Fatal(err)
+	}
 	api := feishuAccepts(client)
 
 	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")

@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/modules/settings"
 	"app/modules/wecom"
 	"app/tests"
 )
@@ -250,10 +251,11 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	const opsHook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ops-1"
-	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
-		"WECOM_BOT_WEBHOOK":  wecomHook,
-		"WECOM_BOT_WEBHOOKS": models.NotifyOperationFailed + "=" + opsHook,
-	}))
+	client, admin := tests.Seeded(t, "admin@example.com")
+	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
+	if err := settings.Put(client.Context(), wecom.KeyBotWebhook+"."+models.NotifyOperationFailed, opsHook); err != nil {
+		t.Fatal(err)
+	}
 	api := wecomAccepts(client)
 
 	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")

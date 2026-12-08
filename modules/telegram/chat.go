@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/notification"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/module"
+	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/notifications"
 	"app/oplog"
@@ -45,20 +45,20 @@ type AlertChat struct {
 
 func (a *AlertChat) Rules() validation.Rules {
 	return validation.For(a,
-		rule.Field(&a.Alert, rule.Required, rule.In(module.GroupAlerts(module.Tenant)...)),
+		rule.Field(&a.Alert, rule.Required, rule.Max(100)),
 		rule.Field(&a.ChatID, rule.Max(40), rule.Func(validChatID)),
 	)
 }
 
 func alertKey(alert string) string { return KeyChatID + "." + alert }
 
-func loadChat(ctx context.Context) (Chat, error) {
+func loadChat(ctx context.Context, scope module.Scope) (Chat, error) {
 	values, err := settings.Map(ctx)
 	if err != nil {
 		return Chat{}, err
 	}
 	chat := Chat{ChatID: values[KeyChatID], HasToken: values[KeyBotToken] != "", Alerts: []AlertChat{}}
-	for _, alert := range module.GroupAlerts(module.Tenant) {
+	for _, alert := range module.GroupAlerts(scope) {
 		chat.Alerts = append(chat.Alerts, AlertChat{Alert: alert, ChatID: values[alertKey(alert)]})
 	}
 	return chat, nil
@@ -83,10 +83,10 @@ func alertChatIDs(alerts []AlertChat) []string {
 	return ids
 }
 
-// loadRoutes returns where the workspace's bot posts each alert: no route
-// at all until a token and a chat are saved.
-func loadRoutes(ctx context.Context) (module.GroupRoutes, error) {
-	chat, err := loadChat(ctx)
+// loadRoutes returns where the bot posts each alert for scope: no route at
+// all until a token and a chat are saved.
+func loadRoutes(ctx context.Context, scope module.Scope) (module.GroupRoutes, error) {
+	chat, err := loadChat(ctx, scope)
 	if err != nil || !chat.HasToken || len(chat.chats()) == 0 {
 		return module.GroupRoutes{}, err
 	}
@@ -95,6 +95,14 @@ func loadRoutes(ctx context.Context) (module.GroupRoutes, error) {
 		return module.GroupRoutes{}, err
 	}
 	return routesFor(token, chat.ChatID, chat.Alerts), nil
+}
+
+func workspaceRoutes(ctx context.Context) (module.GroupRoutes, error) {
+	return loadRoutes(ctx, module.Tenant)
+}
+
+func operatorRoutes(ctx context.Context) (module.GroupRoutes, error) {
+	return loadRoutes(ctx, module.Platform)
 }
 
 func loadToken(ctx context.Context) (string, error) {
@@ -153,12 +161,16 @@ func validToken(_ context.Context, field validation.Field) error {
 	return nil
 }
 
-func saveChat(ctx context.Context, form *ChatForm) error {
+func saveChat(ctx context.Context, form *ChatForm, scope module.Scope) error {
 	values := map[string]string{KeyChatID: form.ChatID}
-	for _, alert := range module.GroupAlerts(module.Tenant) {
+	known := module.GroupAlerts(scope)
+	for _, alert := range known {
 		values[alertKey(alert)] = ""
 	}
 	for _, a := range form.Alerts {
+		if !slices.Contains(known, a.Alert) {
+			continue
+		}
 		values[alertKey(a.Alert)] = a.ChatID
 	}
 	switch {
@@ -179,36 +191,37 @@ func UpdateChat(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	before, err := loadChat(r)
+	scope := tenancy.ScopeOf(r)
+	before, err := loadChat(r, scope)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if len(form.chat().chats()) > 0 && form.Token == "" && !before.HasToken {
 		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "token", Messages: []string{"Enter the bot token."}}}})
 	}
-	if err := saveChat(r, &form); err != nil {
+	if err := saveChat(r, &form, scope); err != nil {
 		return web.Fail(err)
 	}
-	after, err := loadChat(r)
+	after, err := loadChat(r, scope)
 	if err != nil {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, chatChanges(before), chatChanges(after))
 	inertia.Flash(r, "status", "Telegram chat saved.")
-	return web.RedirectRoute("settings.edit")
+	return redirectSettings(r)
 }
 
 // StoreChatTest posts a test message to every saved chat, so a chat the bot
 // wasn't added to shows up now rather than when an alert is lost.
 func StoreChatTest(r *web.Request) *web.Response {
-	routes, err := loadRoutes(r)
+	routes, err := loadRoutes(r, tenancy.ScopeOf(r))
 	if err != nil {
 		return web.Fail(err)
 	}
 	chats := routes.All()
 	if len(chats) == 0 {
 		inertia.Flash(r, "error", "Save a Telegram chat first.")
-		return web.RedirectRoute("settings.edit")
+		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: chatMessage("Test message", strings.TrimSpace(site+" can post to this chat."))}
@@ -216,10 +229,17 @@ func StoreChatTest(r *web.Request) *web.Response {
 		if err := notification.Send(r, notice, notification.Routes{telegramplugin.ChannelName: route}); err != nil {
 			id := route.(telegramplugin.Route).ChatID
 			inertia.Flash(r, "error", "Telegram refused the message to "+id+": "+err.Error())
-			return web.RedirectRoute("settings.edit")
+			return redirectSettings(r)
 		}
 	}
 	inertia.Flash(r, "status", "Test message sent.")
+	return redirectSettings(r)
+}
+
+func redirectSettings(r *web.Request) *web.Response {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return web.RedirectRoute("platform.settings.edit")
+	}
 	return web.RedirectRoute("settings.edit")
 }
 
@@ -232,37 +252,30 @@ func chatChanges(chat Chat) map[string]any {
 }
 
 // chatChannel posts team alerts to the workspace's chats, and platform
-// alerts to the operators' chats: TELEGRAM_CHAT_ID, or the chat
-// TELEGRAM_CHAT_IDS gives the alert's type ("plan.ending=-100111,...").
+// alerts to the operators' chats from platform Settings.
 var chatChannel = module.GroupChannel{
 	Channel:   telegramplugin.ChannelName,
-	Workspace: loadRoutes,
-	Operators: func(env *config.Env) module.GroupRoutes {
-		token := env.String("TELEGRAM_BOT_TOKEN", "")
-		if token == "" {
-			return module.GroupRoutes{}
-		}
-		var alerts []AlertChat
-		for alert, id := range module.ParseAlertMap(env.String("TELEGRAM_CHAT_IDS", "")) {
-			alerts = append(alerts, AlertChat{Alert: alert, ChatID: id})
-		}
-		return routesFor(token, env.String("TELEGRAM_CHAT_ID", ""), alerts)
-	},
-	Message: func(title, body string) any { return chatMessage(title, body) },
+	Workspace: workspaceRoutes,
+	Operators: operatorRoutes,
+	Message:   func(title, body string) any { return chatMessage(title, body) },
 }
 
 func chatMessage(title, body string) telegramplugin.Message {
 	return telegramplugin.Message{Title: title, Text: body}
 }
 
-// chatSection is the chats' form on Settings.
-var chatSection = module.Section{
-	Page: "settings",
-	Props: func(r *web.Request) (any, error) {
-		chat, err := loadChat(r)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"chat": chat}, nil
-	},
+func chatSectionFor(scope module.Scope) module.Section {
+	return module.Section{
+		Page: "settings",
+		Props: func(r *web.Request) (any, error) {
+			chat, err := loadChat(r, scope)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"chat": chat}, nil
+		},
+	}
 }
+
+var chatSection = chatSectionFor(module.Tenant)
+var platformChatSection = chatSectionFor(module.Platform)

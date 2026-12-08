@@ -1,6 +1,6 @@
 package wecom
 
 var (
-	LoadRoutes      = loadRoutes
+	LoadRoutes      = workspaceRoutes
 	LoadLoginConfig = loadLoginConfig
 )

@@ -1,6 +1,6 @@
 package dingtalk
 
 var (
-	LoadRoutes      = loadRoutes
+	LoadRoutes      = workspaceRoutes
 	LoadLoginConfig = loadLoginConfig
 )
