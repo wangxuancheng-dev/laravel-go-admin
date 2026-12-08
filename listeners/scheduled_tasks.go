@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/schedule"
 
 	"app/actions"
+	"app/commands"
 	"app/models"
 )
 
@@ -17,7 +18,11 @@ import (
 func RecordScheduledTask(ctx context.Context, e schedule.TaskFinished) error {
 	result := e.Result
 	finished := date.Now(ctx)
-	err := actions.RecordScheduledTaskRun(ctx, result.Task.Name, finished.Add(-result.Duration), finished, result.Err, models.TaskTriggerCron, nil)
+	expression := ""
+	if def, ok := commands.TaskByName(result.Task.Name); ok {
+		expression = def.Expression
+	}
+	err := actions.RecordScheduledTaskRun(ctx, result.Task.Name, finished.Add(-result.Duration), finished, result.Err, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep(expression))
 	if err != nil {
 		laravel.Report(ctx, err)
 	}

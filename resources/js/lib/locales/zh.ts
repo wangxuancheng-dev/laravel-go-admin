@@ -499,6 +499,9 @@ export const zh: Record<string, string> = {
     'The task runs now, outside its schedule, and the page waits until it finishes.':
         '任务将立即运行（不影响其计划），页面会等待其执行完毕。',
     'No scheduled tasks.': '暂无计划任务。',
+    'No runs yet.': '暂无执行记录。',
+    'All results': '全部结果',
+    Trigger: '触发方式',
     'Task finished.': '任务已执行完毕。',
     'The task failed. Its result is in the list.': '任务执行失败，结果见列表。',
     'The task is already running.': '该任务正在运行。',

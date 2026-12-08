@@ -55,6 +55,7 @@ func routes(route *routing.Router) {
 		route.Get("/platform/tenants/export", tenants.Export).Name("platform.tenants.export")
 		route.Get("/platform/operations", tenantoperations.Index).Name("platform.operations.index")
 		route.Get("/platform/scheduled-tasks", scheduledtasks.Index).Name("platform.scheduled-tasks.index")
+		route.Get("/platform/scheduled-tasks/{name}", scheduledtasks.Show).Name("platform.scheduled-tasks.show")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {

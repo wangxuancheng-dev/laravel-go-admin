@@ -99,7 +99,7 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil); err != nil {
+	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -109,6 +109,45 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 	}
 	if len(runs) != 1 || runs[0].ID == old.ID {
 		t.Fatalf("expected only the new run, got %+v", runs)
+	}
+}
+
+func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	ctx := client.Context()
+	name := "demo-every-minute"
+	stale := models.ScheduledTaskRun{
+		TaskName: name, StartedAt: time.Now().AddDate(0, 0, -10), FinishedAt: time.Now().AddDate(0, 0, -10),
+		Success: true, Trigger: models.TaskTriggerCron,
+	}
+	recent := models.ScheduledTaskRun{
+		TaskName: name, StartedAt: time.Now().AddDate(0, 0, -3), FinishedAt: time.Now().AddDate(0, 0, -3),
+		Success: true, Trigger: models.TaskTriggerCron,
+	}
+	for _, run := range []*models.ScheduledTaskRun{&stale, &recent} {
+		if err := model.Create(ctx, run); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	keep := actions.ScheduledTaskRunKeep("Every minute")
+	if keep != 7*24*time.Hour {
+		t.Fatalf("minute keep = %v, want 7 days", keep)
+	}
+	if got := actions.ScheduledTaskRunKeep("Every second"); got != 24*time.Hour {
+		t.Fatalf("second keep = %v, want 1 day", got)
+	}
+
+	if err := actions.RecordScheduledTaskRun(ctx, name, time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, keep); err != nil {
+		t.Fatal(err)
+	}
+
+	runs, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", name).OrderBy("id").Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].ID != recent.ID {
+		t.Fatalf("expected recent run kept and stale dropped, got %+v", runs)
 	}
 }
 
@@ -131,6 +170,54 @@ func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
 	as.Post(scheduledTasksURL+"/no-such-task/run", url.Values{}).AssertNotFound()
 }
 
+func TestScheduledTaskRunHistory(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	ctx := client.Context()
+	name := "prune-security-logs"
+	older := models.ScheduledTaskRun{
+		TaskName: name, StartedAt: time.Now().Add(-2 * time.Minute), FinishedAt: time.Now().Add(-2 * time.Minute),
+		DurationMs: 10, Success: true, Trigger: models.TaskTriggerCron,
+	}
+	newer := models.ScheduledTaskRun{
+		TaskName: name, StartedAt: time.Now().Add(-time.Minute), FinishedAt: time.Now().Add(-time.Minute),
+		DurationMs: 20, Success: false, Trigger: models.TaskTriggerManual, OperatorID: &admin.ID,
+	}
+	other := models.ScheduledTaskRun{
+		TaskName: "purge-media-trash", StartedAt: time.Now(), FinishedAt: time.Now(),
+		Success: true, Trigger: models.TaskTriggerCron,
+	}
+	for _, run := range []*models.ScheduledTaskRun{&older, &newer, &other} {
+		if err := model.Create(ctx, run); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := client.ActingAs(&admin)
+	as.Get(scheduledTasksURL + "/" + name).AssertOK().
+		AssertInertia("platform/scheduled-tasks/Show").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("task.name", name)
+			props.Equals("task.expression", "Daily")
+			props.Count("runs.data", 2)
+			props.Equals("runs.data.0.id", newer.ID)
+			props.Equals("runs.data.0.success", false)
+			props.Equals("runs.data.0.trigger", models.TaskTriggerManual)
+			props.Equals("runs.data.0.operator_name", admin.Name)
+			props.Equals("runs.data.1.id", older.ID)
+			props.Equals("runs.data.1.success", true)
+			props.Equals("runs.data.1.operator_name", nil)
+		})
+
+	as.Get(scheduledTasksURL + "/" + name + "?success=1").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("runs.data", 1)
+			props.Equals("runs.data.0.id", older.ID)
+			props.Equals("success", "1")
+		})
+
+	as.Get(scheduledTasksURL + "/no-such-task").AssertNotFound()
+}
+
 func TestPlatformViewerCanListButNotRunScheduledTasks(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	viewer, err := model.Query[models.Role]().Where("slug", "=", "viewer").First(client.Context())
@@ -146,6 +233,7 @@ func TestPlatformViewerCanListButNotRunScheduledTasks(t *testing.T) {
 
 	as := client.ActingAs(&user)
 	as.Get(scheduledTasksURL).AssertOK().AssertInertia("platform/scheduled-tasks/Index")
+	as.Get(scheduledTasksURL + "/prune-security-logs").AssertOK().AssertInertia("platform/scheduled-tasks/Show")
 	as.Post(scheduledTasksURL+"/prune-security-logs/run", url.Values{}).AssertForbidden()
 	client.AssertDatabaseCount("scheduled_task_runs", 0)
 }

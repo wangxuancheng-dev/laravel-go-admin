@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -26,6 +28,31 @@ type taskRow struct {
 	Name       string                   `json:"name"`
 	Expression string                   `json:"expression"`
 	LastRun    *models.ScheduledTaskRun `json:"last_run"`
+}
+
+type runRow struct {
+	ID           int64     `json:"id"`
+	TaskName     string    `json:"task_name"`
+	StartedAt    time.Time `json:"started_at"`
+	FinishedAt   time.Time `json:"finished_at"`
+	DurationMs   int64     `json:"duration_ms"`
+	Success      bool      `json:"success"`
+	Error        *string   `json:"error"`
+	Trigger      string    `json:"trigger"`
+	OperatorID   *int64    `json:"operator_id"`
+	OperatorName *string   `json:"operator_name"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type ShowQuery struct {
+	Success string `json:"success"`
+}
+
+func (q *ShowQuery) Rules() validation.Rules {
+	return validation.For(q,
+		rule.Field(&q.Success, rule.In("", "1", "0")),
+	)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -49,6 +76,46 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("platform/scheduled-tasks/Index", inertia.Props{"tasks": rows})
 }
 
+// Show lists past runs for one scheduled task, newest first.
+func Show(r *web.Request) *web.Response {
+	def, ok := commands.TaskByName(r.PathValue("name"))
+	if !ok {
+		return web.Abort(404)
+	}
+	q, err := r.Query[ShowQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	platform := tenancy.Platform(r)
+	query := db.Table("scheduled_task_runs as r").
+		LeftJoin("users as u", "u.id", "=", "r.operator_id").
+		Select(
+			"r.id", "r.task_name", "r.started_at", "r.finished_at",
+			"r.duration_ms", "r.success", "r.error", "r.trigger",
+			"r.operator_id", "u.name as operator_name",
+			"r.created_at", "r.updated_at",
+		).
+		Where("r.task_name", "=", def.Name).
+		OrderByDesc("r.id")
+	switch q.Success {
+	case "1":
+		query = query.Where("r.success", "=", true)
+	case "0":
+		query = query.Where("r.success", "=", false)
+	}
+
+	page, err := query.CursorPaginate[runRow](platform, r.Page(20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("platform/scheduled-tasks/Show", inertia.Props{
+		"task":    taskRow{Name: def.Name, Expression: def.Expression},
+		"runs":    page.WithQueryString(),
+		"success": q.Success,
+	})
+}
+
 // Run performs the task in this request and records it as a manual run. A
 // lock keeps two operators from running the same task at once.
 func Run(r *web.Request) *web.Response {
@@ -64,7 +131,7 @@ func Run(r *web.Request) *web.Response {
 	ran, err := lock.Run(platform, func(ctx context.Context) error {
 		started := date.Now(ctx)
 		runErr = def.Run(ctx)
-		return actions.RecordScheduledTaskRun(ctx, def.Name, started, date.Now(ctx), runErr, models.TaskTriggerManual, operator)
+		return actions.RecordScheduledTaskRun(ctx, def.Name, started, date.Now(ctx), runErr, models.TaskTriggerManual, operator, actions.ScheduledTaskRunKeep(def.Expression))
 	})
 	switch {
 	case err != nil:

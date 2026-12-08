@@ -222,6 +222,8 @@ export type ScheduledTaskRun = {
     success: boolean;
     error: string | null;
     trigger: 'cron' | 'manual';
+    operator_id?: number | null;
+    operator_name?: string | null;
 };
 
 export type ScheduledTask = {

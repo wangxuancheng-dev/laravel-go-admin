@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { Play } from 'lucide-react';
 import { useMemo } from 'react';
@@ -49,7 +49,14 @@ export default function ScheduledTasksIndex({ tasks }: { tasks: ScheduledTask[] 
         () => [
             column.accessor('name', {
                 header: t('Task'),
-                cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
+                cell: (info) => (
+                    <Link
+                        href={`/platform/scheduled-tasks/${info.getValue()}`}
+                        className="font-mono text-xs underline-offset-4 hover:underline"
+                    >
+                        {info.getValue()}
+                    </Link>
+                ),
             }),
             column.accessor('expression', {
                 header: t('Schedule'),
