@@ -220,11 +220,14 @@ func scopedJobs() []any {
 func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
-		"name":                 consoleName(r, scope),
-		"logo_url":             consoleLogoURL(r, scope),
-		"console":              scope,
-		"base":                 tenancy.Path(r, ""),
-		"demo":                 config.From(r).App.Env == config.Local,
+		"name":     consoleName(r, scope),
+		"logo_url": consoleLogoURL(r, scope),
+		"console":  scope,
+		"base":     tenancy.Path(r, ""),
+		// Demo credentials only match the single-DB / platform seed; tenant
+		// hosts have their own owners, so the hint would be wrong there.
+		"demo": config.From(r).App.Env == config.Local &&
+			(!tenancy.Enabled(r) || scope == module.Platform),
 		"max_offset_rows":      queryutil.MaxOffsetRows,
 		"currencies":           payments.Currencies(),
 		"menus":                []module.MenuItem{},
