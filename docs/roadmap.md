@@ -64,3 +64,4 @@
 - Multi-SMTP pool for a workspace (several enabled servers, pick one per send): skip until a real provider rate-limit forces it; prefer round-robin or fail-over to the next account, not random-only. Until then keep one workspace SMTP + platform `MAIL_*` fallback
 - Visitor member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / payagg drivers onto gopay
+- Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows
