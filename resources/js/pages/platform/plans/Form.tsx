@@ -9,7 +9,16 @@ import { Card, CardContent } from '@/components/ui/card';
 import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
+import { normalizePeriodUnit, type PeriodUnit } from '@/lib/plan-period';
 import type { Plan } from '@/types';
+
+function initialPayDays(plan: Plan | null): string {
+    const unit = normalizePeriodUnit(plan?.pay_period_unit ?? (plan ? 'day' : 'month'));
+    if (unit !== 'day') {
+        return '1';
+    }
+    return String(plan?.pay_days && plan.pay_days > 0 ? plan.pay_days : 30);
+}
 
 export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Plan[] }) {
     const t = useT();
@@ -19,9 +28,12 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
         name: plan?.name ?? '',
         based_on: plans[0]?.slug ?? '',
         stripe_price: plan?.stripe_price ?? '',
-        pay_amount: plan?.pay_amount ?? 0,
+        // Keep amount/days as strings so the inputs can be cleared while typing
+        // (Number(x) || 0 forces a sticky 0).
+        pay_amount: plan?.pay_amount ? String(plan.pay_amount) : '',
         pay_currency: (plan?.pay_currency ?? '').toUpperCase(),
-        pay_days: plan?.pay_days ?? 30,
+        pay_period_unit: normalizePeriodUnit(plan?.pay_period_unit ?? (plan ? 'day' : 'month')),
+        pay_days: initialPayDays(plan),
         self_serve: plan?.self_serve ?? false,
         sort: plan?.sort ?? (plans.at(-1)?.sort ?? 0) + 10,
     });
@@ -31,12 +43,39 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
         () => currencySelectOptions(currencies, { current: form.data.pay_currency, translate: t }),
         [currencies, form.data.pay_currency, t],
     );
+    const periodUnitOptions = useMemo(
+        () => [
+            { value: 'month', label: t('Month') },
+            { value: 'quarter', label: t('Quarter') },
+            { value: 'year', label: t('Year') },
+            { value: 'day', label: t('Days') },
+        ],
+        [t],
+    );
+
+    function setPeriodUnit(unit: PeriodUnit) {
+        form.setData((data) => ({
+            ...data,
+            pay_period_unit: unit,
+            // Month/quarter/year are always one period; only days need a count.
+            pay_days: unit === 'day' ? (data.pay_period_unit === 'day' ? data.pay_days : '30') : '1',
+        }));
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        const unit = normalizePeriodUnit(form.data.pay_period_unit);
+        form.transform((data) => ({
+            ...data,
+            pay_amount: data.pay_amount === '' ? 0 : Number(data.pay_amount),
+            pay_period_unit: unit,
+            pay_days: unit === 'day' ? Math.max(1, Math.floor(Number(data.pay_days)) || 30) : 1,
+        }));
         if (plan) form.put(`/platform/plans/${plan.id}`);
         else form.post('/platform/plans');
     }
+
+    const periodUnit = normalizePeriodUnit(form.data.pay_period_unit);
 
     return (
         <Page title={plan ? t('Edit plan') : t('New plan')}>
@@ -84,7 +123,7 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                             onChange={(e) => form.setData('stripe_price', e.target.value)}
                             error={form.errors.stripe_price}
                         />
-                        <div className="grid gap-4 sm:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <TextField
                                 id="pay_amount"
                                 type="number"
@@ -92,7 +131,7 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                                 label={t('Payment price')}
                                 hint={t('Whole currency units for one period; 0 turns payment products off.')}
                                 value={form.data.pay_amount}
-                                onChange={(e) => form.setData('pay_amount', Number(e.target.value) || 0)}
+                                onChange={(e) => form.setData('pay_amount', e.target.value)}
                                 error={form.errors.pay_amount}
                             />
                             <SelectField
@@ -105,15 +144,25 @@ export default function PlanForm({ plan, plans }: { plan: Plan | null; plans: Pl
                                 emptyLabel={t('None')}
                                 error={form.errors.pay_currency}
                             />
-                            <TextField
-                                id="pay_days"
-                                type="number"
-                                min={1}
-                                label={t('Days per payment')}
-                                value={form.data.pay_days}
-                                onChange={(e) => form.setData('pay_days', Number(e.target.value) || 0)}
-                                error={form.errors.pay_days}
+                            <SelectField
+                                id="pay_period_unit"
+                                label={t('Billing period')}
+                                value={periodUnit}
+                                onChange={(value) => setPeriodUnit(value as PeriodUnit)}
+                                options={periodUnitOptions}
+                                error={form.errors.pay_period_unit}
                             />
+                            {periodUnit === 'day' ? (
+                                <TextField
+                                    id="pay_days"
+                                    type="number"
+                                    min={1}
+                                    label={t('Days per payment')}
+                                    value={form.data.pay_days}
+                                    onChange={(e) => form.setData('pay_days', e.target.value)}
+                                    error={form.errors.pay_days}
+                                />
+                            ) : null}
                         </div>
                         <SwitchField
                             id="self_serve"

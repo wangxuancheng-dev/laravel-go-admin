@@ -21,15 +21,16 @@ var (
 // PlanInput is what the platform sets on a plan; BasedOn only counts when
 // creating one.
 type PlanInput struct {
-	Slug        string
-	Name        string
-	BasedOn     string
-	StripePrice string
-	PayAmount   int64
-	PayCurrency string
-	PayDays     int
-	SelfServe   bool
-	Sort        int
+	Slug          string
+	Name          string
+	BasedOn       string
+	StripePrice   string
+	PayAmount     int64
+	PayCurrency   string
+	PayPeriodUnit string
+	PayDays       int
+	SelfServe     bool
+	Sort          int
 }
 
 // CreatePlan adds a plan that starts with the features and limits of the plan
@@ -43,7 +44,8 @@ func CreatePlan(ctx context.Context, in PlanInput) (models.Plan, error) {
 	plan := models.Plan{
 		Slug: in.Slug, Name: in.Name, Tier: base.Tier,
 		StripePrice: in.StripePrice, SelfServe: in.SelfServe, Sort: in.Sort,
-		PayAmount: in.PayAmount, PayCurrency: in.PayCurrency, PayDays: in.PayDays,
+		PayAmount: in.PayAmount, PayCurrency: in.PayCurrency,
+		PayPeriodUnit: models.NormalizePayPeriodUnit(in.PayPeriodUnit), PayDays: in.PayDays,
 	}
 	err := db.Transaction(tenancy.Platform(ctx), func(tx context.Context) error {
 		if err := model.Create(tx, &plan); err != nil {
@@ -66,7 +68,8 @@ func CreatePlan(ctx context.Context, in PlanInput) (models.Plan, error) {
 func UpdatePlan(ctx context.Context, plan *models.Plan, in PlanInput) error {
 	if err := model.Update(tenancy.Platform(ctx), plan, db.Values{
 		"name": in.Name, "stripe_price": in.StripePrice, "self_serve": in.SelfServe, "sort": in.Sort,
-		"pay_amount": in.PayAmount, "pay_currency": in.PayCurrency, "pay_days": in.PayDays,
+		"pay_amount": in.PayAmount, "pay_currency": in.PayCurrency,
+		"pay_period_unit": models.NormalizePayPeriodUnit(in.PayPeriodUnit), "pay_days": in.PayDays,
 	}); err != nil {
 		return err
 	}

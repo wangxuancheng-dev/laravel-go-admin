@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useT } from '@/lib/i18n';
+import { formatPayPeriod } from '@/lib/plan-period';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
 type PlanOption = { slug: string; name: string };
 type AddonOption = PlanOption & { description: string };
-type PayOption = PlanOption & { amount: number; currency: string; days: number };
+type PayOption = PlanOption & { amount: number; currency: string; period_unit: string; days: number };
 type PayMethod = { id: number; name: string; provider: string; currency: string };
 type WalletOption = PayOption & { scale: number };
 
@@ -194,7 +195,8 @@ export default function BillingIndex({
                                                     onClick={() => payWith(option.slug, method.id)}
                                                 >
                                                     {t(option.name)} · {option.amount.toLocaleString()}{' '}
-                                                    {option.currency.toUpperCase()} / {option.days} {t('days')}
+                                                    {option.currency.toUpperCase()} /{' '}
+                                                    {formatPayPeriod(option.period_unit, option.days, t)}
                                                 </Button>
                                             ))}
                                         </div>
@@ -219,7 +221,7 @@ export default function BillingIndex({
                                     onClick={() => payWithWallet(option.slug)}
                                 >
                                     {t(option.name)} · {option.amount.toLocaleString()} {option.currency.toUpperCase()}{' '}
-                                    / {option.days} {t('days')}
+                                    / {formatPayPeriod(option.period_unit, option.days, t)}
                                 </Button>
                             ))}
                         </CardContent>

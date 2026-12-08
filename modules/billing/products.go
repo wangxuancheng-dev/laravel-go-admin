@@ -28,16 +28,16 @@ const (
 	billingSource      = "billing"
 	billingModeKey     = "billing_mode"
 	billingModeProduct = "product"
-	defaultPayDays     = 30
 )
 
 // payOption is a plan a tenant can buy with a payment product.
 type payOption struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	Amount   int64  `json:"amount"`
-	Currency string `json:"currency"`
-	Days     int    `json:"days"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	Amount     int64  `json:"amount"`
+	Currency   string `json:"currency"`
+	PeriodUnit string `json:"period_unit"`
+	Days       int    `json:"days"` // period count for PeriodUnit
 }
 
 // payMethod is a billing-scoped platform payment product.
@@ -71,22 +71,16 @@ func payChoices(ctx context.Context) ([]payOption, []payMethod, error) {
 	for _, plan := range payPlans(ctx) {
 		for _, m := range methods {
 			if payments.SameCurrency(plan.PayCurrency, m.Currency) {
+				unit, count := planPeriod(plan)
 				options = append(options, payOption{
 					Slug: plan.Slug, Name: plan.Name, Amount: plan.PayAmount,
-					Currency: plan.PayCurrency, Days: planDays(plan),
+					Currency: plan.PayCurrency, PeriodUnit: unit, Days: count,
 				})
 				break
 			}
 		}
 	}
 	return options, methods, nil
-}
-
-func planDays(plan models.Plan) int {
-	if plan.PayDays > 0 {
-		return plan.PayDays
-	}
-	return defaultPayDays
 }
 
 // payProduct loads a platform product tenants may pay billing with.
@@ -123,20 +117,19 @@ func checkoutWithProduct(r *web.Request, form CheckoutForm) *web.Response {
 	if idem == "" {
 		idem = uuid.NewString()
 	}
+	meta := periodMeta(plan)
+	meta[billingModeKey] = billingModeProduct
+	meta["plan"] = plan.Slug
+	meta["tenant_code"] = tenant.Code
+	meta["tenant_id"] = strconv.FormatInt(tenant.ID, 10)
 	_, result, err := payments.CollectBillingProduct(tenancy.Platform(r), product.ID, payments.CreateInput{
 		Source:         billingSource,
 		SourceID:       tenant.Code,
 		Amount:         plan.PayAmount,
 		IdempotencyKey: fmt.Sprintf("billing:%s:%s:%s", tenant.Code, plan.Slug, idem),
-		Metadata: map[string]string{
-			billingModeKey: billingModeProduct,
-			"plan":         plan.Slug,
-			"tenant_code":  tenant.Code,
-			"tenant_id":    strconv.FormatInt(tenant.ID, 10),
-			"period_days":  strconv.Itoa(planDays(plan)),
-		},
-		SuccessURL: billing + "?status=success",
-		CancelURL:  billing,
+		Metadata:       meta,
+		SuccessURL:     billing + "?status=success",
+		CancelURL:      billing,
 		Params: map[string]string{
 			// Billing payments live on the platform database, so the channel
 			// must call back there, not on the tenant's host.
@@ -188,10 +181,6 @@ func applyProductRenewal(ctx context.Context, payment payments.Payment) error {
 	if plan == models.FreePlan {
 		return nil
 	}
-	days, _ := strconv.Atoi(meta["period_days"])
-	if days <= 0 {
-		days = defaultPayDays
-	}
 	return db.Transaction(ctx, func(tx context.Context) error {
 		now := date.Now(tx)
 		claimed, err := db.Table("payments").
@@ -217,7 +206,7 @@ func applyProductRenewal(ctx context.Context, payment payments.Payment) error {
 				}
 			}
 		}
-		expires := start.AddDate(0, 0, days)
+		expires := extendFromMeta(start, meta)
 		// Update on tx directly: features.SetPlan rebinds Platform and would
 		// leave the claim outside this transaction.
 		if err := model.Update(tx, &current, db.Values{

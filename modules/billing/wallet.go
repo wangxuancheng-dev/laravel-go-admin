@@ -28,12 +28,13 @@ const walletProvider = "wallet"
 
 // walletOption is a plan the tenant can renew by debiting a matching balance.
 type walletOption struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	Amount   int64  `json:"amount"`
-	Currency string `json:"currency"`
-	Days     int    `json:"days"`
-	Scale    int64  `json:"scale"`
+	Slug       string `json:"slug"`
+	Name       string `json:"name"`
+	Amount     int64  `json:"amount"`
+	Currency   string `json:"currency"`
+	PeriodUnit string `json:"period_unit"`
+	Days       int    `json:"days"` // period count for PeriodUnit
+	Scale      int64  `json:"scale"`
 }
 
 func walletChoices(ctx context.Context) ([]walletOption, error) {
@@ -44,9 +45,10 @@ func walletChoices(ctx context.Context) ([]walletOption, error) {
 	var out []walletOption
 	for _, plan := range payPlans(ctx) {
 		if account, ok := walletAccountFor(plan, accounts); ok {
+			unit, count := planPeriod(plan)
 			out = append(out, walletOption{
 				Slug: plan.Slug, Name: plan.Name, Amount: plan.PayAmount,
-				Currency: plan.PayCurrency, Days: planDays(plan), Scale: account.Scale,
+				Currency: plan.PayCurrency, PeriodUnit: unit, Days: count, Scale: account.Scale,
 			})
 		}
 	}
@@ -168,14 +170,13 @@ func settleWalletRenew(platform context.Context, tenant models.Tenant, plan mode
 		return fmt.Errorf("billing: lookup wallet payment: %w", err)
 	}
 
-	meta, err := json.Marshal(map[string]string{
-		billingModeKey: billingModeProduct,
-		"plan":         plan.Slug,
-		"tenant_code":  tenant.Code,
-		"tenant_id":    strconv.FormatInt(tenant.ID, 10),
-		"period_days":  strconv.Itoa(planDays(plan)),
-		"pay":          walletProvider,
-	})
+	metaMap := periodMeta(plan)
+	metaMap[billingModeKey] = billingModeProduct
+	metaMap["plan"] = plan.Slug
+	metaMap["tenant_code"] = tenant.Code
+	metaMap["tenant_id"] = strconv.FormatInt(tenant.ID, 10)
+	metaMap["pay"] = walletProvider
+	meta, err := json.Marshal(metaMap)
 	if err != nil {
 		return err
 	}
@@ -213,10 +214,6 @@ func applyWalletRenewal(ctx context.Context, payment payments.Payment) error {
 	if plan == models.FreePlan {
 		return nil
 	}
-	days, _ := strconv.Atoi(meta["period_days"])
-	if days <= 0 {
-		days = defaultPayDays
-	}
 
 	now := date.Now(ctx)
 	claimed, err := db.Table("payments").
@@ -242,7 +239,7 @@ func applyWalletRenewal(ctx context.Context, payment payments.Payment) error {
 			}
 		}
 	}
-	expires := start.AddDate(0, 0, days)
+	expires := extendFromMeta(start, meta)
 	if err := model.Update(ctx, &current, db.Values{
 		"plan": plan, "trial_ends_at": nil, "plan_expires_at": expires,
 	}); err != nil {

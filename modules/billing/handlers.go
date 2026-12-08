@@ -33,8 +33,8 @@ func ShowPlan(r *web.Request) *web.Response {
 
 // CheckoutForm starts a plan purchase. Without ProductID the plan is bought
 // as a Stripe subscription; with one, a single payment through that platform
-// payment product buys the plan's PayDays. Wallet debits the tenant balance
-// for the same priced period without a channel charge.
+// payment product buys one PayPeriodUnit × PayDays of the plan. Wallet
+// debits the tenant balance for the same priced period without a channel charge.
 type CheckoutForm struct {
 	Plan      string   `json:"plan" transform:"lowercase"`
 	Addons    []string `json:"addons"`

@@ -19,16 +19,17 @@ import (
 )
 
 type Form struct {
-	Slug        string `json:"slug" transform:"lowercase"`
-	Name        string `json:"name"`
-	BasedOn     string `json:"based_on"`
-	StripePrice string `json:"stripe_price"`
-	PayAmount   int64  `json:"pay_amount"`
-	PayCurrency string `json:"pay_currency" transform:"lowercase"`
-	PayDays     int    `json:"pay_days"`
-	SelfServe   bool   `json:"self_serve"`
-	Sort        int    `json:"sort"`
-	plan        *models.Plan
+	Slug          string `json:"slug" transform:"lowercase"`
+	Name          string `json:"name"`
+	BasedOn       string `json:"based_on"`
+	StripePrice   string `json:"stripe_price"`
+	PayAmount     int64  `json:"pay_amount"`
+	PayCurrency   string `json:"pay_currency" transform:"lowercase"`
+	PayPeriodUnit string `json:"pay_period_unit" transform:"lowercase"`
+	PayDays       int    `json:"pay_days"`
+	SelfServe     bool   `json:"self_serve"`
+	Sort          int    `json:"sort"`
+	plan          *models.Plan
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -46,6 +47,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.StripePrice, rule.Max(100), rule.When(f.StripePrice != "", priced)),
 		rule.Field(&f.PayAmount, rule.Min(0), rule.Max(1_000_000_000)),
 		rule.Field(&f.PayCurrency, rule.Max(20), rule.When(f.PayAmount > 0, rule.Required), rule.Func(planCurrencyOK)),
+		rule.Field(&f.PayPeriodUnit, rule.In("", models.PayPeriodDay, models.PayPeriodMonth, models.PayPeriodQuarter, models.PayPeriodYear)),
 		rule.Field(&f.PayDays, rule.Min(0), rule.Max(3660)),
 		rule.Field(&f.Sort, rule.Min(0), rule.Max(100_000)),
 	)
@@ -74,14 +76,19 @@ func formProps(r *web.Request, plan *models.Plan) inertia.Props {
 }
 
 func (f *Form) input() actions.PlanInput {
-	days := f.PayDays
-	if days == 0 {
-		days = 30
+	unit := models.NormalizePayPeriodUnit(f.PayPeriodUnit)
+	count := 1
+	if unit == models.PayPeriodDay {
+		count = f.PayDays
+		if count <= 0 {
+			count = 30
+		}
 	}
 	return actions.PlanInput{
 		Slug: f.Slug, Name: f.Name, BasedOn: f.BasedOn,
 		StripePrice: strings.TrimSpace(f.StripePrice), SelfServe: f.SelfServe, Sort: f.Sort,
-		PayAmount: f.PayAmount, PayCurrency: strings.TrimSpace(f.PayCurrency), PayDays: days,
+		PayAmount: f.PayAmount, PayCurrency: strings.TrimSpace(f.PayCurrency),
+		PayPeriodUnit: unit, PayDays: count,
 	}
 }
 

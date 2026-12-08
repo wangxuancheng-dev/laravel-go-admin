@@ -65,6 +65,7 @@ func TestBillingRenewsThePlanThroughAPaymentProduct(t *testing.T) {
 		AssertProp("pay_methods", []map[string]any{{"id": product.ID, "name": "Fake QR", "provider": "fakepay", "currency": "VND"}}).
 		AssertProp("pay_options.0.slug", "pro").
 		AssertProp("pay_options.0.amount", 100).
+		AssertProp("pay_options.0.period_unit", "day").
 		AssertProp("pay_options.0.days", 30)
 
 	first := payBilling(t, acme, client, product.ID)
@@ -269,6 +270,16 @@ func TestOperatorsPricePlansForPaymentProducts(t *testing.T) {
 		"pay_amount": {"100"}, "pay_currency": {"VND"}, "pay_days": {"31"},
 	}).AssertRedirect("/platform/plans")
 	client.AssertDatabaseHas("plans", db.Values{
-		"slug": "pro", "pay_amount": int64(100), "pay_currency": "vnd", "pay_days": 31,
+		"slug": "pro", "pay_amount": int64(100), "pay_currency": "vnd",
+		"pay_period_unit": "day", "pay_days": 31,
+	})
+
+	as.Put(path, url.Values{
+		"name": {"Pro"}, "sort": {"20"}, "self_serve": {"1"},
+		"pay_amount": {"100"}, "pay_currency": {"VND"},
+		"pay_period_unit": {"month"}, "pay_days": {"1"},
+	}).AssertRedirect("/platform/plans")
+	client.AssertDatabaseHas("plans", db.Values{
+		"slug": "pro", "pay_period_unit": "month", "pay_days": 1,
 	})
 }

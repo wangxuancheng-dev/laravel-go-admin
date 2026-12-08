@@ -127,6 +127,7 @@ export type Plan = {
     stripe_price: string;
     pay_amount: number;
     pay_currency: string;
+    pay_period_unit: string;
     pay_days: number;
     self_serve: boolean;
     sort: number;
