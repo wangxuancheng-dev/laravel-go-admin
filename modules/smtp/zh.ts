@@ -1,5 +1,6 @@
 /** Chinese for the smtp plugin's strings, merged into the locale by lib/i18n. */
 export const zh: Record<string, string> = {
+    'Custom mail server': '自定义邮件服务器',
     'Mail server': '邮件服务器',
     'Mail servers': '邮件服务器',
     'Add mail server': '添加邮件服务器',
