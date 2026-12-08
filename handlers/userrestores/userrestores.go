@@ -1,6 +1,7 @@
 package userrestores
 
 import (
+	"context"
 	"errors"
 
 	"go.laravel.com/auth"
@@ -27,14 +28,13 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.RestoreUser(&user)); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.CheckUserLimit(r); err != nil {
+	if err := actions.WithUserSlot(r, func(ctx context.Context) error {
+		return softdelete.Restore(ctx, &user)
+	}); err != nil {
 		if errors.Is(err, actions.ErrUserLimit) {
 			inertia.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
 			return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 		}
-		return web.Fail(err)
-	}
-	if err := softdelete.Restore(r, &user); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "User restored.")

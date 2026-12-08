@@ -115,6 +115,9 @@ func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate)
 
 func markFailed(ctx context.Context, payment Payment, update module.PaymentUpdate) (Payment, error) {
 	if payment.Status == StatusFailed {
+		if err := runFailedHooks(ctx, payment); err != nil {
+			return payment, err
+		}
 		return payment, nil
 	}
 	if payment.Status != StatusPending {
@@ -133,13 +136,23 @@ func markFailed(ctx context.Context, payment Payment, update module.PaymentUpdat
 		return Payment{}, err
 	}
 	if n == 0 {
-		return paymentAfterCASMiss(ctx, payment.ID, StatusFailed)
+		payment, err := paymentAfterCASMiss(ctx, payment.ID, StatusFailed)
+		if err != nil {
+			return payment, err
+		}
+		if err := runFailedHooks(ctx, payment); err != nil {
+			return payment, err
+		}
+		return payment, nil
 	}
 	payment.Status = StatusFailed
 	if meta, ok := vals["metadata"].(string); ok {
 		payment.Metadata = meta
 	}
 	events.Publish(ctx, Failed{Payment: payment})
+	if err := runFailedHooks(ctx, payment); err != nil {
+		return payment, err
+	}
 	return payment, nil
 }
 

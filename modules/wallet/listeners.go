@@ -29,6 +29,9 @@ func init() {
 	payments.OnPayoutFailed(func(ctx context.Context, p payments.Payout) error {
 		return settlePayoutFailed(ctx, p)
 	})
+	payments.OnRefunded(func(ctx context.Context, payment payments.Payment, refund payments.Refund) error {
+		return debitRefund(ctx, payments.Refunded{Payment: payment, Refund: refund})
+	})
 }
 
 // listeners keep events.Publish callers working alongside OnPaid/OnPayout hooks.
@@ -46,7 +49,8 @@ var listeners = []laravel.Listener{
 }
 
 // debitRefund takes refunded money back out once the channel confirms the
-// refund. Pending and rejected refunds leave the ledger alone.
+// refund. Pending and rejected refunds leave the ledger alone. Payments that
+// never credited the wallet (billing, or settled outside ApplyUpdate) skip.
 func debitRefund(ctx context.Context, e payments.Refunded) error {
 	r := e.Refund
 	if r.Status != payments.RefundSucceeded {
@@ -56,7 +60,14 @@ func debitRefund(ctx context.Context, e payments.Refunded) error {
 		return nil
 	}
 	ref := fmt.Sprintf("payment:%d", e.Payment.ID)
-	_, err := Debit(ctx, Posting{
+	credited, err := db.Table("wallet_entries").WhereEq("key", ref+":paid").Count(ctx)
+	if err != nil {
+		return err
+	}
+	if credited == 0 {
+		return nil
+	}
+	_, err = Debit(ctx, Posting{
 		Currency: e.Payment.Currency, Scale: paymentScale(e.Payment.AmountScale, e.Payment.Provider), Amount: r.Amount,
 		Key: fmt.Sprintf("refund:%d", r.ID), Ref: ref, Note: "Refund",
 	})

@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -268,6 +269,13 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 			return err
 		}
 	}
+	if isSQLite {
+		if err := checkTenantDatabase(ctx, "sqlite:"+filepath.ToSlash(source), tenant); err != nil {
+			return fmt.Errorf("actions: backup %q does not belong to tenant %s: %w", name, tenant.Code, err)
+		}
+	} else if err := checkSQLBackupIdentity(source, tenant); err != nil {
+		return fmt.Errorf("actions: backup %q does not belong to tenant %s: %w", name, tenant.Code, err)
+	}
 	if isMySQL(dsn) {
 		if err := mysqlRestore(ctx, dsn, source); err != nil {
 			return err
@@ -304,6 +312,33 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 	// later: a process that read the tenant before the change may still open
 	// it, and SQLite would recreate a deleted file empty.
 	return tenancy.PoolFrom(ctx).Close(dsn)
+}
+
+// checkSQLBackupIdentity confirms a pg_dump/mysqldump file carries this
+// tenant's identity stamp before we replay it over live data.
+func checkSQLBackupIdentity(path string, tenant *models.Tenant) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	body := string(raw)
+	if !strings.Contains(body, "tenant_identity") {
+		return errors.New("no tenant identity stamp")
+	}
+	id := strconv.FormatInt(tenant.ID, 10)
+	// COPY rows use tabs; INSERT forms vary by tool and quoting.
+	for _, marker := range []string{
+		"\t" + id + "\t" + tenant.Code + "\t",
+		"(" + id + ",'" + tenant.Code + "'",
+		"(" + id + ", '" + tenant.Code + "'",
+		"," + id + ",'" + tenant.Code + "'",
+		"," + id + ", '" + tenant.Code + "'",
+	} {
+		if strings.Contains(body, marker) {
+			return nil
+		}
+	}
+	return fmt.Errorf("database belongs to another tenant, not %s", tenant.Code)
 }
 
 func download(ctx context.Context, disk *storage.Disk, from, to string) error {

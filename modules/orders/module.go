@@ -5,6 +5,8 @@
 package orders
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
@@ -12,7 +14,17 @@ import (
 	"app/authz"
 	"app/internal/module"
 	"app/internal/tenancy"
+	"app/modules/payments"
 )
+
+func init() {
+	payments.OnPaid(func(ctx context.Context, p payments.Payment) error {
+		return MarkPaid(ctx, payments.Paid{Payment: p})
+	})
+	payments.OnFailed(func(ctx context.Context, p payments.Payment) error {
+		return MarkFailed(ctx, payments.Failed{Payment: p})
+	})
+}
 
 var Module = module.Module{
 	Name: "orders",

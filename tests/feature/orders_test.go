@@ -93,6 +93,9 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 		t.Fatalf("order = %+v", order)
 	}
 	client.AssertDatabaseHas("storefront_orders", db.Values{"id": order.ID, "status": "pending", "amount": int64(2500)})
+	if !strings.Contains(order.Product, `"name":"`+product.Name+`"`) || !strings.Contains(order.Product, `"sku":"`+strconv.FormatInt(product.ID, 10)+`"`) {
+		t.Fatalf("order product snapshot not from offering: %s", order.Product)
+	}
 	client.AssertDatabaseHas("payments", db.Values{
 		"id": *order.PaymentID, "source": "order", "source_id": strconv.FormatInt(order.ID, 10),
 		"status": "pending", "amount": int64(2500), "currency": "vnd",
@@ -104,8 +107,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	if meta := payment.Meta(); meta["order_id"] != strconv.FormatInt(order.ID, 10) || meta["order_number"] != order.Number || meta["campaign"] != "spring" {
 		t.Fatalf("payment metadata = %v", meta)
 	}
-	snapshot := `"name":"Starter pack"`
-	if got := order.Product; !strings.Contains(got, snapshot) || !strings.Contains(got, `"quantity":2`) || !strings.Contains(order.Metadata, "spring") {
+	if got := order.Product; !strings.Contains(got, `"name":"Fake QR"`) || !strings.Contains(got, `"quantity":2`) || !strings.Contains(order.Metadata, "spring") {
 		t.Fatalf("snapshot = %s / %s", order.Product, order.Metadata)
 	}
 
@@ -164,7 +166,7 @@ func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
 	client.PostJSON("/api/public/v1/orders", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 0,
 		"product": map[string]any{},
-	}).AssertInvalid("amount", "product.name")
+	}).AssertInvalid("amount")
 
 	if n, err := model.Query[orders.Order]().Count(client.Context()); err != nil || n != 0 {
 		t.Fatalf("orders = %d, %v", n, err)

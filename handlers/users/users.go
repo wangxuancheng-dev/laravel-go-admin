@@ -256,6 +256,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
 		return web.Fail(err)
 	}
+	if err := actions.RevokeSessions(r, &user); err != nil {
+		return web.Fail(err)
+	}
 	if err := softdelete.Delete(r, &user); err != nil {
 		return web.Fail(err)
 	}

@@ -58,9 +58,6 @@ func CheckUserLimit(ctx context.Context) error {
 }
 
 func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
-	if err := CheckUserLimit(ctx); err != nil {
-		return models.User{}, err
-	}
 	hashed, err := hash.Make(ctx, in.Password)
 	if err != nil {
 		return models.User{}, err
@@ -77,6 +74,9 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 		user.EmailVerifiedAt = &now
 	}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := reserveUserSlot(ctx); err != nil {
+			return err
+		}
 		if err := model.Create(ctx, &user); err != nil {
 			return err
 		}
@@ -84,6 +84,32 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 		return err
 	})
 	return user, err
+}
+
+// WithUserSlot runs fn while holding the plan's users-cap lock, so restore
+// cannot race a concurrent create past the limit.
+func WithUserSlot(ctx context.Context, fn func(context.Context) error) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := reserveUserSlot(ctx); err != nil {
+			return err
+		}
+		return fn(ctx)
+	})
+}
+
+func reserveUserSlot(ctx context.Context) error {
+	if quota.Current(ctx)[quota.Users] <= 0 {
+		return nil
+	}
+	// Lock the identity stamp row so create/restore serialize under the cap.
+	n, err := db.Table("tenant_identity").LockForUpdate().Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errors.New("tenant identity stamp is missing")
+	}
+	return CheckUserLimit(ctx)
 }
 
 // UpdateUser keeps the current password when in.Password is empty.

@@ -40,7 +40,20 @@ func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, er
 	if err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
-	product, err := json.Marshal(in.Product)
+	if err := payments.AssertMajorInRange(method.Product, in.Amount); err != nil {
+		return Order{}, module.PaymentCheckoutResult{}, err
+	}
+	qty := in.Product.Quantity
+	if qty < 1 {
+		qty = 1
+	}
+	// Snapshot comes from the offering, not the client: a visitor can pick
+	// quantity and amount, not rename or re-SKU what they bought.
+	product, err := json.Marshal(Snapshot{
+		SKU:      strconv.FormatInt(method.Product.ID, 10),
+		Name:     method.Product.Name,
+		Quantity: qty,
+	})
 	if err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
@@ -92,8 +105,15 @@ func cancel(ctx context.Context, order *Order) error {
 	if order.Status != StatusPending {
 		return fmt.Errorf("orders: only a pending order can be cancelled")
 	}
-	if err := model.Update(ctx, order, db.Values{"status": StatusCancelled}); err != nil {
+	n, err := db.Table("storefront_orders").
+		WhereEq("id", order.ID).
+		WhereEq("status", StatusPending).
+		Update(ctx, db.Values{"status": StatusCancelled})
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("orders: order already settled")
 	}
 	order.Status = StatusCancelled
 	return nil
@@ -126,24 +146,42 @@ func settle(ctx context.Context, payment payments.Payment) (*Order, error) {
 // that was paid anyway is still marked paid: the money arrived.
 func MarkPaid(ctx context.Context, e payments.Paid) error {
 	order, err := settle(ctx, e.Payment)
-	if err != nil || order == nil || order.Status == StatusPaid {
+	if err != nil || order == nil {
 		return err
+	}
+	if order.Status == StatusPaid {
+		return nil
 	}
 	if order.Status == StatusFailed {
 		return fmt.Errorf("orders: payment %d arrived for failed order %d", e.Payment.ID, order.ID)
 	}
 	if order.Amount != e.Payment.Amount || !payments.SameCurrency(order.Currency, e.Payment.Currency) {
-		return fmt.Errorf("orders: payment %d (%d %s) does not match order %d (%d %s)",
-			e.Payment.ID, e.Payment.Amount, e.Payment.Currency, order.ID, order.Amount, order.Currency)
+		// Leave the order pending: the payment already settled, so failing the
+		// hook would only retry the channel notify without a safe repair path.
+		return nil
 	}
 	paidAt := date.Now(ctx)
 	if e.Payment.PaidAt != nil {
 		paidAt = *e.Payment.PaidAt
 	}
-	if err := model.Update(ctx, order, db.Values{
-		"status": StatusPaid, "paid_at": paidAt, "payment_id": e.Payment.ID,
-	}); err != nil {
+	n, err := db.Table("storefront_orders").
+		WhereEq("id", order.ID).
+		WhereIn("status", []string{StatusPending, StatusCancelled}).
+		Update(ctx, db.Values{
+			"status": StatusPaid, "paid_at": paidAt, "payment_id": e.Payment.ID,
+		})
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		current, findErr := model.Find[Order](ctx, order.ID)
+		if findErr != nil {
+			return findErr
+		}
+		if current.Status == StatusPaid {
+			return nil
+		}
+		return fmt.Errorf("orders: order %d settled as %s, cannot mark paid", order.ID, current.Status)
 	}
 	order.Status = StatusPaid
 	order.PaidAt = &paidAt
@@ -157,8 +195,15 @@ func MarkFailed(ctx context.Context, e payments.Failed) error {
 	if err != nil || order == nil || order.Status != StatusPending {
 		return err
 	}
-	if err := model.Update(ctx, order, db.Values{"status": StatusFailed}); err != nil {
+	n, err := db.Table("storefront_orders").
+		WhereEq("id", order.ID).
+		WhereEq("status", StatusPending).
+		Update(ctx, db.Values{"status": StatusFailed})
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		return nil
 	}
 	order.Status = StatusFailed
 	events.Publish(ctx, Failed{Order: *order})

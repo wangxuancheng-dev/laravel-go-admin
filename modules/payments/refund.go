@@ -126,6 +126,9 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 		return refund, err
 	}
 	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})
+	if err := runRefundedHooks(ctx, payment, refund); err != nil {
+		return refund, err
+	}
 	return refund, nil
 }
 

@@ -239,9 +239,8 @@ func applySubscription(platform context.Context, ev stripeplugin.Event) error {
 			return err
 		}
 	}
-	if inactive {
-		return features.SetPlan(platform, &tenant, plan, nil, nil)
-	}
+	// ChangePlan keeps prepaid/trial dates when Stripe goes inactive, so a
+	// product renewal or operator deadline is not wiped with the subscription.
 	return features.ChangePlan(platform, &tenant, plan)
 }
 

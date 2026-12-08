@@ -27,8 +27,7 @@ func (f *publicOrderForm) Rules() validation.Rules {
 		rule.Field(&f.Source, rule.Required, rule.In(payments.OfferingSourceLocal, payments.OfferingSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required, rule.Func(f.methodOK)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
-		rule.Field(&f.Product.Name, rule.Required, rule.Max(200)),
-		rule.Field(&f.Product.SKU, rule.Max(100)),
+		// Name/SKU are ignored; place() snapshots the offering's product.
 		rule.Field(&f.Product.Quantity, rule.Min(0), rule.Max(100_000)),
 		rule.Field(&f.Metadata, rule.Max(20)),
 	)
@@ -61,13 +60,10 @@ func PublicStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if form.Product.Quantity == 0 {
-		form.Product.Quantity = 1
-	}
 	meta := payments.ClientMetadata(form.Metadata)
 	order, result, err := place(r, newOrder{
 		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount,
-		Product: form.Product, Metadata: meta,
+		Product: Snapshot{Quantity: form.Product.Quantity}, Metadata: meta,
 	})
 	if err != nil {
 		return web.Fail(err)

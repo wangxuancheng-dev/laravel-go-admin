@@ -230,12 +230,25 @@ func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
 		AssertProp("active_addons", []map[string]string{{"slug": "seats", "name": "seats", "description": ""}}).
 		AssertProp("subscribed", true)
 
+	prepaid := date.Now(client.Context()).Add(20 * 24 * time.Hour)
+	if _, err := db.Table("tenants").WhereEq("id", tenant.ID).Update(client.Context(), db.Values{
+		"plan_expires_at": prepaid,
+	}); err != nil {
+		t.Fatal(err)
+	}
 	sendStripeEvent(t, stripe, "customer.subscription.deleted", map[string]any{
 		"id": "sub_1", "customer": "cus_1", "status": "canceled",
 		"items": subscriptionItems("price_enterprise", "price_seats"),
 	})
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "free"})
 	client.AssertDatabaseMissing("tenant_addons", db.Values{"tenant_id": tenant.ID, "active": true})
+	fresh, err := model.Find[models.Tenant](client.Context(), tenant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.PlanExpiresAt == nil || !fresh.PlanExpiresAt.UTC().Truncate(time.Second).Equal(prepaid.UTC().Truncate(time.Second)) {
+		t.Fatalf("subscription delete cleared prepaid expiry: %v", fresh.PlanExpiresAt)
+	}
 }
 
 func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {

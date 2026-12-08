@@ -39,6 +39,11 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 	}
 	target := vals["status"].(string)
 	if refund.Status == target {
+		if target == RefundSucceeded {
+			if err := runRefundedHooks(ctx, payment, refund); err != nil {
+				return refund, err
+			}
+		}
 		return refund, nil
 	}
 	if refund.Status != RefundPending {
@@ -54,7 +59,20 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 		return Refund{}, err
 	}
 	if n == 0 {
-		return refundAfterCASMiss(ctx, refund.ID, target)
+		refund, err := refundAfterCASMiss(ctx, refund.ID, target)
+		if err != nil {
+			return refund, err
+		}
+		if target == RefundSucceeded {
+			payment, findErr := model.Find[Payment](ctx, refund.PaymentID)
+			if findErr != nil {
+				return refund, findErr
+			}
+			if err := runRefundedHooks(ctx, payment, refund); err != nil {
+				return refund, err
+			}
+		}
+		return refund, nil
 	}
 	refund.Status = target
 	if msg, ok := vals["error"].(string); ok {
@@ -65,6 +83,9 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 		return refund, err
 	}
 	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})
+	if err := runRefundedHooks(ctx, payment, refund); err != nil {
+		return refund, err
+	}
 	return refund, nil
 }
 

@@ -156,6 +156,9 @@ func stampIdentity(ctx context.Context, tenant models.Tenant) error {
 		return err
 	}
 	if db.IsNotFound(err) {
+		// First stamp is the backfill path after the tenant_identity migration
+		// lands on an existing tenant. Mistaken attach of someone else's DB is
+		// refused by checkTenantDatabase on ChangeDatabase / Probe instead.
 		return model.Create(ctx, &tenantIdentity{
 			TenantID: tenant.ID, Code: tenant.Code, CreatedAt: now, UpdatedAt: now,
 		})

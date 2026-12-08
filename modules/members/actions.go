@@ -13,18 +13,30 @@ import (
 var errLimit = errors.New("the plan's Members limit is reached")
 
 func create(ctx context.Context, form *Form) (Member, error) {
-	used, err := count(ctx)
-	if err != nil {
-		return Member{}, err
-	}
-	if quota.Reached(ctx, Limit, used) {
-		return Member{}, errLimit
-	}
 	row := Member{
 		Name: form.Name, Phone: form.Phone, Email: form.Email,
 		Note: form.Note, Status: form.Status,
 	}
-	return row, model.Create(ctx, &row)
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if quota.Current(ctx)[Limit] > 0 {
+			n, err := db.Table("tenant_identity").LockForUpdate().Count(ctx)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return errors.New("tenant identity stamp is missing")
+			}
+			used, err := count(ctx)
+			if err != nil {
+				return err
+			}
+			if quota.Reached(ctx, Limit, used) {
+				return errLimit
+			}
+		}
+		return model.Create(ctx, &row)
+	})
+	return row, err
 }
 
 func count(ctx context.Context) (int64, error) {
