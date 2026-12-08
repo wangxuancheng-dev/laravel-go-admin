@@ -7,12 +7,14 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/internal/features"
 	"app/models"
+	"app/modules/billing"
 	"app/modules/payments"
 )
 
@@ -144,6 +146,102 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 
 	if n, err := model.Query[payments.Payment]().Where("source", "=", "billing").Count(client.Context()); err != nil || n != 0 {
 		t.Fatalf("billing payments = %d, %v", n, err)
+	}
+}
+
+func TestBillingRenewUsesTenantIDAndAppliesOnce(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client.FreezeSecond()
+	tenant := provisionAcme(t, client)
+	trial := date.Now(client.Context()).Add(10 * 24 * time.Hour)
+	if _, err := db.Table("tenants").WhereEq("id", tenant.ID).Update(client.Context(), db.Values{
+		"plan": "pro", "trial_ends_at": trial, "plan_expires_at": nil,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	payment := payments.Payment{
+		Provider: "fakepay", Status: payments.StatusPaid, Source: "billing", SourceID: tenant.Code,
+		Amount: 100, Currency: "vnd", IdempotencyKey: "billing-renew-by-id",
+		Metadata: `{"billing_mode":"product","plan":"pro","tenant_id":"` +
+			strconv.FormatInt(tenant.ID, 10) + `","period_days":"30"}`,
+	}
+	if err := model.Create(client.Context(), &payment); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := billing.Renew(client.Context(), payments.Paid{Payment: payment}); err != nil {
+		t.Fatal(err)
+	}
+	renewed := acmeTenant(t, client)
+	if renewed.PlanExpiresAt == nil {
+		t.Fatal("expected a plan expiry")
+	}
+	if want := trial.AddDate(0, 0, 30); !renewed.PlanExpiresAt.Equal(want) {
+		t.Fatalf("expires %v, want %v", renewed.PlanExpiresAt, want)
+	}
+	applied, err := model.Find[payments.Payment](client.Context(), payment.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied.BillingAppliedAt == nil {
+		t.Fatal("expected billing payment to be marked applied")
+	}
+
+	if err := billing.Renew(client.Context(), payments.Paid{Payment: payment}); err != nil {
+		t.Fatal(err)
+	}
+	if again := acmeTenant(t, client); !again.PlanExpiresAt.Equal(*renewed.PlanExpiresAt) {
+		t.Fatalf("repeated renewal moved expiry to %v", again.PlanExpiresAt)
+	}
+}
+
+func TestBillingRenewRejectsMismatchedTenantMetadata(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	payment := payments.Payment{
+		Provider: "fakepay", Status: payments.StatusPaid, Source: "billing", SourceID: tenant.Code,
+		Amount: 100, Currency: "vnd", IdempotencyKey: "billing-renew-mismatch",
+		Metadata: `{"billing_mode":"product","plan":"pro","tenant_id":"` +
+			strconv.FormatInt(tenant.ID, 10) + `","tenant_code":"reused","period_days":"30"}`,
+	}
+	if err := model.Create(client.Context(), &payment); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := billing.Renew(client.Context(), payments.Paid{Payment: payment}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "billing_applied_at": nil})
+	if got := acmeTenant(t, client); got.PlanExpiresAt != nil {
+		t.Fatalf("mismatched metadata renewed tenant until %v", got.PlanExpiresAt)
+	}
+}
+
+func TestBillingRenewRejectsPaymentFromBeforeTenantCreation(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client.FreezeSecond()
+	tenant := provisionAcme(t, client)
+	payment := payments.Payment{
+		Provider: "fakepay", Status: payments.StatusPaid, Source: "billing", SourceID: tenant.Code,
+		Amount: 100, Currency: "vnd", IdempotencyKey: "billing-renew-reused-code",
+		Metadata: `{"billing_mode":"product","plan":"pro","tenant_id":"` +
+			strconv.FormatInt(tenant.ID, 10) + `","tenant_code":"` + tenant.Code + `","period_days":"30"}`,
+	}
+	if err := model.Create(client.Context(), &payment); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("tenants").WhereEq("id", tenant.ID).Update(client.Context(), db.Values{
+		"created_at": payment.CreatedAt.Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := billing.Renew(client.Context(), payments.Paid{Payment: payment}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "billing_applied_at": nil})
+	if got := acmeTenant(t, client); got.PlanExpiresAt != nil {
+		t.Fatalf("old payment renewed replacement tenant until %v", got.PlanExpiresAt)
 	}
 }
 

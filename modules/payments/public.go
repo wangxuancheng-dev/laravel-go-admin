@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.laravel.com/db"
@@ -88,11 +89,15 @@ func PublicCollectStore(r *web.Request) *web.Response {
 		params[k] = v
 	}
 	meta := ClientMetadata(form.Metadata)
+	idem := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if idem == "" {
+		idem = uuid.NewString()
+	}
 	_, result, err := method.Collect(r, CreateInput{
 		Source:         "storefront",
 		SourceID:       form.UserID,
 		Amount:         form.Amount,
-		IdempotencyKey: "storefront-collect:" + uuid.NewString(),
+		IdempotencyKey: "storefront-collect:" + idem,
 		Metadata:       meta,
 		Params:         params,
 	})
@@ -209,6 +214,7 @@ func loadOfferingProduct(r context.Context, source string, sourceID int64) (Prod
 func collectWithLoaded(ctx context.Context, productSource string, product Product, cfg CredentialConfig, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
 	in.Provider = product.Provider
 	in.Currency = product.Currency
+	in.AmountScale = product.AmountScale
 	if in.Amount > 0 && product.AmountScale > 1 {
 		in.Amount = ScaleAmount(in.Amount, product.AmountScale)
 	}

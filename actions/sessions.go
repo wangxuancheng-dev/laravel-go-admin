@@ -17,17 +17,13 @@ import (
 const sessionVersionKey = "auth.session_version"
 
 // RevokeSessions ends every browser session for user except the current
-// request's (when that session belongs to user), clears the remember-me
-// token, and deletes personal access tokens plus user-linked API clients so
-// a stolen bearer key cannot outlive "sign out everywhere".
+// request's (when that session belongs to user) and clears the remember-me
+// token. API credentials have their own lifecycle via RevokeAPIAccess.
 //
 // Bumping session_version is what ends the sessions: SessionRevoked turns
 // them away on any driver. DestroyOtherSessions only tidies up stores that
 // index sessions by user (database); redis has no such index.
 func RevokeSessions(r *web.Request, user *models.User) error {
-	if err := RevokeAPIAccess(r, user.ID); err != nil {
-		return err
-	}
 	if err := model.Update(r, user, db.Values{"remember_token": nil}); err != nil {
 		return err
 	}

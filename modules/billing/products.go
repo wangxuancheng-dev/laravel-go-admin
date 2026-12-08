@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"go.laravel.com/date"
@@ -117,11 +119,15 @@ func checkoutWithProduct(r *web.Request, form CheckoutForm) *web.Response {
 
 	billing := billingURL(r)
 	notify := tenancy.AbsoluteURL(r, tenancy.ConfigFrom(r).PlatformHost, "/payments/"+product.Provider+"/notify")
+	idem := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if idem == "" {
+		idem = uuid.NewString()
+	}
 	_, result, err := payments.CollectBillingProduct(tenancy.Platform(r), product.ID, payments.CreateInput{
 		Source:         billingSource,
 		SourceID:       tenant.Code,
 		Amount:         plan.PayAmount,
-		IdempotencyKey: fmt.Sprintf("billing:%s:%s:%s", tenant.Code, plan.Slug, uuid.NewString()),
+		IdempotencyKey: fmt.Sprintf("billing:%s:%s:%s", tenant.Code, plan.Slug, idem),
 		Metadata: map[string]string{
 			billingModeKey: billingModeProduct,
 			"plan":         plan.Slug,
@@ -149,23 +155,28 @@ func checkoutWithProduct(r *web.Request, form CheckoutForm) *web.Response {
 	return inertia.Location(result.URL)
 }
 
-// Renew extends a tenant's plan once its product payment is paid: from the
-// current expiry while the same plan is still running, else from now. The
-// payments core publishes Paid once per payment, so a repeated notify can't
-// extend it twice. Stripe payments are applied by Stripe's own webhook.
+// Renew extends a tenant's plan once its product payment is paid. Same-plan
+// renewals preserve any remaining trial or prepaid time; switching plans
+// starts the purchased period now. Stripe payments use their own webhook path.
 func Renew(ctx context.Context, e payments.Paid) error {
 	meta := e.Payment.Meta()
 	if e.Payment.Source != billingSource || meta[billingModeKey] != billingModeProduct {
 		return nil
 	}
+	if e.Payment.BillingAppliedAt != nil {
+		return nil
+	}
 	platform := tenancy.Platform(ctx)
 	features.EnsureLoaded(platform)
-	tenant, err := model.Query[models.Tenant]().Where("code", "=", meta["tenant_code"]).First(platform)
+	tenant, err := renewalTenant(platform, meta)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil
 		}
 		return err
+	}
+	if !e.Payment.CreatedAt.IsZero() && tenant.CreatedAt.After(e.Payment.CreatedAt) {
+		return nil
 	}
 	plan := features.NormalizePlan(meta["plan"])
 	if plan == models.FreePlan {
@@ -175,11 +186,60 @@ func Renew(ctx context.Context, e payments.Paid) error {
 	if days <= 0 {
 		days = defaultPayDays
 	}
-	now := date.Now(ctx)
-	start := now
-	if tenant.Plan == plan && tenant.PlanExpiresAt != nil && tenant.PlanExpiresAt.After(now) {
-		start = *tenant.PlanExpiresAt
+	return db.Transaction(platform, func(tx context.Context) error {
+		now := date.Now(tx)
+		claimed, err := db.Table("payments").
+			WhereEq("id", e.Payment.ID).
+			WhereNull("billing_applied_at").
+			Update(tx, db.Values{"billing_applied_at": now, "updated_at": now})
+		if err != nil {
+			return err
+		}
+		if claimed == 0 {
+			return nil
+		}
+
+		current, err := model.Find[models.Tenant](tx, tenant.ID)
+		if err != nil {
+			return err
+		}
+		start := now
+		if current.Plan == plan {
+			for _, deadline := range []*time.Time{current.TrialEndsAt, current.PlanExpiresAt} {
+				if deadline != nil && deadline.After(start) {
+					start = *deadline
+				}
+			}
+		}
+		expires := start.AddDate(0, 0, days)
+		// Update on tx directly: features.SetPlan rebinds Platform and would
+		// leave the claim outside this transaction.
+		if err := model.Update(tx, &current, db.Values{
+			"plan": plan, "trial_ends_at": nil, "plan_expires_at": expires,
+		}); err != nil {
+			return err
+		}
+		current.Plan = plan
+		current.TrialEndsAt = nil
+		current.PlanExpiresAt = &expires
+		return tenancy.Forget(tx, current)
+	})
+}
+
+func renewalTenant(ctx context.Context, meta map[string]string) (models.Tenant, error) {
+	if raw := strings.TrimSpace(meta["tenant_id"]); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+		}
+		tenant, err := model.Find[models.Tenant](ctx, id)
+		if err != nil {
+			return models.Tenant{}, err
+		}
+		if code := strings.TrimSpace(meta["tenant_code"]); code != "" && code != tenant.Code {
+			return models.Tenant{}, &db.NotFoundError{Table: "tenants"}
+		}
+		return tenant, nil
 	}
-	expires := start.AddDate(0, 0, days)
-	return features.SetPlan(platform, &tenant, plan, nil, &expires)
+	return model.Query[models.Tenant]().Where("code", "=", strings.TrimSpace(meta["tenant_code"])).First(ctx)
 }

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/actions"
 	"app/database/factories"
 	"app/events"
 	"app/internal/totp"
@@ -87,6 +88,27 @@ func TestUpdatingUserWithoutPasswordKeepsIt(t *testing.T) {
 	}
 }
 
+func TestAdminPasswordChangeRevokesUserAPIAccessAndSessions(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := actions.IssueTokenForUser(client.Context(), demo.ID, "phone", 0); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Put("/users/"+strconv.FormatInt(demo.ID, 10), url.Values{
+		"name": {"Demo"}, "email": {"demo@example.com"}, "password": {"NewPassword123"},
+	}).AssertRedirect("/users")
+
+	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": demo.ID})
+	fresh := reloadUser(t, client, demo.ID)
+	if fresh.SessionVersion != demo.SessionVersion+1 {
+		t.Fatalf("session version = %d, want %d", fresh.SessionVersion, demo.SessionVersion+1)
+	}
+}
+
 func TestUserCannotDeleteThemselves(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
@@ -100,8 +122,12 @@ func TestSoftDeletedUserEmailMustBeRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := actions.IssueTokenForUser(client.Context(), demo.ID, "phone", 0); err != nil {
+		t.Fatal(err)
+	}
 
 	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10)).AssertRedirect("/users")
+	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": demo.ID})
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID})
 	if gone, err := model.Query[models.User]().WhereNull("deleted_at").Where("email", "=", "demo@example.com").Exists(client.Context()); err != nil || gone {
 		t.Fatalf("soft-deleted user still appears alive: exists=%v err=%v", gone, err)
@@ -150,6 +176,9 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	}
 	path := "/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
+	if _, _, err := actions.IssueTokenForUser(client.Context(), demo.ID, "phone", 0); err != nil {
+		t.Fatal(err)
+	}
 
 	as.Delete(path + "/two-factor").AssertRedirect(path + "/edit")
 	fresh, err := model.Query[models.User]().Find(client.Context(), demo.ID)
@@ -159,6 +188,10 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	if fresh.TwoFactorConfirmedAt != nil || fresh.TwoFactorSecret != nil {
 		t.Fatal("expected two-factor cleared")
 	}
+	if fresh.SessionVersion != demo.SessionVersion+1 {
+		t.Fatalf("session version = %d, want %d", fresh.SessionVersion, demo.SessionVersion+1)
+	}
+	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": demo.ID})
 
 	if _, err := db.Table("users").Where("id", "=", demo.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
 		t.Fatal(err)

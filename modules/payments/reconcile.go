@@ -59,7 +59,10 @@ func ReconcilePending(ctx context.Context, olderThan time.Duration, limit int) (
 			Status: answer.Status,
 		}
 		if answer.PaidAmount > 0 {
+			update.PaidAmount = answer.PaidAmount
 			update.Metadata = map[string]string{"paid_amount": fmt.Sprint(answer.PaidAmount)}
+		} else if answer.Amount > 0 {
+			update.PaidAmount = answer.Amount
 		}
 		if _, err := ApplyUpdate(ctx, update); err != nil {
 			result.Failed++

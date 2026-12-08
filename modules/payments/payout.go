@@ -18,6 +18,7 @@ type Payout struct {
 	Source         string     `json:"source"`
 	SourceID       string     `json:"source_id"`
 	Amount         int64      `json:"amount" db:",default"`
+	AmountScale    int64      `json:"amount_scale" db:",default"`
 	Currency       string     `json:"currency" db:",default"`
 	Metadata       string     `json:"metadata" db:",default"`
 	IdempotencyKey string     `json:"idempotency_key"`

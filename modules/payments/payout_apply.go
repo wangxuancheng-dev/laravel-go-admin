@@ -38,6 +38,9 @@ func findPayoutForUpdate(ctx context.Context, update module.PaymentUpdate) (Payo
 		if update.Provider != "" && payout.Provider != "" && payout.Provider != update.Provider {
 			return Payout{}, fmt.Errorf("payments: provider mismatch for payout %d", payout.ID)
 		}
+		if update.ProviderRef != "" && payout.ProviderRef != nil && *payout.ProviderRef != "" && *payout.ProviderRef != update.ProviderRef {
+			return Payout{}, fmt.Errorf("payments: provider reference mismatch for payout %d", payout.ID)
+		}
 		return payout, nil
 	}
 	if update.ProviderRef == "" {
@@ -58,18 +61,31 @@ func markPayoutSucceed(ctx context.Context, payout Payout, update module.Payment
 		return Payout{}, fmt.Errorf("payments: cannot succeed %s payout %d", payout.Status, payout.ID)
 	}
 	now := date.Now(ctx)
-	vals := db.Values{"status": PayoutSucceed, "finished_at": now}
+	vals := db.Values{"status": PayoutSucceed, "finished_at": now, "updated_at": now}
 	if update.ProviderRef != "" && (payout.ProviderRef == nil || *payout.ProviderRef == "") {
 		vals["provider_ref"] = update.ProviderRef
 	}
 	if meta := mergeMeta(payout.Metadata, update.Metadata); meta != payout.Metadata {
 		vals["metadata"] = meta
 	}
-	if err := model.Update(ctx, &payout, vals); err != nil {
+	n, err := db.Table("payouts").
+		WhereEq("id", payout.ID).
+		WhereEq("status", payout.Status).
+		Update(ctx, vals)
+	if err != nil {
 		return Payout{}, err
+	}
+	if n == 0 {
+		return payoutAfterCASMiss(ctx, payout.ID, PayoutSucceed)
 	}
 	payout.Status = PayoutSucceed
 	payout.FinishedAt = &now
+	if ref, ok := vals["provider_ref"].(string); ok {
+		payout.ProviderRef = &ref
+	}
+	if meta, ok := vals["metadata"].(string); ok {
+		payout.Metadata = meta
+	}
 	events.Publish(ctx, PayoutSucceedEvent{Payout: payout})
 	return payout, nil
 }
@@ -82,15 +98,36 @@ func markPayoutFailed(ctx context.Context, payout Payout, update module.PaymentU
 		return Payout{}, fmt.Errorf("payments: cannot fail %s payout %d", payout.Status, payout.ID)
 	}
 	now := date.Now(ctx)
-	vals := db.Values{"status": PayoutFailed, "finished_at": now}
+	vals := db.Values{"status": PayoutFailed, "finished_at": now, "updated_at": now}
 	if meta := mergeMeta(payout.Metadata, update.Metadata); meta != payout.Metadata {
 		vals["metadata"] = meta
 	}
-	if err := model.Update(ctx, &payout, vals); err != nil {
+	n, err := db.Table("payouts").
+		WhereEq("id", payout.ID).
+		WhereEq("status", payout.Status).
+		Update(ctx, vals)
+	if err != nil {
 		return Payout{}, err
+	}
+	if n == 0 {
+		return payoutAfterCASMiss(ctx, payout.ID, PayoutFailed)
 	}
 	payout.Status = PayoutFailed
 	payout.FinishedAt = &now
+	if meta, ok := vals["metadata"].(string); ok {
+		payout.Metadata = meta
+	}
 	events.Publish(ctx, PayoutFailedEvent{Payout: payout})
 	return payout, nil
+}
+
+func payoutAfterCASMiss(ctx context.Context, id int64, target string) (Payout, error) {
+	payout, err := model.Find[Payout](ctx, id)
+	if err != nil {
+		return Payout{}, err
+	}
+	if payout.Status == target {
+		return payout, nil
+	}
+	return Payout{}, fmt.Errorf("payments: payout %d settled as %s, cannot settle as %s", id, payout.Status, target)
 }

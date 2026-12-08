@@ -40,8 +40,11 @@ function requestOptions(payload: unknown): PublicKeyCredentialRequestOptionsJSON
 }
 
 /** Register a new passkey for the signed-in user. */
-export async function registerPasskey(base: string, name = 'Passkey') {
-    const options = await postJSON(`${base}/profile/passkeys/options`);
+export async function registerPasskey(base: string, currentPassword: string, code = '', name = 'Passkey') {
+    const options = await postJSON(`${base}/profile/passkeys/options`, {
+        current_password: currentPassword,
+        code,
+    });
     const attestation = await startRegistration({ optionsJSON: creationOptions(options) });
     await postJSON(`${base}/profile/passkeys?name=${encodeURIComponent(name)}`, attestation);
 }

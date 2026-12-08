@@ -173,3 +173,54 @@ func TestPlatformRequestQueuesFilterTenantPrefixAndStatus(t *testing.T) {
 		client.ActingAs(&admin).Get(path + "?q=%25").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) { p.Count("items.data", 0) })
 	}
 }
+
+func TestApprovedRequestsCannotBeCancelled(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	acme := tests.ProvisionAcme(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 10000, Key: "approval-race-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	platform := tenancy.Platform(client.Context())
+	deposit := wallet.DepositRequest{
+		TenantID: acme.ID, TenantCode: acme.Code,
+		Currency: "CNY", Scale: 100, Amount: 10, Status: wallet.DepositPending,
+	}
+	if err := model.Create(platform, &deposit); err != nil {
+		t.Fatal(err)
+	}
+	withdrawal := wallet.WithdrawalRequest{
+		TenantID: acme.ID, TenantCode: acme.Code,
+		Currency: "CNY", Scale: 100, Amount: 10, Status: wallet.WithdrawalPending,
+	}
+	if err := model.Create(platform, &withdrawal); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := wallet.ApproveDeposit(platform, deposit.ID, "ops@example.com", "received"); err != nil {
+		t.Fatal(err)
+	}
+	if err := wallet.CancelDeposit(tenantCtx, deposit.ID); err == nil {
+		t.Fatal("approved deposit was cancelled")
+	}
+	if err := wallet.ApproveWithdrawal(platform, withdrawal.ID, "ops@example.com", "paid", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := wallet.CancelWithdrawal(tenantCtx, withdrawal.ID); err == nil {
+		t.Fatal("approved withdrawal was cancelled")
+	}
+
+	deposit, err = model.Find[wallet.DepositRequest](platform, deposit.ID)
+	if err != nil || deposit.Status != wallet.DepositApproved {
+		t.Fatalf("deposit status = %s, %v", deposit.Status, err)
+	}
+	withdrawal, err = model.Find[wallet.WithdrawalRequest](platform, withdrawal.ID)
+	if err != nil || withdrawal.Status != wallet.WithdrawalApproved {
+		t.Fatalf("withdrawal status = %s, %v", withdrawal.Status, err)
+	}
+}

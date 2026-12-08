@@ -69,7 +69,9 @@ func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
 	owner.Post(acmeURL+"/login", login).AssertRedirect(acmeURL + "/dashboard")
 
 	secret, _ := twoFactorSetup(t, owner.Get(acmeURL+"/profile/two-factor").AssertOK())
-	owner.Post(acmeURL+"/profile/two-factor", url.Values{"code": {totpNow(t, client, secret)}}).
+	owner.Post(acmeURL+"/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, secret)}, "recovery_ack": {"1"},
+	}).
 		AssertRedirect("/profile")
 
 	ctx, err := tenancy.Enter(client.Context(), tenant)
@@ -96,6 +98,26 @@ func TestGuestSeesBillingPage(t *testing.T) {
 func TestProfileShowsTwoFactorSetup(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/profile/two-factor").AssertOK().AssertInertia("admin/profile/TwoFactorSetup")
+}
+
+func TestTwoFactorChangesRevokeOtherSessionsAndRequireRecoveryAck(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	secret, _ := twoFactorSetup(t, as.Get("/profile/two-factor").AssertOK())
+	code := totpNow(t, client, secret)
+
+	as.Post("/profile/two-factor", url.Values{"code": {code}}).AssertInvalid("recovery_ack")
+	as.Post("/profile/two-factor", url.Values{"code": {code}, "recovery_ack": {"1"}}).AssertRedirect("/profile")
+	enabled := reloadUser(t, client, admin.ID)
+	if enabled.SessionVersion != admin.SessionVersion+1 {
+		t.Fatalf("session version after enable = %d, want %d", enabled.SessionVersion, admin.SessionVersion+1)
+	}
+
+	as.DeleteJSON("/profile/two-factor", map[string]string{"code": totpNow(t, client, secret)}).AssertRedirect("/profile")
+	disabled := reloadUser(t, client, admin.ID)
+	if disabled.SessionVersion != admin.SessionVersion+2 {
+		t.Fatalf("session version after disable = %d, want %d", disabled.SessionVersion, admin.SessionVersion+2)
+	}
 }
 
 func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {

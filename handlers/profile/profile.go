@@ -136,7 +136,9 @@ func Update(r *web.Request) *web.Response {
 		_ = tenancy.DeletePublic(r, oldAvatar)
 	}
 	if emailChanged {
-		_ = mails.SendVerificationLink(r, user)
+		if err := mails.SendVerificationLink(r, user); err != nil {
+			return web.Fail(err)
+		}
 	}
 	// UpdatePassword keeps this session, re-signs its fingerprint, and ends
 	// every other session plus remember-me cookies.

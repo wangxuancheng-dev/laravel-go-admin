@@ -323,7 +323,9 @@ type PaymentUpdate struct {
 	Provider    string // when set, provider_ref lookups are scoped to this channel
 	ProviderRef string
 	Status      string // "paid" or "failed"
-	Metadata    map[string]string
+	// PaidAmount, when non-zero, must equal the payment's amount.
+	PaidAmount int64
+	Metadata   map[string]string
 }
 
 // Section is a part a module adds to a console page, such as a form on

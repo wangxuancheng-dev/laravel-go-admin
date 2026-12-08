@@ -7,6 +7,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/handlers/loginflow"
 	"app/internal/passkeys"
 	"app/internal/softdelete"
@@ -22,10 +24,44 @@ import (
 	"app/seclog"
 )
 
+type registerOptionsForm struct {
+	CurrentPassword string `json:"current_password"`
+	Code            string `json:"code"`
+}
+
+func (f *registerOptionsForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.CurrentPassword, rule.Required, rule.Max(255)),
+		rule.Field(&f.Code, rule.Max(64)),
+	)
+}
+
 func RegisterOptions(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user == nil {
 		return web.Fail(auth.ErrUnauthenticated)
+	}
+	form, err := r.Validate[registerOptionsForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !hash.Check(form.CurrentPassword, user.Password) {
+		return web.Invalid("current_password", "The current password is incorrect.")
+	}
+	if user.HasTwoFactor() {
+		if form.Code == "" {
+			return web.Invalid("code", "Enter your authentication code.")
+		}
+		ok, err := actions.VerifyTwoFactor(r, user, form.Code)
+		if tooMany, limited := errors.AsType[*rate.TooManyAttemptsError](err); limited {
+			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
+		}
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !ok {
+			return web.Invalid("code", "The authentication code is invalid.")
+		}
 	}
 	wa, err := passkeys.New(r)
 	if err != nil {

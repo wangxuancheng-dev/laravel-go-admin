@@ -51,6 +51,7 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 	}
 	in.Provider = product.Provider
 	in.Currency = product.Currency
+	in.AmountScale = product.AmountScale
 	if in.Amount > 0 && product.AmountScale > 1 {
 		in.Amount = ScaleAmount(in.Amount, product.AmountScale)
 	}
@@ -130,6 +131,7 @@ func PayoutWithProduct(ctx context.Context, productID int64, in PayoutInput) (Pa
 	}
 	in.Provider = product.Provider
 	in.Currency = product.Currency
+	in.AmountScale = product.AmountScale
 	if in.Amount > 0 && product.AmountScale > 1 {
 		in.Amount = ScaleAmount(in.Amount, product.AmountScale)
 	}

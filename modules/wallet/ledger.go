@@ -2,6 +2,7 @@ package wallet
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -15,6 +16,9 @@ const (
 	KindCredit = "credit"
 	KindDebit  = "debit"
 )
+
+// ErrInsufficientBalance is returned when a debit exceeds the account.
+var ErrInsufficientBalance = errors.New("wallet: insufficient balance")
 
 // Account holds the workspace's balance in one currency. Amounts are in the
 // channel's unit: Scale of them make one whole currency unit.
@@ -87,7 +91,11 @@ func post(ctx context.Context, kind string, p Posting) (bool, error) {
 		if kind == KindCredit {
 			_, err = accounts.Increment(ctx, "balance", p.Amount)
 		} else {
-			_, err = accounts.Decrement(ctx, "balance", p.Amount)
+			var updated int64
+			updated, err = accounts.WhereGe("balance", p.Amount).Decrement(ctx, "balance", p.Amount)
+			if err == nil && updated != 1 {
+				return ErrInsufficientBalance
+			}
 		}
 		if err != nil {
 			return err

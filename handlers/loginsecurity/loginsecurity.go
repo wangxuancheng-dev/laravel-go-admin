@@ -35,8 +35,8 @@ type PolicyForm struct {
 func (f *PolicyForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.MinPasswordLength, rule.Required, rule.Min(6), rule.Max(128)),
-		rule.Field(&f.LockoutAttempts, rule.Required, rule.Min(1), rule.Max(100)),
-		rule.Field(&f.LockoutMinutes, rule.Required, rule.Min(1), rule.Max(60)),
+		rule.Field(&f.LockoutAttempts, rule.Required, rule.Min(loginsec.MinLockoutAttempts), rule.Max(100)),
+		rule.Field(&f.LockoutMinutes, rule.Required, rule.Min(1), rule.Max(loginsec.MaxLockoutMinutes)),
 		rule.Field(&f.SessionMaxDays, rule.Required, rule.Min(1), rule.Max(loginsec.MaxSessionDays)),
 		rule.Field(&f.OperationDays, rule.Required, rule.Min(logretention.MinOperationDays), rule.Func(withinPlan)),
 		rule.Field(&f.SecurityDays, rule.Required, rule.Min(logretention.MinSecurityDays), rule.Func(withinPlan)),

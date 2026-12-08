@@ -53,6 +53,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		return notifyRefund(tx), nil
 	}
 	status := tx.Status()
+	var paidAmount int64
 	if status == payments.StatusPaid {
 		fen, err := tx.AmountFen()
 		if err != nil {
@@ -61,6 +62,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		if fen != payment.Amount {
 			return module.PaymentNotifyResult{}, fmt.Errorf("alipay: paid %d for a %d payment", fen, payment.Amount)
 		}
+		paidAmount = fen
 	}
 	result := module.PaymentNotifyResult{Response: ack()}
 	// A settled payment ignores later notices (a closed trade after a paid one).
@@ -70,6 +72,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 			Provider:    providerName,
 			ProviderRef: tx.OutTradeNo,
 			Status:      status,
+			PaidAmount:  paidAmount,
 			Metadata:    map[string]string{"trade_no": tx.TradeNo},
 		}}
 	}

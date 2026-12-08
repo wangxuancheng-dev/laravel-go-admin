@@ -1,12 +1,13 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextField } from '@/components/form-fields';
+import { FieldError, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { QrCode } from '@/components/qr-code';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -23,7 +24,7 @@ export default function TwoFactorSetup({
 }) {
     const t = useT();
     const base = useBase();
-    const form = useForm({ code: '' });
+    const form = useForm({ code: '', recovery_ack: false });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -70,7 +71,18 @@ export default function TwoFactorSetup({
                                 onChange={(e) => form.setData('code', e.target.value)}
                                 error={form.errors.code}
                             />
-                            <Button disabled={form.processing}>{t('Confirm')}</Button>
+                            <div className="space-y-2">
+                                <label className="flex items-center gap-2 text-sm" htmlFor="recovery_ack">
+                                    <Checkbox
+                                        id="recovery_ack"
+                                        checked={form.data.recovery_ack}
+                                        onCheckedChange={(checked) => form.setData('recovery_ack', checked === true)}
+                                    />
+                                    {t('I saved my recovery codes.')}
+                                </label>
+                                <FieldError message={form.errors.recovery_ack} />
+                            </div>
+                            <Button disabled={form.processing || !form.data.recovery_ack}>{t('Confirm')}</Button>
                         </form>
                     </CardContent>
                 </Card>

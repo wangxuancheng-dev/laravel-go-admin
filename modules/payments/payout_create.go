@@ -18,6 +18,7 @@ type PayoutInput struct {
 	Source         string
 	SourceID       string
 	Amount         int64
+	AmountScale    int64
 	Currency       string
 	IdempotencyKey string
 	Metadata       map[string]string
@@ -40,6 +41,9 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 	}
 	if in.Amount <= 0 {
 		return Payout{}, module.PaymentPayoutResult{}, fmt.Errorf("payments: payout amount must be > 0")
+	}
+	if in.AmountScale <= 0 {
+		in.AmountScale = DefaultAmountScale(in.Provider)
 	}
 
 	meta, err := json.Marshal(in.Metadata)
@@ -67,6 +71,7 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 		Source:         in.Source,
 		SourceID:       in.SourceID,
 		Amount:         in.Amount,
+		AmountScale:    in.AmountScale,
 		Currency:       strings.ToUpper(strings.TrimSpace(in.Currency)),
 		Metadata:       string(meta),
 		IdempotencyKey: in.IdempotencyKey,

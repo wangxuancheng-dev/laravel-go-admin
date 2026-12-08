@@ -231,6 +231,14 @@ func Update(r *web.Request) *web.Response {
 	if err := actions.UpdateUser(r, &user, form.input()); err != nil {
 		return web.Fail(err)
 	}
+	if form.Password != "" {
+		if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
+			return web.Fail(err)
+		}
+		if err := actions.RevokeSessions(r, &user); err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	inertia.Flash(r, "status", "User updated.")
 	return web.Redirect(tenancy.Path(r, "/users"))
@@ -243,6 +251,9 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := auth.Authorize(r, models.DeleteUser(&user)); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
 		return web.Fail(err)
 	}
 	if err := softdelete.Delete(r, &user); err != nil {

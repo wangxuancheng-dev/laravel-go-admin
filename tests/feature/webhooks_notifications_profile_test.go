@@ -282,8 +282,12 @@ func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
 	if _, err := db.Table("users").Where("id", "=", admin.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, _, err := actions.IssueTokenForUser(client.Context(), admin.ID, "phone", 0); err != nil {
+		t.Fatal(err)
+	}
 	client.ActingAs(&admin).Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "remember_token": nil})
+	client.AssertDatabaseHas("personal_access_tokens", db.Values{"user_id": admin.ID, "name": "phone"})
 }
 
 func TestWebhookDeliveryForADeletedEndpointIsDropped(t *testing.T) {

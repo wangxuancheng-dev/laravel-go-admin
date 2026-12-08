@@ -25,7 +25,9 @@ const (
 	KeyLockoutMinutes  = "login_lockout_minutes"
 	KeySessionMaxDays  = "login_session_max_days"
 
-	MaxSessionDays = 90
+	MinLockoutAttempts = 3
+	MaxLockoutMinutes  = 60
+	MaxSessionDays     = 90
 )
 
 type Policy struct {
@@ -44,12 +46,12 @@ func Load(ctx context.Context) Policy {
 		}
 	}
 	if v, err := settings.Get(ctx, KeyLockoutAttempts, "5"); err == nil {
-		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= 100 {
+		if n, err := strconv.Atoi(v); err == nil && n >= MinLockoutAttempts && n <= 100 {
 			p.LockoutAttempts = n
 		}
 	}
 	if v, err := settings.Get(ctx, KeyLockoutMinutes, "1"); err == nil {
-		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= 60 {
+		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= MaxLockoutMinutes {
 			p.LockoutMinutes = n
 		}
 	}

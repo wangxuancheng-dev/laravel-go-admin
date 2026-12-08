@@ -31,7 +31,7 @@ func TestTenantRequestsDepositAndPlatformApproves(t *testing.T) {
 		t.Fatalf("got %#v", row)
 	}
 
-	client.ActingAs(&admin).Get(platformURL+"/platform/wallet/deposits").
+	client.ActingAs(&admin).Get(platformURL + "/platform/wallet/deposits").
 		AssertOK().
 		AssertInertia("platform/wallet/Deposits").
 		AssertInertiaMatches(func(props *webtest.JSON) {
@@ -90,7 +90,7 @@ func TestTenantCancelsPendingDeposit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner.Delete(tests.AcmeURL+"/wallet/deposits/"+strconv.FormatInt(row.ID, 10)).
+	owner.Delete(tests.AcmeURL + "/wallet/deposits/" + strconv.FormatInt(row.ID, 10)).
 		AssertRedirect("/wallet")
 
 	row, err = model.Find[wallet.DepositRequest](platform, row.ID)

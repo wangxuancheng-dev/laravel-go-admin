@@ -123,6 +123,8 @@ export default function LoginSecurity({
                                 id="lockout_attempts"
                                 label={t('Lockout attempts')}
                                 type="number"
+                                min={3}
+                                max={100}
                                 value={String(form.data.lockout_attempts)}
                                 onChange={(e) => form.setData('lockout_attempts', Number(e.target.value) || 5)}
                                 error={form.errors.lockout_attempts}
@@ -131,6 +133,8 @@ export default function LoginSecurity({
                                 id="lockout_minutes"
                                 label={t('Lockout window (min)')}
                                 type="number"
+                                min={1}
+                                max={60}
                                 value={String(form.data.lockout_minutes)}
                                 onChange={(e) => form.setData('lockout_minutes', Number(e.target.value) || 1)}
                                 error={form.errors.lockout_minutes}

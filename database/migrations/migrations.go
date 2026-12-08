@@ -29,6 +29,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_07_140000_rebuild_unique_among_active_indexes", Run: rebuildUniqueAmongActiveIndexes},
 	{Name: "2026_12_07_141000_users_email_unique_including_trashed", Run: usersEmailUniqueIncludingTrashed},
 	{Name: "2026_12_07_150000_create_departments_table", Run: createDepartmentsTable},
+	{Name: "2026_12_08_160000_create_tenant_identity_table", Run: createTenantIdentityTable},
 }
 
 var platform = []db.Migration{

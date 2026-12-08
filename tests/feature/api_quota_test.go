@@ -72,8 +72,13 @@ func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T
 
 func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/login-security", url.Values{
+	as := client.ActingAs(&admin)
+	as.Put("/login-security", url.Values{
 		"min_password_length": {"10"}, "lockout_attempts": {"2"}, "lockout_minutes": {"5"}, "session_max_days": {"7"},
+		"operation_days": {"60"}, "security_days": {"180"},
+	}).AssertInvalid("lockout_attempts")
+	as.Put("/login-security", url.Values{
+		"min_password_length": {"10"}, "lockout_attempts": {"3"}, "lockout_minutes": {"5"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
 	}).AssertRedirect("/login-security")
 
@@ -82,6 +87,7 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
 	// The sign-in page adds to the same counter.
 	client.PostJSON("/login", guess).AssertInvalid("email")
+	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", locked)
 	client.PostJSON("/login", guess).AssertInvalidMessage("email", locked)
 }

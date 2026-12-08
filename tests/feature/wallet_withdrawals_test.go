@@ -8,7 +8,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/events"
 	"app/internal/tenancy"
+	"app/modules/payments"
 	"app/modules/wallet"
 	"app/tests"
 )
@@ -143,8 +145,20 @@ func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if bal.Balance != 100000 {
+		t.Fatalf("balance = %d, want unchanged 100000 before payout succeeds", bal.Balance)
+	}
+	payout, err := model.Find[payments.Payout](platform, *updated.PayoutID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
+	bal, err = model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if bal.Balance != 60000 {
-		t.Fatalf("balance = %d, want 60000", bal.Balance)
+		t.Fatalf("balance = %d, want 60000 after payout succeeds", bal.Balance)
 	}
 }
 

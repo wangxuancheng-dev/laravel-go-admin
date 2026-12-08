@@ -6,7 +6,9 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -234,6 +236,36 @@ func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
 	})
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "plan": "free"})
 	client.AssertDatabaseMissing("tenant_addons", db.Values{"tenant_id": tenant.ID, "active": true})
+}
+
+func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	stripePrices(t, client)
+	tenant := provisionAcme(t, client)
+	trial := date.Now(client.Context()).Add(10 * 24 * time.Hour)
+	expires := date.Now(client.Context()).Add(40 * 24 * time.Hour)
+	if _, err := db.Table("tenants").WhereEq("id", tenant.ID).Update(client.Context(), db.Values{
+		"plan": "pro", "trial_ends_at": trial, "plan_expires_at": expires,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sendStripeEvent(t, client.NewBrowser(), "checkout.session.completed", map[string]any{
+		"id": "cs_1", "client_reference_id": tenant.Code, "customer": "cus_1", "subscription": "sub_1",
+		"metadata": map[string]any{"plan": "enterprise"},
+	})
+
+	fresh, err := model.Find[models.Tenant](client.Context(), tenant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Plan != "enterprise" || fresh.TrialEndsAt == nil || fresh.PlanExpiresAt == nil ||
+		!fresh.TrialEndsAt.UTC().Truncate(time.Second).Equal(trial.UTC().Truncate(time.Second)) ||
+		!fresh.PlanExpiresAt.UTC().Truncate(time.Second).Equal(expires.UTC().Truncate(time.Second)) {
+		t.Fatalf("checkout changed operator dates: plan=%s trial=%v expires=%v want trial=%v expires=%v",
+			fresh.Plan, fresh.TrialEndsAt, fresh.PlanExpiresAt, trial, expires)
+	}
 }
 
 func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {

@@ -2,6 +2,7 @@ package wallet_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/events"
+	"app/internal/tenancy"
 	"app/modules/payments"
 	"app/modules/wallet"
 	"app/tests"
@@ -29,6 +31,9 @@ func balance(t *testing.T, client *laraveltest.Client, currency string) int64 {
 func payment(t *testing.T, ctx context.Context, p payments.Payment) payments.Payment {
 	t.Helper()
 	p.Status = payments.StatusPaid
+	if p.AmountScale <= 0 {
+		p.AmountScale = payments.DefaultAmountScale(p.Provider)
+	}
 	p.IdempotencyKey = fmt.Sprintf("%s-%s", t.Name(), p.Source)
 	if err := model.Create(ctx, &p); err != nil {
 		t.Fatal(err)
@@ -70,7 +75,10 @@ func TestAFinishedPayoutAndARefundDebitTheWallet(t *testing.T) {
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "2", Amount: 1000000, Currency: "vnd"})
 	events.Publish(ctx, payments.Paid{Payment: p})
-	payout := payments.Payout{ID: 7, Provider: "ocean", Source: "withdrawal", SourceID: "9", Amount: 300000, Currency: "vnd"}
+	payout := payments.Payout{
+		ID: 7, Provider: "ocean", Source: "withdrawal", SourceID: "9",
+		Amount: 300000, AmountScale: p.AmountScale, Currency: "vnd",
+	}
 
 	events.Publish(ctx, payments.PayoutSucceedEvent{Payout: payout})
 	events.Publish(ctx, payments.PayoutSucceedEvent{Payout: payout})
@@ -95,6 +103,134 @@ func TestAccountsKeepChannelUnitsApart(t *testing.T) {
 
 	client.AssertDatabaseCount("wallet_accounts", 2)
 	client.AssertDatabaseHas("wallet_accounts", db.Values{"currency": "CNY", "scale": int64(100), "balance": int64(500)})
+}
+
+func TestDebitRefusesInsufficientBalance(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	ctx := client.Context()
+	if _, err := wallet.Credit(ctx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 500, Key: "insufficient-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	posted, err := wallet.Debit(ctx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 501, Key: "insufficient-debit",
+	})
+	if !errors.Is(err, wallet.ErrInsufficientBalance) {
+		t.Fatalf("error = %v, want insufficient balance", err)
+	}
+	if posted {
+		t.Fatal("insufficient debit reported as posted")
+	}
+	if got := balance(t, client, "CNY"); got != 500 {
+		t.Fatalf("balance = %d, want unchanged 500", got)
+	}
+	client.AssertDatabaseMissing("wallet_entries", db.Values{"key": "insufficient-debit"})
+}
+
+func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	acme := tests.ProvisionAcme(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 1, Amount: 100000, Key: "payout-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	payoutID := int64(71)
+	row := wallet.WithdrawalRequest{
+		TenantID: acme.ID, TenantCode: acme.Code,
+		Currency: "VND", Scale: 1, Amount: 40000,
+		Status: wallet.WithdrawalApproved, PayoutID: &payoutID,
+	}
+	platform := tenancy.Platform(client.Context())
+	if err := model.Create(platform, &row); err != nil {
+		t.Fatal(err)
+	}
+	payout := payments.Payout{
+		ID: payoutID, Provider: "ocean", Source: "wallet_withdrawal",
+		SourceID: fmt.Sprint(row.ID), Amount: 40000, Currency: "VND",
+		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID),
+	}
+
+	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
+	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
+
+	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 60000 {
+		t.Fatalf("balance = %d, want one 40000 debit", account.Balance)
+	}
+	key := fmt.Sprintf("withdrawal:%d", row.ID)
+	if count, err := model.Query[wallet.Entry]().Where("key", "=", key).Count(tenantCtx); err != nil || count != 1 {
+		t.Fatalf("withdrawal entries = %d, %v", count, err)
+	}
+	if count, err := model.Query[wallet.Entry]().Where("key", "=", "payout:71:succeed").Count(tenantCtx); err != nil || count != 0 {
+		t.Fatalf("generic payout entries = %d, %v", count, err)
+	}
+}
+
+func TestPlatformPayoutEventDebitsMetadataTenant(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	acme := tests.ProvisionAcme(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 1, Amount: 100000, Key: "generic-payout-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	events.Publish(tenancy.Platform(client.Context()), payments.PayoutSucceedEvent{Payout: payments.Payout{
+		ID: 73, Provider: "ocean", Source: "order", SourceID: "8",
+		Amount: 30000, AmountScale: 1, Currency: "VND",
+		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID),
+	}})
+
+	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 70000 {
+		t.Fatalf("balance = %d, want tenant payout debit 70000", account.Balance)
+	}
+}
+
+func TestFailedWalletWithdrawalPayoutReturnsRequestToPending(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	acme := tests.ProvisionAcme(t, client)
+	payoutID := int64(72)
+	row := wallet.WithdrawalRequest{
+		TenantID: acme.ID, TenantCode: acme.Code,
+		Currency: "VND", Scale: 1, Amount: 40000,
+		Status: wallet.WithdrawalApproved, PayoutID: &payoutID,
+		ReviewedBy: "ops@example.com", ReviewNote: "sent",
+	}
+	platform := tenancy.Platform(client.Context())
+	if err := model.Create(platform, &row); err != nil {
+		t.Fatal(err)
+	}
+
+	events.Publish(platform, payments.PayoutFailedEvent{Payout: payments.Payout{
+		ID: payoutID, Source: "wallet_withdrawal", SourceID: fmt.Sprint(row.ID),
+	}})
+
+	row, err := model.Find[wallet.WithdrawalRequest](platform, row.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Status != wallet.WithdrawalPending || row.PayoutID != nil {
+		t.Fatalf("status = %s, payout_id = %v", row.Status, row.PayoutID)
+	}
 }
 
 func TestPlatformAdjustCreditsAndDebitsWithActorNote(t *testing.T) {

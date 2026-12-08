@@ -59,8 +59,12 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 	}
 
 	status := tx.Status()
+	var paidAmount int64
 	if status == payments.StatusPaid && tx.Amount.Total != payment.Amount {
 		return module.PaymentNotifyResult{}, fmt.Errorf("wechatpay: paid %d for a %d payment", tx.Amount.Total, payment.Amount)
+	}
+	if status == payments.StatusPaid {
+		paidAmount = tx.Amount.Total
 	}
 	result := module.PaymentNotifyResult{Response: ack()}
 	// A settled payment ignores later notices (a closed trade after a paid one).
@@ -70,6 +74,7 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 			Provider:    providerName,
 			ProviderRef: tx.OutTradeNo,
 			Status:      status,
+			PaidAmount:  paidAmount,
 			Metadata:    map[string]string{"transaction_id": tx.TransactionID},
 		}}
 	}

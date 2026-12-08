@@ -2,6 +2,7 @@ package wallet
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -100,19 +101,20 @@ func CancelDeposit(ctx context.Context, id int64) error {
 		return fmt.Errorf("wallet: deposit requires a tenant")
 	}
 	platform := tenancy.Platform(ctx)
-	row, err := model.Query[DepositRequest]().
-		Where("id", "=", id).
-		Where("tenant_id", "=", tenant.ID).
-		First(platform)
+	n, err := db.Table("wallet_deposit_requests").
+		WhereEq("id", id).
+		WhereEq("tenant_id", tenant.ID).
+		WhereEq("status", DepositPending).
+		Update(platform, db.Values{
+			"status": DepositCancelled, "updated_at": date.Now(ctx),
+		})
 	if err != nil {
 		return err
 	}
-	if row.Status != DepositPending {
+	if n == 0 {
 		return fmt.Errorf("wallet: only pending deposits can be cancelled")
 	}
-	return model.Update(platform, &row, db.Values{
-		"status": DepositCancelled, "updated_at": date.Now(ctx),
-	})
+	return nil
 }
 
 // ApproveDeposit credits the tenant wallet once and marks the request approved.
@@ -143,12 +145,13 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 	if row.Reference != "" {
 		reason = reason + " · " + row.Reference
 	}
-	if _, err := Adjust(tenantCtx, AdjustInput{
+	posted, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
 		Reason: reason, Actor: reviewer,
 		Key: fmt.Sprintf("deposit:%d", row.ID),
 		Ref: fmt.Sprintf("deposit:%d", row.ID),
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	now := date.Now(ctx)
@@ -163,7 +166,23 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("wallet: deposit already reviewed")
+		reviewErr := fmt.Errorf("wallet: deposit already reviewed")
+		current, findErr := model.Find[DepositRequest](platform, row.ID)
+		if findErr != nil {
+			return errors.Join(reviewErr, findErr)
+		}
+		if posted && current.Status != DepositApproved {
+			_, rollbackErr := Adjust(tenantCtx, AdjustInput{
+				Kind: KindDebit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
+				Reason: "Deposit approval rolled back", Actor: reviewer,
+				Key: fmt.Sprintf("deposit:%d:rollback", row.ID),
+				Ref: fmt.Sprintf("deposit:%d", row.ID),
+			})
+			if rollbackErr != nil {
+				return errors.Join(reviewErr, fmt.Errorf("wallet: roll back deposit credit: %w", rollbackErr))
+			}
+		}
+		return reviewErr
 	}
 	return nil
 }

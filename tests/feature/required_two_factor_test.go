@@ -61,7 +61,9 @@ func TestRequiredTwoFactorHoldsAUserOnSetupUntilTheyConfirm(t *testing.T) {
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Equals("required", true).Etc() })
 	secret, _ := twoFactorSetup(t, setup)
 
-	client.Post("/profile/two-factor", url.Values{"code": {totpNow(t, client, secret)}}).AssertRedirect("/dashboard")
+	client.Post("/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, secret)}, "recovery_ack": {"1"},
+	}).AssertRedirect("/dashboard")
 	client.Get("/dashboard").AssertOK()
 	client.Post("/logout", nil).AssertRedirect("/login")
 }
@@ -86,7 +88,9 @@ func TestTheSetupSecretSurvivesReloadsAndTheNotificationStream(t *testing.T) {
 	}
 	as.AssertDatabaseHas("users", map[string]any{"id": admin.ID, "two_factor_secret": nil})
 
-	as.Post("/profile/two-factor", url.Values{"code": {totpNow(t, client, secret)}}).AssertRedirect("/dashboard")
+	as.Post("/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, secret)}, "recovery_ack": {"1"},
+	}).AssertRedirect("/dashboard")
 	as.Get("/dashboard").AssertOK()
 }
 
@@ -100,9 +104,13 @@ func TestAnOlderSetupCannotReplaceTwoFactorTurnedOnElsewhere(t *testing.T) {
 	fresh := client.NewBrowser()
 	fresh.Post("/login", login).AssertRedirect("/dashboard")
 	freshSecret, _ := twoFactorSetup(t, fresh.Get("/profile/two-factor").AssertOK())
-	fresh.Post("/profile/two-factor", url.Values{"code": {totpNow(t, client, freshSecret)}}).AssertRedirect("/profile")
+	fresh.Post("/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, freshSecret)}, "recovery_ack": {"1"},
+	}).AssertRedirect("/profile")
 
-	stale.Post("/profile/two-factor", url.Values{"code": {totpNow(t, client, staleSecret)}}).AssertRedirect("/profile")
+	stale.Post("/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, staleSecret)}, "recovery_ack": {"1"},
+	}).AssertRedirect("/login")
 	kept, err := model.Query[models.User]().Find(client.Context(), admin.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +123,9 @@ func TestAnOlderSetupCannotReplaceTwoFactorTurnedOnElsewhere(t *testing.T) {
 func TestConfirmingWithoutASetupSendsTheUserToStartOne(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/profile/two-factor", url.Values{"code": {"123456"}}).
+	client.ActingAs(&admin).Post("/profile/two-factor", url.Values{
+		"code": {"123456"}, "recovery_ack": {"1"},
+	}).
 		AssertRedirect("/profile/two-factor")
 }
 
@@ -133,7 +143,9 @@ func TestRequiredTwoFactorSendsEachConsoleToItsOwnSetupPage(t *testing.T) {
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}})
 	owner.Get(acmeURL + "/dashboard").AssertRedirect("/profile/two-factor")
 	secret, _ := twoFactorSetup(t, owner.Get(acmeURL+"/profile/two-factor").AssertOK())
-	owner.Post(acmeURL+"/profile/two-factor", url.Values{"code": {totpNow(t, client, secret)}}).
+	owner.Post(acmeURL+"/profile/two-factor", url.Values{
+		"code": {totpNow(t, client, secret)}, "recovery_ack": {"1"},
+	}).
 		AssertRedirect(acmeURL + "/dashboard")
 	owner.Get(acmeURL + "/dashboard").AssertOK()
 }

@@ -85,7 +85,8 @@ func paidPayment(t *testing.T, ctx context.Context, provider string, amount int6
 	t.Helper()
 	p := payments.Payment{
 		Provider: provider, Status: payments.StatusPaid, Source: "storefront", SourceID: "u1",
-		Amount: amount, Currency: "vnd", IdempotencyKey: fmt.Sprintf("test-%s-%d", t.Name(), amount),
+		Amount: amount, AmountScale: payments.DefaultAmountScale(provider), Currency: "vnd",
+		IdempotencyKey: fmt.Sprintf("test-%s-%d", t.Name(), amount),
 	}
 	if err := model.Create(ctx, &p); err != nil {
 		t.Fatal(err)
@@ -223,8 +224,11 @@ func TestRefundNotifySettlesAPendingRefund(t *testing.T) {
 	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "succeeded"})
 	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "paid"})
 
-	// A repeat, even a contradicting one, leaves a settled refund alone.
-	notify(*refund.ProviderRef, "failed", 400)
+	// A repeat is idempotent, while a conflicting terminal state is refused.
+	notify(*refund.ProviderRef, "refunded", 400)
+	client.NewBrowser().Post("/payments/asyncrefundfake/notify", url.Values{
+		"refund_ref": {*refund.ProviderRef}, "status": {"failed"}, "amount": {"400"},
+	}).AssertStatus(http.StatusInternalServerError)
 	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "succeeded"})
 }
 

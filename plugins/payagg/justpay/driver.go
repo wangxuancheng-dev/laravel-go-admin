@@ -128,6 +128,7 @@ func (Driver) ParseCollectNotify(r *http.Request, cfg payagg.Config) (payagg.Not
 	update := payagg.NotifyUpdate{
 		ProviderRef: params["tradeSn"],
 		Status:      status,
+		PaidAmount:  parseInt64(params["paidAmount"]),
 		Metadata: map[string]string{
 			"merchant_trade_sn": params["merchantTradeSn"],
 			"paid_amount":       params["paidAmount"],

@@ -291,10 +291,10 @@ func TestTenantListExportsWithItsFilters(t *testing.T) {
 	}
 
 	body := client.ActingAs(&admin).Get(platformURL + "/platform/tenants/export?tag=vip").AssertOK().Body
-	if !strings.HasPrefix(body, "id,code,name,status,plan,") {
+	if !strings.HasPrefix(body, "id,code,name,status,migration_status,plan,") {
 		t.Fatalf("missing CSV header: %s", body)
 	}
-	if !strings.Contains(body, ",acme,'=Acme,ready,pro,") || !strings.Contains(body, "cus_123") {
+	if !strings.Contains(body, ",acme,'=Acme,ready,") || !strings.Contains(body, ",pro,") || !strings.Contains(body, "cus_123") {
 		t.Fatalf("acme should be exported with its formula-like name quoted: %s", body)
 	}
 	if strings.Contains(body, "globex") {

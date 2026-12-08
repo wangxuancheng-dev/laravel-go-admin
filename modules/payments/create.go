@@ -18,6 +18,7 @@ type CreateInput struct {
 	Source         string
 	SourceID       string
 	Amount         int64
+	AmountScale    int64
 	Currency       string
 	IdempotencyKey string
 	Metadata       map[string]string
@@ -43,6 +44,9 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 	}
 	if in.Amount < 0 {
 		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: amount must be >= 0")
+	}
+	if in.AmountScale <= 0 {
+		in.AmountScale = DefaultAmountScale(in.Provider)
 	}
 
 	meta, err := json.Marshal(in.Metadata)
@@ -70,6 +74,7 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 		Source:         in.Source,
 		SourceID:       in.SourceID,
 		Amount:         in.Amount,
+		AmountScale:    in.AmountScale,
 		Currency:       normalizeCurrency(in.Currency),
 		Metadata:       string(meta),
 		IdempotencyKey: in.IdempotencyKey,

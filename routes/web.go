@@ -73,6 +73,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/email/verify", verification.Notice).Name("verification.notice")
 			route.Post("/email/verification-notification", verification.Resend).
 				Middleware(tenancy.ThrottlePerMinute(6, "verification-resend"))
+			route.Put("/email/verification-address", verification.Update).
+				Middleware(tenancy.ThrottlePerMinute(6, "verification-address"))
 			route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
 				Middleware(tenancy.ThrottlePerMinute(6, "verification-verify"))
 

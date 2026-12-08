@@ -141,11 +141,15 @@ func putPendingSetup(r *web.Request, userID int64, setup actions.TwoFactorSetup)
 }
 
 type ConfirmForm struct {
-	Code string `json:"code"`
+	Code        string `json:"code"`
+	RecoveryAck bool   `json:"recovery_ack"`
 }
 
 func (f *ConfirmForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Code, rule.Required, rule.Max(12)))
+	return validation.For(f,
+		rule.Field(&f.Code, rule.Required, rule.Max(12)),
+		rule.Field(&f.RecoveryAck, rule.Accepted),
+	)
 }
 
 func Confirm(r *web.Request) *web.Response {
@@ -170,6 +174,9 @@ func Confirm(r *web.Request) *web.Response {
 		if actions.IsInvalidOTP(err) {
 			return web.Invalid("code", err.Error())
 		}
+		return web.Fail(err)
+	}
+	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(sessionSetup)
@@ -208,6 +215,9 @@ func Disable(r *web.Request) *web.Response {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
 		}
+		return web.Fail(err)
+	}
+	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "status", "Two-factor authentication disabled.")

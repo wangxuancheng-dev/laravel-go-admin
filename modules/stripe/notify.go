@@ -113,11 +113,7 @@ func applyCheckout(platform context.Context, ev stripeplugin.Event) ([]module.Pa
 		*tenant.StripeCustomerID != sess.Customer {
 		return updates, nil
 	}
-	vals := db.Values{
-		"stripe_status":   "active",
-		"trial_ends_at":   nil,
-		"plan_expires_at": nil,
-	}
+	vals := db.Values{"stripe_status": "active"}
 	if sess.Customer != "" {
 		vals["stripe_customer_id"] = sess.Customer
 	}

@@ -40,6 +40,9 @@ func findForUpdate(ctx context.Context, update module.PaymentUpdate) (Payment, e
 		if update.Provider != "" && payment.Provider != "" && payment.Provider != update.Provider {
 			return Payment{}, fmt.Errorf("payments: provider mismatch for payment %d", payment.ID)
 		}
+		if update.ProviderRef != "" && payment.ProviderRef != nil && *payment.ProviderRef != "" && *payment.ProviderRef != update.ProviderRef {
+			return Payment{}, fmt.Errorf("payments: provider reference mismatch for payment %d", payment.ID)
+		}
 		return payment, nil
 	}
 	if update.ProviderRef == "" {
@@ -53,7 +56,14 @@ func findForUpdate(ctx context.Context, update module.PaymentUpdate) (Payment, e
 }
 
 func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate) (Payment, error) {
+	if update.PaidAmount > 0 && update.PaidAmount != payment.Amount {
+		return Payment{}, fmt.Errorf("payments: provider paid %d for payment %d amount %d", update.PaidAmount, payment.ID, payment.Amount)
+	}
 	if payment.Status == StatusPaid {
+		// Side effects may have failed after settle; hooks are idempotent.
+		if err := runPaidHooks(ctx, payment); err != nil {
+			return payment, err
+		}
 		return payment, nil
 	}
 	if payment.Status != StatusPending {
@@ -61,8 +71,9 @@ func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate)
 	}
 	now := date.Now(ctx)
 	vals := db.Values{
-		"status":  StatusPaid,
-		"paid_at": now,
+		"status":     StatusPaid,
+		"paid_at":    now,
+		"updated_at": now,
 	}
 	if update.ProviderRef != "" && (payment.ProviderRef == nil || *payment.ProviderRef == "") {
 		vals["provider_ref"] = update.ProviderRef
@@ -70,8 +81,22 @@ func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate)
 	if meta := mergeMeta(payment.Metadata, update.Metadata); meta != payment.Metadata {
 		vals["metadata"] = meta
 	}
-	if err := model.Update(ctx, &payment, vals); err != nil {
+	n, err := db.Table("payments").
+		WhereEq("id", payment.ID).
+		WhereEq("status", StatusPending).
+		Update(ctx, vals)
+	if err != nil {
 		return Payment{}, err
+	}
+	if n == 0 {
+		payment, err := paymentAfterCASMiss(ctx, payment.ID, StatusPaid)
+		if err != nil {
+			return payment, err
+		}
+		if err := runPaidHooks(ctx, payment); err != nil {
+			return payment, err
+		}
+		return payment, nil
 	}
 	payment.Status = StatusPaid
 	payment.PaidAt = &now
@@ -82,6 +107,9 @@ func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate)
 		payment.Metadata = meta
 	}
 	events.Publish(ctx, Paid{Payment: payment})
+	if err := runPaidHooks(ctx, payment); err != nil {
+		return payment, err
+	}
 	return payment, nil
 }
 
@@ -92,12 +120,20 @@ func markFailed(ctx context.Context, payment Payment, update module.PaymentUpdat
 	if payment.Status != StatusPending {
 		return Payment{}, fmt.Errorf("payments: cannot fail %s payment %d", payment.Status, payment.ID)
 	}
-	vals := db.Values{"status": StatusFailed}
+	now := date.Now(ctx)
+	vals := db.Values{"status": StatusFailed, "updated_at": now}
 	if meta := mergeMeta(payment.Metadata, update.Metadata); meta != payment.Metadata {
 		vals["metadata"] = meta
 	}
-	if err := model.Update(ctx, &payment, vals); err != nil {
+	n, err := db.Table("payments").
+		WhereEq("id", payment.ID).
+		WhereEq("status", StatusPending).
+		Update(ctx, vals)
+	if err != nil {
 		return Payment{}, err
+	}
+	if n == 0 {
+		return paymentAfterCASMiss(ctx, payment.ID, StatusFailed)
 	}
 	payment.Status = StatusFailed
 	if meta, ok := vals["metadata"].(string); ok {
@@ -105,6 +141,17 @@ func markFailed(ctx context.Context, payment Payment, update module.PaymentUpdat
 	}
 	events.Publish(ctx, Failed{Payment: payment})
 	return payment, nil
+}
+
+func paymentAfterCASMiss(ctx context.Context, id int64, target string) (Payment, error) {
+	payment, err := model.Find[Payment](ctx, id)
+	if err != nil {
+		return Payment{}, err
+	}
+	if payment.Status == target {
+		return payment, nil
+	}
+	return Payment{}, fmt.Errorf("payments: payment %d settled as %s, cannot settle as %s", id, payment.Status, target)
 }
 
 func mergeMeta(raw string, extra map[string]string) string {

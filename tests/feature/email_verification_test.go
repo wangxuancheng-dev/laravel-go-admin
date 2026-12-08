@@ -2,8 +2,12 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
 
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
 	"app/actions"
@@ -58,4 +62,32 @@ func TestUnverifiedUserCannotIssueOrUseAPIToken(t *testing.T) {
 func TestVerifiedUserReachesDashboard(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertInertia("admin/Dashboard")
+}
+
+func TestUnverifiedUserCanCorrectTheirEmail(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	emails := mailtest.New(client)
+	browser := client.NewBrowser()
+	browser.Post("/login", url.Values{
+		"email": {admin.Email}, "password": {"Admin123"},
+	}).AssertRedirect("/dashboard")
+
+	browser.Post("/profile", url.Values{
+		"name": {"Admin"}, "email": {"wrong@example.com"}, "current_password": {"Admin123"},
+	}).AssertRedirect("/profile")
+	client.AssertDatabaseHas("users", db.Values{
+		"id": admin.ID, "email": "wrong@example.com", "email_verified_at": nil,
+	})
+	browser.Get("/dashboard").AssertRedirect("/email/verify")
+	browser.Get("/email/verify").AssertOK().AssertProp("email", "wrong@example.com")
+
+	browser.From("/email/verify").Put("/email/verification-address", url.Values{
+		"email": {"correct@example.com"}, "current_password": {"Admin123"},
+	}).AssertRedirect("/email/verify")
+	client.AssertDatabaseHas("users", db.Values{
+		"id": admin.ID, "email": "correct@example.com", "email_verified_at": nil,
+	})
+	if queued := emails.Queued[auth.VerificationEmail](); len(queued) != 2 {
+		t.Fatalf("verification emails = %d, want 2", len(queued))
+	}
 }

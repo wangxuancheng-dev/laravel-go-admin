@@ -77,6 +77,7 @@ type NotifyUpdate struct {
 	PaymentID   int64
 	ProviderRef string
 	Status      string
+	PaidAmount  int64
 	Metadata    map[string]string
 }
 

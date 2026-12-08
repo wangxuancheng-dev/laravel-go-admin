@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -25,9 +26,6 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 	if update.Amount > 0 && update.Amount != refund.Amount {
 		return Refund{}, fmt.Errorf("payments: channel refunded %d for a %d refund", update.Amount, refund.Amount)
 	}
-	if refund.Status != RefundPending {
-		return refund, nil
-	}
 
 	vals := db.Values{}
 	switch update.Status {
@@ -39,10 +37,26 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 	default:
 		return Refund{}, fmt.Errorf("payments: unknown refund status %q", update.Status)
 	}
-	if err := model.Update(ctx, &refund, vals); err != nil {
+	target := vals["status"].(string)
+	if refund.Status == target {
+		return refund, nil
+	}
+	if refund.Status != RefundPending {
+		return Refund{}, fmt.Errorf("payments: refund %d settled as %s, cannot settle as %s", refund.ID, refund.Status, target)
+	}
+	vals["updated_at"] = date.Now(ctx)
+
+	n, err := db.Table("payment_refunds").
+		WhereEq("id", refund.ID).
+		WhereEq("status", RefundPending).
+		Update(ctx, vals)
+	if err != nil {
 		return Refund{}, err
 	}
-	refund.Status = vals["status"].(string)
+	if n == 0 {
+		return refundAfterCASMiss(ctx, refund.ID, target)
+	}
+	refund.Status = target
 	if msg, ok := vals["error"].(string); ok {
 		refund.Error = msg
 	}
@@ -52,6 +66,17 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 	}
 	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})
 	return refund, nil
+}
+
+func refundAfterCASMiss(ctx context.Context, id int64, target string) (Refund, error) {
+	refund, err := model.Find[Refund](ctx, id)
+	if err != nil {
+		return Refund{}, err
+	}
+	if refund.Status == target {
+		return refund, nil
+	}
+	return Refund{}, fmt.Errorf("payments: refund %d settled as %s, cannot settle as %s", id, refund.Status, target)
 }
 
 func findRefundForUpdate(ctx context.Context, update module.PaymentRefundUpdate) (Refund, Payment, error) {

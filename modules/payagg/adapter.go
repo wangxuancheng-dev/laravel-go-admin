@@ -337,7 +337,7 @@ func toNotifyResult(provider string, parsed payaggplugin.NotifyResult) module.Pa
 	for _, u := range parsed.Updates {
 		updates = append(updates, module.PaymentUpdate{
 			PaymentID: u.PaymentID, Provider: provider, ProviderRef: u.ProviderRef,
-			Status: u.Status, Metadata: u.Metadata,
+			Status: u.Status, PaidAmount: u.PaidAmount, Metadata: u.Metadata,
 		})
 	}
 	body := parsed.ResponseBody

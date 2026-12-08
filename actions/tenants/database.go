@@ -39,7 +39,7 @@ func ChangeDatabase(ctx context.Context, tenant *models.Tenant, dsn string) erro
 	if err := EnsureDatabaseAvailable(ctx, dsn, tenant.ID); err != nil {
 		return err
 	}
-	if err := checkTenantDatabase(ctx, dsn); err != nil {
+	if err := checkTenantDatabase(ctx, dsn, tenant); err != nil {
 		return fmt.Errorf("%w: %w", ErrUnusableDatabase, err)
 	}
 
@@ -130,15 +130,43 @@ func preserveRetiredSQLite(ctx context.Context, dsn string) {
 func Probe(ctx context.Context, tenant models.Tenant) (time.Duration, error) {
 	dsn := tenant.DatabaseURL.Value
 	start := date.Now(ctx)
-	if err := checkTenantDatabase(ctx, dsn); err != nil {
+	if err := checkTenantDatabase(ctx, dsn, &tenant); err != nil {
 		return 0, fmt.Errorf("%w: %w", ErrUnusableDatabase, err)
 	}
 	return date.Now(ctx).Sub(start), nil
 }
 
+type tenantIdentity struct {
+	ID        int64     `json:"id"`
+	TenantID  int64     `json:"tenant_id"`
+	Code      string    `json:"code"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (tenantIdentity) TableName() string { return "tenant_identity" }
+
+// stampIdentity records which platform tenant owns this database.
+func stampIdentity(ctx context.Context, tenant models.Tenant) error {
+	now := date.Now(ctx)
+	existing, err := model.Query[tenantIdentity]().First(ctx)
+	if err != nil && !db.IsNotFound(err) {
+		return err
+	}
+	if db.IsNotFound(err) {
+		return model.Create(ctx, &tenantIdentity{
+			TenantID: tenant.ID, Code: tenant.Code, CreatedAt: now, UpdatedAt: now,
+		})
+	}
+	return model.Update(ctx, &existing, db.Values{
+		"tenant_id": tenant.ID, "code": tenant.Code, "updated_at": now,
+	})
+}
+
 // checkTenantDatabase opens dsn on a connection of its own, so a bad URL never
 // enters the shared pool, and looks for the tenant schema's users table.
-func checkTenantDatabase(ctx context.Context, dsn string) error {
+// When want is set, the database must also carry that tenant's identity stamp.
+func checkTenantDatabase(ctx context.Context, dsn string, want *models.Tenant) error {
 	// SQLite would create a missing file empty.
 	if path, ok := sqlitePath(dsn); ok {
 		if _, err := os.Stat(path); err != nil {
@@ -153,12 +181,33 @@ func checkTenantDatabase(ctx context.Context, dsn string) error {
 	}
 	defer conn.Close()
 
-	ok, err := schema.HasTable(conn.Context(ctx), "users")
+	check := conn.Context(ctx)
+	ok, err := schema.HasTable(check, "users")
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return errors.New("no users table")
+	}
+	if want == nil {
+		return nil
+	}
+	ok, err = schema.HasTable(check, "tenant_identity")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("no tenant identity stamp")
+	}
+	row, err := model.Query[tenantIdentity]().First(check)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return errors.New("no tenant identity stamp")
+		}
+		return err
+	}
+	if row.TenantID != want.ID || row.Code != want.Code {
+		return fmt.Errorf("database belongs to tenant %s (#%d), not %s", row.Code, row.TenantID, want.Code)
 	}
 	return nil
 }

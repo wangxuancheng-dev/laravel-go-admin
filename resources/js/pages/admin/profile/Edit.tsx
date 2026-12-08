@@ -41,6 +41,8 @@ export default function ProfileEdit({
     const base = useBase();
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [passkeyBusy, setPasskeyBusy] = useState(false);
+    const [passkeyPassword, setPasskeyPassword] = useState('');
+    const [passkeyCode, setPasskeyCode] = useState('');
     const form = useForm({
         name: user.name,
         email: user.email,
@@ -95,7 +97,9 @@ export default function ProfileEdit({
     async function addPasskey() {
         setPasskeyBusy(true);
         try {
-            await registerPasskey(base);
+            await registerPasskey(base, passkeyPassword, passkeyCode);
+            setPasskeyPassword('');
+            setPasskeyCode('');
             window.location.reload();
         } catch (error) {
             console.error(error);
@@ -259,7 +263,36 @@ export default function ProfileEdit({
                                 ))
                             )}
                         </ul>
-                        <Button type="button" variant="outline" disabled={passkeyBusy} onClick={addPasskey}>
+                        <div className="max-w-sm space-y-3">
+                            <TextField
+                                id="passkey_current_password"
+                                label={t('Current password')}
+                                type="password"
+                                required
+                                autoComplete="current-password"
+                                value={passkeyPassword}
+                                onChange={(event) => setPasskeyPassword(event.target.value)}
+                            />
+                            {two_factor_enabled ? (
+                                <TextField
+                                    id="passkey_code"
+                                    label={t('Authentication code')}
+                                    required
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    value={passkeyCode}
+                                    onChange={(event) => setPasskeyCode(event.target.value)}
+                                />
+                            ) : null}
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={
+                                passkeyBusy || passkeyPassword === '' || (two_factor_enabled && passkeyCode === '')
+                            }
+                            onClick={addPasskey}
+                        >
                             {passkeyBusy ? t('Waiting...') : t('Add passkey')}
                         </Button>
                     </CardContent>

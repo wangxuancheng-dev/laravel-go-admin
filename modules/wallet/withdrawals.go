@@ -24,9 +24,6 @@ const (
 	WithdrawalCancelled = "cancelled"
 )
 
-// ErrInsufficientBalance is returned when a withdrawal exceeds the account.
-var ErrInsufficientBalance = errors.New("wallet: insufficient balance")
-
 // WithdrawalRequest is a tenant payout ask reviewed on the platform database.
 type WithdrawalRequest struct {
 	ID         int64  `json:"id"`
@@ -135,19 +132,20 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 		return fmt.Errorf("wallet: withdrawal requires a tenant")
 	}
 	platform := tenancy.Platform(ctx)
-	row, err := model.Query[WithdrawalRequest]().
-		Where("id", "=", id).
-		Where("tenant_id", "=", tenant.ID).
-		First(platform)
+	n, err := db.Table("wallet_withdrawal_requests").
+		WhereEq("id", id).
+		WhereEq("tenant_id", tenant.ID).
+		WhereEq("status", WithdrawalPending).
+		Update(platform, db.Values{
+			"status": WithdrawalCancelled, "updated_at": date.Now(ctx),
+		})
 	if err != nil {
 		return err
 	}
-	if row.Status != WithdrawalPending {
+	if n == 0 {
 		return fmt.Errorf("wallet: only pending withdrawals can be cancelled")
 	}
-	return model.Update(platform, &row, db.Values{
-		"status": WithdrawalCancelled, "updated_at": date.Now(ctx),
-	})
+	return nil
 }
 
 // ApproveWithdrawal debits the tenant wallet once and marks the request approved.
@@ -179,13 +177,8 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 
-	var payoutID *int64
 	if payoutProductID != nil && !IsCryptoCurrency(row.Currency) {
-		payout, err := createWithdrawalPayout(platform, row, *payoutProductID)
-		if err != nil {
-			return err
-		}
-		payoutID = &payout.ID
+		return approveChannelWithdrawal(platform, row, reviewer, reviewNote, *payoutProductID)
 	}
 
 	reason := strings.TrimSpace(reviewNote)
@@ -195,21 +188,19 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if row.Reference != "" {
 		reason = reason + " · " + row.Reference
 	}
-	if _, err := Adjust(tenantCtx, AdjustInput{
+	posted, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindDebit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
 		Reason: reason, Actor: reviewer,
 		Key: fmt.Sprintf("withdrawal:%d", row.ID),
 		Ref: fmt.Sprintf("withdrawal:%d", row.ID),
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	now := date.Now(ctx)
 	values := db.Values{
 		"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
 		"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
-	}
-	if payoutID != nil {
-		values["payout_id"] = *payoutID
 	}
 	n, err := db.Table("wallet_withdrawal_requests").
 		WhereEq("id", row.ID).
@@ -219,9 +210,85 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("wallet: withdrawal already reviewed")
+		reviewErr := fmt.Errorf("wallet: withdrawal already reviewed")
+		current, findErr := model.Find[WithdrawalRequest](platform, row.ID)
+		if findErr != nil {
+			return errors.Join(reviewErr, findErr)
+		}
+		if posted && current.Status != WithdrawalApproved {
+			_, rollbackErr := Adjust(tenantCtx, AdjustInput{
+				Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
+				Reason: "Withdrawal approval rolled back", Actor: reviewer,
+				Key: fmt.Sprintf("withdrawal:%d:rollback", row.ID),
+				Ref: fmt.Sprintf("withdrawal:%d", row.ID),
+			})
+			if rollbackErr != nil {
+				return errors.Join(reviewErr, fmt.Errorf("wallet: roll back withdrawal debit: %w", rollbackErr))
+			}
+		}
+		return reviewErr
 	}
 	return nil
+}
+
+func approveChannelWithdrawal(ctx context.Context, row WithdrawalRequest, reviewer, reviewNote string, productID int64) error {
+	now := date.Now(ctx)
+	n, err := db.Table("wallet_withdrawal_requests").
+		WhereEq("id", row.ID).
+		WhereEq("status", WithdrawalPending).
+		Update(ctx, db.Values{
+			"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
+			"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
+		})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("wallet: withdrawal already reviewed")
+	}
+
+	payout, err := createWithdrawalPayout(ctx, row, productID)
+	if err != nil {
+		reopened, reopenErr := db.Table("wallet_withdrawal_requests").
+			WhereEq("id", row.ID).
+			WhereEq("status", WithdrawalApproved).
+			WhereNull("payout_id").
+			Update(ctx, db.Values{
+				"status": WithdrawalPending, "review_note": "", "reviewed_by": "",
+				"reviewed_at": nil, "updated_at": date.Now(ctx),
+			})
+		if reopenErr != nil {
+			return errors.Join(err, fmt.Errorf("wallet: restore failed withdrawal: %w", reopenErr))
+		}
+		if reopened != 1 {
+			return errors.Join(err, fmt.Errorf("wallet: failed withdrawal could not return to pending"))
+		}
+		return err
+	}
+
+	n, err = db.Table("wallet_withdrawal_requests").
+		WhereEq("id", row.ID).
+		WhereEq("status", WithdrawalApproved).
+		WhereNull("payout_id").
+		Update(ctx, db.Values{"payout_id": payout.ID, "updated_at": date.Now(ctx)})
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return fmt.Errorf("wallet: withdrawal payout could not be attached")
+	}
+	payout, err = model.Find[payments.Payout](ctx, payout.ID)
+	if err != nil {
+		return err
+	}
+	switch payout.Status {
+	case payments.PayoutSucceed:
+		return debitWithdrawalPayout(ctx, payout)
+	case payments.PayoutFailed:
+		return reopenFailedWithdrawal(ctx, payments.PayoutFailedEvent{Payout: payout})
+	default:
+		return nil
+	}
 }
 
 func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productID int64) (payments.Payout, error) {
@@ -249,12 +316,23 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 	for k, v := range banks {
 		params[k] = v
 	}
+	idempotencyKey := fmt.Sprintf("withdrawal:%d", row.ID)
+	latest, err := model.Query[payments.Payout]().
+		Where("source", "=", "wallet_withdrawal").
+		Where("source_id", "=", fmt.Sprintf("%d", row.ID)).
+		OrderByDesc("id").
+		First(ctx)
+	if err == nil && latest.Status == payments.PayoutFailed {
+		idempotencyKey = fmt.Sprintf("%s:retry:%d", idempotencyKey, latest.ID)
+	} else if err != nil && !db.IsNotFound(err) {
+		return payments.Payout{}, err
+	}
 	payout, _, err := payments.PayoutWithProduct(ctx, productID, payments.PayoutInput{
 		Source:         "wallet_withdrawal",
 		SourceID:       fmt.Sprintf("%d", row.ID),
 		Amount:         row.Amount,
 		Currency:       row.Currency,
-		IdempotencyKey: fmt.Sprintf("withdrawal:%d", row.ID),
+		IdempotencyKey: idempotencyKey,
 		Params:         params,
 		Metadata: map[string]string{
 			"tenant_id":   fmt.Sprintf("%d", row.TenantID),

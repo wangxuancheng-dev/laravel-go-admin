@@ -73,23 +73,79 @@ func CanRefundThrough(provider string) bool {
 func RefundedAmount(ctx context.Context, paymentID int64) (int64, error) {
 	return db.Table("payment_refunds").
 		WhereEq("payment_id", paymentID).
-		WhereNe("status", RefundFailed).
+		WhereIn("status", []string{RefundPending, RefundSucceeded}).
 		Sum[int64](ctx, "amount")
 }
 
 // RefundPayment returns money for a paid payment. A refund the provider
 // rejects is kept as a failed row, so it never counts against the balance.
 func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
-	payment, err := model.Find[Payment](ctx, in.PaymentID)
+	reservation, err := db.TransactionValue(ctx, func(tx context.Context) (refundReservation, error) {
+		return reserveRefund(tx, in)
+	})
 	if err != nil {
 		return Refund{}, err
 	}
+	payment := reservation.Payment
+	refund := reservation.Refund
+	if reservation.Provider != nil {
+		ref := ""
+		if payment.ProviderRef != nil {
+			ref = *payment.ProviderRef
+		}
+		result, err := reservation.Provider.Refund(ctx, module.PaymentRefund{
+			PaymentID: payment.ID, RefundID: refund.ID, Provider: payment.Provider,
+			ProviderRef: ref, Amount: refund.Amount, Currency: payment.Currency,
+			Reason: refund.Reason, Metadata: decodeMeta(payment.Metadata),
+		})
+		if err != nil {
+			updateErr := model.Update(ctx, &refund, db.Values{"status": RefundFailed, "error": err.Error()})
+			refund.Status = RefundFailed
+			refund.Error = err.Error()
+			_, syncErr := syncRefundedStatus(ctx, payment)
+			return refund, errors.Join(err, updateErr, syncErr)
+		}
+		vals := db.Values{"status": RefundSucceeded}
+		if result.Status == "pending" {
+			vals["status"] = RefundPending
+		}
+		if result.ProviderRef != "" {
+			vals["provider_ref"] = result.ProviderRef
+		}
+		if err := model.Update(ctx, &refund, vals); err != nil {
+			return refund, err
+		}
+		refund.Status = vals["status"].(string)
+		if ref, ok := vals["provider_ref"].(string); ok {
+			refund.ProviderRef = &ref
+		}
+	}
+
+	payment, err = syncRefundedStatus(ctx, payment)
+	if err != nil {
+		return refund, err
+	}
+	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})
+	return refund, nil
+}
+
+type refundReservation struct {
+	Payment  Payment
+	Refund   Refund
+	Provider *module.PaymentProvider
+}
+
+func reserveRefund(ctx context.Context, in RefundInput) (refundReservation, error) {
+	payment, err := model.Query[Payment]().LockForUpdate().Find(ctx, in.PaymentID)
+	if err != nil {
+		return refundReservation{}, err
+	}
 	if payment.Status != StatusPaid {
-		return Refund{}, fmt.Errorf("payments: cannot refund %s payment %d", payment.Status, payment.ID)
+		return refundReservation{}, fmt.Errorf("payments: cannot refund %s payment %d", payment.Status, payment.ID)
 	}
 	already, err := RefundedAmount(ctx, payment.ID)
 	if err != nil {
-		return Refund{}, err
+		return refundReservation{}, err
 	}
 	remaining := payment.Amount - already
 	amount := in.Amount
@@ -97,7 +153,7 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 		amount = remaining
 	}
 	if amount <= 0 || amount > remaining {
-		return Refund{}, ErrRefundAmount
+		return refundReservation{}, ErrRefundAmount
 	}
 
 	mode := RefundModeProvider
@@ -107,10 +163,10 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 	} else {
 		provider = module.PaymentProviderNamed(payment.Provider)
 		if provider == nil || provider.Refund == nil {
-			return Refund{}, fmt.Errorf("payments: provider %q has no refund API; record a manual refund", payment.Provider)
+			return refundReservation{}, fmt.Errorf("payments: provider %q has no refund API; record a manual refund", payment.Provider)
 		}
 		if provider.Enabled != nil && !provider.Enabled() {
-			return Refund{}, fmt.Errorf("payments: provider %q is not configured", payment.Provider)
+			return refundReservation{}, fmt.Errorf("payments: provider %q is not configured", payment.Provider)
 		}
 	}
 
@@ -129,47 +185,9 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 		refund.Status = RefundSucceeded
 	}
 	if err := model.Create(ctx, &refund); err != nil {
-		return Refund{}, err
+		return refundReservation{}, err
 	}
-
-	if provider != nil {
-		ref := ""
-		if payment.ProviderRef != nil {
-			ref = *payment.ProviderRef
-		}
-		result, err := provider.Refund(ctx, module.PaymentRefund{
-			PaymentID: payment.ID, RefundID: refund.ID, Provider: payment.Provider,
-			ProviderRef: ref, Amount: amount, Currency: payment.Currency,
-			Reason: refund.Reason, Metadata: decodeMeta(payment.Metadata),
-		})
-		if err != nil {
-			_ = model.Update(ctx, &refund, db.Values{"status": RefundFailed, "error": err.Error()})
-			return refund, err
-		}
-		vals := db.Values{"status": RefundSucceeded}
-		if result.Status == "pending" {
-			vals["status"] = RefundPending
-		}
-		if result.ProviderRef != "" {
-			vals["provider_ref"] = result.ProviderRef
-		}
-		if err := model.Update(ctx, &refund, vals); err != nil {
-			return refund, err
-		}
-		refund.Status = vals["status"].(string)
-		if ref, ok := vals["provider_ref"].(string); ok {
-			refund.ProviderRef = &ref
-		}
-	}
-
-	if already+amount >= payment.Amount {
-		if err := model.Update(ctx, &payment, db.Values{"status": StatusRefunded}); err != nil {
-			return refund, err
-		}
-		payment.Status = StatusRefunded
-	}
-	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})
-	return refund, nil
+	return refundReservation{Payment: payment, Refund: refund, Provider: provider}, nil
 }
 
 // RefundsFor lists a payment's refunds, newest first.

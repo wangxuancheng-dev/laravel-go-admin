@@ -92,7 +92,11 @@ func Migrate(ctx context.Context, tenant *models.Tenant) error {
 	if err != nil {
 		return err
 	}
-	if err := migrateDatabase(conn.Context(ctx), conn); err != nil {
+	tenantCtx := conn.Context(ctx)
+	if err := migrateDatabase(tenantCtx, conn); err != nil {
+		return err
+	}
+	if err := stampIdentity(tenantCtx, *tenant); err != nil {
 		return err
 	}
 	values := schemaValues(ctx)
@@ -235,6 +239,9 @@ func provision(ctx context.Context, tenant *models.Tenant, dsn string, admin act
 	}
 	tenantCtx := conn.Context(ctx)
 	if err := migrateDatabase(tenantCtx, conn); err != nil {
+		return err
+	}
+	if err := stampIdentity(tenantCtx, *tenant); err != nil {
 		return err
 	}
 

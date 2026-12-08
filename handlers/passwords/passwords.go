@@ -120,9 +120,8 @@ func APIResetPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// API routes usually have no session; RevokeSessions still clears
-	// remember-me and bearer tokens. The new password hash invalidates
-	// any leftover browser session fingerprints.
+	// API routes usually have no session; RevokeSessions still clears the
+	// remember-me token. ResetPassword already revoked bearer credentials.
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}

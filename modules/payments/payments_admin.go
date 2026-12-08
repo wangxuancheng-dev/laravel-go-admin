@@ -61,10 +61,14 @@ func PaymentIndex(r *web.Request) *web.Response {
 	}
 	rows := make([]paymentRow, 0, len(payments))
 	for _, p := range payments {
+		scale := p.AmountScale
+		if scale <= 0 {
+			scale = DefaultAmountScale(p.Provider)
+		}
 		rows = append(rows, paymentRow{
 			ID: p.ID, Provider: p.Provider, Source: p.Source, SourceID: p.SourceID,
 			Status: p.Status, Amount: p.Amount, Currency: p.Currency,
-			Scale: DefaultAmountScale(p.Provider), Refunded: refunded[p.ID],
+			Scale: scale, Refunded: refunded[p.ID],
 			PaidAt: p.PaidAt, CreatedAt: p.CreatedAt,
 			CanRefund:   p.Status == StatusPaid && refunded[p.ID] < p.Amount,
 			RefundOnAPI: CanRefundThrough(p.Provider),
@@ -102,7 +106,7 @@ func RefundStore(r *web.Request) *web.Response {
 	}
 	in := RefundInput{
 		PaymentID: payment.ID,
-		Amount:    ScaleAmount(form.Amount, DefaultAmountScale(payment.Provider)),
+		Amount:    ScaleAmount(form.Amount, paymentAmountScale(payment)),
 		Reason:    form.Reason,
 		Manual:    form.Manual,
 	}
@@ -118,6 +122,13 @@ func RefundStore(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "status", "Refund recorded.")
 	return web.Redirect(tenancyPath(r, "/payments"))
+}
+
+func paymentAmountScale(payment Payment) int64 {
+	if payment.AmountScale > 0 {
+		return payment.AmountScale
+	}
+	return DefaultAmountScale(payment.Provider)
 }
 
 // ReconcileStore asks channels about payments whose callback never arrived:

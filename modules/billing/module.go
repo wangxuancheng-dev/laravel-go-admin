@@ -3,12 +3,21 @@
 package billing
 
 import (
-	laravel "go.laravel.com"
+	"context"
+
 	"go.laravel.com/routing"
 
 	"app/authz"
 	"app/internal/module"
+	"app/modules/payments"
 )
+
+func init() {
+	// Fail the channel notify when renewal fails so it retries; Renew is idempotent.
+	payments.OnPaid(func(ctx context.Context, p payments.Payment) error {
+		return Renew(ctx, payments.Paid{Payment: p})
+	})
+}
 
 var Module = module.Module{
 	Name: "billing",
@@ -23,7 +32,6 @@ var Module = module.Module{
 		},
 		Routes: routes,
 	},
-	Listeners: []laravel.Listener{laravel.Listen(Renew)},
 }
 
 func routes(route *routing.Router) {

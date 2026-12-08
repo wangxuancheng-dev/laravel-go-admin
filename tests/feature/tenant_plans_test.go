@@ -440,7 +440,7 @@ func TestPasskeysUseTheTenantHost(t *testing.T) {
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
 		AssertRedirect(acmeURL + "/dashboard")
-	acme.PostJSON(acmeURL+"/profile/passkeys/options", map[string]any{}).
+	acme.PostJSON(acmeURL+"/profile/passkeys/options", map[string]any{"current_password": "AcmeSecret1"}).
 		AssertOK().
 		AssertJSONPath("publicKey.rp.id", "acme.tenants.test")
 }
