@@ -103,7 +103,8 @@ func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
 	as.Get(platformURL+"/platform/plans/create").AssertOK().
 		AssertInertia("platform/plans/Form").
 		AssertProp("stripe_prices.0.id", "price_team").
-		AssertProp("stripe_prices.0.currency", "usd")
+		AssertProp("stripe_prices.0.currency", "usd").
+		AssertProp("stripe_prices_url", "https://dashboard.stripe.com/test/prices")
 
 	as.Post(platformURL+"/platform/plans", url.Values{
 		"slug": {"usd-plan"}, "name": {"USD plan"}, "based_on": {"pro"},
@@ -136,7 +137,8 @@ func TestPlanFormAllowsStripePriceWhenStripeIsOff(t *testing.T) {
 
 	as.Get(platformURL+"/platform/plans/create").AssertOK().
 		AssertInertia("platform/plans/Form").
-		AssertProp("stripe_prices", []any{})
+		AssertProp("stripe_prices", []any{}).
+		AssertProp("stripe_prices_url", "")
 
 	as.Post(platformURL+"/platform/plans", url.Values{
 		"slug": {"manual"}, "name": {"Manual"}, "based_on": {"pro"},

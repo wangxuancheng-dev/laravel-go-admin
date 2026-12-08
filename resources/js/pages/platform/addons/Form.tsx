@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { StripePricesLink } from '@/components/stripe-prices-link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useCurrencies } from '@/lib/currencies';
@@ -16,10 +17,12 @@ export default function AddonForm({
     addon,
     addons,
     stripe_prices = [],
+    stripe_prices_url = '',
 }: {
     addon: PlanAddon | null;
     addons: PlanAddon[];
     stripe_prices?: StripePriceOption[];
+    stripe_prices_url?: string;
 }) {
     const t = useT();
     const currencies = useCurrencies();
@@ -74,6 +77,7 @@ export default function AddonForm({
                         <SelectField
                             id="stripe_price"
                             label={t('Stripe price')}
+                            labelAction={<StripePricesLink href={stripe_prices_url} />}
                             value={form.data.stripe_price}
                             onChange={(value) => form.setData('stripe_price', value)}
                             options={stripePriceOptions}

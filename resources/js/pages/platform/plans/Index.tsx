@@ -10,6 +10,24 @@ import type { Plan } from '@/types';
 
 type Row = Plan & { tenants: number };
 
+function checkoutBadge(plan: Row, t: (key: string) => string) {
+    if (!plan.self_serve) {
+        return <span className="text-zinc-500">{t('Assigned by the platform')}</span>;
+    }
+    const hasStripe = Boolean(plan.stripe_price);
+    const hasPay = plan.pay_amount > 0;
+    if (hasStripe && hasPay) {
+        return <Badge variant="success">{t('On sale')}</Badge>;
+    }
+    if (hasStripe) {
+        return <Badge variant="success">{t('Stripe')}</Badge>;
+    }
+    if (hasPay) {
+        return <Badge variant="success">{t('Payment products')}</Badge>;
+    }
+    return <Badge variant="outline">{t('Needs a price')}</Badge>;
+}
+
 export default function PlansIndex({ plans }: { plans: Row[] }) {
     const t = useT();
     const confirm = useConfirm();
@@ -58,15 +76,7 @@ export default function PlansIndex({ plans }: { plans: Row[] }) {
                                     </td>
                                     <td className="px-4 py-3 font-mono text-xs">{plan.slug}</td>
                                     <td className="px-4 py-3 tabular-nums">{plan.tenants}</td>
-                                    <td className="px-4 py-3">
-                                        {plan.self_serve && plan.stripe_price ? (
-                                            <Badge variant="success">{t('On sale')}</Badge>
-                                        ) : plan.self_serve ? (
-                                            <Badge variant="outline">{t('No Stripe price')}</Badge>
-                                        ) : (
-                                            <span className="text-zinc-500">{t('Assigned by the platform')}</span>
-                                        )}
-                                    </td>
+                                    <td className="px-4 py-3">{checkoutBadge(plan, t)}</td>
                                     <td className="px-4 py-3 text-right">
                                         {plan.slug !== 'free' && plan.tenants === 0 ? (
                                             <Button variant="ghost" size="sm" onClick={() => remove(plan)}>

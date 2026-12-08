@@ -28,10 +28,20 @@ export function FieldError({ message }: { message?: string }) {
 
 type FieldProps = { id: string; label: string; error?: string; hint?: string };
 
-export function TextField({ id, label, error, hint, ...props }: ComponentProps<typeof Input> & FieldProps) {
+export function TextField({
+    id,
+    label,
+    labelAction,
+    error,
+    hint,
+    ...props
+}: ComponentProps<typeof Input> & FieldProps & { labelAction?: ReactNode }) {
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
+            <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={id}>{label}</Label>
+                {labelAction}
+            </div>
             <Input id={id} aria-invalid={Boolean(error)} {...props} />
             {hint ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p> : null}
             <FieldError message={error} />
@@ -133,6 +143,7 @@ export function TextareaField({ id, label, error, hint, ...props }: ComponentPro
 export function SelectField({
     id,
     label,
+    labelAction,
     error,
     hint,
     value,
@@ -151,6 +162,8 @@ export function SelectField({
     allowEmpty?: boolean;
     /** Label for the empty choice when allowEmpty is set (default: All). */
     emptyLabel?: string;
+    /** Optional control beside the label (e.g. external docs link). */
+    labelAction?: ReactNode;
 }) {
     const t = useT();
     // Radix forbids empty SelectItem values; map "" through a sentinel.
@@ -158,7 +171,10 @@ export function SelectField({
     const selected = value === '' && allowEmpty ? emptyValue : value || undefined;
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
+            <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={id}>{label}</Label>
+                {labelAction}
+            </div>
             <Select
                 value={selected}
                 onValueChange={(next) => onChange(next === emptyValue ? '' : next)}

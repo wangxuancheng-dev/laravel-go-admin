@@ -18,6 +18,20 @@ func CatalogPricesEnabled() bool {
 	return false
 }
 
+// CatalogPricesURL is a dashboard link to create or browse catalog prices,
+// or empty when no enabled provider exposes one.
+func CatalogPricesURL() string {
+	for _, p := range module.PaymentProviders() {
+		if p.PricesURL == nil || p.Enabled == nil || !p.Enabled() {
+			continue
+		}
+		if u := strings.TrimSpace(p.PricesURL()); u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
 // CatalogPrices returns active recurring prices from every enabled provider
 // that exposes them. A provider error is ignored so the form still loads.
 // Always returns a non-nil slice for stable Inertia props.

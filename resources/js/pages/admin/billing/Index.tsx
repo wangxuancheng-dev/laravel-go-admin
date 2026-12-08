@@ -117,6 +117,11 @@ export default function BillingIndex({
     const canPay = tenant_managed && canManage && !subscribed && Boolean(pay_options?.length);
     const canWalletPay = tenant_managed && canManage && !subscribed && Boolean(wallet_options?.length);
     const showBalances = tenant_managed && Boolean(wallet_balances?.length);
+    const showStripeCheckout =
+        tenant_managed &&
+        canManage &&
+        stripe_enabled &&
+        (Boolean(offers?.length) || (!subscribed && Boolean(addons?.length)));
 
     return (
         <Page title={t('Billing')}>
@@ -131,7 +136,7 @@ export default function BillingIndex({
                             <Badge variant="secondary">{t(plan.name || plan.slug)}</Badge>
                             {!tenant_managed && (
                                 <span className="text-sm text-zinc-500 dark:text-zinc-400">
-                                    {t('Connect a tenant to subscribe via Stripe.')}
+                                    {t('Connect a tenant to manage billing.')}
                                 </span>
                             )}
                         </div>
@@ -170,15 +175,10 @@ export default function BillingIndex({
                     </CardContent>
                 </Card>
 
-                {tenant_managed && canManage && (stripe_enabled || !canPay) && (
+                {showStripeCheckout ? (
                     <Card>
                         <CardHeader>
-                            <CardTitle>{t('Upgrade')}</CardTitle>
-                            {!stripe_enabled ? (
-                                <CardDescription>{t('Set STRIPE_SECRET_KEY to enable checkout.')}</CardDescription>
-                            ) : !offers?.length ? (
-                                <CardDescription>{t('No plan is on sale yet.')}</CardDescription>
-                            ) : null}
+                            <CardTitle>{t('Subscribe with Stripe')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {!subscribed && addons?.length ? (
@@ -189,7 +189,7 @@ export default function BillingIndex({
                                             <Checkbox
                                                 checked={checkout.data.addons.includes(addon.slug)}
                                                 onCheckedChange={(on) => toggleAddon(addon.slug, on === true)}
-                                                disabled={!stripe_enabled || checkout.processing}
+                                                disabled={checkout.processing}
                                             />
                                             <span>
                                                 {addon.name}
@@ -203,21 +203,23 @@ export default function BillingIndex({
                                     ))}
                                 </div>
                             ) : null}
-                            <div className="flex flex-wrap gap-3">
-                                {(offers ?? []).map((offer) => (
-                                    <Button
-                                        key={offer.slug}
-                                        variant={plan.slug === offer.slug ? 'outline' : 'default'}
-                                        disabled={!stripe_enabled || checkout.processing}
-                                        onClick={() => startCheckout(offer.slug)}
-                                    >
-                                        {t(offer.name)}
-                                    </Button>
-                                ))}
-                            </div>
+                            {offers?.length ? (
+                                <div className="flex flex-wrap gap-3">
+                                    {offers.map((offer) => (
+                                        <Button
+                                            key={offer.slug}
+                                            variant={plan.slug === offer.slug ? 'outline' : 'default'}
+                                            disabled={checkout.processing}
+                                            onClick={() => startCheckout(offer.slug)}
+                                        >
+                                            {t(offer.name)}
+                                        </Button>
+                                    ))}
+                                </div>
+                            ) : null}
                         </CardContent>
                     </Card>
-                )}
+                ) : null}
 
                 {canPay && (
                     <Card>

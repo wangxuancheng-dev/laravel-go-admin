@@ -89,9 +89,10 @@ func formProps(r *web.Request, plan *models.Plan) inertia.Props {
 		prices = payments.EnsureCatalogPrice(r, prices, plan.StripePrice)
 	}
 	return inertia.Props{
-		"plan":          plan,
-		"plans":         features.Catalog(r),
-		"stripe_prices": prices,
+		"plan":              plan,
+		"plans":             features.Catalog(r),
+		"stripe_prices":     prices,
+		"stripe_prices_url": payments.CatalogPricesURL(),
 	}
 }
 

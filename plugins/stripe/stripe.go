@@ -48,14 +48,29 @@ func (c Config) Enabled() bool {
 	return c.SecretKey != ""
 }
 
+// dashboardBase is the Stripe Dashboard root, with /test/ when the secret
+// key is a test key (sk_test… / rk_test…).
+func (c Config) dashboardBase() string {
+	base := "https://dashboard.stripe.com/"
+	if strings.HasPrefix(c.SecretKey, "sk_test") || strings.HasPrefix(c.SecretKey, "rk_test") {
+		base += "test/"
+	}
+	return base
+}
+
 // CustomerURL links to the customer in the Stripe dashboard, in test mode
 // when the secret key is a test key.
 func (c Config) CustomerURL(customerID string) string {
-	base := "https://dashboard.stripe.com/"
-	if strings.HasPrefix(c.SecretKey, "sk_test_") || strings.HasPrefix(c.SecretKey, "rk_test_") {
-		base += "test/"
+	return c.dashboardBase() + "customers/" + url.PathEscape(customerID)
+}
+
+// PricesURL links to the Prices list in the Stripe dashboard so operators
+// can create catalog prices for plans and add-ons. Empty when Stripe is off.
+func (c Config) PricesURL() string {
+	if !c.Enabled() {
+		return ""
 	}
-	return base + "customers/" + url.PathEscape(customerID)
+	return c.dashboardBase() + "prices"
 }
 
 type Session struct {

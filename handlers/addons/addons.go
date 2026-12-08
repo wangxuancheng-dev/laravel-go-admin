@@ -82,7 +82,12 @@ func formProps(r *web.Request, addon *models.PlanAddon, addons []models.PlanAddo
 	if addon != nil {
 		prices = payments.EnsureCatalogPrice(r, prices, addon.StripePrice)
 	}
-	return inertia.Props{"addon": addon, "addons": addons, "stripe_prices": prices}
+	return inertia.Props{
+		"addon":             addon,
+		"addons":            addons,
+		"stripe_prices":     prices,
+		"stripe_prices_url": payments.CatalogPricesURL(),
+	}
 }
 
 func Index(r *web.Request) *web.Response {

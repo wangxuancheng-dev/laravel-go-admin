@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
+import { PaymentProductsLink } from '@/components/payment-products-link';
+import { StripePricesLink } from '@/components/stripe-prices-link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
@@ -25,10 +27,12 @@ export default function PlanForm({
     plan,
     plans,
     stripe_prices = [],
+    stripe_prices_url = '',
 }: {
     plan: Plan | null;
     plans: Plan[];
     stripe_prices?: StripePriceOption[];
+    stripe_prices_url?: string;
 }) {
     const t = useT();
     const currencies = useCurrencies();
@@ -132,7 +136,7 @@ export default function PlanForm({
                             hint={
                                 plan
                                     ? undefined
-                                    : t("Tenants and Stripe refer to the plan by it; it can't change later.")
+                                    : t("Tenants and billing refer to the plan by it; it can't change later.")
                             }
                             value={form.data.slug}
                             onChange={(e) => form.setData('slug', e.target.value)}
@@ -149,23 +153,13 @@ export default function PlanForm({
                                 error={form.errors.based_on}
                             />
                         )}
-                        <SelectField
-                            id="stripe_price"
-                            label={t('Stripe price')}
-                            hint={t('Selecting a price fills the payment currency.')}
-                            value={form.data.stripe_price}
-                            onChange={setStripePrice}
-                            options={stripePriceOptions}
-                            allowEmpty
-                            emptyLabel={t('None')}
-                            error={form.errors.stripe_price}
-                        />
                         <div className="grid gap-4 sm:grid-cols-2">
                             <TextField
                                 id="pay_amount"
                                 type="number"
                                 min={0}
                                 label={t('Payment price')}
+                                labelAction={<PaymentProductsLink />}
                                 hint={t('Whole currency units for one period; 0 turns payment products off.')}
                                 value={form.data.pay_amount}
                                 onChange={(e) => form.setData('pay_amount', e.target.value)}
@@ -201,11 +195,23 @@ export default function PlanForm({
                                 />
                             ) : null}
                         </div>
+                        <SelectField
+                            id="stripe_price"
+                            label={t('Stripe price')}
+                            labelAction={<StripePricesLink href={stripe_prices_url} />}
+                            hint={t('Selecting a price fills the payment currency.')}
+                            value={form.data.stripe_price}
+                            onChange={setStripePrice}
+                            options={stripePriceOptions}
+                            allowEmpty
+                            emptyLabel={t('None')}
+                            error={form.errors.stripe_price}
+                        />
                         <SwitchField
                             id="self_serve"
                             label={t('Offer at checkout')}
                             description={t(
-                                'Tenants can subscribe to it themselves; it needs a Stripe price or a payment price.',
+                                'Tenants can buy it themselves; it needs a Stripe price or a payment price.',
                             )}
                             checked={form.data.self_serve}
                             onCheckedChange={(checked) => form.setData('self_serve', checked)}

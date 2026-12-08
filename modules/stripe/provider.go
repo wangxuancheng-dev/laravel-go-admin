@@ -27,6 +27,7 @@ var provider = module.PaymentProvider{
 	Prices:           prices,
 	Price:            price,
 	CustomerURL:      func(customerID string) string { return stripeplugin.FromEnv().CustomerURL(customerID) },
+	PricesURL:        func() string { return stripeplugin.FromEnv().PricesURL() },
 }
 
 // checkout reads the add-ons from Params: addon_slugs and addon_prices are

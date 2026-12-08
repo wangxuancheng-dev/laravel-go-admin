@@ -38,6 +38,27 @@ func TestVerifyAndParseAcceptsAnyMatchingV1Signature(t *testing.T) {
 	}
 }
 
+func TestDashboardURLs(t *testing.T) {
+	live := stripe.Config{SecretKey: "sk_live_x"}
+	if got := live.CustomerURL("cus_1"); got != "https://dashboard.stripe.com/customers/cus_1" {
+		t.Fatalf("live customer=%q", got)
+	}
+	if got := live.PricesURL(); got != "https://dashboard.stripe.com/prices" {
+		t.Fatalf("live prices=%q", got)
+	}
+
+	test := stripe.Config{SecretKey: "sk_test"}
+	if got := test.CustomerURL("cus_1"); got != "https://dashboard.stripe.com/test/customers/cus_1" {
+		t.Fatalf("test customer=%q", got)
+	}
+	if got := test.PricesURL(); got != "https://dashboard.stripe.com/test/prices" {
+		t.Fatalf("test prices=%q", got)
+	}
+	if got := (stripe.Config{}).PricesURL(); got != "" {
+		t.Fatalf("off prices=%q", got)
+	}
+}
+
 func TestListPricesAndGetPrice(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

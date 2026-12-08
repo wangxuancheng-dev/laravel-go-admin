@@ -168,6 +168,8 @@ type PaymentProvider struct {
 	PayoutConfirm func(r *web.Request) (PaymentNotifyResult, error)
 	Portal        func(ctx context.Context, customerID, returnURL string) (PaymentCheckoutResult, error)
 	CustomerURL   func(customerID string) string
+	// PricesURL links to the provider dashboard price list (create / browse).
+	PricesURL func() string
 	// Invoices lists the customer's invoices, newest first.
 	Invoices func(ctx context.Context, customerID string) ([]PaymentInvoice, error)
 	// Prices lists active recurring catalog prices for plan / add-on selects.

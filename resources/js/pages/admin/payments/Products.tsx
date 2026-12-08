@@ -482,6 +482,11 @@ export default function ProductsIndex({
                             value={form.data.scope_use}
                             onChange={(value) => form.setData('scope_use', value)}
                             options={scopeOptions}
+                            hint={
+                                form.data.scope_use === 'billing' || form.data.scope_use === 'both'
+                                    ? t('Amount and currency must match the plan payment price.')
+                                    : undefined
+                            }
                             error={form.errors.scope_use}
                         />
                         <TextField
