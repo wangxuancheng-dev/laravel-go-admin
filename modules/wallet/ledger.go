@@ -3,6 +3,7 @@ package wallet
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -65,6 +66,34 @@ func Credit(ctx context.Context, p Posting) (bool, error) { return post(ctx, Kin
 
 // Debit takes money out of the wallet; it reports false when Key was posted before.
 func Debit(ctx context.Context, p Posting) (bool, error) { return post(ctx, KindDebit, p) }
+
+// Reverse undoes a debit posting by key (restores balance and removes the
+// entry) so a failed cross-database follow-up can retry the same key. Missing
+// keys are a no-op; non-debit keys are refused.
+func Reverse(ctx context.Context, key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil
+	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		entry, err := model.Query[Entry]().Where("key", "=", key).First(ctx)
+		if db.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if entry.Kind != KindDebit {
+			return fmt.Errorf("wallet: reverse requires a debit key")
+		}
+		if _, err := db.Table("wallet_accounts").WhereEq("id", entry.AccountID).
+			Increment(ctx, "balance", entry.Amount); err != nil {
+			return err
+		}
+		_, err = db.Table("wallet_entries").WhereEq("id", entry.ID).Delete(ctx)
+		return err
+	})
+}
 
 func post(ctx context.Context, kind string, p Posting) (bool, error) {
 	if p.Amount <= 0 {

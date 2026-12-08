@@ -1,5 +1,6 @@
 // Package billing is the tenant “My plan” UI: checkout and portal go through
-// the payments core (Stripe is today's provider).
+// the payments core (Stripe is today's provider). Payment-product and wallet
+// balance renewals share Renew; wallet is a named dependency for debiting.
 package billing
 
 import (

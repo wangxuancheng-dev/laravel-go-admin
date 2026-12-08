@@ -1,0 +1,206 @@
+package feature_test
+
+import (
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/internal/tenancy"
+	"app/modules/payments"
+	"app/modules/wallet"
+)
+
+func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client.FreezeSecond()
+	tenant := provisionAcme(t, client)
+	onPlan(t, client, &tenant, "free")
+	priceProPlan(t, client, 100, "VND")
+
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 100, Amount: 20000,
+		Key: "seed-billing-wallet", Note: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := acmeOwner(t, client)
+	acme.Get(acmeURL+"/billing").AssertOK().
+		AssertProp("wallet_options.0.slug", "pro").
+		AssertProp("wallet_options.0.amount", 100).
+		AssertProp("wallet_options.0.scale", 100)
+
+	acme.WithHeader("Idempotency-Key", "wallet-renew-1").
+		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/billing")
+
+	renewed := acmeTenant(t, client)
+	if renewed.Plan != "pro" || renewed.PlanExpiresAt == nil {
+		t.Fatalf("tenant = %s until %v", renewed.Plan, renewed.PlanExpiresAt)
+	}
+	if d := time.Until(*renewed.PlanExpiresAt); d < 29*24*time.Hour || d > 31*24*time.Hour {
+		t.Fatalf("plan runs %s, want about 30 days", d)
+	}
+
+	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 10000 {
+		t.Fatalf("balance = %d, want 10000", account.Balance)
+	}
+
+	payment, err := model.Query[payments.Payment]().Where("idempotency_key", "=", "billing-wallet:acme:wallet-renew-1").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payment.Provider != "wallet" || payment.Status != payments.StatusPaid || payment.Amount != 10000 {
+		t.Fatalf("payment = %+v", payment)
+	}
+	if payment.BillingAppliedAt == nil {
+		t.Fatal("expected billing_applied_at")
+	}
+
+	// Same idempotency key does not debit or extend again.
+	firstExpiry := *renewed.PlanExpiresAt
+	acme.WithHeader("Idempotency-Key", "wallet-renew-1").
+		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/billing")
+	if again := acmeTenant(t, client); !again.PlanExpiresAt.Equal(firstExpiry) {
+		t.Fatalf("duplicate renew moved expiry to %v", again.PlanExpiresAt)
+	}
+	account, err = model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 10000 {
+		t.Fatalf("balance after duplicate = %d", account.Balance)
+	}
+
+	// A new payment extends from the current expiry.
+	acme.WithHeader("Idempotency-Key", "wallet-renew-2").
+		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/billing")
+	stacked := acmeTenant(t, client)
+	if want := firstExpiry.AddDate(0, 0, 30); !stacked.PlanExpiresAt.Equal(want) {
+		t.Fatalf("expires %v, want %v", stacked.PlanExpiresAt, want)
+	}
+	account, err = model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 0 {
+		t.Fatalf("balance after second renew = %d", account.Balance)
+	}
+}
+
+func TestBillingWalletRenewRequiresEnoughBalance(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	onPlan(t, client, &tenant, "free")
+	priceProPlan(t, client, 100, "VND")
+
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 100, Amount: 5000,
+		Key: "seed-billing-wallet-short", Note: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := acmeOwner(t, client)
+	acme.Get(acmeURL + "/billing").AssertOK().AssertPropMissing("wallet_options.0")
+	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertInvalid("plan")
+
+	if n, err := model.Query[payments.Payment]().Where("provider", "=", "wallet").Count(client.Context()); err != nil || n != 0 {
+		t.Fatalf("wallet payments = %d, %v", n, err)
+	}
+	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account.Balance != 5000 {
+		t.Fatalf("balance = %d", account.Balance)
+	}
+}
+
+func TestBillingWalletRenewStartsNowWhenSwitchingPlans(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client.FreezeSecond()
+	tenant := provisionAcme(t, client)
+	later := date.Now(client.Context()).Add(20 * 24 * time.Hour)
+	if _, err := db.Table("tenants").WhereEq("id", tenant.ID).Update(client.Context(), db.Values{
+		"plan": "enterprise", "plan_expires_at": later, "trial_ends_at": nil,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	priceProPlan(t, client, 50, "VND")
+
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 1, Amount: 50,
+		Key: "seed-billing-wallet-switch", Note: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := acmeOwner(t, client)
+	acme.WithHeader("Idempotency-Key", "wallet-switch-pro").
+		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/billing")
+
+	switched := acmeTenant(t, client)
+	if switched.Plan != "pro" || switched.PlanExpiresAt == nil {
+		t.Fatalf("tenant = %s until %v", switched.Plan, switched.PlanExpiresAt)
+	}
+	want := date.Now(client.Context()).AddDate(0, 0, 30)
+	if !switched.PlanExpiresAt.Equal(want) {
+		t.Fatalf("expires %v, want %v (from now, not leftover enterprise time)", switched.PlanExpiresAt, want)
+	}
+}
+
+func TestBillingWalletCheckoutRejectsProductComboAndStripeSub(t *testing.T) {
+	registerFakePay()
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	onPlan(t, client, &tenant, "free")
+	priceProPlan(t, client, 100, "VND")
+	product := seedFakePayProduct(t, client, payments.ScopeBilling)
+
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 100, Amount: 10000,
+		Key: "seed-billing-wallet-combo", Note: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := acmeOwner(t, client)
+	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{
+		"plan": "pro", "wallet": true, "product_id": product.ID,
+	}).AssertInvalid("product_id")
+
+	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).
+		Update(client.Context(), db.Values{"stripe_subscription_id": "sub_wallet"}); err != nil {
+		t.Fatal(err)
+	}
+	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertInvalid("plan")
+}

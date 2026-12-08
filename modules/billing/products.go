@@ -166,16 +166,22 @@ func Renew(ctx context.Context, e payments.Paid) error {
 	if e.Payment.BillingAppliedAt != nil {
 		return nil
 	}
-	platform := tenancy.Platform(ctx)
-	features.EnsureLoaded(platform)
-	tenant, err := renewalTenant(platform, meta)
+	return applyProductRenewal(tenancy.Platform(ctx), e.Payment)
+}
+
+// applyProductRenewal claims a paid billing payment and extends the plan.
+// ctx must already target the platform database (no further Platform rebind).
+func applyProductRenewal(ctx context.Context, payment payments.Payment) error {
+	meta := payment.Meta()
+	features.EnsureLoaded(ctx)
+	tenant, err := renewalTenant(ctx, meta)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return nil
 		}
 		return err
 	}
-	if !e.Payment.CreatedAt.IsZero() && tenant.CreatedAt.After(e.Payment.CreatedAt) {
+	if !payment.CreatedAt.IsZero() && tenant.CreatedAt.After(payment.CreatedAt) {
 		return nil
 	}
 	plan := features.NormalizePlan(meta["plan"])
@@ -186,10 +192,10 @@ func Renew(ctx context.Context, e payments.Paid) error {
 	if days <= 0 {
 		days = defaultPayDays
 	}
-	return db.Transaction(platform, func(tx context.Context) error {
+	return db.Transaction(ctx, func(tx context.Context) error {
 		now := date.Now(tx)
 		claimed, err := db.Table("payments").
-			WhereEq("id", e.Payment.ID).
+			WhereEq("id", payment.ID).
 			WhereNull("billing_applied_at").
 			Update(tx, db.Values{"billing_applied_at": now, "updated_at": now})
 		if err != nil {

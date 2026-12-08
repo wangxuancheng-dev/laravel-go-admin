@@ -2,7 +2,8 @@
 // core: a paid collect credits it, a finished payout or a refund debits it.
 // Platform ops can post a manual credit or debit on a tenant's ledger, and
 // tenants can request deposits or withdrawals that platform reviews without a
-// live payment. It imports the payment core and nothing imports it but bootstrap.
+// live payment. It imports the payment core; bootstrap and billing (plan
+// renewals that debit the ledger) import it.
 package wallet
 
 import (

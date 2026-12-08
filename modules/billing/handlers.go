@@ -33,11 +33,13 @@ func ShowPlan(r *web.Request) *web.Response {
 
 // CheckoutForm starts a plan purchase. Without ProductID the plan is bought
 // as a Stripe subscription; with one, a single payment through that platform
-// payment product buys the plan's PayDays.
+// payment product buys the plan's PayDays. Wallet debits the tenant balance
+// for the same priced period without a channel charge.
 type CheckoutForm struct {
 	Plan      string   `json:"plan" transform:"lowercase"`
 	Addons    []string `json:"addons"`
 	ProductID int64    `json:"product_id"`
+	Wallet    bool     `json:"wallet"`
 }
 
 func (f *CheckoutForm) Rules() validation.Rules {
@@ -49,7 +51,7 @@ func (f *CheckoutForm) Rules() validation.Rules {
 }
 
 func (f *CheckoutForm) addonOK(ctx context.Context, field validation.Field) error {
-	if f.ProductID > 0 {
+	if f.ProductID > 0 || f.Wallet {
 		return field.Fail("Add-ons are only sold with a Stripe subscription.")
 	}
 	return addonOK(ctx, field)
@@ -59,6 +61,9 @@ func (f *CheckoutForm) productOK(ctx context.Context, field validation.Field) er
 	if f.ProductID == 0 {
 		return nil
 	}
+	if f.Wallet {
+		return field.Fail("Choose wallet or a payment product, not both.")
+	}
 	if _, ok := payProduct(ctx, f.ProductID); !ok {
 		return field.Fail("This payment method can't be used for billing.")
 	}
@@ -66,6 +71,9 @@ func (f *CheckoutForm) productOK(ctx context.Context, field validation.Field) er
 }
 
 func (f *CheckoutForm) checkoutOK(ctx context.Context, field validation.Field) error {
+	if f.Wallet {
+		return walletCheckoutOK(ctx, field)
+	}
 	if f.ProductID == 0 {
 		return checkoutOK(ctx, field)
 	}
@@ -204,9 +212,13 @@ func Show(r *web.Request) *web.Response {
 	}
 	var payOptions []payOption
 	var payMethods []payMethod
+	var walletOptions []walletOption
 	if tenantManaged && !subscribed {
 		var err error
 		if payOptions, payMethods, err = payChoices(r); err != nil {
+			return web.Fail(err)
+		}
+		if walletOptions, err = walletChoices(r); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -221,6 +233,7 @@ func Show(r *web.Request) *web.Response {
 		"stripe_customer": stripeCustomer,
 		"pay_options":     payOptions,
 		"pay_methods":     payMethods,
+		"wallet_options":  walletOptions,
 	})
 }
 
@@ -247,6 +260,9 @@ func Checkout(r *web.Request) *web.Response {
 	form, err := r.Validate[CheckoutForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.Wallet {
+		return checkoutWithWallet(r, form)
 	}
 	if form.ProductID > 0 {
 		return checkoutWithProduct(r, form)

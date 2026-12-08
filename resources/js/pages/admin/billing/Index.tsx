@@ -13,6 +13,7 @@ type PlanOption = { slug: string; name: string };
 type AddonOption = PlanOption & { description: string };
 type PayOption = PlanOption & { amount: number; currency: string; days: number };
 type PayMethod = { id: number; name: string; provider: string; currency: string };
+type WalletOption = PayOption & { scale: number };
 
 type Props = {
     plan: PlanOption;
@@ -25,6 +26,7 @@ type Props = {
     stripe_customer: string | null;
     pay_options: PayOption[] | null;
     pay_methods: PayMethod[] | null;
+    wallet_options: WalletOption[] | null;
 };
 
 export default function BillingIndex({
@@ -38,26 +40,40 @@ export default function BillingIndex({
     stripe_customer,
     pay_options,
     pay_methods,
+    wallet_options,
 }: Props) {
     const t = useT();
     const base = useBase();
     const canManage = useCan()('billing.manage');
-    const checkout = useForm<{ plan: string; addons: string[]; product_id: number }>({
+    const checkout = useForm<{ plan: string; addons: string[]; product_id: number; wallet: boolean }>({
         plan: '',
         addons: [],
         product_id: 0,
+        wallet: false,
     });
     const { busy, run } = useVisitLock();
 
     function startCheckout(target: string) {
         if (checkout.processing) return;
-        checkout.transform((data) => ({ ...data, plan: target, product_id: 0 }));
+        checkout.transform((data) => ({ ...data, plan: target, product_id: 0, wallet: false }));
         checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
     }
 
     function payWith(target: string, productId: number) {
         if (checkout.processing) return;
-        checkout.transform((data) => ({ ...data, plan: target, addons: [], product_id: productId }));
+        checkout.transform((data) => ({
+            ...data,
+            plan: target,
+            addons: [],
+            product_id: productId,
+            wallet: false,
+        }));
+        checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
+    }
+
+    function payWithWallet(target: string) {
+        if (checkout.processing) return;
+        checkout.transform((data) => ({ ...data, plan: target, addons: [], product_id: 0, wallet: true }));
         checkout.post(`${base}/billing/checkout`, { preserveScroll: true });
     }
 
@@ -69,6 +85,7 @@ export default function BillingIndex({
     }
 
     const canPay = tenant_managed && canManage && !subscribed && Boolean(pay_options?.length);
+    const canWalletPay = tenant_managed && canManage && !subscribed && Boolean(wallet_options?.length);
 
     return (
         <Page title={t('Billing')}>
@@ -184,6 +201,27 @@ export default function BillingIndex({
                                     </div>
                                 );
                             })}
+                        </CardContent>
+                    </Card>
+                )}
+
+                {canWalletPay && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Pay with balance')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap gap-3">
+                            {(wallet_options ?? []).map((option) => (
+                                <Button
+                                    key={`wallet:${option.slug}:${option.scale}`}
+                                    variant={plan.slug === option.slug ? 'outline' : 'default'}
+                                    disabled={checkout.processing}
+                                    onClick={() => payWithWallet(option.slug)}
+                                >
+                                    {t(option.name)} · {option.amount.toLocaleString()} {option.currency.toUpperCase()}{' '}
+                                    / {option.days} {t('days')}
+                                </Button>
+                            ))}
                         </CardContent>
                     </Card>
                 )}

@@ -129,6 +129,31 @@ func TestDebitRefusesInsufficientBalance(t *testing.T) {
 	client.AssertDatabaseMissing("wallet_entries", db.Values{"key": "insufficient-debit"})
 }
 
+func TestReverseUndoesADebitKey(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com")
+	ctx := client.Context()
+	if _, err := wallet.Credit(ctx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 1000, Key: "reverse-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Debit(ctx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 400, Key: "reverse-debit",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wallet.Reverse(ctx, "reverse-debit"); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(t, client, "CNY"); got != 1000 {
+		t.Fatalf("balance = %d, want 1000", got)
+	}
+	client.AssertDatabaseMissing("wallet_entries", db.Values{"key": "reverse-debit"})
+	if err := wallet.Reverse(ctx, "reverse-debit"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
