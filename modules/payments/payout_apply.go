@@ -55,6 +55,9 @@ func findPayoutForUpdate(ctx context.Context, update module.PaymentUpdate) (Payo
 
 func markPayoutSucceed(ctx context.Context, payout Payout, update module.PaymentUpdate) (Payout, error) {
 	if payout.Status == PayoutSucceed {
+		if err := runPayoutSucceedHooks(ctx, payout); err != nil {
+			return payout, err
+		}
 		return payout, nil
 	}
 	if payout.Status != PayoutPending && payout.Status != PayoutProcessing {
@@ -76,7 +79,14 @@ func markPayoutSucceed(ctx context.Context, payout Payout, update module.Payment
 		return Payout{}, err
 	}
 	if n == 0 {
-		return payoutAfterCASMiss(ctx, payout.ID, PayoutSucceed)
+		payout, err := payoutAfterCASMiss(ctx, payout.ID, PayoutSucceed)
+		if err != nil {
+			return payout, err
+		}
+		if err := runPayoutSucceedHooks(ctx, payout); err != nil {
+			return payout, err
+		}
+		return payout, nil
 	}
 	payout.Status = PayoutSucceed
 	payout.FinishedAt = &now
@@ -87,11 +97,17 @@ func markPayoutSucceed(ctx context.Context, payout Payout, update module.Payment
 		payout.Metadata = meta
 	}
 	events.Publish(ctx, PayoutSucceedEvent{Payout: payout})
+	if err := runPayoutSucceedHooks(ctx, payout); err != nil {
+		return payout, err
+	}
 	return payout, nil
 }
 
 func markPayoutFailed(ctx context.Context, payout Payout, update module.PaymentUpdate) (Payout, error) {
 	if payout.Status == PayoutFailed {
+		if err := runPayoutFailedHooks(ctx, payout); err != nil {
+			return payout, err
+		}
 		return payout, nil
 	}
 	if payout.Status != PayoutPending && payout.Status != PayoutProcessing {
@@ -110,7 +126,14 @@ func markPayoutFailed(ctx context.Context, payout Payout, update module.PaymentU
 		return Payout{}, err
 	}
 	if n == 0 {
-		return payoutAfterCASMiss(ctx, payout.ID, PayoutFailed)
+		payout, err := payoutAfterCASMiss(ctx, payout.ID, PayoutFailed)
+		if err != nil {
+			return payout, err
+		}
+		if err := runPayoutFailedHooks(ctx, payout); err != nil {
+			return payout, err
+		}
+		return payout, nil
 	}
 	payout.Status = PayoutFailed
 	payout.FinishedAt = &now
@@ -118,6 +141,9 @@ func markPayoutFailed(ctx context.Context, payout Payout, update module.PaymentU
 		payout.Metadata = meta
 	}
 	events.Publish(ctx, PayoutFailedEvent{Payout: payout})
+	if err := runPayoutFailedHooks(ctx, payout); err != nil {
+		return payout, err
+	}
 	return payout, nil
 }
 

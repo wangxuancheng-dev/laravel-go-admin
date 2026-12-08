@@ -24,6 +24,10 @@ type PayoutInput struct {
 	Metadata       map[string]string
 	CallbackURL    string
 	Params         map[string]string
+	// AfterInsert runs after the pending payout row exists and before the
+	// provider is called, so callers can attach the id (wallet withdrawals)
+	// before money moves on the channel.
+	AfterInsert func(context.Context, Payout) error
 }
 
 // CreatePayout inserts a pending payout, asks the provider to create it, and
@@ -59,6 +63,11 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 		if existing.Status != PayoutPending && existing.Status != PayoutProcessing {
 			return existing, module.PaymentPayoutResult{}, fmt.Errorf("payments: idempotency key already finished")
 		}
+		if in.AfterInsert != nil {
+			if err := in.AfterInsert(ctx, existing); err != nil {
+				return existing, module.PaymentPayoutResult{}, err
+			}
+		}
 		return payoutPending(ctx, provider, existing, in)
 	}
 	if !db.IsNotFound(err) {
@@ -78,6 +87,11 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 	}
 	if err := model.Create(ctx, &payout); err != nil {
 		return Payout{}, module.PaymentPayoutResult{}, err
+	}
+	if in.AfterInsert != nil {
+		if err := in.AfterInsert(ctx, payout); err != nil {
+			return payout, module.PaymentPayoutResult{}, err
+		}
 	}
 	return payoutPending(ctx, provider, payout, in)
 }

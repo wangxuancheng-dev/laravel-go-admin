@@ -16,18 +16,56 @@ import (
 	"app/modules/payments"
 )
 
-// listeners feed the ledger from the payment core's events.
+func init() {
+	// Settlement hooks fail the channel notify when ledger work fails so the
+	// provider retries. Event listeners keep in-process Publish paths working
+	// (tests, admin tools); posting keys make the double path idempotent.
+	payments.OnPaid(func(ctx context.Context, p payments.Payment) error {
+		return creditPaid(ctx, p)
+	})
+	payments.OnPayoutSucceed(func(ctx context.Context, p payments.Payout) error {
+		return settlePayoutSucceed(ctx, p)
+	})
+	payments.OnPayoutFailed(func(ctx context.Context, p payments.Payout) error {
+		return settlePayoutFailed(ctx, p)
+	})
+}
+
+// listeners keep events.Publish callers working alongside OnPaid/OnPayout hooks.
 var listeners = []laravel.Listener{
-	laravel.Listen(creditPaid),
-	laravel.Listen(debitPayout),
-	laravel.Listen(reopenFailedWithdrawal),
+	laravel.Listen(func(ctx context.Context, e payments.Paid) error {
+		return creditPaid(ctx, e.Payment)
+	}),
+	laravel.Listen(func(ctx context.Context, e payments.PayoutSucceedEvent) error {
+		return settlePayoutSucceed(ctx, e.Payout)
+	}),
+	laravel.Listen(func(ctx context.Context, e payments.PayoutFailedEvent) error {
+		return settlePayoutFailed(ctx, e.Payout)
+	}),
 	laravel.Listen(debitRefund),
+}
+
+// debitRefund takes refunded money back out once the channel confirms the
+// refund. Pending and rejected refunds leave the ledger alone.
+func debitRefund(ctx context.Context, e payments.Refunded) error {
+	r := e.Refund
+	if r.Status != payments.RefundSucceeded {
+		return nil
+	}
+	if e.Payment.Source == "billing" {
+		return nil
+	}
+	ref := fmt.Sprintf("payment:%d", e.Payment.ID)
+	_, err := Debit(ctx, Posting{
+		Currency: e.Payment.Currency, Scale: paymentScale(e.Payment.AmountScale, e.Payment.Provider), Amount: r.Amount,
+		Key: fmt.Sprintf("refund:%d", r.ID), Ref: ref, Note: "Refund",
+	})
+	return err
 }
 
 // creditPaid credits a paid collect, and debits the channel's fee when its
 // callback reported one. A workspace's own billing payments aren't its money.
-func creditPaid(ctx context.Context, e payments.Paid) error {
-	p := e.Payment
+func creditPaid(ctx context.Context, p payments.Payment) error {
 	if p.Source == "billing" {
 		return nil
 	}
@@ -47,10 +85,10 @@ func creditPaid(ctx context.Context, e payments.Paid) error {
 	return err
 }
 
-// debitPayout takes a finished payout out of the wallet.
-func debitPayout(ctx context.Context, e payments.PayoutSucceedEvent) error {
-	p := e.Payout
+func settlePayoutSucceed(ctx context.Context, p payments.Payout) error {
 	if p.Source == "wallet_withdrawal" {
+		// Channel withdrawals reserve (debit) at approve; this is a no-op when
+		// the hold already posted under withdrawal:{id}.
 		return debitWithdrawalPayout(ctx, p)
 	}
 	tenantCtx, err := enterPayoutTenant(ctx, p)
@@ -63,6 +101,10 @@ func debitPayout(ctx context.Context, e payments.PayoutSucceedEvent) error {
 		Key: ref + ":succeed", Ref: ref, Note: noteFor(p.Provider, p.Source, p.SourceID),
 	})
 	return err
+}
+
+func settlePayoutFailed(ctx context.Context, p payments.Payout) error {
+	return reopenFailedWithdrawal(ctx, p)
 }
 
 func debitWithdrawalPayout(ctx context.Context, payout payments.Payout) error {
@@ -94,8 +136,7 @@ func debitWithdrawalPayout(ctx context.Context, payout payments.Payout) error {
 	return err
 }
 
-func reopenFailedWithdrawal(ctx context.Context, e payments.PayoutFailedEvent) error {
-	payout := e.Payout
+func reopenFailedWithdrawal(ctx context.Context, payout payments.Payout) error {
 	if payout.Source != "wallet_withdrawal" {
 		return nil
 	}
@@ -103,15 +144,42 @@ func reopenFailedWithdrawal(ctx context.Context, e payments.PayoutFailedEvent) e
 	if err != nil || id < 1 {
 		return fmt.Errorf("wallet: invalid withdrawal payout source %q", payout.SourceID)
 	}
+	platform := tenancy.Platform(ctx)
+	row, err := model.Find[WithdrawalRequest](platform, id)
+	if err != nil {
+		return err
+	}
+	if row.Status != WithdrawalApproved || row.PayoutID == nil || *row.PayoutID != payout.ID {
+		return nil
+	}
+	tenantCtx, err := enterTenant(ctx, row.TenantID)
+	if err != nil {
+		return err
+	}
+	if err := releaseWithdrawalHoldIfPosted(tenantCtx, row, ""); err != nil {
+		return err
+	}
 	_, err = db.Table("wallet_withdrawal_requests").
 		WhereEq("id", id).
 		WhereEq("status", WithdrawalApproved).
 		WhereEq("payout_id", payout.ID).
-		Update(tenancy.Platform(ctx), db.Values{
+		Update(platform, db.Values{
 			"status": WithdrawalPending, "payout_id": nil,
 			"review_note": "", "reviewed_by": "", "reviewed_at": nil,
 			"updated_at": date.Now(ctx),
 		})
+	return err
+}
+
+func releaseWithdrawalHoldIfPosted(tenantCtx context.Context, row WithdrawalRequest, actor string) error {
+	n, err := db.Table("wallet_entries").WhereEq("key", fmt.Sprintf("withdrawal:%d", row.ID)).Count(tenantCtx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return nil
+	}
+	_, err = releaseWithdrawalHold(tenantCtx, row, actor)
 	return err
 }
 
@@ -133,25 +201,6 @@ func enterTenant(ctx context.Context, tenantID int64) (context.Context, error) {
 		return nil, err
 	}
 	return tenancy.Enter(ctx, tenant)
-}
-
-// debitRefund takes refunded money back out once the channel confirms the
-// refund. Pending and rejected refunds leave the ledger alone, so a
-// rejection never needs a credit-back.
-func debitRefund(ctx context.Context, e payments.Refunded) error {
-	r := e.Refund
-	if r.Status != payments.RefundSucceeded {
-		return nil
-	}
-	if e.Payment.Source == "billing" {
-		return nil
-	}
-	ref := fmt.Sprintf("payment:%d", e.Payment.ID)
-	_, err := Debit(ctx, Posting{
-		Currency: e.Payment.Currency, Scale: paymentScale(e.Payment.AmountScale, e.Payment.Provider), Amount: r.Amount,
-		Key: fmt.Sprintf("refund:%d", r.ID), Ref: ref, Note: "Refund",
-	})
-	return err
 }
 
 func paymentScale(stored int64, provider string) int64 {

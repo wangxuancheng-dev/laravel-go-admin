@@ -145,8 +145,8 @@ func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bal.Balance != 100000 {
-		t.Fatalf("balance = %d, want unchanged 100000 before payout succeeds", bal.Balance)
+	if bal.Balance != 60000 {
+		t.Fatalf("balance = %d, want 60000 after approve reserves the withdrawal", bal.Balance)
 	}
 	payout, err := model.Find[payments.Payout](platform, *updated.PayoutID)
 	if err != nil {
@@ -158,7 +158,7 @@ func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bal.Balance != 60000 {
-		t.Fatalf("balance = %d, want 60000 after payout succeeds", bal.Balance)
+		t.Fatalf("balance = %d, want still 60000 after succeed (hold already posted)", bal.Balance)
 	}
 }
 

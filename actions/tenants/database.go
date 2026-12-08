@@ -147,6 +147,8 @@ type tenantIdentity struct {
 func (tenantIdentity) TableName() string { return "tenant_identity" }
 
 // stampIdentity records which platform tenant owns this database.
+// An existing stamp for a different tenant is refused so a mistaken migrate
+// cannot relabel someone else's restored copy.
 func stampIdentity(ctx context.Context, tenant models.Tenant) error {
 	now := date.Now(ctx)
 	existing, err := model.Query[tenantIdentity]().First(ctx)
@@ -158,9 +160,10 @@ func stampIdentity(ctx context.Context, tenant models.Tenant) error {
 			TenantID: tenant.ID, Code: tenant.Code, CreatedAt: now, UpdatedAt: now,
 		})
 	}
-	return model.Update(ctx, &existing, db.Values{
-		"tenant_id": tenant.ID, "code": tenant.Code, "updated_at": now,
-	})
+	if existing.TenantID != tenant.ID || existing.Code != tenant.Code {
+		return fmt.Errorf("database already stamped for tenant %s (#%d)", existing.Code, existing.TenantID)
+	}
+	return model.Update(ctx, &existing, db.Values{"updated_at": now})
 }
 
 // checkTenantDatabase opens dsn on a connection of its own, so a bad URL never

@@ -172,15 +172,6 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if err != nil {
 		return err
 	}
-	minor := payments.ScaleAmount(row.Amount, row.Scale)
-	if err := ensureBalance(tenantCtx, row.Currency, row.Scale, minor); err != nil {
-		return err
-	}
-
-	if payoutProductID != nil && !IsCryptoCurrency(row.Currency) {
-		return approveChannelWithdrawal(platform, row, reviewer, reviewNote, *payoutProductID)
-	}
-
 	reason := strings.TrimSpace(reviewNote)
 	if reason == "" {
 		reason = "Withdrawal approved"
@@ -188,6 +179,8 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if row.Reference != "" {
 		reason = reason + " · " + row.Reference
 	}
+	// Reserve funds before approve/CAS so concurrent approvals cannot all
+	// pass a stale balance check and overdraw after channel payouts succeed.
 	posted, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindDebit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
 		Reason: reason, Actor: reviewer,
@@ -197,6 +190,7 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if err != nil {
 		return err
 	}
+
 	now := date.Now(ctx)
 	values := db.Values{
 		"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
@@ -211,81 +205,55 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	}
 	if n == 0 {
 		reviewErr := fmt.Errorf("wallet: withdrawal already reviewed")
-		current, findErr := model.Find[WithdrawalRequest](platform, row.ID)
-		if findErr != nil {
-			return errors.Join(reviewErr, findErr)
-		}
-		if posted && current.Status != WithdrawalApproved {
-			_, rollbackErr := Adjust(tenantCtx, AdjustInput{
-				Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
-				Reason: "Withdrawal approval rolled back", Actor: reviewer,
-				Key: fmt.Sprintf("withdrawal:%d:rollback", row.ID),
-				Ref: fmt.Sprintf("withdrawal:%d", row.ID),
-			})
-			if rollbackErr != nil {
-				return errors.Join(reviewErr, fmt.Errorf("wallet: roll back withdrawal debit: %w", rollbackErr))
+		if posted {
+			if err := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer); err != nil {
+				return errors.Join(reviewErr, err)
 			}
 		}
 		return reviewErr
 	}
+
+	if payoutProductID != nil && !IsCryptoCurrency(row.Currency) {
+		if err := dispatchChannelWithdrawal(platform, tenantCtx, row, reviewer, *payoutProductID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-func approveChannelWithdrawal(ctx context.Context, row WithdrawalRequest, reviewer, reviewNote string, productID int64) error {
-	now := date.Now(ctx)
-	n, err := db.Table("wallet_withdrawal_requests").
-		WhereEq("id", row.ID).
-		WhereEq("status", WithdrawalPending).
-		Update(ctx, db.Values{
-			"status": WithdrawalApproved, "review_note": strings.TrimSpace(reviewNote),
-			"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
-		})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return fmt.Errorf("wallet: withdrawal already reviewed")
-	}
+func releaseWithdrawalHold(tenantCtx context.Context, row WithdrawalRequest, actor string) (bool, error) {
+	return Adjust(tenantCtx, AdjustInput{
+		Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
+		Reason: "Withdrawal hold released", Actor: actor,
+		Key: fmt.Sprintf("withdrawal:%d:release", row.ID),
+		Ref: fmt.Sprintf("withdrawal:%d", row.ID),
+	})
+}
 
-	payout, err := createWithdrawalPayout(ctx, row, productID)
-	if err != nil {
-		reopened, reopenErr := db.Table("wallet_withdrawal_requests").
-			WhereEq("id", row.ID).
-			WhereEq("status", WithdrawalApproved).
-			WhereNull("payout_id").
-			Update(ctx, db.Values{
-				"status": WithdrawalPending, "review_note": "", "reviewed_by": "",
-				"reviewed_at": nil, "updated_at": date.Now(ctx),
-			})
-		if reopenErr != nil {
-			return errors.Join(err, fmt.Errorf("wallet: restore failed withdrawal: %w", reopenErr))
-		}
-		if reopened != 1 {
-			return errors.Join(err, fmt.Errorf("wallet: failed withdrawal could not return to pending"))
-		}
-		return err
-	}
-
-	n, err = db.Table("wallet_withdrawal_requests").
+func reopenApprovedWithdrawal(ctx context.Context, row WithdrawalRequest) error {
+	_, err := db.Table("wallet_withdrawal_requests").
 		WhereEq("id", row.ID).
 		WhereEq("status", WithdrawalApproved).
-		WhereNull("payout_id").
-		Update(ctx, db.Values{"payout_id": payout.ID, "updated_at": date.Now(ctx)})
+		Update(ctx, db.Values{
+			"status": WithdrawalPending, "payout_id": nil,
+			"review_note": "", "reviewed_by": "", "reviewed_at": nil,
+			"updated_at": date.Now(ctx),
+		})
+	return err
+}
+
+func dispatchChannelWithdrawal(platform, tenantCtx context.Context, row WithdrawalRequest, reviewer string, productID int64) error {
+	payout, err := createWithdrawalPayout(platform, row, productID)
 	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return fmt.Errorf("wallet: withdrawal payout could not be attached")
-	}
-	payout, err = model.Find[payments.Payout](ctx, payout.ID)
-	if err != nil {
-		return err
+		reopenErr := reopenApprovedWithdrawal(platform, row)
+		releaseErr := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer)
+		return errors.Join(err, reopenErr, releaseErr)
 	}
 	switch payout.Status {
 	case payments.PayoutSucceed:
-		return debitWithdrawalPayout(ctx, payout)
+		return debitWithdrawalPayout(platform, payout)
 	case payments.PayoutFailed:
-		return reopenFailedWithdrawal(ctx, payments.PayoutFailedEvent{Payout: payout})
+		return reopenFailedWithdrawal(platform, payout)
 	default:
 		return nil
 	}
@@ -337,6 +305,20 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		Metadata: map[string]string{
 			"tenant_id":   fmt.Sprintf("%d", row.TenantID),
 			"tenant_code": row.TenantCode,
+		},
+		AfterInsert: func(ctx context.Context, payout payments.Payout) error {
+			n, err := db.Table("wallet_withdrawal_requests").
+				WhereEq("id", row.ID).
+				WhereEq("status", WithdrawalApproved).
+				WhereNull("payout_id").
+				Update(ctx, db.Values{"payout_id": payout.ID, "updated_at": date.Now(ctx)})
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return fmt.Errorf("wallet: withdrawal payout could not be attached")
+			}
+			return nil
 		},
 	})
 	return payout, err

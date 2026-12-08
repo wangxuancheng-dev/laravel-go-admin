@@ -199,7 +199,7 @@ func Renew(ctx context.Context, e payments.Paid) error {
 			return nil
 		}
 
-		current, err := model.Find[models.Tenant](tx, tenant.ID)
+		current, err := model.Query[models.Tenant]().LockForUpdate().Find(tx, tenant.ID)
 		if err != nil {
 			return err
 		}
