@@ -37,6 +37,8 @@ type MarkdownFieldProps = {
     mediaSource?: MediaSource;
     /** The record's title: names pasted images like image.png after it, and is their alt text. */
     imageTitle?: string;
+    /** When false, hide library upload/browse even if the user has media permissions. */
+    allowMedia?: boolean;
 };
 
 function wrapSelection(value: string, start: number, end: number, before: string, after: string, placeholder: string) {
@@ -60,12 +62,13 @@ export function MarkdownField({
     mediaUrls,
     mediaSource = 'library',
     imageTitle = '',
+    allowMedia = true,
 }: MarkdownFieldProps) {
     const t = useT();
     const base = useBase();
     const can = useCan();
-    const canUpload = can('media.manage');
-    const canBrowse = can('media.view');
+    const canUpload = allowMedia && can('media.manage');
+    const canBrowse = allowMedia && can('media.view');
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const [mode, setMode] = useState<Mode>('split');

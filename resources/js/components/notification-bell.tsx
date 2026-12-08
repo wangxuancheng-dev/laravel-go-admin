@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,14 +6,17 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { requestJSON } from '@/lib/http';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { notificationHref } from '@/lib/notification-href';
 import { toast } from '@/lib/toast';
 import { cn, useBase } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 type NotificationItem = {
     id: number;
+    type?: string;
     title: string;
     body: string;
+    href?: string | null;
     read_at: string | null;
     created_at: string;
 };
@@ -143,6 +146,23 @@ export function NotificationBell() {
         setUnread((count) => Math.max(0, count - 1));
     }
 
+    async function openItem(item: NotificationItem) {
+        try {
+            await markRead(item);
+        } catch {
+            toast.error(t('Could not update notifications.'));
+            return;
+        }
+        const href = notificationHref({
+            type: item.type ?? '',
+            title: item.title,
+            href: item.href,
+        });
+        if (!href) return;
+        setOpen(false);
+        router.visit(`${base}${href}`);
+    }
+
     async function markAll() {
         await requestJSON(`${base}/notifications/read-all`, { method: 'POST' });
         setItems(
@@ -214,11 +234,7 @@ export function NotificationBell() {
                                                 'flex w-full gap-2 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800',
                                                 !item.read_at && 'bg-sky-50/50 dark:bg-sky-950/30',
                                             )}
-                                            onClick={() =>
-                                                void markRead(item).catch(() =>
-                                                    toast.error(t('Could not update notifications.')),
-                                                )
-                                            }
+                                            onClick={() => void openItem(item)}
                                         >
                                             <span
                                                 aria-hidden
@@ -236,6 +252,13 @@ export function NotificationBell() {
                                                 </span>
                                                 <span className="mt-1 block text-[11px] text-zinc-400 dark:text-zinc-500">
                                                     {formatDateTime(item.created_at)}
+                                                    {notificationHref({
+                                                        type: item.type ?? '',
+                                                        title: item.title,
+                                                        href: item.href,
+                                                    })
+                                                        ? ` · ${t('View details')}`
+                                                        : ''}
                                                 </span>
                                             </span>
                                         </button>

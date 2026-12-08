@@ -95,7 +95,14 @@ export default function AnnouncementsIndex({
                                                         aria-label={t('Pinned')}
                                                     />
                                                 )}
-                                                <h2 className="font-medium">{announcement.title}</h2>
+                                                <h2 className="font-medium">
+                                                    <Link
+                                                        href={`/announcements/${announcement.id}`}
+                                                        className="hover:underline"
+                                                    >
+                                                        {announcement.title}
+                                                    </Link>
+                                                </h2>
                                                 {published && !announcement.read && (
                                                     <Badge variant="success">{t('Unread')}</Badge>
                                                 )}

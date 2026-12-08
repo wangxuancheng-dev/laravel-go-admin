@@ -74,17 +74,29 @@ func ListPreferences(ctx context.Context, userID int64, events []string) ([]mode
 
 // NotifyUserPreferred respects per-event mail / in-app preferences.
 func NotifyUserPreferred(ctx context.Context, userID int64, typ, title, body string) error {
+	return NotifyUserPreferredHref(ctx, userID, typ, title, body, "")
+}
+
+// NotifyUserPreferredHref is NotifyUserPreferred with an optional console path
+// to the full record when body is only an excerpt.
+func NotifyUserPreferredHref(ctx context.Context, userID int64, typ, title, body, href string) error {
 	mailOn, inApp, err := PreferenceFor(ctx, userID, typ)
 	if err != nil {
 		return err
 	}
-	return notify(ctx, userID, typ, title, body, mailOn, inApp)
+	return notify(ctx, userID, typ, title, body, href, mailOn, inApp)
 }
 
 // NotifyUsersWith notifies, by their preferences, every live user in ctx's
 // database who holds permission (admins hold them all). One user's failure
 // doesn't stop the rest.
 func NotifyUsersWith(ctx context.Context, permission, typ, title, body string) error {
+	return NotifyUsersWithHref(ctx, permission, typ, title, body, "")
+}
+
+// NotifyUsersWithHref is NotifyUsersWith with an optional console path for the
+// full record behind an excerpt body.
+func NotifyUsersWithHref(ctx context.Context, permission, typ, title, body, href string) error {
 	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").Get(ctx)
 	if err != nil {
 		return err
@@ -94,7 +106,7 @@ func NotifyUsersWith(ctx context.Context, permission, typ, title, body string) e
 		if !user.HasPermission(permission) {
 			continue
 		}
-		errs = append(errs, NotifyUserPreferred(ctx, user.ID, typ, title, body))
+		errs = append(errs, NotifyUserPreferredHref(ctx, user.ID, typ, title, body, href))
 	}
 	return errors.Join(errs...)
 }

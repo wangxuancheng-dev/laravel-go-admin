@@ -1467,6 +1467,7 @@ export const zh: Record<string, string> = {
     Announcement: '公告',
     'Announcement editor': '公告编辑',
     'View announcements': '查看公告',
+    'View details': '查看详情',
     'Create announcements': '创建公告',
     'Update announcements': '编辑公告',
     'Delete announcements': '删除公告',
@@ -1489,6 +1490,8 @@ export const zh: Record<string, string> = {
     'Delete the announcement "{name}"?': '删除公告“{name}”？',
     'Workspaces lose their copy of it.': '各工作区中的副本也会被删除。',
     'Markdown. Workspace media library images can’t be used here.': 'Markdown 格式。这里不能使用工作区媒体库中的图片。',
+    'Markdown. Use https image links; workspace media can’t be used here.':
+        'Markdown 格式。可用 https 图片链接；不能使用工作区媒体库。',
     'Publishing copies it into every workspace and notifies their users.':
         '发布后会复制到每个工作区，并通知其中的用户。',
 };

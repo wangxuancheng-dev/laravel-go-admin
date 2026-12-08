@@ -2,6 +2,7 @@ package announcements
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,7 +171,8 @@ func notifyAfterCommit(tx context.Context, a Announcement) error {
 // preferences. A failure is reported, not returned: the post is already out,
 // and a retry would notify the others twice.
 func notifyPublished(ctx context.Context, a Announcement) {
-	err := actions.NotifyUsersWith(ctx, "announcements.view", models.NotifyAnnouncementPublished, a.Title, excerpt(a.Body))
+	href := "/announcements/" + strconv.FormatInt(a.ID, 10)
+	err := actions.NotifyUsersWithHref(ctx, "announcements.view", models.NotifyAnnouncementPublished, a.Title, excerpt(a.Body), href)
 	if err != nil {
 		laravel.Report(ctx, err)
 	}

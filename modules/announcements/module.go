@@ -63,6 +63,9 @@ func routes(route *routing.Router) {
 	})
 	route.Middleware(authz.Permission{Slug: "announcements.delete"}).
 		Delete("/announcements/{announcement}", Destroy).Name("announcements.destroy")
+	// After /create and /{id}/edit so those static paths win.
+	route.Middleware(authz.Permission{Slug: "announcements.view"}).
+		Get("/announcements/{announcement}", Show).Name("announcements.show")
 }
 
 func platformRoutes(route *routing.Router) {

@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
@@ -7,6 +7,7 @@ import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { notificationHref } from '@/lib/notification-href';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -15,6 +16,7 @@ type NotificationItem = {
     type: string;
     title: string;
     body: string;
+    href?: string | null;
     read_at: string | null;
     created_at: string;
 };
@@ -31,7 +33,17 @@ export default function NotificationsIndex({ notifications }: { notifications: N
         () => [
             columnHelper.accessor('title', {
                 header: t('Title'),
-                cell: (info) => t(info.getValue()),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    const href = notificationHref(item);
+                    const label = t(item.title);
+                    if (!href) return label;
+                    return (
+                        <Link href={`${base}${href}`} className="font-medium hover:underline">
+                            {label}
+                        </Link>
+                    );
+                },
             }),
             columnHelper.accessor('body', {
                 header: t('Message'),
@@ -54,19 +66,52 @@ export default function NotificationsIndex({ notifications }: { notifications: N
             columnHelper.display({
                 id: 'actions',
                 header: t('Actions'),
-                cell: ({ row }) =>
-                    row.original.read_at ? null : (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                                run((opts) => router.post(`${base}/notifications/${row.original.id}/read`, {}, opts))
-                            }
-                        >
-                            {t('Mark read')}
-                        </Button>
-                    ),
+                cell: ({ row }) => {
+                    const item = row.original;
+                    const href = notificationHref(item);
+                    return (
+                        <div className="flex flex-wrap gap-2">
+                            {href ? (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        run((opts) => {
+                                            const visit = () => router.visit(`${base}${href}`, opts);
+                                            if (item.read_at) {
+                                                visit();
+                                                return;
+                                            }
+                                            router.post(
+                                                `${base}/notifications/${item.id}/read`,
+                                                {},
+                                                {
+                                                    ...opts,
+                                                    onSuccess: visit,
+                                                },
+                                            );
+                                        })
+                                    }
+                                >
+                                    {t('View details')}
+                                </Button>
+                            ) : null}
+                            {!item.read_at ? (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        run((opts) => router.post(`${base}/notifications/${item.id}/read`, {}, opts))
+                                    }
+                                >
+                                    {t('Mark read')}
+                                </Button>
+                            ) : null}
+                        </div>
+                    );
+                },
             }),
         ],
         [base, busy, formatDateTime, run, t],

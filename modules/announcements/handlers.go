@@ -103,6 +103,34 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+func Show(r *web.Request) *web.Response {
+	a, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	userID, err := authz.AuthorID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if a.PublishedAt != nil {
+		if err := markRead(r, userID, a.ID); err != nil {
+			return web.Fail(err)
+		}
+	}
+	read, err := readIDs(r, userID, []Announcement{a})
+	if err != nil {
+		return web.Fail(err)
+	}
+	mediaURLs, err := media.PublicURLsForBody(r, a.Body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/announcements/Show", inertia.Props{
+		"announcement": Row{Announcement: a, Read: read[a.ID]},
+		"media_urls":   mediaURLs,
+	})
+}
+
 func Create(r *web.Request) *web.Response {
 	return inertia.Render("admin/announcements/Form", inertia.Props{
 		"announcement": nil,

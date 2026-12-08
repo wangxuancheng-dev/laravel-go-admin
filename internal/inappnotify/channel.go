@@ -2,6 +2,7 @@ package inappnotify
 
 import (
 	"context"
+	"strings"
 
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
@@ -19,6 +20,8 @@ type Message struct {
 	Type  string `json:"type"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
+	// Href is an optional console path for the full record behind an excerpt.
+	Href string `json:"href,omitempty"`
 }
 
 // Channel delivers Message values to each notifiable's user id.
@@ -30,6 +33,9 @@ func send(ctx context.Context, userID int64, message Message) error {
 		Type:   message.Type,
 		Title:  message.Title,
 		Body:   message.Body,
+	}
+	if href := strings.TrimSpace(message.Href); href != "" {
+		n.Href = &href
 	}
 	return model.Create(ctx, &n)
 }

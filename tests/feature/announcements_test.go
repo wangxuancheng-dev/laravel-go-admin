@@ -39,9 +39,22 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 	as.Post("/announcements", url.Values{"title": {"Maintenance"}, "body": {"Tonight"}, "published": {"1"}}).
 		AssertRedirect("/announcements").
 		AssertFlash("status", "Announcement created.")
+	posted, err := model.Query[announcements.Announcement]().Where("title", "=", "Maintenance").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	client.AssertDatabaseHas("notifications", db.Values{
-		"user_id": editor.ID, "type": models.NotifyAnnouncementPublished, "title": "Maintenance", "body": "Tonight",
+		"user_id": editor.ID,
+		"type":    models.NotifyAnnouncementPublished,
+		"title":   "Maintenance",
+		"body":    "Tonight",
+		"href":    announcementPath(posted),
 	})
+	client.ActingAs(&editor).Get(announcementPath(posted)).
+		AssertOK().
+		AssertInertia("admin/announcements/Show").
+		AssertProp("announcement.title", "Maintenance")
+	client.AssertDatabaseHas("announcement_reads", db.Values{"user_id": editor.ID, "announcement_id": posted.ID})
 
 	draft, err := model.Query[announcements.Announcement]().Where("title", "=", "Draft").First(client.Context())
 	if err != nil {

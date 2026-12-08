@@ -1,7 +1,8 @@
 import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { TextareaField, TextField } from '@/components/form-fields';
+import { TextField } from '@/components/form-fields';
+import { MarkdownField } from '@/components/markdown-field';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -39,19 +40,16 @@ export default function PlatformAnnouncementForm({ announcement }: { announcemen
                             onChange={(e) => form.setData('title', e.target.value)}
                             error={form.errors.title}
                         />
-                        <div className="space-y-1">
-                            <TextareaField
-                                id="body"
-                                label={t('Body')}
-                                rows={12}
-                                value={form.data.body}
-                                onChange={(e) => form.setData('body', e.target.value)}
-                                error={form.errors.body}
-                            />
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                                {t('Markdown. Workspace media library images can’t be used here.')}
-                            </p>
-                        </div>
+                        <MarkdownField
+                            id="body"
+                            label={t('Body')}
+                            rows={14}
+                            value={form.data.body}
+                            onChange={(value) => form.setData('body', value)}
+                            error={form.errors.body}
+                            allowMedia={false}
+                            hint={t('Markdown. Use https image links; workspace media can’t be used here.')}
+                        />
                         <label className="flex items-center gap-2 text-sm">
                             <input
                                 type="checkbox"

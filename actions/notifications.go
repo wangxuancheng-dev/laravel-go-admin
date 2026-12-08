@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
@@ -21,15 +22,43 @@ import (
 )
 
 func NotifyUser(ctx context.Context, userID int64, typ, title, body string) error {
-	return notify(ctx, userID, typ, title, body, true, true)
+	return notify(ctx, userID, typ, title, body, "", true, true)
 }
 
 func ListNotifications(ctx context.Context, userID int64) ([]models.Notification, error) {
-	return model.Query[models.Notification]().
+	items, err := model.Query[models.Notification]().
 		Where("user_id", "=", userID).
 		OrderByDesc("id").
 		Limit(50).
 		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fillMissingAnnouncementHrefs(ctx, items)
+	return items, nil
+}
+
+// fillMissingAnnouncementHrefs attaches /announcements/{id} for older
+// announcement.published rows that were stored without href.
+func fillMissingAnnouncementHrefs(ctx context.Context, items []models.Notification) {
+	for i := range items {
+		if items[i].Href != nil && strings.TrimSpace(*items[i].Href) != "" {
+			continue
+		}
+		if items[i].Type != models.NotifyAnnouncementPublished {
+			continue
+		}
+		id, err := db.Table("announcements").
+			Where("title", "=", items[i].Title).
+			WhereNull("deleted_at").
+			OrderByDesc("id").
+			Value[int64](ctx, "id")
+		if err != nil || id == 0 {
+			continue
+		}
+		href := "/announcements/" + fmt.Sprintf("%d", id)
+		items[i].Href = &href
+	}
 }
 
 func UnreadNotificationCount(ctx context.Context, userID int64) (int, error) {
@@ -60,10 +89,11 @@ func MarkAllNotificationsRead(ctx context.Context, userID int64) error {
 	return err
 }
 
-func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, inApp bool) error {
+func notify(ctx context.Context, userID int64, typ, title, body, href string, mailOn, inApp bool) error {
 	if !mailOn && !inApp {
 		return nil
 	}
+	href = consoleHref(href)
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, userID)
 	if err != nil {
 		if !inApp {
@@ -71,6 +101,9 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 		}
 		// Prefer creating the in-app row even when the account can't receive mail.
 		n := models.Notification{UserID: userID, Type: typ, Title: title, Body: body}
+		if href != "" {
+			n.Href = &href
+		}
 		return model.Create(ctx, &n)
 	}
 	var errs []error
@@ -79,9 +112,21 @@ func notify(ctx context.Context, userID int64, typ, title, body string, mailOn, 
 		errs = append(errs, mails.SenderFor(ctx).Send(ctx, &user, message))
 	}
 	if inApp {
-		errs = append(errs, notification.Send(ctx, notifications.Notice{Type: typ, Title: title, Body: body}, &user))
+		errs = append(errs, notification.Send(ctx, notifications.Notice{Type: typ, Title: title, Body: body, Href: href}, &user))
 	}
 	return errors.Join(errs...)
+}
+
+// consoleHref keeps only a same-console path so notices can't point off-site.
+func consoleHref(href string) string {
+	href = strings.TrimSpace(href)
+	if href == "" || !strings.HasPrefix(href, "/") || strings.HasPrefix(href, "//") {
+		return ""
+	}
+	if strings.ContainsAny(href, " \n\r\t") {
+		return ""
+	}
+	return href
 }
 
 // NotifyWorkspaceGroup queues a team alert for the group chats the workspace

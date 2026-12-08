@@ -13,6 +13,8 @@ type Notice struct {
 	Type  string
 	Title string
 	Body  string
+	// Href is an optional console path for the full record behind Body.
+	Href string
 }
 
 func (n Notice) Messages(user *models.User) (notification.Messages, error) {
@@ -20,5 +22,6 @@ func (n Notice) Messages(user *models.User) (notification.Messages, error) {
 		Type:  n.Type,
 		Title: n.Title,
 		Body:  n.Body,
+		Href:  n.Href,
 	}}}, nil
 }
