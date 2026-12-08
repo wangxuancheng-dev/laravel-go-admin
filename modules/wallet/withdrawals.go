@@ -390,3 +390,15 @@ func createWithdrawalRequestsTable(ctx context.Context) error {
 		table.Index("tenant_id", "status")
 	})
 }
+
+// addWithdrawalPayoutID covers installs that created wallet_withdrawal_requests
+// before payout_id was folded into the create migration.
+func addWithdrawalPayoutID(ctx context.Context) error {
+	has, err := schema.HasColumn(ctx, "wallet_withdrawal_requests", "payout_id")
+	if err != nil || has {
+		return err
+	}
+	return schema.Alter(ctx, "wallet_withdrawal_requests", func(table *schema.Blueprint) {
+		table.BigInteger("payout_id").Nullable()
+	})
+}
