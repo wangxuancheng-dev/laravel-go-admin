@@ -138,7 +138,21 @@ A storage plugin adds its hook (a media disk driver) when the first one is built
 
 ### Where its settings live
 
-Install-wide secrets that rarely change (OAuth app IDs, `TELEGRAM_API_URL`, a single `SMTP_HOST` fallback) stay in env. Operator group alerts, the SMS gateway, and multi-SMTP pools live in platform Settings (send-time via `GroupChannel.Operators(ctx)` / `PlatformMail` / `sms.SetResolver`); each workspace keeps its own bot/chat/mail under tenant Settings. Keys are prefixed with the plugin's name (`feishu_bot_webhook`, through `settings.Map` / `settings.PutMany`). One driver, one configuration per console, never one package instance per workspace.
+**Rule:** put day-to-day ops in admin Settings; leave env for install/boot (disks, DSN, API base URLs) and as a fallback when Settings has nothing saved. Never merge platform Settings with tenant Settings or with env for the same concern.
+
+| Concern | Platform Settings (`/platform/…`) | Tenant Settings (`/settings`, Login security) | Env (install / fallback) |
+| --- | --- | --- | --- |
+| Group bots / chats (Feishu, DingTalk, WeCom, Telegram) | Operators' routes | Workspace's routes | — (bots are Settings-only) |
+| Social login apps (Feishu, DingTalk, WeCom) | Login security | Login security (plan SSO) | `FEISHU_*` / `DINGTALK_*` / `WECOM_*` when platform has no app |
+| Telegram Bot API host | — | — | `TELEGRAM_API_URL` only |
+| SMS gateway (driver, credentials, templates, login/reset flags) | Settings (or Settings when tenancy is off) | — | `SMS_*` / vendor keys when no driver in Settings |
+| SMS alert phone numbers | Operators' numbers | Workspace's numbers | — |
+| SMTP mail servers | Multi-server pool | Multi-server pool (`custom_mail` plan) | Single `SMTP_*` account when `MAIL_MAILER=smtp` and platform pool empty |
+| Payment merchants | Payments → Credentials (products) | — | `STRIPE_*` / `WECHAT_PAY_*` / `ALIPAY_*` / `OCEAN_*` install fallback |
+| Object storage disks (OSS, COS, S3) | — | — | `ALIYUN_OSS_*` / `TENCENT_COS_*` / `AWS_*` (disks register at boot) |
+| Observability | — | — | `SENTRY_DSN`, `OTEL_*` |
+
+Keys in Settings are prefixed with the plugin's name (`feishu_bot_webhook`, through `settings.Map` / `settings.PutMany`). One driver, one configuration per console, never one package instance per workspace. Send-time loaders: `GroupChannel.Operators(ctx)`, `PlatformMail`, `sms.SetResolver`.
 
 A plugin that accepts a URL from a settings page must restrict where it sends (`feishu.ValidWebhook` allows only Feishu and Lark hosts), and stores secrets encrypted (`crypt.EncryptString`).
 
