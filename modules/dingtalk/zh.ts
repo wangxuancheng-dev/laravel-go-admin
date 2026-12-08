@@ -13,6 +13,7 @@ export const zh: Record<string, string> = {
     'DingTalk group saved.': '钉钉群设置已保存。',
     'Save a DingTalk group webhook first.': '请先保存钉钉群的 Webhook 地址。',
     'Use the webhook URL of a DingTalk custom bot.': '请填写钉钉自定义机器人的 Webhook 地址。',
+    DingTalk: '钉钉',
     'DingTalk login': '钉钉登录',
     'Client ID': 'Client ID',
     'Client secret': 'Client Secret',

@@ -10,6 +10,7 @@ export const zh: Record<string, string> = {
     'WeCom group saved.': '企业微信群设置已保存。',
     'Save a WeCom group webhook first.': '请先保存企业微信群的 Webhook 地址。',
     'Use the webhook URL of a WeCom group bot.': '请填写企业微信群机器人的 Webhook 地址。',
+    WeCom: '企业微信',
     'WeCom login': '企业微信登录',
     'Corp ID': 'Corp ID',
     'Agent ID': 'AgentId',

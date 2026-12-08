@@ -8,7 +8,6 @@ import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-wi
 import { PasswordField, TextField } from '@/components/form-fields';
 import { ModuleSections, type Section } from '@/components/module-sections';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
 import { loginWithPasskey, loginWithPasskeyConditional } from '@/lib/passkeys';
@@ -31,6 +30,19 @@ type LoginProps = SharedProps & {
     sections?: Section[];
 };
 
+const providerNames: Record<string, string> = {
+    feishu: 'Feishu',
+    dingtalk: 'DingTalk',
+    wecom: 'WeCom',
+    google: 'Google',
+    github: 'GitHub',
+    microsoft: 'Microsoft',
+};
+
+function providerLabel(provider: string): string {
+    return providerNames[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
+}
+
 export default function Login() {
     const { props } = usePage<LoginProps>();
     const t = useT();
@@ -45,6 +57,10 @@ export default function Login() {
         website: '',
         captcha_token: '',
     });
+
+    const socialProviders = props.social_providers ?? [];
+    const emailReady = form.data.email.trim().length > 0;
+    const showAltSignIn = socialProviders.length > 0 || emailReady;
 
     useEffect(() => {
         let active = true;
@@ -82,17 +98,20 @@ export default function Login() {
     return (
         <>
             <Head title={t('Sign in')} />
-            <AuthShell showTimezone>
-                <Card>
-                    <CardHeader className="space-y-3">
+            <AuthShell>
+                <div className="flex flex-col gap-10">
+                    <header className="flex flex-col items-center gap-4 text-center">
                         {props.logo_url ? (
-                            <img src={props.logo_url} alt="" className="mx-auto h-12 w-12 rounded-lg object-contain" />
+                            <img src={props.logo_url} alt="" className="h-14 w-14 rounded-xl object-contain" />
                         ) : null}
-                        <CardTitle className={props.logo_url ? 'text-center' : undefined}>{props.name}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
+                        <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                            {props.name}
+                        </h1>
+                    </header>
+
+                    <div>
                         <AuthNotice error={passkeyError} />
-                        <form className="space-y-4" onSubmit={submit}>
+                        <form className="space-y-5" onSubmit={submit}>
                             <TextField
                                 id="email"
                                 label={t('Email')}
@@ -100,6 +119,7 @@ export default function Login() {
                                 autoComplete="username webauthn"
                                 autoFocus
                                 required
+                                className="h-10"
                                 value={form.data.email}
                                 onChange={(event) => form.setData('email', event.target.value)}
                                 error={form.errors.email}
@@ -109,12 +129,13 @@ export default function Login() {
                                 label={t('Password')}
                                 autoComplete="current-password"
                                 required
+                                className="h-10"
                                 value={form.data.password}
                                 onChange={(event) => form.setData('password', event.target.value)}
                                 error={form.errors.password}
                             />
                             <div className="flex items-center justify-between gap-3">
-                                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+                                <label className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
                                     <input
                                         type="checkbox"
                                         checked={form.data.remember}
@@ -124,7 +145,7 @@ export default function Login() {
                                 </label>
                                 <Link
                                     href="/forgot-password"
-                                    className="text-sm text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+                                    className="text-sm text-zinc-500 underline-offset-4 hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100"
                                 >
                                     {t('Forgot password')}
                                 </Link>
@@ -150,45 +171,57 @@ export default function Login() {
                                     {t(form.errors.captcha_token)}
                                 </p>
                             ) : null}
-                            <Button className="w-full" disabled={form.processing}>
+                            <Button size="lg" className="h-11 w-full text-sm" disabled={form.processing}>
                                 {form.processing ? t('Signing in...') : t('Sign in')}
                             </Button>
-                            {(props.social_providers ?? []).map((provider) => (
-                                <Button key={provider} asChild variant="outline" className="w-full capitalize">
-                                    <a href={`/auth/${provider}/redirect`}>
-                                        {t('Continue with')} {provider}
-                                    </a>
-                                </Button>
-                            ))}
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="w-full"
-                                disabled={passkeyBusy || !form.data.email}
-                                onClick={async () => {
-                                    setPasskeyBusy(true);
-                                    setPasskeyError(null);
-                                    try {
-                                        const redirect = await loginWithPasskey(form.data.email);
-                                        window.location.href = redirect;
-                                    } catch (error) {
-                                        console.error(error);
-                                        setPasskeyError('Passkey sign-in failed.');
-                                    } finally {
-                                        setPasskeyBusy(false);
-                                    }
-                                }}
-                            >
-                                {passkeyBusy ? t('Waiting...') : t('Sign in with passkey')}
-                            </Button>
                             {props.demo && (
-                                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                <p className="text-xs text-zinc-400 dark:text-zinc-500">
                                     {t('Demo')}: admin@example.com / Admin123
                                 </p>
                             )}
                         </form>
-                    </CardContent>
-                </Card>
+
+                        {showAltSignIn ? (
+                            <div className="mt-8 space-y-3 border-t border-zinc-100 pt-8 dark:border-zinc-900">
+                                {socialProviders.map((provider) => (
+                                    <Button
+                                        key={provider}
+                                        asChild
+                                        variant="outline"
+                                        className="h-10 w-full border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                    >
+                                        <a href={`/auth/${provider}/redirect`}>
+                                            {t('Sign in with {provider}', { provider: t(providerLabel(provider)) })}
+                                        </a>
+                                    </Button>
+                                ))}
+                                {emailReady ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="h-10 w-full border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                        disabled={passkeyBusy}
+                                        onClick={async () => {
+                                            setPasskeyBusy(true);
+                                            setPasskeyError(null);
+                                            try {
+                                                const redirect = await loginWithPasskey(form.data.email);
+                                                window.location.href = redirect;
+                                            } catch (error) {
+                                                console.error(error);
+                                                setPasskeyError('Passkey sign-in failed.');
+                                            } finally {
+                                                setPasskeyBusy(false);
+                                            }
+                                        }}
+                                    >
+                                        {passkeyBusy ? t('Waiting...') : t('Sign in with passkey')}
+                                    </Button>
+                                ) : null}
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
                 <ModuleSections page="login" sections={props.sections ?? []} />
             </AuthShell>
         </>

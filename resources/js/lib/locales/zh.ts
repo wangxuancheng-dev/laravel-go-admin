@@ -1281,7 +1281,7 @@ export const zh: Record<string, string> = {
     'File deleted.': '文件已删除。',
 
     // Auth extras / flash
-    'Continue with': '继续使用',
+    'Sign in with {provider}': '使用{provider}登录',
     'All events': '全部事件',
     'No operations yet.': '暂无操作记录。',
     'Passkey registered.': '通行密钥已注册。',
