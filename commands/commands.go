@@ -13,5 +13,6 @@ var All = []laravel.Command{
 	&PluginSign{},
 	&PluginVerify{},
 	&UpgradeCheck{},
+	&BroadcastDemo{},
 	&WorkflowDemo{},
 }

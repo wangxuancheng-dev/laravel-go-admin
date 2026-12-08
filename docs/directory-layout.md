@@ -26,7 +26,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `database/seeders/` | `database` seeder: permissions, demo accounts, module demo data |
 | `database/factories/` | Test factories (`User`, `Article`) |
 | `resources/js/lib/` | `i18n.ts` + `locales/zh.ts` (UI strings are English keys), `timezone.ts` (UTC / UTC+8 display + filter bounds), `utils.ts` (`useCan`, `useBase`) |
-| `commands/` | `admin:create`, `tenants:migrate`, `workflow:demo`, and the schedule (daily log pruning per tenant) |
+| `commands/` | `admin:create`, `tenants:migrate`, `broadcast:demo`, `workflow:demo`, and the schedule (daily log pruning per tenant) |
 | `jobs/` | Queued jobs, each embedding `tenancy.Job` or `tenancy.PlatformJob`; `RunTenantOperation` performs platform operations on a tenant |
 | `workflows/` | Durable workflows (`demo.ping` sample); registered in `bootstrap.Options().Workflows` |
 | `listeners/` | `listeners.All` (webhooks, tenant-operation alerts, …); domain events may live next to a module |

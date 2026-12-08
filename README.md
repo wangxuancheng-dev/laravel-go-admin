@@ -79,6 +79,14 @@ laravel workflow:show <run-id>
 
 `demo.ping` logs, sleeps (default 5s), then logs again. Framework docs: [Workflows](https://laravel.com/go/docs).
 
+Broadcast sample (public channel `demo`, event `demo.pinged`; default `BROADCAST_CONNECTION=log`):
+
+```powershell
+laravel broadcast:demo
+```
+
+See [docs/realtime.md](docs/realtime.md).
+
 ### Production checklist
 
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`
