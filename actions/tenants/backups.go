@@ -269,10 +269,16 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		}
 	}
 	if isMySQL(dsn) {
-		return mysqlRestore(ctx, dsn, source)
+		if err := mysqlRestore(ctx, dsn, source); err != nil {
+			return err
+		}
+		return clearSchemaVersion(ctx, tenant)
 	}
 	if !isSQLite {
-		return postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source)
+		if err := postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source); err != nil {
+			return err
+		}
+		return clearSchemaVersion(ctx, tenant)
 	}
 
 	restored, err := newSQLiteDatabase(ctx, tenant.Code, date.Now(ctx).UTC().Format("20060102150405"))
@@ -284,10 +290,14 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		_ = removeSQLite(target)
 		return err
 	}
-	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"database_url": restored}); err != nil {
+	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{
+		"database_url":   restored,
+		"schema_version": nil,
+	}); err != nil {
 		return err
 	}
 	tenant.DatabaseURL = crypt.NewEncrypted(restored)
+	tenant.SchemaVersion = nil
 	forgetTenant(ctx, *tenant)
 
 	// The old file stays until PruneOrphanDatabases removes it a day

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/actions"
+	"app/actions/tenants"
 	"app/models"
 	"app/tests"
 )
@@ -84,6 +85,59 @@ func TestPlatformTenantsIndexFilters(t *testing.T) {
 				row.Equals("code", "readyco").Etc()
 			})
 			props.Equals("tenants.total", 1)
+		})
+}
+
+func TestPlatformTenantsIndexFiltersMigrationStatus(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	version := tenants.SchemaVersion()
+	current := models.Tenant{
+		Code: "curco", Name: "Current Co", Status: models.TenantReady, Plan: "free",
+		DatabaseURL: crypt.NewEncrypted("unused"), SchemaVersion: &version,
+	}
+	behind := models.Tenant{
+		Code: "oldco", Name: "Old Co", Status: models.TenantReady, Plan: "free",
+		DatabaseURL: crypt.NewEncrypted("unused"),
+	}
+	failed := models.Tenant{
+		Code: "badco", Name: "Bad Co", Status: models.TenantReady, Plan: "free",
+		DatabaseURL: crypt.NewEncrypted("unused"),
+	}
+	for _, tenant := range []*models.Tenant{&current, &behind, &failed} {
+		if err := model.Create(client.Context(), tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	op := models.TenantOperation{
+		TenantID: failed.ID, TenantCode: failed.Code,
+		Kind: models.OperationMigrate, Status: models.OperationFailed,
+	}
+	if err := model.Create(client.Context(), &op); err != nil {
+		t.Fatal(err)
+	}
+
+	as := client.ActingAs(&admin)
+	as.Get(platformURL + "/platform/tenants?migration=current").
+		AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("migration", "current")
+			props.Count("tenants.data", 1).First("tenants.data", func(row *webtest.JSON) {
+				row.Equals("code", "curco").Equals("migration_status", tenants.MigrationCurrent).Etc()
+			})
+		})
+	as.Get(platformURL + "/platform/tenants?migration=pending").
+		AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("tenants.data", 1).First("tenants.data", func(row *webtest.JSON) {
+				row.Equals("code", "oldco").Equals("migration_status", tenants.MigrationPending).Etc()
+			})
+		})
+	as.Get(platformURL + "/platform/tenants?migration=failed").
+		AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("tenants.data", 1).First("tenants.data", func(row *webtest.JSON) {
+				row.Equals("code", "badco").Equals("migration_status", tenants.MigrationFailed).Etc()
+			})
 		})
 }
 

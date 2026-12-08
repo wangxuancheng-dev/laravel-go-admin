@@ -11,7 +11,6 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -96,7 +95,13 @@ func Migrate(ctx context.Context, tenant *models.Tenant) error {
 	if err := migrateDatabase(conn.Context(ctx), conn); err != nil {
 		return err
 	}
-	return model.Update(tenancy.Platform(ctx), tenant, db.Values{"migrated_at": date.Now(ctx)})
+	values := schemaValues(ctx)
+	if err := model.Update(tenancy.Platform(ctx), tenant, values); err != nil {
+		return err
+	}
+	version := values["schema_version"].(string)
+	tenant.SchemaVersion = &version
+	return nil
 }
 
 func SetStatus(ctx context.Context, tenant *models.Tenant, status string) error {
@@ -246,10 +251,15 @@ func provision(ctx context.Context, tenant *models.Tenant, dsn string, admin act
 		return err
 	}
 
-	return model.Update(tenancy.Platform(ctx), tenant, db.Values{
-		"status":      models.TenantReady,
-		"migrated_at": date.Now(ctx),
-	})
+	values := schemaValues(ctx)
+	values["status"] = models.TenantReady
+	if err := model.Update(tenancy.Platform(ctx), tenant, values); err != nil {
+		return err
+	}
+	version := values["schema_version"].(string)
+	tenant.Status = models.TenantReady
+	tenant.SchemaVersion = &version
+	return nil
 }
 
 func migrateDatabase(ctx context.Context, conn *db.DB) error {

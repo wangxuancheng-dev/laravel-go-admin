@@ -83,17 +83,21 @@ func (f *TenantForm) Rules() validation.Rules {
 }
 
 type IndexQuery struct {
-	Q      string `json:"q"`
-	Status string `json:"status"`
-	Plan   string `json:"plan"`
-	Tag    string `json:"tag"`
-	Ending string `json:"ending"`
+	Q         string `json:"q"`
+	Status    string `json:"status"`
+	Migration string `json:"migration"`
+	Plan      string `json:"plan"`
+	Tag       string `json:"tag"`
+	Ending    string `json:"ending"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Status, rule.In("", models.TenantPending, models.TenantReady, models.TenantSuspended)),
+		rule.Field(&q.Migration, rule.In("",
+			tenants.MigrationCurrent, tenants.MigrationPending, tenants.MigrationMigrating, tenants.MigrationFailed,
+		)),
 		rule.Field(&q.Plan, rule.Max(50)),
 		rule.Field(&q.Tag, rule.Max(30)),
 		rule.Field(&q.Ending, rule.In("", "7", "30", "expired")),
@@ -109,16 +113,20 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := tenants.AttachMigrationStatuses(r, page.Items()); err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("platform/tenants/Index", inertia.Props{
-		"tenants":  page.WithQueryString(),
-		"q":        strings.TrimSpace(q.Q),
-		"status":   q.Status,
-		"plan":     strings.TrimSpace(q.Plan),
-		"tag":      strings.TrimSpace(q.Tag),
-		"ending":   q.Ending,
-		"plans":    features.Catalog(r),
-		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		"tenants":   page.WithQueryString(),
+		"q":         strings.TrimSpace(q.Q),
+		"status":    q.Status,
+		"migration": q.Migration,
+		"plan":      strings.TrimSpace(q.Plan),
+		"tag":       strings.TrimSpace(q.Tag),
+		"ending":    q.Ending,
+		"plans":     features.Catalog(r),
+		"all_tags":  inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 	})
 }
 
@@ -154,6 +162,9 @@ func (q IndexQuery) filtered(now time.Time) *model.Builder[models.Tenant] {
 	case "expired":
 		query = tenants.Ended(query, now)
 	}
+	if q.Migration != "" {
+		query = tenants.FilterMigration(query, q.Migration, tenants.SchemaVersion())
+	}
 	return query
 }
 
@@ -168,16 +179,19 @@ func Export(r *web.Request) *web.Response {
 	return web.StreamDownload("tenants.csv", func(w io.Writer) error {
 		cw := csv.NewWriter(w)
 		if err := cw.Write([]string{
-			"id", "code", "name", "status", "plan", "trial_ends_at", "plan_expires_at",
-			"domains", "tags", "db_driver", "stripe_customer_id", "migrated_at", "created_at", "notes",
+			"id", "code", "name", "status", "migration_status", "plan", "trial_ends_at", "plan_expires_at",
+			"domains", "tags", "db_driver", "stripe_customer_id", "migrated_at", "schema_version", "created_at", "notes",
 		}); err != nil {
 			return err
 		}
-		for tenants, err := range query.With("domains", "tags").ChunkByID(r, 500) {
+		for batch, err := range query.With("domains", "tags").ChunkByID(r, 500) {
 			if err != nil {
 				return err
 			}
-			for _, tenant := range tenants {
+			if err := tenants.AttachMigrationStatuses(r, batch); err != nil {
+				return err
+			}
+			for _, tenant := range batch {
 				if err := cw.Write(csvRow(tenant)); err != nil {
 					return err
 				}
@@ -201,6 +215,7 @@ func csvRow(tenant models.Tenant) []string {
 		tenant.Code,
 		tenant.Name,
 		tenant.Status,
+		tenant.MigrationStatus,
 		tenant.Plan,
 		timeCell(tenant.TrialEndsAt),
 		timeCell(tenant.PlanExpiresAt),
@@ -209,6 +224,7 @@ func csvRow(tenant models.Tenant) []string {
 		tenant.DBDriver,
 		ptrCell(tenant.StripeCustomerID),
 		timeCell(tenant.MigratedAt),
+		ptrCell(tenant.SchemaVersion),
 		tenant.CreatedAt.UTC().Format(time.RFC3339),
 		ptrCell(tenant.Notes),
 	)
@@ -385,18 +401,34 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	rows := []models.Tenant{tenant}
+	if err := tenants.AttachMigrationStatuses(r, rows); err != nil {
+		return web.Fail(err)
+	}
+	tenant = rows[0]
+
+	pendingMigrations := inertia.Optional(func(ctx context.Context) ([]string, error) {
+		names, err := tenants.PendingMigrationNames(ctx, tenant)
+		if err != nil {
+			slog.WarnContext(ctx, "list pending migrations", "tenant", tenant.Code, "error", err)
+			return []string{}, nil
+		}
+		return names, nil
+	})
+
 	return inertia.Render("platform/tenants/Show", inertia.Props{
-		"tenant":            tenant,
-		"database_url":      tenancy.MaskURL(dsn),
-		"database_defaults": platformDatabaseDefaults(r),
-		"storage":           storageSummary,
-		"operations":        operations,
-		"invites":           openInvites,
-		"backups":           backups,
-		"plans":             features.Catalog(r),
-		"impersonation":     r.Session().Get("impersonation"),
-		"stripe_url":        stripeURL(tenant),
-		"all_tags":          inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		"tenant":             tenant,
+		"database_url":       tenancy.MaskURL(dsn),
+		"database_defaults":  platformDatabaseDefaults(r),
+		"storage":            storageSummary,
+		"operations":         operations,
+		"pending_migrations": pendingMigrations,
+		"invites":            openInvites,
+		"backups":            backups,
+		"plans":              features.Catalog(r),
+		"impersonation":      r.Session().Get("impersonation"),
+		"stripe_url":         stripeURL(tenant),
+		"all_tags":           inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 		"tenant_users": inertia.Optional(func(context.Context) ([]string, error) {
 			// Impersonation pickers need manage; viewers must not enumerate tenant emails.
 			if !authz.Can(r, "platform.tenants.manage") {

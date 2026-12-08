@@ -136,6 +136,8 @@ export type PlanAddon = {
 
 export type TenantStatus = 'pending' | 'ready' | 'suspended';
 
+export type TenantMigrationStatus = 'current' | 'pending' | 'migrating' | 'failed';
+
 export type TenantDomain = {
     id: number;
     host: string;
@@ -154,6 +156,8 @@ export type Tenant = {
     db_driver: string;
     notes?: string | null;
     migrated_at: string | null;
+    schema_version?: string | null;
+    migration_status?: TenantMigrationStatus;
     created_at: string;
     domains?: TenantDomain[];
     tags?: TenantTag[];

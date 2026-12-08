@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
+import { TenantMigrationBadge } from '@/components/tenant-migration-badge';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,13 @@ import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { planName, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator, Plan, Tenant } from '@/types';
+
+const migrationLabels: Record<string, string> = {
+    current: 'Up to date',
+    pending: 'Needs migration',
+    migrating: 'Migrating',
+    failed: 'Migration failed',
+};
 
 const column = createColumnHelper<Tenant>();
 
@@ -56,6 +64,7 @@ export default function TenantsIndex({
     tenants,
     q = '',
     status = '',
+    migration = '',
     plan = '',
     tag = '',
     ending = '',
@@ -65,6 +74,7 @@ export default function TenantsIndex({
     tenants: Paginator<Tenant>;
     q?: string;
     status?: string;
+    migration?: string;
     plan?: string;
     tag?: string;
     ending?: string;
@@ -80,7 +90,7 @@ export default function TenantsIndex({
         .map(Number);
     const list = useListQuery(
         '/platform/tenants',
-        { q, status, plan, tag, ending },
+        { q, status, migration, plan, tag, ending },
         { onVisit: () => setRowSelection({}) },
     );
     const confirm = useConfirm();
@@ -149,6 +159,10 @@ export default function TenantsIndex({
                 header: t('Status'),
                 cell: ({ getValue }) => <TenantStatusBadge status={getValue()} />,
             }),
+            column.accessor('migration_status', {
+                header: t('Schema'),
+                cell: ({ getValue }) => <TenantMigrationBadge status={getValue()} />,
+            }),
             column.accessor('plan', {
                 header: t('Plan'),
                 cell: ({ row }) => <PlanCell tenant={row.original} plans={plans} />,
@@ -199,6 +213,10 @@ export default function TenantsIndex({
                             label: t('Status'),
                             display: (value) => t(value.charAt(0).toUpperCase() + value.slice(1)),
                         },
+                        migration: {
+                            label: t('Schema'),
+                            display: (value) => t(migrationLabels[value] ?? value),
+                        },
                         plan: { label: t('Plan'), display: (value) => t(planName(plans, value)) },
                         tag: { label: t('Tag') },
                         ending: {
@@ -218,6 +236,21 @@ export default function TenantsIndex({
                             <option value="pending">{t('Pending')}</option>
                             <option value="ready">{t('Ready')}</option>
                             <option value="suspended">{t('Suspended')}</option>
+                        </select>
+                    </FilterField>
+                    <FilterField id="migration" label={t('Schema')}>
+                        <select
+                            id="migration"
+                            className={filterSelectClass}
+                            value={list.values.migration}
+                            onChange={(e) => list.set({ migration: e.target.value })}
+                        >
+                            <option value="">{t('All schemas')}</option>
+                            {Object.entries(migrationLabels).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                    {t(label)}
+                                </option>
+                            ))}
                         </select>
                     </FilterField>
                     <FilterField id="plan" label={t('Plan')}>

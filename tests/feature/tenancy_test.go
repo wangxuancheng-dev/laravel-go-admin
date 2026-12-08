@@ -73,6 +73,9 @@ func TestTenantLifecycle(t *testing.T) {
 	if tenant.Status != models.TenantReady {
 		t.Fatalf("status = %q, want ready", tenant.Status)
 	}
+	if tenant.SchemaVersion == nil || *tenant.SchemaVersion != tenants.SchemaVersion() {
+		t.Fatalf("schema_version = %v, want %s", tenant.SchemaVersion, tenants.SchemaVersion())
+	}
 	client.AssertDatabaseHas("tenant_domains", db.Values{"tenant_id": tenant.ID, "host": "acme.example.org"})
 	client.Get("http://acme.example.org/login").AssertOK()
 

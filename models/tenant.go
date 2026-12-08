@@ -27,11 +27,14 @@ type Tenant struct {
 	DatabaseURL          crypt.Encrypted[string]  `json:"-"`
 	StorageConfig        *crypt.Encrypted[string] `json:"-"`
 	MigratedAt           *time.Time               `json:"migrated_at"`
+	SchemaVersion        *string                  `json:"schema_version"`
 	Notes                *string                  `json:"notes"`
 	CreatedAt            time.Time                `json:"created_at"`
 	UpdatedAt            time.Time                `json:"updated_at"`
 	Domains              []TenantDomain           `json:"domains,omitzero" model:"has_many"`
 	Tags                 []TenantTag              `json:"tags,omitzero" model:"has_many"`
+	// MigrationStatus is derived for the platform UI; it is not a column.
+	MigrationStatus string `json:"migration_status,omitempty" db:"-"`
 }
 
 func (t Tenant) IsServing() bool {

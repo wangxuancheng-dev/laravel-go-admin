@@ -12,6 +12,7 @@ import {
     type DatabaseDefaults,
 } from '@/components/database-url-fields';
 import { ComboboxField, DateField, MultiComboboxField, TextField } from '@/components/form-fields';
+import { TenantMigrationBadge } from '@/components/tenant-migration-badge';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +50,7 @@ type Props = {
     database_defaults?: DatabaseDefaults | null;
     storage: TenantStorageSummary;
     operations: TenantOperation[];
+    pending_migrations?: string[];
     invites?: InviteRow[];
     backups: TenantBackup[];
     backup_policy: BackupPolicy;
@@ -65,6 +67,7 @@ export default function TenantShow({
     database_defaults,
     storage,
     operations,
+    pending_migrations: pendingMigrations,
     invites = [],
     backups,
     backup_policy,
@@ -120,7 +123,17 @@ export default function TenantShow({
     const poll = usePoll(
         3000,
         {
-            only: ['tenant', 'operations', 'invites', 'backups', 'database_url', 'storage', 'impersonation', 'plans'],
+            only: [
+                'tenant',
+                'operations',
+                'pending_migrations',
+                'invites',
+                'backups',
+                'database_url',
+                'storage',
+                'impersonation',
+                'plans',
+            ],
         },
         { autoStart: false },
     );
@@ -144,6 +157,10 @@ export default function TenantShow({
         if (manage && allTags === undefined) router.reload({ only: ['all_tags'] });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [manage]);
+    useEffect(() => {
+        if (pendingMigrations === undefined) router.reload({ only: ['pending_migrations'] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     async function migrate() {
         await confirmThen(
@@ -254,6 +271,7 @@ export default function TenantShow({
     const details: [string, ReactNode][] = [
         [t('Code'), <span className="font-mono">{tenant.code}</span>],
         [t('Status'), <TenantStatusBadge status={tenant.status} />],
+        [t('Schema'), <TenantMigrationBadge status={tenant.migration_status} />],
         [t('Plan'), t(planName(plans, tenant.plan))],
         ...(stripeURL
             ? [
@@ -303,6 +321,20 @@ export default function TenantShow({
             ),
         ],
         [t('Last migrated'), formatDateTime(tenant.migrated_at)],
+        ...(pendingMigrations && pendingMigrations.length > 0
+            ? [
+                  [
+                      t('Pending migrations'),
+                      <ul className="space-y-1 font-mono text-xs">
+                          {pendingMigrations.map((name) => (
+                              <li key={name}>{name}</li>
+                          ))}
+                      </ul>,
+                  ] as [string, ReactNode],
+              ]
+            : tenant.migration_status === 'current'
+              ? [[t('Pending migrations'), t('Migrations are up to date.')] as [string, ReactNode]]
+              : []),
         [t('Created'), formatDateTime(tenant.created_at)],
     ];
 
