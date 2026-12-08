@@ -51,7 +51,7 @@ func resolveTenantOrShared(ctx context.Context, shared func() *storage.Disk) *st
 // unavailableTenantDisk returns a disk whose operations error, so a broken
 // storage_config never silently writes to the shared disks.
 func unavailableTenantDisk(ctx context.Context) *storage.Disk {
-	disk, err := storage.From(ctx).Build(config.S3Disk{})
+	disk, err := storage.Build(ctx, config.S3Disk{})
 	if err != nil {
 		panic("tenancy: unavailable tenant disk: " + err.Error())
 	}

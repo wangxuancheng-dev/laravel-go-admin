@@ -118,12 +118,12 @@ func BuildStorageDisk(ctx context.Context, cfg StorageConfig) (*storage.Disk, er
 		if root == "" {
 			return nil, fmt.Errorf("tenancy: local storage needs a root directory")
 		}
-		return storage.From(ctx).Build(config.LocalDisk{Root: root})
+		return storage.Build(ctx, config.LocalDisk{Root: root})
 	}
 	if cfg.Bucket == "" || cfg.AccessKey == "" || cfg.SecretKey == "" {
 		return nil, fmt.Errorf("tenancy: storage needs bucket, access key, and secret key")
 	}
-	return storage.From(ctx).Build(config.S3Disk{
+	return storage.Build(ctx, config.S3Disk{
 		Bucket:    cfg.Bucket,
 		Region:    cfg.Region,
 		Endpoint:  cfg.Endpoint,

@@ -174,7 +174,7 @@ func (u *User) CanGrantScope(scope string) bool {
 }
 
 func DeleteUser(target *User) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user.ID == target.ID {
 			return auth.Deny("You can't delete your own account.")
 		}
@@ -191,7 +191,7 @@ func ForceDeleteUser(target *User) auth.Ability[User] {
 }
 
 func DisableUser(target *User) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user.ID == target.ID {
 			return auth.Deny("You can't disable your own account.")
 		}

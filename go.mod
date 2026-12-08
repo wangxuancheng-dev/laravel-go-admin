@@ -9,13 +9,14 @@ require (
 	github.com/go-webauthn/webauthn v0.15.0
 	github.com/google/uuid v1.6.0
 	github.com/prometheus/client_golang v1.25.0
-	go.laravel.com v0.1.1
+	go.laravel.com v0.2.0
 	golang.org/x/image v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
 	plugins/alipay v0.0.0
 	plugins/cos v0.0.0
 	plugins/dingtalk v0.0.0
 	plugins/feishu v0.0.0
+	plugins/oss v0.0.0
 	plugins/payagg v0.0.0
 	plugins/sentry v0.0.0
 	plugins/sms v0.0.0
@@ -23,7 +24,6 @@ require (
 	plugins/stripe v0.0.0
 	plugins/telegram v0.0.0
 	plugins/wechatpay v0.0.0
-	plugins/oss v0.0.0
 	plugins/wecom v0.0.0
 )
 

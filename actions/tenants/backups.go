@@ -39,7 +39,7 @@ func backupDisk(ctx context.Context) (*storage.Disk, error) {
 	if name := tenancy.ConfigFrom(ctx).BackupDisk; name != "" {
 		return storage.From(ctx).Disk(name), nil
 	}
-	return storage.From(ctx).Build(config.LocalDisk{Root: tenancy.StoragePath(ctx, "backups")})
+	return storage.Build(ctx, config.LocalDisk{Root: tenancy.StoragePath(ctx, "backups")})
 }
 
 func backupPath(code, name string) string {
@@ -92,7 +92,7 @@ func ListBackups(ctx context.Context, code string) ([]BackupFile, error) {
 			!strings.HasSuffix(base, ".sqlite.enc") && !strings.HasSuffix(base, ".sql.enc") {
 			continue
 		}
-		meta, err := disk.Metadata(ctx, file)
+		meta, err := disk.Stat(ctx, file)
 		if err != nil {
 			return nil, err
 		}

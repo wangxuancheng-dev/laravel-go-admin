@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -41,7 +42,7 @@ func (r Role) Scope() string {
 }
 
 func DeleteRole(role *Role) auth.Ability[User] {
-	return func(*User) error {
+	return func(_ context.Context, _ *User) error {
 		if role.IsAdmin() {
 			return auth.Deny("The administrator role can't be deleted.")
 		}
