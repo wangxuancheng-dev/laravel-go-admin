@@ -28,6 +28,15 @@
     body {
         @apply bg-white text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-50;
     }
+
+    /* Radix Select's hidden native <select> sets position:absolute inline
+       without a local containing block, so its static position deep in a page
+       extends document scrollHeight past the h-dvh admin shell. */
+    select[aria-hidden='true'] {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+    }
 }
 
 /* Thin, hover-aware scrollbars for shell surfaces (sidebar, etc.). */

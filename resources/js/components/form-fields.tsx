@@ -170,7 +170,7 @@ export function SelectField({
     const emptyValue = '__empty__';
     const selected = value === '' && allowEmpty ? emptyValue : value || undefined;
     return (
-        <div className="space-y-2">
+        <div className="relative space-y-2">
             <div className="flex items-center justify-between gap-2">
                 <Label htmlFor={id}>{label}</Label>
                 {labelAction}

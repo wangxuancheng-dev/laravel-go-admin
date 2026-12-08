@@ -35,6 +35,19 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     useEffect(() => {
         document.getElementById('console-page-title')?.focus({ preventScroll: true });
     }, [url]);
+    // Shell is h-dvh; keep the document from scrolling underneath (e.g. abspos
+    // leftovers) so the only scroll surface is <main>.
+    useEffect(() => {
+        const html = document.documentElement;
+        const { overflow: prevHtml } = html.style;
+        const { overflow: prevBody } = document.body.style;
+        html.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        return () => {
+            html.style.overflow = prevHtml;
+            document.body.style.overflow = prevBody;
+        };
+    }, []);
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
     const homeItem = props.menus.find((item) => !item.account && item.href.endsWith('/dashboard'));
     const homeHref = homeItem?.href ?? (props.console === 'platform' ? '/platform/dashboard' : '/dashboard');
@@ -92,7 +105,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                             </div>
                         </aside>
 
-                        <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-zinc-950">
+                        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950">
                             <header className="flex h-14 shrink-0 items-center gap-2 border-b border-zinc-200 px-3 dark:border-zinc-800">
                                 <div className="flex min-w-0 flex-1 items-center gap-2">
                                     <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
