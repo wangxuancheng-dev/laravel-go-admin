@@ -129,6 +129,10 @@ export default function TenantsIndex({
 
     const columns = useMemo(
         () => [
+            column.accessor('id', {
+                header: t('ID'),
+                cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
+            }),
             column.accessor('code', {
                 header: t('Code'),
                 cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,

@@ -94,6 +94,11 @@ OTEL_SERVICE_NAME=laravel-go-admin
 Custom app spans: `tracing.Start(ctx, …)` from the framework (pass the request /
 command / job context down so children nest).
 
+With tenancy on, request (and `tenancy.Enter`) spans get `console=platform|tenant`
+plus `tenant.id` / `tenant.code` on workspace hosts — filter those tags in Jaeger
+to tell a single-tenant outage from a shared one. Metrics stay without per-tenant
+labels on purpose (cardinality).
+
 ## Production reference
 
 Same topology as local: app exports OTLP → collector; Prometheus scrapes

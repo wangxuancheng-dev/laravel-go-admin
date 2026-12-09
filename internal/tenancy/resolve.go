@@ -35,6 +35,7 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
+		stampTenant(r.Context(), tenant)
 		return unavailable(r, tenant)
 	}
 

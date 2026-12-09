@@ -63,12 +63,16 @@ func Enter(ctx context.Context, tenant models.Tenant) (context.Context, error) {
 
 	ctx = log.With(conn.Context(ctx), "tenant", tenant.Code)
 	ctx = log.WithHidden(ctx, tenantKey, tenant.ID)
-	return withState(ctx, State{Scope: module.Tenant, Tenant: &tenant, platform: platform}), nil
+	ctx = withState(ctx, State{Scope: module.Tenant, Tenant: &tenant, platform: platform})
+	stampTenant(ctx, tenant)
+	return ctx, nil
 }
 
 func enterPlatform(ctx context.Context) context.Context {
 	ctx = log.WithoutHidden(Platform(ctx), tenantKey)
-	return withState(ctx, State{Scope: module.Platform})
+	ctx = withState(ctx, State{Scope: module.Platform})
+	stampPlatform(ctx)
+	return ctx
 }
 
 // OnTenantDatabase reports whether ctx's queries reach a workspace's tables:
