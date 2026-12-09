@@ -45,10 +45,15 @@ REVERB_PORT=8080
 REVERB_SCHEME=http
 ```
 
-Then run the application, a queue worker (CSV progress broadcasts are queued),
-and `laravel reverb:start`. The `VITE_REVERB_*` variables hand the browser the
-key, host and port, never the secret. Rebuild or run Vite so those values reach
-`app.tsx`. Authorize private channels in `routes/channels.go`. The framework's
+Then start the dev processes with `npm run dev`. It runs the app, the queue
+worker (CSV progress broadcasts are queued), Vite, and Reverb (`dev:reverb`,
+which runs `go run . reverb:start --debug` and logs each connection). Reverb
+only starts when `BROADCAST_CONNECTION=reverb`; otherwise that process idles.
+Run `npm run dev:reverb` alone to start just the server.
+
+The `VITE_REVERB_*` variables hand the browser the key, host and port, never the
+secret. Restart `npm run dev` after changing `.env` so Vite picks them up.
+Authorize private channels in `routes/channels.go`. The framework's
 `broadcasting.md` and `websockets.md` have the rest.
 
 ## Production
