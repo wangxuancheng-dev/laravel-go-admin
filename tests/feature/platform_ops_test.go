@@ -49,6 +49,17 @@ func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
 	if len(logs) < 2 {
 		t.Fatalf("security logs = %d, want at least 2 platform.ops.run rows", len(logs))
 	}
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/ops").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("runs", 2).
+				First("runs", func(run *webtest.JSON) {
+					run.Equals("action", "queue_restart").
+						Equals("success", true).
+						Equals("output", "Restart signal sent.").
+						Etc()
+				}).Etc()
+		})
 }
 
 func TestPlatformOpsRunNeedsManage(t *testing.T) {

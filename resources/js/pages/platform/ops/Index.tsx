@@ -6,9 +6,10 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { filterSelectClass } from '@/components/list-filters';
 import { Page } from '@/components/page';
+import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useT } from '@/lib/i18n';
+import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -19,30 +20,101 @@ type OpsAction = {
     has_store?: boolean;
 };
 
+type OpsRun = {
+    id: number;
+    action: string;
+    store?: string;
+    success: boolean;
+    output?: string;
+    error?: string;
+    operator_name?: string;
+    created_at: string;
+};
+
 type MigrationRow = {
     name: string;
     batch: number;
     pending: boolean;
 };
 
+const actionTitles: Record<string, string> = {
+    cache_clear: 'Clear cache',
+    queue_restart: 'Restart queues',
+};
+
+const runColumn = createColumnHelper<OpsRun>();
 const migrationColumn = createColumnHelper<MigrationRow>();
 
 export default function PlatformOpsIndex({
     actions,
     cache_store: cacheStore,
+    runs = [],
     migrations,
 }: {
     actions: OpsAction[];
     cache_store: string;
+    runs?: OpsRun[];
     migrations: MigrationRow[];
 }) {
     const t = useT();
+    const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const [store, setStore] = useState('');
 
     const pendingCount = useMemo(() => migrations.filter((row) => row.pending).length, [migrations]);
+
+    const runColumns = useMemo(
+        () => [
+            runColumn.accessor('created_at', {
+                header: t('Time'),
+                cell: (info) => formatDateTime(info.getValue()),
+            }),
+            runColumn.accessor('action', {
+                header: t('Action'),
+                cell: ({ row }) => {
+                    const label = actionTitles[row.original.action]
+                        ? t(actionTitles[row.original.action])
+                        : row.original.action;
+                    return (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{label}</span>
+                            {row.original.store ? (
+                                <Badge variant="secondary" className="font-mono text-[11px]">
+                                    {row.original.store}
+                                </Badge>
+                            ) : null}
+                        </div>
+                    );
+                },
+            }),
+            runColumn.accessor('operator_name', {
+                header: t('Operator'),
+                cell: (info) => info.getValue() || '-',
+            }),
+            runColumn.display({
+                id: 'result',
+                header: t('Result'),
+                cell: ({ row }) => (
+                    <div className="space-y-1">
+                        {row.original.success ? (
+                            <Badge variant="success">{t('Succeeded')}</Badge>
+                        ) : (
+                            <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>
+                        )}
+                        {row.original.output ? <RunOutput value={row.original.output} preview={160} /> : null}
+                        {row.original.error ? (
+                            <span className="block max-w-md text-xs break-words text-red-600 dark:text-red-400">
+                                {row.original.error}
+                            </span>
+                        ) : null}
+                    </div>
+                ),
+            }),
+        ],
+        [t, formatDateTime],
+    );
 
     const migrationColumns = useMemo(
         () => [
@@ -92,7 +164,14 @@ export default function PlatformOpsIndex({
                                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                             >
                                 <div className="space-y-1">
-                                    <div className="font-medium">{t(action.title)}</div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-medium">{t(action.title)}</span>
+                                        {action.has_store ? (
+                                            <Badge variant="secondary" className="font-mono text-[11px]">
+                                                {t('Current: {store}', { store: cacheStore })}
+                                            </Badge>
+                                        ) : null}
+                                    </div>
                                     <p className="max-w-xl text-sm text-zinc-600 dark:text-zinc-300">
                                         {t(action.description)}
                                     </p>
@@ -122,6 +201,11 @@ export default function PlatformOpsIndex({
                             </div>
                         ))}
                     </div>
+                </section>
+
+                <section className="space-y-4">
+                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Recent runs')}</h2>
+                    <DataTable columns={runColumns} data={runs} empty={t('No runs yet.')} />
                 </section>
 
                 <section className="space-y-4">
