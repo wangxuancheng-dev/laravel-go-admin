@@ -2,7 +2,7 @@ module plugins/stripe
 
 go 1.27.4
 
-require go.laravel.com v0.2.0
+require go.laravel.com v0.3.0
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
