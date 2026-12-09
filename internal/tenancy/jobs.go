@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
+	"go.laravel.com/tracing"
 
 	"app/internal/module"
 	"app/models"
@@ -62,6 +63,7 @@ func BindTenant(ctx context.Context, next func(ctx context.Context) error) error
 		return err
 	}
 	if !tenant.IsServing() {
+		stampTenantHost(ctx, tenant)
 		return queue.Release(5 * time.Minute)
 	}
 
@@ -69,11 +71,14 @@ func BindTenant(ctx context.Context, next func(ctx context.Context) error) error
 	if err != nil {
 		return err
 	}
+	stampTenantHost(ctx, tenant)
 	return next(ctx)
 }
 
 func BindPlatform(ctx context.Context, next func(ctx context.Context) error) error {
-	return next(enterPlatform(ctx))
+	ctx = enterPlatform(ctx)
+	stampConsole(ctx, module.Platform)
+	return next(ctx)
 }
 
 // BindConsole uses the tenant database when the job carries a tenant id,
@@ -138,10 +143,16 @@ func EachTenant(ctx context.Context, fn func(ctx context.Context) error) error {
 
 	var errs []error
 	for _, tenant := range tenants {
-		tenantCtx, err := Enter(ctx, tenant)
-		if err == nil {
-			err = fn(tenantCtx)
-		}
+		err := func() error {
+			tenantCtx, span := tracing.Start(ctx, "tenant "+tenant.Code,
+				"tenant.id", tenant.ID, "tenant.code", tenant.Code)
+			defer span.End()
+			tenantCtx, enterErr := Enter(tenantCtx, tenant)
+			if enterErr != nil {
+				return enterErr
+			}
+			return fn(tenantCtx)
+		}()
 		if err != nil {
 			errs = append(errs, fmt.Errorf("tenant %s: %w", tenant.Code, err))
 		}

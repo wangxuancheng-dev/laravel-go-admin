@@ -24,7 +24,9 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 
 	host := strings.ToLower(r.Hostname())
 	if host == cfg.PlatformHost {
-		return next(r.WithContext(enterPlatform(r.Context())))
+		ctx := enterPlatform(r.Context())
+		stampConsole(ctx, module.Platform)
+		return next(r.WithContext(ctx))
 	}
 
 	tenant, err := lookupTenant(r, host, cfg.BaseDomain)
@@ -35,7 +37,7 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
-		stampTenant(r.Context(), tenant)
+		stampTenantHost(r.Context(), tenant)
 		return unavailable(r, tenant)
 	}
 
@@ -43,6 +45,7 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	stampTenantHost(ctx, tenant)
 	return next(r.WithContext(ctx))
 }
 
