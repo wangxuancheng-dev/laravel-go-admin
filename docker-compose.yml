@@ -1,5 +1,13 @@
+# Keep container logs bounded: Docker rotates json-file logs at 50 MB, 5 files each.
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: '50m'
+        max-file: '5'
+
 services:
     app:
+        logging: *logging
         build: .
         ports:
             - '8000:8000'
@@ -26,6 +34,7 @@ services:
             - app_storage:/app/storage
 
     queue:
+        logging: *logging
         build: .
         command: ['/app/laravel-go-admin', 'queue:work', '--queue=slow,default']
         env_file:
@@ -42,6 +51,7 @@ services:
             - app_storage:/app/storage
 
     postgres:
+        logging: *logging
         image: postgres:16-alpine
         environment:
             POSTGRES_USER: postgres
@@ -59,6 +69,7 @@ services:
             retries: 10
 
     redis:
+        logging: *logging
         image: redis:7-alpine
         ports:
             - '6379:6379'

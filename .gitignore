@@ -5,6 +5,7 @@
 /public/hot
 /bootstrap/ssr
 .env
+docker/observability/secrets/
 /storage/framework/air
 /storage/framework/air-queue
 /app.exe

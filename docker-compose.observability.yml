@@ -45,6 +45,7 @@ services:
             - '--config.file=/etc/alertmanager/alertmanager.yml'
         volumes:
             - ./docker/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+            - ./docker/observability/secrets:/etc/alertmanager/secrets:ro
         restart: unless-stopped
 
     grafana:

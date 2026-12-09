@@ -1,31 +1,22 @@
-# Alertmanager routing template.
-# Replace the receiver below with your actual notification channel
-# (Telegram, WeCom, DingTalk, Feishu webhook, or SMTP email).
+# Replace every example.com value with the real mailbox before production.
+# The SMTP password is read from a file (not from this file) and that file is
+# git-ignored: create docker/observability/secrets/smtp_password first.
 route:
-    receiver: default
+    receiver: email-ops
     group_by: ['alertname', 'severity']
     group_wait: 30s
     group_interval: 5m
     repeat_interval: 4h
 
 receivers:
-    - name: default
-      # Example 1: Generic webhook (WeCom / DingTalk / Feishu relay or custom receiver)
-      # webhook_configs:
-      #     - url: 'https://example.com/alert-webhook'
-      #       send_resolved: true
-      #
-      # Example 2: Telegram bot
-      # telegram_configs:
-      #     - bot_token: '<BOT_TOKEN>'
-      #       chat_id: -1001234567890
-      #       send_resolved: true
-      #
-      # Example 3: Email (SMTP)
-      # email_configs:
-      #     - to: 'ops@example.com'
-      #       from: 'alerts@example.com'
-      #       smarthost: 'smtp.example.com:587'
-      #       auth_username: 'alerts@example.com'
-      #       auth_password: '<SMTP_PASSWORD>'
-      #       send_resolved: true
+    - name: email-ops
+      email_configs:
+          - to: 'ops@example.com'
+            from: 'alerts@example.com'
+            smarthost: 'smtp.example.com:587'
+            auth_username: 'alerts@example.com'
+            auth_password_file: /etc/alertmanager/secrets/smtp_password
+            require_tls: true
+            send_resolved: true
+            headers:
+                Subject: '[{{ .Status | toUpper }}] {{ .GroupLabels.alertname }} ({{ .CommonLabels.severity }})'
