@@ -138,7 +138,7 @@ export default function OrdersIndex({
 
     return (
         <Page title={t('Orders')}>
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     search="q"

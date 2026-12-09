@@ -215,7 +215,7 @@ export default function WithdrawalsIndex({
 
     return (
         <Page title={t('Withdrawal requests')}>
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     search="q"

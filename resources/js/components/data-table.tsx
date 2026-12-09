@@ -52,6 +52,11 @@ type DataTableProps<T> = {
     columnSettingsKey?: string;
     /** Refresh control in the toolbar above the table (preferred over `ListFilters` refresh). */
     onRefresh?: () => void;
+    /**
+     * Left side of the table toolbar (usually an inline `BulkBar`). Shares the
+     * row with column settings / refresh so selection and tools stay on one line.
+     */
+    toolbarStart?: ReactNode;
 };
 
 export function DataTable<T>({
@@ -69,6 +74,7 @@ export function DataTable<T>({
     sortableColumns,
     columnSettingsKey,
     onRefresh,
+    toolbarStart,
 }: DataTableProps<T>) {
     const t = useT();
     const selectable = Boolean(enableRowSelection);
@@ -115,32 +121,46 @@ export function DataTable<T>({
         </div>
     );
 
-    const showToolbar = Boolean(columnSettingsKey || onRefresh);
+    const selectedCount = rowSelection ? Object.values(rowSelection).filter(Boolean).length : 0;
+    const showToolbar = Boolean(toolbarStart || columnSettingsKey || onRefresh);
+    const toolbarElevated = Boolean(toolbarStart) && selectedCount > 0;
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
             {showToolbar ? (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {columnSettingsKey ? (
-                        <ColumnSettingsMenu
-                            table={table}
-                            storageKey={columnSettingsKey}
-                            onReset={onColumnVisibilityChange}
-                        />
-                    ) : null}
-                    {onRefresh ? (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8 w-8 shrink-0 p-0"
-                            aria-label={t('Refresh')}
-                            title={t('Refresh')}
-                            disabled={loading}
-                            onClick={onRefresh}
-                        >
-                            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-                        </Button>
+                <div
+                    className={cn(
+                        'flex flex-wrap items-center gap-2',
+                        toolbarElevated
+                            ? 'sticky top-14 z-30 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 shadow-sm md:top-2 dark:border-zinc-800 dark:bg-zinc-900'
+                            : 'justify-end gap-1.5',
+                    )}
+                >
+                    {toolbarStart ? <div className="min-w-0 flex-1">{toolbarStart}</div> : null}
+                    {columnSettingsKey || onRefresh ? (
+                        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+                            {columnSettingsKey ? (
+                                <ColumnSettingsMenu
+                                    table={table}
+                                    storageKey={columnSettingsKey}
+                                    onReset={onColumnVisibilityChange}
+                                />
+                            ) : null}
+                            {onRefresh ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 w-8 shrink-0 p-0"
+                                    aria-label={t('Refresh')}
+                                    title={t('Refresh')}
+                                    disabled={loading}
+                                    onClick={onRefresh}
+                                >
+                                    <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+                                </Button>
+                            ) : null}
+                        </div>
                     ) : null}
                 </div>
             ) : null}

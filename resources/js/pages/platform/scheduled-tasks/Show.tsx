@@ -139,7 +139,7 @@ export default function ScheduledTasksShow({
                     {task.description ? <p>{t(task.description)}</p> : null}
                 </div>
 
-                <section className="space-y-4">
+                <section className="space-y-2">
                     <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Runs')}</h2>
                     <ListFilters
                         list={list}
@@ -176,7 +176,7 @@ export default function ScheduledTasksShow({
                 </section>
 
                 {isTenantTask ? (
-                    <section className="space-y-4">
+                    <section className="space-y-2">
                         <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Tenant results')}</h2>
                         <ListFilters
                             list={list}

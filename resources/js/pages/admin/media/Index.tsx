@@ -504,7 +504,7 @@ export default function MediaIndex({
                 </div>
             }
         >
-            <div className="space-y-5">
+            <div className="space-y-2">
                 {typeof progress === 'number' ? <Progress value={progress} className="max-w-md" /> : null}
                 {storage ? <StorageUsage used={storage.used} limit={storage.limit} own={storage.own_storage} /> : null}
                 {trash ? (
@@ -604,66 +604,6 @@ export default function MediaIndex({
                     </FilterField>
                 </ListFilters>
 
-                {manage ? (
-                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
-                        {trash ? (
-                            <>
-                                <Button size="sm" variant="outline" disabled={busy} onClick={bulkRestore}>
-                                    {t('Restore')}
-                                </Button>
-                                <Button size="sm" variant="destructive" disabled={busy} onClick={bulkForceDelete}>
-                                    {t('Delete forever')}
-                                </Button>
-                            </>
-                        ) : (
-                            <>
-                                <select
-                                    aria-label={t('Move to folder')}
-                                    className={filterSelectClass}
-                                    value=""
-                                    disabled={busy}
-                                    onChange={(e) =>
-                                        bulkUpdate({
-                                            folder_id: e.target.value === 'none' ? null : Number(e.target.value),
-                                        })
-                                    }
-                                >
-                                    <option value="" disabled>
-                                        {t('Move to folder…')}
-                                    </option>
-                                    <option value="none">{t('No folder')}</option>
-                                    {folders.map((f) => (
-                                        <option key={f.id} value={String(f.id)}>
-                                            {f.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() => bulkUpdate({ visibility: 'public' })}
-                                >
-                                    {t('Make public')}
-                                </Button>
-                                {protectedFiles ? (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={busy}
-                                        onClick={() => bulkUpdate({ visibility: 'private' })}
-                                    >
-                                        {t('Make private')}
-                                    </Button>
-                                ) : null}
-                                <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
-                                    {t('Move to trash')}
-                                </Button>
-                            </>
-                        )}
-                    </BulkBar>
-                ) : null}
-
                 <DataTable
                     columns={columns}
                     data={files.data}
@@ -685,6 +625,73 @@ export default function MediaIndex({
                                 <Upload className="h-4 w-4" />
                                 {t('Upload')}
                             </Button>
+                        ) : undefined
+                    }
+                    toolbarStart={
+                        manage ? (
+                            <BulkBar inline count={selectedIds.length} onClear={() => setRowSelection({})}>
+                                {trash ? (
+                                    <>
+                                        <Button size="sm" variant="outline" disabled={busy} onClick={bulkRestore}>
+                                            {t('Restore')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            disabled={busy}
+                                            onClick={bulkForceDelete}
+                                        >
+                                            {t('Delete forever')}
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <select
+                                            aria-label={t('Move to folder')}
+                                            className={filterSelectClass}
+                                            value=""
+                                            disabled={busy}
+                                            onChange={(e) =>
+                                                bulkUpdate({
+                                                    folder_id:
+                                                        e.target.value === 'none' ? null : Number(e.target.value),
+                                                })
+                                            }
+                                        >
+                                            <option value="" disabled>
+                                                {t('Move to folder…')}
+                                            </option>
+                                            <option value="none">{t('No folder')}</option>
+                                            {folders.map((f) => (
+                                                <option key={f.id} value={String(f.id)}>
+                                                    {f.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkUpdate({ visibility: 'public' })}
+                                        >
+                                            {t('Make public')}
+                                        </Button>
+                                        {protectedFiles ? (
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={busy}
+                                                onClick={() => bulkUpdate({ visibility: 'private' })}
+                                            >
+                                                {t('Make private')}
+                                            </Button>
+                                        ) : null}
+                                        <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
+                                            {t('Move to trash')}
+                                        </Button>
+                                    </>
+                                )}
+                            </BulkBar>
                         ) : undefined
                     }
                 />

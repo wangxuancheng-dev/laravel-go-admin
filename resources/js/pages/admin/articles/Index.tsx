@@ -199,7 +199,7 @@ export default function ArticlesIndex({
                 </div>
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     search="q"
@@ -247,44 +247,6 @@ export default function ArticlesIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
-                {selectable && (
-                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
-                        {canEdit && (
-                            <>
-                                {categories.length > 0 && (
-                                    <select
-                                        aria-label={t('Move to category')}
-                                        className={filterSelectClass}
-                                        value=""
-                                        disabled={busy}
-                                        onChange={(e) => bulkCategorize(e.target.value)}
-                                    >
-                                        <option value="" disabled>
-                                            {t('Move to category…')}
-                                        </option>
-                                        <option value="none">{t('Uncategorized')}</option>
-                                        {categories.map((c) => (
-                                            <option key={c.id} value={String(c.id)}>
-                                                {c.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
-                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkPublish(true)}>
-                                    {t('Publish')}
-                                </Button>
-                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkPublish(false)}>
-                                    {t('Unpublish')}
-                                </Button>
-                            </>
-                        )}
-                        {canDelete && (
-                            <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
-                                {t('Move to trash')}
-                            </Button>
-                        )}
-                    </BulkBar>
-                )}
                 <DataTable
                     columns={columns}
                     data={articles.data}
@@ -301,6 +263,56 @@ export default function ArticlesIndex({
                             <Button asChild size="sm">
                                 <Link href="/articles/create">{t('New article')}</Link>
                             </Button>
+                        ) : undefined
+                    }
+                    toolbarStart={
+                        selectable ? (
+                            <BulkBar inline count={selectedIds.length} onClear={() => setRowSelection({})}>
+                                {canEdit && (
+                                    <>
+                                        {categories.length > 0 && (
+                                            <select
+                                                aria-label={t('Move to category')}
+                                                className={filterSelectClass}
+                                                value=""
+                                                disabled={busy}
+                                                onChange={(e) => bulkCategorize(e.target.value)}
+                                            >
+                                                <option value="" disabled>
+                                                    {t('Move to category…')}
+                                                </option>
+                                                <option value="none">{t('Uncategorized')}</option>
+                                                {categories.map((c) => (
+                                                    <option key={c.id} value={String(c.id)}>
+                                                        {c.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        )}
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkPublish(true)}
+                                        >
+                                            {t('Publish')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkPublish(false)}
+                                        >
+                                            {t('Unpublish')}
+                                        </Button>
+                                    </>
+                                )}
+                                {canDelete && (
+                                    <Button size="sm" variant="destructive" disabled={busy} onClick={bulkTrash}>
+                                        {t('Move to trash')}
+                                    </Button>
+                                )}
+                            </BulkBar>
                         ) : undefined
                     }
                 />

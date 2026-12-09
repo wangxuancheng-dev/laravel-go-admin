@@ -162,7 +162,7 @@ export default function TasksIndex({
                 )
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     search="q"
@@ -185,28 +185,6 @@ export default function TasksIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
-                {selectable && (
-                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
-                        {canEdit && (
-                            <>
-                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('open')}>
-                                    {t('Mark open')}
-                                </Button>
-                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('doing')}>
-                                    {t('Mark doing')}
-                                </Button>
-                                <Button size="sm" variant="outline" disabled={busy} onClick={() => bulkStatus('done')}>
-                                    {t('Mark done')}
-                                </Button>
-                            </>
-                        )}
-                        {canDelete && (
-                            <Button size="sm" variant="destructive" disabled={busy} onClick={bulkDestroy}>
-                                {t('Delete selected')}
-                            </Button>
-                        )}
-                    </BulkBar>
-                )}
                 <DataTable
                     columns={columns}
                     data={tasks.data}
@@ -225,6 +203,45 @@ export default function TasksIndex({
                     enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}
+                    toolbarStart={
+                        selectable ? (
+                            <BulkBar inline count={selectedIds.length} onClear={() => setRowSelection({})}>
+                                {canEdit && (
+                                    <>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkStatus('open')}
+                                        >
+                                            {t('Mark open')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkStatus('doing')}
+                                        >
+                                            {t('Mark doing')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy}
+                                            onClick={() => bulkStatus('done')}
+                                        >
+                                            {t('Mark done')}
+                                        </Button>
+                                    </>
+                                )}
+                                {canDelete && (
+                                    <Button size="sm" variant="destructive" disabled={busy} onClick={bulkDestroy}>
+                                        {t('Delete selected')}
+                                    </Button>
+                                )}
+                            </BulkBar>
+                        ) : undefined
+                    }
                 />
                 <Pagination paginator={tasks} />
             </div>

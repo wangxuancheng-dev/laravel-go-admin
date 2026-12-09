@@ -207,7 +207,7 @@ export default function TenantsIndex({
                 </div>
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     search="q"
@@ -260,7 +260,7 @@ export default function TenantsIndex({
                     <FilterField id="plan" label={t('Plan')}>
                         <Combobox
                             id="plan"
-                            className="w-full sm:w-40"
+                            className="h-8 min-h-8 w-full sm:w-40"
                             clearable
                             placeholder={t('All plans')}
                             options={plans.map((p) => ({ value: p.slug, label: t(p.name) }))}
@@ -271,7 +271,7 @@ export default function TenantsIndex({
                     <FilterField id="tag" label={t('Tag')}>
                         <Combobox
                             id="tag"
-                            className="w-full sm:w-40"
+                            className="h-8 min-h-8 w-full sm:w-40"
                             clearable
                             placeholder={t('All tags')}
                             options={(allTags ?? []).map((name) => ({
@@ -298,13 +298,6 @@ export default function TenantsIndex({
                         </select>
                     </FilterField>
                 </ListFilters>
-                {manage && (
-                    <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={migrateSelected}>
-                            {t('Migrate selected')}
-                        </Button>
-                    </BulkBar>
-                )}
                 <DataTable
                     columns={columns}
                     data={tenants.data}
@@ -321,6 +314,15 @@ export default function TenantsIndex({
                             <Button asChild size="sm">
                                 <Link href="/platform/tenants/create">{t('New tenant')}</Link>
                             </Button>
+                        ) : undefined
+                    }
+                    toolbarStart={
+                        manage ? (
+                            <BulkBar inline count={selectedIds.length} onClear={() => setRowSelection({})}>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={migrateSelected}>
+                                    {t('Migrate selected')}
+                                </Button>
+                            </BulkBar>
                         ) : undefined
                     }
                 />

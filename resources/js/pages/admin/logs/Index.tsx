@@ -160,7 +160,7 @@ export default function LogsIndex({
                 </div>
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters
                     list={list}
                     fields={{

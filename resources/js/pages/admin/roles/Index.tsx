@@ -132,7 +132,7 @@ export default function RolesIndex({
                 </div>
             }
         >
-            <div className="space-y-4">
+            <div className="space-y-2">
                 <ListFilters list={list} search="q" searchPlaceholder={t('Name or slug')} />
                 <DataTable
                     columns={columns}
