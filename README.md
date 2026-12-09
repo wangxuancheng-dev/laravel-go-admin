@@ -96,7 +96,7 @@ See [docs/realtime.md](docs/realtime.md).
 - [ ] Ship binary + `.env` + `public/` (Vite `build/`) + writable `storage/`
 - [ ] `SERVER_HOST=0.0.0.0` when needed; `TRUSTED_PROXIES` behind nginx/ALB
 - [ ] Separate processes: web, `queue:work`, and one `schedule:run`
-- [ ] Optional: `SENTRY_DSN` for errors; `OTEL_*` for traces (sample in production — see [observability](docs/security.md#observability))
+- [ ] Optional: `SENTRY_DSN` for errors; `OTEL_*` for traces + `METRICS_TOKEN` (sample traces in production — see [observability](docs/observability.md))
 
 Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked; API traffic is plan-quota limited. See [docs/security.md](docs/security.md) and [tenancy production notes](docs/tenancy.md#production-notes).
 
@@ -158,6 +158,7 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 | HTTP API | [docs/api.md](docs/api.md) · [OpenAPI](handlers/openapi/openapi.yaml) |
 | Security | [docs/security.md](docs/security.md) |
 | Layout | [docs/directory-layout.md](docs/directory-layout.md) |
+| Observability | [docs/observability.md](docs/observability.md) (local Jaeger/Prometheus/Grafana + production) |
 | Roadmap | [docs/roadmap.md](docs/roadmap.md) |
 | Upgrade | [UPGRADING.md](UPGRADING.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
@@ -173,6 +174,14 @@ docker compose up --build
 ```
 
 Runs `app` + `queue` (`slow,default`) + Postgres + Redis. Copy `.env.example` → `.env`, set `APP_KEY`, then migrate/seed against the Compose Postgres URL.
+
+### Observability (Jaeger + Prometheus + Grafana)
+
+```powershell
+docker compose -f docker-compose.observability.yml up -d
+```
+
+Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` on the app. UIs: Jaeger `:16686`, Grafana `:3000` (`admin`/`admin`), Prometheus `:9090`. Full local and production guide: [docs/observability.md](docs/observability.md).
 
 ### Postgres only
 

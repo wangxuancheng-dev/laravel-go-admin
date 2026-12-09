@@ -1,0 +1,59 @@
+# Optional observability stack (Jaeger + Prometheus + Grafana).
+# Does not start the app — point the running binary or main Compose app at it.
+#
+#   docker compose -f docker-compose.observability.yml up -d
+#
+# With the main stack (app scrapes as "app:8000"; host binary as host.docker.internal):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
+#
+# See docs/observability.md.
+
+services:
+    jaeger:
+        image: jaegertracing/jaeger:2.6.0
+        ports:
+            - '4317:4317'   # OTLP gRPC (unused by the framework exporter; kept for other clients)
+            - '4318:4318'   # OTLP HTTP — set OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+            - '16686:16686' # UI
+        environment:
+            COLLECTOR_OTLP_ENABLED: 'true'
+        restart: unless-stopped
+
+    prometheus:
+        image: prom/prometheus:v3.2.1
+        ports:
+            - '9090:9090'
+        command:
+            - '--config.file=/etc/prometheus/prometheus.yml'
+            - '--storage.tsdb.retention.time=7d'
+            - '--web.enable-lifecycle'
+        volumes:
+            - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - ./docker/observability/metrics_token:/etc/prometheus/metrics_token:ro
+            - prometheus_data:/prometheus
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        restart: unless-stopped
+
+    grafana:
+        image: grafana/grafana:11.5.2
+        ports:
+            - '3000:3000'
+        environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: admin
+            GF_USERS_DEFAULT_THEME: light
+            GF_AUTH_ANONYMOUS_ENABLED: 'false'
+        volumes:
+            - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+            - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+            - grafana_data:/var/lib/grafana
+        depends_on:
+            - prometheus
+            - jaeger
+        restart: unless-stopped
+
+volumes:
+    prometheus_data:
+    grafana_data:
