@@ -53,8 +53,9 @@ func routes(route *routing.Router) {
 		route.Put("/settings/sms", UpdateAlerts).Name("sms.alerts.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "sms-alert-test")).
 			Post("/settings/sms/test", StoreAlertTest).Name("sms.alerts.test")
-		route.Put("/settings/sms-gateway", UpdateGateway).Name("sms.gateway.update")
 	})
+	route.Middleware(authz.Permission{Slug: "security.manage"}).
+		Put("/settings/sms-gateway", UpdateGateway).Name("sms.gateway.update")
 }
 
 func platformRoutes(route *routing.Router) {
@@ -63,8 +64,9 @@ func platformRoutes(route *routing.Router) {
 		route.Put("/platform/settings/sms", UpdateAlerts).Name("platform.sms.alerts.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-sms-alert-test")).
 			Post("/platform/settings/sms/test", StoreAlertTest).Name("platform.sms.alerts.test")
-		route.Put("/platform/settings/sms-gateway", UpdateGateway).Name("platform.sms.gateway.update")
 	})
+	route.Middleware(authz.Permission{Slug: "security.manage"}).
+		Put("/platform/settings/sms-gateway", UpdateGateway).Name("platform.sms.gateway.update")
 }
 
 func phoneRoutes(route *routing.Router, prefix, name string) {

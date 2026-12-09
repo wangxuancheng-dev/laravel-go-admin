@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
-import { ModuleSections, type Section } from '@/components/module-sections';
+import { ModuleSections, moduleSectionId, type Section } from '@/components/module-sections';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +30,19 @@ const timezoneOptions = [
 
 function coerceTimezone(value?: string) {
     return timezoneOptions.some((option) => option.value === value) ? value! : 'UTC';
+}
+
+const settingsModuleLabels: Record<string, string> = {
+    sms: 'SMS',
+    smtp: 'SMTP',
+    feishu: 'Feishu',
+    dingtalk: 'DingTalk',
+    wecom: 'WeCom',
+    telegram: 'Telegram',
+};
+
+function settingsModuleLabel(moduleName: string) {
+    return settingsModuleLabels[moduleName] ?? moduleName;
 }
 
 function parseLogoID(raw?: string): number | null {
@@ -138,10 +151,32 @@ export default function SettingsEdit({
         }
     }
 
+    const jumps = [
+        { id: 'settings-branding', label: t('Branding') },
+        ...(watermarkEnabled ? [{ id: 'settings-watermark', label: t('Image watermark') }] : []),
+        ...sections.map((section) => ({
+            id: moduleSectionId('settings', section.module),
+            label: t(settingsModuleLabel(section.module)),
+        })),
+    ];
+
     return (
         <Page title={t('Settings')}>
+            {jumps.length > 1 ? (
+                <nav aria-label={t('Settings sections')} className="mb-6 flex flex-wrap gap-2">
+                    {jumps.map((jump) => (
+                        <a
+                            key={jump.id}
+                            href={`#${jump.id}`}
+                            className="rounded-md border border-zinc-200 px-2.5 py-1 text-sm text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        >
+                            {jump.label}
+                        </a>
+                    ))}
+                </nav>
+            ) : null}
             <form className="space-y-6" onSubmit={submit}>
-                <Card>
+                <Card id="settings-branding" className="scroll-mt-20">
                     <CardHeader>
                         <CardTitle>{t('Branding')}</CardTitle>
                     </CardHeader>
@@ -277,12 +312,14 @@ export default function SettingsEdit({
             ) : null}
 
             {watermarkEnabled ? (
-                <WatermarkForm
-                    watermark={watermark}
-                    editable={editable}
-                    hasLogo={Boolean(form.data.logo_media_id)}
-                    base={base}
-                />
+                <div id="settings-watermark" className="scroll-mt-20">
+                    <WatermarkForm
+                        watermark={watermark}
+                        editable={editable}
+                        hasLogo={Boolean(form.data.logo_media_id)}
+                        base={base}
+                    />
+                </div>
             ) : null}
 
             <ModuleSections page="settings" sections={sections} />

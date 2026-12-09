@@ -135,7 +135,7 @@ function AlertForm({ alerts }: { alerts: SmsAlerts }) {
 function GatewayForm({ gateway }: { gateway: SmsGateway }) {
     const t = useT();
     const base = useBase();
-    const editable = useCan()('settings.manage');
+    const editable = useCan()('security.manage');
     const form = useForm({
         driver: gateway.driver,
         sign_name: gateway.sign_name,

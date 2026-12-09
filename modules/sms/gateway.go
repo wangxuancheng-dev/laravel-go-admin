@@ -299,7 +299,7 @@ func gatewayProps(r *web.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !authz.Can(r, "settings.manage") {
+	if !authz.Can(r, "security.manage") {
 		gateway.AliyunAccessKeyID = masked(gateway.AliyunAccessKeyID)
 		gateway.TencentSecretID = masked(gateway.TencentSecretID)
 		gateway.TwilioAccountSID = masked(gateway.TwilioAccountSID)

@@ -53,7 +53,7 @@
 - Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
 - Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, `tenants:status`
 - Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
-- Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); env keeps a single `SMTP_HOST` fallback; layers stay separate (no cross merge)
+- Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); `MAIL_MAILER` / `SMTP_*` stay the install mailer; layers stay separate (no cross merge)
 
 ## Next
 

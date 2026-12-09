@@ -362,6 +362,27 @@ func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
 	client.ActingAs(&editor).Post("/settings/sms/test", nil).AssertForbidden()
 }
 
+func TestOnlySecurityManagersChangeTheSMSGateway(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	saveGateway(t, client.ActingAs(&admin), "", nil)
+
+	settingsOnly := tests.UserWith(t, client, "settings@example.com", "settings.view", "settings.manage")
+	client.ActingAs(&settingsOnly).PutJSON("/settings/sms-gateway", map[string]any{
+		"driver": "aliyun", "sign_name": "Nope", "login": true, "password_reset": true,
+		"aliyun_access_key_id": "x", "aliyun_access_key_secret": "y",
+		"code_template": "SMS_1000", "alert_template": "SMS_2000", "default_country": "86",
+	}).AssertForbidden()
+	client.ActingAs(&settingsOnly).Put("/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/settings")
+
+	security := tests.UserWith(t, client, "security@example.com", "settings.view", "security.manage")
+	client.ActingAs(&security).PutJSON("/settings/sms-gateway", map[string]any{
+		"driver": "aliyun", "sign_name": "SecureCo", "login": true, "password_reset": true,
+		"aliyun_access_key_id": "LTAI-sec", "aliyun_access_key_secret": "sec-secret",
+		"code_template": "SMS_1000", "alert_template": "SMS_2000", "default_country": "86",
+	}).AssertRedirect("/settings")
+	client.AssertDatabaseHas("settings", db.Values{"key": "sms_sign_name", "value": "SecureCo"})
+}
+
 func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)

@@ -9,9 +9,21 @@ const components = import.meta.glob<{ default: ComponentType<Record<string, unkn
     eager: true,
 });
 
+/** Stable page-anchor id for a module section (e.g. settings-sms). */
+export function moduleSectionId(page: string, moduleName: string) {
+    return `${page}-${moduleName}`;
+}
+
 export function ModuleSections({ page, sections }: { page: string; sections: Section[] }) {
     return sections.map(({ module, props }) => {
         const Component = components[`/modules/${module}/${page}.tsx`]?.default;
-        return Component ? <Component key={module} {...props} /> : null;
+        if (!Component) {
+            return null;
+        }
+        return (
+            <div key={module} id={moduleSectionId(page, module)} className="scroll-mt-20">
+                <Component {...props} />
+            </div>
+        );
     });
 }
