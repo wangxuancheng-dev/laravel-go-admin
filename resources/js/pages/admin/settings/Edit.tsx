@@ -2,6 +2,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+import { BackToTop } from '@/components/back-to-top';
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
@@ -13,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
-import { scrollMainTo, scrollMainToId } from '@/lib/scroll-main';
+import { scrollMainToId } from '@/lib/scroll-main';
 import { cn, useBase, useCan } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -162,13 +163,15 @@ export default function SettingsEdit({
     ];
 
     const [activeJump, setActiveJump] = useState(jumps[0]?.id ?? '');
+    // Sticky section nav height + a little air so the target isn't flush under it.
+    const sectionScrollGap = 56;
 
     useEffect(() => {
         const hash = window.location.hash.replace(/^#/, '');
         if (!hash || !jumps.some((jump) => jump.id === hash)) return;
         setActiveJump(hash);
         // Hash targets the document; the shell scrolls inside <main>.
-        requestAnimationFrame(() => scrollMainToId(hash, 'auto'));
+        requestAnimationFrame(() => scrollMainToId(hash, 'auto', sectionScrollGap));
         // jumps is rebuilt each render from props; only re-run on mount / hash.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -178,13 +181,7 @@ export default function SettingsEdit({
         setActiveJump(id);
         const url = `${window.location.pathname}${window.location.search}#${id}`;
         window.history.replaceState(window.history.state, '', url);
-        scrollMainToId(id);
-    }
-
-    function goToTop() {
-        setActiveJump(jumps[0]?.id ?? '');
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-        scrollMainTo(0);
+        scrollMainToId(id, 'smooth', sectionScrollGap);
     }
 
     return (
@@ -192,7 +189,10 @@ export default function SettingsEdit({
             {/* Bottom pad so a short last section can sit at the top of <main> without a blank cliff. */}
             <div className="pb-[min(40vh,16rem)]">
                 {jumps.length > 1 ? (
-                    <nav aria-label={t('Settings sections')} className="mb-4 flex flex-wrap items-center gap-2">
+                    <nav
+                        aria-label={t('Settings sections')}
+                        className="sticky top-0 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur md:-mx-6 md:px-6 dark:border-zinc-800/80 dark:bg-zinc-900/95"
+                    >
                         {jumps.map((jump) => (
                             <a
                                 key={jump.id}
@@ -202,19 +202,12 @@ export default function SettingsEdit({
                                     'rounded-md border px-2.5 py-1 text-sm',
                                     activeJump === jump.id
                                         ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
-                                        : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900',
+                                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900',
                                 )}
                             >
                                 {jump.label}
                             </a>
                         ))}
-                        <button
-                            type="button"
-                            className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                            onClick={goToTop}
-                        >
-                            {t('Back to top')}
-                        </button>
                     </nav>
                 ) : null}
                 <form className="space-y-6" onSubmit={submit}>
@@ -366,6 +359,16 @@ export default function SettingsEdit({
 
                 <ModuleSections page="settings" sections={sections} />
             </div>
+            <BackToTop
+                onClick={() => {
+                    setActiveJump(jumps[0]?.id ?? '');
+                    window.history.replaceState(
+                        window.history.state,
+                        '',
+                        window.location.pathname + window.location.search,
+                    );
+                }}
+            />
         </Page>
     );
 }
