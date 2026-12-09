@@ -3,10 +3,12 @@
 package health
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
+	"go.laravel.com/redis"
 
 	"app/internal/tenancy"
 )
@@ -48,6 +51,7 @@ func Ready(ctx context.Context) (Report, bool) {
 		run  func(context.Context) (note string, err error)
 	}{
 		{"database", checkDatabase},
+		{"redis", checkRedis},
 		{"queue", checkQueue},
 		{"storage", checkStorage},
 	} {
@@ -68,6 +72,40 @@ func Ready(ctx context.Context) (Report, bool) {
 func checkDatabase(ctx context.Context) (string, error) {
 	_, err := db.SelectOne[int64](tenancy.Platform(ctx), "select 1")
 	return "", err
+}
+
+// RedisConnections names the Redis connections that the cache, session and
+// queue drivers use. Redis is only probed when one of them relies on it.
+func RedisConnections(cfg *config.Config) []string {
+	var names []string
+	if cfg.Cache.Store == "redis" {
+		names = append(names, cmp.Or(cfg.Cache.RedisConnection, "cache"))
+	}
+	if cfg.Session.Driver == "redis" {
+		names = append(names, cmp.Or(cfg.Session.Connection, "default"))
+	}
+	if q, ok := cfg.Queue.Connections[cfg.Queue.Default]; ok && q.Driver == "redis" {
+		names = append(names, cmp.Or(q.Connection, "default"))
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
+func checkRedis(ctx context.Context) (string, error) {
+	names := RedisConnections(config.From(ctx))
+	if len(names) == 0 {
+		return "not used", nil
+	}
+	for _, name := range names {
+		client, err := redis.Manager(ctx).Client(name)
+		if err != nil {
+			return "", err
+		}
+		if err := client.Ping(ctx).Err(); err != nil {
+			return "", fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return "", nil
 }
 
 func checkQueue(ctx context.Context) (string, error) {

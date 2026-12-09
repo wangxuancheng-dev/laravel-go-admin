@@ -177,6 +177,7 @@ func Options() laravel.Options {
 				appmw.EndRevokedSessions{},
 				appmw.EndAgedSessions{},
 				authz.LoadUser{},
+				appmw.LogContext{},
 				appmw.TrackActivity{},
 				inertia.Middleware{
 					Share:          share,
@@ -188,6 +189,7 @@ func Options() laravel.Options {
 			m.API.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
+				appmw.LogContext{},
 			)
 		},
 		Views: resources.Views,
@@ -200,7 +202,7 @@ func Options() laravel.Options {
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
 		Ticks:     []laravel.Tick{metrics.Tick},
-		Listeners: append(slices.Clone(listeners.All), module.Listeners()...),
+		Listeners: append(append(slices.Clone(listeners.All), module.Listeners()...), metrics.Listeners()...),
 		Jobs:      scopedJobs(),
 		Workflows: workflows.All,
 

@@ -1,0 +1,31 @@
+# Alertmanager routing template.
+# Replace the receiver below with your actual notification channel
+# (Telegram, WeCom, DingTalk, Feishu webhook, or SMTP email).
+route:
+    receiver: default
+    group_by: ['alertname', 'severity']
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+
+receivers:
+    - name: default
+      # Example 1: Generic webhook (WeCom / DingTalk / Feishu relay or custom receiver)
+      # webhook_configs:
+      #     - url: 'https://example.com/alert-webhook'
+      #       send_resolved: true
+      #
+      # Example 2: Telegram bot
+      # telegram_configs:
+      #     - bot_token: '<BOT_TOKEN>'
+      #       chat_id: -1001234567890
+      #       send_resolved: true
+      #
+      # Example 3: Email (SMTP)
+      # email_configs:
+      #     - to: 'ops@example.com'
+      #       from: 'alerts@example.com'
+      #       smarthost: 'smtp.example.com:587'
+      #       auth_username: 'alerts@example.com'
+      #       auth_password: '<SMTP_PASSWORD>'
+      #       send_resolved: true

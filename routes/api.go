@@ -43,7 +43,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Middleware(features.Require{Flag: "api"}).Group(func(route *routing.Router) {
 			route.Post("/tokens", apitokens.Store)
 
-			route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, appmw.RequireVerifiedAPI{}, quota.Middleware{}, metering.Middleware{}).Group(func(route *routing.Router) {
+			route.Middleware(auth.Via(apitoken.User), authz.LoadUser{}, appmw.LogContext{}, appmw.RequireVerifiedAPI{}, quota.Middleware{}, metering.Middleware{}).Group(func(route *routing.Router) {
 				module.MountSharedAPI(route)
 				for _, scope := range []module.Scope{module.Tenant, module.Platform} {
 					route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {

@@ -30,10 +30,21 @@ services:
             - '--web.enable-lifecycle'
         volumes:
             - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - ./docker/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
             - ./docker/observability/metrics_token:/etc/prometheus/metrics_token:ro
             - prometheus_data:/prometheus
         extra_hosts:
             - 'host.docker.internal:host-gateway'
+        restart: unless-stopped
+
+    alertmanager:
+        image: prom/alertmanager:v0.28.1
+        ports:
+            - '9093:9093'
+        command:
+            - '--config.file=/etc/alertmanager/alertmanager.yml'
+        volumes:
+            - ./docker/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
         restart: unless-stopped
 
     grafana:

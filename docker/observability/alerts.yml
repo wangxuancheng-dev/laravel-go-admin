@@ -1,0 +1,103 @@
+groups:
+    - name: laravel-go-admin
+      rules:
+          - alert: ServiceDown
+            expr: up{job="laravel-go-admin"} == 0
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'App instance is down ({{ $labels.instance }})'
+                description: 'Prometheus cannot scrape /metrics from {{ $labels.instance }} for more than 1 minute.'
+
+          - alert: HighHTTP5xxRate
+            expr: |
+                sum(rate(http_requests_total{status=~"5.."}[5m]))
+                /
+                clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+                > 0.05
+            for: 5m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'HTTP 5xx ratio above 5% for 5m'
+                description: '5xx error ratio is {{ $value | humanizePercentage }} over the last 5 minutes.'
+
+          - alert: HighHTTPP95Latency
+            expr: |
+                histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[5m]))) > 1.0
+            for: 5m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'High P95 latency on {{ $labels.route }}'
+                description: 'P95 latency on {{ $labels.route }} is {{ $value | humanizeDuration }} (> 1s for 5m).'
+
+          - alert: QueueBacklogHigh
+            expr: queue_jobs{state="pending"} > 100
+            for: 5m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Queue backlog growing ({{ $labels.queue }})'
+                description: 'Queue {{ $labels.queue }} has {{ $value }} pending jobs for more than 5 minutes.'
+
+          - alert: QueueJobsFailing
+            expr: increase(queue_jobs_failed_total[5m]) > 0 or delta(queue_failed_jobs[5m]) > 0
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Queued jobs failing permanently ({{ $labels.queue }})'
+                description: '{{ $value }} job(s) failed permanently on queue {{ $labels.queue }} in the last 5 minutes.'
+
+          - alert: RedisDown
+            expr: redis_up == 0
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Redis is unreachable ({{ $labels.connection }})'
+                description: 'PING to Redis connection {{ $labels.connection }} has failed for more than 1 minute. Cache, session or queue may be failing.'
+
+          - alert: RedisMemoryNearMax
+            expr: |
+                redis_maxmemory_bytes > 0
+                and
+                (redis_used_memory_bytes / redis_maxmemory_bytes) > 0.85
+            for: 5m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'Redis memory above 85% of maxmemory ({{ $labels.connection }})'
+                description: 'Redis is using {{ $value | humanizePercentage }} of its maxmemory limit.'
+
+          - alert: RedisRejectingConnections
+            expr: increase(redis_rejected_connections[5m]) > 0
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Redis refused connections ({{ $labels.connection }})'
+                description: 'Redis refused {{ $value }} connection(s) in the last 5 minutes; check maxclients and client pools.'
+
+          - alert: DBConnectionsNearMax
+            expr: |
+                db_connections{state="max_open"} > 0
+                and
+                (db_connections{state="open"} / db_connections{state="max_open"}) > 0.85
+            for: 5m
+            labels:
+                severity: warning
+            annotations:
+                summary: 'DB connection pool usage above 85%'
+                description: 'Open DB connections are at {{ $value | humanizePercentage }} of max_open.'
+
+          - alert: PaymentWebhookFailures
+            expr: increase(payment_webhooks_total{outcome="failed"}[5m]) >= 3
+            for: 1m
+            labels:
+                severity: critical
+            annotations:
+                summary: 'Payment webhook failures ({{ $labels.provider }} / {{ $labels.kind }})'
+                description: '{{ $value }} failed {{ $labels.kind }} callbacks from {{ $labels.provider }} in the last 5 minutes.'

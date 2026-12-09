@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/internal/metrics"
 	"app/internal/module"
 )
 
@@ -29,8 +30,10 @@ func ConfirmPayout(r *web.Request) *web.Response {
 	}
 	result, err := provider.PayoutConfirm(r)
 	if err != nil {
+		metrics.RecordPaymentWebhook(name, "payout_confirm", false)
 		return web.Abort(http.StatusBadRequest)
 	}
+	metrics.RecordPaymentWebhook(name, "payout_confirm", true)
 	if result.Response != nil {
 		return result.Response
 	}
@@ -50,9 +53,12 @@ func notifyCollect(r *web.Request, name string) *web.Response {
 	}
 	result, err := provider.Notify(r)
 	if err != nil {
+		metrics.RecordPaymentWebhook(name, "collect", false)
 		return web.Abort(http.StatusBadRequest)
 	}
-	return applyNotify(r, result, false)
+	res := applyNotify(r, result, false)
+	metrics.RecordPaymentWebhook(name, "collect", res.Status < http.StatusBadRequest)
+	return res
 }
 
 func notifyPayout(r *web.Request, name string) *web.Response {
@@ -62,9 +68,12 @@ func notifyPayout(r *web.Request, name string) *web.Response {
 	}
 	result, err := provider.PayoutNotify(r)
 	if err != nil {
+		metrics.RecordPaymentWebhook(name, "payout", false)
 		return web.Abort(http.StatusBadRequest)
 	}
-	return applyNotify(r, result, true)
+	res := applyNotify(r, result, true)
+	metrics.RecordPaymentWebhook(name, "payout", res.Status < http.StatusBadRequest)
+	return res
 }
 
 func applyNotify(r *web.Request, result module.PaymentNotifyResult, payout bool) *web.Response {
