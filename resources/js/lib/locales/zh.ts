@@ -736,6 +736,7 @@ export const zh: Record<string, string> = {
     Workspace: '工作区',
     Branding: '品牌',
     'Settings sections': '设置分区',
+    'Back to top': '回到顶部',
     SMS: '短信',
     SMTP: 'SMTP',
     Telegram: 'Telegram',

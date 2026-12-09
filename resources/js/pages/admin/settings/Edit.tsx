@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
@@ -13,7 +13,8 @@ import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
-import { useBase, useCan } from '@/lib/utils';
+import { scrollMainTo, scrollMainToId } from '@/lib/scroll-main';
+import { cn, useBase, useCan } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 type SettingsMap = {
@@ -160,169 +161,211 @@ export default function SettingsEdit({
         })),
     ];
 
+    const [activeJump, setActiveJump] = useState(jumps[0]?.id ?? '');
+
+    useEffect(() => {
+        const hash = window.location.hash.replace(/^#/, '');
+        if (!hash || !jumps.some((jump) => jump.id === hash)) return;
+        setActiveJump(hash);
+        // Hash targets the document; the shell scrolls inside <main>.
+        requestAnimationFrame(() => scrollMainToId(hash, 'auto'));
+        // jumps is rebuilt each render from props; only re-run on mount / hash.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    function goToSection(event: MouseEvent<HTMLAnchorElement>, id: string) {
+        event.preventDefault();
+        setActiveJump(id);
+        const url = `${window.location.pathname}${window.location.search}#${id}`;
+        window.history.replaceState(window.history.state, '', url);
+        scrollMainToId(id);
+    }
+
+    function goToTop() {
+        setActiveJump(jumps[0]?.id ?? '');
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        scrollMainTo(0);
+    }
+
     return (
         <Page title={t('Settings')}>
-            {jumps.length > 1 ? (
-                <nav aria-label={t('Settings sections')} className="mb-6 flex flex-wrap gap-2">
-                    {jumps.map((jump) => (
-                        <a
-                            key={jump.id}
-                            href={`#${jump.id}`}
-                            className="rounded-md border border-zinc-200 px-2.5 py-1 text-sm text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            {/* Bottom pad so a short last section can sit at the top of <main> without a blank cliff. */}
+            <div className="pb-[min(40vh,16rem)]">
+                {jumps.length > 1 ? (
+                    <nav aria-label={t('Settings sections')} className="mb-4 flex flex-wrap items-center gap-2">
+                        {jumps.map((jump) => (
+                            <a
+                                key={jump.id}
+                                href={`#${jump.id}`}
+                                onClick={(event) => goToSection(event, jump.id)}
+                                className={cn(
+                                    'rounded-md border px-2.5 py-1 text-sm',
+                                    activeJump === jump.id
+                                        ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                                        : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900',
+                                )}
+                            >
+                                {jump.label}
+                            </a>
+                        ))}
+                        <button
+                            type="button"
+                            className="rounded-md px-2 py-1 text-sm text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                            onClick={goToTop}
                         >
-                            {jump.label}
-                        </a>
-                    ))}
-                </nav>
-            ) : null}
-            <form className="space-y-6" onSubmit={submit}>
-                <Card id="settings-branding" className="scroll-mt-20">
-                    <CardHeader>
-                        <CardTitle>{t('Branding')}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="max-w-xl space-y-4">
-                        <TextField
-                            id="site_name"
-                            label={t('Site name')}
-                            required
-                            disabled={!editable}
-                            value={form.data.site_name}
-                            onChange={(e) => form.setData('site_name', e.target.value)}
-                            error={form.errors.site_name}
-                        />
-                        {brandingMedia ? (
-                            <div className="space-y-2">
-                                <Label>{t('Logo')}</Label>
-                                <div className="flex items-center gap-3">
-                                    {previewURL ? (
-                                        <img
-                                            src={previewURL}
-                                            alt=""
-                                            className="h-12 w-12 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
-                                        />
-                                    ) : (
-                                        <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400 dark:border-zinc-700">
-                                            —
-                                        </div>
-                                    )}
-                                    {editable ? (
-                                        <div className="flex flex-wrap gap-2">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={uploading || form.processing}
-                                                onClick={() => setPickerOpen(true)}
-                                            >
-                                                {t('From library')}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={uploading || form.processing}
-                                                onClick={() => fileInput.current?.click()}
-                                            >
-                                                {uploading ? t('Uploading...') : t('Upload')}
-                                            </Button>
-                                            {form.data.logo_media_id ? (
+                            {t('Back to top')}
+                        </button>
+                    </nav>
+                ) : null}
+                <form className="space-y-6" onSubmit={submit}>
+                    <Card id="settings-branding">
+                        <CardHeader>
+                            <CardTitle>{t('Branding')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="max-w-xl space-y-4">
+                            <TextField
+                                id="site_name"
+                                label={t('Site name')}
+                                required
+                                disabled={!editable}
+                                value={form.data.site_name}
+                                onChange={(e) => form.setData('site_name', e.target.value)}
+                                error={form.errors.site_name}
+                            />
+                            {brandingMedia ? (
+                                <div className="space-y-2">
+                                    <Label>{t('Logo')}</Label>
+                                    <div className="flex items-center gap-3">
+                                        {previewURL ? (
+                                            <img
+                                                src={previewURL}
+                                                alt=""
+                                                className="h-12 w-12 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800"
+                                            />
+                                        ) : (
+                                            <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 text-xs text-zinc-400 dark:border-zinc-700">
+                                                —
+                                            </div>
+                                        )}
+                                        {editable ? (
+                                            <div className="flex flex-wrap gap-2">
                                                 <Button
                                                     type="button"
-                                                    variant="ghost"
+                                                    variant="outline"
                                                     size="sm"
                                                     disabled={uploading || form.processing}
-                                                    onClick={() => setLogo(null, '')}
+                                                    onClick={() => setPickerOpen(true)}
                                                 >
-                                                    {t('Remove')}
+                                                    {t('From library')}
                                                 </Button>
-                                            ) : null}
-                                        </div>
-                                    ) : null}
-                                </div>
-                                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                                    {t('Square crop; public image for login, sidebar, and watermarks.')}
-                                </p>
-                                {form.errors.logo_media_id ? (
-                                    <p className="text-sm text-red-600 dark:text-red-400">
-                                        {form.errors.logo_media_id}
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={uploading || form.processing}
+                                                    onClick={() => fileInput.current?.click()}
+                                                >
+                                                    {uploading ? t('Uploading...') : t('Upload')}
+                                                </Button>
+                                                {form.data.logo_media_id ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        disabled={uploading || form.processing}
+                                                        onClick={() => setLogo(null, '')}
+                                                    >
+                                                        {t('Remove')}
+                                                    </Button>
+                                                ) : null}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                        {t('Square crop; public image for login, sidebar, and watermarks.')}
                                     </p>
-                                ) : null}
-                                <input
-                                    ref={fileInput}
-                                    type="file"
-                                    accept="image/*"
-                                    className="hidden"
-                                    onChange={(event) => onPickFile(event.target.files)}
-                                />
-                            </div>
-                        ) : null}
-                    </CardContent>
-                </Card>
+                                    {form.errors.logo_media_id ? (
+                                        <p className="text-sm text-red-600 dark:text-red-400">
+                                            {form.errors.logo_media_id}
+                                        </p>
+                                    ) : null}
+                                    <input
+                                        ref={fileInput}
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(event) => onPickFile(event.target.files)}
+                                    />
+                                </div>
+                            ) : null}
+                        </CardContent>
+                    </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{brandingMedia ? t('Workspace') : t('Console')}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="max-w-xl space-y-4">
-                        <TextField
-                            id="support_email"
-                            label={t('Support email')}
-                            type="email"
-                            disabled={!editable}
-                            value={form.data.support_email}
-                            onChange={(e) => form.setData('support_email', e.target.value)}
-                            error={form.errors.support_email}
-                        />
-                        <SelectField
-                            id="default_timezone"
-                            label={t('Default timezone')}
-                            disabled={!editable}
-                            value={form.data.default_timezone}
-                            onChange={(value) => form.setData('default_timezone', value)}
-                            error={form.errors.default_timezone}
-                            options={[...timezoneOptions]}
-                        />
-                    </CardContent>
-                </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{brandingMedia ? t('Workspace') : t('Console')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="max-w-xl space-y-4">
+                            <TextField
+                                id="support_email"
+                                label={t('Support email')}
+                                type="email"
+                                disabled={!editable}
+                                value={form.data.support_email}
+                                onChange={(e) => form.setData('support_email', e.target.value)}
+                                error={form.errors.support_email}
+                            />
+                            <SelectField
+                                id="default_timezone"
+                                label={t('Default timezone')}
+                                disabled={!editable}
+                                value={form.data.default_timezone}
+                                onChange={(value) => form.setData('default_timezone', value)}
+                                error={form.errors.default_timezone}
+                                options={[...timezoneOptions]}
+                            />
+                        </CardContent>
+                    </Card>
 
-                {editable ? (
-                    <Button disabled={form.processing || uploading}>
-                        {form.processing ? t('Saving...') : t('Save')}
-                    </Button>
+                    {editable ? (
+                        <Button disabled={form.processing || uploading}>
+                            {form.processing ? t('Saving...') : t('Save')}
+                        </Button>
+                    ) : null}
+                </form>
+
+                {brandingMedia ? (
+                    <>
+                        <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={onPickLibrary} />
+                        <ImageCropDialog
+                            open={cropOpen}
+                            imageSrc={cropSrc}
+                            onOpenChange={(open) => {
+                                setCropOpen(open);
+                                if (!open && cropObjectURL.current) {
+                                    URL.revokeObjectURL(cropObjectURL.current);
+                                    cropObjectURL.current = null;
+                                    setCropSrc(null);
+                                }
+                            }}
+                            onCropped={(file) => void uploadCropped(file)}
+                        />
+                    </>
                 ) : null}
-            </form>
 
-            {brandingMedia ? (
-                <>
-                    <MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} onSelect={onPickLibrary} />
-                    <ImageCropDialog
-                        open={cropOpen}
-                        imageSrc={cropSrc}
-                        onOpenChange={(open) => {
-                            setCropOpen(open);
-                            if (!open && cropObjectURL.current) {
-                                URL.revokeObjectURL(cropObjectURL.current);
-                                cropObjectURL.current = null;
-                                setCropSrc(null);
-                            }
-                        }}
-                        onCropped={(file) => void uploadCropped(file)}
-                    />
-                </>
-            ) : null}
+                {watermarkEnabled ? (
+                    <div id="settings-watermark">
+                        <WatermarkForm
+                            watermark={watermark}
+                            editable={editable}
+                            hasLogo={Boolean(form.data.logo_media_id)}
+                            base={base}
+                        />
+                    </div>
+                ) : null}
 
-            {watermarkEnabled ? (
-                <div id="settings-watermark" className="scroll-mt-20">
-                    <WatermarkForm
-                        watermark={watermark}
-                        editable={editable}
-                        hasLogo={Boolean(form.data.logo_media_id)}
-                        base={base}
-                    />
-                </div>
-            ) : null}
-
-            <ModuleSections page="settings" sections={sections} />
+                <ModuleSections page="settings" sections={sections} />
+            </div>
         </Page>
     );
 }
