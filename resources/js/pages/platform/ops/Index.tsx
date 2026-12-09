@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
@@ -58,12 +59,19 @@ export default function PlatformOpsIndex({
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
-    const manage = useCan()('platform.tenants.manage');
+    const can = useCan();
+    const manage = can('platform.tenants.manage');
+    const canViewSecurityLogs = can('security.view');
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const [store, setStore] = useState('');
+    const [pendingOnly, setPendingOnly] = useState(false);
 
     const pendingCount = useMemo(() => migrations.filter((row) => row.pending).length, [migrations]);
+    const visibleMigrations = useMemo(
+        () => (pendingOnly ? migrations.filter((row) => row.pending) : migrations),
+        [migrations, pendingOnly],
+    );
 
     const runColumns = useMemo(
         () => [
@@ -105,9 +113,11 @@ export default function PlatformOpsIndex({
                         )}
                         {row.original.output ? <RunOutput value={row.original.output} preview={160} /> : null}
                         {row.original.error ? (
-                            <span className="block max-w-md text-xs break-words text-red-600 dark:text-red-400">
-                                {row.original.error}
-                            </span>
+                            <RunOutput
+                                value={row.original.error}
+                                preview={160}
+                                className="[&_pre]:text-red-600 dark:[&_pre]:text-red-400"
+                            />
                         ) : null}
                     </div>
                 ),
@@ -154,9 +164,28 @@ export default function PlatformOpsIndex({
 
     return (
         <Page title={t('Maintenance')}>
-            <div className="space-y-8">
-                <section className="space-y-4">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Safe actions')}</h2>
+            <Tabs defaultValue="actions">
+                <TabsList>
+                    <TabsTrigger value="actions">{t('Safe actions')}</TabsTrigger>
+                    <TabsTrigger value="runs" className="gap-1.5">
+                        {t('Recent runs')}
+                        {runs.length > 0 ? (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
+                                {runs.length}
+                            </Badge>
+                        ) : null}
+                    </TabsTrigger>
+                    <TabsTrigger value="migrations" className="gap-1.5">
+                        {t('Migration status')}
+                        {pendingCount > 0 ? (
+                            <Badge className="border-transparent bg-amber-100 px-1.5 py-0 text-[11px] text-amber-900">
+                                {pendingCount}
+                            </Badge>
+                        ) : null}
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="actions">
                     <div className="divide-y rounded-lg border border-zinc-200 dark:border-zinc-800">
                         {actions.map((action) => (
                             <div
@@ -201,25 +230,46 @@ export default function PlatformOpsIndex({
                             </div>
                         ))}
                     </div>
-                </section>
+                </TabsContent>
 
-                <section className="space-y-4">
-                    <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Recent runs')}</h2>
+                <TabsContent value="runs" className="space-y-4">
+                    {canViewSecurityLogs ? (
+                        <div className="flex justify-end">
+                            <Link
+                                href="/platform/security-logs?event=platform.ops.run"
+                                className="text-xs text-zinc-500 underline-offset-4 hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100"
+                            >
+                                {t('View security logs')}
+                            </Link>
+                        </div>
+                    ) : null}
                     <DataTable columns={runColumns} data={runs} empty={t('No runs yet.')} />
-                </section>
+                </TabsContent>
 
-                <section className="space-y-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <h2 className="text-sm font-medium text-zinc-900 dark:text-zinc-50">{t('Migration status')}</h2>
+                <TabsContent value="migrations" className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-zinc-500 dark:text-zinc-400">
                             {pendingCount > 0
                                 ? t('{count} pending', { count: pendingCount })
                                 : t('All migrations have run')}
                         </span>
+                        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                            <input
+                                type="checkbox"
+                                className="h-3.5 w-3.5 rounded border-zinc-300 dark:border-zinc-700"
+                                checked={pendingOnly}
+                                onChange={(e) => setPendingOnly(e.target.checked)}
+                            />
+                            {t('Pending only')}
+                        </label>
                     </div>
-                    <DataTable columns={migrationColumns} data={migrations} empty={t('No migrations registered.')} />
-                </section>
-            </div>
+                    <DataTable
+                        columns={migrationColumns}
+                        data={visibleMigrations}
+                        empty={t('No migrations registered.')}
+                    />
+                </TabsContent>
+            </Tabs>
         </Page>
     );
 }

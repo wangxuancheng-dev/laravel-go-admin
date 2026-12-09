@@ -22,12 +22,19 @@ export function RunOutput({
         return <span className={className}>{empty}</span>;
     }
 
-    const long = value.length > preview;
-    const text = !long || open ? value : `${value.slice(0, preview)}…`;
+    const lines = value.split('\n');
+    const long = value.length > preview || lines.length > 6;
+    const collapsed = lines.length > 6 ? `${lines.slice(0, 6).join('\n')}…` : `${value.slice(0, preview)}…`;
+    const text = !long || open ? value : collapsed;
 
     return (
         <div className={cn('space-y-1', className)}>
-            <pre className="max-w-lg whitespace-pre-wrap font-mono text-xs break-words text-zinc-600 dark:text-zinc-300">
+            <pre
+                className={cn(
+                    'max-w-lg whitespace-pre-wrap font-mono text-xs break-words text-zinc-600 dark:text-zinc-300',
+                    open && 'max-h-72 overflow-y-auto rounded bg-zinc-50 p-2 dark:bg-zinc-900',
+                )}
+            >
                 {text}
             </pre>
             {long ? (

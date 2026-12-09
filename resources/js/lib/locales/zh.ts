@@ -508,6 +508,7 @@ export const zh: Record<string, string> = {
     Operator: '操作人',
     'Run {action}?': '执行 {action}？',
     'Migration status': '迁移状态',
+    'Pending only': '仅看待执行',
     Migration: '迁移',
     Batch: '批次',
     Ran: '已执行',
