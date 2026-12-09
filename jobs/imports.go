@@ -73,6 +73,8 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		return err
 	}
 	_ = model.Update(ctx, &job, db.Values{"status": models.ImportRunning})
+	job.Status = models.ImportRunning
+	publishImport(ctx, job, 0)
 	if job.Path == nil || *job.Path == "" {
 		return failImport(ctx, &job, fmt.Errorf("missing upload path"))
 	}
@@ -120,36 +122,39 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		if err != nil {
 			failCount++
 			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), "", err.Error()))
-			continue
+		} else {
+			row := importRow{
+				Name:     cell(record, cols, "name"),
+				Email:    strings.ToLower(cell(record, cols, "email")),
+				Password: cell(record, cols, "password"),
+			}
+			if row.Name == "" {
+				row.Name = row.Email
+			}
+			if msg, err := row.invalid(ctx); err != nil {
+				return failImport(ctx, &job, err)
+			} else if msg != "" {
+				failCount++
+				_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, msg))
+			} else {
+				if row.Password == "" {
+					// No shared default: these users set a password via "forgot password".
+					row.Password = str.Random(32)
+				}
+				_, err = actions.CreateUser(ctx, actions.UserInput{
+					Name: row.Name, Email: row.Email, Password: row.Password, SkipVerify: true,
+				})
+				if err != nil {
+					failCount++
+					_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, err.Error()))
+				} else {
+					okCount++
+				}
+			}
 		}
-		row := importRow{
-			Name:     cell(record, cols, "name"),
-			Email:    strings.ToLower(cell(record, cols, "email")),
-			Password: cell(record, cols, "password"),
+		if dataRows%100 == 0 {
+			publishImport(ctx, job, int64(dataRows))
 		}
-		if row.Name == "" {
-			row.Name = row.Email
-		}
-		if msg, err := row.invalid(ctx); err != nil {
-			return failImport(ctx, &job, err)
-		} else if msg != "" {
-			failCount++
-			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, msg))
-			continue
-		}
-		if row.Password == "" {
-			// No shared default: these users set a password via "forgot password".
-			row.Password = str.Random(32)
-		}
-		_, err = actions.CreateUser(ctx, actions.UserInput{
-			Name: row.Name, Email: row.Email, Password: row.Password, SkipVerify: true,
-		})
-		if err != nil {
-			failCount++
-			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, err.Error()))
-			continue
-		}
-		okCount++
 	}
 	ew.Flush()
 
@@ -169,6 +174,11 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	if err := model.Update(ctx, &job, values); err != nil {
 		return err
 	}
+	job.Status = models.ImportReady
+	job.Rows = okCount
+	job.Failed = failCount
+	job.Error = nil
+	publishImport(ctx, job, int64(dataRows))
 	_ = actions.NotifyUserPreferred(ctx, job.UserID, models.NotifyExportReady, "Import finished",
 		fmt.Sprintf("Imported %d users (%d failed).", okCount, failCount))
 	return nil
@@ -177,6 +187,9 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 func failImport(ctx context.Context, job *models.ImportJob, err error) error {
 	msg := err.Error()
 	_ = model.Update(ctx, job, db.Values{"status": models.ImportFailed, "error": msg})
+	job.Status = models.ImportFailed
+	job.Error = &msg
+	publishImport(ctx, *job, 0)
 	return err
 }
 

@@ -5,6 +5,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -37,7 +39,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/imports/Index", inertia.Props{"imports": rows})
+	return inertia.Render("admin/imports/Index", inertia.Props{
+		"imports": inertia.Live(rows, events.NewCsvJobUpdated(r, user.ID, events.CsvJobUpdated{})).
+			Throttle(2 * time.Second),
+	})
 }
 
 func StoreUsers(r *web.Request) *web.Response {

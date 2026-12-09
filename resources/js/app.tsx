@@ -1,5 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
+import { echo } from '@inertiajs/react/echo';
+import { configureEcho } from '@laravel/echo-react';
 
 import AdminLayout from '@/layouts/AdminLayout';
 import ErrorLayout from '@/layouts/ErrorLayout';
@@ -16,8 +18,21 @@ router.on('flash', (event) => {
     if (error) toast.error(error);
 });
 
+const reverbKey = import.meta.env.VITE_REVERB_APP_KEY;
+const live =
+    typeof reverbKey === 'string' && reverbKey.length > 0
+        ? (() => {
+              configureEcho({
+                  broadcaster: 'reverb',
+                  namespace: false,
+              });
+              return echo();
+          })()
+        : undefined;
+
 void createInertiaApp({
     serverHead: true,
+    ...(live ? { live } : {}),
     layout: (name) => {
         if (name.startsWith('admin/') || name.startsWith('platform/')) return AdminLayout;
         if (name === 'Error') return ErrorLayout;

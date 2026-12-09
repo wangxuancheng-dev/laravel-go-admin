@@ -3,12 +3,14 @@ package exports
 import (
 	"io"
 	"path"
+	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/internal/clocktz"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -25,7 +27,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("admin/exports/Index", inertia.Props{"exports": rows})
+	return inertia.Render("admin/exports/Index", inertia.Props{
+		"exports": inertia.Live(rows, events.NewCsvJobUpdated(r, user.ID, events.CsvJobUpdated{})).
+			Throttle(2 * time.Second),
+	})
 }
 
 func StoreOperationLogs(r *web.Request) *web.Response {

@@ -79,13 +79,7 @@ laravel workflow:show <run-id>
 
 `demo.ping` logs, sleeps (default 5s), then logs again. Framework docs: [Workflows](https://laravel.com/go/docs).
 
-Broadcast sample (public channel `demo`, event `demo.pinged`; default `BROADCAST_CONNECTION=log`):
-
-```powershell
-laravel broadcast:demo
-```
-
-See [docs/realtime.md](docs/realtime.md).
+Realtime (optional): CSV export/import progress can refresh Exports/Imports via Reverb when configured; default `BROADCAST_CONNECTION=log` keeps polling only. See [docs/realtime.md](docs/realtime.md).
 
 ### Production checklist
 

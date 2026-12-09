@@ -1,17 +1,48 @@
 package routes
 
 import (
-	"app/models"
+	"strconv"
 
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"app/internal/module"
+	"app/internal/tenancy"
+	"app/models"
 )
 
-// Channels authorizes private / presence subscriptions. The broadcast:demo
-// sample uses the public channel "demo" and needs no entry here. With tenancy
-// on, put the tenant id in private channel names and check tenancy.From(r).
+// Channels authorizes private / presence subscriptions. CSV export/import
+// progress uses users.{id}.csv-jobs (and platform / tenants variants).
 func Channels(channel *routing.Channels) {
-	channel.Private("example-channel", func(_ *web.Request, _ *models.User) (bool, error) {
-		return true, nil
-	})
+	channel.Private("users.{user}.csv-jobs", csvJobsUser)
+	channel.Private("platform.users.{user}.csv-jobs", csvJobsPlatform)
+	channel.Private("tenants.{tenant}.users.{user}.csv-jobs", csvJobsTenant)
+}
+
+func csvJobsUser(r *web.Request, user *models.User) (bool, error) {
+	if tenancy.ScopeOf(r) == module.Platform {
+		return false, nil
+	}
+	if tenancy.Enabled(r) && tenancy.From(r).Tenant == nil {
+		return false, nil
+	}
+	return r.PathValue("user") == strconv.FormatInt(user.ID, 10), nil
+}
+
+func csvJobsPlatform(r *web.Request, user *models.User) (bool, error) {
+	if tenancy.ScopeOf(r) != module.Platform {
+		return false, nil
+	}
+	return r.PathValue("user") == strconv.FormatInt(user.ID, 10), nil
+}
+
+func csvJobsTenant(r *web.Request, user *models.User) (bool, error) {
+	state := tenancy.From(r)
+	if state.Scope != module.Tenant || state.Tenant == nil {
+		return false, nil
+	}
+	if r.PathValue("tenant") != strconv.FormatInt(state.Tenant.ID, 10) {
+		return false, nil
+	}
+	return r.PathValue("user") == strconv.FormatInt(user.ID, 10), nil
 }

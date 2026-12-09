@@ -58,6 +58,8 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 		return err
 	}
 	_ = model.Update(ctx, &exp, db.Values{"status": models.ExportRunning})
+	exp.Status = models.ExportRunning
+	publishExport(ctx, exp)
 
 	query := model.Query[models.OperationLog]().With("user").OrderByDesc("id").Limit(50000)
 	if method := strings.ToUpper(strings.TrimSpace(j.Method)); method != "" {
@@ -147,6 +149,11 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
+	exp.Status = models.ExportReady
+	exp.Path = &name
+	exp.Rows = int64(len(rows))
+	exp.Error = nil
+	publishExport(ctx, exp)
 	_ = actions.NotifyUserPreferred(ctx, exp.UserID, models.NotifyExportReady, "Export ready", "Your operation logs export is ready to download.")
 	return nil
 }
@@ -154,6 +161,9 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 func failExport(ctx context.Context, exp *models.Export, err error) error {
 	msg := err.Error()
 	_ = model.Update(ctx, exp, db.Values{"status": models.ExportFailed, "error": msg})
+	exp.Status = models.ExportFailed
+	exp.Error = &msg
+	publishExport(ctx, *exp)
 	return err
 }
 
@@ -193,6 +203,8 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 		return err
 	}
 	_ = model.Update(ctx, &exp, db.Values{"status": models.ExportRunning})
+	exp.Status = models.ExportRunning
+	publishExport(ctx, exp)
 
 	query := model.Query[models.SecurityLog]().With("user").OrderByDesc("id").Limit(50000)
 	if event := strings.TrimSpace(j.Event); event != "" {
@@ -275,6 +287,11 @@ func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
+	exp.Status = models.ExportReady
+	exp.Path = &name
+	exp.Rows = int64(len(rows))
+	exp.Error = nil
+	publishExport(ctx, exp)
 	_ = actions.NotifyUserPreferred(ctx, exp.UserID, models.NotifyExportReady, "Export ready", "Your security logs export is ready to download.")
 	return nil
 }
