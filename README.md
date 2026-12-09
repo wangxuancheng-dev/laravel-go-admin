@@ -152,6 +152,7 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 | HTTP API | [docs/api.md](docs/api.md) · [OpenAPI](handlers/openapi/openapi.yaml) |
 | Security | [docs/security.md](docs/security.md) |
 | Layout | [docs/directory-layout.md](docs/directory-layout.md) |
+| AG Grid (optional) | [docs/ag-grid.md](docs/ag-grid.md) — per-page complex grids; default lists stay on `DataTable` |
 | Observability | [docs/observability.md](docs/observability.md) (local Jaeger/Prometheus/Grafana + production) |
 | Roadmap | [docs/roadmap.md](docs/roadmap.md) |
 | Upgrade | [UPGRADING.md](UPGRADING.md) |
