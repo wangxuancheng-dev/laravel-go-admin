@@ -67,18 +67,19 @@ func newFakeFeishu(t *testing.T) *fakeFeishu {
 
 func newApp(t *testing.T, f *fakeFeishu, env map[string]string) *laraveltest.Client {
 	t.Helper()
-	vars := map[string]string{
-		"SESSION_DRIVER":       "memory",
-		"FEISHU_CLIENT_ID":     "cli_123",
-		"FEISHU_CLIENT_SECRET": "secret",
-		"FEISHU_TENANT_KEYS":   "tk_ours, tk_partner",
-	}
+	vars := map[string]string{"SESSION_DRIVER": "memory"}
 	for k, v := range env {
 		vars[k] = v
 	}
 	login := feishu.New(func(cfg *feishu.Config) {
+		cfg.ClientID = "cli_123"
+		cfg.ClientSecret = "secret"
+		cfg.TenantKeys = []string{"tk_ours", "tk_partner"}
 		cfg.AccountsURL = f.URL
 		cfg.OpenURL = f.URL
+		if region := vars["FEISHU_REGION"]; region != "" {
+			cfg.Region = region
+		}
 	})
 
 	return laraveltest.New(t, laravel.Options{
@@ -204,13 +205,14 @@ func TestAnUnknownRegionStopsTheApplication(t *testing.T) {
 }
 
 func TestSocialLoginsListsTheProviderOnlyWhenConfigured(t *testing.T) {
-	login := feishu.New()
-	env := func(vars map[string]string) *config.Env { return config.NewEnv(vars) }
-
-	if got := login.SocialLogins(env(map[string]string{})); len(got) != 0 {
-		t.Errorf("unconfigured = %v", got)
+	empty := feishu.New()
+	if got := empty.SocialLogins(config.NewEnv(map[string]string{"FEISHU_CLIENT_ID": "a", "FEISHU_CLIENT_SECRET": "b"})); len(got) != 0 {
+		t.Errorf("env alone = %v", got)
 	}
-	got := login.SocialLogins(env(map[string]string{"FEISHU_CLIENT_ID": "a", "FEISHU_CLIENT_SECRET": "b", "FEISHU_REGION": "lark"}))
+	login := feishu.New(func(cfg *feishu.Config) {
+		cfg.Region, cfg.ClientID, cfg.ClientSecret = "lark", "a", "b"
+	})
+	got := login.SocialLogins(config.NewEnv(nil))
 	if len(got) != 1 || got[0] != "lark" {
 		t.Errorf("configured = %v", got)
 	}

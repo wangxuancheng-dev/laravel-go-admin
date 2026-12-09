@@ -16,7 +16,6 @@ import (
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	"app/services"
 	wecomplugin "plugins/wecom"
 )
 
@@ -160,8 +159,7 @@ func appLogin(cfg wecomplugin.Config) *module.WorkspaceLogin {
 }
 
 // workspaceLogin signs a workspace's people in through its own WeCom app, on
-// plans with single sign-on, and the platform console through Settings
-// (else WECOM_* env).
+// plans with single sign-on, and the platform console through Settings.
 var workspaceLogin = module.LoginProvider{
 	Providers: []string{string(wecomplugin.Provider)},
 	Workspace: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
@@ -173,17 +171,10 @@ var workspaceLogin = module.LoginProvider{
 	},
 	Platform: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
 		cfg, ok, err := loadLoginConfig(ctx)
-		if err != nil {
+		if err != nil || !ok {
 			return nil, err
 		}
-		if ok {
-			return appLogin(cfg), nil
-		}
-		envCfg := wecomplugin.ConfigFromEnv(services.From(ctx).Env())
-		if !envCfg.Enabled() {
-			return nil, nil
-		}
-		return appLogin(envCfg), nil
+		return appLogin(cfg), nil
 	},
 }
 

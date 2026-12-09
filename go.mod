@@ -18,6 +18,7 @@ require (
 	plugins/cos v0.0.0
 	plugins/dingtalk v0.0.0
 	plugins/feishu v0.0.0
+	plugins/gopay v0.0.0
 	plugins/ocean v0.0.0
 	plugins/oss v0.0.0
 	plugins/sentry v0.0.0
@@ -41,6 +42,9 @@ require (
 	github.com/getsentry/sentry-go/slog v0.50.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
+	github.com/go-pay/gopay v1.5.123 // indirect
+	github.com/go-pay/util v0.0.4 // indirect
+	github.com/go-pay/xlog v0.0.3 // indirect
 	github.com/go-sql-driver/mysql v1.10.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/go-webauthn/x v0.1.26 // indirect
@@ -114,3 +118,5 @@ replace plugins/sentry => ./plugins/sentry
 replace plugins/oss => ./plugins/oss
 
 replace plugins/cos => ./plugins/cos
+
+replace plugins/gopay => ./plugins/gopay

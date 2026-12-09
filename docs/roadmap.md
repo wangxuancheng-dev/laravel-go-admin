@@ -38,7 +38,7 @@
 - DingTalk and WeCom: OAuth login + signed group bots
 - Announcements, workspace logo / watermark, Stripe add-ons / invoices / tax
 - Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL; discoverable passkeys
-- SMS (Aliyun / Tencent / Twilio): gateway + login/reset flags and alert numbers in Settings (env install fallback); login and reset codes, alerts
+- SMS (Aliyun / Tencent / Twilio): gateway + login/reset flags and alert numbers in Settings; login and reset codes, alerts
 - Visitor orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
 - Aliyun OSS / Tencent COS disks; Reverb docs; CSV export/import progress via `events.CsvJobUpdated` (live props + poll fallback; safe when broadcast is off); `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)

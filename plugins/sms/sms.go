@@ -8,8 +8,10 @@
 //		Packages: []laravel.Package{sms.New()},
 //	}
 //
-// SMS_DRIVER (aliyun, tencent or twilio) picks the gateway, and its credentials come
-// from env; with no driver the package is off. The package adds:
+// Day-to-day gateway settings live in platform Settings (or Settings when
+// tenancy is off). Register may still read SMS_* from env to reject an
+// unknown driver name at boot; with empty SMS_DRIVER the package stays off
+// until Settings are saved. The package adds:
 //
 //   - [Package.Send] and [From], for a message to one number,
 //   - [Codes], one-time verification codes kept in the cache under keys the
@@ -38,47 +40,46 @@ const (
 	Twilio  = "twilio"
 )
 
-// Config holds the package's settings, read from the environment by
-// [Package.Register] and then changed by its configure functions.
+// Config holds the package's settings. Day-to-day values come from Settings
+// via [ConfigFor]; [Package.Register] may still snapshot env for boot checks
+// and package tests via [New]'s configure hooks.
 type Config struct {
-	// Driver is the gateway: [Aliyun], [Tencent] or [Twilio]. SMS_DRIVER sets
-	// it; empty turns the package off.
+	// Driver is the gateway: [Aliyun], [Tencent] or [Twilio]. Empty turns
+	// the package off.
 	Driver string
-	// SignName is the approved signature that opens every message. SMS_SIGN_NAME.
+	// SignName is the approved signature that opens every message.
 	// Twilio needs none; when set it leads the text as "[SignName] ".
 	SignName string
 	// CodeTemplate is the approved template for verification codes, with one
-	// variable, code. SMS_TEMPLATE_CODE. For Twilio it is the text itself, with
-	// {code} where the code goes ("Your verification code is {code}" unless set).
+	// variable, code. For Twilio it is the text itself, with {code} where the
+	// code goes ("Your verification code is {code}" unless set).
 	CodeTemplate string
 	// AlertTemplate is the template for alerts, with two variables in this
-	// order: title, then body (Tencent's {1} and {2}). SMS_TEMPLATE_ALERT. For
-	// Twilio it is the text itself, with {title} and {body} ("{title}: {body}"
-	// unless set).
+	// order: title, then body (Tencent's {1} and {2}). For Twilio it is the
+	// text itself, with {title} and {body} ("{title}: {body}" unless set).
 	AlertTemplate string
 	// DefaultCountry is the calling code for a number written without one,
-	// such as 13800138000. SMS_DEFAULT_COUNTRY, 86 unless set.
+	// such as 13800138000 (86 unless set).
 	DefaultCountry string
 	// Login and PasswordReset tell the app module which sign-in paths to
-	// offer: SMS_LOGIN (off unless set) and SMS_PASSWORD_RESET (on unless
-	// set). The package itself ignores them.
+	// offer. The package itself ignores them.
 	Login         bool
 	PasswordReset bool
 
-	AliyunAccessKeyID     string // ALIYUN_SMS_ACCESS_KEY_ID
-	AliyunAccessKeySecret string // ALIYUN_SMS_ACCESS_KEY_SECRET
-	AliyunEndpoint        string // ALIYUN_SMS_ENDPOINT, https://dysmsapi.aliyuncs.com unless set
+	AliyunAccessKeyID     string
+	AliyunAccessKeySecret string
+	AliyunEndpoint        string // https://dysmsapi.aliyuncs.com unless set
 
-	TencentSecretID  string // TENCENT_SMS_SECRET_ID
-	TencentSecretKey string // TENCENT_SMS_SECRET_KEY
-	TencentAppID     string // TENCENT_SMS_SDK_APP_ID, the SMS application's SdkAppId
-	TencentRegion    string // TENCENT_SMS_REGION, ap-guangzhou unless set
-	TencentEndpoint  string // TENCENT_SMS_ENDPOINT, https://sms.tencentcloudapi.com unless set
+	TencentSecretID  string
+	TencentSecretKey string
+	TencentAppID     string // the SMS application's SdkAppId
+	TencentRegion    string // ap-guangzhou unless set
+	TencentEndpoint  string // https://sms.tencentcloudapi.com unless set
 
-	TwilioAccountSID string // TWILIO_ACCOUNT_SID
-	TwilioAuthToken  string // TWILIO_AUTH_TOKEN
-	TwilioFrom       string // TWILIO_FROM, the sending number in E.164 form (or an alphanumeric sender ID)
-	TwilioEndpoint   string // TWILIO_SMS_ENDPOINT, https://api.twilio.com unless set
+	TwilioAccountSID string
+	TwilioAuthToken  string
+	TwilioFrom       string // E.164 number or alphanumeric sender ID
+	TwilioEndpoint   string // https://api.twilio.com unless set
 }
 
 // Enabled reports whether a driver is set with every credential it needs, so
@@ -100,8 +101,7 @@ func (c Config) Enabled() bool {
 type Package struct {
 	configure []func(cfg *Config)
 	cfg       Config
-	// resolve, when set by the app module, prefers platform Settings over the
-	// env snapshot taken at Register.
+	// resolve, when set by the app module, loads platform Settings at send time.
 	resolve func(ctx context.Context) (Config, error)
 }
 
@@ -112,8 +112,8 @@ func New(configure ...func(cfg *Config)) *Package {
 }
 
 // SetResolver lets the app load Config from platform Settings at send time.
-// When the resolver returns an enabled config, it wins over env; otherwise
-// the package keeps the env snapshot from Register.
+// When a resolver is set, [ConfigFor] uses only that result (empty when no
+// driver is saved); it does not fall back to the Register env snapshot.
 func (p *Package) SetResolver(resolve func(ctx context.Context) (Config, error)) {
 	p.resolve = resolve
 }
@@ -141,17 +141,22 @@ func From(ctx context.Context) *Package {
 // Config returns the env snapshot taken at Register.
 func (p *Package) Config() Config { return p.cfg }
 
-// ConfigFor returns the settings in effect for ctx: platform Settings when
-// the app set a resolver and that config is enabled, else the env snapshot.
+// ConfigFor returns the settings in effect for ctx. With a resolver (the
+// app module), that is platform Settings only — empty when no driver is
+// saved. Without a resolver, it returns the Register snapshot (package tests).
 func (p *Package) ConfigFor(ctx context.Context) Config {
-	if p.resolve != nil {
-		if cfg, err := p.resolve(ctx); err == nil && cfg.Driver != "" {
-			if completed, err := cfg.Complete(); err == nil {
-				return completed
-			}
-		}
+	if p.resolve == nil {
+		return p.cfg
 	}
-	return p.cfg
+	cfg, err := p.resolve(ctx)
+	if err != nil || cfg.Driver == "" {
+		return Config{}
+	}
+	completed, err := cfg.Complete()
+	if err != nil {
+		return Config{}
+	}
+	return completed
 }
 
 // Enabled reports whether the env snapshot can send.

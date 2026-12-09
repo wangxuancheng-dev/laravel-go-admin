@@ -15,10 +15,9 @@ import (
 	"go.laravel.com/web"
 )
 
-// Redirect and [User] run a login with credentials chosen per request: the
-// app in the environment ([ConfigFromEnv]) for the platform, or each
-// workspace's own DingTalk app in a multi-tenant application. cfg's hosts
-// and scopes default as [Config.Complete] fills them.
+// Redirect and [User] run a login with credentials chosen per request (the
+// platform or workspace app from Login security). cfg's hosts and scopes
+// default as [Config.Complete] fills them.
 //
 // Both use the callback /auth/dingtalk/callback unless cfg.RedirectURI is set.
 func Redirect(r *web.Request, cfg Config) *web.Response {

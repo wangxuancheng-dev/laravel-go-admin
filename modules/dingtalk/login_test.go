@@ -15,14 +15,9 @@ import (
 	"app/tests"
 )
 
-var dingtalkCredentials = laraveltest.Env(map[string]string{
-	"DINGTALK_CLIENT_ID":     "ding_env",
-	"DINGTALK_CLIENT_SECRET": "env-secret",
-	"DINGTALK_CORP_IDS":      "ding_ours",
-})
-
-// useDingTalkApp saves a workspace DingTalk app that trusts ding_acme,
-// through the login security page.
+// useDingTalkApp saves a DingTalk app that trusts ding_acme, through the
+// login security page. base is "" for a single-console install, AcmeURL for
+// a workspace, or PlatformURL+"/platform" for the platform console.
 func useDingTalkApp(t *testing.T, admin *laraveltest.Client, base string) {
 	t.Helper()
 	admin.Put(base+"/login-security/dingtalk", url.Values{
@@ -53,11 +48,12 @@ func dingTalkLogin(t *testing.T, browser *laraveltest.Client, base string) (*web
 
 func TestTheLoginPageOffersDingTalkOnceItsCredentialsAreSet(t *testing.T) {
 	without, _ := tests.Seeded(t, "admin@example.com")
-	with, _ := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
-
 	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "dingtalk") {
 		t.Fatalf("offers %v without credentials", got)
 	}
+
+	with, admin := tests.Seeded(t, "admin@example.com")
+	useDingTalkApp(t, with.ActingAs(&admin), "")
 	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "dingtalk") {
 		t.Fatalf("offers %v, want dingtalk", got)
 	}
@@ -69,24 +65,26 @@ func TestWithoutCredentialsThereIsNoDingTalkLogin(t *testing.T) {
 	client.NewBrowser().Get("/auth/dingtalk/redirect").AssertNotFound()
 }
 
-func TestTheEnvAppLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
-	api := fakeDingTalk(client, "admin@example.com", "ding_ours")
+func TestTheSavedAppLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	useDingTalkApp(t, client.ActingAs(&admin), "")
+	api := fakeDingTalk(client, "admin@example.com", "ding_acme")
 
 	res, authorize := dingTalkLogin(t, client.NewBrowser(), "")
 
-	if authorize.Get("client_id") != "ding_env" || authorize.Get("scope") != "openid corpid" {
-		t.Fatalf("authorized with %v, want the env app", authorize)
+	if authorize.Get("client_id") != "ding_acme" || authorize.Get("scope") != "openid corpid" {
+		t.Fatalf("authorized with %v, want the saved app", authorize)
 	}
 	res.AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
-		return strings.Contains(req.URL, "/v1.0/oauth2/userAccessToken") && strings.Contains(string(req.Body), `"clientSecret":"env-secret"`)
+		return strings.Contains(req.URL, "/v1.0/oauth2/userAccessToken") && strings.Contains(string(req.Body), `"clientSecret":"acme-secret"`)
 	})
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "dingtalk", "provider_id": "uid_acme"})
 }
 
-func TestTheEnvAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	useDingTalkApp(t, client.ActingAs(&admin), "")
 	fakeDingTalk(client, "admin@example.com", "ding_rival")
 	browser := client.NewBrowser()
 
@@ -132,7 +130,7 @@ func TestAdminSavesTheWorkspaceDingTalkAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceDingTalkAppSignsInItsOwnOrganization(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", dingtalkCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com")
 	useDingTalkApp(t, client.ActingAs(&admin), "")
 	api := fakeDingTalk(client, "admin@example.com", "ding_acme")
 
@@ -161,7 +159,8 @@ func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnDingTalkApp(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), dingtalkCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	useDingTalkApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
 	tests.OnPlan(t, client, &tenant, "enterprise")
 	providers := func(base string) []string {
@@ -176,7 +175,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnDingTalkApp(t *testing.T) {
 	}
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/dingtalk/redirect").AssertNotFound()
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/dingtalk/callback?authCode=x&state=y").AssertNotFound()
-	if _, authorize := dingTalkLogin(t, client.NewBrowser(), tests.PlatformURL); authorize.Get("client_id") != "ding_env" {
+	if _, authorize := dingTalkLogin(t, client.NewBrowser(), tests.PlatformURL); authorize.Get("client_id") != "ding_acme" {
 		t.Fatalf("the platform authorized with %v", authorize)
 	}
 

@@ -7,21 +7,20 @@
 //		Packages: []laravel.Package{wecom.New()},
 //	}
 //
-// For login, set WECOM_CORP_ID, WECOM_AGENT_ID and WECOM_SECRET (the app's
-// secret). Its callback URL is /auth/wecom/callback, and the app's trusted
-// domain in the WeCom console must be the application's host.
+// Day-to-day login apps are configured in Login security (Settings). Its
+// callback URL is /auth/wecom/callback, and the app's trusted domain in the
+// WeCom console must be the application's host. WECOM_* env is not an
+// install fallback; [ConfigFromEnv] remains for package tests.
 //
 // WeCom's login isn't OAuth2 in the framework's sense: the code is traded for
 // a user ID through an access token obtained with the app's secret, so the
 // package registers no social provider. It runs the flow itself with
-// [Redirect] and [User], and the host application calls them with
-// [ConfigFromEnv] for the app in the environment, or with each workspace's own.
+// [Redirect] and [User] for each request's app.
 //
 // WeCom email addresses are typed in by the corporation's administrators, not
 // verified by WeCom. The app's token only ever serves its own corporation, so
 // the package reports an address as verified only when [Config.TrustEmail] is
-// set (WECOM_TRUST_EMAIL), which the host sets for an app whose corporation
-// it trusts.
+// set, which the host module sets for a saved Login security app.
 package wecom
 
 import (
@@ -80,26 +79,28 @@ func (l *Package) Register(app *laravel.Registrar) error {
 	return nil
 }
 
-// SocialLogins lists the provider when its credentials are set, so the host
-// application can offer it on its login page.
+// SocialLogins lists the provider from New(configure...) only. Login apps
+// are configured in Login security; WECOM_* env is not an install fallback.
 func (l *Package) SocialLogins(env *config.Env) []social.Provider {
+	if len(l.configure) == 0 {
+		return nil
+	}
 	if !l.config(env).Enabled() {
 		return nil
 	}
-
 	return []social.Provider{Provider}
 }
 
 func (l *Package) config(env *config.Env) Config {
-	cfg := ConfigFromEnv(env)
+	cfg := Config{}
 	for _, configure := range l.configure {
 		configure(&cfg)
 	}
-
 	return cfg.Complete()
 }
 
-// ConfigFromEnv reads the WECOM_* login settings.
+// ConfigFromEnv is kept for tests that build a Config by hand from a map.
+// Day-to-day login does not read WECOM_* as a Settings fallback.
 func ConfigFromEnv(env *config.Env) Config {
 	return Config{
 		CorpID:      env.String("WECOM_CORP_ID", ""),

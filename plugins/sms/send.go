@@ -62,7 +62,7 @@ func (e *Error) Error() string {
 func (e *Error) Permanent() bool { return e.permanent }
 
 // ErrDisabled is returned by [Package.Send] while no gateway is configured.
-var ErrDisabled = errors.New("sms: no gateway is configured: set SMS_DRIVER in Settings or env, with its credentials")
+var ErrDisabled = errors.New("sms: no gateway is configured: save a driver and credentials in Settings")
 
 var e164 = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
 

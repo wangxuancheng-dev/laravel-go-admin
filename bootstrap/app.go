@@ -44,6 +44,7 @@ import (
 	"app/modules/dictionaries"
 	"app/modules/dingtalk"
 	"app/modules/feishu"
+	"app/modules/gopay"
 	"app/modules/media"
 	"app/modules/members"
 	"app/modules/ocean"
@@ -97,6 +98,7 @@ func init() {
 		wechatpay.Module,
 		alipay.Module,
 		ocean.Module,
+		gopay.Module,
 		sentry.Module,
 	)
 }

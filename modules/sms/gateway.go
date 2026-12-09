@@ -120,9 +120,6 @@ type Gateway struct {
 	HasTwilioAuthToken  bool   `json:"has_twilio_auth_token"`
 	TwilioFrom          string `json:"twilio_from"`
 	TwilioEndpoint      string `json:"twilio_endpoint"`
-
-	// FromEnv is true when Settings has no driver and the env snapshot is on.
-	FromEnv bool `json:"from_env"`
 }
 
 func loadGateway(ctx context.Context) (Gateway, error) {
@@ -130,7 +127,7 @@ func loadGateway(ctx context.Context) (Gateway, error) {
 	if err != nil {
 		return Gateway{}, err
 	}
-	g := Gateway{
+	return Gateway{
 		Driver:         values[keyDriver],
 		SignName:       values[keySignName],
 		CodeTemplate:   values[keyTemplateCode],
@@ -151,16 +148,7 @@ func loadGateway(ctx context.Context) (Gateway, error) {
 		HasTwilioAuthToken:  values[keyTwilioAuthToken] != "",
 		TwilioFrom:          values[keyTwilioFrom],
 		TwilioEndpoint:      values[keyTwilioEndpoint],
-	}
-	if g.Driver == "" {
-		env := smsplugin.From(ctx).Config()
-		g.FromEnv = env.Driver != ""
-		if g.FromEnv {
-			g.Login = env.Login
-			g.PasswordReset = env.PasswordReset
-		}
-	}
-	return g, nil
+	}, nil
 }
 
 type GatewayForm struct {

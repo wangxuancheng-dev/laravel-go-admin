@@ -7,15 +7,17 @@
 //		Packages: []laravel.Package{feishu.New()},
 //	}
 //
-// For login, set FEISHU_CLIENT_ID, FEISHU_CLIENT_SECRET and FEISHU_TENANT_KEYS. Its
+// Day-to-day login apps are configured in Login security (Settings). Its
 // callback URL is /auth/feishu/callback (/auth/lark/callback for Lark).
+// Package tests (and rare boot-time stubs) may pass credentials through
+// [New]'s configure hooks; FEISHU_* env is not an install fallback.
 //
 // Feishu email addresses are typed in by each organization's administrators,
 // not verified by Feishu, so the package reports an address as verified only
-// for the organizations (tenant keys) listed in FEISHU_TENANT_KEYS.
+// for the organizations (tenant keys) listed on the saved app.
 //
 // An application with a Feishu app per customer logs in with [Redirect] and
-// [User] instead, passing each request's app and trusted organizations.
+// [User], passing each request's app and trusted organizations.
 package feishu
 
 import (
@@ -64,53 +66,51 @@ func New(configure ...func(cfg *Config)) *Package {
 	return &Package{configure: configure}
 }
 
-// Register registers the region's social provider and the group bot
-// channel. It fails on an unknown FEISHU_REGION, so a typo stops the
-// application from starting.
+// Register registers the group bot channel. A social provider is registered
+// only when New(configure...) supplies credentials (tests); day-to-day login
+// uses Login security Settings via the app module, not FEISHU_* env.
 func (l *Package) Register(app *laravel.Registrar) error {
 	cfg, err := l.config(app.Env())
 	if err != nil {
 		return err
 	}
-
-	app.SocialProvider(social.Provider(cfg.Region), social.OAuth2{
-		AuthorizeURL: cfg.AccountsURL + "/open-apis/authen/v1/authorize",
-		TokenURL:     cfg.AccountsURL + "/oauth/v3/token",
-		Scopes:       cfg.Scopes,
-		ClientID:     cfg.ClientID,
-		ClientSecret: cfg.ClientSecret,
-		RedirectURI:  cfg.RedirectURI,
-		User:         cfg.user,
-	})
+	if cfg.ClientID != "" && cfg.ClientSecret != "" {
+		app.SocialProvider(social.Provider(cfg.Region), social.OAuth2{
+			AuthorizeURL: cfg.AccountsURL + "/open-apis/authen/v1/authorize",
+			TokenURL:     cfg.AccountsURL + "/oauth/v3/token",
+			Scopes:       cfg.Scopes,
+			ClientID:     cfg.ClientID,
+			ClientSecret: cfg.ClientSecret,
+			RedirectURI:  cfg.RedirectURI,
+			User:         cfg.user,
+		})
+	}
 	app.NotificationChannels(BotChannel)
 
 	return nil
 }
 
-// SocialLogins lists the providers whose credentials are set, so the host
-// application can offer them on its login page.
+// SocialLogins lists providers from New(configure...) only. Login apps are
+// configured in Login security; FEISHU_* env is not an install fallback.
 func (l *Package) SocialLogins(env *config.Env) []social.Provider {
+	if len(l.configure) == 0 {
+		return nil
+	}
 	cfg, err := l.config(env)
 	if err != nil || cfg.ClientID == "" || cfg.ClientSecret == "" {
 		return nil
 	}
-
 	return []social.Provider{social.Provider(cfg.Region)}
 }
 
 func (l *Package) config(env *config.Env) (Config, error) {
-	cfg := Config{
-		Region:       env.String("FEISHU_REGION", "feishu"),
-		ClientID:     env.String("FEISHU_CLIENT_ID", ""),
-		ClientSecret: env.String("FEISHU_CLIENT_SECRET", ""),
-		RedirectURI:  env.String("FEISHU_REDIRECT_URI", ""),
-		Scopes:       strings.Fields(env.String("FEISHU_SCOPES", "")),
-		TenantKeys:   list(env.String("FEISHU_TENANT_KEYS", "")),
+	cfg := Config{Region: "feishu"}
+	if env != nil {
+		cfg.Region = env.String("FEISHU_REGION", "feishu")
 	}
 	for _, configure := range l.configure {
 		configure(&cfg)
 	}
-
 	return cfg.Complete()
 }
 

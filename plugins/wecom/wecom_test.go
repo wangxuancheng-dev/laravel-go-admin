@@ -238,16 +238,16 @@ func TestEnvSettings(t *testing.T) {
 }
 
 func TestSocialLoginsListsTheProviderOnlyWhenConfigured(t *testing.T) {
-	login := wecom.New()
-	env := func(vars map[string]string) *config.Env { return config.NewEnv(vars) }
-
-	if got := login.SocialLogins(env(map[string]string{})); len(got) != 0 {
-		t.Errorf("unconfigured = %v", got)
+	empty := wecom.New()
+	if got := empty.SocialLogins(config.NewEnv(map[string]string{
+		"WECOM_CORP_ID": "a", "WECOM_AGENT_ID": "1", "WECOM_SECRET": "b",
+	})); len(got) != 0 {
+		t.Errorf("env alone = %v", got)
 	}
-	if got := login.SocialLogins(env(map[string]string{"WECOM_CORP_ID": "a", "WECOM_SECRET": "b"})); len(got) != 0 {
-		t.Errorf("without an agent = %v", got)
-	}
-	got := login.SocialLogins(env(map[string]string{"WECOM_CORP_ID": "a", "WECOM_AGENT_ID": "1", "WECOM_SECRET": "b"}))
+	login := wecom.New(func(cfg *wecom.Config) {
+		cfg.CorpID, cfg.AgentID, cfg.Secret = "a", "1", "b"
+	})
+	got := login.SocialLogins(config.NewEnv(nil))
 	if len(got) != 1 || got[0] != "wecom" {
 		t.Errorf("configured = %v", got)
 	}

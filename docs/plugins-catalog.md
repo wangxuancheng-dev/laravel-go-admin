@@ -6,17 +6,18 @@ Where each knob belongs (platform vs tenant vs env): [plugins.md — Where its s
 
 | Plugin | Kind | What it does | Configure in |
 | --- | --- | --- | --- |
-| [feishu](../plugins/feishu) | Login + group bot | Feishu / Lark OAuth; signed custom bot alerts | Login security + Settings (bots); `FEISHU_*` login fallback |
-| [dingtalk](../plugins/dingtalk) | Login + group bot | DingTalk OAuth; signed robot alerts | Login security + Settings (bots); `DINGTALK_*` login fallback |
-| [wecom](../plugins/wecom) | Login + group bot | WeCom QR login; group bot alerts | Login security + Settings (bots); `WECOM_*` login fallback |
+| [feishu](../plugins/feishu) | Login + group bot | Feishu / Lark OAuth; signed custom bot alerts | Login security + Settings (bots) |
+| [dingtalk](../plugins/dingtalk) | Login + group bot | DingTalk OAuth; signed robot alerts | Login security + Settings (bots) |
+| [wecom](../plugins/wecom) | Login + group bot | WeCom QR login; group bot alerts | Login security + Settings (bots) |
 | [telegram](../plugins/telegram) | Group bot | Alerts to a Telegram chat | Settings (bots/chats); `TELEGRAM_API_URL` env only |
-| [smtp](../plugins/smtp) | Mail | Platform / workspace SMTP pools | Platform + tenant Settings pools; `SMTP_*` single-account fallback |
-| [sms](../plugins/sms) | SMS | Aliyun, Tencent, or Twilio; login / reset codes and alerts | Platform Settings = gateway; both consoles = alert phones; `SMS_*` fallback |
+| [smtp](../plugins/smtp) | Mail | Platform / workspace SMTP pools | Settings pools only; `MAIL_MAILER` / `SMTP_*` = install mailer |
+| [sms](../plugins/sms) | SMS | Aliyun, Tencent, or Twilio; login / reset codes and alerts | Platform Settings = gateway; both consoles = alert phones |
 | [sentry](../plugins/sentry) | Observability | Errors and error logs to Sentry | Env only: `SENTRY_DSN` (empty = off); traces use `OTEL_*` |
-| [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | Payments credentials; `STRIPE_*` fallback |
-| [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | Payments credentials; `WECHAT_PAY_*` fallback |
-| [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | Payments credentials; `ALIPAY_*` fallback |
-| [ocean](../plugins/ocean) | Payments | Ocean / 海洋支付 collect, payout, query, balance | Payments credentials; `OCEAN_*` fallback |
+| [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | Payments → Credentials only |
+| [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | Payments → Credentials only |
+| [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | Payments → Credentials only |
+| [ocean](../plugins/ocean) | Payments | Ocean / 海洋支付 collect, payout, query, balance | Payments → Credentials only |
+| [gopay](../plugins/gopay) | Payments kit | SDK kit (`github.com/go-pay/gopay`): providers `paypal`, `apple` | Payments → Credentials only |
 | [oss](../plugins/oss) | Storage | Aliyun OSS as an S3-compatible disk `oss` | Env only: `ALIYUN_OSS_*` (boot disk) |
 | [cos](../plugins/cos) | Storage | Tencent COS as an S3-compatible disk `cos` | Env only: `TENCENT_COS_*` (boot disk) |
 

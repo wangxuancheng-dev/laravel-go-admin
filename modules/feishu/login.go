@@ -189,8 +189,7 @@ func appLogin(cfg feishuplugin.Config) *module.WorkspaceLogin {
 }
 
 // workspaceLogin signs a workspace's people in through its own Feishu app,
-// on plans with single sign-on, and the platform console through Settings
-// (else the package's FEISHU_* SocialProvider).
+// on plans with single sign-on, and the platform console through Settings.
 var workspaceLogin = module.LoginProvider{
 	Providers: feishuplugin.Regions,
 	Workspace: func(ctx context.Context, provider string) (*module.WorkspaceLogin, error) {

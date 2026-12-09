@@ -18,7 +18,6 @@ import (
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	"app/services"
 	dingtalkplugin "plugins/dingtalk"
 )
 
@@ -170,8 +169,7 @@ func appLogin(cfg dingtalkplugin.Config) *module.WorkspaceLogin {
 }
 
 // workspaceLogin signs a workspace's people in through its own DingTalk app,
-// on plans with single sign-on, and the platform console through Settings
-// (else DINGTALK_* env).
+// on plans with single sign-on, and the platform console through Settings.
 var workspaceLogin = module.LoginProvider{
 	Providers: []string{string(dingtalkplugin.Provider)},
 	Workspace: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
@@ -183,17 +181,10 @@ var workspaceLogin = module.LoginProvider{
 	},
 	Platform: func(ctx context.Context, _ string) (*module.WorkspaceLogin, error) {
 		cfg, ok, err := loadLoginConfig(ctx)
-		if err != nil {
+		if err != nil || !ok {
 			return nil, err
 		}
-		if ok {
-			return appLogin(cfg), nil
-		}
-		envCfg := dingtalkplugin.ConfigFromEnv(services.From(ctx).Env())
-		if envCfg.ClientID == "" || envCfg.ClientSecret == "" {
-			return nil, nil
-		}
-		return appLogin(envCfg), nil
+		return appLogin(cfg), nil
 	},
 	// A DingTalk user outside the trusted organizations learns its corp ID,
 	// for an administrator to add.

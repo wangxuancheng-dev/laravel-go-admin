@@ -34,7 +34,6 @@ type SmsGateway = {
     has_twilio_auth_token: boolean;
     twilio_from: string;
     twilio_endpoint: string;
-    from_env: boolean;
 };
 
 export default function SmsSettingsForm({ alerts, gateway }: { alerts?: SmsAlerts; gateway?: SmsGateway }) {
@@ -185,11 +184,6 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
                     <CardTitle>{t('SMS gateway')}</CardTitle>
                 </CardHeader>
                 <CardContent className="max-w-xl space-y-4">
-                    {gateway.from_env && gateway.driver === '' ? (
-                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                            {t('Using the install env until a driver is saved here.')}
-                        </p>
-                    ) : null}
                     <SelectField
                         id="sms_driver"
                         label={t('Driver')}
@@ -198,7 +192,7 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
                         onChange={(value) => form.setData('driver', value)}
                         error={form.errors.driver}
                         allowEmpty
-                        emptyLabel={t('Off (use env if set)')}
+                        emptyLabel={t('Off')}
                         options={[
                             { value: 'aliyun', label: 'Aliyun' },
                             { value: 'tencent', label: 'Tencent Cloud' },

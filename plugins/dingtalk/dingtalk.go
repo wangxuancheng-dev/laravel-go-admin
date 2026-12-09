@@ -7,18 +7,17 @@
 //		Packages: []laravel.Package{dingtalk.New()},
 //	}
 //
-// For login, set DINGTALK_CLIENT_ID, DINGTALK_CLIENT_SECRET and
-// DINGTALK_CORP_IDS. Its callback URL is /auth/dingtalk/callback.
-//
-// DingTalk's token endpoint takes JSON and answers in camelCase, which the
-// framework's social.OAuth2 provider can't speak, so the package registers no
-// social provider: it runs the flow itself with [Redirect] and [User], and
-// the host application calls them with [ConfigFromEnv] for the app in
-// the environment, or with each workspace's own.
+// Day-to-day login apps are configured in Login security (Settings). Its
+// callback URL is /auth/dingtalk/callback. DingTalk's token endpoint takes
+// JSON and answers in camelCase, which the framework's social.OAuth2
+// provider can't speak, so the package registers no social provider: it
+// runs the flow itself with [Redirect] and [User] for each request's app.
+// DINGTALK_* env is not an install fallback; [ConfigFromEnv] remains for
+// package tests that build a Config by hand.
 //
 // DingTalk email addresses are typed in by each organization's administrators,
 // not verified by DingTalk, so the package reports an address as verified
-// only for the organizations (corp IDs) listed in DINGTALK_CORP_IDS.
+// only for the organizations (corp IDs) listed on the saved app.
 package dingtalk
 
 import (
@@ -74,27 +73,29 @@ func (l *Package) Register(app *laravel.Registrar) error {
 	return nil
 }
 
-// SocialLogins lists the provider when its credentials are set, so the host
-// application can offer it on its login page.
+// SocialLogins lists the provider from New(configure...) only. Login apps
+// are configured in Login security; DINGTALK_* env is not an install fallback.
 func (l *Package) SocialLogins(env *config.Env) []social.Provider {
+	if len(l.configure) == 0 {
+		return nil
+	}
 	cfg := l.config(env)
 	if cfg.ClientID == "" || cfg.ClientSecret == "" {
 		return nil
 	}
-
 	return []social.Provider{Provider}
 }
 
 func (l *Package) config(env *config.Env) Config {
-	cfg := ConfigFromEnv(env)
+	cfg := Config{}
 	for _, configure := range l.configure {
 		configure(&cfg)
 	}
-
 	return cfg.Complete()
 }
 
-// ConfigFromEnv reads the DINGTALK_* login settings.
+// ConfigFromEnv is kept for tests that build a Config by hand from a map.
+// Day-to-day login does not read DINGTALK_* as a Settings fallback.
 func ConfigFromEnv(env *config.Env) Config {
 	return Config{
 		ClientID:     env.String("DINGTALK_CLIENT_ID", ""),

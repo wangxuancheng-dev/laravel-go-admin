@@ -230,13 +230,14 @@ func TestEnvSettingsOverrideTheDefaults(t *testing.T) {
 }
 
 func TestSocialLoginsListsTheProviderOnlyWhenConfigured(t *testing.T) {
-	login := dingtalk.New()
-	env := func(vars map[string]string) *config.Env { return config.NewEnv(vars) }
-
-	if got := login.SocialLogins(env(map[string]string{})); len(got) != 0 {
-		t.Errorf("unconfigured = %v", got)
+	empty := dingtalk.New()
+	if got := empty.SocialLogins(config.NewEnv(map[string]string{"DINGTALK_CLIENT_ID": "a", "DINGTALK_CLIENT_SECRET": "b"})); len(got) != 0 {
+		t.Errorf("env alone = %v", got)
 	}
-	got := login.SocialLogins(env(map[string]string{"DINGTALK_CLIENT_ID": "a", "DINGTALK_CLIENT_SECRET": "b"}))
+	login := dingtalk.New(func(cfg *dingtalk.Config) {
+		cfg.ClientID, cfg.ClientSecret = "a", "b"
+	})
+	got := login.SocialLogins(config.NewEnv(nil))
 	if len(got) != 1 || got[0] != "dingtalk" {
 		t.Errorf("configured = %v", got)
 	}

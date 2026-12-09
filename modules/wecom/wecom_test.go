@@ -20,10 +20,6 @@ import (
 
 const wecomHook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc-123"
 
-var wecomCredentials = laraveltest.Env(map[string]string{
-	"WECOM_CORP_ID": "ww_env", "WECOM_AGENT_ID": "1000001", "WECOM_SECRET": "env-secret", "WECOM_TRUST_EMAIL": "true",
-})
-
 func wecomAccepts(client *laraveltest.Client) *httpclienttest.Fake {
 	return httpclienttest.New(client).Respond("qyapi.weixin.qq.com/cgi-bin/webhook/*", httpclienttest.JSON(map[string]any{"errcode": 0, "errmsg": "ok"}))
 }
@@ -48,6 +44,9 @@ func weComLogin(t *testing.T, browser *laraveltest.Client, base string) (*webtes
 	return browser.Get(base + "/auth/wecom/callback?code=the-code&state=" + url.QueryEscape(query.Get("state"))), query
 }
 
+// saveApp saves a WeCom app through the login security page. base is "" for a
+// single-console install, AcmeURL for a workspace, or PlatformURL+"/platform"
+// for the platform console.
 func saveApp(t *testing.T, admin *laraveltest.Client, base string) {
 	t.Helper()
 	admin.Put(base+"/login-security/wecom", url.Values{
@@ -57,11 +56,12 @@ func saveApp(t *testing.T, admin *laraveltest.Client, base string) {
 
 func TestTheLoginPageOffersWeComOnceItsCredentialsAreSet(t *testing.T) {
 	without, _ := tests.Seeded(t, "admin@example.com")
-	with, _ := tests.Seeded(t, "admin@example.com", wecomCredentials)
-
 	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "wecom") {
 		t.Fatalf("offers %v without credentials", got)
 	}
+
+	with, admin := tests.Seeded(t, "admin@example.com")
+	saveApp(t, with.ActingAs(&admin), "")
 	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "wecom") {
 		t.Fatalf("offers %v, want wecom", got)
 	}
@@ -73,20 +73,21 @@ func TestWithoutCredentialsThereIsNoWeComLogin(t *testing.T) {
 	client.NewBrowser().Get("/auth/wecom/redirect").AssertNotFound()
 }
 
-func TestTheEnvAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", wecomCredentials)
+func TestTheSavedAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	saveApp(t, client.ActingAs(&admin), "")
 	api := fakeWeCom(client, "admin@example.com")
 
 	res, authorize := weComLogin(t, client.NewBrowser(), "")
 
-	if authorize.Get("appid") != "ww_env" || authorize.Get("agentid") != "1000001" {
-		t.Fatalf("authorized with %v, want the env app", authorize)
+	if authorize.Get("appid") != "ww_acme" || authorize.Get("agentid") != "1000002" {
+		t.Fatalf("authorized with %v, want the saved app", authorize)
 	}
 	res.AssertRedirect("/dashboard")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
-		return strings.Contains(req.URL, "/cgi-bin/gettoken") && strings.Contains(req.URL, "corpsecret=env-secret")
+		return strings.Contains(req.URL, "/cgi-bin/gettoken") && strings.Contains(req.URL, "corpsecret=acme-secret")
 	})
-	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "wecom", "provider_id": "ww_env:zhangsan"})
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "wecom", "provider_id": "ww_acme:zhangsan"})
 }
 
 func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
@@ -125,7 +126,7 @@ func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", wecomCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com")
 	saveApp(t, client.ActingAs(&admin), "")
 	api := fakeWeCom(client, "admin@example.com")
 
@@ -142,7 +143,8 @@ func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnWeComApp(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), wecomCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	saveApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
 	tests.OnPlan(t, client, &tenant, "enterprise")
 	providers := func(base string) []string {

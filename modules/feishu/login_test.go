@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -16,54 +15,9 @@ import (
 	"app/tests"
 )
 
-var feishuCredentials = laraveltest.Env(map[string]string{
-	"FEISHU_CLIENT_ID":     "cli_123",
-	"FEISHU_CLIENT_SECRET": "secret",
-})
-
-func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
-	without, _ := tests.Seeded(t, "admin@example.com")
-	with, _ := tests.Seeded(t, "admin@example.com", feishuCredentials)
-
-	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "feishu") {
-		t.Fatalf("offers %v without credentials", got)
-	}
-	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "feishu") {
-		t.Fatalf("offers %v, want feishu", got)
-	}
-}
-
-func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", feishuCredentials)
-
-	client.FakeSocial("feishu", &social.Profile{
-		Provider:      "feishu",
-		ID:            "on_1",
-		Email:         "admin@example.com",
-		EmailVerified: true,
-	}).Get("/auth/feishu/callback").AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
-
-	client.Get("/dashboard").AssertOK()
-	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "feishu", "provider_id": "on_1"})
-}
-
-func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", feishuCredentials)
-
-	client.FakeSocial("feishu", &social.Profile{
-		Provider: "feishu",
-		ID:       "on_2",
-		Email:    "admin@example.com",
-	}).Get("/auth/feishu/callback").AssertRedirect("/login")
-
-	client.Get("/dashboard").AssertRedirect("/login")
-	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
-}
-
-// useFeishuApp saves a workspace Feishu app that trusts tk_acme, through
-
-// the login security page.
-
+// useFeishuApp saves a Feishu app that trusts tk_acme, through the login
+// security page. base is "" for a single-console install, AcmeURL for a
+// workspace, or PlatformURL+"/platform" for the platform console.
 func useFeishuApp(t *testing.T, admin *laraveltest.Client, base string) {
 	t.Helper()
 	admin.Put(base+"/login-security/feishu", url.Values{
@@ -72,9 +26,7 @@ func useFeishuApp(t *testing.T, admin *laraveltest.Client, base string) {
 }
 
 // fakeFeishu answers Feishu's token and user info APIs for a member of the
-
 // organization tenantKey.
-
 func fakeFeishu(client *laraveltest.Client, email, tenantKey string) *httpclienttest.Fake {
 	return httpclienttest.New(client).
 		Respond("accounts.feishu.cn/oauth/v3/token", httpclienttest.JSON(map[string]any{"code": 0, "access_token": "u-token"})).
@@ -84,7 +36,6 @@ func fakeFeishu(client *laraveltest.Client, email, tenantKey string) *httpclient
 }
 
 // feishuLogin follows the redirect to Feishu and back from it.
-
 func feishuLogin(t *testing.T, browser *laraveltest.Client, base string) (*webtest.Response, url.Values) {
 	t.Helper()
 	authorize, err := url.Parse(browser.Get(base + "/auth/feishu/redirect").Header.Get("Location"))
@@ -93,6 +44,52 @@ func feishuLogin(t *testing.T, browser *laraveltest.Client, base string) (*webte
 	}
 	query := authorize.Query()
 	return browser.Get(base + "/auth/feishu/callback?code=the-code&state=" + url.QueryEscape(query.Get("state"))), query
+}
+
+func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
+	without, _ := tests.Seeded(t, "admin@example.com")
+	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "feishu") {
+		t.Fatalf("offers %v without credentials", got)
+	}
+
+	with, admin := tests.Seeded(t, "admin@example.com")
+	useFeishuApp(t, with.ActingAs(&admin), "")
+	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "feishu") {
+		t.Fatalf("offers %v, want feishu", got)
+	}
+}
+
+func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	useFeishuApp(t, client.ActingAs(&admin), "")
+	api := fakeFeishu(client, "admin@example.com", "tk_acme")
+	browser := client.NewBrowser()
+
+	res, authorize := feishuLogin(t, browser, "")
+
+	if authorize.Get("client_id") != "cli_acme" {
+		t.Fatalf("authorized with %v, want the saved app", authorize)
+	}
+	res.AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
+	api.AssertSent(func(req *httpclienttest.Request) bool {
+		form, _ := url.ParseQuery(string(req.Body))
+		return strings.Contains(req.URL, "/oauth/v3/token") && form.Get("client_secret") == "acme-secret"
+	})
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "provider": "feishu", "provider_id": "on_acme"})
+}
+
+func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	useFeishuApp(t, client.ActingAs(&admin), "")
+	fakeFeishu(client, "admin@example.com", "tk_rival")
+	browser := client.NewBrowser()
+
+	res, _ := feishuLogin(t, browser, "")
+
+	res.AssertRedirect("/login").
+		AssertFlash("error", "Your Feishu organization (tk_rival) isn't trusted here. Ask an administrator to add it.")
+	browser.Get("/dashboard").AssertRedirect("/login")
+	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
 
 func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
@@ -120,7 +117,7 @@ func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
-	client, admin := tests.Seeded(t, "admin@example.com", feishuCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com")
 	useFeishuApp(t, client.ActingAs(&admin), "")
 	api := fakeFeishu(client, "admin@example.com", "tk_acme")
 	browser := client.NewBrowser()
@@ -152,7 +149,8 @@ func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnFeishuApp(t *testing.T) {
-	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), feishuCredentials)
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	useFeishuApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
 	tests.OnPlan(t, client, &tenant, "enterprise")
 	providers := func(base string) []string {
@@ -194,12 +192,6 @@ func TestOnlyPlansWithSingleSignOnOfferTheFeishuApp(t *testing.T) {
 	tests.OnPlan(t, client, &tenant, "enterprise")
 	owner.Put(tests.AcmeURL+"/login-security/feishu", form).AssertRedirect(tests.AcmeURL + "/login-security")
 }
-
-// A settings manager could otherwise trust an organization of their own and
-
-// sign in as the owner, or read every password reset link through a mail
-
-// server of their own.
 
 // A settings manager could otherwise trust an organization of their own and
 // sign in as the owner.

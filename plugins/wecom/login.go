@@ -11,9 +11,8 @@ import (
 	"go.laravel.com/web"
 )
 
-// Redirect and [User] run a login with credentials chosen per request: the
-// app in the environment ([ConfigFromEnv]) for the platform, or each
-// workspace's own WeCom app in a multi-tenant application.
+// Redirect and [User] run a login with credentials chosen per request (the
+// platform or workspace app from Login security).
 //
 // Both use the callback /auth/wecom/callback unless cfg.RedirectURI is set.
 func Redirect(r *web.Request, cfg Config) *web.Response {
