@@ -96,6 +96,7 @@ See [docs/realtime.md](docs/realtime.md).
 - [ ] Ship binary + `.env` + `public/` (Vite `build/`) + writable `storage/`
 - [ ] `SERVER_HOST=0.0.0.0` when needed; `TRUSTED_PROXIES` behind nginx/ALB
 - [ ] Separate processes: web, `queue:work`, and one `schedule:run`
+- [ ] Optional: `SENTRY_DSN` for errors; `OTEL_*` for traces (sample in production — see [observability](docs/security.md#observability))
 
 Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked; API traffic is plan-quota limited. See [docs/security.md](docs/security.md) and [tenancy production notes](docs/tenancy.md#production-notes).
 

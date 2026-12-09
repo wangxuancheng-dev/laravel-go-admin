@@ -32,6 +32,26 @@ Ship the compiled binary next to:
 
 Views and migrations are embedded; you do not need `resources/` on the server. If the process does not start in that directory, set `APP_BASE_PATH`. Listen with `SERVER_HOST=0.0.0.0` (and `SERVER_PORT`) when the binary is not behind a local reverse proxy on the same host. Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 
+## Observability
+
+Errors and traces are optional and env-only. Leave them empty until you have a collector; an empty OTLP endpoint records no spans.
+
+| Concern | Config |
+|---------|--------|
+| Errors / error logs | `plugins/sentry`: `SENTRY_DSN` (empty = off) |
+| Traces (OTLP HTTP) | Framework OpenTelemetry: `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` |
+
+Production recipe (Jaeger / Grafana Tempo / any OTLP collector). Keep ~10% of originating traces; unset the sampler only in staging when you need every request:
+
+```ini
+OTEL_SERVICE_NAME=laravel-go-admin
+OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com:4318
+OTEL_TRACES_SAMPLER=parentbased_traceidratio
+OTEL_TRACES_SAMPLER_ARG=0.1
+```
+
+For Sentry traces, set the full traces URL and auth header instead of the base endpoint (see the framework `tracing.md` Sentry section). Pair with `SENTRY_DSN` when you also want issues; the two pipelines stay separate.
+
 ## API
 
 | Control | Default |
