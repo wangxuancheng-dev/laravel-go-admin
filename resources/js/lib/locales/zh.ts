@@ -496,7 +496,8 @@ export const zh: Record<string, string> = {
     'Scheduled tasks': '计划任务',
     'Safe actions': '安全操作',
     'Clear cache': '清理缓存',
-    'Flushes the application cache store (same as cache:clear).': '清空应用缓存（等同 cache:clear）。',
+    "Clears the cache store shared by all tenants and the platform (same as cache:clear). Password reset and impersonation links stop working, rate-limit and today's API counters reset to zero, and requests are slower for a few minutes.":
+        '清空所有租户和平台共用的缓存（等同 cache:clear）。密码重置链接、模拟登录链接会失效，限流计数和当天 API 计数归零，之后几分钟请求会变慢。',
     'Restart queues': '重启队列',
     'Signals queue workers to restart after their current job (same as queue:restart).':
         '通知队列进程在当前任务结束后重启（等同 queue:restart）。',

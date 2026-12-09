@@ -85,7 +85,7 @@ func Index(r *web.Request) *web.Response {
 			{
 				ID:          actionCacheClear,
 				Title:       "Clear cache",
-				Description: "Flushes the application cache store (same as cache:clear).",
+				Description: "Clears the cache store shared by all tenants and the platform (same as cache:clear). Password reset and impersonation links stop working, rate-limit and today's API counters reset to zero, and requests are slower for a few minutes.",
 				HasStore:    true,
 			},
 			{
