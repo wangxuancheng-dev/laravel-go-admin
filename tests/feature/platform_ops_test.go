@@ -1,0 +1,60 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"go.laravel.com/cache"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"app/models"
+)
+
+func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+
+	client.ActingAs(&admin).Get(platformURL + "/platform/ops").AssertOK().
+		AssertInertia("platform/ops/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("actions", 2).Has("migrations").Has("cache_store").Etc()
+		})
+
+	client.ActingAs(&admin).Post(platformURL+"/platform/ops/cache_clear", url.Values{}).
+		AssertRedirect("/platform/ops")
+	client.ActingAs(&admin).Post(platformURL+"/platform/ops/queue_restart", url.Values{}).
+		AssertRedirect("/platform/ops")
+	client.ActingAs(&admin).Post(platformURL+"/platform/ops/migrate_fresh", url.Values{}).
+		AssertNotFound()
+	client.ActingAs(&admin).PostJSON(platformURL+"/platform/ops/cache_clear", map[string]any{
+		"store": "nowhere",
+	}).AssertInvalid("store")
+
+	ok, err := cache.Has(client.Context(), "laravel:queue-restart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok {
+		t.Fatal("queue:restart signal was not written to the shared cache")
+	}
+
+	logs, err := model.Query[models.SecurityLog]().
+		Where("event", "=", "platform.ops.run").
+		OrderByDesc("id").
+		Limit(5).
+		Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) < 2 {
+		t.Fatalf("security logs = %d, want at least 2 platform.ops.run rows", len(logs))
+	}
+}
+
+func TestPlatformOpsRunNeedsManage(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com", tenancyOn)
+	viewer := userWith(t, client, "ops-viewer@example.com", "platform.tenants.view")
+
+	client.ActingAs(&viewer).Get(platformURL + "/platform/ops").AssertOK()
+	client.ActingAs(&viewer).Post(platformURL+"/platform/ops/cache_clear", url.Values{}).AssertForbidden()
+}

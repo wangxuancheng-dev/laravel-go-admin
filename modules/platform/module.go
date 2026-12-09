@@ -12,6 +12,7 @@ import (
 	"app/handlers/operationretries"
 	"app/handlers/plans"
 	"app/handlers/platformdashboard"
+	"app/handlers/platformops"
 	"app/handlers/scheduledtasks"
 	"app/handlers/tenantbackups"
 	"app/handlers/tenantdatabases"
@@ -40,6 +41,7 @@ var Module = module.Module{
 			{Title: "Tenants", Href: "/platform/tenants", Icon: "Building2", Permission: "platform.tenants.view", Section: "Tenants", Order: 200},
 			{Title: "Operations", Href: "/platform/operations", Icon: "Activity", Permission: "platform.tenants.view", Section: "Tenants", Order: 205},
 			{Title: "Scheduled tasks", Href: "/platform/scheduled-tasks", Icon: "Clock", Permission: "platform.tenants.view", Group: "System", Order: 640},
+			{Title: "Maintenance", Href: "/platform/ops", Icon: "Terminal", Permission: "platform.tenants.view", Group: "System", Order: 642},
 			{Title: "Plans", Href: "/platform/plans", Icon: "Package", Permission: "platform.tenants.manage", Section: "Tenants", Order: 208},
 			{Title: "Add-ons", Href: "/platform/addons", Icon: "Package", Permission: "platform.tenants.manage", Section: "Tenants", Order: 209},
 			{Title: "Entitlements", Href: "/platform/entitlements", Icon: "Layers", Permission: "platform.tenants.manage", Section: "Tenants", Order: 210},
@@ -56,9 +58,12 @@ func routes(route *routing.Router) {
 		route.Get("/platform/operations", tenantoperations.Index).Name("platform.operations.index")
 		route.Get("/platform/scheduled-tasks", scheduledtasks.Index).Name("platform.scheduled-tasks.index")
 		route.Get("/platform/scheduled-tasks/{name}", scheduledtasks.Show).Name("platform.scheduled-tasks.show")
+		route.Get("/platform/ops", platformops.Index).Name("platform.ops.index")
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
+		route.Post("/platform/ops/{action}", platformops.Run).Name("platform.ops.run")
+
 		route.Get("/platform/entitlements", entitlements.Edit).Name("platform.entitlements.edit")
 		route.Put("/platform/entitlements", entitlements.Update).Name("platform.entitlements.update")
 		route.Get("/platform/plans", plans.Index).Name("platform.plans.index")

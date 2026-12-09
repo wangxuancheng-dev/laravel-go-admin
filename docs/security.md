@@ -32,6 +32,8 @@ Ship the compiled binary next to:
 
 Views and migrations are embedded; you do not need `resources/` on the server. If the process does not start in that directory, set `APP_BASE_PATH`. Listen with `SERVER_HOST=0.0.0.0` (and `SERVER_PORT`) when the binary is not behind a local reverse proxy on the same host. Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 
+Platform **Maintenance** (`/platform/ops`) is an allowlist only: clear cache (optional store), restart queues, and a read-only migration status table. There is no free-form command box; deploy-time `migrate` / `db:seed` stay on the server.
+
 ## Observability
 
 Errors, traces, and Prometheus `/metrics` are optional and env-only. Leave them empty until a collector exists; an empty OTLP endpoint records no spans.
