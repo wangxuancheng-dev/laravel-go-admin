@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { DataTable } from '@/components/data-table';
 import { useListQuery } from '@/lib/list-query';
@@ -26,6 +26,33 @@ function UsersTable({ sort = 'id', dir = 'desc' }: { sort?: string; dir?: string
     const list = useListQuery('/users', { sort, dir }, { sortable: ['id', 'name'] });
     return <DataTable columns={columns} data={rows} {...list.tableSort} />;
 }
+
+function openColumnsMenu() {
+    const trigger = screen.getByRole('button', { name: 'Columns' });
+    fireEvent.pointerDown(trigger, { button: 0, ctrl: 0 });
+    fireEvent.click(trigger);
+    return screen.getByRole('menu');
+}
+
+beforeAll(() => {
+    // Radix menus rely on pointer capture APIs that jsdom does not implement.
+    Object.defineProperty(HTMLElement.prototype, 'hasPointerCapture', {
+        configurable: true,
+        value: () => false,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
+        configurable: true,
+        value: () => undefined,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'releasePointerCapture', {
+        configurable: true,
+        value: () => undefined,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+        configurable: true,
+        value: () => undefined,
+    });
+});
 
 describe('DataTable sorting', () => {
     beforeEach(() => get.mockClear());
@@ -58,6 +85,55 @@ describe('DataTable sorting', () => {
         render(<UsersTable />);
 
         expect(screen.queryByRole('button', { name: /Email/ })).toBeNull();
+    });
+});
+
+describe('DataTable column settings', () => {
+    afterEach(() => {
+        cleanup();
+        localStorage.clear();
+    });
+
+    it('hides a column from the menu and remembers it', () => {
+        const refresh = vi.fn();
+        render(<DataTable columns={columns} data={rows} columnSettingsKey="test.users" onRefresh={refresh} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+        expect(refresh).toHaveBeenCalled();
+
+        const menu = openColumnsMenu();
+        fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Email' }));
+
+        expect(screen.queryByRole('columnheader', { name: 'Email' })).toBeNull();
+        expect(localStorage.getItem('datatable.columns.test.users')).toContain('"email":false');
+    });
+
+    it('restores hidden columns from localStorage', () => {
+        localStorage.setItem('datatable.columns.test.users', JSON.stringify({ email: false }));
+
+        render(<DataTable columns={columns} data={rows} columnSettingsKey="test.users" />);
+
+        expect(screen.queryByRole('columnheader', { name: 'Email' })).toBeNull();
+        expect(screen.getByRole('columnheader', { name: 'Name' })).toBeTruthy();
+    });
+
+    it('keeps actions out of the columns menu', () => {
+        const withActions = [
+            ...columns,
+            column.display({
+                id: 'actions',
+                header: 'Actions',
+                cell: () => <button type="button">Edit</button>,
+            }),
+        ];
+
+        render(<DataTable columns={withActions} data={rows} columnSettingsKey="test.users" />);
+
+        const menu = openColumnsMenu();
+
+        expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Actions' })).toBeNull();
+        // Menu open sets aria-hidden on the table; actions still render on each row.
+        expect(screen.getAllByRole('button', { name: 'Edit', hidden: true }).length).toBeGreaterThan(0);
     });
 });
 

@@ -124,6 +124,7 @@ export default function DictionariesIndex({
                 <DataTable
                     columns={columns}
                     data={dictionaries.data ?? []}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     {...list.tableSort}
                     empty={listEmptyMessage(t, list, {

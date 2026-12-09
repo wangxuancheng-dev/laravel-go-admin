@@ -57,6 +57,7 @@ export default function AnnouncementsIndex({
                     list={list}
                     search="q"
                     searchPlaceholder={t('Title starts with…')}
+                    showRefresh
                     fields={{ unread: { label: t('Status'), display: () => t('Unread') } }}
                 >
                     <FilterField id="unread" label={t('Status')}>

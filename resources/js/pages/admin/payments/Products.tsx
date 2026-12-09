@@ -410,6 +410,7 @@ export default function ProductsIndex({
                 <DataTable
                     columns={columns}
                     data={products}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No payment products yet.') })}
                 />

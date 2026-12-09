@@ -19,6 +19,7 @@ export function ListFilters({
     search,
     searchPlaceholder,
     fields = {},
+    showRefresh = false,
     children,
 }: PropsWithChildren<{
     list: ListQuery;
@@ -27,6 +28,11 @@ export function ListFilters({
     searchPlaceholder?: string;
     /** How each filter key reads as a chip. */
     fields?: Record<string, Field>;
+    /**
+     * Filter-bar refresh. Off by default — list tables use `DataTable` `onRefresh`
+     * above the grid. Turn on for card/list pages without a table toolbar.
+     */
+    showRefresh?: boolean;
 }>) {
     const t = useT();
     const chips = list.active.filter(([key]) => key in fields || key === search);
@@ -82,19 +88,21 @@ export function ListFilters({
                         ) : null}
                     </Button>
                 ) : null}
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    // Far right of the first row; after the filters when there's no search box to share it with.
-                    className={cn('ml-auto h-9 w-9 shrink-0 p-0', !search && 'md:order-last')}
-                    aria-label={t('Refresh')}
-                    title={t('Refresh')}
-                    disabled={list.pending}
-                    onClick={list.refresh}
-                >
-                    <RefreshCw className={cn('h-4 w-4', list.pending && 'animate-spin')} />
-                </Button>
+                {showRefresh ? (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        // Far right of the first row; after the filters when there's no search box to share it with.
+                        className={cn('ml-auto h-9 w-9 shrink-0 p-0', !search && 'md:order-last')}
+                        aria-label={t('Refresh')}
+                        title={t('Refresh')}
+                        disabled={list.pending}
+                        onClick={list.refresh}
+                    >
+                        <RefreshCw className={cn('h-4 w-4', list.pending && 'animate-spin')} />
+                    </Button>
+                ) : null}
                 <div
                     className={cn(
                         'w-full flex-wrap items-end gap-3',

@@ -137,6 +137,7 @@ export default function RolesIndex({
                 <DataTable
                     columns={columns}
                     data={roles}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     {...list.tableSort}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No roles.') })}

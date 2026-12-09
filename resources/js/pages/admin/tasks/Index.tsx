@@ -211,6 +211,8 @@ export default function TasksIndex({
                     columns={columns}
                     data={tasks.data}
                     getRowId={(row) => String(row.id)}
+                    columnSettingsKey="tasks"
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No tasks.') })}
                     emptyAction={

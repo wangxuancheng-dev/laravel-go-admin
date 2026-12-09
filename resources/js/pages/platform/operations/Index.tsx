@@ -173,6 +173,8 @@ export default function OperationsIndex({
                 <DataTable
                     columns={columns}
                     data={operations.data}
+                    onRefresh={list.refresh}
+                    loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No operations yet.') })}
                 />
                 <Pagination paginator={operations} />

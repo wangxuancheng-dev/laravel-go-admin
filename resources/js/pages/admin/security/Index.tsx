@@ -185,6 +185,8 @@ export default function SecurityLogsIndex({
                 <DataTable
                     columns={columns}
                     data={logs.data ?? []}
+                    onRefresh={list.refresh}
+                    loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No results.') })}
                 />
                 <Pagination paginator={logs} />

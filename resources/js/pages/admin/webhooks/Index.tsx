@@ -268,6 +268,8 @@ export default function WebhooksIndex({
                     <DataTable
                         columns={deliveryColumns}
                         data={deliveries.data}
+                        onRefresh={deliveryFilter.refresh}
+                        loading={deliveryFilter.pending}
                         empty={listEmptyMessage(t, deliveryFilter, {
                             empty: t('No deliveries yet.'),
                         })}

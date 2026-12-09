@@ -166,6 +166,7 @@ export default function OrdersIndex({
                     columns={columns}
                     data={orders.data}
                     getRowId={(row) => String(row.id)}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No orders.') })}
                 />

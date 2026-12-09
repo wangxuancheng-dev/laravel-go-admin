@@ -2,16 +2,28 @@ import {
     flexRender,
     getCoreRowModel,
     useReactTable,
+    type Column,
     type ColumnDef,
     type OnChangeFn,
     type Row,
     type RowSelectionState,
     type SortingState,
     type Table as TanstackTable,
+    type VisibilityState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { Fragment, isValidElement, useMemo, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, RefreshCw } from 'lucide-react';
+import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -33,6 +45,13 @@ type DataTableProps<T> = {
     onSortingChange?: OnChangeFn<SortingState>;
     /** Columns the server can sort by; others show no sort control. Defaults to every column. */
     sortableColumns?: string[];
+    /**
+     * Show a Columns menu (hide/show). Pass a stable key to remember choices in
+     * localStorage (e.g. `tasks`, `platform.tenants`).
+     */
+    columnSettingsKey?: string;
+    /** Refresh control in the toolbar above the table (preferred over `ListFilters` refresh). */
+    onRefresh?: () => void;
 };
 
 export function DataTable<T>({
@@ -48,10 +67,27 @@ export function DataTable<T>({
     sorting,
     onSortingChange,
     sortableColumns,
+    columnSettingsKey,
+    onRefresh,
 }: DataTableProps<T>) {
     const t = useT();
     const selectable = Boolean(enableRowSelection);
     const visibleColumns = useMemo(() => columnsWithActionsWhenUsed(columns, data), [columns, data]);
+    const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
+        columnSettingsKey ? readStoredVisibility(columnSettingsKey) : {},
+    );
+
+    useEffect(() => {
+        setColumnVisibility(columnSettingsKey ? readStoredVisibility(columnSettingsKey) : {});
+    }, [columnSettingsKey]);
+
+    const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
+        setColumnVisibility((prev) => {
+            const next = typeof updater === 'function' ? updater(prev) : updater;
+            if (columnSettingsKey) writeStoredVisibility(columnSettingsKey, next);
+            return next;
+        });
+    };
 
     const table = useReactTable({
         data,
@@ -63,9 +99,11 @@ export function DataTable<T>({
         manualSorting: Boolean(onSortingChange),
         enableSortingRemoval: false,
         onSortingChange,
+        onColumnVisibilityChange: columnSettingsKey ? onColumnVisibilityChange : undefined,
         state: {
             ...(rowSelection !== undefined ? { rowSelection } : {}),
             ...(sorting !== undefined ? { sorting } : {}),
+            ...(columnSettingsKey ? { columnVisibility } : {}),
         },
     });
 
@@ -77,113 +115,247 @@ export function DataTable<T>({
         </div>
     );
 
-    return (
-        <div
-            aria-busy={loading || undefined}
-            className={cn(
-                'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity dark:border-zinc-800 dark:bg-zinc-900',
-                loading && 'pointer-events-none opacity-60',
-            )}
-        >
-            {!rows.length ? (
-                emptyState
-            ) : (
-                <>
-                    <div className="md:hidden">
-                        {selectable ? (
-                            <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                                <SelectAllCheckbox table={table} />
-                                {t('Select all')}
-                            </label>
-                        ) : null}
-                        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                            {rows.map((row) => (
-                                <MobileRow key={row.id} row={row} table={table} />
-                            ))}
-                        </div>
-                    </div>
+    const showToolbar = Boolean(columnSettingsKey || onRefresh);
 
-                    {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
-                    <Table containerClassName="hidden max-h-[calc(100vh-14rem)] min-h-0 md:block">
-                        <TableHeader>
-                            {table.getHeaderGroups().map((headerGroup) => (
-                                <TableRow key={headerGroup.id}>
-                                    {headerGroup.headers.map((header) => {
-                                        const canSort =
-                                            header.column.getCanSort() &&
-                                            Boolean(onSortingChange) &&
-                                            (!sortableColumns || sortableColumns.includes(header.column.id));
-                                        const sorted = header.column.getIsSorted();
-                                        return (
-                                            <TableHead
-                                                key={header.id}
-                                                aria-sort={
-                                                    canSort
-                                                        ? sorted === 'asc'
-                                                            ? 'ascending'
-                                                            : sorted === 'desc'
-                                                              ? 'descending'
-                                                              : 'none'
-                                                        : undefined
-                                                }
+    return (
+        <div className="space-y-2">
+            {showToolbar ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {columnSettingsKey ? (
+                        <ColumnSettingsMenu
+                            table={table}
+                            storageKey={columnSettingsKey}
+                            onReset={onColumnVisibilityChange}
+                        />
+                    ) : null}
+                    {onRefresh ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-8 shrink-0 p-0"
+                            aria-label={t('Refresh')}
+                            title={t('Refresh')}
+                            disabled={loading}
+                            onClick={onRefresh}
+                        >
+                            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+                        </Button>
+                    ) : null}
+                </div>
+            ) : null}
+            <div
+                aria-busy={loading || undefined}
+                className={cn(
+                    'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity dark:border-zinc-800 dark:bg-zinc-900',
+                    loading && 'pointer-events-none opacity-60',
+                )}
+            >
+                {!rows.length ? (
+                    emptyState
+                ) : (
+                    <>
+                        <div className="md:hidden">
+                            {selectable ? (
+                                <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                                    <SelectAllCheckbox table={table} />
+                                    {t('Select all')}
+                                </label>
+                            ) : null}
+                            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                                {rows.map((row) => (
+                                    <MobileRow key={row.id} row={row} table={table} />
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
+                        <Table containerClassName="hidden max-h-[calc(100vh-14rem)] min-h-0 md:block">
+                            <TableHeader>
+                                {table.getHeaderGroups().map((headerGroup) => (
+                                    <TableRow key={headerGroup.id}>
+                                        {headerGroup.headers.map((header) => {
+                                            const canSort =
+                                                header.column.getCanSort() &&
+                                                Boolean(onSortingChange) &&
+                                                (!sortableColumns || sortableColumns.includes(header.column.id));
+                                            const sorted = header.column.getIsSorted();
+                                            return (
+                                                <TableHead
+                                                    key={header.id}
+                                                    aria-sort={
+                                                        canSort
+                                                            ? sorted === 'asc'
+                                                                ? 'ascending'
+                                                                : sorted === 'desc'
+                                                                  ? 'descending'
+                                                                  : 'none'
+                                                            : undefined
+                                                    }
+                                                    className={cn(
+                                                        'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)] dark:bg-zinc-900 dark:shadow-[inset_0_-1px_0_var(--color-zinc-800)]',
+                                                        pinned(header.column.id),
+                                                        header.column.id === 'select' && 'z-20 w-10',
+                                                        header.column.id === 'actions' && 'z-20',
+                                                    )}
+                                                >
+                                                    {header.isPlaceholder ? null : (
+                                                        <SortableHeader
+                                                            canSort={canSort}
+                                                            sorted={sorted}
+                                                            onClick={header.column.getToggleSortingHandler()}
+                                                        >
+                                                            {flexRender(
+                                                                header.column.columnDef.header,
+                                                                header.getContext(),
+                                                            )}
+                                                        </SortableHeader>
+                                                    )}
+                                                </TableHead>
+                                            );
+                                        })}
+                                    </TableRow>
+                                ))}
+                            </TableHeader>
+                            <TableBody>
+                                {rows.map((row) => (
+                                    <TableRow
+                                        key={row.id}
+                                        className="group"
+                                        data-state={row.getIsSelected() ? 'selected' : undefined}
+                                    >
+                                        {row.getVisibleCells().map((cell) => (
+                                            <TableCell
+                                                key={cell.id}
                                                 className={cn(
-                                                    'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)] dark:bg-zinc-900 dark:shadow-[inset_0_-1px_0_var(--color-zinc-800)]',
-                                                    pinned(header.column.id),
-                                                    header.column.id === 'select' && 'z-20 w-10',
-                                                    header.column.id === 'actions' && 'z-20',
+                                                    pinned(cell.column.id),
+                                                    pinned(cell.column.id) &&
+                                                        'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/50 dark:group-data-[state=selected]:bg-zinc-800/50',
                                                 )}
                                             >
-                                                {header.isPlaceholder ? null : (
-                                                    <SortableHeader
-                                                        canSort={canSort}
-                                                        sorted={sorted}
-                                                        onClick={header.column.getToggleSortingHandler()}
-                                                    >
-                                                        {flexRender(
-                                                            header.column.columnDef.header,
-                                                            header.getContext(),
-                                                        )}
-                                                    </SortableHeader>
-                                                )}
-                                            </TableHead>
-                                        );
-                                    })}
-                                </TableRow>
-                            ))}
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map((row) => (
-                                <TableRow
-                                    key={row.id}
-                                    className="group"
-                                    data-state={row.getIsSelected() ? 'selected' : undefined}
-                                >
-                                    {row.getVisibleCells().map((cell) => (
-                                        <TableCell
-                                            key={cell.id}
-                                            className={cn(
-                                                pinned(cell.column.id),
-                                                pinned(cell.column.id) &&
-                                                    'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/50 dark:group-data-[state=selected]:bg-zinc-800/50',
-                                            )}
-                                        >
-                                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                        </TableCell>
-                                    ))}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </>
-            )}
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </>
+                )}
+            </div>
         </div>
     );
 }
 
 const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'endpoint', 'code', 'path'];
+const STORAGE_PREFIX = 'datatable.columns.';
 
 function isActionColumn(columnId: string) {
     return columnId === 'actions' || columnId === 'retry';
+}
+
+function isLockedColumn(columnId: string) {
+    return columnId === 'select' || isActionColumn(columnId);
+}
+
+function storageKeyFor(key: string) {
+    return `${STORAGE_PREFIX}${key}`;
+}
+
+function readStoredVisibility(key: string): VisibilityState {
+    try {
+        const raw = localStorage.getItem(storageKeyFor(key));
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        const out: VisibilityState = {};
+        for (const [id, value] of Object.entries(parsed)) {
+            if (isLockedColumn(id)) continue;
+            if (typeof value === 'boolean') out[id] = value;
+        }
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+function writeStoredVisibility(key: string, visibility: VisibilityState) {
+    try {
+        const cleaned: VisibilityState = {};
+        for (const [id, value] of Object.entries(visibility)) {
+            if (isLockedColumn(id) || value === true) continue;
+            cleaned[id] = value;
+        }
+        const storageKey = storageKeyFor(key);
+        if (Object.keys(cleaned).length === 0) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, JSON.stringify(cleaned));
+    } catch {
+        // Private mode / quota — preferences are best-effort.
+    }
+}
+
+function columnLabel<T>(column: Column<T, unknown>): string {
+    const header = column.columnDef.header;
+    if (typeof header === 'string' && header.trim()) return header;
+    return column.id;
+}
+
+function ColumnSettingsMenu<T>({
+    table,
+    storageKey,
+    onReset,
+}: {
+    table: TanstackTable<T>;
+    storageKey: string;
+    onReset: OnChangeFn<VisibilityState>;
+}) {
+    const t = useT();
+    const hideable = table.getAllColumns().filter((column) => column.getCanHide() && !isLockedColumn(column.id));
+    if (!hideable.length) return null;
+
+    const visibleCount = hideable.filter((column) => column.getIsVisible()).length;
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="gap-1.5">
+                    <Columns3 className="size-3.5" aria-hidden />
+                    {t('Columns')}
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuLabel>{t('Toggle columns')}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {hideable.map((column) => {
+                    const checked = column.getIsVisible();
+                    return (
+                        <DropdownMenuCheckboxItem
+                            key={column.id}
+                            checked={checked}
+                            disabled={checked && visibleCount <= 1}
+                            onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
+                            onSelect={(event) => event.preventDefault()}
+                        >
+                            {columnLabel(column)}
+                        </DropdownMenuCheckboxItem>
+                    );
+                })}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    onSelect={() => {
+                        try {
+                            localStorage.removeItem(storageKeyFor(storageKey));
+                        } catch {
+                            // ignore
+                        }
+                        onReset({});
+                    }}
+                >
+                    {t('Reset columns')}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }
 
 /** Drop action columns that render nothing for every row (empty menus, no buttons). */
@@ -322,6 +494,7 @@ function selectionColumn<T>(): ColumnDef<T, unknown> {
     return {
         id: 'select',
         enableSorting: false,
+        enableHiding: false,
         header: ({ table }) => <SelectAllCheckbox table={table} />,
         cell: ({ row }) => <SelectRowCheckbox row={row} />,
     };

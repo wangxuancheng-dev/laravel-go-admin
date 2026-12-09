@@ -354,6 +354,7 @@ export default function UsersIndex({
                 <DataTable
                     columns={columns}
                     data={users.data}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No users.') })}
                     emptyAction={

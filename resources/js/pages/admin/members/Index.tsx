@@ -191,6 +191,7 @@ export default function Index({
                 <DataTable
                     columns={columns}
                     data={items.data}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No members yet.') })}
                 />

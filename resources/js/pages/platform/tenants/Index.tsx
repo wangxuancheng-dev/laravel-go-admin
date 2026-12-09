@@ -309,6 +309,8 @@ export default function TenantsIndex({
                     columns={columns}
                     data={tenants.data}
                     getRowId={(row) => String(row.id)}
+                    columnSettingsKey="platform.tenants"
+                    onRefresh={list.refresh}
                     enableRowSelection={manage ? (row) => canMigrate(row.original) : undefined}
                     rowSelection={manage ? rowSelection : undefined}
                     onRowSelectionChange={manage ? setRowSelection : undefined}

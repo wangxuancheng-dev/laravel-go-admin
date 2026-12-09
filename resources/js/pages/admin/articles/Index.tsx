@@ -289,6 +289,8 @@ export default function ArticlesIndex({
                     columns={columns}
                     data={articles.data}
                     getRowId={(row) => String(row.id)}
+                    columnSettingsKey="articles"
+                    onRefresh={list.refresh}
                     enableRowSelection={selectable ? (row) => manageAll || row.original.user_id === userId : undefined}
                     rowSelection={selectable ? rowSelection : undefined}
                     onRowSelectionChange={selectable ? setRowSelection : undefined}

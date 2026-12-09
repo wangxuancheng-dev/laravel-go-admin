@@ -671,6 +671,7 @@ export default function MediaIndex({
                     enableRowSelection={manage ? true : undefined}
                     rowSelection={manage ? rowSelection : undefined}
                     onRowSelectionChange={manage ? setRowSelection : undefined}
+                    onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { trash, empty: t('No media.') })}
                     emptyAction={

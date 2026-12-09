@@ -168,6 +168,8 @@ export default function ScheduledTasksShow({
                     <DataTable
                         columns={runColumns}
                         data={runs.data}
+                        onRefresh={list.refresh}
+                        loading={list.pending}
                         empty={listEmptyMessage(t, list, { empty: t('No runs yet.') })}
                     />
                     <Pagination paginator={runs} />
@@ -206,6 +208,8 @@ export default function ScheduledTasksShow({
                         <DataTable
                             columns={tenantColumns}
                             data={tenantRuns.data}
+                            onRefresh={list.refresh}
+                            loading={list.pending}
                             empty={listEmptyMessage(t, list, { empty: t('No tenant results yet.') })}
                         />
                         <Pagination paginator={tenantRuns} />
