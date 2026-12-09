@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -16,17 +16,24 @@ type WeComLogin = {
 export default function WeComLoginForm({ login, callback }: { login: WeComLogin; callback: string }) {
     const base = useBase();
     const t = useT();
+    const [hasSecret, setHasSecret] = useState(login.has_secret);
     const form = useForm({
         corp_id: login.corp_id,
         agent_id: login.agent_id,
         secret: '',
     });
 
+    useEffect(() => {
+        setHasSecret(login.has_secret);
+    }, [login.has_secret]);
+
     function submit(event: FormEvent) {
         event.preventDefault();
         form.put(`${base}/login-security/wecom`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.secret.trim() !== '') setHasSecret(true);
+                else if (form.data.corp_id.trim() === '') setHasSecret(false);
                 form.setData('secret', '');
                 form.setDefaults();
             },
@@ -63,8 +70,8 @@ export default function WeComLoginForm({ login, callback }: { login: WeComLogin;
                         id="wecom_login_secret"
                         label={t('App secret')}
                         autoComplete="new-password"
-                        saved={login.has_secret}
-                        hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
+                        saved={hasSecret}
+                        hint={hasSecret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.secret}
                         onChange={(e) => form.setData('secret', e.target.value)}
                         error={form.errors.secret}

@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ export default function FeishuLoginForm({
 }) {
     const base = useBase();
     const t = useT();
+    const [hasSecret, setHasSecret] = useState(login.has_secret);
     const form = useForm({
         region: login.region,
         app_id: login.app_id,
@@ -30,11 +31,17 @@ export default function FeishuLoginForm({
         tenant_keys: login.tenant_keys.join(', '),
     });
 
+    useEffect(() => {
+        setHasSecret(login.has_secret);
+    }, [login.has_secret]);
+
     function submit(event: FormEvent) {
         event.preventDefault();
         form.put(`${base}/login-security/feishu`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.app_secret.trim() !== '') setHasSecret(true);
+                else if (form.data.app_id.trim() === '') setHasSecret(false);
                 form.setData('app_secret', '');
                 form.setDefaults();
             },
@@ -73,8 +80,8 @@ export default function FeishuLoginForm({
                         id="feishu_login_app_secret"
                         label={t('App secret')}
                         autoComplete="new-password"
-                        saved={login.has_secret}
-                        hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
+                        saved={hasSecret}
+                        hint={hasSecret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.app_secret}
                         onChange={(e) => form.setData('app_secret', e.target.value)}
                         error={form.errors.app_secret}

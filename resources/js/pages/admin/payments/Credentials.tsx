@@ -317,6 +317,7 @@ export default function CredentialsIndex({
                                     );
                                 }
                                 if (field.secret) {
+                                    const secretSaved = editingId != null ? secretsSet.includes(field.key) : undefined;
                                     return (
                                         <div key={field.key} className={wrap}>
                                             <PasswordField
@@ -328,6 +329,7 @@ export default function CredentialsIndex({
                                                 value={value}
                                                 onChange={(e) => setField(field.key, e.target.value)}
                                                 error={error}
+                                                saved={secretSaved}
                                                 hint={secretHint}
                                             />
                                         </div>

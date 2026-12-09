@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -19,9 +19,14 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
     const t = useT();
     const base = useBase();
     const editable = useCan()('settings.manage');
+    const [hasToken, setHasToken] = useState(chat.has_token);
     const form = useForm({ chat_id: chat.chat_id, token: '', alerts: chat.alerts });
     const errors = form.errors as Record<string, string | undefined>;
-    const saved = chat.has_token && (chat.chat_id !== '' || chat.alerts.some((alert) => alert.chat_id !== ''));
+    const saved = hasToken && (form.data.chat_id !== '' || form.data.alerts.some((alert) => alert.chat_id !== ''));
+
+    useEffect(() => {
+        setHasToken(chat.has_token);
+    }, [chat.has_token]);
 
     function setAlertChat(index: number, chatId: string) {
         form.setData(
@@ -37,6 +42,7 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
         form.put(`${base}/settings/telegram`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.token.trim() !== '') setHasToken(true);
                 form.setData('token', '');
                 form.setDefaults();
             },
@@ -74,8 +80,8 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
                         label={t('Bot token')}
                         autoComplete="new-password"
                         placeholder="123456789:AA..."
-                        saved={chat.has_token}
-                        hint={chat.has_token ? t('Set. Leave empty to keep it.') : t('From @BotFather.')}
+                        saved={hasToken}
+                        hint={hasToken ? t('Set. Leave empty to keep it.') : t('From @BotFather.')}
                         disabled={!editable}
                         value={form.data.token}
                         onChange={(e) => form.setData('token', e.target.value)}

@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -16,17 +16,24 @@ type DingTalkLogin = {
 export default function DingTalkLoginForm({ login, callback }: { login: DingTalkLogin; callback: string }) {
     const base = useBase();
     const t = useT();
+    const [hasSecret, setHasSecret] = useState(login.has_secret);
     const form = useForm({
         client_id: login.client_id,
         client_secret: '',
         corp_ids: login.corp_ids.join(', '),
     });
 
+    useEffect(() => {
+        setHasSecret(login.has_secret);
+    }, [login.has_secret]);
+
     function submit(event: FormEvent) {
         event.preventDefault();
         form.put(`${base}/login-security/dingtalk`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.client_secret.trim() !== '') setHasSecret(true);
+                else if (form.data.client_id.trim() === '') setHasSecret(false);
                 form.setData('client_secret', '');
                 form.setDefaults();
             },
@@ -54,8 +61,8 @@ export default function DingTalkLoginForm({ login, callback }: { login: DingTalk
                         id="dingtalk_login_client_secret"
                         label={t('Client secret')}
                         autoComplete="new-password"
-                        saved={login.has_secret}
-                        hint={login.has_secret ? t('Set. Leave empty to keep it.') : undefined}
+                        saved={hasSecret}
+                        hint={hasSecret ? t('Set. Leave empty to keep it.') : undefined}
                         value={form.data.client_secret}
                         onChange={(e) => form.setData('client_secret', e.target.value)}
                         error={form.errors.client_secret}

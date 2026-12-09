@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,8 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
     const t = useT();
     const base = useBase();
     const editable = useCan()('settings.manage');
+    const [hasSecret, setHasSecret] = useState(bot.has_secret);
+    const [alertSecrets, setAlertSecrets] = useState(() => bot.alerts.map((alert) => alert.has_secret));
     const form = useForm({
         webhook: bot.webhook,
         secret: '',
@@ -27,6 +29,11 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
     });
     const errors = form.errors as Record<string, string | undefined>;
     const saved = bot.webhook !== '' || bot.alerts.some((alert) => alert.webhook !== '');
+
+    useEffect(() => {
+        setHasSecret(bot.has_secret);
+        setAlertSecrets(bot.alerts.map((alert) => alert.has_secret));
+    }, [bot.has_secret, bot.alerts]);
 
     function setAlert(index: number, field: 'webhook' | 'secret', value: string) {
         form.setData(
@@ -42,6 +49,11 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
         form.put(`${base}/settings/feishu-bot`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.clear_secret) setHasSecret(false);
+                else if (form.data.secret.trim() !== '') setHasSecret(true);
+                setAlertSecrets((prev) =>
+                    prev.map((had, index) => had || form.data.alerts[index]?.secret.trim() !== ''),
+                );
                 form.setData((data) => ({
                     ...data,
                     secret: '',
@@ -86,9 +98,9 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
                         id="feishu_bot_secret"
                         label={t('Signing secret')}
                         autoComplete="new-password"
-                        saved={bot.has_secret}
+                        saved={hasSecret}
                         hint={
-                            bot.has_secret
+                            hasSecret
                                 ? t('Set. Leave empty to keep it.')
                                 : t('Only if the bot has signature verification on.')
                         }
@@ -97,7 +109,7 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
                         onChange={(e) => form.setData('secret', e.target.value)}
                         error={form.errors.secret}
                     />
-                    {bot.has_secret ? (
+                    {hasSecret ? (
                         <SwitchField
                             id="feishu_bot_clear_secret"
                             label={t('Remove the signing secret')}
@@ -130,12 +142,8 @@ export default function FeishuBotForm({ bot }: { bot: FeishuBot }) {
                                         id={`feishu_bot_secret_${alert.alert}`}
                                         label={t('Signing secret')}
                                         autoComplete="new-password"
-                                        saved={bot.alerts[index]?.has_secret}
-                                        hint={
-                                            bot.alerts[index]?.has_secret
-                                                ? t('Set. Leave empty to keep it.')
-                                                : undefined
-                                        }
+                                        saved={alertSecrets[index] ?? false}
+                                        hint={alertSecrets[index] ? t('Set. Leave empty to keep it.') : undefined}
                                         disabled={!editable}
                                         value={alert.secret}
                                         onChange={(e) => setAlert(index, 'secret', e.target.value)}

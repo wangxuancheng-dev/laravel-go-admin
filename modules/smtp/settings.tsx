@@ -105,7 +105,11 @@ export default function MailServerForm({ servers }: { servers: MailServer[] }) {
             onSuccess: () => {
                 form.setData(
                     'servers',
-                    form.data.servers.map((server) => ({ ...server, password: '' })),
+                    form.data.servers.map((server) => ({
+                        ...server,
+                        has_password: server.has_password || server.password.trim() !== '',
+                        password: '',
+                    })),
                 );
                 form.setDefaults();
             },

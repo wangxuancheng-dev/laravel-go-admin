@@ -56,18 +56,25 @@ export function PasswordField({
     hint,
     saved,
     className,
+    placeholder,
+    value,
     ...props
 }: Omit<ComponentProps<typeof Input>, 'type'> & FieldProps & { saved?: boolean }) {
     const t = useT();
     const [visible, setVisible] = useState(false);
+    const empty = value == null || String(value) === '';
 
     return (
         <div className="space-y-2">
             <div className="flex items-center gap-2">
                 <Label htmlFor={id}>{label}</Label>
-                {saved ? (
+                {saved === true ? (
                     <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                         {t('Set')}
+                    </span>
+                ) : saved === false ? (
+                    <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-xs font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        {t('Not set')}
                     </span>
                 ) : null}
             </div>
@@ -77,6 +84,8 @@ export function PasswordField({
                     type={visible ? 'text' : 'password'}
                     aria-invalid={Boolean(error)}
                     className={cn('pr-10', className)}
+                    value={value}
+                    placeholder={saved && empty ? '••••••••' : placeholder}
                     {...props}
                 />
                 <Button

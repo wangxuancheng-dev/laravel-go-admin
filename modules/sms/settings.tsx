@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { PasswordField, SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -136,6 +136,9 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
     const t = useT();
     const base = useBase();
     const editable = useCan()('security.manage');
+    const [hasAliyunSecret, setHasAliyunSecret] = useState(gateway.has_aliyun_secret);
+    const [hasTencentSecretKey, setHasTencentSecretKey] = useState(gateway.has_tencent_secret_key);
+    const [hasTwilioAuthToken, setHasTwilioAuthToken] = useState(gateway.has_twilio_auth_token);
     const form = useForm({
         driver: gateway.driver,
         sign_name: gateway.sign_name,
@@ -158,12 +161,21 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
         twilio_endpoint: gateway.twilio_endpoint,
     });
 
+    useEffect(() => {
+        setHasAliyunSecret(gateway.has_aliyun_secret);
+        setHasTencentSecretKey(gateway.has_tencent_secret_key);
+        setHasTwilioAuthToken(gateway.has_twilio_auth_token);
+    }, [gateway.has_aliyun_secret, gateway.has_tencent_secret_key, gateway.has_twilio_auth_token]);
+
     function submit(event: FormEvent) {
         event.preventDefault();
         if (!editable) return;
         form.put(`${base}/settings/sms-gateway`, {
             preserveScroll: true,
             onSuccess: () => {
+                if (form.data.aliyun_access_key_secret.trim() !== '') setHasAliyunSecret(true);
+                if (form.data.tencent_secret_key.trim() !== '') setHasTencentSecretKey(true);
+                if (form.data.twilio_auth_token.trim() !== '') setHasTwilioAuthToken(true);
                 form.setData((data) => ({
                     ...data,
                     aliyun_access_key_secret: '',
@@ -275,8 +287,8 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
                                 id="sms_aliyun_secret"
                                 label={t('Access key secret')}
                                 autoComplete="new-password"
-                                saved={gateway.has_aliyun_secret}
-                                hint={gateway.has_aliyun_secret ? t('Set. Leave empty to keep it.') : undefined}
+                                saved={hasAliyunSecret}
+                                hint={hasAliyunSecret ? t('Set. Leave empty to keep it.') : undefined}
                                 disabled={!editable}
                                 value={form.data.aliyun_access_key_secret}
                                 onChange={(e) => form.setData('aliyun_access_key_secret', e.target.value)}
@@ -307,8 +319,8 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
                                 id="sms_tencent_secret_key"
                                 label={t('Secret key')}
                                 autoComplete="new-password"
-                                saved={gateway.has_tencent_secret_key}
-                                hint={gateway.has_tencent_secret_key ? t('Set. Leave empty to keep it.') : undefined}
+                                saved={hasTencentSecretKey}
+                                hint={hasTencentSecretKey ? t('Set. Leave empty to keep it.') : undefined}
                                 disabled={!editable}
                                 value={form.data.tencent_secret_key}
                                 onChange={(e) => form.setData('tencent_secret_key', e.target.value)}
@@ -356,8 +368,8 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
                                 id="sms_twilio_token"
                                 label={t('Auth token')}
                                 autoComplete="new-password"
-                                saved={gateway.has_twilio_auth_token}
-                                hint={gateway.has_twilio_auth_token ? t('Set. Leave empty to keep it.') : undefined}
+                                saved={hasTwilioAuthToken}
+                                hint={hasTwilioAuthToken ? t('Set. Leave empty to keep it.') : undefined}
                                 disabled={!editable}
                                 value={form.data.twilio_auth_token}
                                 onChange={(e) => form.setData('twilio_auth_token', e.target.value)}
