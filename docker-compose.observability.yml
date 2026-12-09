@@ -13,8 +13,8 @@ services:
     jaeger:
         image: jaegertracing/jaeger:2.6.0
         ports:
-            - '4317:4317'   # OTLP gRPC (unused by the framework exporter; kept for other clients)
-            - '4318:4318'   # OTLP HTTP — set OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+            - '4317:4317' # OTLP gRPC (unused by the framework exporter; kept for other clients)
+            - '4318:4318' # OTLP HTTP — set OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
             - '16686:16686' # UI
         environment:
             COLLECTOR_OTLP_ENABLED: 'true'
