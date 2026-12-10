@@ -47,6 +47,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			// Bot API base only; chats live in Settings. Clear a developer
 			// .env relay so plugin tests hit the default Telegram host.
 			"TELEGRAM_API_URL": "",
+			// Tests that need a private mail server turn it on with privateMailServers.
+			"WORKSPACE_MAIL_PRIVATE_SERVERS": "false",
 		}),
 		laraveltest.RefreshDatabase,
 		// Uploads, exports and imports go to a temporary directory per test,

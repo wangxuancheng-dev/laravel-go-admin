@@ -11,7 +11,7 @@ import { useBase, useCan } from '@/lib/utils';
 type MailServer = {
     host: string;
     port: number;
-    encryption: 'tls' | 'starttls';
+    encryption: Encryption;
     username: string;
     has_password: boolean;
     from_address: string;
@@ -20,10 +20,12 @@ type MailServer = {
     last_error: string;
 };
 
+type Encryption = 'tls' | 'starttls' | 'none';
+
 type ServerDraft = {
     host: string;
     port: number;
-    encryption: 'tls' | 'starttls';
+    encryption: Encryption;
     username: string;
     password: string;
     from_address: string;
@@ -65,7 +67,13 @@ function toDraft(server: MailServer): ServerDraft {
 
 const maxServers = 10;
 
-export default function MailServerForm({ servers }: { servers: MailServer[] }) {
+export default function MailServerForm({
+    servers,
+    plaintext_allowed,
+}: {
+    servers: MailServer[];
+    plaintext_allowed?: boolean;
+}) {
     const t = useT();
     const can = useCan();
     const base = useBase();
@@ -190,7 +198,9 @@ export default function MailServerForm({ servers }: { servers: MailServer[] }) {
                                 value={String(server.port)}
                                 onChange={(value) => setServer(index, { port: Number(value) })}
                                 error={form.errors[`servers.${index}.port`]}
-                                options={['587', '465', '25', '2525'].map((port) => ({ value: port, label: port }))}
+                                options={['587', '465', '25', '2525', ...(plaintext_allowed ? ['1025'] : [])].map(
+                                    (port) => ({ value: port, label: port }),
+                                )}
                             />
                             <SelectField
                                 id={`mail_encryption_${index}`}
@@ -204,6 +214,7 @@ export default function MailServerForm({ servers }: { servers: MailServer[] }) {
                                 options={[
                                     { value: 'starttls', label: 'STARTTLS' },
                                     { value: 'tls', label: 'TLS' },
+                                    ...(plaintext_allowed ? [{ value: 'none', label: t('None (local only)') }] : []),
                                 ]}
                             />
                             <TextField

@@ -133,6 +133,49 @@ func TestTheMailServerFormRefusesUnsafeSettings(t *testing.T) {
 	)).AssertInvalid("servers.0.host", "servers.0.port", "servers.0.encryption", "servers.0.from_address")
 }
 
+func TestLocalInstallSavesAPlaintextMailpitServer(t *testing.T) {
+	local := laraveltest.Env(map[string]string{"APP_ENV": "local"})
+	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers, local)
+
+	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+		"127.0.0.1", "1025", "none", "", "", "hello@example.com",
+	)).AssertRedirect("/settings")
+
+	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	section := tests.Section(t, page, "smtp")
+	if section["plaintext_allowed"] != true {
+		t.Fatalf("plaintext_allowed = %v", section["plaintext_allowed"])
+	}
+	if _, ok, _ := smtp.LoadServer(client.Context()); !ok {
+		t.Fatal("the local Mailpit server wasn't saved")
+	}
+}
+
+func TestTenantOnCustomMailSavesAPlaintextServerLocally(t *testing.T) {
+	local := laraveltest.Env(map[string]string{"APP_ENV": "local"})
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers, local)
+	tenant := tests.ProvisionAcme(t, client)
+	owner := tests.AcmeOwner(t, client)
+	tests.OnPlan(t, client, &tenant, "enterprise")
+
+	owner.Put(tests.AcmeURL+"/settings/mail-server", serverForm(
+		"127.0.0.1", "1025", "none", "", "", "news@acme.test",
+	)).AssertRedirect(tests.AcmeURL + "/settings")
+
+	section := tests.Section(t, owner.Get(tests.AcmeURL+"/settings").AssertOK(), "smtp")
+	if section["plaintext_allowed"] != true {
+		t.Fatalf("plaintext_allowed = %v", section["plaintext_allowed"])
+	}
+}
+
+func TestOutsideLocalPlaintextMailIsRefused(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers)
+
+	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+		"127.0.0.1", "1025", "none", "", "", "hello@example.com",
+	)).AssertInvalid("servers.0.port", "servers.0.encryption")
+}
+
 func TestOnlyPlansWithCustomMailOfferTheMailServer(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)

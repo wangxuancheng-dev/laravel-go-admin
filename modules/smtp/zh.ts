@@ -19,6 +19,7 @@ export const zh: Record<string, string> = {
         '该服务器允许使用的发件地址，其域名需配置好 SPF 和 DKIM。',
     'From name': '发件人名称',
     'Send test email': '发送测试邮件',
+    'None (local only)': '无加密（仅本地）',
     'Mail server saved.': '邮件服务器设置已保存。',
     'Mail servers saved.': '邮件服务器设置已保存。',
     'Save a mail server first.': '请先保存邮件服务器。',

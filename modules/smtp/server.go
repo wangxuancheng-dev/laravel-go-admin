@@ -3,11 +3,13 @@ package smtp
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
@@ -251,8 +253,8 @@ func (f *ServerForm) Rules() validation.Rules {
 	}
 	return validation.For(f,
 		rule.Field(&f.Host, rule.Max(253), rule.Func(hostName)),
-		rule.Field(&f.Port, rule.Required, rule.In(smtpplugin.Ports...)),
-		rule.Field(&f.Encryption, rule.Required, rule.In(string(smtpplugin.TLS), string(smtpplugin.StartTLS))),
+		rule.Field(&f.Port, rule.Required, rule.Func(portNumber)),
+		rule.Field(&f.Encryption, rule.Required, rule.Func(encryptionName)),
 		rule.Field(&f.Username, rule.Max(200)),
 		rule.Field(&f.Password, rule.Max(500)),
 		rule.Field(&f.FromAddress, rule.Required, rule.Email, rule.Max(150)),
@@ -274,6 +276,36 @@ func hostName(_ context.Context, field validation.Field) error {
 		return field.Fail("Enter the server's host name only, such as smtp.example.com.")
 	}
 	return nil
+}
+
+// localMailPort is Mailpit's and MailHog's default SMTP port.
+const localMailPort = 1025
+
+// plaintextAllowed is true only on a local install that already allows private
+// mail servers, so a local catcher such as Mailpit can be saved without TLS.
+func plaintextAllowed(ctx context.Context) bool {
+	cfg := config.From(ctx)
+	return cfg != nil && cfg.App.Env == config.Local && services.From(ctx).PrivateMailServers()
+}
+
+func portNumber(ctx context.Context, field validation.Field) error {
+	port, ok := field.Number()
+	if ok && (slices.Contains(smtpplugin.Ports, int(port)) || (port == localMailPort && plaintextAllowed(ctx))) {
+		return nil
+	}
+	return field.Fail("Choose a port the server listens on: 587, 465, 25 or 2525.")
+}
+
+func encryptionName(ctx context.Context, field validation.Field) error {
+	switch field.String() {
+	case "", string(smtpplugin.TLS), string(smtpplugin.StartTLS):
+		return nil
+	case string(smtpplugin.None):
+		if plaintextAllowed(ctx) {
+			return nil
+		}
+	}
+	return field.Fail("Choose STARTTLS or TLS.")
 }
 
 func saveServers(ctx context.Context, forms []ServerForm) error {
@@ -569,5 +601,5 @@ func serversProps(r *web.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"servers": servers}, nil
+	return map[string]any{"servers": servers, "plaintext_allowed": plaintextAllowed(r)}, nil
 }
