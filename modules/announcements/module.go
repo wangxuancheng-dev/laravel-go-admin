@@ -49,6 +49,7 @@ var Module = module.Module{
 func routes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "announcements.view"}).Group(func(route *routing.Router) {
 		route.Get("/announcements", Index).Name("announcements.index")
+		route.Post("/announcements/read-all", ReadAllStore).Name("announcements.reads.all")
 		route.Post("/announcements/{announcement}/read", ReadStore).Name("announcements.reads.store")
 	})
 	route.Middleware(authz.Permission{Slug: "announcements.create"}).Group(func(route *routing.Router) {

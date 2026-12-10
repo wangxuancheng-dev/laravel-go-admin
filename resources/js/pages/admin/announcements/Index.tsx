@@ -43,7 +43,18 @@ export default function AnnouncementsIndex({
             title={t('Announcements')}
             actions={
                 <div className="flex items-center gap-2">
-                    {unreadCount > 0 && <Badge variant="success">{t('{count} unread', { count: unreadCount })}</Badge>}
+                    {unreadCount > 0 && (
+                        <>
+                            <Badge variant="success">{t('{count} unread', { count: unreadCount })}</Badge>
+                            <Button
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => run((opts) => router.post('/announcements/read-all', {}, opts))}
+                            >
+                                {t('Mark all read')}
+                            </Button>
+                        </>
+                    )}
                     {can('announcements.create') && (
                         <Button asChild>
                             <Link href="/announcements/create">{t('New announcement')}</Link>

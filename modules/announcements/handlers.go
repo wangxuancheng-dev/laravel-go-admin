@@ -218,6 +218,18 @@ func ReadStore(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+// ReadAllStore marks every published announcement read for the signed-in user.
+func ReadAllStore(r *web.Request) *web.Response {
+	userID, err := authz.AuthorID(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := markAllRead(r, userID); err != nil {
+		return web.Fail(err)
+	}
+	return web.Back()
+}
+
 func PinStore(r *web.Request) *web.Response {
 	return pin(r, true)
 }
@@ -259,7 +271,8 @@ func visible(manage bool) *model.Builder[Announcement] {
 }
 
 func unread(query *model.Builder[Announcement], userID int64) *model.Builder[Announcement] {
-	return query.WhereRaw("announcements.id not in (select announcement_id from announcement_reads where user_id = ?)", userID)
+	return query.WhereNotNull("published_at").
+		WhereRaw("announcements.id not in (select announcement_id from announcement_reads where user_id = ?)", userID)
 }
 
 func readIDs(ctx context.Context, userID int64, announcements []Announcement) (map[int64]bool, error) {

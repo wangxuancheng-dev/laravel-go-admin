@@ -118,6 +118,11 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 			row.Equals("title", "Newest").Etc()
 		})
 	})
+
+	as.Post("/announcements/read-all", nil).AssertRedirect("/announcements")
+	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("unread_count", 0)
+	})
 }
 
 func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
@@ -125,7 +130,9 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 	draft := client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) { a.PublishedAt = nil }))
 	as := client.ActingAs(&admin).From("/announcements")
 
-	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) { props.Count("announcements.data", 1) })
+	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("announcements.data", 1).Equals("unread_count", 0)
+	})
 
 	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/announcements").AssertFlash("status", "Announcement pinned.")
 	pinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)

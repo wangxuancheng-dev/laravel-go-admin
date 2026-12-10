@@ -82,6 +82,26 @@ func markRead(ctx context.Context, userID, announcementID int64) error {
 	return err
 }
 
+func markAllRead(ctx context.Context, userID int64) error {
+	items, err := unread(visible(false), userID).Get(ctx)
+	if err != nil || len(items) == 0 {
+		return err
+	}
+	now := date.Now(ctx)
+	return db.Transaction(ctx, func(tx context.Context) error {
+		for _, a := range items {
+			if _, err := db.Table("announcement_reads").InsertOrIgnore(tx, db.Values{
+				"user_id":         userID,
+				"announcement_id": a.ID,
+				"read_at":         now,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func createPlatform(ctx context.Context, authorID int64, form *PlatformForm) (PlatformAnnouncement, error) {
 	a := PlatformAnnouncement{AuthorID: &authorID}
 	form.fill(ctx, &a)
