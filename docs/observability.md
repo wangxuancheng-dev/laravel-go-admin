@@ -177,6 +177,75 @@ These sit outside console auth and IP allowlists. See `.env.example`.
 - [ ] Grafana/Sentry access controlled; local `admin`/`admin` never reused
 - [ ] Separate processes still apply: web, `queue:work`, `schedule:run` (see [tenancy production notes](tenancy.md#production-notes))
 
+## 排查手册
+
+按顺序看，遇到现象就跳到对应小节。每一步都先确认上一步通过。
+
+### 0. 启动前检查
+
+```powershell
+docker compose -f docker-compose.observability.yml ps
+```
+
+- 三个容器（jaeger、prometheus、grafana）都是 `running`。
+- Grafana 端口以 Docker Desktop 里显示的映射为准（默认 `3300:3000`，`GRAFANA_PORT` 可改；若显示 `3000:3000`，访问 `http://127.0.0.1:3000`）。
+- `.env` 里已配置 `OTEL_SERVICE_NAME`、`OTEL_EXPORTER_OTLP_ENDPOINT`、`OTEL_SDK_DISABLED=false`，并且 `METRICS_TOKEN` 与 `docker/observability/metrics_token` 内容一致。
+- 修改 `.env` 后已重启 Go Web 进程（以及 `queue:work`）。
+
+### 1. Jaeger 里没有 `laravel-go-admin` 服务
+
+1. 确认 `OTEL_SDK_DISABLED=false`，且 `OTEL_EXPORTER_OTLP_ENDPOINT` 指向 `http://127.0.0.1:4318`（Go 在宿主机运行）或 `http://jaeger:4318`（Go 在 Compose 容器内运行）。
+2. 必须发真实 HTTP 请求。`go test` 会强制关闭追踪，测试跑完 Jaeger 里不会有数据。
+3. 刷新 Jaeger 页面，Service 下拉框可能需要几秒才出现新服务。
+
+### 2. Prometheus 的 Targets 显示 DOWN
+
+打开 `http://127.0.0.1:9090/targets`，看错误信息：
+
+| 错误 | 原因 | 处理 |
+|------|------|------|
+| `401 Unauthorized` | token 不一致 | 对齐 `.env` 的 `METRICS_TOKEN` 与 `docker/observability/metrics_token` |
+| `connection refused` | Go 服务没启动，或端口不是 8000 | 启动服务，确认监听端口 |
+
+`host.docker.internal:8000` 对应宿主机运行的 Go，`app:8000` 对应 Compose 中的 Go 容器。两个目标只要有一个 UP 就不影响采集，另一个 DOWN 可以忽略。
+
+### 3. Grafana 面板全是 No data
+
+1. 先去 Prometheus（`http://127.0.0.1:9090`）直接查询 `http_requests_total`。查不到，说明问题在采集（回到第 2 节）。
+2. 能查到，再检查 Grafana 面板的数据源是否指向 Prometheus，以及右上角时间范围是否包含数据时段。
+3. 指标在 Go 进程内每 30 秒左右刷新一次，刚启动时需要等一会儿。
+
+### 4. 用 Jaeger 找慢请求或报错
+
+- **慢请求**：Service 选 `laravel-go-admin`，Min Duration 填 `200ms`，点 Find Traces，打开耗时最长的一条，看瀑布图里哪根横条最长。
+- **报错**：Tags 填 `error=true`，带红色标记的就是出错的请求或任务。
+- **按端或租户过滤**（开启多租户时）：`console=platform`、`tenant.code=<租户编码>`、`tenant.id=<id>`。
+- **N+1 查询**：同一个 SQL 的 Span 在一次请求里重复出现很多次。
+
+### 5. 数据量太大或机器变卡
+
+- 本地可以先 `docker compose -f docker-compose.observability.yml stop jaeger` 停掉 Jaeger，需要时再启动。
+- 生产环境必须设置采样：`OTEL_TRACES_SAMPLER=parentbased_traceidratio`，`OTEL_TRACES_SAMPLER_ARG=0.1`。
+
+### 6. 常用查询速查
+
+| 目的 | 查询（Prometheus） |
+|------|------|
+| 请求速率 | `rate(http_requests_total[1m])` |
+| 指标是否采集到 | `http_requests_total` |
+| 队列状态 | `queue_jobs` |
+| 租户数量 | `tenants` |
+
+### 7. 收尾
+
+排查完后：
+
+```powershell
+docker compose -f docker-compose.observability.yml down
+```
+
+只有删除数据卷时才加 `-v`，它会清空 Prometheus 和 Grafana 的历史数据。
+
 ## Related
 
 - [security.md § Observability](security.md#observability) — short production recipe
