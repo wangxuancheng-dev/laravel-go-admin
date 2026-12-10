@@ -222,21 +222,37 @@ docker compose -f docker-compose.observability.yml ps
 - **按端或租户过滤**（开启多租户时）：`console=platform`、`tenant.code=<租户编码>`、`tenant.id=<id>`。
 - **N+1 查询**：同一个 SQL 的 Span 在一次请求里重复出现很多次。
 
-### 5. 数据量太大或机器变卡
+### 5. 队列任务失败
+
+1. 确认 `queue:work` 进程在运行。没有它，任务不会执行，Jaeger 里也不会有任务的 span。
+2. 在 Grafana 的 `Queue jobs` 面板看 `queue_jobs`（按 state 区分 pending、delayed、reserved）是否持续积压。再看 `queue_jobs_failed_total`（按队列统计永久失败的任务）和 `queue_failed_jobs`（`failed_jobs` 表当前行数）是否上升。
+3. 在 Jaeger 里 Service 选 `laravel-go-admin`，Tags 填 `error=true`，找到任务对应的 span（红色标记）。租户任务带 `tenant.id`、`tenant.code`，可以按租户过滤。
+4. 框架会为每次失败的队列任务以 `error` 级别写一条日志，包含 `attempt`（第几次尝试）。在应用日志里搜索对应时间的错误，看失败原因。
+
+### 6. 从 Grafana 定位异常时段，再到 Jaeger
+
+1. Grafana 打开 `Laravel Go Admin` 面板，右上角时间范围调到最近 1 小时，或者故障发生的时段。
+2. 先看整体，面板名与 `docker/observability/grafana/dashboards/app.json` 一致：`HTTP request rate`（按 status 拆分，5xx 在这里看）、`HTTP requests by route`（哪个路由流量最大）、`Queue jobs`、`Tenants by status`。哪一项在某个时间点突变，就记下这个时间。
+3. 点左侧 **Explore**，数据源切到 **Jaeger**，时间范围框选同一段，Service 选 `laravel-go-admin`，Tags 填 `error=true`。
+4. 找到具体请求或任务后，按第 4 节（慢请求或报错）或第 5 节（队列任务）下钻。
+
+### 7. 数据量太大或机器变卡
 
 - 本地可以先 `docker compose -f docker-compose.observability.yml stop jaeger` 停掉 Jaeger，需要时再启动。
 - 生产环境必须设置采样：`OTEL_TRACES_SAMPLER=parentbased_traceidratio`，`OTEL_TRACES_SAMPLER_ARG=0.1`。
 
-### 6. 常用查询速查
+### 8. 常用查询速查
 
 | 目的 | 查询（Prometheus） |
 |------|------|
 | 请求速率 | `rate(http_requests_total[1m])` |
 | 指标是否采集到 | `http_requests_total` |
-| 队列状态 | `queue_jobs` |
-| 租户数量 | `tenants` |
+| 队列积压 | `queue_jobs` |
+| 队列永久失败（按队列） | `rate(queue_jobs_failed_total[5m])` |
+| `failed_jobs` 表行数 | `queue_failed_jobs` |
+| 租户数量（按 status） | `tenants` |
 
-### 7. 邮件发送排查
+### 9. 邮件发送排查
 
 后台配置的邮箱（租户自定义 SMTP、平台 SMTP 账号）和 `MAIL_MAILER` 都会产生追踪数据，但表现不同：
 
@@ -252,7 +268,7 @@ docker compose -f docker-compose.observability.yml ps
 3. **看不到是哪台 SMTP 服务器。** span 和日志只记录 `workspace` 或 `platform`，不记录主机名。服务器失败的原因要查数据库里的 `last_error`，或者应用错误日志里的 `laravel.Report` 记录。
 4. **测试邮件不在追踪里。** 「发送测试邮件」直接调用传输层，不经过框架的邮件管道，所以没有 `mail.send` span。要验证它是否成功，看页面上的提示即可。
 
-### 8. 收尾
+### 10. 收尾
 
 排查完后：
 
