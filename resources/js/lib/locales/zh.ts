@@ -998,6 +998,7 @@ export const zh: Record<string, string> = {
     'Amount exceeds the available balance.': '金额超过可用余额。',
     Approve: '通过',
     Reject: '拒绝',
+    Review: '审核信息',
     'Review note': '审核备注',
     Requester: '申请人',
     'Check pending payments': '核对待支付订单',

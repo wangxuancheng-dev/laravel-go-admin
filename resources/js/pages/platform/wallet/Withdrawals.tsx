@@ -148,6 +148,19 @@ export default function WithdrawalsIndex({
                     return <Badge variant={variant}>{label}</Badge>;
                 },
             }),
+            column.display({
+                id: 'review',
+                header: t('Review'),
+                cell: ({ row: { original: r } }) =>
+                    r.reviewed_by || r.review_note ? (
+                        <span className="text-xs text-zinc-500">
+                            {r.reviewed_by || '—'}
+                            {r.review_note ? ` · ${r.review_note}` : ''}
+                        </span>
+                    ) : (
+                        '—'
+                    ),
+            }),
             ...(canManage
                 ? [
                       column.display({
@@ -179,10 +192,7 @@ export default function WithdrawalsIndex({
                                       </Button>
                                   </div>
                               ) : (
-                                  <span className="text-xs text-zinc-500">
-                                      {row.original.reviewed_by || '—'}
-                                      {row.original.review_note ? ` · ${row.original.review_note}` : ''}
-                                  </span>
+                                  '—'
                               ),
                       }),
                   ]
