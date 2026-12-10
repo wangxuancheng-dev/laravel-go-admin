@@ -236,7 +236,23 @@ docker compose -f docker-compose.observability.yml ps
 | 队列状态 | `queue_jobs` |
 | 租户数量 | `tenants` |
 
-### 7. 收尾
+### 7. 邮件发送排查
+
+后台配置的邮箱（租户自定义 SMTP、平台 SMTP 账号）和 `MAIL_MAILER` 都会产生追踪数据，但表现不同：
+
+| 发送来源 | `mail.send` span | `mail sent` 日志 | HTTP 子 span |
+|------|------|------|------|
+| 租户自定义 SMTP（`mailer=workspace`） | 有 | 有 | 无（SMTP 直连 TCP） |
+| 平台后台 SMTP 账号（`mailer=platform`） | 有 | 有 | 无 |
+| 回退到 `MAIL_MAILER`（如 `resend`、`ses`） | 有，嵌套在外层 span 下 | 每层各一条 | Resend/SES 有 |
+| 后台「发送测试邮件」按钮 | 无 | 无 | 无（直接调用传输层） |
+
+1. **先确认日志级别。** `mail sent` 是 `debug` 级别，`.env` 默认 `LOG_LEVEL=info` 看不到。排查时临时改成 `LOG_LEVEL=debug`，用完改回。
+2. **在 Jaeger 里找邮件。** Operation 搜 `mail.send`，Tags 填 `mail.mailer=workspace` 或 `mail.mailer=platform`。用 `mail.message.id` 可以把 span 和日志对应起来。
+3. **看不到是哪台 SMTP 服务器。** span 和日志只记录 `workspace` 或 `platform`，不记录主机名。服务器失败的原因要查数据库里的 `last_error`，或者应用错误日志里的 `laravel.Report` 记录。
+4. **测试邮件不在追踪里。** 「发送测试邮件」直接调用传输层，不经过框架的邮件管道，所以没有 `mail.send` span。要验证它是否成功，看页面上的提示即可。
+
+### 8. 收尾
 
 排查完后：
 
