@@ -134,6 +134,27 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 		props.Count("announcements.data", 1).Equals("unread_count", 0)
 	})
 
+	platformID := int64(42)
+	client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) {
+		a.Title = "From platform"
+		a.PlatformID = &platformID
+	}))
+	as.Get("/announcements?status=draft").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
+			row.Equals("id", draft.ID).Etc()
+		})
+	})
+	as.Get("/announcements?source=platform").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
+			row.Equals("title", "From platform").Etc()
+		})
+	})
+	as.Get("/announcements?source=workspace").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
+			row.Equals("id", draft.ID).Etc()
+		})
+	})
+
 	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/announcements").AssertFlash("status", "Announcement pinned.")
 	pinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)
 	if err != nil || pinned.PinnedAt == nil {

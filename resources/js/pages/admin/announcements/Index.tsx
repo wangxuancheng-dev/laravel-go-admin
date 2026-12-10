@@ -22,13 +22,15 @@ export default function AnnouncementsIndex({
     media_urls: mediaUrls = {},
     unread_count: unreadCount,
     q = '',
-    unread = '',
+    status = '',
+    source = '',
 }: {
     announcements: Paginator<Announcement>;
     media_urls?: Record<string, string>;
     unread_count: number;
     q?: string;
-    unread?: string;
+    status?: string;
+    source?: string;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -36,7 +38,8 @@ export default function AnnouncementsIndex({
     const { busy, run } = useVisitLock();
     const canEdit = can('announcements.update');
     const canDelete = can('announcements.delete');
-    const list = useListQuery('/announcements', { q, unread });
+    const canManage = can('announcements.create') || canEdit || canDelete;
+    const list = useListQuery('/announcements', { q, status, source });
 
     return (
         <Page
@@ -69,17 +72,39 @@ export default function AnnouncementsIndex({
                     search="q"
                     searchPlaceholder={t('Title starts with…')}
                     showRefresh
-                    fields={{ unread: { label: t('Status'), display: () => t('Unread') } }}
+                    fields={{
+                        status: {
+                            label: t('Status'),
+                            display: (value) => (value === 'draft' ? t('Draft') : t('Unread')),
+                        },
+                        source: {
+                            label: t('Source'),
+                            display: (value) => (value === 'platform' ? t('Platform') : t('Workspace')),
+                        },
+                    }}
                 >
-                    <FilterField id="unread" label={t('Status')}>
+                    <FilterField id="status" label={t('Status')}>
                         <select
-                            id="unread"
+                            id="status"
                             className={filterSelectClass}
-                            value={list.values.unread}
-                            onChange={(e) => list.set({ unread: e.target.value })}
+                            value={list.values.status}
+                            onChange={(e) => list.set({ status: e.target.value })}
                         >
                             <option value="">{t('All statuses')}</option>
-                            <option value="1">{t('Unread')}</option>
+                            <option value="unread">{t('Unread')}</option>
+                            {canManage && <option value="draft">{t('Draft')}</option>}
+                        </select>
+                    </FilterField>
+                    <FilterField id="source" label={t('Source')}>
+                        <select
+                            id="source"
+                            className={filterSelectClass}
+                            value={list.values.source}
+                            onChange={(e) => list.set({ source: e.target.value })}
+                        >
+                            <option value="">{t('All sources')}</option>
+                            <option value="platform">{t('Platform')}</option>
+                            <option value="workspace">{t('Workspace')}</option>
                         </select>
                     </FilterField>
                 </ListFilters>

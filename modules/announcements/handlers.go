@@ -43,12 +43,16 @@ func (f *Form) fill(ctx context.Context, a *Announcement) {
 type IndexQuery struct {
 	Q      string `json:"q"`
 	Unread string `json:"unread"`
+	Status string `json:"status"`
+	Source string `json:"source"`
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
 		rule.Field(&q.Unread, rule.In("", "1")),
+		rule.Field(&q.Status, rule.In("", "unread", "draft")),
+		rule.Field(&q.Source, rule.In("", "platform", "workspace")),
 	)
 }
 
@@ -73,8 +77,21 @@ func Index(r *web.Request) *web.Response {
 	if term := strings.TrimSpace(q.Q); term != "" {
 		query = queryutil.WhereStartsWith(r, query, term, "title")
 	}
-	if q.Unread == "1" {
+	status := q.Status
+	if status == "" && q.Unread == "1" {
+		status = "unread"
+	}
+	switch status {
+	case "unread":
 		query = unread(query, userID)
+	case "draft":
+		query = query.WhereNull("published_at")
+	}
+	switch q.Source {
+	case "platform":
+		query = query.WhereNotNull("platform_id")
+	case "workspace":
+		query = query.WhereNull("platform_id")
 	}
 	page, err := query.OrderByRaw("pinned_at is null").OrderByDesc("pinned_at").OrderByDesc("id").
 		Paginate(r, queryutil.Page(r, 15))
@@ -99,7 +116,8 @@ func Index(r *web.Request) *web.Response {
 		"media_urls":    mediaURLs,
 		"unread_count":  unreadCount,
 		"q":             strings.TrimSpace(q.Q),
-		"unread":        q.Unread,
+		"status":        status,
+		"source":        q.Source,
 	})
 }
 
