@@ -13,7 +13,7 @@ span names and sampling lives in the installed `tracing.md`.
 | Signal | Config | Local UI | Production |
 |--------|--------|----------|------------|
 | Traces | `OTEL_EXPORTER_OTLP_ENDPOINT` | Jaeger `http://127.0.0.1:16686` (also Grafana → Explore → Jaeger) | Jaeger / Grafana Tempo / Sentry OTLP |
-| Metrics | App serves `/metrics` | Grafana `http://127.0.0.1:3000` (admin/admin) | Prometheus scrape + Grafana; protect with `METRICS_TOKEN` |
+| Metrics | App serves `/metrics` | Grafana `http://127.0.0.1:3300` (admin/admin) | Prometheus scrape + Grafana; protect with `METRICS_TOKEN` |
 | Errors | `SENTRY_DSN` | — (Sentry cloud or self-hosted) | Same; separate from traces |
 
 Console **Dashboard** pages are product UI, not an APM board.
@@ -35,7 +35,7 @@ docker compose -f docker-compose.observability.yml up -d
 | Jaeger UI | http://127.0.0.1:16686 |
 | OTLP HTTP | `127.0.0.1:4318` (framework appends `/v1/traces`) |
 | Prometheus | http://127.0.0.1:9090 |
-| Grafana | http://127.0.0.1:3000 (user `admin` / password `admin`) |
+| Grafana | http://127.0.0.1:3300 (user `admin` / password `admin`; override port with `GRAFANA_PORT`, credentials with `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD`) |
 
 Stop with `docker compose -f docker-compose.observability.yml down`.
 Add `-v` only if you want to wipe Prometheus/Grafana volumes.
