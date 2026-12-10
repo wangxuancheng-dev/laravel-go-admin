@@ -158,6 +158,17 @@ tenancy is on). Gauges refresh about every 30s in the server process.
 
 These sit outside console auth and IP allowlists. See `.env.example`.
 
+### Sizing
+
+`docker-compose.observability.yml` defaults are sized for a **minimal 2C4G host**
+(running web + `queue:work` + scheduler, with Postgres and Redis external):
+
+| Host spec | Observability stack | Key adjustments |
+|-----------|---------------------|-----------------|
+| **2C4G (default)** | Prometheus (`512m`), Grafana (`512m`), Alertmanager (`128m`); Jaeger (`512m`) optional | Keep `retention.time=7d`; skip `jaeger` unless debugging (`up -d prometheus alertmanager grafana`), or sample at `0.05`–`0.1`; enable 1–2 GB swap |
+| **4C8G** | All four services | Raise Prometheus `mem_limit` to `1g` and `retention.time=15d`; sample traces at `0.1` |
+| **8C16G+ / multi-node** | Separate monitoring host or managed SaaS | Move Prometheus/Grafana/Tempo/Jaeger off app nodes; put an OTel Collector in front for buffering and tail sampling |
+
 ### Checklist
 
 - [ ] Collector reachable from every web and queue process

@@ -7,10 +7,18 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
 #
-# See docs/observability.md.
+# See docs/observability.md. Defaults are sized for a minimal 2C4G host.
+
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: '20m'
+        max-file: '3'
 
 services:
     jaeger:
+        logging: *logging
+        mem_limit: 512m
         image: jaegertracing/jaeger:2.6.0
         ports:
             - '4317:4317' # OTLP gRPC (unused by the framework exporter; kept for other clients)
@@ -21,6 +29,8 @@ services:
         restart: unless-stopped
 
     prometheus:
+        logging: *logging
+        mem_limit: 512m
         image: prom/prometheus:v3.2.1
         ports:
             - '9090:9090'
@@ -38,6 +48,8 @@ services:
         restart: unless-stopped
 
     alertmanager:
+        logging: *logging
+        mem_limit: 128m
         image: prom/alertmanager:v0.28.1
         ports:
             - '9093:9093'
@@ -49,6 +61,8 @@ services:
         restart: unless-stopped
 
     grafana:
+        logging: *logging
+        mem_limit: 512m
         image: grafana/grafana:11.5.2
         ports:
             - '3000:3000'
