@@ -1,7 +1,7 @@
 # Laravel Go Admin
 
 [![CI](https://github.com/wangxuancheng-dev/laravel-go-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/wangxuancheng-dev/laravel-go-admin/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/badge/Go-1.27.4+-00ADD8?logo=go&logoColor=white)](https://go.dev/dl/)
+[![Go](https://img.shields.io/badge/Go-1.27.5+-00ADD8?logo=go&logoColor=white)](https://go.dev/dl/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
 [![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
 
@@ -27,10 +27,10 @@ Production-minded **SaaS admin starter** for [Laravel Go](https://laravel.com/go
 
 ## Quick start
 
-Requires Go **1.27.4+** (or `GOTOOLCHAIN=go1.27.4`), Node.js 20+, and the [Laravel CLI](https://laravel.com/go/docs).
+Requires Go **1.27.5+** (or `GOTOOLCHAIN=go1.27.5`), Node.js 20+, and the [Laravel CLI](https://laravel.com/go/docs).
 
 ```powershell
-$env:GOTOOLCHAIN = "go1.27.4"
+$env:GOTOOLCHAIN = "go1.27.5"
 $env:Path = "$env:USERPROFILE\.laravel\bin;$env:Path"
 copy .env.example .env   # first clone only; keep APP_KEY stable
 

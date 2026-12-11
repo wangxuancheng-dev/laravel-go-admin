@@ -54,7 +54,7 @@ jobs:
 
             - uses: actions/setup-go@v5
               with:
-                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.4).
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
 
             - name: Gofmt
@@ -129,7 +129,7 @@ jobs:
 
             - uses: actions/setup-go@v5
               with:
-                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.4).
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
 
             - name: PostgreSQL client
