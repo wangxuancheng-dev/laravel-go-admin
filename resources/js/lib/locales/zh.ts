@@ -1597,6 +1597,27 @@ export const zh: Record<string, string> = {
         'Markdown 格式。可用 https 图片链接；不能使用工作区媒体库。',
     'Publishing copies it into every workspace and notifies their users.':
         '发布后会复制到每个工作区，并通知其中的用户。',
+    'Custom domains': '自定义域名',
+    'Manage custom domains': '管理自定义域名',
+    'Add custom domain': '添加自定义域名',
+    'Add domain': '添加域名',
+    'Configured domains': '已配置域名',
+    'No custom domains configured.': '暂未配置自定义域名。',
+    'Verify DNS': '验证 DNS',
+    'Set primary': '设为主域名',
+    Primary: '主域名',
+    'DNS verification required (TXT or CNAME):': '需要完成 DNS 归属验证（TXT 或 CNAME 任选其一）：',
+    'Domain added. Configure DNS and verify ownership.': '域名已添加，请配置 DNS 后点击验证。',
+    'Domain verified.': '域名验证通过。',
+    'DNS verification failed. Check your TXT or CNAME record and try again.':
+        'DNS 验证失败，请检查 TXT 或 CNAME 记录后重试。',
+    "DNS verification failed. Check the domain's TXT or CNAME record.":
+        'DNS 验证失败，请检查该域名的 TXT 或 CNAME 记录。',
+    'Verify the domain before setting it as primary.': '请先完成域名验证，再设为主域名。',
+    'Primary domain updated.': '主域名已更新。',
+    'Domain removed.': '域名已移除。',
+    'Custom domain limit reached for your plan.': '已达到当前套餐的自定义域名数量上限。',
+    'That domain is already registered.': '该域名已被占用。',
 };
 
 /** Field names as the server words them in validation messages. */

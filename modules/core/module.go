@@ -16,6 +16,7 @@ import (
 	"app/handlers/backups"
 	"app/handlers/dashboard"
 	"app/handlers/departments"
+	"app/handlers/domains"
 	"app/handlers/exports"
 	"app/handlers/failedjobs"
 	"app/handlers/imports"
@@ -74,6 +75,7 @@ var Module = module.Module{
 		// (a plugin's module.LoginProvider) as well as the platform's.
 		{Slug: features.SSO, Name: "Single sign-on", Tiers: []string{"enterprise"}},
 		{Slug: features.IPAllowlist, Name: "IP allowlist", Tiers: []string{"enterprise"}},
+		{Slug: features.CustomDomains, Name: "Custom domains", Tiers: paid},
 	},
 	Limits: []module.Limit{
 		{Slug: quota.Users, Name: "Users", Tiers: map[string]int{"free": 3, "pro": 20}, Used: countUsers},
@@ -81,6 +83,7 @@ var Module = module.Module{
 		{Slug: quota.APIPerDay, Name: "API per day", Tiers: map[string]int{"free": 50_000, "pro": 500_000}},
 		{Slug: quota.BackupsKept, Name: "Backups kept", Tiers: map[string]int{"free": 3, "pro": 14, "enterprise": 30}},
 		{Slug: quota.LogDays, Name: "Log retention", Unit: "days", Min: logretention.MinSecurityDays, Tiers: map[string]int{"free": 30, "pro": 180}},
+		{Slug: quota.CustomDomains, Name: "Custom domains", Tiers: map[string]int{"free": 0, "pro": 3, "enterprise": 10}, Used: countCustomDomains},
 	},
 	APIScopes: []module.APIScope{
 		{Name: "users:read", Permissions: []string{"users.view"}},
@@ -96,6 +99,7 @@ var Module = module.Module{
 		Permissions: append([]module.Permission{
 			{Slug: "dashboard.view", Name: "View dashboard", Group: "Dashboard", Roles: []string{"editor"}},
 			{Slug: "backups.download", Name: "Download backups", Group: "System"},
+			{Slug: "domains.manage", Name: "Manage custom domains", Group: "System"},
 			{Slug: "departments.view", Name: "View departments", Group: "Departments"},
 			{Slug: "departments.manage", Name: "Manage departments", Group: "Departments"},
 		}, accountPermissions...),
@@ -104,6 +108,7 @@ var Module = module.Module{
 		}, append(accountMenus(""), []module.MenuItem{
 			{Title: "Departments", Href: "/departments", Icon: "Network", Permission: "departments.view", Section: "Access", Order: 415},
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Feature: features.Webhooks, Group: "API", Order: 540},
+			{Title: "Custom domains", Href: "/domains", Icon: "Globe", Permission: "domains.manage", Feature: features.CustomDomains, Section: "Configuration", Order: 330},
 			{Title: "Backups", Href: "/backups", Icon: "DatabaseBackup", Permission: "backups.download", Feature: features.Backups, Group: "System", Order: 655},
 			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
 			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
@@ -121,6 +126,13 @@ var Module = module.Module{
 			route.Middleware(features.Require{Flag: features.Backups}, authz.Permission{Slug: "backups.download"}).Group(func(route *routing.Router) {
 				route.Get("/backups", backups.Index).Name("backups.index")
 				route.Get("/backups/{backup}/download", backups.Download).Name("backups.download")
+			})
+			route.Middleware(features.Require{Flag: features.CustomDomains}, authz.Permission{Slug: "domains.manage"}).Group(func(route *routing.Router) {
+				route.Get("/domains", domains.Index).Name("domains.index")
+				route.Post("/domains", domains.Store).Name("domains.store")
+				route.Post("/domains/{domain}/verify", domains.Verify).Name("domains.verify")
+				route.Post("/domains/{domain}/primary", domains.SetPrimary).Name("domains.primary")
+				route.Delete("/domains/{domain}", domains.Destroy).Name("domains.destroy")
 			})
 		},
 		API:           webhookAPIRoutes,
@@ -155,6 +167,15 @@ var notificationEvents = []string{
 
 func countUsers(ctx context.Context) (int64, error) {
 	n, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Count(ctx)
+	return int64(n), err
+}
+
+func countCustomDomains(ctx context.Context) (int64, error) {
+	tenant := tenancy.From(ctx).Tenant
+	if !tenancy.Enabled(ctx) || tenant == nil {
+		return 0, nil
+	}
+	n, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Count(tenancy.Platform(ctx))
 	return int64(n), err
 }
 

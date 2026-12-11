@@ -9,9 +9,13 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/internal/health"
+	"app/internal/tenancy"
+	"app/models"
 	"app/services"
 )
 
@@ -48,4 +52,48 @@ func Metrics() http.Handler {
 func bearer(req *http.Request, token string) bool {
 	got, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
 	return ok && subtle.ConstantTimeCompare([]byte(got), []byte(token)) == 1
+}
+
+// TLSAsk answers reverse-proxy On-Demand TLS checks (such as Caddy's
+// on_demand_tls.ask): returns 200 only for the platform host, a ready tenant's
+// base subdomain, or a verified custom domain belonging to a ready tenant.
+func TLSAsk(r *web.Request) *web.Response {
+	host := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain")))
+	if host == "" {
+		return web.Abort(http.StatusBadRequest)
+	}
+	cfg := tenancy.ConfigFrom(r)
+	if cfg.PlatformHost != "" && host == strings.ToLower(cfg.PlatformHost) {
+		return web.Text("ok").WithHeader("Cache-Control", "no-store")
+	}
+	if !tenancy.Enabled(r) {
+		return web.Abort(http.StatusNotFound)
+	}
+	platform := tenancy.Platform(r)
+
+	domain, err := model.Query[models.TenantDomain]().
+		Where("host", "=", host).
+		Where("status", "=", models.DomainVerified).
+		First(platform)
+	if err == nil {
+		tenant, tErr := model.Query[models.Tenant]().Find(platform, domain.TenantID)
+		if tErr == nil && tenant.IsServing() {
+			return web.Text("ok").WithHeader("Cache-Control", "no-store")
+		}
+		return web.Abort(http.StatusNotFound)
+	}
+	if !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+
+	if base := strings.ToLower(cfg.BaseDomain); base != "" {
+		if code, ok := strings.CutSuffix(host, "."+base); ok && code != "" && !strings.Contains(code, ".") {
+			tenant, tErr := model.Query[models.Tenant]().Where("code", "=", code).First(platform)
+			if tErr == nil && tenant.IsServing() {
+				return web.Text("ok").WithHeader("Cache-Control", "no-store")
+			}
+		}
+	}
+
+	return web.Abort(http.StatusNotFound)
 }

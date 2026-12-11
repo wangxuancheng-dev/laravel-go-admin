@@ -58,6 +58,7 @@ func Tasks() []TaskDef {
 		{Name: "purge-media-trash", Expression: "Daily", Scope: TaskScopeTenants, Description: "Permanently deletes media that has stayed in the trash past retention.", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
 		{Name: "prune-orphan-media", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes stored media objects that no file or size variant row points to.", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
 		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Scope: TaskScopeTenants, Description: "Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.", Run: RemindEndingPlans, every: dailyAt("09:00")},
+		{Name: "verify-pending-domains", Expression: "Every five minutes", Scope: TaskScopePlatform, Description: "Checks DNS TXT and CNAME records for pending custom domains and activates verified ones.", Run: verifyPendingDomains, every: (*schedule.Task).EveryFiveMinutes},
 	}
 }
 
@@ -191,6 +192,16 @@ func pruneOrphanTenantDatabases(ctx context.Context) error {
 	}
 	actions.WriteRunOutput(ctx, "deleted %d orphan tenant database files", n)
 	return nil
+}
+
+func verifyPendingDomains(ctx context.Context) error {
+	if !tenancy.Enabled(ctx) {
+		actions.WriteRunOutput(ctx, "tenancy off; nothing to verify")
+		return nil
+	}
+	verified, pending, err := tenants.VerifyPendingDomains(ctx)
+	actions.WriteRunOutput(ctx, "verified %d custom domains, %d still pending", verified, pending)
+	return err
 }
 
 func pruneAbandonedMediaChunks(ctx context.Context) error {

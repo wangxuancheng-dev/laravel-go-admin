@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -66,8 +67,15 @@ func Create(ctx context.Context, in Input) (models.Tenant, error) {
 		if err := model.Create(ctx, &tenant); err != nil {
 			return err
 		}
+		now := date.Now(ctx).UTC()
 		for i, host := range in.Domains {
-			domain := models.TenantDomain{TenantID: tenant.ID, Host: host, IsPrimary: i == 0}
+			domain := models.TenantDomain{
+				TenantID:   tenant.ID,
+				Host:       host,
+				IsPrimary:  i == 0,
+				Status:     models.DomainVerified,
+				VerifiedAt: &now,
+			}
 			if err := model.Create(ctx, &domain); err != nil {
 				return err
 			}
@@ -140,12 +148,32 @@ func UpdateProfile(ctx context.Context, tenant *models.Tenant, profile Profile) 
 			return err
 		}
 		tenant.Name, tenant.Notes = profile.Name, notes
+		existing, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Get(tx)
+		if err != nil {
+			return err
+		}
+		byHost := make(map[string]models.TenantDomain, len(existing))
+		for _, d := range existing {
+			byHost[d.Host] = d
+		}
 		if _, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Delete(tx); err != nil {
 			return err
 		}
+		now := date.Now(ctx).UTC()
 		var domains []models.TenantDomain
 		for i, host := range profile.Domains {
-			domain := models.TenantDomain{TenantID: tenant.ID, Host: host, IsPrimary: i == 0}
+			domain := models.TenantDomain{
+				TenantID:   tenant.ID,
+				Host:       host,
+				IsPrimary:  i == 0,
+				Status:     models.DomainVerified,
+				VerifiedAt: &now,
+			}
+			if prev, ok := byHost[host]; ok {
+				domain.Status = prev.Status
+				domain.VerificationToken = prev.VerificationToken
+				domain.VerifiedAt = prev.VerifiedAt
+			}
 			if err := model.Create(tx, &domain); err != nil {
 				return err
 			}

@@ -55,7 +55,10 @@ func lookupTenant(ctx context.Context, host, baseDomain string) (models.Tenant, 
 }
 
 func findTenantByHost(ctx context.Context, host, baseDomain string) (models.Tenant, error) {
-	domain, err := model.Query[models.TenantDomain]().Where("host", "=", host).First(ctx)
+	domain, err := model.Query[models.TenantDomain]().
+		Where("host", "=", host).
+		Where("status", "=", models.DomainVerified).
+		First(ctx)
 	if err == nil {
 		return model.Query[models.Tenant]().Find(ctx, domain.TenantID)
 	}

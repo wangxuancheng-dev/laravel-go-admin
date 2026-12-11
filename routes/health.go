@@ -14,4 +14,5 @@ func Bare(route *routing.Router, cfg *config.Config) {
 	route.Get("/healthz", health.Live).Name("health.live")
 	route.Get("/readyz", health.Ready).Name("health.ready")
 	route.Handle("GET /metrics", health.Metrics()).Name("metrics")
+	route.Get("/internal/tls/ask", health.TLSAsk).Name("tls.ask")
 }

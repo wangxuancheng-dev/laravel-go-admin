@@ -16,6 +16,7 @@ import (
 	"app/handlers/scheduledtasks"
 	"app/handlers/tenantbackups"
 	"app/handlers/tenantdatabases"
+	"app/handlers/tenantdomains"
 	"app/handlers/tenantmigrationbatches"
 	"app/handlers/tenantoperations"
 	"app/handlers/tenantplans"
@@ -82,6 +83,7 @@ func routes(route *routing.Router) {
 		route.Get("/platform/tenants/create", tenants.Create).Name("platform.tenants.create")
 		route.Post("/platform/tenants", tenants.Store).Name("platform.tenants.store")
 		route.Put("/platform/tenants/{tenant}", tenants.Update).Name("platform.tenants.update")
+		route.Post("/platform/tenants/{tenant}/domains/{domain}/verify", tenantdomains.Verify).Name("platform.tenants.domains.verify")
 		route.Post("/platform/tenants/{tenant}/operations", tenantoperations.Store).Name("platform.tenants.operations.store")
 		route.Get("/platform/tenants/{tenant}/backups/{backup}/download", tenantbackups.Download).Name("platform.tenants.backups.download")
 		route.Post("/platform/tenant-migrations", tenantmigrationbatches.Store).Name("platform.tenant-migrations.store")

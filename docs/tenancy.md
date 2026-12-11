@@ -183,3 +183,42 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 - Behind a TLS-terminating proxy, set `TRUSTED_PROXIES` to that proxy's CIDR (see `.env.example`); otherwise IP allowlists, rate limits, and Secure cookies see the proxy address, not the visitor.
 - Rotating `APP_KEY` makes stored tenant URLs and `storage_config` undecryptable; re-encrypt them first.
 - Point `TENANT_BACKUP_DISK` at object storage in production; backups on the server's disk don't survive losing it.
+
+## Custom domains & automatic HTTPS
+
+Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `enterprise`, capped by the `custom_domains` plan limit) can attach custom domains at `/domains` (requires `domains.manage`).
+
+1. **Ownership verification**:
+   - Self-service domains start in `pending` state with a random `verification_token` (`verify=<hex>`). Unverified domains are rejected by host routing (`404`).
+   - Verification passes when DNS has either:
+     - a **TXT** record on `_verify.<host>` (or `<host>`) matching `verification_token`, or
+     - a **CNAME** record on `<host>` pointing to `<code>.<TENANCY_BASE_DOMAIN>`.
+   - Tenants or platform operators can trigger verification on demand, and the scheduled task `verify-pending-domains` polls pending domains every five minutes.
+   - Domains added directly by platform operators in the platform console are marked `verified` immediately.
+
+2. **Reverse-proxy On-Demand TLS (`GET /internal/tls/ask?domain=<host>`)**:
+   - Returns `200` only for the platform host, a `ready` tenant's base subdomain, or a `verified` custom domain belonging to a `ready` tenant; returns `404` otherwise.
+   - **Never expose `/internal/tls/ask` to the public internet** — only allow the reverse proxy on localhost or a private network to reach it.
+
+Example `Caddyfile` using Caddy On-Demand TLS:
+
+```caddyfile
+{
+    on_demand_tls {
+        ask http://127.0.0.1:8080/internal/tls/ask
+    }
+}
+
+https:// {
+    tls {
+        on_demand
+    }
+
+    @internal path /internal/*
+    respond @internal 404
+
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Set `TRUSTED_PROXIES=127.0.0.1/32` (or Caddy's private CIDR) so `X-Forwarded-For` and `X-Forwarded-Proto` are trusted.

@@ -27,6 +27,8 @@ const (
 	BackupsKept = "backups_kept"
 	// LogDays caps how long the tenant may keep operation and security logs.
 	LogDays = "log_days"
+	// CustomDomains caps how many custom domains a tenant may attach.
+	CustomDomains = "custom_domains"
 )
 
 // Limits maps limit slugs to a plan's values; a missing or 0 value is no limit.

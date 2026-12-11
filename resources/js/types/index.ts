@@ -147,10 +147,15 @@ export type TenantStatus = 'pending' | 'ready' | 'suspended';
 
 export type TenantMigrationStatus = 'current' | 'pending' | 'migrating' | 'failed';
 
+export type TenantDomainStatus = 'pending' | 'verified';
+
 export type TenantDomain = {
     id: number;
     host: string;
     is_primary: boolean;
+    status: TenantDomainStatus;
+    verification_token?: string;
+    verified_at?: string | null;
 };
 
 export type Tenant = {

@@ -305,6 +305,40 @@ export default function TenantShow({
                   ] as [string, ReactNode],
               ]
             : []),
+        ...((tenant.domains ?? []).length > 0
+            ? [
+                  [
+                      t('Custom domains'),
+                      <div className="space-y-1.5">
+                          {(tenant.domains ?? []).map((d) => (
+                              <div key={d.id} className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-xs">{d.host}</span>
+                                  {d.is_primary && <Badge variant="secondary">{t('Primary')}</Badge>}
+                                  <Badge variant={d.status === 'verified' ? 'default' : 'outline'}>
+                                      {d.status === 'verified' ? t('Verified') : t('Pending')}
+                                  </Badge>
+                                  {d.status !== 'verified' && manage && (
+                                      <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-xs"
+                                          onClick={() =>
+                                              router.post(
+                                                  `/platform/tenants/${tenant.id}/domains/${d.id}/verify`,
+                                                  {},
+                                                  { preserveScroll: true },
+                                              )
+                                          }
+                                      >
+                                          {t('Verify DNS')}
+                                      </Button>
+                                  )}
+                              </div>
+                          ))}
+                      </div>,
+                  ] as [string, ReactNode],
+              ]
+            : []),
         ...(tenant.notes
             ? [[t('Notes'), <span className="whitespace-pre-wrap">{tenant.notes}</span>] as [string, ReactNode]]
             : []),

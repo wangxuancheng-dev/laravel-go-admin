@@ -83,14 +83,26 @@ func (t Tenant) EffectivePlan(now time.Time) string {
 	return t.Plan
 }
 
+const (
+	DomainPending  = "pending"
+	DomainVerified = "verified"
+)
+
 type TenantDomain struct {
-	ID        int64     `json:"id"`
-	TenantID  int64     `json:"tenant_id"`
-	Host      string    `json:"host"`
-	IsPrimary bool      `json:"is_primary"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Tenant    *Tenant   `json:"tenant,omitzero" model:"belongs_to"`
+	ID                int64      `json:"id"`
+	TenantID          int64      `json:"tenant_id"`
+	Host              string     `json:"host"`
+	IsPrimary         bool       `json:"is_primary"`
+	Status            string     `json:"status" db:",default"`
+	VerificationToken string     `json:"verification_token"`
+	VerifiedAt        *time.Time `json:"verified_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+	Tenant            *Tenant    `json:"tenant,omitzero" model:"belongs_to"`
+}
+
+func (d TenantDomain) IsVerified() bool {
+	return d.Status == DomainVerified
 }
 
 // TenantTag is an operator's label on a tenant, such as "vip" or "migrating".

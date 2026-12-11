@@ -38,7 +38,8 @@ const (
 	SSO         = "sso"
 	IPAllowlist = "ip_allowlist"
 	// MediaProtect covers private media files and watermarks.
-	MediaProtect = "media_protect"
+	MediaProtect  = "media_protect"
+	CustomDomains = "custom_domains"
 )
 
 // refreshEvery bounds how long SharedCache serves a matrix another server (or
