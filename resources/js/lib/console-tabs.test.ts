@@ -41,6 +41,12 @@ describe('console tabs', () => {
         expect(tabTitleFor('/users/create', menus, translate)).toBe('Create · Users');
         expect(tabTitleFor('/users/3/edit', menus, translate)).toBe('Edit · Users');
         expect(tabTitleFor('/dictionaries/3', menus, translate)).toBe('Dictionaries');
+        expect(tabTitleFor('/platform/payments/tenants/1/products', menus, translate)).toBe(
+            '/platform/payments/tenants/1/products',
+        );
+        expect(tabTitleFor('/platform/payments/tenants/1/products', menus, translate, 'Tenant payment products')).toBe(
+            'Tenant payment products',
+        );
     });
 
     it('closes tabs to the left and right of a pivot', () => {

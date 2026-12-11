@@ -64,13 +64,18 @@ export function menuActive(path: string, href: string, menus: MenuItem[]): boole
     return matchMenu(path, menus)?.href === href;
 }
 
-export function tabTitleFor(path: string, menus: MenuItem[], translate: (key: string) => string): string {
+export function tabTitleFor(
+    path: string,
+    menus: MenuItem[],
+    translate: (key: string) => string,
+    fallback?: string,
+): string {
     const bare = tabPath(path);
     const exact = menus.find((item) => item.href === bare);
     if (exact) return translate(exact.title);
 
     const match = matchMenu(bare, menus);
-    if (!match) return bare;
+    if (!match) return fallback || bare;
 
     if (bare.endsWith('/create')) {
         return `${translate('Create')} · ${translate(match.title)}`;

@@ -55,10 +55,11 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
 
     useEffect(() => {
         for (const tab of getConsoleTabs(consoleKey)) {
-            const title = tabPath(tab.href) === homeHref ? homeTitle : tabTitleFor(tab.href, menus, t);
+            const title = tabPath(tab.href) === homeHref ? homeTitle : tabTitleFor(tab.href, menus, t, tab.title);
             touchConsoleTab(consoleKey, tab.href, title);
         }
-        const title = path === homeHref ? homeTitle : tabTitleFor(path, menus, t);
+        const existing = getConsoleTabs(consoleKey).find((tab) => sameTab(tab.href, path));
+        const title = path === homeHref ? homeTitle : tabTitleFor(path, menus, t, existing?.title);
         touchConsoleTab(consoleKey, path === homeHref ? homeHref : url, title);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [consoleKey, homeHref, homeTitle, locale, url]);
@@ -329,7 +330,8 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
                             onSelect={() => {
-                                const title = path === homeHref ? homeTitle : tabTitleFor(path, menus, t);
+                                const title =
+                                    path === homeHref ? homeTitle : tabTitleFor(path, menus, t, current?.title);
                                 touchConsoleTab(consoleKey, url, title);
                                 closeOtherConsoleTabs(consoleKey, url);
                             }}
@@ -396,7 +398,11 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                     <DropdownMenuItem
                         disabled={visible.length <= 1}
                         onSelect={() => {
-                            const title = tabPath(menuHref) === homeHref ? homeTitle : tabTitleFor(menuHref, menus, t);
+                            const target = visible.find((tab) => sameTab(tab.href, menuHref));
+                            const title =
+                                tabPath(menuHref) === homeHref
+                                    ? homeTitle
+                                    : tabTitleFor(menuHref, menus, t, target?.title);
                             touchConsoleTab(consoleKey, menuHref, title);
                             closeOtherConsoleTabs(consoleKey, menuHref);
                             if (!sameTab(menuHref, url)) activate(menuHref);
