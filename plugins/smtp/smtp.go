@@ -109,11 +109,8 @@ var ErrPrivateAddress = errors.New("smtp: the server is on a private address")
 
 // Send delivers email, already rendered, to every recipient.
 func (t *Transport) Send(ctx context.Context, email *mail.Email) error {
-	if t.Host == "" {
-		return errors.New("smtp: no server: set SMTP_HOST")
-	}
-	if t.PublicOnly && !slices.Contains(Ports, t.Port) {
-		return fmt.Errorf("smtp: port %d isn't allowed: use one of %v", t.Port, Ports)
+	if err := t.validate(); err != nil {
+		return err
 	}
 	message, err := email.MIME(ctx)
 	if err != nil {
@@ -126,11 +123,7 @@ func (t *Transport) Send(ctx context.Context, email *mail.Email) error {
 		}
 	}
 
-	timeout := t.Timeout
-	if timeout == 0 {
-		timeout = 30 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, t.timeout())
 	defer cancel()
 
 	conn, err := t.dial(ctx)
@@ -143,6 +136,50 @@ func (t *Transport) Send(ctx context.Context, email *mail.Email) error {
 	}
 
 	return t.deliver(conn, email.From.Email, recipients, message)
+}
+
+// Check connects, negotiates TLS and logs in, then disconnects without sending
+// mail, so a saved server can be tested without emailing anyone. ctx bounds it.
+func (t *Transport) Check(ctx context.Context) error {
+	if err := t.validate(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, t.timeout())
+	defer cancel()
+
+	conn, err := t.dial(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	}
+
+	client, err := t.login(conn)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	return client.Quit()
+}
+
+func (t *Transport) validate() error {
+	if t.Host == "" {
+		return errors.New("smtp: no server: set SMTP_HOST")
+	}
+	if t.PublicOnly && !slices.Contains(Ports, t.Port) {
+		return fmt.Errorf("smtp: port %d isn't allowed: use one of %v", t.Port, Ports)
+	}
+	return nil
+}
+
+func (t *Transport) timeout() time.Duration {
+	if t.Timeout == 0 {
+		return 30 * time.Second
+	}
+	return t.Timeout
 }
 
 func (t *Transport) dial(ctx context.Context) (net.Conn, error) {
@@ -171,25 +208,12 @@ func (t *Transport) dial(ctx context.Context) (net.Conn, error) {
 }
 
 func (t *Transport) deliver(conn net.Conn, from string, recipients []string, message []byte) error {
-	client, err := smtp.NewClient(conn, t.Host)
+	client, err := t.login(conn)
 	if err != nil {
-		return fmt.Errorf("smtp: %s didn't greet: %w", t.Host, err)
+		return err
 	}
 	defer client.Close()
 
-	if t.Encryption == StartTLS {
-		if ok, _ := client.Extension("STARTTLS"); !ok {
-			return fmt.Errorf("smtp: %s doesn't offer STARTTLS", t.Host)
-		}
-		if err := client.StartTLS(&tls.Config{ServerName: t.Host, MinVersion: tls.VersionTLS12}); err != nil {
-			return fmt.Errorf("smtp: STARTTLS with %s failed: %w", t.Host, err)
-		}
-	}
-	if t.Username != "" {
-		if err := client.Auth(plainAuth{username: t.Username, password: t.Password, host: t.Host, encrypted: t.Encryption != None}); err != nil {
-			return fmt.Errorf("smtp: %s refused the login: %w", t.Host, err)
-		}
-	}
 	if err := client.Mail(from); err != nil {
 		return fmt.Errorf("smtp: %s refused the sender: %w", t.Host, err)
 	}
@@ -210,6 +234,41 @@ func (t *Transport) deliver(conn net.Conn, from string, recipients []string, mes
 	}
 
 	return client.Quit()
+}
+
+// login greets the server, upgrades the connection when configured and logs
+// in. The caller closes the client it gets back.
+func (t *Transport) login(conn net.Conn) (*smtp.Client, error) {
+	client, err := smtp.NewClient(conn, t.Host)
+	if err != nil {
+		return nil, fmt.Errorf("smtp: %s didn't greet: %w", t.Host, err)
+	}
+	if err := t.secure(client); err != nil {
+		client.Close()
+		return nil, err
+	}
+	if t.Username != "" {
+		if err := client.Auth(plainAuth{username: t.Username, password: t.Password, host: t.Host, encrypted: t.Encryption != None}); err != nil {
+			client.Close()
+			return nil, fmt.Errorf("smtp: %s refused the login: %w", t.Host, err)
+		}
+	}
+
+	return client, nil
+}
+
+func (t *Transport) secure(client *smtp.Client) error {
+	if t.Encryption != StartTLS {
+		return nil
+	}
+	if ok, _ := client.Extension("STARTTLS"); !ok {
+		return fmt.Errorf("smtp: %s doesn't offer STARTTLS", t.Host)
+	}
+	if err := client.StartTLS(&tls.Config{ServerName: t.Host, MinVersion: tls.VersionTLS12}); err != nil {
+		return fmt.Errorf("smtp: STARTTLS with %s failed: %w", t.Host, err)
+	}
+
+	return nil
 }
 
 // Public reports whether ip is a public unicast address.

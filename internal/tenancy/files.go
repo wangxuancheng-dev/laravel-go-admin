@@ -17,7 +17,11 @@ import (
 // used when a tenant has no storage_config and when migrate_storage copies
 // objects off the shared disks onto a tenant bucket.
 func SharedPrivateDisk() *storage.Disk {
-	return storage.Use(cmp.Or(strings.TrimSpace(os.Getenv("FILES_DISK")), "local"))
+	return storage.Use(SharedPrivateDiskName())
+}
+
+func SharedPrivateDiskName() string {
+	return cmp.Or(strings.TrimSpace(os.Getenv("FILES_DISK")), "local")
 }
 
 func SharedPublicDisk() *storage.Disk {

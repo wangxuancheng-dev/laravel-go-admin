@@ -22,6 +22,7 @@ var All = []any{
 	ExportSecurityLogs{},
 	ImportUsers{},
 	media.MakeSizes{},
+	WorkerProbe{},
 }
 
 // PruneOperationLogs deletes a tenant's operation logs older than Days.

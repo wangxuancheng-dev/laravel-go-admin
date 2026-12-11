@@ -1,13 +1,16 @@
 // Package platformops exposes a small allowlist of safe platform maintenance
-// actions (clear cache, restart queues) and a read-only migration status list.
+// actions (clear cache, restart queues), a read-only migration status list and
+// the system check.
 package platformops
 
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -17,6 +20,7 @@ import (
 
 	"app/authz"
 	"app/database/migrations"
+	"app/internal/selfcheck"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -97,7 +101,43 @@ func Index(r *web.Request) *web.Response {
 		"cache_store": cfg.Store,
 		"runs":        runs,
 		"migrations":  rows,
+		"self_check":  lastSelfCheck(r),
 	})
+}
+
+// SelfCheck runs the system check and keeps its report for the operator's
+// next page load. It sends one probe job but changes no platform state, so it
+// isn't an allowlisted ops action.
+func SelfCheck(r *web.Request) *web.Response {
+	report := selfCheckReport{RanAt: date.Now(r), Results: selfcheck.Run(r)}
+	if err := tenancy.Cache(r).Put(r, selfCheckKey(r), report, selfCheckTTL); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "System check finished.")
+	return web.Redirect("/platform/ops?tab=checks")
+}
+
+type selfCheckReport struct {
+	RanAt   time.Time          `json:"ran_at"`
+	Results []selfcheck.Result `json:"results"`
+}
+
+const selfCheckTTL = 30 * time.Minute
+
+func selfCheckKey(r *web.Request) string {
+	return fmt.Sprintf("self-check:%d", authz.User(r).ID)
+}
+
+func lastSelfCheck(r *web.Request) *selfCheckReport {
+	report, ok, err := tenancy.Cache(r).Get[selfCheckReport](r, selfCheckKey(r))
+	if err != nil {
+		slog.WarnContext(r, "Could not read last system check from cache.", "error", err)
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	return &report
 }
 
 // Run performs one allowlisted mutating action and records its output in security logs.

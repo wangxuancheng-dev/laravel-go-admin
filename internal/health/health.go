@@ -50,10 +50,10 @@ func Ready(ctx context.Context) (Report, bool) {
 		name string
 		run  func(context.Context) (note string, err error)
 	}{
-		{"database", checkDatabase},
-		{"redis", checkRedis},
-		{"queue", checkQueue},
-		{"storage", checkStorage},
+		{"database", CheckDatabase},
+		{"redis", CheckRedis},
+		{"queue", CheckQueue},
+		{"storage", CheckStorage},
 	} {
 		note, err := c.run(ctx)
 		if err != nil {
@@ -67,9 +67,9 @@ func Ready(ctx context.Context) (Report, bool) {
 	return report, report.Status == "ok"
 }
 
-// checkDatabase queries the default connection, which is the platform's
+// CheckDatabase queries the default connection, which is the platform's
 // database whether or not tenancy is on.
-func checkDatabase(ctx context.Context) (string, error) {
+func CheckDatabase(ctx context.Context) (string, error) {
 	_, err := db.SelectOne[int64](tenancy.Platform(ctx), "select 1")
 	return "", err
 }
@@ -91,7 +91,7 @@ func RedisConnections(cfg *config.Config) []string {
 	return slices.Compact(names)
 }
 
-func checkRedis(ctx context.Context) (string, error) {
+func CheckRedis(ctx context.Context) (string, error) {
 	names := RedisConnections(config.From(ctx))
 	if len(names) == 0 {
 		return "not used", nil
@@ -108,7 +108,7 @@ func checkRedis(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-func checkQueue(ctx context.Context) (string, error) {
+func CheckQueue(ctx context.Context) (string, error) {
 	connection := config.From(ctx).Queue.Default
 	for _, name := range QueueNames {
 		_, ok, err := queue.From(ctx).Sizes(ctx, connection, name)
@@ -123,9 +123,9 @@ func checkQueue(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-// checkStorage writes, reads and deletes a probe object on the shared private
+// CheckStorage writes, reads and deletes a probe object on the shared private
 // disk. Each call uses its own key, so replicas probing together can't collide.
-func checkStorage(ctx context.Context) (string, error) {
+func CheckStorage(ctx context.Context) (string, error) {
 	disk := tenancy.SharedPrivateDisk()
 	key := tenancy.FilePath(ctx, ".health/"+uuid.NewString())
 	payload := []byte("ok")

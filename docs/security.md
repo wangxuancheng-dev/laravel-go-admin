@@ -32,7 +32,7 @@ Ship the compiled binary next to:
 
 Views and migrations are embedded; you do not need `resources/` on the server. If the process does not start in that directory, set `APP_BASE_PATH`. Listen with `SERVER_HOST=0.0.0.0` (and `SERVER_PORT`) when the binary is not behind a local reverse proxy on the same host. Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 
-Platform **Maintenance** (`/platform/ops`) is an allowlist only: clear cache (optional store), restart queues, and a read-only migration status table. There is no free-form command box; deploy-time `migrate` / `db:seed` stay on the server.
+Platform **Maintenance** (`/platform/ops`) is an allowlist only: clear cache (optional store), restart queues, and a read-only migration status table. There is no free-form command box; deploy-time `migrate` / `db:seed` stay on the server. The **System check** tab runs the readiness probes with their error details and timings, sends one probe job to confirm a worker runs jobs, tests each enabled platform mail server by logging in without sending mail, and checks that `APP_URL` is usable for callbacks; it changes no platform state.
 
 ## Observability
 

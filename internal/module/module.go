@@ -114,6 +114,8 @@ type Console struct {
 	Notifications []string
 	// Sections are parts the module adds to this console's pages.
 	Sections []Section
+	// Checks are self-checks the module adds to the console's system check.
+	Checks []Check
 	// GroupAlerts are the alert types (notification event keys) the module
 	// posts to group chats in this console, through actions.Notify*Group.
 	GroupAlerts []string

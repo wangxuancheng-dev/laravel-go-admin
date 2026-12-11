@@ -113,3 +113,28 @@ func TestAnUnknownEncryptionStopsTheApplication(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestCheckLogsInWithoutSending(t *testing.T) {
+	s := smtptest.New(t)
+	client, _ := render(t)
+	transport := &smtp.Transport{Host: "127.0.0.1", Port: s.Port(), Username: "u", Password: "p", Encryption: smtp.None}
+
+	if err := transport.Check(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Last(); got.Auth != "\x00u\x00p" || got.Data != "" {
+		t.Errorf("auth %q, data %q: want a login and no message", got.Auth, got.Data)
+	}
+}
+
+func TestCheckReportsAServerThatIsDown(t *testing.T) {
+	s := smtptest.New(t)
+	port := s.Port()
+	s.Close()
+	client, _ := render(t)
+
+	err := (&smtp.Transport{Host: "127.0.0.1", Port: port, Encryption: smtp.None}).Check(client.Context())
+	if err == nil || !strings.Contains(err.Error(), "can't connect") {
+		t.Fatalf("err = %v, want a connection failure", err)
+	}
+}

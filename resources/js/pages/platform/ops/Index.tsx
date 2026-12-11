@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
@@ -38,6 +38,20 @@ type MigrationRow = {
     pending: boolean;
 };
 
+type SelfCheckResult = {
+    group: string;
+    name: string;
+    status: 'ok' | 'failed' | 'skipped';
+    note?: string;
+    error?: string;
+    duration_ms: number;
+};
+
+type SelfCheckReport = {
+    ran_at: string;
+    results: SelfCheckResult[];
+};
+
 const actionTitles: Record<string, string> = {
     cache_clear: 'Clear cache',
     queue_restart: 'Restart queues',
@@ -45,17 +59,20 @@ const actionTitles: Record<string, string> = {
 
 const runColumn = createColumnHelper<OpsRun>();
 const migrationColumn = createColumnHelper<MigrationRow>();
+const checkColumn = createColumnHelper<SelfCheckResult>();
 
 export default function PlatformOpsIndex({
     actions,
     cache_store: cacheStore,
     runs = [],
     migrations,
+    self_check: selfCheck = null,
 }: {
     actions: OpsAction[];
     cache_store: string;
     runs?: OpsRun[];
     migrations: MigrationRow[];
+    self_check?: SelfCheckReport | null;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -63,7 +80,9 @@ export default function PlatformOpsIndex({
     const manage = can('platform.tenants.manage');
     const canViewSecurityLogs = can('security.view');
     const confirm = useConfirm();
-    const { busy, confirmThen } = useVisitLock();
+    const { busy, confirmThen, run: runLocked } = useVisitLock();
+    const { url } = usePage();
+    const [tab, setTab] = useState(() => new URL(url, 'http://localhost').searchParams.get('tab') ?? 'actions');
     const [store, setStore] = useState('');
     const [pendingOnly, setPendingOnly] = useState(false);
 
@@ -149,6 +168,57 @@ export default function PlatformOpsIndex({
         [t],
     );
 
+    const checkColumns = useMemo(
+        () => [
+            checkColumn.accessor('group', {
+                header: t('Group'),
+                cell: (info) => t(info.getValue()),
+            }),
+            checkColumn.accessor('name', {
+                header: t('Check'),
+                cell: (info) => <span className="font-medium">{t(info.getValue())}</span>,
+            }),
+            checkColumn.accessor('status', {
+                header: t('Status'),
+                cell: ({ getValue }) => {
+                    const status = getValue();
+                    if (status === 'ok') {
+                        return <Badge variant="success">{t('Passed')}</Badge>;
+                    }
+                    if (status === 'failed') {
+                        return <Badge className="border-transparent bg-red-100 text-red-800">{t('Failed')}</Badge>;
+                    }
+                    return <Badge variant="secondary">{t('Skipped')}</Badge>;
+                },
+            }),
+            checkColumn.accessor('duration_ms', {
+                header: t('Duration'),
+                cell: (info) => `${info.getValue()} ms`,
+            }),
+            checkColumn.display({
+                id: 'details',
+                header: t('Details'),
+                cell: ({ row }) => (
+                    <div className="space-y-1">
+                        {row.original.note ? <RunOutput value={t(row.original.note)} preview={160} /> : null}
+                        {row.original.error ? (
+                            <RunOutput
+                                value={t(row.original.error)}
+                                preview={160}
+                                className="[&_pre]:text-red-600 dark:[&_pre]:text-red-400"
+                            />
+                        ) : null}
+                    </div>
+                ),
+            }),
+        ],
+        [t],
+    );
+
+    function runSelfCheck() {
+        runLocked((opts) => router.post('/platform/ops/self-check', {}, opts));
+    }
+
     async function run(action: OpsAction) {
         const body = action.has_store ? { store } : {};
         await confirmThen(
@@ -164,9 +234,10 @@ export default function PlatformOpsIndex({
 
     return (
         <Page title={t('Maintenance')}>
-            <Tabs defaultValue="actions">
+            <Tabs value={tab} onValueChange={setTab}>
                 <TabsList>
                     <TabsTrigger value="actions">{t('Safe actions')}</TabsTrigger>
+                    <TabsTrigger value="checks">{t('System check')}</TabsTrigger>
                     <TabsTrigger value="runs" className="gap-1.5">
                         {t('Recent runs')}
                         {runs.length > 0 ? (
@@ -230,6 +301,24 @@ export default function PlatformOpsIndex({
                             </div>
                         ))}
                     </div>
+                </TabsContent>
+
+                <TabsContent value="checks" className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                            {selfCheck ? t('Last run {time}', { time: formatDateTime(selfCheck.ran_at) }) : null}
+                        </span>
+                        {manage ? (
+                            <Button type="button" variant="outline" disabled={busy} onClick={runSelfCheck}>
+                                {t('Run check')}
+                            </Button>
+                        ) : null}
+                    </div>
+                    <DataTable
+                        columns={checkColumns}
+                        data={selfCheck?.results ?? []}
+                        empty={t('No check has run yet.')}
+                    />
                 </TabsContent>
 
                 <TabsContent value="runs" className="space-y-4">

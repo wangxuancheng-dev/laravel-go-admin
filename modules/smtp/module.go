@@ -28,6 +28,7 @@ var Module = module.Module{
 	Platform: module.Console{
 		Routes:   platformRoutes,
 		Sections: []module.Section{platformServerSection},
+		Checks:   []module.Check{{Group: "Mail", Name: "Mail servers", Run: platformCheck}},
 	},
 	WorkspaceMail: send,
 	PlatformMail:  sendPlatform,

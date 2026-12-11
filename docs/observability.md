@@ -154,7 +154,7 @@ tenancy is on). Gauges refresh about every 30s in the server process.
 | Path | Role |
 |------|------|
 | `/up`, `/healthz` | Liveness |
-| `/readyz` | Ready when DB / queue / storage checks pass |
+| `/readyz` | Ready when DB / queue / storage checks pass (no error details; the platform's **System check** shows them) |
 
 These sit outside console auth and IP allowlists. See `.env.example`.
 

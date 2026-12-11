@@ -62,6 +62,7 @@ func routes(route *routing.Router) {
 	})
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
+		route.Post("/platform/ops/self-check", platformops.SelfCheck).Name("platform.ops.self-check")
 		route.Post("/platform/ops/{action}", platformops.Run).Name("platform.ops.run")
 
 		route.Get("/platform/entitlements", entitlements.Edit).Name("platform.entitlements.edit")

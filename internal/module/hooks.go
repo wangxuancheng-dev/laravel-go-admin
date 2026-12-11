@@ -345,6 +345,24 @@ type SectionProps struct {
 	Props  any    `json:"props"`
 }
 
+// Check is one self-check a module adds to a console's system check, such as
+// testing the mail servers a plugin sends through. Run returns a note on
+// success; its error is shown to operators as-is.
+type Check struct {
+	Group string
+	Name  string
+	Run   func(ctx context.Context) (note string, err error)
+}
+
+// Checks returns the self-checks modules add to scope's console.
+func Checks(scope Scope) []Check {
+	var all []Check
+	for _, m := range registered {
+		all = append(all, m.console(scope).Checks...)
+	}
+	return all
+}
+
 // Packages builds the framework packages every module installs. Each call
 // builds new ones, so applications never share a package's state.
 func Packages() []laravel.Package {
