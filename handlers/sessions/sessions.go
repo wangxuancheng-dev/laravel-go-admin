@@ -26,7 +26,11 @@ import (
 
 func Create(r *web.Request) *web.Response {
 	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
-	props["social_providers"] = sociallogin.Providers(r)
+	providers, labels := sociallogin.ProvidersWithLabels(r)
+	props["social_providers"] = providers
+	if len(labels) > 0 {
+		props["social_provider_labels"] = labels
+	}
 	sections, err := module.Sections(r, tenancy.ScopeOf(r), "login")
 	if err != nil {
 		return web.Fail(err)

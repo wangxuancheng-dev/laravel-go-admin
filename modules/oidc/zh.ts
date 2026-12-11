@@ -1,0 +1,23 @@
+/** Chinese for the oidc module's strings, merged into the locale by lib/i18n. */
+export const zh: Record<string, string> = {
+    'OIDC login': 'OIDC 登录',
+    'Display name': '显示名称',
+    'Issuer / Discovery URL': 'Issuer / 发现地址',
+    Discover: '自动发现',
+    'Discovering...': '获取中...',
+    'Discovery failed.': '自动发现失败。',
+    'Authorization URL': '授权端点（Authorization URL）',
+    'Token URL': '令牌端点（Token URL）',
+    'UserInfo URL': '用户信息端点（UserInfo URL）',
+    'Client ID': 'Client ID',
+    'Client secret': 'Client Secret',
+    'Leave empty to turn OIDC login off.': '留空则关闭 OIDC 登录。',
+    Scopes: '权限范围（Scopes）',
+    'Enter the client secret.': '请填写 Client Secret。',
+    'OIDC login saved.': 'OIDC 登录设置已保存。',
+    'URL must use https.': 'URL 必须使用 https。',
+    'Could not reach the discovery URL.': '无法访问发现地址。',
+    'Discovery response is not valid JSON.': '发现地址返回的不是有效的 JSON。',
+    'Discovery document is missing required endpoints.': '发现文档缺少必要的端点配置。',
+    'This field is required.': '此项为必填项。',
+};

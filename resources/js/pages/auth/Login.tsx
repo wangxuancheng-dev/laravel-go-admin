@@ -27,6 +27,7 @@ type LoginProps = SharedProps & {
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
     social_providers?: string[];
+    social_provider_labels?: Record<string, string>;
     sections?: Section[];
 };
 
@@ -37,10 +38,11 @@ const providerNames: Record<string, string> = {
     google: 'Google',
     github: 'GitHub',
     microsoft: 'Microsoft',
+    oidc: 'OIDC',
 };
 
-function providerLabel(provider: string): string {
-    return providerNames[provider] ?? provider.charAt(0).toUpperCase() + provider.slice(1);
+function providerLabel(provider: string, labels?: Record<string, string>): string {
+    return labels?.[provider] || providerNames[provider] || provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
 export default function Login() {
@@ -191,7 +193,9 @@ export default function Login() {
                                         className="h-10 w-full border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                     >
                                         <a href={`/auth/${provider}/redirect`}>
-                                            {t('Sign in with {provider}', { provider: t(providerLabel(provider)) })}
+                                            {t('Sign in with {provider}', {
+                                                provider: t(providerLabel(provider, props.social_provider_labels)),
+                                            })}
                                         </a>
                                     </Button>
                                 ))}

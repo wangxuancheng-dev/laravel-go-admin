@@ -48,6 +48,7 @@ import (
 	"app/modules/media"
 	"app/modules/members"
 	"app/modules/ocean"
+	"app/modules/oidc"
 	"app/modules/orders"
 	"app/modules/oss"
 	"app/modules/payments"
@@ -90,6 +91,7 @@ func init() {
 		feishu.Module,
 		dingtalk.Module,
 		wecom.Module,
+		oidc.Module,
 		oss.Module,
 		cos.Module,
 		telegram.Module,

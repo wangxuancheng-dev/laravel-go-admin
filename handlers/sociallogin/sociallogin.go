@@ -244,20 +244,27 @@ func randomSecret() (string, error) {
 // Providers lists the sign-in providers the login page offers: none for a
 // tenant whose plan lacks single sign-on.
 func Providers(ctx context.Context) []string {
+	providers, _ := ProvidersWithLabels(ctx)
+	return providers
+}
+
+// ProvidersWithLabels lists the sign-in providers and any custom display labels
+// configured by the workspace or platform (e.g. a custom OIDC provider name).
+func ProvidersWithLabels(ctx context.Context) ([]string, map[string]string) {
 	if !features.Enabled(ctx, features.SSO) {
-		return nil
+		return nil, nil
 	}
-	out := fromEnv()
+	out := fromEnv(ctx)
+	labels := map[string]string{}
 	for _, provider := range services.From(ctx).SocialLogins() {
 		if module.LoginProviderFor(provider) == nil || platformLogin(ctx) {
-			out = append(out, provider)
+			if !slices.Contains(out, provider) {
+				out = append(out, provider)
+			}
 		}
 	}
 	for _, hook := range module.LoginProviders() {
 		for _, provider := range hook.Providers {
-			if slices.Contains(out, provider) {
-				continue
-			}
 			var login *module.WorkspaceLogin
 			var err error
 			switch {
@@ -271,14 +278,19 @@ func Providers(ctx context.Context) []string {
 				continue
 			}
 			if login != nil {
-				out = append(out, provider)
+				if !slices.Contains(out, provider) {
+					out = append(out, provider)
+				}
+				if login.Label != "" {
+					labels[provider] = login.Label
+				}
 			}
 		}
 	}
-	return out
+	return out, labels
 }
 
-func fromEnv() []string {
+func fromEnv(ctx context.Context) []string {
 	var out []string
 	if os.Getenv("GOOGLE_CLIENT_ID") != "" && os.Getenv("GOOGLE_CLIENT_SECRET") != "" {
 		out = append(out, "google")
@@ -289,7 +301,7 @@ func fromEnv() []string {
 	if os.Getenv("MICROSOFT_CLIENT_ID") != "" && os.Getenv("MICROSOFT_CLIENT_SECRET") != "" {
 		out = append(out, "microsoft")
 	}
-	if oidcConfigured() {
+	if platformLogin(ctx) && oidcConfigured() {
 		out = append(out, oidcName())
 	}
 	return out

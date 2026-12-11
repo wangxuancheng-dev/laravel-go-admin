@@ -89,6 +89,7 @@ type LoginProvider struct {
 
 // WorkspaceLogin runs the OAuth flow with a workspace's own app.
 type WorkspaceLogin struct {
+	Label    string
 	Redirect func(r *web.Request) *web.Response
 	User     func(r *web.Request) (*social.Profile, error)
 }
