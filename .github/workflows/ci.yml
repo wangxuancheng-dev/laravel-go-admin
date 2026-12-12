@@ -15,12 +15,12 @@ jobs:
             go: ${{ steps.filter.outputs.go }}
             frontend: ${{ steps.filter.outputs.frontend }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               with:
                   # Need history so push diffs can compare against the previous commit.
                   fetch-depth: 0
 
-            - uses: dorny/paths-filter@v3
+            - uses: dorny/paths-filter@v4
               id: filter
               with:
                   filters: |
@@ -50,9 +50,9 @@ jobs:
             needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
-            - uses: actions/setup-go@v5
+            - uses: actions/setup-go@v7
               with:
                   # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
@@ -125,9 +125,9 @@ jobs:
             TEST_TENANT_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/tenant_ci?sslmode=disable
             TEST_TENANT_MYSQL_URL: mysql://root:root@127.0.0.1:3306/tenant_ci
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
-            - uses: actions/setup-go@v5
+            - uses: actions/setup-go@v7
               with:
                   # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
@@ -177,9 +177,9 @@ jobs:
             needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-24.04
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@v7
               with:
                   node-version: '24'
                   cache: npm
