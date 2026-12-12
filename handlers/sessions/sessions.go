@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"errors"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -70,10 +69,8 @@ func Store(r *web.Request) *web.Response {
 		return i18n.Invalid(r, "captcha_token", captchaKey(err))
 	}
 
-	limit := loginsec.LoginLimit(r)
-	key := tenancy.Key(r, "login:"+strings.ToLower(form.Email)+"|"+r.IP())
-
-	if _, err := rate.Check(r, key, limit); err != nil {
+	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IP()}
+	if err := throttle.Check(r); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
@@ -81,12 +78,12 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
-		_ = rate.Hit(r, key, limit)
+		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials"})
 		return i18n.Fail(r, err)
 	}
 
-	_ = rate.Clear(r, key)
+	throttle.Succeeded(r)
 
 	if user := models.CurrentUser(r); user != nil && user.HasTwoFactor() {
 		id := user.ID

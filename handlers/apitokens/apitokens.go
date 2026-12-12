@@ -2,7 +2,6 @@ package apitokens
 
 import (
 	"errors"
-	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -56,10 +55,8 @@ func Store(r *web.Request) *web.Response {
 
 	// The console's sign-in lockout and counter: tries here and on the login
 	// page add up.
-	limit := loginsec.LoginLimit(r)
-	key := tenancy.Key(r, "login:"+strings.ToLower(form.Email)+"|"+r.IP())
-
-	if _, err := rate.Check(r, key, limit); err != nil {
+	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IP()}
+	if err := throttle.Check(r); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
@@ -71,7 +68,7 @@ func Store(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		if actions.IsBadCredentials(err) {
-			_ = rate.Hit(r, key, limit)
+			throttle.Failed(r)
 			return i18n.Invalid(r, "email", "auth.credentials")
 		}
 		if actions.IsUnverifiedEmail(err) {
@@ -89,7 +86,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	_ = rate.Clear(r, key)
+	throttle.Succeeded(r)
 
 	return web.JSON(map[string]any{
 		"token":      plain,

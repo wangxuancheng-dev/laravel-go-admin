@@ -2,7 +2,6 @@ package members
 
 import (
 	"errors"
-	"strings"
 
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -15,7 +14,6 @@ import (
 	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/pwned"
-	"app/internal/tenancy"
 	"app/models"
 	"app/modules/orders"
 	"app/seclog"
@@ -56,9 +54,8 @@ func LoginStore(r *web.Request) *web.Response {
 		return web.Invalid("captcha_token", i18n.Localize(r, err.Error()))
 	}
 
-	limit := loginsec.LoginLimit(r)
-	key := tenancy.Key(r, "member-login:"+strings.ToLower(form.Email)+"|"+r.IP())
-	if _, err := rate.Check(r, key, limit); err != nil {
+	throttle := loginsec.Throttle{Prefix: "member-login", Email: form.Email, IP: r.IP()}
+	if err := throttle.Check(r); err != nil {
 		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return i18n.Fail(r, over.On("email", i18n.Msg("members.login_throttled")))
 		}
@@ -70,11 +67,11 @@ func LoginStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if member == nil || !hash.Check(form.Password, member.Password) {
-		_ = rate.Hit(r, key, limit)
+		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials", "via": "member"})
 		return i18n.Invalid(r, "email", "members.credentials")
 	}
-	_ = rate.Clear(r, key)
+	throttle.Succeeded(r)
 
 	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})

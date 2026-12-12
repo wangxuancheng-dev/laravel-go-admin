@@ -15,6 +15,7 @@ import (
 
 	"app/internal/features"
 	"app/internal/i18n"
+	"app/internal/tenancy"
 	"app/models"
 	"app/modules/settings"
 )
@@ -91,6 +92,49 @@ var MinLength = rule.Func(func(ctx context.Context, field validation.Field) erro
 func LoginLimit(ctx context.Context) rate.Limit {
 	p := Load(ctx)
 	return rate.Per(p.LockoutAttempts, time.Duration(p.LockoutMinutes)*time.Minute)
+}
+
+// AccountLimit caps failed sign-ins to one address from every IP together, so
+// rotating addresses doesn't reset the count. It is looser than LoginLimit so
+// a stranger can't keep the owner out for long.
+var AccountLimit = rate.Per(20, time.Hour)
+
+// Throttle counts failed sign-ins for one address: per address and IP (the
+// workspace's lockout policy) and per address alone (AccountLimit). Prefix
+// separates sign-in kinds that keep their own counts, such as members.
+type Throttle struct {
+	Prefix string
+	Email  string
+	IP     string
+}
+
+func (t Throttle) email() string { return strings.ToLower(strings.TrimSpace(t.Email)) }
+
+// Check returns a *rate.TooManyAttemptsError while either count is used up.
+func (t Throttle) Check(ctx context.Context) error {
+	pair := tenancy.Key(ctx, t.Prefix+":"+t.email()+"|"+t.IP)
+	if _, err := rate.Check(ctx, pair, LoginLimit(ctx)); err != nil {
+		return err
+	}
+	account := tenancy.Key(ctx, t.Prefix+"-account:"+t.email())
+	_, err := rate.Check(ctx, account, AccountLimit)
+	return err
+}
+
+// Failed records a wrong password.
+func (t Throttle) Failed(ctx context.Context) {
+	pair := tenancy.Key(ctx, t.Prefix+":"+t.email()+"|"+t.IP)
+	_ = rate.Hit(ctx, pair, LoginLimit(ctx))
+	account := tenancy.Key(ctx, t.Prefix+"-account:"+t.email())
+	_ = rate.Hit(ctx, account, AccountLimit)
+}
+
+// Succeeded clears both counts: the owner has proved the password.
+func (t Throttle) Succeeded(ctx context.Context) {
+	pair := tenancy.Key(ctx, t.Prefix+":"+t.email()+"|"+t.IP)
+	_ = rate.Clear(ctx, pair)
+	account := tenancy.Key(ctx, t.Prefix+"-account:"+t.email())
+	_ = rate.Clear(ctx, account)
 }
 
 // Allowed reports whether clientIP may reach the console or API. An empty

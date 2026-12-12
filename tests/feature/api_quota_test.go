@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -93,4 +94,26 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", credentials)
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", locked)
 	client.PostJSON("/login", guess).AssertInvalidMessage("email", locked)
+}
+
+func TestSignInLockoutHoldsAcrossIPs(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
+	locked := i18n.T(context.Background(), "auth.login_throttled")
+	credentials := i18n.T(context.Background(), "auth.credentials")
+
+	// Four guesses from each address stay under the per-IP lockout of five.
+	for i := range 5 {
+		from := client.NewBrowser().WithIP(fmt.Sprintf("198.51.100.%d", i+1))
+		for range 4 {
+			from.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", credentials)
+		}
+	}
+	fresh := client.NewBrowser().WithIP("203.0.113.9")
+	fresh.PostJSON("/login", guess).AssertInvalidMessage("email", locked)
+	fresh.PostJSON("/api/v1/tokens", map[string]any{"email": "admin@example.com", "password": "password"}).
+		AssertInvalidMessage("email", locked)
+	// Another address is unaffected.
+	fresh.PostJSON("/api/v1/tokens", map[string]any{"email": "other@example.com", "password": "wrong-guess"}).
+		AssertInvalidMessage("email", credentials)
 }
