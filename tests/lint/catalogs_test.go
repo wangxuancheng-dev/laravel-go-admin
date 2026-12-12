@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"testing"
 
 	"app/internal/clocktz"
 	"app/models"
+	"app/modules/media"
 )
 
 var catalogEntry = regexp.MustCompile(`(?m)^\s+'?([A-Za-z_+-]+(?:/[A-Za-z_+-]+)*)'?: \{ label:`)
@@ -75,5 +77,24 @@ func TestSecurityEventsAreAllListed(t *testing.T) {
 		if !slices.Contains(models.SecEvents, string(m[1])) {
 			t.Errorf("security event %q is missing from models.SecEvents", m[1])
 		}
+	}
+}
+
+var clientChunk = regexp.MustCompile(`const CHUNK_BYTES = (\d+) \* 1024;`)
+
+// The server sizes its part-count limit on the browser's part size, so a
+// smaller client part would refuse large files without any test noticing.
+func TestMediaChunkSizeMatchesClient(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join(moduleRoot(t), "resources", "js", "lib", "media-upload.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := clientChunk.FindSubmatch(src)
+	if m == nil {
+		t.Fatal("media-upload.ts: CHUNK_BYTES = <n> * 1024 not found")
+	}
+	kb, _ := strconv.Atoi(string(m[1]))
+	if kb*1024 != media.ClientChunkBytes {
+		t.Fatalf("media-upload.ts sends %d KB parts; media.ClientChunkBytes is %d KB", kb, media.ClientChunkBytes/1024)
 	}
 }

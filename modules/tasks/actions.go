@@ -12,7 +12,7 @@ import (
 // reaches every entry point.
 
 func create(ctx context.Context, authorID int64, form *TaskForm) (Task, error) {
-	task := Task{UserID: authorID, Status: "open"}
+	task := Task{UserID: authorID, Status: StatusOpen}
 	if err := form.fill(&task); err != nil {
 		return task, err
 	}

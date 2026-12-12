@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"path"
 	"time"
 
 	"go.laravel.com/db"
@@ -97,7 +98,7 @@ func runExport[T any](ctx context.Context, exportID int64, spec csvExport[T]) er
 		return failExport(ctx, &exp, err)
 	}
 	name := fmt.Sprintf("%s-%d.csv", spec.file, exp.ID)
-	scoped := tenancy.FilePath(ctx, "exports/"+name)
+	scoped := tenancy.FilePath(ctx, path.Join(models.ExportDir, name))
 	if err := tenancy.PrivateDisk(ctx).Put(ctx, scoped, buf.Bytes()); err != nil {
 		return failExport(ctx, &exp, err)
 	}

@@ -86,7 +86,7 @@ func Download(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	rel := path.Base(*exp.Path)
-	scoped := tenancy.FilePath(r, path.Join("exports", rel))
+	scoped := tenancy.FilePath(r, path.Join(models.ExportDir, rel))
 	data, err := tenancy.PrivateDisk(r).Get(r, scoped)
 	if err != nil {
 		return web.Fail(err)

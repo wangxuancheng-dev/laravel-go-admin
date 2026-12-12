@@ -26,7 +26,7 @@ type IndexQuery struct {
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(100)),
-		rule.Field(&q.Status, rule.In("", "open", "doing", "done")),
+		rule.Field(&q.Status, rule.In(append([]string{""}, statuses...)...)),
 	)
 }
 
@@ -41,7 +41,7 @@ func (f *TaskForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
 		rule.Field(&f.Description, rule.Max(5000)),
-		rule.Field(&f.Status, rule.Required, rule.In("open", "doing", "done")),
+		rule.Field(&f.Status, rule.Required, rule.In(statuses...)),
 		rule.Field(&f.DueAt, rule.Max(32), rule.Func(func(_ context.Context, field validation.Field) error {
 			if _, err := parseDue(field.String()); err != nil {
 				return field.Fail("The due date must be YYYY-MM-DD or an RFC 3339 time.")

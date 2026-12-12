@@ -17,3 +17,13 @@ type Task struct {
 	UpdatedAt   time.Time    `json:"updated_at"`
 	User        *models.User `json:"user,omitzero" model:"belongs_to"`
 }
+
+const (
+	StatusOpen  = "open"
+	StatusDoing = "doing"
+	StatusDone  = "done"
+)
+
+// statuses is every status a task can take; forms, bulk edits and the list
+// filter all accept exactly these.
+var statuses = []string{StatusOpen, StatusDoing, StatusDone}

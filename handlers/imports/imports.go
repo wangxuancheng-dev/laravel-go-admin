@@ -62,7 +62,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	}
 
 	name := fmt.Sprintf("import-users-%d.csv", job.ID)
-	scoped := tenancy.FilePath(r, "imports/"+name)
+	scoped := tenancy.FilePath(r, path.Join(models.ImportDir, name))
 	src, err := form.File.Open()
 	if err != nil {
 		return web.Fail(err)
@@ -111,7 +111,7 @@ func Download(r *web.Request) *web.Response {
 		}
 		rel = path.Base(*job.Path)
 	}
-	scoped := tenancy.FilePath(r, path.Join("imports", rel))
+	scoped := tenancy.FilePath(r, path.Join(models.ImportDir, rel))
 	data, err := tenancy.PrivateDisk(r).Get(r, scoped)
 	if err != nil {
 		return web.Fail(err)

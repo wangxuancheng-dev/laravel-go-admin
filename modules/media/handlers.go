@@ -347,10 +347,15 @@ var allowedTypes = []string{
 	"mp3", "wav", "ogg", "m4a", "flac", "mp4", "webm", "mov", "avi", "mkv",
 }
 
+// ClientChunkBytes is the part size resources/js/lib/media-upload.ts sends
+// (CHUNK_BYTES; tests/lint checks the two agree). maxChunks counts on it, so a
+// smaller client part would refuse files near maxUploadBytes.
+const ClientChunkBytes = 512 << 10
+
 const (
 	maxUploadBytes = 200 << 20
 	maxChunkKB     = 1024
-	maxChunks      = maxUploadBytes / (512 << 10)
+	maxChunks      = maxUploadBytes / ClientChunkBytes
 )
 
 type StoreForm struct {

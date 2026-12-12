@@ -82,7 +82,7 @@ func demo(ctx context.Context) error {
 		UserID:      author.ID,
 		Title:       "Welcome task",
 		Description: &desc,
-		Status:      "open",
+		Status:      StatusOpen,
 	})
 }
 

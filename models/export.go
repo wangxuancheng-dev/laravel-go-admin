@@ -10,6 +10,9 @@ const (
 
 	ExportKindOperationLogs = "operation_logs"
 	ExportKindSecurityLogs  = "security_logs"
+
+	// ExportDir is where finished export files live on the private disk.
+	ExportDir = "exports"
 )
 
 type Export struct {

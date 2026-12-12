@@ -9,6 +9,10 @@ const (
 	ImportFailed  = "failed"
 
 	ImportKindUsers = "users"
+
+	// ImportDir is where uploaded CSVs and their error reports live on the
+	// private disk.
+	ImportDir = "imports"
 )
 
 type ImportJob struct {

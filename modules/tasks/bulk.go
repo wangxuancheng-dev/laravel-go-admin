@@ -30,7 +30,7 @@ type BulkStatusForm struct {
 func (f *BulkStatusForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.IDs, rule.Required, rule.Min(1), rule.Max(100)),
-		rule.Field(&f.Status, rule.Required, rule.In("open", "doing", "done")),
+		rule.Field(&f.Status, rule.Required, rule.In(statuses...)),
 	)
 }
 
