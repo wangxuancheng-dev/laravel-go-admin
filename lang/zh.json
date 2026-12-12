@@ -368,6 +368,7 @@
     "scaffold.updated": "{name}已更新。",
     "scaffold.deleted": "{name}已删除。",
     "logs.datetime_range": "请使用 YYYY-MM-DD 或 YYYY-MM-DDTHH:MM，且开始时间不能晚于结束时间。",
+    "timezone.unsupported": "请选择支持的时区。",
     "field.name": "名称",
     "field.email": "邮箱",
     "field.password": "密码",

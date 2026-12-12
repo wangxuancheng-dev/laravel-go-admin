@@ -367,5 +367,6 @@
     "scaffold.created": "{name} created.",
     "scaffold.updated": "{name} updated.",
     "scaffold.deleted": "{name} deleted.",
-    "logs.datetime_range": "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To."
+    "logs.datetime_range": "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.",
+    "timezone.unsupported": "Choose a supported timezone."
 }

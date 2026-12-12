@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/clocktz"
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/module"
@@ -29,7 +30,7 @@ func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
-		rule.Field(&f.DefaultTimezone, rule.Required, rule.In("UTC", "Asia/Shanghai")),
+		rule.Field(&f.DefaultTimezone, rule.Required, rule.In(clocktz.Names()...)),
 		rule.Field(&f.LogoMediaID, softdelete.Exists[media.MediaFile](), rule.Func(publicLogoImage)),
 	)
 }

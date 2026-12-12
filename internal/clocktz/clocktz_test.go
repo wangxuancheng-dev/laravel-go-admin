@@ -88,3 +88,28 @@ func TestDateRangeShanghaiOffset(t *testing.T) {
 		t.Fatalf("got [%v, %v) want [%v, %v)", from, to, wantFrom, wantTo)
 	}
 }
+
+func TestLookupRejectsUnsupportedZones(t *testing.T) {
+	if z, ok := Lookup(""); !ok || z != UTC {
+		t.Fatalf("empty: got %q, %v", z, ok)
+	}
+	if z, ok := Lookup("Asia/Shanghai"); !ok || z != AsiaShanghai {
+		t.Fatalf("Shanghai: got %q, %v", z, ok)
+	}
+	if _, ok := Lookup("Mars/Olympus"); ok {
+		t.Fatal("unknown zone accepted")
+	}
+}
+
+func TestDayRangeUsesZoneRules(t *testing.T) {
+	from, to, err := DayRange(AsiaShanghai, "2026-03-03")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 3, 2, 16, 0, 0, 0, time.UTC); !from.Equal(want) {
+		t.Fatalf("from %v, want %v", from, want)
+	}
+	if want := time.Date(2026, 3, 3, 16, 0, 0, 0, time.UTC); !to.Equal(want) {
+		t.Fatalf("to %v, want %v", to, want)
+	}
+}

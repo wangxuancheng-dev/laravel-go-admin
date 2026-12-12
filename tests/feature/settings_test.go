@@ -31,8 +31,15 @@ func TestAdminCanUpdateSettings(t *testing.T) {
 
 	client.ActingAs(&admin).Get("/dashboard").
 		AssertOK().
-		AssertProp("name", "Acme Console")
+		AssertProp("name", "Acme Console").
+		AssertProp("default_timezone", "Asia/Shanghai")
 	client.Get("/login").AssertOK().AssertProp("name", "Acme Console")
+
+	client.ActingAs(&admin).Put("/settings", url.Values{
+		"site_name":        {"Acme Console"},
+		"support_email":    {"help@acme.test"},
+		"default_timezone": {"Mars/Olympus"},
+	}).AssertInvalid("default_timezone")
 }
 
 func TestSettingsSiteNameIsTrimmed(t *testing.T) {

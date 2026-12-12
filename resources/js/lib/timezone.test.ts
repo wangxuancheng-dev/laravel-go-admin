@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { formatDateTime } from '@/lib/i18n';
-import { dayRangeUTC, lastLocalDay, localInputToUTC } from '@/lib/timezone';
+import { dayRangeUTC, lastLocalDay, localInputToUTC, type Timezone } from '@/lib/timezone';
 
 describe('timezone conversion', () => {
     it('maps a UTC+8 local input to the UTC instant', () => {
@@ -30,5 +30,17 @@ describe('timezone conversion', () => {
         expect(lastLocalDay('Asia/Shanghai', '2026-12-31T16:00:00Z')).toBe('2026-12-31');
         expect(lastLocalDay('UTC', '2027-01-01T00:00:00Z')).toBe('2026-12-31');
         expect(lastLocalDay('UTC', null)).toBe('');
+    });
+
+    it('follows DST in zones that observe it', () => {
+        // Not in the catalog yet: proves the math has no fixed offset baked in.
+        const newYork = 'America/New_York' as Timezone;
+        expect(localInputToUTC(newYork, '2026-01-15T09:00')).toBe('2026-01-15T14:00:00.000Z');
+        expect(localInputToUTC(newYork, '2026-07-15T09:00')).toBe('2026-07-15T13:00:00.000Z');
+        expect(dayRangeUTC(newYork, '2026-03-08')).toEqual({
+            from: '2026-03-08T05:00:00.000Z',
+            to: '2026-03-09T04:00:00.000Z',
+        });
+        expect(lastLocalDay(newYork, '2026-07-16T04:00:00Z')).toBe('2026-07-15');
     });
 });

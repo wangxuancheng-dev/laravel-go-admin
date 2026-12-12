@@ -12,7 +12,8 @@ import (
 )
 
 // shareProps owns console branding props: tenant site name and logo; platform
-// keeps APP_NAME and no logo.
+// keeps APP_NAME and no logo. A tenant that saved a default timezone shares it
+// for members who haven't picked one in the header switcher.
 func shareProps(r *web.Request) (inertia.Props, error) {
 	fallback := config.From(r).App.Name
 	props := inertia.Props{
@@ -30,5 +31,8 @@ func shareProps(r *web.Request) (inertia.Props, error) {
 		props["name"] = site
 	}
 	props["logo_url"] = LogoURL(r)
+	if tz, err := Get(r, KeyDefaultTz, ""); err == nil && tz != "" {
+		props["default_timezone"] = tz
+	}
 	return props, nil
 }

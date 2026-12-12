@@ -172,6 +172,7 @@ func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
 	}
 
 	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {"31/12/2026"}}).AssertInvalid("trial_ends_at")
+	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {"2026-12-31"}, "tz": {"Mars/Olympus"}}).AssertInvalid("tz")
 	as.Put(path+"/plan", url.Values{"plan": {"pro"}, "trial_ends_at": {" "}, "plan_expires_at": {"  "}}).AssertRedirect(path)
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "trial_ends_at": nil, "plan_expires_at": nil})
 }

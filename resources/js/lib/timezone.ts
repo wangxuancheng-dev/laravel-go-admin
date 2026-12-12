@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Supported display/filter zones. Values are IANA names; Asia/Shanghai is fixed UTC+8. */
-export type Timezone = 'UTC' | 'Asia/Shanghai';
-
 type TimezoneDef = {
-    id: Timezone;
     /** Compact label for the header switcher. */
     label: string;
     /** Label on Settings selects (usually the IANA name). */
@@ -12,30 +8,35 @@ type TimezoneDef = {
 };
 
 /**
- * Single registry for display + workspace default timezones. Add a row here
- * when supporting another fixed-offset zone.
+ * Supported display/filter zones, keyed by IANA name. Must match
+ * `clocktz.Supported` on the server (`go test ./tests/lint` checks it).
  */
-export const timezoneCatalog: Record<Timezone, TimezoneDef> = {
-    UTC: { id: 'UTC', label: 'UTC', settingsLabel: 'UTC' },
-    'Asia/Shanghai': { id: 'Asia/Shanghai', label: 'UTC+8', settingsLabel: 'Asia/Shanghai' },
-};
+export const timezoneCatalog = {
+    UTC: { label: 'UTC', settingsLabel: 'UTC' },
+    'Asia/Shanghai': { label: 'UTC+8', settingsLabel: 'Asia/Shanghai' },
+} as const satisfies Record<string, TimezoneDef>;
 
-export const timezoneOptions: { id: Timezone; label: string }[] = (Object.values(timezoneCatalog) as TimezoneDef[]).map(
-    (def) => ({ id: def.id, label: def.label }),
-);
+export type Timezone = keyof typeof timezoneCatalog;
+
+const timezoneIds = Object.keys(timezoneCatalog) as Timezone[];
+
+export const timezoneOptions: { id: Timezone; label: string }[] = timezoneIds.map((id) => ({
+    id,
+    label: timezoneCatalog[id].label,
+}));
 
 /** Select options for Settings `default_timezone` (and similar). */
-export const timezoneSelectOptions: { value: Timezone; label: string }[] = (
-    Object.values(timezoneCatalog) as TimezoneDef[]
-).map((def) => ({ value: def.id, label: def.settingsLabel }));
-
-export const defaultTimezone: Timezone = 'Asia/Shanghai';
+export const timezoneSelectOptions: { value: Timezone; label: string }[] = timezoneIds.map((id) => ({
+    value: id,
+    label: timezoneCatalog[id].settingsLabel,
+}));
 
 export function isTimezone(value: string | null | undefined): value is Timezone {
-    return !!value && value in timezoneCatalog;
+    return !!value && Object.hasOwn(timezoneCatalog, value);
 }
 
-export function coerceTimezone(value?: string): Timezone {
+/** Unknown names fall back to UTC, as on the server. */
+export function coerceTimezone(value?: string | null): Timezone {
     return isTimezone(value) ? value : 'UTC';
 }
 
@@ -43,11 +44,19 @@ const storageKey = 'timezone';
 const listeners = new Set<() => void>();
 let current: Timezone = detect();
 
+function saved(): Timezone | null {
+    if (typeof window === 'undefined') return null;
+    const value = window.localStorage.getItem(storageKey);
+    return isTimezone(value) ? value : null;
+}
+
 function detect(): Timezone {
-    if (typeof window === 'undefined') return defaultTimezone;
-    const saved = window.localStorage.getItem(storageKey);
-    if (isTimezone(saved)) return saved;
-    return window.navigator.language.toLowerCase().startsWith('zh') ? defaultTimezone : 'UTC';
+    if (typeof window === 'undefined') return 'Asia/Shanghai';
+    return saved() ?? (window.navigator.language.toLowerCase().startsWith('zh') ? 'Asia/Shanghai' : 'UTC');
+}
+
+function notify() {
+    listeners.forEach((listener) => listener());
 }
 
 export function getTimezone(): Timezone {
@@ -59,7 +68,17 @@ export function setTimezone(timezone: Timezone) {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(storageKey, timezone);
     }
-    listeners.forEach((listener) => listener());
+    notify();
+}
+
+/**
+ * Applies the workspace default for members who haven't picked a zone in the
+ * switcher; it isn't saved, so a later default change still reaches them.
+ */
+export function adoptWorkspaceTimezone(value: string | null | undefined) {
+    if (!isTimezone(value) || saved() || current === value) return;
+    current = value;
+    notify();
 }
 
 function subscribe(listener: () => void) {
@@ -75,9 +94,37 @@ export function timezoneLabel(timezone: Timezone): string {
     return timezoneCatalog[timezone]?.label ?? timezone;
 }
 
-/** Fixed offset suffix for the two supported zones (Shanghai has no DST). */
-function offsetSuffix(timezone: Timezone): string {
-    return timezone === 'UTC' ? 'Z' : '+08:00';
+const wallFormatters = new Map<Timezone, Intl.DateTimeFormat>();
+
+function wallFormatter(timezone: Timezone): Intl.DateTimeFormat {
+    let formatter = wallFormatters.get(timezone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: timezone,
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+        });
+        wallFormatters.set(timezone, formatter);
+    }
+    return formatter;
+}
+
+/** The wall clock in `timezone` at `instant`, read back as if it were UTC (ms, whole seconds). */
+function wallClock(timezone: Timezone, instant: number): number {
+    const parts: Record<string, number> = {};
+    for (const part of wallFormatter(timezone).formatToParts(new Date(instant))) {
+        parts[part.type] = Number(part.value);
+    }
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+}
+
+function offsetAt(timezone: Timezone, instant: number): number {
+    return wallClock(timezone, instant) - Math.floor(instant / 1000) * 1000;
 }
 
 /**
@@ -85,18 +132,19 @@ function offsetSuffix(timezone: Timezone): string {
  * selected zone and returns the UTC ISO instant for DB queries.
  */
 export function localInputToUTC(timezone: Timezone, local: string): string {
-    const normalized = local.includes('T') ? local : `${local}T00:00:00`;
-    const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized) ? `${normalized}:00` : normalized;
-    return new Date(`${withSeconds}${offsetSuffix(timezone)}`).toISOString();
+    const [date, time = ''] = local.split('T');
+    const [year, month, day] = date.split('-').map(Number);
+    const [hour = 0, minute = 0, second = 0] = time ? time.split(':').map(Number) : [];
+    const wall = Date.UTC(year, month - 1, day, hour, minute, second);
+    // The offset is read at a guess first, then at the result, so a wall time
+    // near a DST switch picks up the offset in force at that moment.
+    const guess = wall - offsetAt(timezone, wall);
+    return new Date(wall - offsetAt(timezone, guess)).toISOString();
 }
 
 function addCalendarDay(day: string): string {
     const [year, month, date] = day.split('-').map(Number);
-    const next = new Date(Date.UTC(year, month - 1, date + 1));
-    const y = next.getUTCFullYear();
-    const m = String(next.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(next.getUTCDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+    return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
 }
 
 /**
@@ -105,8 +153,8 @@ function addCalendarDay(day: string): string {
  */
 export function dayRangeUTC(timezone: Timezone, day: string): { from: string; to: string } {
     return {
-        from: localInputToUTC(timezone, `${day}T00:00:00`),
-        to: localInputToUTC(timezone, `${addCalendarDay(day)}T00:00:00`),
+        from: localInputToUTC(timezone, day),
+        to: localInputToUTC(timezone, addCalendarDay(day)),
     };
 }
 
@@ -116,6 +164,5 @@ export function dayRangeUTC(timezone: Timezone, day: string): { from: string; to
  */
 export function lastLocalDay(timezone: Timezone, deadline: string | null | undefined): string {
     if (!deadline) return '';
-    const shifted = new Date(new Date(deadline).getTime() - 1 + (timezone === 'UTC' ? 0 : 8 * 3600_000));
-    return shifted.toISOString().slice(0, 10);
+    return new Date(wallClock(timezone, new Date(deadline).getTime() - 1)).toISOString().slice(0, 10);
 }

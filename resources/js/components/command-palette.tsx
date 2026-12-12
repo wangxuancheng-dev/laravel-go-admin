@@ -8,12 +8,17 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
 import { getLocale, setLocale, useT } from '@/lib/i18n';
 import { getTheme, setTheme, useTheme } from '@/lib/theme';
-import { getTimezone, setTimezone, timezoneLabel } from '@/lib/timezone';
+import { getTimezone, setTimezone, timezoneLabel, timezoneOptions, type Timezone } from '@/lib/timezone';
 import type { SharedProps } from '@/types';
 
 export const OPEN_COMMAND_PALETTE = 'open-command-palette';
 
 /** Ctrl/Cmd+K jump-to-page palette over the current console's menu. */
+function nextTimezone(timezone: Timezone): Timezone {
+    const index = timezoneOptions.findIndex((option) => option.id === timezone);
+    return timezoneOptions[(index + 1) % timezoneOptions.length].id;
+}
+
 export function CommandPalette() {
     const t = useT();
     const { props, url } = usePage<SharedProps>();
@@ -112,11 +117,9 @@ export function CommandPalette() {
                                 </span>
                             </Command.Item>
                             <Command.Item
-                                value={`${t('Timezone')} UTC UTC+8`}
+                                value={`${t('Timezone')} ${timezoneOptions.map((option) => option.label).join(' ')}`}
                                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
-                                onSelect={() =>
-                                    run(() => setTimezone(getTimezone() === 'UTC' ? 'Asia/Shanghai' : 'UTC'))
-                                }
+                                onSelect={() => run(() => setTimezone(nextTimezone(getTimezone())))}
                             >
                                 <Clock className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                                 {t('Toggle timezone')}

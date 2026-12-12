@@ -32,6 +32,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Plan, rule.Required, knownPlan),
 		rule.Field(&f.TrialEndsAt, rule.Max(32), validDate(zone)),
 		rule.Field(&f.PlanExpiresAt, rule.Max(32), validDate(zone)),
+		rule.Field(&f.Tz, clocktz.Valid),
 	)
 }
 

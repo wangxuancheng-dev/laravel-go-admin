@@ -1,12 +1,19 @@
 package clocktz
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
+	_ "time/tzdata" // hosts without a zoneinfo database (Windows, slim images)
+
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"app/internal/i18n"
 )
 
-// Zone is a supported display/filter timezone.
+// Zone is a supported display/filter timezone, named by its IANA name.
 type Zone string
 
 const (
@@ -14,22 +21,66 @@ const (
 	AsiaShanghai Zone = "Asia/Shanghai"
 )
 
+// Supported lists the zones users can pick. timezoneCatalog in
+// resources/js/lib/timezone.ts lists the same names (tests/lint checks it).
+var Supported = []Zone{UTC, AsiaShanghai}
+
+var locations = loadLocations()
+
+func loadLocations() map[Zone]*time.Location {
+	out := make(map[Zone]*time.Location, len(Supported))
+	for _, z := range Supported {
+		loc, err := time.LoadLocation(string(z))
+		if err != nil {
+			panic(fmt.Sprintf("clocktz: load %s: %v", z, err))
+		}
+		out[z] = loc
+	}
+	return out
+}
+
+// Names returns the supported zone names, for rule.In and the like.
+func Names() []string {
+	out := make([]string, len(Supported))
+	for i, z := range Supported {
+		out[i] = string(z)
+	}
+	return out
+}
+
+// Lookup resolves a supported zone name; empty means UTC.
+func Lookup(name string) (Zone, bool) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return UTC, true
+	}
+	z := Zone(name)
+	_, ok := locations[z]
+	return z, ok
+}
+
+// Parse resolves name like Lookup, but treats an unknown zone as UTC: list
+// filters drop bad query values the same way. Forms check names with Valid.
 func Parse(name string) Zone {
-	if name == string(AsiaShanghai) || name == "UTC+8" {
-		return AsiaShanghai
+	if z, ok := Lookup(name); ok {
+		return z
 	}
 	return UTC
 }
 
-func offset(z Zone) time.Duration {
-	if z == AsiaShanghai {
-		return 8 * time.Hour
+// Valid rejects zone names outside Supported; empty passes and means UTC.
+var Valid = rule.Func(func(ctx context.Context, field validation.Field) error {
+	if _, ok := Lookup(field.String()); !ok {
+		return field.Fail(i18n.T(ctx, "timezone.unsupported"))
 	}
-	return 0
-}
+	return nil
+})
 
 func location(z Zone) *time.Location {
-	return time.FixedZone(string(z), int(offset(z)/time.Second))
+	if loc, ok := locations[z]; ok {
+		return loc
+	}
+	return time.UTC
 }
 
 type precision int

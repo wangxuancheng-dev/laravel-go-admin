@@ -49,6 +49,8 @@ export type SharedProps = {
     name: string;
     /** Public URL of the tenant workspace logo; empty on the platform console. */
     logo_url?: string | null;
+    /** Tenant workspace default timezone, when one was saved in Settings. */
+    default_timezone?: string;
     console: 'platform' | 'tenant';
     base: string;
     demo: boolean;
