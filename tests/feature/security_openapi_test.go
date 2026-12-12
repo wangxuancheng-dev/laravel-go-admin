@@ -1,63 +1,20 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/models"
 )
-
-// Expected /api/v1 path+method pairs from routes/api.go (keep in sync when adding routes).
-var expectedAPIOperations = []string{
-	"GET /openapi.json",
-	"POST /tokens",
-	"POST /forgot-password",
-	"POST /reset-password",
-	"GET /me",
-	"GET /tokens",
-	"DELETE /tokens/current",
-	"DELETE /tokens/{token}",
-	"GET /notifications",
-	"POST /notifications/{notification}/read",
-	"POST /notifications/read-all",
-	"GET /users",
-	"GET /users/{user}",
-	"GET /roles",
-	"GET /roles/{role}",
-	"GET /clients",
-	"POST /clients",
-	"DELETE /clients/{client}",
-	"GET /webhooks",
-	"POST /webhooks",
-	"DELETE /webhooks/{webhook}",
-	"GET /operation-logs",
-	"GET /operation-logs/export",
-	"GET /security-logs",
-	"GET /security-logs/export",
-	"GET /usage",
-	"GET /settings",
-	"PUT /settings",
-	"GET /dictionaries/{code}",
-	"GET /articles",
-	"GET /articles/{article}",
-	"POST /articles",
-	"PUT /articles/{article}",
-	"DELETE /articles/{article}",
-	"GET /tasks",
-	"GET /tasks/{task}",
-	"POST /tasks",
-	"PUT /tasks/{task}",
-	"DELETE /tasks/{task}",
-	"GET /media",
-	"POST /media",
-	"DELETE /media/{mediaFile}",
-}
 
 func TestSecurityLogsAfterLogin(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
@@ -130,21 +87,34 @@ func TestOpenAPIDocument(t *testing.T) {
 	}
 
 	paths, _ := body["paths"].(map[string]any)
-	missing := make([]string, 0)
-	for _, op := range expectedAPIOperations {
-		parts := strings.SplitN(op, " ", 2)
-		method, path := strings.ToLower(parts[0]), parts[1]
-		item, ok := paths[path].(map[string]any)
-		if !ok {
-			missing = append(missing, op+" (path)")
-			continue
-		}
-		if item[method] == nil {
-			missing = append(missing, op+" (method)")
+	documented := map[string]bool{}
+	for path, item := range paths {
+		ops, _ := item.(map[string]any)
+		for method := range ops {
+			if method != "parameters" {
+				documented[strings.ToUpper(method)+" "+path] = true
+			}
 		}
 	}
-	if len(missing) > 0 {
-		t.Fatalf("OpenAPI missing operations:\n%s", strings.Join(missing, "\n"))
+	registered := apiOperations(t, client)
+	var undocumented, stale []string
+	for op := range registered {
+		if !documented[op] {
+			undocumented = append(undocumented, op)
+		}
+	}
+	for op := range documented {
+		if !registered[op] {
+			stale = append(stale, op)
+		}
+	}
+	slices.Sort(undocumented)
+	slices.Sort(stale)
+	if len(undocumented) > 0 {
+		t.Errorf("routes missing from handlers/openapi/openapi.yaml:\n%s", strings.Join(undocumented, "\n"))
+	}
+	if len(stale) > 0 {
+		t.Errorf("openapi.yaml documents operations with no route:\n%s", strings.Join(stale, "\n"))
 	}
 
 	me, _ := paths["/me"].(map[string]any)
@@ -169,4 +139,34 @@ func TestAPIVersionIncludesApp(t *testing.T) {
 	if body["laravel"] == "" {
 		t.Fatal("missing laravel version")
 	}
+}
+
+// apiOperations lists every registered /api/v1 route as "METHOD /path",
+// relative to the spec's /api/v1 server.
+func apiOperations(t *testing.T, client *laraveltest.Client) map[string]bool {
+	t.Helper()
+	res := client.Command("route:list --json --path /api/v1/").AssertSuccessful()
+	var routes []struct {
+		Methods []string `json:"methods"`
+		URI     string   `json:"uri"`
+	}
+	if err := json.Unmarshal([]byte(res.Stdout), &routes); err != nil {
+		t.Fatalf("route:list --json: %v\n%s", err, res.Stdout)
+	}
+	ops := map[string]bool{}
+	for _, route := range routes {
+		path, ok := strings.CutPrefix(route.URI, "/api/v1")
+		if !ok {
+			continue
+		}
+		for _, method := range route.Methods {
+			if method != "HEAD" {
+				ops[method+" "+path] = true
+			}
+		}
+	}
+	if len(ops) == 0 {
+		t.Fatal("route:list returned no /api/v1 routes")
+	}
+	return ops
 }

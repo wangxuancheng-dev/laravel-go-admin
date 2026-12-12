@@ -265,6 +265,26 @@ paths:
             summary: Update workspace settings
             responses:
                 '200': { description: OK }
+    /settings/watermark:
+        get:
+            summary: Media watermark settings (needs the media protection plan feature)
+            responses:
+                '200': { description: OK }
+        put:
+            summary: Update media watermark settings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                text: { type: string }
+                                position: { type: string }
+                                opacity: { type: integer }
+                                viewer: { type: boolean, description: Stamp files shown in the viewer }
+                                logo: { type: boolean, description: Stamp the workspace logo }
+            responses:
+                '200': { description: OK }
     /dictionaries/{code}:
         get:
             summary: Dictionary items by code
@@ -305,6 +325,11 @@ paths:
                 - $ref: '#/components/parameters/ArticleId'
             responses:
                 '204': { description: Deleted }
+    /article-categories:
+        get:
+            summary: List article categories
+            responses:
+                '200': { description: OK }
     /tasks:
         get:
             summary: List tasks
@@ -351,6 +376,104 @@ paths:
                 - $ref: '#/components/parameters/MediaFileId'
             responses:
                 '204': { description: Deleted }
+        put:
+            summary: Rename, move or change visibility of a media file
+            parameters:
+                - $ref: '#/components/parameters/MediaFileId'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                name: { type: string }
+                                alt: { type: string }
+                                folder_id: { type: integer, nullable: true }
+                                visibility: { type: string, enum: [public, private] }
+            responses:
+                '200': { description: OK }
+    /media/{mediaFile}/replacement:
+        post:
+            summary: Replace a media file's contents, keeping its id and references
+            parameters:
+                - $ref: '#/components/parameters/MediaFileId'
+            requestBody:
+                required: true
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            required: [file]
+                            properties:
+                                file: { type: string, format: binary }
+            responses:
+                '200': { description: OK }
+    /media/{mediaFile}/file:
+        get:
+            summary: Download the original file
+            parameters:
+                - $ref: '#/components/parameters/MediaFileId'
+            responses:
+                '200': { description: File contents }
+    /media/{mediaFile}/medium:
+        get:
+            summary: Download the screen-sized copy of an image
+            parameters:
+                - $ref: '#/components/parameters/MediaFileId'
+            responses:
+                '200': { description: Image contents }
+    /media/{mediaFile}/thumb:
+        get:
+            summary: Download the thumbnail of an image
+            parameters:
+                - $ref: '#/components/parameters/MediaFileId'
+            responses:
+                '200': { description: Image contents }
+    /media-folders:
+        get:
+            summary: List media folders
+            responses:
+                '200': { description: OK }
+    /members:
+        get:
+            summary: List members
+            parameters:
+                - $ref: '#/components/parameters/Cursor'
+            responses:
+                '200': { description: OK }
+        post:
+            summary: Create member
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/MemberInput' }
+            responses:
+                '201': { description: Created }
+    /members/{member}:
+        get:
+            summary: Show member
+            parameters:
+                - $ref: '#/components/parameters/MemberId'
+            responses:
+                '200': { description: OK }
+        put:
+            summary: Update member
+            parameters:
+                - $ref: '#/components/parameters/MemberId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/MemberInput' }
+            responses:
+                '200': { description: OK }
+        delete:
+            summary: Delete member
+            parameters:
+                - $ref: '#/components/parameters/MemberId'
+            responses:
+                '204': { description: Deleted }
 components:
     schemas:
         CursorPage:
@@ -363,6 +486,15 @@ components:
                 next_page_url: { type: string, nullable: true }
                 prev_cursor: { type: string, nullable: true }
                 prev_page_url: { type: string, nullable: true }
+        MemberInput:
+            type: object
+            properties:
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string, format: email }
+                note: { type: string }
+                status: { type: string, enum: [active, disabled] }
+                password: { type: string, description: Leave empty on update to keep it }
     securitySchemes:
         bearerAuth:
             type: http
@@ -441,5 +573,10 @@ components:
         MediaFileId:
             in: path
             name: mediaFile
+            required: true
+            schema: { type: integer }
+        MemberId:
+            in: path
+            name: member
             required: true
             schema: { type: integer }

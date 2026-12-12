@@ -84,11 +84,13 @@ Limits on authenticated `/api/v1` calls (429 when exceeded), set per plan in Pla
 
 ## Protected resources
 
+An overview by resource. The complete list of operations, with their parameters, is the OpenAPI document at `GET /api/v1/openapi.json` (`handlers/openapi/openapi.yaml`); a feature test fails when a registered `/api/v1` route is missing from it.
+
 | Method | Path | Permission |
 |--------|------|------------|
 | `GET` | `/api/v1/me` | authenticated (service accounts return `service: true`) |
 | `GET` | `/api/v1/notifications` | authenticated |
-| `POST` | `/api/v1/notifications/{id}/read`, `/notifications/read-all` | authenticated |
+| `POST` | `/api/v1/notifications/{notification}/read`, `/notifications/read-all` | authenticated |
 | `GET` | `/api/v1/users`, `/users/{id}` | `users.view` (`GET` list is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
 | `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
@@ -105,6 +107,7 @@ Limits on authenticated `/api/v1` calls (429 when exceeded), set per plan in Pla
 | CRUD | `/api/v1/tasks…` | `tasks.*` + plan feature `tasks` (tenant only; also needs `api`; list is cursor-paginated) |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage` (`GET` is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/media-folders` | `media.view` |
+| CRUD | `/api/v1/members…` | `members.view` / `members.manage` + plan feature `members` (tenant only; list is cursor-paginated; an empty `password` on update keeps the current one) |
 | `GET` | `/api/v1/dictionaries/{code}` | `dictionaries.view` + plan feature `dictionaries` (tenant only; live enabled items) |
 
 ## Curl examples
