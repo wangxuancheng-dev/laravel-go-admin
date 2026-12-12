@@ -24,6 +24,14 @@ export default defineConfig({
         tabWidth: 4,
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**'],
+        // Locale dictionaries mix sentence keys with identifiers; quote every
+        // key in those objects so English UI strings look uniform.
+        overrides: [
+            {
+                files: ['**/locales/zh.ts', 'modules/*/zh.ts'],
+                options: { quoteProps: 'consistent' },
+            },
+        ],
     },
     resolve: {
         alias: {

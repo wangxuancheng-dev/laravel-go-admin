@@ -14,7 +14,7 @@ export const zh: Record<string, string> = {
     'Save a Feishu group webhook first.': '请先保存飞书群的 Webhook 地址。',
     'Use the webhook URL of a Feishu or Lark custom bot.': '请填写飞书或 Lark 自定义机器人的 Webhook 地址。',
     'Feishu login': '飞书登录',
-    Feishu: '飞书',
+    'Feishu': '飞书',
     'App ID': 'App ID',
     'App secret': 'App Secret',
     'Leave empty to turn Feishu login off.': '留空则关闭飞书登录。',
