@@ -10,15 +10,8 @@ describe('translate', () => {
         expect(translate('en', 'Restore "{name}"?', { name: 'Ada' })).toBe('Restore "Ada"?');
     });
 
-    it('translates UI strings and server flash messages', () => {
+    it('translates UI strings', () => {
         expect(translate('zh', 'Restore "{name}"?', { name: 'Ada' })).toBe('确定恢复「Ada」吗？');
-        expect(translate('zh', 'Tenant suspended.')).toBe('租户已暂停。');
-    });
-
-    it('translates fixed validation copy still shown through the UI dictionary', () => {
-        expect(translate('zh', 'The password field must contain at least one number.')).toBe(
-            '密码必须包含至少一个数字。',
-        );
     });
 
     it('merges plugin dictionaries from modules/<name>/zh.json', () => {

@@ -144,6 +144,17 @@ func fill(text string, kv ...string) string {
 	return text
 }
 
+// TranslateInput rewrites invalid's messages into ctx's locale in place. The
+// app's error Render hook calls it, so a handler that fails with r.Validate's
+// error still answers in the visitor's language.
+func TranslateInput(ctx context.Context, invalid *web.InputError) {
+	for i := range invalid.Fields {
+		for j, msg := range invalid.Fields[i].Messages {
+			invalid.Fields[i].Messages[j] = Localize(ctx, msg)
+		}
+	}
+}
+
 func localizeErr(ctx context.Context, err error) error {
 	if err == nil {
 		return nil

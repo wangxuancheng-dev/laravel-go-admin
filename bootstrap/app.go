@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"errors"
 	"slices"
 
 	laravel "go.laravel.com"
@@ -117,6 +118,7 @@ func Options() laravel.Options {
 		Password:             rule.Password.Min(8).Letters().MixedCase().Numbers(),
 		Users:                []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		NotificationChannels: []notification.Channel{inappnotify.Channel},
+		Errors:               web.Errors{Render: translateInvalidInput},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -286,4 +288,14 @@ func share(r *web.Request) (inertia.Props, error) {
 		props["impersonating"] = impersonating
 	}
 	return props, nil
+}
+
+// translateInvalidInput localizes field errors in place and leaves rendering to
+// Laravel, so every web.Fail(err) from r.Validate answers in the visitor's
+// language without each handler calling i18n.Fail.
+func translateInvalidInput(r *web.Request, err error) *web.Response {
+	if invalid, ok := errors.AsType[*web.InputError](err); ok {
+		i18n.TranslateInput(r, invalid)
+	}
+	return nil
 }
