@@ -12,6 +12,16 @@ export type SharedAuth = {
     permissions: string[];
 };
 
+export type MemberAuthUser = {
+    id: number;
+    name: string;
+    email: string;
+};
+
+export type SharedMemberAuth = {
+    member: MemberAuthUser | null;
+};
+
 export type MenuItem = {
     title: string;
     href: string;
@@ -48,6 +58,7 @@ export type SharedProps = {
     menus: MenuItem[];
     unread_notifications?: number;
     auth: SharedAuth;
+    member_auth?: SharedMemberAuth;
     impersonating?: Impersonating | null;
 };
 

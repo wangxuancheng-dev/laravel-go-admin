@@ -6,7 +6,7 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 |-------|------|-----|------|--------|---------------|
 | Console pages | tenant `/…`, platform `/platform/…` | staff | session | permissions, module plan features | `Console.Routes` |
 | Integration API | `/api/v1/…` | integrations, scripts, staff apps | token or API client key | plan feature `api`, plan quota, IP allowlist | `Console.API`, `Module.SharedAPI` |
-| Public pages | `/<module prefix>/…` on the tenant domain | visitors, customers | none (or the module's own customer accounts) | 120 requests a minute per IP, module plan features; no quota, no IP allowlist | `Console.Public` |
+| Public pages | `/<module prefix>/…` on the tenant domain | visitors, customers | none (or the module's own customer accounts; members use `/members/login`) | 120 requests a minute per IP, module plan features; no quota, no IP allowlist | `Console.Public` |
 | Public API | `/api/public/v1/…` | visitors, customers | none (or the module's own customer accounts) | as public pages | `Console.PublicAPI` |
 | Entry points | login, register, password reset, token issue, Stripe webhook | not signed in yet, Stripe | each its own | sign-in lockout, signatures | `routes/web.go`, `routes/api.go` |
 

@@ -4,12 +4,15 @@ import (
 	"errors"
 	"strings"
 
+	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/loginsec"
+	"app/internal/pwned"
 	"app/internal/queryutil"
 )
 
@@ -26,21 +29,34 @@ func (q *IndexQuery) Rules() validation.Rules {
 }
 
 type Form struct {
-	Name   string `json:"name"`
-	Phone  string `json:"phone"`
-	Email  string `json:"email" transform:"lowercase"`
-	Note   string `json:"note"`
-	Status string `json:"status" transform:"lowercase"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	Email    string `json:"email" transform:"lowercase"`
+	Note     string `json:"note"`
+	Status   string `json:"status" transform:"lowercase"`
+	Password string `json:"password"`
+	memberID int64
 }
 
 func (f *Form) Rules() validation.Rules {
-	return validation.For(f,
+	fields := []validation.FieldRules{
 		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.Phone, rule.Max(32)),
 		rule.Field(&f.Email, rule.Max(255), rule.Email),
 		rule.Field(&f.Note, rule.Max(500)),
 		rule.Field(&f.Status, rule.Required, rule.In(StatusActive, StatusDisabled)),
-	)
+		rule.Field(&f.Password, rule.Max(255)),
+	}
+	if strings.TrimSpace(f.Email) != "" {
+		fields = append(fields, rule.Field(&f.Email, emailUnique(f.memberID)))
+	}
+	if f.Password != "" {
+		fields = append(fields,
+			rule.Field(&f.Email, rule.Required),
+			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
+		)
+	}
+	return validation.For(f, fields...)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -66,7 +82,10 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/members/Index", inertia.Props{
-		"items":  rows.WithQueryString(),
+		"items": rows.WithQueryString().Map(func(m Member) Member {
+			m.CanSignIn = m.maySignIn()
+			return m
+		}),
 		"q":      term,
 		"status": q.Status,
 	})
@@ -91,8 +110,8 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[Form]()
-	if err != nil {
+	form := Form{memberID: row.ID}
+	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
 	if err := update(r, &row, &form); err != nil {

@@ -31,10 +31,26 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},
+			{Name: "2026_12_12_100000_add_password_to_members_table", Run: addMemberPassword},
 		},
 		Routes: routes,
 		API:    apiRoutes,
+		Public: publicRoutes,
 	},
+}
+
+func publicRoutes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(func(route *routing.Router) {
+		route.Middleware(RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+			route.Get("/members/login", LoginCreate).Name("public.members.login")
+			route.Post("/members/login", LoginStore).Name("public.members.login.store")
+		})
+		route.Middleware(Authenticate{}).Group(func(route *routing.Router) {
+			route.Get("/members/account", AccountShow).Name("public.members.account")
+			route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
+			route.Post("/members/logout", LogoutStore).Name("public.members.logout")
+		})
+	})
 }
 
 func routes(route *routing.Router) {

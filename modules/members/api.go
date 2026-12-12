@@ -43,8 +43,8 @@ func APIUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[Form]()
-	if err != nil {
+	form := Form{memberID: row.ID}
+	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
 	if err := update(r, &row, &form); err != nil {

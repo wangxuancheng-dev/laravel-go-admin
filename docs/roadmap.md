@@ -54,6 +54,7 @@
 - Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, `tenants:status`
 - Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
 - Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); `MAIL_MAILER` / `SMTP_*` stay the install mailer; layers stay separate (no cross merge)
+- Visitor member sign-in: admin sets email + password on a member; public `/members/login` and `/members/account` on the tenant host (module session, not `users` / `auth.Session`); captcha + login rate limit; account name/password self-service; password change (admin or self) invalidates other device sessions via password fingerprint
 
 ## Next
 
@@ -61,6 +62,6 @@
 
 ## Later (only if needed)
 
-- Visitor member sign-in + 商品目录: admin members list exists; add visitor auth and a goods catalog only if a tenant must run an in-console shop or membership site
+- 商品目录 / visitor self-registration: sign-in exists; add a goods catalog or open registration only if a tenant must run an in-console shop or membership site
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows

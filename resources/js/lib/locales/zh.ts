@@ -926,6 +926,18 @@ export const zh: Record<string, string> = {
     'Member created.': '会员已创建。',
     'Member updated.': '会员已更新。',
     'Member deleted.': '会员已删除。',
+    'Member sign in': '会员登录',
+    'My account': '我的账户',
+    'Sign-in': '可登录',
+    'Leave blank to keep the current password. Email is required for sign-in.':
+        '留空则保持原密码。开启访客登录需填写邮箱。',
+    'Optional. Email is required when setting a password for visitor sign-in.':
+        '可选。设置密码开启访客登录时需填写邮箱。',
+    'Signed in.': '已登录。',
+    'Signed out.': '已退出。',
+    'Account updated.': '账户已更新。',
+    'Enter your current password to change your password.': '修改密码请先输入当前密码。',
+    'That email is already in use.': '该邮箱已被使用。',
     Wallet: '钱包',
     'Add payout account': '添加收款账户',
     'Edit payout account': '编辑收款账户',

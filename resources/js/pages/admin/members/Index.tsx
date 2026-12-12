@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { SelectField, TextField } from '@/components/form-fields';
+import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -24,11 +24,12 @@ type Member = {
     email: string;
     note: string;
     status: string;
+    can_sign_in: boolean;
 };
 
 const column = createColumnHelper<Member>();
 
-const emptyForm = { name: '', phone: '', email: '', note: '', status: 'active' };
+const emptyForm = { name: '', phone: '', email: '', note: '', status: 'active', password: '' };
 
 export default function Index({
     items,
@@ -78,6 +79,7 @@ export default function Index({
             email: row.email,
             note: row.note,
             status: row.status,
+            password: '',
         });
         form.clearErrors();
         setFormOpen(true);
@@ -109,6 +111,10 @@ export default function Index({
                         {info.getValue() === 'active' ? t('Enabled') : t('Disabled')}
                     </Badge>
                 ),
+            }),
+            column.accessor('can_sign_in', {
+                header: t('Sign-in'),
+                cell: (info) => (info.getValue() ? t('Yes') : '—'),
             }),
             ...(canManage
                 ? [
@@ -245,6 +251,20 @@ export default function Index({
                             error={form.errors.note}
                             className="sm:col-span-2"
                         />
+                        <PasswordField
+                            id="password"
+                            label={editingId ? t('New password') : t('Password')}
+                            autoComplete="new-password"
+                            value={form.data.password}
+                            onChange={(e) => form.setData('password', e.target.value)}
+                            error={form.errors.password}
+                            className="sm:col-span-2"
+                        />
+                        <p className="text-muted-foreground text-xs sm:col-span-2">
+                            {editingId
+                                ? t('Leave blank to keep the current password. Email is required for sign-in.')
+                                : t('Optional. Email is required when setting a password for visitor sign-in.')}
+                        </p>
                         <DialogFooter className="sm:col-span-2">
                             <Button type="button" variant="outline" onClick={closeForm}>
                                 {t('Cancel')}
