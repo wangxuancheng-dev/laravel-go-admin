@@ -14,33 +14,31 @@ import (
 	"go.laravel.com/web"
 )
 
-type Locale string
-
-const (
-	English Locale = "en"
-	Chinese Locale = "zh"
-
-	// CookieName is a plain (unencrypted) cookie the locale switcher sets so
-	// the server can match the visitor's UI language.
-	CookieName = "locale"
-)
-
 type contextKey struct{}
 
+// entry holds English source text plus translations. Prefer the Zh field for
+// Chinese; put further languages in Rest (empty Rest values fall back to En).
 type entry struct {
-	En string
-	Zh string
-	// Add more locale fields here as languages are introduced; text() falls
-	// back to En when the requested locale's string is empty.
+	En   string
+	Zh   string
+	Rest map[Locale]string
 }
 
 func (e entry) text(loc Locale) string {
 	switch loc {
+	case English:
+		return e.En
 	case Chinese:
-		return e.Zh
-	default:
-		return ""
+		if e.Zh != "" {
+			return e.Zh
+		}
 	}
+	if e.Rest != nil {
+		if s := e.Rest[loc]; s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 type template struct {
@@ -69,34 +67,19 @@ func T(ctx context.Context, key string, kv ...string) string {
 	return fill(lookup(LocaleOf(ctx), key), kv...)
 }
 
-// LocaleOf reads the locale middleware put on ctx, or Chinese when unset.
+// LocaleOf reads the locale middleware put on ctx, or DefaultLocale when unset.
 func LocaleOf(ctx context.Context) Locale {
 	if ctx != nil {
 		if loc, ok := ctx.Value(contextKey{}).(Locale); ok && loc != "" {
 			return loc
 		}
 	}
-	return Chinese
+	return DefaultLocale
 }
 
 // WithLocale stores loc on ctx for T / Localize / Fail.
 func WithLocale(ctx context.Context, loc Locale) context.Context {
 	return context.WithValue(ctx, contextKey{}, Parse(string(loc)))
-}
-
-// Parse maps a cookie / header / Accept-Language tag to en or zh.
-func Parse(raw string) Locale {
-	raw = strings.TrimSpace(strings.ToLower(raw))
-	if raw == "" {
-		return Chinese
-	}
-	if raw == "en" || strings.HasPrefix(raw, "en-") {
-		return English
-	}
-	if raw == "zh" || strings.HasPrefix(raw, "zh-") {
-		return Chinese
-	}
-	return Chinese
 }
 
 // Detect picks locale from the locale cookie, then Accept-Language.
@@ -110,7 +93,7 @@ func Detect(r *web.Request) Locale {
 		}
 		return Parse(al)
 	}
-	return Chinese
+	return DefaultLocale
 }
 
 // Localize rewrites catalog English (exact or filled from {placeholders}) into
@@ -155,15 +138,6 @@ func fallback(translated, english string) string {
 		return translated
 	}
 	return english
-}
-
-func fieldLabel(loc Locale, placeholder, value string) string {
-	if loc == Chinese && placeholder == "field" {
-		if label, ok := fieldLabels[value]; ok {
-			return label
-		}
-	}
-	return value
 }
 
 // Fail is web.Fail after translating validation / input error messages.

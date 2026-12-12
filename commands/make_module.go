@@ -44,7 +44,7 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	c.Info("Register it in bootstrap/app.go:")
 	c.Line(fmt.Sprintf("  module.Register(..., %s.Module)", pkg))
 	c.Info(fmt.Sprintf(`  import "app/modules/%s"`, pkg))
-	c.Info("Add zh strings in resources/js/lib/locales/zh.ts, then: go run . migrate")
+	c.Info("Add UI strings in resources/js/lib/locales/ (see catalog.ts), then: go run . migrate")
 	return nil
 }
 

@@ -121,8 +121,9 @@ var messages = map[string]entry{
 var byEnglish map[string]string
 var templates []template
 
-// fieldLabels maps English field words inside framework validation sentences.
-var fieldLabels = map[string]string{
+// fieldLabelsZh maps English field words inside framework validation sentences.
+// Wire into supported via localeDef.FieldLabels; add another map for a new language.
+var fieldLabelsZh = map[string]string{
 	"name": "名称", "email": "邮箱", "password": "密码", "slug": "标识",
 	"title": "标题", "body": "正文", "description": "描述", "code": "代码",
 	"phone": "手机号", "status": "状态", "note": "备注", "amount": "金额",
@@ -136,6 +137,7 @@ var fieldLabels = map[string]string{
 }
 
 func init() {
+	initLocales()
 	byEnglish = make(map[string]string, len(messages))
 	for key, e := range messages {
 		if e.En != "" && !strings.Contains(e.En, "{") {

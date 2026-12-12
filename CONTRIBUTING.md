@@ -19,7 +19,7 @@ Run the app with `laravel dev` (or `go run .` for the HTTP server alone).
 
 1. Match existing package layout: handlers stay CRUD-shaped, domain work goes in `actions/`, features that plug into menus/permissions belong in `modules/<name>/`.
 2. Read [docs/modules.md](docs/modules.md) before adding a module, and [docs/tenancy.md](docs/tenancy.md) before touching shared cache, rate-limit keys, or file paths — use `tenancy.Cache` / `tenancy.Key` / `tenancy.FilePath`.
-3. Prefer English UI source strings (keys in `resources/js/lib/locales/zh.ts`); add Chinese when you add user-visible text.
+3. Prefer English UI source strings (keys in `resources/js/lib/locales/*.ts`); add translations when you add user-visible text. New languages: one row in `locales/catalog.ts` + `internal/i18n/locales.go`.
 4. Add or extend feature tests under `tests/feature` for HTTP behaviour; keep jobs/listeners tested directly.
 5. Run:
 

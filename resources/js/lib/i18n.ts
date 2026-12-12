@@ -1,27 +1,48 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { zh } from '@/lib/locales/zh';
+import {
+    catalog,
+    defaultLocale,
+    htmlLangOf,
+    intlOf,
+    isLocale,
+    localeFromTag,
+    type Locale,
+} from '@/lib/locales/catalog';
 import { type Timezone, useTimezone } from '@/lib/timezone';
 
-export type Locale = 'en' | 'zh';
+export type { Locale } from '@/lib/locales/catalog';
+export { intlOf, localeOptions } from '@/lib/locales/catalog';
+
 export type Vars = Record<string, string | number>;
 export type Translate = (text: string, vars?: Vars) => string;
 
-type ModuleLocale = { zh?: Record<string, string> };
+type ModuleLocaleFile = Partial<Record<Locale, Record<string, string>>> & { default?: Record<string, string> };
 
-// Plugins keep their strings beside their Go code, in modules/<module>/zh.ts, so
-// removing a plugin's directory removes them too.
-const moduleLocales = Object.values(import.meta.glob<ModuleLocale>('/modules/*/zh.ts', { eager: true }));
+// Plugins keep locale files beside their Go code (modules/<name>/zh.ts). Any
+// file whose name is a registered locale code is merged into that dictionary.
+const moduleLocaleFiles = Object.entries(import.meta.glob<ModuleLocaleFile>('/modules/*/*.ts', { eager: true }));
+
+function buildDictionaries(): Record<Locale, Record<string, string>> {
+    const out = {} as Record<Locale, Record<string, string>>;
+    for (const id of Object.keys(catalog) as Locale[]) {
+        out[id] = { ...catalog[id].messages };
+    }
+    for (const [path, mod] of moduleLocaleFiles) {
+        const code = path.split('/').pop()?.replace(/\.ts$/, '');
+        if (!isLocale(code)) continue;
+        const extra = mod[code] ?? mod.default;
+        if (extra) Object.assign(out[code], extra);
+    }
+    return out;
+}
 
 /** English source strings are the keys; a missing translation falls back to the English text. */
-const dictionaries: Record<Locale, Record<string, string>> = {
-    en: {},
-    zh: Object.assign({}, zh, ...moduleLocales.map((locale) => locale.zh)),
-};
+const dictionaries = buildDictionaries();
 const storageKey = 'locale';
 const listeners = new Set<() => void>();
 let current: Locale = detect();
-if (typeof document !== 'undefined') document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
+if (typeof document !== 'undefined') document.documentElement.lang = htmlLangOf(current);
 
 function readCookie(name: string): string | null {
     if (typeof document === 'undefined') return null;
@@ -35,15 +56,15 @@ function writeLocaleCookie(locale: Locale) {
 }
 
 function detect(): Locale {
-    if (typeof window === 'undefined') return 'zh';
+    if (typeof window === 'undefined') return defaultLocale;
     const saved = window.localStorage.getItem(storageKey);
-    if (saved === 'en' || saved === 'zh') {
+    if (isLocale(saved)) {
         writeLocaleCookie(saved);
         return saved;
     }
     const cookie = readCookie('locale');
-    if (cookie === 'en' || cookie === 'zh') return cookie;
-    const locale = window.navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    if (isLocale(cookie)) return cookie;
+    const locale = localeFromTag(window.navigator.language);
     writeLocaleCookie(locale);
     return locale;
 }
@@ -57,7 +78,7 @@ export function setLocale(locale: Locale) {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(storageKey, locale);
         writeLocaleCookie(locale);
-        document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.lang = htmlLangOf(locale);
     }
     listeners.forEach((listener) => listener());
 }
@@ -84,7 +105,6 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     const exact = dictionaries[locale][text];
     if (exact !== undefined) return fill(exact, vars);
 
-    // No translation yet → English source (the key).
     return fill(text, vars);
 }
 
@@ -99,7 +119,7 @@ export function useT(): Translate {
 
 export function formatDateTime(locale: Locale, timezone: Timezone, value: string | null | undefined): string {
     if (!value) return '-';
-    return new Date(value).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    return new Date(value).toLocaleString(intlOf(locale), {
         timeZone: timezone,
         year: 'numeric',
         month: '2-digit',
@@ -132,7 +152,7 @@ const relativeUnits: [Intl.RelativeTimeFormatUnit, number][] = [
 /** How long ago (or until) value is, in the largest whole unit: "5 minutes ago", "5 分钟前". */
 export function formatRelative(locale: Locale, value: string, now: number): string {
     const seconds = Math.trunc((new Date(value).getTime() - now) / 1000);
-    const format = new Intl.RelativeTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { numeric: 'auto' });
+    const format = new Intl.RelativeTimeFormat(intlOf(locale), { numeric: 'auto' });
     for (const [unit, size] of relativeUnits) {
         if (Math.abs(seconds) >= size) return format.format(Math.trunc(seconds / size), unit);
     }

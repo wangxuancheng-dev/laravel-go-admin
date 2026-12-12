@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatAmount } from '@/lib/amount';
 import { useCurrencies } from '@/lib/currencies';
-import { useFormatDateTime, useLocale, useT } from '@/lib/i18n';
+import { intlOf, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { Currency } from '@/lib/currencies';
@@ -116,7 +116,7 @@ export default function WalletIndex({
     const locale = useLocale();
     const formatAmount = (amount: number, scale: number, currency: string) =>
         isCryptoCurrency(currency)
-            ? `${(amount / scale).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', { maximumFractionDigits: 6 })} ${currency}`
+            ? `${(amount / scale).toLocaleString(intlOf(locale), { maximumFractionDigits: 6 })} ${currency}`
             : formatFiat(amount, scale, currency);
     const canViewMedia = useCan()('media.view');
     const canTopUp = can_top_up || can_request_deposit;

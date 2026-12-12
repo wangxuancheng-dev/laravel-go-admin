@@ -2,7 +2,7 @@ import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useFormatDateTime, useLocale, useT } from '@/lib/i18n';
+import { intlOf, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 
 type Invoice = {
     id: string;
@@ -18,7 +18,7 @@ type Invoice = {
 function useFormatMoney() {
     const locale = useLocale();
     return (amount: number, currency: string) => {
-        const format = new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+        const format = new Intl.NumberFormat(intlOf(locale), {
             style: 'currency',
             currency: currency.toUpperCase(),
         });

@@ -28,7 +28,7 @@ export default defineConfig({
         // key in those objects so English UI strings look uniform.
         overrides: [
             {
-                files: ['**/locales/zh.ts', 'modules/*/zh.ts'],
+                files: ['**/locales/zh.ts', '**/locales/catalog.ts', 'modules/*/zh.ts'],
                 options: { quoteProps: 'consistent' },
             },
         ],

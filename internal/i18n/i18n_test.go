@@ -85,3 +85,28 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestEntryRest(t *testing.T) {
+	t.Parallel()
+
+	const ja Locale = "ja"
+	key := "test.rest_ja"
+	messages[key] = entry{
+		En:   "Hello.",
+		Rest: map[Locale]string{ja: "こんにちは。"},
+	}
+	byEnglish["Hello."] = key
+	t.Cleanup(func() {
+		delete(messages, key)
+		delete(byEnglish, "Hello.")
+	})
+
+	// ja is not in supported yet; put it on ctx directly (Parse would fall back).
+	ctx := context.WithValue(context.Background(), contextKey{}, ja)
+	if got := T(ctx, key); got != "こんにちは。" {
+		t.Fatalf("Rest T = %q", got)
+	}
+	if got := Localize(ctx, "Hello."); got != "こんにちは。" {
+		t.Fatalf("Rest Localize = %q", got)
+	}
+}

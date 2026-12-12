@@ -12,15 +12,17 @@ import {
     parseDateTimeLocalValue,
     parseDateValue,
 } from '@/lib/date-value';
-import { useLocale, useT, type Locale } from '@/lib/i18n';
+import { intlOf, useLocale, useT, type Locale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
+const dayPickerByLocale: Partial<Record<Locale, typeof enUS>> = { zh: zhCN };
+
 function dayPickerLocale(locale: Locale) {
-    return locale === 'zh' ? zhCN : enUS;
+    return dayPickerByLocale[locale] ?? enUS;
 }
 
 function displayDate(locale: Locale, date: Date): string {
-    return date.toLocaleDateString(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    return date.toLocaleDateString(intlOf(locale), {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
