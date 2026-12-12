@@ -3,20 +3,51 @@ import { useSyncExternalStore } from 'react';
 /** Supported display/filter zones. Values are IANA names; Asia/Shanghai is fixed UTC+8. */
 export type Timezone = 'UTC' | 'Asia/Shanghai';
 
-export const timezoneOptions: { id: Timezone; label: string }[] = [
-    { id: 'UTC', label: 'UTC' },
-    { id: 'Asia/Shanghai', label: 'UTC+8' },
-];
+type TimezoneDef = {
+    id: Timezone;
+    /** Compact label for the header switcher. */
+    label: string;
+    /** Label on Settings selects (usually the IANA name). */
+    settingsLabel: string;
+};
+
+/**
+ * Single registry for display + workspace default timezones. Add a row here
+ * when supporting another fixed-offset zone.
+ */
+export const timezoneCatalog: Record<Timezone, TimezoneDef> = {
+    UTC: { id: 'UTC', label: 'UTC', settingsLabel: 'UTC' },
+    'Asia/Shanghai': { id: 'Asia/Shanghai', label: 'UTC+8', settingsLabel: 'Asia/Shanghai' },
+};
+
+export const timezoneOptions: { id: Timezone; label: string }[] = (Object.values(timezoneCatalog) as TimezoneDef[]).map(
+    (def) => ({ id: def.id, label: def.label }),
+);
+
+/** Select options for Settings `default_timezone` (and similar). */
+export const timezoneSelectOptions: { value: Timezone; label: string }[] = (
+    Object.values(timezoneCatalog) as TimezoneDef[]
+).map((def) => ({ value: def.id, label: def.settingsLabel }));
+
+export const defaultTimezone: Timezone = 'Asia/Shanghai';
+
+export function isTimezone(value: string | null | undefined): value is Timezone {
+    return !!value && value in timezoneCatalog;
+}
+
+export function coerceTimezone(value?: string): Timezone {
+    return isTimezone(value) ? value : 'UTC';
+}
 
 const storageKey = 'timezone';
 const listeners = new Set<() => void>();
 let current: Timezone = detect();
 
 function detect(): Timezone {
-    if (typeof window === 'undefined') return 'Asia/Shanghai';
+    if (typeof window === 'undefined') return defaultTimezone;
     const saved = window.localStorage.getItem(storageKey);
-    if (saved === 'UTC' || saved === 'Asia/Shanghai') return saved;
-    return window.navigator.language.toLowerCase().startsWith('zh') ? 'Asia/Shanghai' : 'UTC';
+    if (isTimezone(saved)) return saved;
+    return window.navigator.language.toLowerCase().startsWith('zh') ? defaultTimezone : 'UTC';
 }
 
 export function getTimezone(): Timezone {
@@ -41,7 +72,7 @@ export function useTimezone(): Timezone {
 }
 
 export function timezoneLabel(timezone: Timezone): string {
-    return timezoneOptions.find((option) => option.id === timezone)?.label ?? timezone;
+    return timezoneCatalog[timezone]?.label ?? timezone;
 }
 
 /** Fixed offset suffix for the two supported zones (Shanghai has no DST). */

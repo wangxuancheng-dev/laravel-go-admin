@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/internal/i18n"
 )
 
 // listCategories is every category in order, with how many live articles it holds.
@@ -66,7 +67,7 @@ func CategoryStore(r *web.Request) *web.Response {
 	if failed := categoryFailure(saveCategory(r, &category, nil)); failed != nil {
 		return failed
 	}
-	inertia.Flash(r, "status", "Category created.")
+	i18n.Flash(r, "status", "articles.category_created")
 	return web.Back()
 }
 
@@ -83,7 +84,7 @@ func CategoryUpdate(r *web.Request) *web.Response {
 	if failed := categoryFailure(saveCategory(r, &category, values)); failed != nil {
 		return failed
 	}
-	inertia.Flash(r, "status", "Category updated.")
+	i18n.Flash(r, "status", "articles.category_updated")
 	return web.Back()
 }
 
@@ -102,7 +103,7 @@ func CategoryDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Category deleted. Its articles are now uncategorized.")
+	i18n.Flash(r, "status", "articles.category_deleted")
 	return web.Back()
 }
 

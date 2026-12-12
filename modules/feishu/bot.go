@@ -2,17 +2,16 @@ package feishu
 
 import (
 	"context"
-	"slices"
 	"strings"
 
-	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/notification"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/groupbot"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -30,69 +29,26 @@ const (
 	KeyBotSecret = "feishu_bot_secret"
 )
 
-func webhookKey(alert string) string { return suffixed(KeyBotWebhook, alert) }
-func secretKey(alert string) string  { return suffixed(KeyBotSecret, alert) }
-
-func suffixed(key, alert string) string {
-	if alert == "" {
-		return key
-	}
-	return key + "." + alert
-}
+var botKeys = groupbot.Keys{Webhook: KeyBotWebhook, Secret: KeyBotSecret}
 
 // Bot is the workspace's Feishu groups: team alerts such as a plan ending
 // are posted to the group set for their type, else to the default group, as
 // well as to each user.
-type Bot struct {
-	Webhook   string     `json:"webhook"`
-	HasSecret bool       `json:"has_secret"`
-	Alerts    []AlertBot `json:"alerts"`
-}
+type Bot = groupbot.Bot
 
 // AlertBot is the group for one alert type; an empty webhook uses the
 // default group.
-type AlertBot struct {
-	Alert     string `json:"alert"`
-	Webhook   string `json:"webhook"`
-	HasSecret bool   `json:"has_secret"`
-}
+type AlertBot = groupbot.AlertBot
 
 func loadBot(ctx context.Context, scope module.Scope) (Bot, error) {
-	values, err := settings.Map(ctx)
-	if err != nil {
-		return Bot{}, err
-	}
-	bot := Bot{Webhook: values[KeyBotWebhook], HasSecret: values[KeyBotSecret] != "", Alerts: []AlertBot{}}
-	for _, alert := range module.GroupAlerts(scope) {
-		bot.Alerts = append(bot.Alerts, AlertBot{
-			Alert:     alert,
-			Webhook:   values[webhookKey(alert)],
-			HasSecret: values[secretKey(alert)] != "",
-		})
-	}
-	return bot, nil
+	return groupbot.Load(ctx, scope, botKeys)
 }
 
 // loadRoutes returns where posts go for each alert in scope.
 func loadRoutes(ctx context.Context, scope module.Scope) (module.GroupRoutes, error) {
-	values, err := settings.Map(ctx)
-	if err != nil {
-		return module.GroupRoutes{}, err
-	}
-	routes := module.GroupRoutes{ByAlert: map[string]any{}}
-	if routes.Default, err = savedRoute(ctx, values, ""); err != nil {
-		return module.GroupRoutes{}, err
-	}
-	for _, alert := range module.GroupAlerts(scope) {
-		route, err := savedRoute(ctx, values, alert)
-		if err != nil {
-			return module.GroupRoutes{}, err
-		}
-		if route != nil {
-			routes.ByAlert[alert] = route
-		}
-	}
-	return routes, nil
+	return groupbot.LoadRoutes(ctx, scope, botKeys, func(webhook, secret string) any {
+		return feishuplugin.BotRoute{Webhook: webhook, Secret: secret}
+	})
 }
 
 func workspaceRoutes(ctx context.Context) (module.GroupRoutes, error) {
@@ -101,22 +57,6 @@ func workspaceRoutes(ctx context.Context) (module.GroupRoutes, error) {
 
 func operatorRoutes(ctx context.Context) (module.GroupRoutes, error) {
 	return loadRoutes(ctx, module.Platform)
-}
-
-// savedRoute returns the group saved for alert ("" for the default), or nil.
-func savedRoute(ctx context.Context, values map[string]string, alert string) (any, error) {
-	route := feishuplugin.BotRoute{Webhook: values[webhookKey(alert)]}
-	if route.Webhook == "" {
-		return nil, nil
-	}
-	if sealed := values[secretKey(alert)]; sealed != "" {
-		secret, err := crypt.DecryptString(ctx, sealed)
-		if err != nil {
-			return nil, err
-		}
-		route.Secret = secret
-	}
-	return route, nil
 }
 
 // BotForm leaves a saved secret alone when its Secret is empty, so the page
@@ -160,41 +100,13 @@ func validWebhook(_ context.Context, field validation.Field) error {
 }
 
 func saveBot(ctx context.Context, form *BotForm, scope module.Scope) error {
-	values := map[string]string{}
-	if err := putGroup(ctx, values, "", form.Webhook, form.Secret, form.ClearSecret); err != nil {
-		return err
+	alerts := make([]groupbot.AlertInput, len(form.Alerts))
+	for i, a := range form.Alerts {
+		alerts[i] = groupbot.AlertInput{Alert: a.Alert, Webhook: a.Webhook, Secret: a.Secret}
 	}
-	known := module.GroupAlerts(scope)
-	for _, alert := range known {
-		values[webhookKey(alert)], values[secretKey(alert)] = "", ""
-	}
-	for _, a := range form.Alerts {
-		if !slices.Contains(known, a.Alert) {
-			continue
-		}
-		delete(values, secretKey(a.Alert))
-		if err := putGroup(ctx, values, a.Alert, a.Webhook, a.Secret, false); err != nil {
-			return err
-		}
-	}
-	return settings.PutMany(ctx, values)
-}
-
-// putGroup sets one group's values, keeping its saved secret unless a new
-// one is given, it's cleared, or the group is.
-func putGroup(ctx context.Context, values map[string]string, alert, webhook, secret string, clearSecret bool) error {
-	values[webhookKey(alert)] = webhook
-	switch {
-	case webhook == "" || clearSecret:
-		values[secretKey(alert)] = ""
-	case secret != "":
-		sealed, err := crypt.EncryptString(ctx, secret)
-		if err != nil {
-			return err
-		}
-		values[secretKey(alert)] = sealed
-	}
-	return nil
+	return groupbot.Save(ctx, scope, botKeys, groupbot.SaveInput{
+		Webhook: form.Webhook, Secret: form.Secret, ClearSecret: form.ClearSecret, Alerts: alerts,
+	})
 }
 
 func UpdateBot(r *web.Request) *web.Response {
@@ -215,7 +127,7 @@ func UpdateBot(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, botChanges(before), botChanges(after))
-	inertia.Flash(r, "status", "Feishu group saved.")
+	i18n.Flash(r, "status", "feishu.group_saved")
 	return redirectSettings(r)
 }
 
@@ -228,18 +140,18 @@ func StoreBotTest(r *web.Request) *web.Response {
 	}
 	groups := routes.All()
 	if len(groups) == 0 {
-		inertia.Flash(r, "error", "Save a Feishu group webhook first.")
+		i18n.Flash(r, "error", "feishu.webhook_required")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: botMessage("Test message", strings.TrimSpace(site+" can post to this group."))}
 	for _, route := range groups {
 		if err := notification.Send(r, notice, notification.Routes{feishuplugin.BotChannelName: route}); err != nil {
-			inertia.Flash(r, "error", "Feishu refused the message: "+err.Error())
+			i18n.Flash(r, "error", "feishu.message_refused", "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	inertia.Flash(r, "status", "Test message sent.")
+	i18n.Flash(r, "status", "integrations.test_message_sent")
 	return redirectSettings(r)
 }
 
@@ -251,12 +163,7 @@ func redirectSettings(r *web.Request) *web.Response {
 }
 
 func botChanges(bot Bot) map[string]any {
-	changes := map[string]any{KeyBotWebhook: bot.Webhook, "feishu_bot_signed": bot.HasSecret}
-	for _, a := range bot.Alerts {
-		changes[webhookKey(a.Alert)] = a.Webhook
-		changes["feishu_bot_signed."+a.Alert] = a.HasSecret
-	}
-	return changes
+	return groupbot.Changes(bot, botKeys, "feishu_bot_signed")
 }
 
 // botChannel posts team alerts to the workspace's groups, and platform
@@ -274,16 +181,17 @@ func botMessage(title, body string) feishuplugin.BotMessage {
 
 func botSectionFor(scope module.Scope) module.Section {
 	return module.Section{
-		Page: "settings",
+		Page:  "settings",
+		Label: "Feishu",
 		Props: func(r *web.Request) (any, error) {
 			bot, err := loadBot(r, scope)
 			if err != nil {
 				return nil, err
 			}
 			if !authz.Can(r, "settings.manage") {
-				bot.Webhook = masked(bot.Webhook)
+				bot.Webhook = groupbot.MaskWebhook(bot.Webhook)
 				for i := range bot.Alerts {
-					bot.Alerts[i].Webhook = masked(bot.Alerts[i].Webhook)
+					bot.Alerts[i].Webhook = groupbot.MaskWebhook(bot.Alerts[i].Webhook)
 				}
 			}
 			return map[string]any{"bot": bot}, nil
@@ -293,10 +201,3 @@ func botSectionFor(scope module.Scope) module.Section {
 
 var botSection = botSectionFor(module.Tenant)
 var platformBotSection = botSectionFor(module.Platform)
-
-func masked(webhook string) string {
-	if webhook == "" {
-		return ""
-	}
-	return "********"
-}

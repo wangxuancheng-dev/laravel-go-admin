@@ -267,7 +267,8 @@ func chatMessage(title, body string) telegramplugin.Message {
 
 func chatSectionFor(scope module.Scope) module.Section {
 	return module.Section{
-		Page: "settings",
+		Page:  "settings",
+		Label: "Telegram",
 		Props: func(r *web.Request) (any, error) {
 			chat, err := loadChat(r, scope)
 			if err != nil {

@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/internal/i18n"
 )
 
 // listFolders is every folder by name, with how many live files it holds.
@@ -46,7 +47,7 @@ func FolderStore(r *web.Request) *web.Response {
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Folder created.")
+	i18n.Flash(r, "status", "media.folder_created")
 	return web.Back()
 }
 
@@ -64,7 +65,7 @@ func FolderUpdate(r *web.Request) *web.Response {
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Folder renamed.")
+	i18n.Flash(r, "status", "media.folder_renamed")
 	return web.Back()
 }
 
@@ -83,7 +84,7 @@ func FolderDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Folder deleted. Its files are now in no folder.")
+	i18n.Flash(r, "status", "media.folder_deleted")
 	return web.RedirectRoute("media.index")
 }
 

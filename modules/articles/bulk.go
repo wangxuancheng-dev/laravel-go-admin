@@ -2,7 +2,6 @@ package articles
 
 import (
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -10,6 +9,7 @@ import (
 
 	"app/authz"
 	"app/events"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 )
 
@@ -41,7 +41,7 @@ func BulkPublish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		inertia.Flash(r, "error", "No matching articles to update.")
+		i18n.Flash(r, "error", "articles.bulk_none_update")
 		return web.Back()
 	}
 
@@ -53,7 +53,7 @@ func BulkPublish(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Article: article})
 	}
 
-	inertia.Flash(r, "status", "Articles updated.")
+	i18n.Flash(r, "status", "articles.updated")
 	return web.Back()
 }
 
@@ -81,7 +81,7 @@ func BulkCategorize(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		inertia.Flash(r, "error", "No matching articles to update.")
+		i18n.Flash(r, "error", "articles.bulk_none_update")
 		return web.Back()
 	}
 
@@ -93,7 +93,7 @@ func BulkCategorize(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Article: article})
 	}
 
-	inertia.Flash(r, "status", "Articles updated.")
+	i18n.Flash(r, "status", "articles.updated")
 	return web.Back()
 }
 
@@ -108,7 +108,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		inertia.Flash(r, "error", "No matching articles to delete.")
+		i18n.Flash(r, "error", "articles.bulk_none_delete")
 		return web.Back()
 	}
 
@@ -118,7 +118,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		}
 	}
 
-	inertia.Flash(r, "status", "Articles moved to trash.")
+	i18n.Flash(r, "status", "articles.trashed_bulk")
 	return web.Back()
 }
 

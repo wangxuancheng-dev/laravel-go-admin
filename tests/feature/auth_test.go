@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"testing"
 	"time"
@@ -10,7 +11,7 @@ import (
 	"go.laravel.com/httpclienttest"
 
 	"app/database/factories"
-	"app/internal/captcha"
+	"app/internal/i18n"
 	"app/models"
 	"app/tests"
 )
@@ -46,7 +47,7 @@ func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *tes
 	turnstile := httpclienttest.New(client).
 		Respond("challenges.cloudflare.com/*", httpclienttest.FailedConnection())
 	client.PostJSON("/login", login).
-		AssertInvalidMessage("captcha_token", captcha.ErrUnavailable.Error()).AssertGuest()
+		AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_unavailable")).AssertGuest()
 	turnstile.AssertSentCount(2)
 }
 
@@ -57,7 +58,7 @@ func TestLoginRejectsACaptchaTheProviderTurnsDown(t *testing.T) {
 	httpclienttest.New(client).
 		Respond("challenges.cloudflare.com/*", httpclienttest.JSON(map[string]any{"success": false}))
 	client.PostJSON("/login", login).
-		AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error()).AssertGuest()
+		AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_failed")).AssertGuest()
 }
 
 func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {

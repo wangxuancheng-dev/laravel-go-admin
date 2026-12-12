@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/internal/captcha"
+	"app/internal/i18n"
 )
 
 var (
@@ -87,7 +89,7 @@ func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
 
 	client.PostJSON("/login", login).AssertRedirect("/dashboard").AssertAuthenticatedAs(&admin)
 	client.NewBrowser().PostJSON("/login", login).
-		AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error()).AssertGuest()
+		AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_failed")).AssertGuest()
 }
 
 func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
@@ -98,7 +100,7 @@ func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
 
 	client.NewBrowser().PostJSON(acmeURL+"/login", login).AssertInvalid("email").AssertValid("captcha_token")
 	client.NewBrowser().PostJSON(platformURL+"/login", login).
-		AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error())
+		AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_failed"))
 }
 
 func TestALTCHARejectsMissingWrongForgedAndExpiredSolutions(t *testing.T) {
@@ -118,12 +120,12 @@ func TestALTCHARejectsMissingWrongForgedAndExpiredSolutions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client.PostJSON("/login", map[string]any{
 				"email": "admin@example.com", "password": "Admin123", "captcha_token": token,
-			}).AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error()).AssertGuest()
+			}).AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_failed")).AssertGuest()
 		})
 	}
 
 	client.Travel(2 * time.Hour)
 	client.PostJSON("/login", map[string]any{
 		"email": "admin@example.com", "password": "Admin123", "captcha_token": good,
-	}).AssertInvalidMessage("captcha_token", captcha.ErrFailed.Error()).AssertGuest()
+	}).AssertInvalidMessage("captcha_token", i18n.T(context.Background(), "auth.captcha_failed")).AssertGuest()
 }

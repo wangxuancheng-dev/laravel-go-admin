@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/tenancy"
 )
@@ -60,7 +61,7 @@ func Store(r *web.Request) *web.Response {
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -71,7 +72,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		if actions.IsBadCredentials(err) {
 			_ = rate.Hit(r, key, limit)
-			return web.Invalid("email", "These credentials do not match our records.")
+			return i18n.Invalid(r, "email", "auth.credentials")
 		}
 		if actions.IsUnverifiedEmail(err) {
 			return web.Invalid("email", "Verify your email address before issuing an API token.")

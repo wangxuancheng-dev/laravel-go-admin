@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 
 /** A part a module adds to a console page, as the server sends it (module.SectionProps). */
-export type Section = { module: string; props: Record<string, unknown> };
+export type Section = { module: string; label?: string; props: Record<string, unknown> };
 
 // Each plugin keeps its sections beside its Go code, in
 // modules/<module>/<page>.tsx, so removing its directory removes them.

@@ -170,7 +170,7 @@ func Create(r *web.Request) *web.Response {
 func refuseOverLimit(r *web.Request) *web.Response {
 	err := actions.CheckUserLimit(r)
 	if errors.Is(err, actions.ErrUserLimit) {
-		inertia.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
+		i18n.Flash(r, "error", "users.plan_limit")
 		return web.Redirect(tenancy.Path(r, "/users"))
 	}
 	if err != nil {
@@ -200,7 +200,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name})
 
-	inertia.Flash(r, "status", "User created.")
+	i18n.Flash(r, "status", "users.created")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -241,7 +241,7 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	inertia.Flash(r, "status", "User updated.")
+	i18n.Flash(r, "status", "users.updated")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -264,7 +264,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "User moved to trash.")
+	i18n.Flash(r, "status", "users.trashed")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 

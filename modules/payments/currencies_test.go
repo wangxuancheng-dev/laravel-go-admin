@@ -21,4 +21,7 @@ func TestKnownCurrency(t *testing.T) {
 	if got := DefaultScale("USDT-TRC20"); got != 1_000_000 {
 		t.Fatalf("USDT scale = %d", got)
 	}
+	if !IsCryptoCurrency("usdt-trc20") || IsCryptoCurrency("CNY") {
+		t.Fatal("expected crypto kind only on USDT codes")
+	}
 }

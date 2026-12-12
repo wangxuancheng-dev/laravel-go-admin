@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/modules/media"
 	"app/modules/settings"
 )
@@ -157,7 +159,7 @@ func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
 
 	as.Delete("/media/"+fileID).
 		AssertRedirect("/media").
-		AssertFlash("error", "This file is still in use and can't be moved to trash.")
+		AssertFlash("error", i18n.T(context.Background(), "media.in_use_no_trash"))
 
 	as.Put("/settings", url.Values{
 		"site_name":        {"Acme Console"},

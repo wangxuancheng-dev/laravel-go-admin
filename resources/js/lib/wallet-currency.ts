@@ -1,10 +1,8 @@
-import type { Currency } from '@/lib/currencies';
+import { isCryptoCurrency, type Currency } from '@/lib/currencies';
 
 export type WalletCurrencyChoice = { currency: string; scale: number };
 
-export function isCryptoCurrency(code: string): boolean {
-    return ['USDT-TRC20', 'USDT-ERC20'].includes(code.toUpperCase());
-}
+export { isCryptoCurrency };
 
 /** Default wallet choices from the shared payments.Currencies list. */
 export function walletCurrencyChoices(currencies: Currency[] = []): WalletCurrencyChoice[] {

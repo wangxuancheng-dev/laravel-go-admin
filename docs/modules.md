@@ -72,7 +72,7 @@ var Module = module.Module{
 | `Module.APIScopes` | Public scopes API client keys may request for the module's routes, and the permissions each grants (`internal/apiscope` collects them). |
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
-| `Listeners` | Event listeners (`laravel.Listen(fn)`) added to `listeners.All` at boot, for a feature module that reacts to another's events (orders and billing listen to `payments.Paid`). |
+| `Listeners` | Event listeners (`laravel.Listen(fn)`) merged at boot for a feature module that reacts to another's events (orders and wallet listen to `payments.Paid`). Prefer this over `listeners.All` for domain reactions. |
 | `Module.WebMiddleware` | Web middleware after staff auth loads and before Inertia share (visitor sessions, request-scoped loaders). Prefer this over editing `bootstrap/app.go` for each feature. |
 | `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map over its defaults. Return only keys this module owns (e.g. `payments` → `currencies`, `settings` → `name` / `logo_url`, `members` → `member_auth`). |
 | `Module.Jobs` | Queued job types; bootstrap merges them into the app job list (with `tenancy.CheckJobs`). |
@@ -199,10 +199,11 @@ Settings → Image watermark sets the text (empty means the site name), position
 
 ## Domain events
 
-A module announces its changes as plain structs next to its model (`modules/articles/events.go`), and handlers call `events.Publish(r, articles.Created{Article: article})` once the change is saved. `Publish` reports a failing listener instead of failing the request. Side effects live in `listeners/`, never in the handler:
+A module announces its changes as plain structs next to its model (`modules/articles/events.go`), and handlers call `events.Publish(r, articles.Created{Article: article})` once the change is saved. `Publish` reports a failing listener instead of failing the request. Side effects live in listeners, never in the handler:
 
 - An event that implements `events.Webhook` (`WebhookEvent()` + `WebhookPayload()`) reaches subscribed endpoints through `listeners.DeliverWebhooks`. Add those two methods and the event becomes a webhook, with no other wiring.
-- New listeners go in `listeners.All`. Laravel doesn't discover them, so a listener left out of that list never runs.
+- Domain reactions that belong to a feature module (orders/wallet reacting to `payments.Paid`, …) go on that module's `Module.Listeners`; bootstrap merges them at boot.
+- Cross-cutting infra (webhooks delivery, welcome mail, failed-operation notify) stays in `listeners.All`. Laravel doesn't discover listeners, so one left out of both places never runs.
 
 Tests assert the event with `eventtest.New(client, eventtest.Only(...))` and call the listener directly with `client.Context()`.
 

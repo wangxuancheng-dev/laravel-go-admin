@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/modules/articles"
 	"app/modules/media"
@@ -82,7 +84,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 
 	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
 		AssertRedirect("/media").
-		AssertFlash("error", "This file is still in use and can't be moved to trash.")
+		AssertFlash("error", i18n.T(context.Background(), "media.in_use_no_trash"))
 	alive, err := model.Query[media.MediaFile]().Find(client.Context(), file.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +104,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 
 	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
 		AssertRedirect("/media").
-		AssertFlash("status", "File moved to trash.")
+		AssertFlash("status", i18n.T(context.Background(), "media.trashed"))
 }
 
 func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {

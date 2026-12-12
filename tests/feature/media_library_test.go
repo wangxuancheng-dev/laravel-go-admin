@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"image"
 	"image/color"
@@ -23,6 +24,7 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/modules/media"
 )
@@ -143,7 +145,7 @@ func TestEditingAFile(t *testing.T) {
 
 	as.Put(mediaPath(file.ID, ""), url.Values{
 		"name": {"Spring banner"}, "alt": {"Tulips in a field"}, "folder_id": {strconv.FormatInt(folder.ID, 10)},
-	}).AssertOK().AssertFlash("status", "File updated.")
+	}).AssertOK().AssertFlash("status", i18n.T(context.Background(), "media.updated"))
 	client.AssertDatabaseHas("media_files", db.Values{
 		"id": file.ID, "name": "Spring banner", "alt": "Tulips in a field", "folder_id": folder.ID, "visibility": "public",
 	})
@@ -219,14 +221,14 @@ func TestBulkActions(t *testing.T) {
 	}
 	as.PostJSON("/media/bulk-update", map[string]any{"ids": ids, "visibility": "private"}).
 		AssertOK().
-		AssertFlash("error", "Files in use stay public and were skipped.")
+		AssertFlash("error", i18n.T(context.Background(), "media.bulk_skipped_in_use_public"))
 	if n, _ := model.Query[media.MediaFile]().Where("visibility", "=", "private").Count(ctx); n != 2 {
 		t.Fatalf("%d files private, want 2", n)
 	}
 
 	as.PostJSON("/media/bulk-destroy", map[string]any{"ids": ids}).
 		AssertOK().
-		AssertFlash("error", "Files still in use were skipped.")
+		AssertFlash("error", i18n.T(context.Background(), "media.bulk_skipped_in_use"))
 	trashed := func() int {
 		n, _ := model.Query[media.MediaFile]().Scope(softdelete.OnlyTrashed[media.MediaFile]).Count(ctx)
 		return n
@@ -234,8 +236,8 @@ func TestBulkActions(t *testing.T) {
 	if trashed() != 2 {
 		t.Fatalf("%d trashed, want 2", trashed())
 	}
-	as.PostJSON("/media/bulk-restore", map[string]any{"ids": ids[:1]}).AssertOK().AssertFlash("status", "Files restored.")
-	as.PostJSON("/media/bulk-force-destroy", map[string]any{"ids": ids}).AssertOK().AssertFlash("status", "Files permanently deleted.")
+	as.PostJSON("/media/bulk-restore", map[string]any{"ids": ids[:1]}).AssertOK().AssertFlash("status", i18n.T(context.Background(), "media.bulk_restored"))
+	as.PostJSON("/media/bulk-force-destroy", map[string]any{"ids": ids}).AssertOK().AssertFlash("status", i18n.T(context.Background(), "media.bulk_force_deleted"))
 	if trashed() != 0 {
 		t.Fatal("trashed files are gone")
 	}
@@ -382,7 +384,7 @@ func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
 	replacement := largePNG(t, 1500, 600)
 	as.Upload(mediaPath(file.ID, "/replacement"), nil, webtest.File{Field: "file", Name: "new.png", Content: replacement}).
 		AssertOK().
-		AssertFlash("status", "File replaced.")
+		AssertFlash("status", i18n.T(context.Background(), "media.replaced"))
 	replaced, err := model.Query[media.MediaFile]().Where("id", "=", file.ID).First(ctx)
 	if err != nil {
 		t.Fatal(err)

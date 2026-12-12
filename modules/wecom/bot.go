@@ -2,16 +2,16 @@ package wecom
 
 import (
 	"context"
-	"slices"
 	"strings"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/notification"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/groupbot"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -20,60 +20,35 @@ import (
 	wecomplugin "plugins/wecom"
 )
 
-// KeyBotWebhook is the default group's webhook; KeyBotWebhook + "." + an
-// alert type is that alert's own group.
-const KeyBotWebhook = "wecom_bot_webhook"
+const (
+	// KeyBotWebhook is the default group's webhook; KeyBotWebhook + "." +
+	// an alert type is that alert's own group.
+	KeyBotWebhook = "wecom_bot_webhook"
+	// KeyBotSecret holds a group's signing secret encrypted with APP_KEY,
+	// under the same suffix as its webhook.
+	KeyBotSecret = "wecom_bot_secret"
+)
 
-func webhookKey(alert string) string {
-	if alert == "" {
-		return KeyBotWebhook
-	}
-	return KeyBotWebhook + "." + alert
-}
+var botKeys = groupbot.Keys{Webhook: KeyBotWebhook, Secret: KeyBotSecret}
 
 // Bot is the workspace's WeCom groups: team alerts such as a plan ending are
 // posted to the group set for their type, else to the default group, as well
 // as to each user.
-type Bot struct {
-	Webhook string     `json:"webhook"`
-	Alerts  []AlertBot `json:"alerts"`
-}
+type Bot = groupbot.Bot
 
 // AlertBot is the group for one alert type; an empty webhook uses the
 // default group.
-type AlertBot struct {
-	Alert   string `json:"alert"`
-	Webhook string `json:"webhook"`
-}
+type AlertBot = groupbot.AlertBot
 
 func loadBot(ctx context.Context, scope module.Scope) (Bot, error) {
-	values, err := settings.Map(ctx)
-	if err != nil {
-		return Bot{}, err
-	}
-	bot := Bot{Webhook: values[KeyBotWebhook], Alerts: []AlertBot{}}
-	for _, alert := range module.GroupAlerts(scope) {
-		bot.Alerts = append(bot.Alerts, AlertBot{Alert: alert, Webhook: values[webhookKey(alert)]})
-	}
-	return bot, nil
+	return groupbot.Load(ctx, scope, botKeys)
 }
 
 // loadRoutes returns where posts go for each alert in scope.
 func loadRoutes(ctx context.Context, scope module.Scope) (module.GroupRoutes, error) {
-	values, err := settings.Map(ctx)
-	if err != nil {
-		return module.GroupRoutes{}, err
-	}
-	routes := module.GroupRoutes{ByAlert: map[string]any{}}
-	if webhook := values[KeyBotWebhook]; webhook != "" {
-		routes.Default = wecomplugin.BotRoute{Webhook: webhook}
-	}
-	for _, alert := range module.GroupAlerts(scope) {
-		if webhook := values[webhookKey(alert)]; webhook != "" {
-			routes.ByAlert[alert] = wecomplugin.BotRoute{Webhook: webhook}
-		}
-	}
-	return routes, nil
+	return groupbot.LoadRoutes(ctx, scope, botKeys, func(webhook, _ string) any {
+		return wecomplugin.BotRoute{Webhook: webhook}
+	})
 }
 
 func workspaceRoutes(ctx context.Context) (module.GroupRoutes, error) {
@@ -117,18 +92,11 @@ func validWebhook(_ context.Context, field validation.Field) error {
 }
 
 func saveBot(ctx context.Context, form *BotForm, scope module.Scope) error {
-	values := map[string]string{KeyBotWebhook: form.Webhook}
-	known := module.GroupAlerts(scope)
-	for _, alert := range known {
-		values[webhookKey(alert)] = ""
+	alerts := make([]groupbot.AlertInput, len(form.Alerts))
+	for i, a := range form.Alerts {
+		alerts[i] = groupbot.AlertInput{Alert: a.Alert, Webhook: a.Webhook}
 	}
-	for _, a := range form.Alerts {
-		if !slices.Contains(known, a.Alert) {
-			continue
-		}
-		values[webhookKey(a.Alert)] = a.Webhook
-	}
-	return settings.PutMany(ctx, values)
+	return groupbot.Save(ctx, scope, botKeys, groupbot.SaveInput{Webhook: form.Webhook, Alerts: alerts})
 }
 
 func UpdateBot(r *web.Request) *web.Response {
@@ -149,7 +117,7 @@ func UpdateBot(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, botChanges(before), botChanges(after))
-	inertia.Flash(r, "status", "WeCom group saved.")
+	i18n.Flash(r, "status", "wecom.group_saved")
 	return redirectSettings(r)
 }
 
@@ -162,18 +130,18 @@ func StoreBotTest(r *web.Request) *web.Response {
 	}
 	groups := routes.All()
 	if len(groups) == 0 {
-		inertia.Flash(r, "error", "Save a WeCom group webhook first.")
+		i18n.Flash(r, "error", "wecom.webhook_required")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: botMessage("Test message", strings.TrimSpace(site+" can post to this group."))}
 	for _, route := range groups {
 		if err := notification.Send(r, notice, notification.Routes{wecomplugin.BotChannelName: route}); err != nil {
-			inertia.Flash(r, "error", "WeCom refused the message: "+err.Error())
+			i18n.Flash(r, "error", "wecom.message_refused", "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	inertia.Flash(r, "status", "Test message sent.")
+	i18n.Flash(r, "status", "integrations.test_message_sent")
 	return redirectSettings(r)
 }
 
@@ -185,11 +153,7 @@ func redirectSettings(r *web.Request) *web.Response {
 }
 
 func botChanges(bot Bot) map[string]any {
-	changes := map[string]any{KeyBotWebhook: bot.Webhook}
-	for _, a := range bot.Alerts {
-		changes[webhookKey(a.Alert)] = a.Webhook
-	}
-	return changes
+	return groupbot.Changes(bot, botKeys, "wecom_bot_signed")
 }
 
 // botChannel posts team alerts to the workspace's groups, and platform
@@ -207,16 +171,17 @@ func botMessage(title, body string) wecomplugin.BotMessage {
 
 func botSectionFor(scope module.Scope) module.Section {
 	return module.Section{
-		Page: "settings",
+		Page:  "settings",
+		Label: "WeCom",
 		Props: func(r *web.Request) (any, error) {
 			bot, err := loadBot(r, scope)
 			if err != nil {
 				return nil, err
 			}
 			if !authz.Can(r, "settings.manage") {
-				bot.Webhook = masked(bot.Webhook)
+				bot.Webhook = groupbot.MaskWebhook(bot.Webhook)
 				for i := range bot.Alerts {
-					bot.Alerts[i].Webhook = masked(bot.Alerts[i].Webhook)
+					bot.Alerts[i].Webhook = groupbot.MaskWebhook(bot.Alerts[i].Webhook)
 				}
 			}
 			return map[string]any{"bot": bot}, nil
@@ -226,10 +191,3 @@ func botSectionFor(scope module.Scope) module.Section {
 
 var botSection = botSectionFor(module.Tenant)
 var platformBotSection = botSectionFor(module.Platform)
-
-func masked(webhook string) string {
-	if webhook == "" {
-		return ""
-	}
-	return "********"
-}

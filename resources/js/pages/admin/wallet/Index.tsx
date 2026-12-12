@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFormatAmount } from '@/lib/amount';
 import { useCurrencies } from '@/lib/currencies';
-import { intlOf, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
+import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { Currency } from '@/lib/currencies';
@@ -112,12 +112,7 @@ export default function WalletIndex({
     const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
-    const formatFiat = useFormatAmount();
-    const locale = useLocale();
-    const formatAmount = (amount: number, scale: number, currency: string) =>
-        isCryptoCurrency(currency)
-            ? `${(amount / scale).toLocaleString(intlOf(locale), { maximumFractionDigits: 6 })} ${currency}`
-            : formatFiat(amount, scale, currency);
+    const formatAmount = useFormatAmount();
     const canViewMedia = useCan()('media.view');
     const canTopUp = can_top_up || can_request_deposit;
     const [topUpOpen, setTopUpOpen] = useState(false);
@@ -133,8 +128,8 @@ export default function WalletIndex({
             scale: choice.scale,
             amount: Number(data.amount) || 0,
             note: data.note,
-            reference: isCryptoCurrency(choice.currency) ? '' : data.reference,
-            tx_hash: isCryptoCurrency(choice.currency) ? data.tx_hash : '',
+            reference: isCryptoCurrency(choice.currency, currencies) ? '' : data.reference,
+            tx_hash: isCryptoCurrency(choice.currency, currencies) ? data.tx_hash : '',
             proof_media_id: data.proof_media_id,
         };
     });
@@ -147,10 +142,12 @@ export default function WalletIndex({
             scale: choice.scale,
             amount: Number(data.amount) || 0,
             note: data.note,
-            reference: isCryptoCurrency(choice.currency) || data.payout_account_id ? '' : data.reference,
-            address: isCryptoCurrency(choice.currency) ? data.address : '',
+            reference: isCryptoCurrency(choice.currency, currencies) || data.payout_account_id ? '' : data.reference,
+            address: isCryptoCurrency(choice.currency, currencies) ? data.address : '',
             payout_account_id:
-                !isCryptoCurrency(choice.currency) && data.payout_account_id ? Number(data.payout_account_id) : null,
+                !isCryptoCurrency(choice.currency, currencies) && data.payout_account_id
+                    ? Number(data.payout_account_id)
+                    : null,
             proof_media_id: data.proof_media_id,
         };
     });
@@ -159,9 +156,9 @@ export default function WalletIndex({
         () => walletCurrencyOptions([...accounts, ...limits], currencies),
         [accounts, limits, currencies],
     );
-    const depositCrypto = isCryptoCurrency(parseWalletCurrencyKey(depositForm.data.currency_key).currency);
+    const depositCrypto = isCryptoCurrency(parseWalletCurrencyKey(depositForm.data.currency_key).currency, currencies);
     const withdrawCurrency = parseWalletCurrencyKey(withdrawForm.data.currency_key).currency;
-    const withdrawCrypto = isCryptoCurrency(withdrawCurrency);
+    const withdrawCrypto = isCryptoCurrency(withdrawCurrency, currencies);
     const savedAccounts = payout_accounts.filter((a) => a.currency === withdrawCurrency);
     function defaultPayout(key: string) {
         return (

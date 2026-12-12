@@ -15,6 +15,7 @@ import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { scrollMainToId } from '@/lib/scroll-main';
+import { coerceTimezone, timezoneSelectOptions } from '@/lib/timezone';
 import { cn, useBase, useCan } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -24,28 +25,6 @@ type SettingsMap = {
     default_timezone: string;
     logo_media_id?: string;
 };
-
-const timezoneOptions = [
-    { value: 'UTC', label: 'UTC' },
-    { value: 'Asia/Shanghai', label: 'Asia/Shanghai' },
-] as const;
-
-function coerceTimezone(value?: string) {
-    return timezoneOptions.some((option) => option.value === value) ? value! : 'UTC';
-}
-
-const settingsModuleLabels: Record<string, string> = {
-    sms: 'SMS',
-    smtp: 'SMTP',
-    feishu: 'Feishu',
-    dingtalk: 'DingTalk',
-    wecom: 'WeCom',
-    telegram: 'Telegram',
-};
-
-function settingsModuleLabel(moduleName: string) {
-    return settingsModuleLabels[moduleName] ?? moduleName;
-}
 
 function parseLogoID(raw?: string): number | null {
     if (!raw) return null;
@@ -158,7 +137,7 @@ export default function SettingsEdit({
         ...(watermarkEnabled ? [{ id: 'settings-watermark', label: t('Image watermark') }] : []),
         ...sections.map((section) => ({
             id: moduleSectionId('settings', section.module),
-            label: t(settingsModuleLabel(section.module)),
+            label: t(section.label || section.module),
         })),
     ];
 
@@ -313,9 +292,9 @@ export default function SettingsEdit({
                                 label={t('Default timezone')}
                                 disabled={!editable}
                                 value={form.data.default_timezone}
-                                onChange={(value) => form.setData('default_timezone', value)}
+                                onChange={(value) => form.setData('default_timezone', coerceTimezone(value))}
                                 error={form.errors.default_timezone}
-                                options={[...timezoneOptions]}
+                                options={[...timezoneSelectOptions]}
                             />
                         </CardContent>
                     </Card>

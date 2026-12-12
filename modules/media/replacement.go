@@ -3,12 +3,12 @@ package media
 import (
 	"errors"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/softdelete"
 )
 
@@ -34,7 +34,7 @@ func ReplacementStore(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.JSON(present(r, file))
 	}
-	inertia.Flash(r, "status", "File replaced.")
+	i18n.Flash(r, "status", "media.replaced")
 	return web.Back()
 }
 

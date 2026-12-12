@@ -41,9 +41,15 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	c.Info(fmt.Sprintf("Created modules/%s and resources/js/pages/admin/%s/Index.tsx", pkg, pkg))
-	c.Info("Register it in bootstrap/app.go:")
-	c.Line(fmt.Sprintf("  module.Register(..., %s.Module)", pkg))
-	c.Info(fmt.Sprintf(`  import "app/modules/%s"`, pkg))
+	if changed, err := editBootstrap(".", func(src string) (string, error) {
+		return addModule(src, pkg)
+	}); err != nil {
+		return fmt.Errorf("scaffold ok, but registering in bootstrap/app.go failed: %w", err)
+	} else if changed {
+		c.Info("Registered in bootstrap/app.go")
+	} else {
+		c.Info("Already registered in bootstrap/app.go")
+	}
 	c.Info("Add UI strings in resources/js/lib/locales/ (see catalog.ts), then: go run . migrate")
 	return nil
 }

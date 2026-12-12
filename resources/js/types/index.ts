@@ -39,6 +39,7 @@ export type Impersonating = {
 };
 
 export type SharedCurrency = {
+    kind?: 'fiat' | 'crypto';
     code: string;
     name: string;
     scale: number;

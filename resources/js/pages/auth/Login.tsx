@@ -31,18 +31,9 @@ type LoginProps = SharedProps & {
     sections?: Section[];
 };
 
-const providerNames: Record<string, string> = {
-    feishu: 'Feishu',
-    dingtalk: 'DingTalk',
-    wecom: 'WeCom',
-    google: 'Google',
-    github: 'GitHub',
-    microsoft: 'Microsoft',
-    oidc: 'OIDC',
-};
-
 function providerLabel(provider: string, labels?: Record<string, string>): string {
-    return labels?.[provider] || providerNames[provider] || provider.charAt(0).toUpperCase() + provider.slice(1);
+    if (labels?.[provider]) return labels[provider];
+    return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
 export default function Login() {

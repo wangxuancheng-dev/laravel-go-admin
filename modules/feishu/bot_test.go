@@ -1,6 +1,7 @@
 package feishu_test
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/events"
+	"app/internal/i18n"
 	"app/listeners"
 	"app/models"
 	"app/modules/feishu"
@@ -106,7 +108,7 @@ func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
 
-	acting.Post("/settings/feishu-bot/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
+	acting.Post("/settings/feishu-bot/test", nil).AssertRedirect("/settings").AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 
 	sent := api.Sent()
 	if len(sent) != 1 || sent[0].URL != feishuHook || postedTitle(t, sent[0]) != "Test message" {
@@ -185,7 +187,7 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 		t.Fatalf("unsigned: %v", body)
 	}
 
-	client.ActingAs(&admin).Post("/settings/feishu-bot/test", nil).AssertFlash("status", "Test message sent.")
+	client.ActingAs(&admin).Post("/settings/feishu-bot/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 	api.AssertSentCount(3)
 }
 

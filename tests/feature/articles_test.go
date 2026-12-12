@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/database/factories"
+	"app/internal/i18n"
 	"app/jobs"
 	"app/listeners"
 	"app/modules/articles"
@@ -174,7 +176,7 @@ func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
 
 	as.PostJSON("/articles/bulk-publish", map[string]any{"ids": []int64{a.ID, b.ID}, "published": false}).
 		AssertRedirect("/articles?q=x").
-		AssertFlash("status", "Articles updated.")
+		AssertFlash("status", i18n.T(context.Background(), "articles.updated"))
 	client.AssertDatabaseHas("articles", db.Values{"id": a.ID, "published": false})
 	client.AssertDatabaseHas("articles", db.Values{"id": b.ID, "published": false})
 
@@ -195,6 +197,6 @@ func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
 	client.AssertDatabaseHas("articles", db.Values{"id": theirs.ID, "published": theirs.Published})
 
 	as.PostJSON("/articles/bulk-publish", map[string]any{"ids": []int64{theirs.ID}, "published": true}).
-		AssertFlash("error", "No matching articles to update.")
+		AssertFlash("error", i18n.T(context.Background(), "articles.bulk_none_update"))
 	as.PostJSON("/articles/bulk-destroy", map[string]any{"ids": []int64{mine.ID}}).AssertForbidden()
 }

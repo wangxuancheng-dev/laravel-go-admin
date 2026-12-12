@@ -3,12 +3,12 @@ package media
 import (
 	"errors"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/softdelete"
 )
 
@@ -56,7 +56,7 @@ func BulkUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	return bulkDone(r, "Files updated.", skipped, "Files in use stay public and were skipped.")
+	return bulkDone(r, "media.bulk_updated", skipped, "media.bulk_skipped_in_use_public")
 }
 
 // BulkDestroy moves the selected files to trash, skipping those in use.
@@ -80,7 +80,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	return bulkDone(r, "Files moved to trash.", skipped, "Files still in use were skipped.")
+	return bulkDone(r, "media.bulk_trashed", skipped, "media.bulk_skipped_in_use")
 }
 
 func BulkRestore(r *web.Request) *web.Response {
@@ -97,7 +97,7 @@ func BulkRestore(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	return bulkDone(r, "Files restored.", 0, "")
+	return bulkDone(r, "media.bulk_restored", 0, "")
 }
 
 // BulkForceDestroy permanently deletes the selected trashed files.
@@ -120,14 +120,14 @@ func BulkForceDestroy(r *web.Request) *web.Response {
 			skipped++
 		}
 	}
-	return bulkDone(r, "Files permanently deleted.", skipped, "Files still in use were skipped.")
+	return bulkDone(r, "media.bulk_force_deleted", skipped, "media.bulk_skipped_in_use")
 }
 
-func bulkDone(r *web.Request, done string, skipped int, skippedMessage string) *web.Response {
+func bulkDone(r *web.Request, statusKey string, skipped int, skippedKey string) *web.Response {
 	if skipped > 0 {
-		inertia.Flash(r, "error", skippedMessage)
+		i18n.Flash(r, "error", skippedKey)
 	} else {
-		inertia.Flash(r, "status", done)
+		i18n.Flash(r, "status", statusKey)
 	}
 	return web.Back()
 }

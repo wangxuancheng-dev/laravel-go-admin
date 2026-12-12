@@ -1,12 +1,14 @@
 package feature_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"testing"
 
 	"go.laravel.com/model"
 
+	"app/internal/i18n"
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
@@ -83,11 +85,12 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	}).AssertRedirect("/login-security")
 
 	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
-	const locked = "Too many login attempts. Please try again later."
-	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
+	locked := i18n.T(context.Background(), "auth.login_throttled")
+	credentials := i18n.T(context.Background(), "auth.credentials")
+	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", credentials)
 	// The sign-in page adds to the same counter.
 	client.PostJSON("/login", guess).AssertInvalid("email")
-	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
+	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", credentials)
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", locked)
 	client.PostJSON("/login", guess).AssertInvalidMessage("email", locked)
 }

@@ -16,6 +16,7 @@ import (
 	"app/handlers/sociallogin"
 	"app/handlers/twofactor"
 	"app/internal/captcha"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/tenancy"
@@ -66,7 +67,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha"})
-		return web.Invalid("captcha_token", err.Error())
+		return i18n.Invalid(r, "captcha_token", captchaKey(err))
 	}
 
 	limit := loginsec.LoginLimit(r)
@@ -74,7 +75,7 @@ func Store(r *web.Request) *web.Response {
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -82,7 +83,7 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		_ = rate.Hit(r, key, limit)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials"})
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 
 	_ = rate.Clear(r, key)
@@ -102,6 +103,13 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	actions.StampSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+}
+
+func captchaKey(err error) string {
+	if errors.Is(err, captcha.ErrUnavailable) {
+		return "auth.captcha_unavailable"
+	}
+	return "auth.captcha_failed"
 }
 
 func Destroy(r *web.Request) *web.Response {

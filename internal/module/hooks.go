@@ -335,13 +335,17 @@ type PaymentUpdate struct {
 type Section struct {
 	// Page is "settings", "login-security", "profile", or, for signed-out
 	// visitors, "login" or "forgot-password".
-	Page  string
+	Page string
+	// Label is the English UI string for Settings nav (and similar). Empty
+	// falls back to the module name.
+	Label string
 	Props func(r *web.Request) (any, error)
 }
 
 // SectionProps is one section as a page receives it.
 type SectionProps struct {
 	Module string `json:"module"`
+	Label  string `json:"label,omitempty"`
 	Props  any    `json:"props"`
 }
 
@@ -479,7 +483,11 @@ func Sections(r *web.Request, scope Scope, page string) ([]SectionProps, error) 
 				return nil, fmt.Errorf("module %s: %s section: %w", m.Name, page, err)
 			}
 			if props != nil {
-				all = append(all, SectionProps{Module: m.Name, Props: props})
+				label := section.Label
+				if label == "" {
+					label = m.Name
+				}
+				all = append(all, SectionProps{Module: m.Name, Label: label, Props: props})
 			}
 		}
 	}

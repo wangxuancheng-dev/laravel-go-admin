@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -384,10 +385,10 @@ func Store(r *web.Request) *web.Response {
 		return web.Created(payload)
 	}
 	if !stored {
-		inertia.Flash(r, "status", "This file is already in the library.")
+		i18n.Flash(r, "status", "media.already_in_library")
 		return web.RedirectRoute("media.index")
 	}
-	inertia.Flash(r, "status", "File uploaded.")
+	i18n.Flash(r, "status", "media.uploaded")
 	return web.RedirectRoute("media.index")
 }
 
@@ -577,7 +578,7 @@ func Destroy(r *web.Request) *web.Response {
 		if r.ExpectsJSON() {
 			return web.Invalid("file", "This file is still in use and can't be moved to trash.")
 		}
-		inertia.Flash(r, "error", "This file is still in use and can't be moved to trash.")
+		i18n.Flash(r, "error", "media.in_use_no_trash")
 		return web.RedirectRoute("media.index")
 	} else if err != nil {
 		return web.Fail(err)
@@ -585,7 +586,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	inertia.Flash(r, "status", "File moved to trash.")
+	i18n.Flash(r, "status", "media.trashed")
 	return web.RedirectRoute("media.index")
 }
 
@@ -689,7 +690,7 @@ func Restore(r *web.Request) *web.Response {
 	if err := restoreFile(r, &file); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "File restored.")
+	i18n.Flash(r, "status", "media.restored")
 	return web.Redirect("/media?trash=1")
 }
 
@@ -704,10 +705,10 @@ func ForceDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !purged {
-		inertia.Flash(r, "error", "This file is still in use and can't be permanently deleted.")
+		i18n.Flash(r, "error", "media.in_use_no_purge")
 		return web.Redirect("/media?trash=1")
 	}
-	inertia.Flash(r, "status", "File permanently deleted.")
+	i18n.Flash(r, "status", "media.force_deleted")
 	return web.Redirect("/media?trash=1")
 }
 
@@ -860,7 +861,7 @@ func Update(r *web.Request) *web.Response {
 	if _, failed := applyUpdate(r); failed != nil {
 		return failed
 	}
-	inertia.Flash(r, "status", "File updated.")
+	i18n.Flash(r, "status", "media.updated")
 	return web.Back()
 }
 

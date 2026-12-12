@@ -13,7 +13,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `jobs/` — Queued jobs.
 - `workflows/` — Durable workflows (sample: `demo.ping`).
 - `events/` — Domain events (CSV job progress: `CsvJobUpdated`; see `docs/realtime.md`).
-- `listeners/` — Event listeners (`listeners.All`); create `events/` with the first event.
+- `listeners/` — Cross-cutting listeners (`listeners.All`); feature modules that react to another module's events use `Module.Listeners` instead.
 - `database/` — Migrations, seeders, and factories.
 - `resources/js/pages/` — Inertia React page components.
 - `tests/feature/` — Feature and direct component tests using `tests.New(t)`.
@@ -49,6 +49,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Shared cache, rate-limit keys, and file paths are **not** tenant-scoped by the framework. In business code use `tenancy.Cache`, `tenancy.Key`, and `tenancy.FilePath` — never import `go.laravel.com/cache` outside `internal/tenancy` (and cache migrations). A storage path that is meant to be shared by every tenant takes a `// tenancy:shared` comment. See `docs/tenancy.md`.
 - Server-facing copy (validation `.Message`, flash, `web.Invalid`, notifications): use `internal/i18n` — `i18n.Msg("key")` in `Rules()`, `i18n.T` / `En` / `Flash` / `Fail` / `Invalid` in handlers, `{placeholders}` in `internal/i18n/messages.go`. UI labels stay English keys in `resources/js/lib/locales/*.ts`.
 - Adding a UI language: (1) `resources/js/lib/locales/<code>.ts` + one row in `catalog.ts`; (2) `internal/i18n/locales.go` `supported` row (+ optional `fieldLabels*`); (3) fill `Zh` or `entry.Rest` in `messages.go`. English needs no dictionary. Missing translations fall back to English. Plugins keep `modules/<name>/<code>.ts` (merged by filename).
+- Currencies: add codes in `modules/payments/currencies.go` with `Kind` (`fiat`/`crypto`); wallet and UI derive crypto fields from that list. Settings plugin sections set `module.Section.Label`; webhook group bots share `internal/groupbot`.
 
 ## Skills
 

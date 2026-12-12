@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -15,6 +14,7 @@ import (
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/media"
+	"app/modules/payments"
 )
 
 const depositProofType = "wallet_deposit"
@@ -26,12 +26,10 @@ func init() {
 	media.RegisterUsable(media.Usable{Type: withdrawalProofType, Label: "Withdrawal requests", SourceLabel: "Withdrawal requests", Href: walletPage})
 }
 
+// IsCryptoCurrency reports whether code is a crypto ledger currency
+// (payments.Currencies kind).
 func IsCryptoCurrency(code string) bool {
-	switch strings.ToUpper(strings.TrimSpace(code)) {
-	case "USDT-TRC20", "USDT-ERC20":
-		return true
-	}
-	return false
+	return payments.IsCryptoCurrency(code)
 }
 
 // Keep the request invisible to reviewers until its tenant-local proof usage exists.

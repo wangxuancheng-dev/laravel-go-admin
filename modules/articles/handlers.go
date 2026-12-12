@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/modules/media"
@@ -161,7 +162,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Article created.")
+	i18n.Flash(r, "status", "articles.created")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -204,7 +205,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Article updated.")
+	i18n.Flash(r, "status", "articles.updated_one")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -217,7 +218,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Article moved to trash.")
+	i18n.Flash(r, "status", "articles.trashed")
 	return web.RedirectRoute("articles.index")
 }
 

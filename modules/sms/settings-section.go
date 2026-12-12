@@ -10,7 +10,8 @@ import (
 // gateway into one settings.tsx render: ModuleSections keys by module name.
 func settingsSectionFor(scope module.Scope) module.Section {
 	return module.Section{
-		Page: "settings",
+		Page:  "settings",
+		Label: "SMS",
 		Props: func(r *web.Request) (any, error) {
 			out := map[string]any{}
 			if alertsEnabled(r) {

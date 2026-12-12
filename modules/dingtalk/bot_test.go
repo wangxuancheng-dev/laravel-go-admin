@@ -1,6 +1,7 @@
 package dingtalk_test
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/events"
+	"app/internal/i18n"
 	"app/listeners"
 	"app/models"
 	"app/modules/dingtalk"
@@ -119,7 +121,7 @@ func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
 
-	acting.Post("/settings/dingtalk-bot/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
+	acting.Post("/settings/dingtalk-bot/test", nil).AssertRedirect("/settings").AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 
 	sent := api.Sent()
 	if len(sent) != 1 || token(sent[0]) != "abc-123" || postedTitle(t, sent[0]) != "Test message" {
@@ -198,7 +200,7 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 		t.Fatalf("unsigned: %s", api.Sent()[0].URL)
 	}
 
-	client.ActingAs(&admin).Post("/settings/dingtalk-bot/test", nil).AssertFlash("status", "Test message sent.")
+	client.ActingAs(&admin).Post("/settings/dingtalk-bot/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 	api.AssertSentCount(3)
 }
 

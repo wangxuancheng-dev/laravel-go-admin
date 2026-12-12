@@ -581,7 +581,8 @@ func indexOfServer(servers []Server, want Server) int {
 
 // serverSection is the servers form on tenant Settings (custom_mail plans).
 var serverSection = module.Section{
-	Page: "settings",
+	Page:  "settings",
+	Label: "SMTP",
 	Props: func(r *web.Request) (any, error) {
 		if !features.Enabled(r, CustomMail) {
 			return nil, nil
@@ -593,6 +594,7 @@ var serverSection = module.Section{
 // platformServerSection is the same form on platform Settings (no plan gate).
 var platformServerSection = module.Section{
 	Page:  "settings",
+	Label: "SMTP",
 	Props: serversProps,
 }
 
