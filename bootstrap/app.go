@@ -179,7 +179,9 @@ func Options() laravel.Options {
 				appmw.EndRevokedSessions{},
 				appmw.EndAgedSessions{},
 				authz.LoadUser{},
-				members.LoadSession{},
+			)
+			m.Web.Append(module.WebMiddleware()...)
+			m.Web.Append(
 				appmw.LogContext{},
 				appmw.TrackActivity{},
 				inertia.Middleware{
@@ -241,13 +243,12 @@ func share(r *web.Request) (inertia.Props, error) {
 		"menus":                []module.MenuItem{},
 		"unread_notifications": 0,
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
-		"member_auth":          map[string]any{"member": nil},
 	}
-	if m := members.Current(r); m != nil {
-		props["member_auth"] = map[string]any{
-			"member": map[string]any{
-				"id": m.ID, "name": m.Name, "email": m.Email,
-			},
+	if shared, err := module.Share(r); err != nil {
+		return nil, err
+	} else {
+		for k, v := range shared {
+			props[k] = v
 		}
 	}
 

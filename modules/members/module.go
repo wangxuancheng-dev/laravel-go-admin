@@ -3,6 +3,7 @@ package members
 import (
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/authz"
 	"app/internal/features"
@@ -21,6 +22,8 @@ var Module = module.Module{
 	Limits: []module.Limit{
 		{Slug: Limit, Name: "Members", Tiers: map[string]int{"free": 100, "pro": 10_000}, Used: count},
 	},
+	WebMiddleware: []web.Middleware{LoadSession{}},
+	Share:         shareProps,
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "members.view", Name: "View members", Group: "Members", Roles: []string{"editor"}},

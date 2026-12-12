@@ -10,7 +10,9 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 )
 
 type Scope string
@@ -146,6 +148,13 @@ type Module struct {
 	// Listeners are the module's event listeners, added to listeners.All at
 	// boot (a feature module's code can't be imported by that package).
 	Listeners []laravel.Listener
+	// WebMiddleware runs on every web request after staff auth loads and
+	// before Inertia shares props (visitor sessions, request-scoped loaders).
+	// Prefer this over editing bootstrap/app.go for each feature module.
+	WebMiddleware []web.Middleware
+	// Share merges into the Inertia shared props for every page. Return only
+	// keys this module owns (e.g. member_auth); bootstrap merges them in.
+	Share func(r *web.Request) (inertia.Props, error)
 
 	// Packages builds the framework packages the module installs: a plugin's
 	// package (docs/plugins.md).
@@ -217,6 +226,33 @@ func Listeners() []laravel.Listener {
 		all = append(all, m.Listeners...)
 	}
 	return all
+}
+
+// WebMiddleware returns every registered module's web middleware in register order.
+func WebMiddleware() []web.Middleware {
+	var all []web.Middleware
+	for _, m := range registered {
+		all = append(all, m.WebMiddleware...)
+	}
+	return all
+}
+
+// Share merges every module's Inertia shared props.
+func Share(r *web.Request) (inertia.Props, error) {
+	props := inertia.Props{}
+	for _, m := range registered {
+		if m.Share == nil {
+			continue
+		}
+		part, err := m.Share(r)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range part {
+			props[k] = v
+		}
+	}
+	return props, nil
 }
 
 func Features() []Feature {

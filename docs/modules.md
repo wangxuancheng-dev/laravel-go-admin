@@ -73,6 +73,8 @@ var Module = module.Module{
 | `Notifications` | Notification event keys the module sends in this console; the Notification preferences page lists them. |
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 | `Listeners` | Event listeners (`laravel.Listen(fn)`) added to `listeners.All` at boot, for a feature module that reacts to another's events (orders and billing listen to `payments.Paid`). |
+| `Module.WebMiddleware` | Web middleware after staff auth loads and before Inertia share (visitor sessions, request-scoped loaders). Prefer this over editing `bootstrap/app.go` for each feature. |
+| `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map. Return only keys this module owns. |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `modules/<module>/<page>.tsx`. |
 | `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
 | `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels. See [plugins.md](plugins.md#hooks). |
@@ -87,7 +89,7 @@ go run . make:module --name=notes
 
 That writes `modules/<name>/` (module with web and API routes, a sample plan limit on how many records a tenant keeps, enforced in `actions.go`'s `create`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
-1. Register it in `bootstrap/app.go` — the list order is the menu order (the command prints the import/register lines).
+1. Register it in `bootstrap/app.go` — that one `Register` line is the usual app.go change (menu order = list order; the command prints the import/register lines). Visitor sessions or shared props go on `Module.WebMiddleware` / `Module.Share`, not more edits in `Middleware` / `share`.
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
 3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.
