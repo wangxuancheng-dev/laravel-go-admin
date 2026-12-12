@@ -85,7 +85,7 @@ func TestParse(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]Locale{
-		"": "zh", "ZH": "zh", "zh-CN": "zh", "en": "en", "en-US": "en", "fr": "zh",
+		"": "en", "ZH": "zh", "zh-CN": "zh", "en": "en", "en-US": "en", "fr": "en",
 	}
 	for raw, want := range cases {
 		if got := Parse(raw); got != want {

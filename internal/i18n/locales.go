@@ -17,7 +17,7 @@ const (
 	Chinese Locale = "zh"
 
 	// DefaultLocale is used when cookie / Accept-Language is missing or unknown.
-	DefaultLocale = Chinese
+	DefaultLocale = English
 
 	// CookieName is a plain (unencrypted) cookie the locale switcher sets so
 	// the server can match the visitor's UI language.

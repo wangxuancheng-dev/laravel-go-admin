@@ -1,6 +1,7 @@
 package dingtalk_test
 
 import (
+	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/modules/dingtalk"
 	"app/tests"
 )
@@ -91,7 +93,7 @@ func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := dingTalkLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "你所在的钉钉企业（ding_rival）未被信任，请联系管理员添加。")
+		AssertFlash("error", i18n.T(context.Background(), "dingtalk.org_untrusted", "org", "ding_rival"))
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
@@ -154,7 +156,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
 	res, _ := dingTalkLogin(t, client.NewBrowser(), "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "你所在的钉钉企业（ding_rival）未被信任，请联系管理员添加。")
+		AssertFlash("error", i18n.T(context.Background(), "dingtalk.org_untrusted", "org", "ding_rival"))
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
 

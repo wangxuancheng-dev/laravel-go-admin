@@ -31,7 +31,7 @@ export const catalog: Record<Locale, LocaleDef> = {
     },
 };
 
-export const defaultLocale: Locale = 'zh';
+export const defaultLocale: Locale = 'en';
 
 export const localeOptions: { id: Locale; label: string }[] = (Object.entries(catalog) as [Locale, LocaleDef][]).map(
     ([id, def]) => ({ id, label: def.label }),

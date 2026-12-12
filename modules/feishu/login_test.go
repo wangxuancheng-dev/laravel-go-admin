@@ -1,6 +1,7 @@
 package feishu_test
 
 import (
+	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/modules/feishu"
 	"app/tests"
 )
@@ -87,7 +89,7 @@ func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "你所在的飞书企业（tk_rival）未被信任，请联系管理员添加。")
+		AssertFlash("error", i18n.T(context.Background(), "feishu.org_untrusted", "org", "tk_rival"))
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
@@ -144,7 +146,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "你所在的飞书企业（tk_rival）未被信任，请联系管理员添加。")
+		AssertFlash("error", i18n.T(context.Background(), "feishu.org_untrusted", "org", "tk_rival"))
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
 

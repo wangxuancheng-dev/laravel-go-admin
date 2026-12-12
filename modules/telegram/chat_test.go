@@ -129,7 +129,7 @@ func TestARefusalIsShownWithoutTheToken(t *testing.T) {
 	res := acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings")
 
 	flash := res.Flash[string]("error")
-	if !strings.HasPrefix(flash, "Telegram 拒绝了发往 "+chatID+" 的消息：") || strings.Contains(flash, "AAH-demo") {
+	if !strings.HasPrefix(flash, i18n.T(context.Background(), "telegram.message_refused", "chat", chatID, "detail", "")) || strings.Contains(flash, "AAH-demo") {
 		t.Fatalf("flash = %q", flash)
 	}
 }
