@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"app/internal/tenancy"
-	"app/modules/media"
 	"app/oplog"
 	"app/seclog"
 )
 
+// All lists app-owned jobs. Module jobs (media sizes, announcement broadcast, …)
+// register through Module.Jobs and are merged in bootstrap.
 var All = []any{
 	PruneOperationLogs{},
 	PruneSecurityLogs{},
@@ -21,7 +22,6 @@ var All = []any{
 	ExportOperationLogs{},
 	ExportSecurityLogs{},
 	ImportUsers{},
-	media.MakeSizes{},
 	WorkerProbe{},
 }
 

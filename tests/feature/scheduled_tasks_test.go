@@ -36,6 +36,11 @@ func TestScheduleRegistersEveryTask(t *testing.T) {
 	if _, ok := commands.TaskByName("tenant-schedule-ping"); !ok {
 		t.Fatal("tenant-schedule-ping is not in the registry")
 	}
+	for _, name := range []string{"prune-abandoned-media-chunks", "purge-media-trash", "prune-orphan-media"} {
+		if _, ok := commands.TaskByName(name); !ok {
+			t.Fatalf("%s (Module.Schedule) is not in the registry", name)
+		}
+	}
 	if _, ok := commands.TaskByName("nope"); ok {
 		t.Fatal("found a task that does not exist")
 	}

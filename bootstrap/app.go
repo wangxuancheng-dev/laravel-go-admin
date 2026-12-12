@@ -157,13 +157,12 @@ func Options() laravel.Options {
 					m.Global[i] = tenancy.TrustHosts{}
 				}
 			}
-			// Payment providers sign their callbacks; they have no session or CSRF token.
-			m.Replace(middleware.ValidateCSRFToken{Except: []string{
-				"stripe/webhook",
-				"payments/*/notify",
-				"payments/*/payout/notify",
-				"payments/*/payout/confirm",
-			}})
+			// Modules list signed callback paths on CSRFExcept (no session token).
+			except := module.CSRFExcept()
+			if except == nil {
+				except = []string{}
+			}
+			m.Replace(middleware.ValidateCSRFToken{Except: except})
 			for i, mw := range m.Web {
 				if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
 					m.Web[i] = middleware.StartSession{Store: tenancy.Sessions{Store: start.Store}}
@@ -217,10 +216,9 @@ func Options() laravel.Options {
 
 // scopedJobs refuses to boot with a job that doesn't bind a tenant or the
 // platform first: an unbound job would run against whichever database the
-// worker happened to start with. Feature modules' jobs are listed here, since
-// the jobs package may not import them.
+// worker happened to start with. Module jobs come from Module.Jobs.
 func scopedJobs() []any {
-	all := append(slices.Clone(jobs.All), announcements.Broadcast{})
+	all := append(slices.Clone(jobs.All), module.Jobs()...)
 	if err := tenancy.CheckJobs(all); err != nil {
 		panic(err)
 	}

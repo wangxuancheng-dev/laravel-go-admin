@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/database/factories"
+	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -236,8 +238,12 @@ func oldLog(t *testing.T, ctx context.Context) {
 	}
 }
 func TestJobsMustBindATenantOrThePlatform(t *testing.T) {
-	if err := tenancy.CheckJobs(jobs.All); err != nil {
+	all := append(slices.Clone(jobs.All), module.Jobs()...)
+	if err := tenancy.CheckJobs(all); err != nil {
 		t.Fatal(err)
+	}
+	if len(module.Jobs()) == 0 {
+		t.Fatal("expected modules to register jobs (media, announcements)")
 	}
 	if err := tenancy.CheckJobs([]any{unscopedJob{}}); err == nil {
 		t.Fatal("an unscoped job passed the check")

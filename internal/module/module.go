@@ -155,6 +155,20 @@ type Module struct {
 	// Share merges into the Inertia shared props for every page. Return only
 	// keys this module owns (e.g. member_auth); bootstrap merges them in.
 	Share func(r *web.Request) (inertia.Props, error)
+	// Jobs are queued job types the module owns. bootstrap merges them into
+	// the app job list (and tenancy.CheckJobs) so feature modules need not
+	// edit jobs.All or scopedJobs.
+	Jobs []any
+	// Schedule is cron work the platform console lists; commands.Tasks merges it.
+	Schedule []ScheduledTask
+	// CSRFExcept lists path patterns skipped by ValidateCSRFToken (signed
+	// provider callbacks registered on OpenWeb).
+	CSRFExcept []string
+	// OpenWeb registers web routes before the IP allowlist (and outside
+	// auth): provider webhooks that still need the web middleware stack
+	// (tenancy.Resolve). Prefer Bare health-style routes only when no tenant
+	// binding is required — put those in routes.Bare, not here.
+	OpenWeb func(route *routing.Router)
 
 	// Packages builds the framework packages the module installs: a plugin's
 	// package (docs/plugins.md).
@@ -253,6 +267,33 @@ func Share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	return props, nil
+}
+
+// Jobs returns every registered module's queued job types in register order.
+func Jobs() []any {
+	var all []any
+	for _, m := range registered {
+		all = append(all, m.Jobs...)
+	}
+	return all
+}
+
+// CSRFExcept returns every module's CSRF exception patterns.
+func CSRFExcept() []string {
+	var all []string
+	for _, m := range registered {
+		all = append(all, m.CSRFExcept...)
+	}
+	return all
+}
+
+// MountOpenWeb registers every module's open web routes (provider callbacks).
+func MountOpenWeb(route *routing.Router) {
+	for _, m := range registered {
+		if m.OpenWeb != nil {
+			m.OpenWeb(route)
+		}
+	}
 }
 
 func Features() []Feature {

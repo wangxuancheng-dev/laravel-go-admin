@@ -75,6 +75,10 @@ var Module = module.Module{
 | `Listeners` | Event listeners (`laravel.Listen(fn)`) added to `listeners.All` at boot, for a feature module that reacts to another's events (orders and billing listen to `payments.Paid`). |
 | `Module.WebMiddleware` | Web middleware after staff auth loads and before Inertia share (visitor sessions, request-scoped loaders). Prefer this over editing `bootstrap/app.go` for each feature. |
 | `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map. Return only keys this module owns. |
+| `Module.Jobs` | Queued job types; bootstrap merges them into the app job list (with `tenancy.CheckJobs`). |
+| `Module.Schedule` | Cron tasks listed on Platform → Scheduled tasks; `commands.Tasks` merges them after app-owned tasks. |
+| `Module.CSRFExcept` | Path patterns skipped by CSRF validation (signed provider callbacks). |
+| `Module.OpenWeb` | Web routes registered before the IP allowlist (provider webhooks that still need `tenancy.Resolve`). Not the same as `routes.Bare` (no session / no tenancy). |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `modules/<module>/<page>.tsx`. |
 | `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
 | `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels. See [plugins.md](plugins.md#hooks). |
@@ -89,7 +93,7 @@ go run . make:module --name=notes
 
 That writes `modules/<name>/` (module with web and API routes, a sample plan limit on how many records a tenant keeps, enforced in `actions.go`'s `create`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
 
-1. Register it in `bootstrap/app.go` — that one `Register` line is the usual app.go change (menu order = list order; the command prints the import/register lines). Visitor sessions or shared props go on `Module.WebMiddleware` / `Module.Share`, not more edits in `Middleware` / `share`.
+1. Register it in `bootstrap/app.go` — that one `Register` line is the usual app.go change (menu order = list order; the command prints the import/register lines). Jobs, cron, CSRF exceptions, open webhooks, visitor sessions and shared props go on `Module.Jobs` / `Schedule` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share` — not more edits in `Middleware`, `share`, `jobs.All`, `commands/schedule.go`, or `routes/web.go`.
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
 3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.

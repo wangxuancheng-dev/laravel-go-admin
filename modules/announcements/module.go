@@ -14,6 +14,7 @@ import (
 
 var Module = module.Module{
 	Name: "announcements",
+	Jobs: []any{Broadcast{}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "announcements.view", Name: "View announcements", Group: "Announcements", Roles: []string{"editor"}},

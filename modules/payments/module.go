@@ -14,6 +14,14 @@ import (
 // module.PaymentProviders.
 var Module = module.Module{
 	Name: "payments",
+	// Signed provider callbacks: web stack (tenancy) but no CSRF / IP allowlist.
+	CSRFExcept: []string{
+		"stripe/webhook",
+		"payments/*/notify",
+		"payments/*/payout/notify",
+		"payments/*/payout/confirm",
+	},
+	OpenWeb: openWebRoutes,
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "payments.view", Name: "View payments", Group: "Payments", Roles: []string{"editor"}},
@@ -94,6 +102,15 @@ func platformRoutes(route *routing.Router) {
 		route.Delete("/platform/payments/products/{product}", ProductDestroy).Name("platform.payments.products.destroy")
 		route.Put("/platform/payments/tenants/{tenant}/products", TenantGrantUpdate).Name("platform.payments.tenants.products.update")
 	})
+}
+
+func openWebRoutes(route *routing.Router) {
+	// Providers call from their own addresses; callbacks are authenticated by signature.
+	route.Post("/payments/{provider}/notify", Notify).Name("payments.notify")
+	route.Post("/payments/{provider}/payout/notify", NotifyPayout).Name("payments.payout.notify")
+	route.Post("/payments/{provider}/payout/confirm", ConfirmPayout).Name("payments.payout.confirm")
+	// Historical Stripe dashboard URL; same handler as /payments/stripe/notify.
+	route.Post("/stripe/webhook", NotifyStripe).Name("stripe.webhook")
 }
 
 func publicRoutes(route *routing.Router) {

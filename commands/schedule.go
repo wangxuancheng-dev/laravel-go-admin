@@ -16,19 +16,19 @@ import (
 	"app/actions/tenants"
 	"app/internal/logretention"
 	"app/internal/metering"
+	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
-	"app/modules/media"
 	"app/oplog"
 	"app/seclog"
 )
 
 const (
 	// TaskScopePlatform is work on the platform database or shared storage.
-	TaskScopePlatform = "platform"
+	TaskScopePlatform = module.TaskScopePlatform
 	// TaskScopeTenants is work that fans out to ready tenant workspaces.
-	TaskScopeTenants = "tenants"
+	TaskScopeTenants = module.TaskScopeTenants
 )
 
 // TaskDef is a scheduled task the platform console lists and can run by hand.
@@ -45,21 +45,26 @@ type TaskDef struct {
 	every func(*schedule.Task) *schedule.Task
 }
 
-// Tasks lists the scheduled tasks in the order they are registered.
+// Tasks lists the scheduled tasks in the order they are registered: app-owned
+// first, then each module's Module.Schedule entries.
 func Tasks() []TaskDef {
-	return []TaskDef{
+	tasks := []TaskDef{
 		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Scope: TaskScopePlatform, Description: "Removes SQLite tenant database files that no tenant record uses anymore.", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
 		{Name: "roll-up-tenant-usage", Expression: "Hourly", Scope: TaskScopePlatform, Description: "Copies each ready tenant's daily API counters into the platform usage table.", Run: rollUpTenantUsage, every: (*schedule.Task).Hourly},
 		{Name: "tenant-schedule-ping", Expression: "Every five minutes", Scope: TaskScopeTenants, Description: "Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.", Run: tenantSchedulePing, every: (*schedule.Task).EveryFiveMinutes},
 		{Name: "prune-operation-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
 		{Name: "prune-security-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
 		{Name: "backup-tenants", Expression: "Daily at 03:00", Scope: TaskScopeTenants, Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
-		{Name: "prune-abandoned-media-chunks", Expression: "Hourly", Scope: TaskScopeTenants, Description: "Deletes incomplete media upload chunks left behind by abandoned uploads.", Run: pruneAbandonedMediaChunks, every: (*schedule.Task).Hourly},
-		{Name: "purge-media-trash", Expression: "Daily", Scope: TaskScopeTenants, Description: "Permanently deletes media that has stayed in the trash past retention.", Run: purgeMediaTrash, every: (*schedule.Task).Daily},
-		{Name: "prune-orphan-media", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes stored media objects that no file or size variant row points to.", Run: pruneOrphanMedia, every: (*schedule.Task).Daily},
 		{Name: "remind-ending-plans", Expression: "Daily at 09:00", Scope: TaskScopeTenants, Description: "Notifies operators and billing managers when a plan or trial ends in 7 days or 1 day.", Run: RemindEndingPlans, every: dailyAt("09:00")},
 		{Name: "verify-pending-domains", Expression: "Every five minutes", Scope: TaskScopePlatform, Description: "Checks DNS TXT and CNAME records for pending custom domains and activates verified ones.", Run: verifyPendingDomains, every: (*schedule.Task).EveryFiveMinutes},
 	}
+	for _, t := range module.Schedule() {
+		tasks = append(tasks, TaskDef{
+			Name: t.Name, Expression: t.Expression, Description: t.Description,
+			Scope: t.Scope, Run: t.Run, every: t.Every,
+		})
+	}
+	return tasks
 }
 
 // TaskByName finds a scheduled task by its name.
@@ -87,6 +92,9 @@ func RunTask(ctx context.Context, def TaskDef, trigger string, operator *models.
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	for _, task := range Tasks() {
 		def := task
+		if def.every == nil {
+			panic("commands: scheduled task " + def.Name + " is missing Every")
+		}
 		// OnOneRunner: with schedule:work on several servers, each task still
 		// runs once (the lock lives in the shared cache).
 		def.every(s.Call(def.Name, func(ctx context.Context) error {
@@ -204,54 +212,11 @@ func verifyPendingDomains(ctx context.Context) error {
 	return err
 }
 
-func pruneAbandonedMediaChunks(ctx context.Context) error {
-	return eachMediaLibrary(ctx, "abandoned media chunks", media.PruneAbandonedChunks)
-}
-
-func purgeMediaTrash(ctx context.Context) error {
-	return eachMediaLibrary(ctx, "trashed media", media.PurgeTrash)
-}
-
-func pruneOrphanMedia(ctx context.Context) error {
-	return eachMediaLibrary(ctx, "orphan media objects", media.PruneOrphanObjects)
-}
-
 func rollUpTenantUsage(ctx context.Context) error {
 	if err := metering.RollUp(ctx); err != nil {
 		return err
 	}
 	actions.WriteRunOutput(ctx, "rolled up tenant API usage")
-	return nil
-}
-
-// eachMediaLibrary runs task on the app's own media library, or with tenancy
-// on, on every tenant's.
-func eachMediaLibrary(ctx context.Context, label string, task func(context.Context) (int, error)) error {
-	if !tenancy.Enabled(ctx) {
-		n, err := task(ctx)
-		if err != nil {
-			return err
-		}
-		actions.WriteRunOutput(ctx, "removed %d %s", n, label)
-		return nil
-	}
-	total, count := 0, 0
-	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
-		started := date.Now(ctx)
-		tenant := *tenancy.From(ctx).Tenant
-		n, err := task(ctx)
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("removed %d %s", n, label))
-		if err != nil {
-			return err
-		}
-		count++
-		total += n
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	actions.WriteRunOutput(ctx, "removed %d %s across %d tenants", total, label, count)
 	return nil
 }
 

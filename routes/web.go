@@ -21,17 +21,12 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	appmw "app/middleware"
-	"app/modules/payments"
 	"app/oplog"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	// Payment providers call from their own addresses; callbacks are authenticated by signature.
-	route.Post("/payments/{provider}/notify", payments.Notify).Name("payments.notify")
-	route.Post("/payments/{provider}/payout/notify", payments.NotifyPayout).Name("payments.payout.notify")
-	route.Post("/payments/{provider}/payout/confirm", payments.ConfirmPayout).Name("payments.payout.confirm")
-	// Historical Stripe dashboard URL; same handler as /payments/stripe/notify.
-	route.Post("/stripe/webhook", payments.NotifyStripe).Name("stripe.webhook")
+	// Module OpenWeb: signed provider callbacks (web stack, outside IP allowlist).
+	module.MountOpenWeb(route)
 	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
 		Group(module.MountPublic)
 

@@ -24,6 +24,8 @@ var Module = module.Module{
 		{Name: "media:read", Permissions: []string{"media.view"}},
 		{Name: "media:write", Permissions: []string{"media.view", "media.manage"}},
 	},
+	Jobs:     []any{MakeSizes{}},
+	Schedule: scheduledTasks(),
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "media.view", Name: "View media", Group: "Media", Roles: []string{"editor"}},
