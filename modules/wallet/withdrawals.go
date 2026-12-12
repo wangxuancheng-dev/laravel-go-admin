@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/payments"
@@ -74,7 +75,7 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 	}
 	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
 	if currency == "" {
-		return WithdrawalRequest{}, inputError("currency", "Choose a currency.")
+		return WithdrawalRequest{}, inputError("currency", i18n.Msg("wallet.currency_required"))
 	}
 	scale := in.Scale
 	if scale < 1 {
@@ -99,16 +100,16 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 	case IsCryptoCurrency(currency):
 		row.Address = strings.TrimSpace(in.Address)
 		if row.Address == "" {
-			return WithdrawalRequest{}, inputError("address", "Enter the withdrawal address.")
+			return WithdrawalRequest{}, inputError("address", i18n.Msg("wallet.address_required"))
 		}
 		if in.PayoutAccountID != nil {
-			return WithdrawalRequest{}, inputError("payout_account_id", "Choose a bank account currency.")
+			return WithdrawalRequest{}, inputError("payout_account_id", i18n.Msg("wallet.account_currency_required"))
 		}
 		row.Reference = row.Address
 	case in.PayoutAccountID != nil:
 		account, err := model.Find[PayoutAccount](ctx, *in.PayoutAccountID)
 		if db.IsNotFound(err) || err == nil && account.Currency != currency {
-			return WithdrawalRequest{}, inputError("payout_account_id", "Choose an account for this currency.")
+			return WithdrawalRequest{}, inputError("payout_account_id", i18n.Msg("wallet.account_mismatch"))
 		}
 		if err != nil {
 			return WithdrawalRequest{}, err
@@ -117,7 +118,7 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 		row.AccountName, row.AccountNo = account.AccountName, account.AccountNo
 		row.Reference = strings.Join([]string{account.BankName, account.AccountName, account.AccountNo}, " · ")
 	case row.Reference == "":
-		return WithdrawalRequest{}, inputError("reference", "Enter the receiving account.")
+		return WithdrawalRequest{}, inputError("reference", i18n.Msg("wallet.reference_required"))
 	}
 	if err := createWithProof(ctx, &row, &row.ID, withdrawalProofType, in.ProofMediaID); err != nil {
 		return WithdrawalRequest{}, err
@@ -143,7 +144,7 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("wallet: only pending withdrawals can be cancelled")
+		return refusal{"wallet.withdrawal_not_pending"}
 	}
 	return nil
 }
@@ -159,14 +160,14 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	if row.Status != WithdrawalPending {
-		return fmt.Errorf("wallet: only pending withdrawals can be approved")
+		return refusal{"wallet.withdrawal_not_pending"}
 	}
 	tenant, err := model.Find[models.Tenant](platform, row.TenantID)
 	if err != nil {
 		return err
 	}
 	if !tenant.IsServing() {
-		return fmt.Errorf("wallet: tenant is not ready")
+		return refusal{"wallet.tenant_not_ready"}
 	}
 	tenantCtx, err := tenancy.Enter(ctx, tenant)
 	if err != nil {
@@ -204,7 +205,7 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	if n == 0 {
-		reviewErr := fmt.Errorf("wallet: withdrawal already reviewed")
+		reviewErr := refusal{"wallet.withdrawal_not_pending"}
 		if posted {
 			if err := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer); err != nil {
 				return errors.Join(reviewErr, err)
@@ -265,13 +266,13 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		return payments.Payout{}, err
 	}
 	if product.Status != payments.ProductActive || product.Direction != payments.DirectionPayout {
-		return payments.Payout{}, fmt.Errorf("wallet: choose an active payout product")
+		return payments.Payout{}, refusal{"wallet.payout_product_inactive"}
 	}
 	if !strings.EqualFold(product.Currency, row.Currency) {
-		return payments.Payout{}, fmt.Errorf("wallet: payout product currency must match the withdrawal")
+		return payments.Payout{}, refusal{"wallet.payout_product_currency"}
 	}
 	if strings.TrimSpace(row.AccountNo) == "" || strings.TrimSpace(row.AccountName) == "" {
-		return payments.Payout{}, fmt.Errorf("wallet: channel payout needs a receiving account name and number")
+		return payments.Payout{}, refusal{"wallet.payout_account_incomplete"}
 	}
 	banks, err := payments.BankParams(product, row.BankCode)
 	if err != nil {
@@ -332,7 +333,7 @@ func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string
 		return err
 	}
 	if row.Status != WithdrawalPending {
-		return fmt.Errorf("wallet: only pending withdrawals can be rejected")
+		return refusal{"wallet.withdrawal_not_pending"}
 	}
 	now := date.Now(ctx)
 	n, err := db.Table("wallet_withdrawal_requests").
@@ -346,7 +347,7 @@ func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string
 		return err
 	}
 	if n == 0 {
-		return fmt.Errorf("wallet: withdrawal already reviewed")
+		return refusal{"wallet.withdrawal_not_pending"}
 	}
 	return nil
 }

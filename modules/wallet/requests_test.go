@@ -1,6 +1,7 @@
 package wallet_test
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/modules/media"
 	"app/modules/wallet"
@@ -38,7 +40,7 @@ func TestWorkspaceLimitsApplyToReviewedRequestsInWholeUnits(t *testing.T) {
 		payload := map[string]any{"currency": "CNY", "scale": 100, "reference": "Bank"}
 		for _, amount := range []int{tc.min - 1, tc.max + 1} {
 			payload["amount"] = amount
-			owner.PostJSON(path, payload).AssertInvalidMessage("amount", "workspace limits")
+			owner.PostJSON(path, payload).AssertInvalidMessage("amount", i18n.T(context.Background(), "wallet.amount_out_of_limits"))
 		}
 		for _, amount := range []int{tc.min, tc.max} {
 			payload["amount"] = amount

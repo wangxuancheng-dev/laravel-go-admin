@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/modules/payments"
 )
@@ -83,7 +84,7 @@ func PayoutAccountUpdate(r *web.Request) *web.Response {
 	}
 	account, err := model.FromRoute[PayoutAccount](r, "account")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return savePayoutAccount(r, &account)
 }
@@ -94,21 +95,21 @@ func savePayoutAccount(r *web.Request, account *PayoutAccount) *web.Response {
 	}
 	f, err := r.Validate[payoutAccountForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	currency := strings.ToUpper(strings.TrimSpace(f.Currency))
 	if IsCryptoCurrency(currency) {
-		return web.Fail(inputError("currency", "Choose a bank account currency."))
+		return i18n.Fail(r, inputError("currency", i18n.Msg("wallet.account_currency_required")))
 	}
 	code := strings.ToUpper(strings.TrimSpace(f.BankCode))
 	name := strings.TrimSpace(f.BankName)
 	if bank, ok := payments.BankByCode(code); ok {
 		if bank.Currency != currency {
-			return web.Fail(inputError("bank_code", "Choose a bank for this currency."))
+			return i18n.Fail(r, inputError("bank_code", i18n.Msg("wallet.bank_required")))
 		}
 		name = bank.Name
 	} else if name == "" {
-		return web.Fail(inputError("bank_name", "Enter the bank name."))
+		return i18n.Fail(r, inputError("bank_name", i18n.Msg("wallet.bank_name_required")))
 	}
 	account.Label, account.Currency = strings.TrimSpace(f.Label), currency
 	account.BankName, account.BankCode = name, code
@@ -129,7 +130,7 @@ func savePayoutAccount(r *web.Request, account *PayoutAccount) *web.Response {
 		return model.Save(tx, account)
 	})
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }
@@ -140,10 +141,10 @@ func PayoutAccountDestroy(r *web.Request) *web.Response {
 	}
 	account, err := model.FromRoute[PayoutAccount](r, "account")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if err := model.Delete(r, &account); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }

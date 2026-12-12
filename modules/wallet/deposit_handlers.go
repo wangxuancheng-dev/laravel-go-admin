@@ -72,7 +72,7 @@ func DepositStore(r *web.Request) *web.Response {
 	}
 	form, err := r.Validate[depositForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if form.ProofMediaID != nil && !authz.Can(r, "media.view") && !authz.Can(r, "media.manage") {
 		return web.Abort(403)
@@ -89,7 +89,7 @@ func DepositStore(r *web.Request) *web.Response {
 		Note: form.Note, Reference: form.Reference, Requester: requester,
 		ProofMediaID: form.ProofMediaID, TxHash: form.TxHash,
 	}); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	i18n.Flash(r, "status", "wallet.deposit_submitted")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
@@ -105,7 +105,7 @@ func DepositDestroy(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	if err := CancelDeposit(r, id); err != nil {
-		inertia.Flash(r, "error", err.Error())
+		flashFailure(r, err, "wallet.cancel_failed")
 		return web.Redirect(tenancy.Path(r, "/wallet"))
 	}
 	i18n.Flash(r, "status", "wallet.deposit_cancelled")
@@ -116,7 +116,7 @@ func DepositDestroy(r *web.Request) *web.Response {
 func DepositIndex(r *web.Request) *web.Response {
 	q, err := r.Query[requestListQuery]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	query := model.Query[DepositRequest]().OrderByDesc("id")
 	if code := strings.TrimSpace(q.Q); code != "" {
@@ -127,7 +127,7 @@ func DepositIndex(r *web.Request) *web.Response {
 	}
 	page, err := query.Paginate(r, queryutil.Page(r, 20))
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return inertia.Render("platform/wallet/Deposits", inertia.Props{
 		"items":  page.WithQueryString(),
@@ -149,11 +149,11 @@ func DepositRejectStore(r *web.Request) *web.Response {
 func reviewDeposit(r *web.Request, approve bool) *web.Response {
 	row, err := model.FromRoute[DepositRequest](r, "deposit")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	form, err := r.Validate[depositReviewForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	reviewer := ""
 	if user := authz.User(r); user != nil {
@@ -170,7 +170,7 @@ func reviewDeposit(r *web.Request, approve bool) *web.Response {
 		reviewErr = RejectDeposit(r, row.ID, reviewer, form.ReviewNote)
 	}
 	if reviewErr != nil {
-		inertia.Flash(r, "error", reviewErr.Error())
+		flashFailure(r, reviewErr, "wallet.review_failed")
 		return web.Redirect(path)
 	}
 	if approve {

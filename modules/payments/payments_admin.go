@@ -177,11 +177,11 @@ func StatementShow(r *web.Request) *web.Response {
 	}
 	from, err := parseStatementDay(r, day)
 	if err != nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{i18n.Msg("payments.day_format")}}}})
 	}
 	result, err := MatchStatement(r, provider, module.PaymentReconcile{From: from, To: from})
 	if err != nil {
-		inertia.Flash(r, "error", err.Error())
+		i18n.Flash(r, "error", "payments.statement_failed", "detail", err.Error())
 		return inertia.Render("admin/payments/Statement", props)
 	}
 	scale := DefaultAmountScale(provider)
@@ -197,10 +197,10 @@ func StatementStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if module.PaymentProviderNamed(form.Provider) == nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{"Unknown payment provider."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{i18n.Msg("payments.unknown_provider")}}}})
 	}
 	if _, err := parseStatementDay(r, form.Day); err != nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{i18n.Msg("payments.day_format")}}}})
 	}
 	return web.Redirect(tenancyPath(r, "/payments/statements?provider="+form.Provider+"&day="+form.Day))
 }

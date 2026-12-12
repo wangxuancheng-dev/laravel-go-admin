@@ -289,6 +289,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/queryutil"
 )
 
@@ -333,11 +334,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := create(r, &form); errors.Is(err, errLimit) {
-		return web.Invalid("title", "Your plan's limit is reached. Upgrade to add more.")
+		return i18n.Invalid(r, "title", "members.plan_limit_upgrade")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "{{.Title}} created.")
+	i18n.Flash(r, "status", "scaffold.created", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
@@ -353,7 +354,7 @@ func Update(r *web.Request) *web.Response {
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "{{.Title}} updated.")
+	i18n.Flash(r, "status", "scaffold.updated", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
@@ -365,7 +366,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "{{.Title}} deleted.")
+	i18n.Flash(r, "status", "scaffold.deleted", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 `
@@ -377,6 +378,8 @@ import (
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
+
+	"app/internal/i18n"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -402,7 +405,7 @@ func APIStore(r *web.Request) *web.Response {
 	}
 	row, err := create(r, &form)
 	if errors.Is(err, errLimit) {
-		return web.Invalid("title", "Your plan's limit is reached. Upgrade to add more.")
+		return i18n.Invalid(r, "title", "members.plan_limit_upgrade")
 	}
 	if err != nil {
 		return web.Fail(err)

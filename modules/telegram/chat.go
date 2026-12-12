@@ -197,7 +197,7 @@ func UpdateChat(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(form.chat().chats()) > 0 && form.Token == "" && !before.HasToken {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "token", Messages: []string{"Enter the bot token."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "token", Messages: []string{i18n.Msg("integrations.bot_token_required")}}}})
 	}
 	if err := saveChat(r, &form, scope); err != nil {
 		return web.Fail(err)

@@ -190,7 +190,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 	if form.ClientID != "" {
 		var errs validation.Errors
 		if form.ClientSecret == "" && (!before.HasSecret || before.ClientID != form.ClientID) {
-			errs = append(errs, validation.FieldError{Field: "client_secret", Messages: []string{"Enter the client secret."}})
+			errs = append(errs, validation.FieldError{Field: "client_secret", Messages: []string{i18n.Msg("integrations.client_secret_required")}})
 		}
 		// Fill missing endpoints from discovery when an issuer URL is provided.
 		if form.Issuer != "" && (form.AuthorizeURL == "" || form.TokenURL == "" || form.UserInfoURL == "") {
@@ -219,7 +219,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 			{"userinfo_url", form.UserInfoURL},
 		} {
 			if field.val == "" {
-				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{"This field is required."}})
+				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{i18n.Msg("integrations.field_required")}})
 			} else if err := checkEndpointURL(field.val); err != nil {
 				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{err.Error()}})
 			}

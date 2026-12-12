@@ -46,7 +46,7 @@ func WithdrawalStore(r *web.Request) *web.Response {
 	}
 	form, err := r.Validate[withdrawalForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if form.ProofMediaID != nil && !authz.Can(r, "media.view") && !authz.Can(r, "media.manage") {
 		return web.Abort(403)
@@ -65,10 +65,10 @@ func WithdrawalStore(r *web.Request) *web.Response {
 	}); err != nil {
 		if errors.Is(err, ErrInsufficientBalance) {
 			return i18n.Fail(r, &web.InputError{Fields: validation.Errors{
-				{Field: "amount", Messages: []string{"Amount exceeds the available balance."}},
+				{Field: "amount", Messages: []string{i18n.Msg("wallet.insufficient_balance")}},
 			}})
 		}
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	i18n.Flash(r, "status", "wallet.withdrawal_submitted")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
@@ -84,7 +84,7 @@ func WithdrawalDestroy(r *web.Request) *web.Response {
 		return web.Abort(404)
 	}
 	if err := CancelWithdrawal(r, id); err != nil {
-		inertia.Flash(r, "error", err.Error())
+		flashFailure(r, err, "wallet.cancel_failed")
 		return web.Redirect(tenancy.Path(r, "/wallet"))
 	}
 	i18n.Flash(r, "status", "wallet.withdrawal_cancelled")
@@ -95,7 +95,7 @@ func WithdrawalDestroy(r *web.Request) *web.Response {
 func WithdrawalIndex(r *web.Request) *web.Response {
 	q, err := r.Query[requestListQuery]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	query := model.Query[WithdrawalRequest]().OrderByDesc("id")
 	if code := strings.TrimSpace(q.Q); code != "" {
@@ -106,7 +106,7 @@ func WithdrawalIndex(r *web.Request) *web.Response {
 	}
 	page, err := query.Paginate(r, queryutil.Page(r, 20))
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	products, err := model.Query[payments.Product]().
 		Where("status", "=", payments.ProductActive).
@@ -115,7 +115,7 @@ func WithdrawalIndex(r *web.Request) *web.Response {
 		OrderBy("id").
 		Get(r)
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return inertia.Render("platform/wallet/Withdrawals", inertia.Props{
 		"items":           page.WithQueryString(),
@@ -138,11 +138,11 @@ func WithdrawalRejectStore(r *web.Request) *web.Response {
 func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 	row, err := model.FromRoute[WithdrawalRequest](r, "withdrawal")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	form, err := r.Validate[withdrawalReviewForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	reviewer := ""
 	if user := authz.User(r); user != nil {
@@ -159,7 +159,7 @@ func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 		reviewErr = RejectWithdrawal(r, row.ID, reviewer, form.ReviewNote)
 	}
 	if reviewErr != nil {
-		inertia.Flash(r, "error", reviewErr.Error())
+		flashFailure(r, reviewErr, "wallet.review_failed")
 		return web.Redirect(path)
 	}
 	if approve {

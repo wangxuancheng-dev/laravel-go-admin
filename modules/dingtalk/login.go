@@ -131,7 +131,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.ClientID != "" && form.ClientSecret == "" && (!before.HasSecret || before.ClientID != form.ClientID) {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{"Enter the app secret."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{i18n.Msg("integrations.app_secret_required")}}}})
 	}
 	if err := saveLogin(r, &form); err != nil {
 		return web.Fail(err)

@@ -21,7 +21,7 @@ import (
 func TenantShow(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	accounts := []Account{}
 	rows := []entryRow{}
@@ -34,7 +34,7 @@ func TenantShow(r *web.Request) *web.Response {
 		var listErr error
 		accounts, rows, listErr = loadLedger(ctx)
 		if listErr != nil {
-			return web.Fail(listErr)
+			return i18n.Fail(r, listErr)
 		}
 	}
 	deposits, err := model.Query[DepositRequest]().
@@ -43,7 +43,7 @@ func TenantShow(r *web.Request) *web.Response {
 		Limit(50).
 		Get(r)
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	withdrawals, err := model.Query[WithdrawalRequest]().
 		Where("tenant_id", "=", tenant.ID).
@@ -51,7 +51,7 @@ func TenantShow(r *web.Request) *web.Response {
 		Limit(50).
 		Get(r)
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return inertia.Render("platform/tenants/Wallet", inertia.Props{
 		"tenant":      map[string]any{"id": tenant.ID, "code": tenant.Code, "name": tenant.Name, "status": tenant.Status},
@@ -85,7 +85,7 @@ func (f *adjustForm) Rules() validation.Rules {
 func TenantAdjustStore(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	path := tenancy.Path(r, "/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/wallet")
 	if !tenant.IsServing() {
@@ -94,7 +94,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 	}
 	form, err := r.Validate[adjustForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
@@ -112,7 +112,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 		Kind: form.Kind, Currency: form.Currency, Scale: form.Scale,
 		Amount: form.Amount, Reason: form.Reason, Actor: actor,
 	}); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	i18n.Flash(r, "status", "wallet.adjusted")
 	return web.Redirect(path)

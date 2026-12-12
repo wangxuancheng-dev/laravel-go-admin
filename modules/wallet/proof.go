@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -46,7 +47,7 @@ func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind stri
 		err := db.Transaction(ctx, func(tenantTx context.Context) error {
 			_, err := model.Query[media.MediaFile]().Scope(softdelete.Alive[media.MediaFile]).LockForUpdate().Find(tenantTx, *proof)
 			if db.IsNotFound(err) {
-				return inputError("proof_media_id", "Choose an existing proof file.")
+				return inputError("proof_media_id", i18n.Msg("wallet.proof_missing"))
 			}
 			if err != nil {
 				return err
@@ -73,7 +74,7 @@ func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind stri
 func DepositProof(r *web.Request) *web.Response {
 	row, err := model.FromRoute[DepositRequest](r, "deposit")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return showProof(r, row.TenantID, row.ProofMediaID)
 }
@@ -81,7 +82,7 @@ func DepositProof(r *web.Request) *web.Response {
 func WithdrawalProof(r *web.Request) *web.Response {
 	row, err := model.FromRoute[WithdrawalRequest](r, "withdrawal")
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return showProof(r, row.TenantID, row.ProofMediaID)
 }
@@ -93,14 +94,14 @@ func showProof(r *web.Request, tenantID int64, proof *int64) *web.Response {
 	}
 	tenant, err := model.Find[models.Tenant](r, tenantID)
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if !tenant.IsServing() {
 		return web.Abort(404)
 	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	return media.ShowFile(r.WithContext(ctx))
 }

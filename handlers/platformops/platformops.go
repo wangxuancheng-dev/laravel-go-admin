@@ -183,7 +183,7 @@ func Run(r *web.Request) *web.Response {
 		meta["success"] = false
 		meta["error"] = runErr.Error()
 		seclog.FromRequest(r, opsEvent, &operator.ID, operator.Email, meta)
-		inertia.Flash(r, "error", runErr.Error())
+		i18n.Flash(r, "error", "ops.action_failed", "detail", runErr.Error())
 		return web.Redirect("/platform/ops")
 	}
 

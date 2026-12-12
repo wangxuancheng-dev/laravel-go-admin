@@ -15,7 +15,8 @@ import (
 )
 
 // Server copy reaches people through internal/i18n, so a flash or field error
-// must name a catalog key rather than carry English. Plugins have their own
+// must name a catalog key rather than carry English, and a raw err.Error() goes
+// into a key's {detail} rather than standing as the whole flash. Plugins have their own
 // go.mod and can't import the app; the make:module scaffold keeps its copy in a
 // template string, which this syntax check doesn't see.
 func TestServerCopyGoesThroughI18n(t *testing.T) {
@@ -30,7 +31,7 @@ func TestServerCopyGoesThroughI18n(t *testing.T) {
 		return err
 	})
 	if len(issues) > 0 {
-		t.Fatalf("English passed straight to a response (%d); use i18n.Flash / i18n.Invalid with a key:\n  %s",
+		t.Fatalf("English passed straight to a response (%d); use i18n.Flash / i18n.Invalid / i18n.Msg with a key:\n  %s",
 			len(issues), strings.Join(issues, "\n  "))
 	}
 }
@@ -56,7 +57,7 @@ func TestI18nKeysAreInTheCatalog(t *testing.T) {
 }
 
 func TestI18nChecksCatchStrayCopy(t *testing.T) {
-	const header = "package demo\n\nimport (\n\t\"fmt\"\n\t\"go.laravel.com/inertia\"\n\t\"go.laravel.com/web\"\n\t\"app/internal/i18n\"\n)\n\n"
+	const header = "package demo\n\nimport (\n\t\"fmt\"\n\t\"go.laravel.com/inertia\"\n\t\"go.laravel.com/validation\"\n\t\"go.laravel.com/web\"\n\t\"app/internal/i18n\"\n)\n\n"
 	catalog := map[string]string{"demo.saved": "Saved.", "demo.failed": "Failed: {detail}"}
 	cases := []struct {
 		name, body string
@@ -66,6 +67,10 @@ func TestI18nChecksCatchStrayCopy(t *testing.T) {
 		{"built flash", `func f(r *web.Request, n int) { inertia.Flash(r, "status", fmt.Sprintf("%d saved.", n)) }`, 1, 0},
 		{"joined flash", `func f(r *web.Request, err error) { inertia.Flash(r, "error", "Failed: "+err.Error()) }`, 1, 0},
 		{"English invalid", `func f() *web.Response { return web.Invalid("name", "Taken.") }`, 1, 0},
+		{"error as flash", `func f(r *web.Request, err error) { inertia.Flash(r, "error", err.Error()) }`, 1, 0},
+		{"English field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{"Taken."}}}} }`, 1, 0},
+		{"keyed field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{i18n.Msg("demo.saved")}}}} }`, 0, 0},
+		{"relayed field error", `func f(err error) error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{err.Error()}}}} }`, 0, 0},
 		{"translated flash", `func f(r *web.Request) { inertia.Flash(r, "status", i18n.T(r, "demo.saved")) }`, 0, 0},
 		{"raw value", `func f(r *web.Request, link string) { inertia.Flash(r, "invite_link", link) }`, 0, 0},
 		{"keyed flash", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.saved") }`, 0, 0},
@@ -128,7 +133,10 @@ func walkGo(t *testing.T, root string, withTests bool, visit func(rel string, sr
 }
 
 // scanCopy reports inertia.Flash messages and web.Invalid errors built from
-// string literals. Literals inside i18n calls are keys, so they don't count.
+// string literals, flashes that are a bare err.Error(), and field-error
+// Messages written as literals. Literals inside i18n calls are keys, so they
+// don't count. A field error may relay err.Error() from a plugin, which has no
+// catalog of its own.
 func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 	file, err := parser.ParseFile(fset, rel, src, 0)
 	if err != nil {
@@ -141,6 +149,10 @@ func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 
 	var issues []string
 	ast.Inspect(file, func(n ast.Node) bool {
+		if kv, ok := n.(*ast.KeyValueExpr); ok && exprName(kv.Key) == "Messages" && hasLiteral(kv.Value, i18nName) {
+			issues = append(issues, fmt.Sprintf("%s:%d: field error Messages", rel, fset.Position(kv.Pos()).Line))
+			return true
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
@@ -150,6 +162,10 @@ func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 		switch {
 		case hasInertia && pkg == inertiaName && fn == "Flash" && len(call.Args) == 3:
 			msg = call.Args[2]
+			if isErrorCall(msg) {
+				issues = append(issues, fmt.Sprintf("%s:%d: %s.%s with err.Error()", rel, fset.Position(call.Pos()).Line, pkg, fn))
+				return true
+			}
 		case hasWeb && pkg == webName && fn == "Invalid" && len(call.Args) == 2:
 			msg = call.Args[1]
 		default:
@@ -161,6 +177,15 @@ func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 		return true
 	})
 	return issues, nil
+}
+
+func isErrorCall(e ast.Expr) bool {
+	call, ok := e.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "Error"
 }
 
 func hasLiteral(e ast.Expr, i18nName string) bool {

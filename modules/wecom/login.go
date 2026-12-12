@@ -114,10 +114,10 @@ func UpdateLogin(r *web.Request) *web.Response {
 	if form.CorpID != "" {
 		missing := validation.Errors{}
 		if form.AgentID == "" {
-			missing = append(missing, validation.FieldError{Field: "agent_id", Messages: []string{"Enter the agent ID."}})
+			missing = append(missing, validation.FieldError{Field: "agent_id", Messages: []string{i18n.Msg("integrations.agent_id_required")}})
 		}
 		if form.Secret == "" && (!before.HasSecret || before.CorpID != form.CorpID) {
-			missing = append(missing, validation.FieldError{Field: "secret", Messages: []string{"Enter the app secret."}})
+			missing = append(missing, validation.FieldError{Field: "secret", Messages: []string{i18n.Msg("integrations.app_secret_required")}})
 		}
 		if len(missing) > 0 {
 			return i18n.Fail(r, &web.InputError{Fields: missing})

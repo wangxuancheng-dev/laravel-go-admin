@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -78,7 +79,7 @@ func PublicCollectStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := AssertMajorInRange(method.Product, form.Amount); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	params := map[string]string{"user_id": form.UserID}
 	banks, err := resolveBankParams(method.Product, form.UnifiedBankCode)
