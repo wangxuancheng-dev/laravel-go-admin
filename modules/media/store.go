@@ -124,16 +124,12 @@ func changeVisibility(ctx context.Context, file *MediaFile, visibility string) e
 			return errInUse
 		}
 	}
-	data, err := readFile(ctx, *file)
-	if err != nil {
-		return err
-	}
-	if !private {
-		data = stripMetadata(data, file.Mime)
-	}
 	disk, dir := storageFor(ctx, private)
 	stored := tenancy.FilePath(ctx, path.Join(dir, uuid.New().String()+path.Ext(file.Path)))
-	if err := disk.Put(ctx, stored, data); err != nil {
+	data, err := moveContents(ctx, *file, private, func(r io.Reader) error {
+		return disk.WriteStream(ctx, stored, r)
+	})
+	if err != nil {
 		return err
 	}
 	if err := dropVariants(ctx, file.ID); err != nil {
@@ -144,8 +140,8 @@ func changeVisibility(ctx context.Context, file *MediaFile, visibility string) e
 	if err := model.Update(ctx, file, db.Values{
 		"path":       stored,
 		"visibility": visibility,
-		"size":       int64(len(data)),
-		"checksum":   checksumOf(data),
+		"size":       data.size,
+		"checksum":   data.checksum,
 	}); err != nil {
 		_ = disk.Delete(ctx, stored)
 		return err

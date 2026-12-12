@@ -66,6 +66,19 @@ func loadChunkMeta(ctx context.Context, disk *storage.Disk, chunkRel string, fal
 	return meta
 }
 
+// claimChunks lets one request join an upload's parts: two requests that
+// each brought a last part would otherwise both join and store them, and one
+// would fail when the other deleted the parts. release frees the claim.
+func claimChunks(ctx context.Context, chunkRel string) (release func(), claimed bool, err error) {
+	key := "media:joining:" + chunkRel
+	store := tenancy.Cache(ctx)
+	claimed, err = store.Add(ctx, key, true, 10*time.Minute)
+	if err != nil || !claimed {
+		return func() {}, false, err
+	}
+	return func() { _ = store.Forget(ctx, key) }, true, nil
+}
+
 // writeChunk streams one part to the disk.
 func writeChunk(ctx context.Context, disk *storage.Disk, rel string, upload *web.Upload) error {
 	f, err := upload.Open()

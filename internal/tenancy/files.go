@@ -90,6 +90,18 @@ func GetPublic(ctx context.Context, path string) ([]byte, error) {
 	return PublicDisk(ctx).Get(ctx, path)
 }
 
+// ReadPublicStream opens a previously stored public-disk path (already
+// tenant-scoped) for streaming. Close it when done.
+func ReadPublicStream(ctx context.Context, path string) (*storage.File, error) {
+	return PublicDisk(ctx).ReadStream(ctx, path)
+}
+
+// ReadPrivateStream opens a previously stored private-disk path (already
+// tenant-scoped) for streaming. Close it when done.
+func ReadPrivateStream(ctx context.Context, path string) (*storage.File, error) {
+	return PrivateDisk(ctx).ReadStream(ctx, path)
+}
+
 // GetPrivate reads a previously stored private-disk path (already tenant-scoped).
 func GetPrivate(ctx context.Context, path string) ([]byte, error) {
 	return PrivateDisk(ctx).Get(ctx, path)

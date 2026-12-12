@@ -3,7 +3,9 @@ package feature_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -90,8 +92,12 @@ func TestPublicImagesLoseTheirCameraMetadata(t *testing.T) {
 	if private.Visibility != media.VisibilityPublic {
 		t.Fatal("the file is public now")
 	}
-	if bytes.Contains(diskBytes(t, ctx, "public", private.Path), []byte(secret)) {
+	moved := diskBytes(t, ctx, "public", private.Path)
+	if bytes.Contains(moved, []byte(secret)) {
 		t.Fatal("making a file public strips its metadata as an upload would")
+	}
+	if sum := sha256.Sum256(moved); private.Size != int64(len(moved)) || private.Checksum != hex.EncodeToString(sum[:]) {
+		t.Fatalf("size %d checksum %s don't describe the stored %d bytes", private.Size, private.Checksum, len(moved))
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -471,6 +472,15 @@ func ChunkStore(r *web.Request) *web.Response {
 	if !complete {
 		return web.JSON(map[string]any{"complete": false})
 	}
+	release, claimed, err := claimChunks(r, chunkRel)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !claimed {
+		// Another request holding the last part is joining them already.
+		return web.Abort(http.StatusConflict)
+	}
+	defer release()
 
 	meta := loadChunkMeta(r, disk, chunkRel, metaOf(form))
 	chunkDir := tenancy.FilePath(r, chunkRel)

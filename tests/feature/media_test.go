@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -85,6 +86,20 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	if got, err := tenancy.GetPrivate(client.Context(), stored.Path); err != nil || !bytes.Equal(got, contract) {
 		t.Fatalf("stored contents differ (%v)", err)
 	}
+
+	// While another request joins an upload's parts, a second last part
+	// doesn't join them too.
+	ctx := client.Context()
+	joining := "media:joining:media/chunks/" + strconv.FormatInt(admin.ID, 10) + "/racing"
+	if _, err := tenancy.Cache(ctx).Add(ctx, joining, true, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	chunk("racing", 0, 1, pngBytes).AssertStatus(http.StatusConflict)
+	client.AssertDatabaseMissing("media_files", db.Values{"upload_id": "racing"})
+	if err := tenancy.Cache(ctx).Forget(ctx, joining); err != nil {
+		t.Fatal(err)
+	}
+	chunk("racing", 0, 1, pngBytes).AssertOK().AssertJSONPath("complete", true)
 }
 
 func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {

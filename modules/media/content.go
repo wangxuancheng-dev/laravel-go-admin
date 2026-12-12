@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -12,6 +13,8 @@ import (
 	"github.com/gabriel-vasile/mimetype"
 
 	"go.laravel.com/web"
+
+	"app/internal/tenancy"
 )
 
 // Uploads reach the library through files (the request's temporary upload,
@@ -87,6 +90,42 @@ func openUpload(upload *web.Upload) (*os.File, string, string, error) {
 		return nil, "", "", err
 	}
 	return f, extension, mime, nil
+}
+
+// moveContents streams a stored file through write, as it should be kept
+// with the given visibility (a public image loses its metadata), and says
+// what was written.
+func moveContents(ctx context.Context, file MediaFile, private bool, write func(io.Reader) error) (contents, error) {
+	open := tenancy.ReadPublicStream
+	if file.Private() {
+		open = tenancy.ReadPrivateStream
+	}
+	src, err := open(ctx, file.Path)
+	if err != nil {
+		return contents{}, err
+	}
+	defer src.Close()
+	var r io.Reader = src
+	if !private && hasStrippableMetadata(file.Mime) {
+		raw, err := io.ReadAll(src)
+		if err != nil {
+			return contents{}, err
+		}
+		r = bytes.NewReader(stripMetadata(raw, file.Mime))
+	}
+	sum := sha256.New()
+	counted := &byteCount{}
+	if err := write(io.TeeReader(r, io.MultiWriter(sum, counted))); err != nil {
+		return contents{}, err
+	}
+	return contents{size: counted.n, checksum: hex.EncodeToString(sum.Sum(nil))}, nil
+}
+
+type byteCount struct{ n int64 }
+
+func (c *byteCount) Write(p []byte) (int, error) {
+	c.n += int64(len(p))
+	return len(p), nil
 }
 
 // removeTemp closes and deletes a temporary file.
