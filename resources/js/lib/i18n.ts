@@ -74,8 +74,9 @@ function fill(template: string, vars?: Vars) {
 }
 
 /**
- * Translates an English UI string. Server flash / validation should already be
- * localized via internal/i18n; remaining English keys use the exact dictionary.
+ * Translates an English UI string. Missing entries for any non-English locale
+ * fall back to the English source text. Server flash / validation should
+ * already be localized via internal/i18n.
  */
 export function translate(locale: Locale, text: string, vars?: Vars): string {
     if (locale === 'en') return fill(text, vars);
@@ -83,6 +84,7 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     const exact = dictionaries[locale][text];
     if (exact !== undefined) return fill(exact, vars);
 
+    // No translation yet → English source (the key).
     return fill(text, vars);
 }
 

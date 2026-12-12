@@ -30,6 +30,17 @@ type contextKey struct{}
 type entry struct {
 	En string
 	Zh string
+	// Add more locale fields here as languages are introduced; text() falls
+	// back to En when the requested locale's string is empty.
+}
+
+func (e entry) text(loc Locale) string {
+	switch loc {
+	case Chinese:
+		return e.Zh
+	default:
+		return ""
+	}
 }
 
 type template struct {
@@ -103,7 +114,8 @@ func Detect(r *web.Request) Locale {
 }
 
 // Localize rewrites catalog English (exact or filled from {placeholders}) into
-// the request locale. Unknown text is returned unchanged.
+// the request locale. Missing translations fall back to English; unknown text
+// is returned unchanged.
 func Localize(ctx context.Context, text string) string {
 	if text == "" {
 		return text
@@ -116,27 +128,37 @@ func Localize(ctx context.Context, text string) string {
 		return text
 	}
 	if e, ok := messages[text]; ok {
-		return e.Zh
+		return fallback(e.text(loc), e.En)
 	}
 	if key, ok := byEnglish[text]; ok {
-		return messages[key].Zh
+		e := messages[key]
+		return fallback(e.text(loc), e.En)
 	}
 	for _, tmpl := range templates {
 		m := tmpl.re.FindStringSubmatch(text)
 		if m == nil {
 			continue
 		}
+		e := messages[tmpl.key]
+		out := fallback(e.text(loc), e.En)
 		kv := make([]string, 0, len(tmpl.vars)*2)
 		for i, name := range tmpl.vars {
-			kv = append(kv, name, fieldLabel(name, m[i+1]))
+			kv = append(kv, name, fieldLabel(loc, name, m[i+1]))
 		}
-		return fill(messages[tmpl.key].Zh, kv...)
+		return fill(out, kv...)
 	}
 	return text
 }
 
-func fieldLabel(placeholder, value string) string {
-	if placeholder == "field" {
+func fallback(translated, english string) string {
+	if translated != "" {
+		return translated
+	}
+	return english
+}
+
+func fieldLabel(loc Locale, placeholder, value string) string {
+	if loc == Chinese && placeholder == "field" {
 		if label, ok := fieldLabels[value]; ok {
 			return label
 		}
@@ -164,6 +186,8 @@ func FlashText(r *web.Request, bag, text string) {
 	inertia.Flash(r, bag, Localize(r, text))
 }
 
+// lookup returns the string for loc, falling back to English when that locale
+// has no entry yet (empty translation). Missing keys return the key itself.
 func lookup(loc Locale, key string) string {
 	e, ok := messages[key]
 	if !ok {
@@ -172,7 +196,10 @@ func lookup(loc Locale, key string) string {
 	if loc == English {
 		return e.En
 	}
-	return e.Zh
+	if text := e.text(loc); text != "" {
+		return text
+	}
+	return e.En
 }
 
 func fill(text string, kv ...string) string {

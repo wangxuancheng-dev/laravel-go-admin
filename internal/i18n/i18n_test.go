@@ -57,6 +57,22 @@ func TestLocalizeFilledTemplate(t *testing.T) {
 	}
 }
 
+func TestMissingTranslationFallsBackToEnglish(t *testing.T) {
+	t.Parallel()
+
+	key := "test.fallback_only_en"
+	messages[key] = entry{En: "English only."}
+	t.Cleanup(func() { delete(messages, key) })
+
+	zh := WithLocale(context.Background(), Chinese)
+	if got := T(zh, key); got != "English only." {
+		t.Fatalf("T fallback = %q", got)
+	}
+	if got := Localize(zh, "English only."); got != "English only." {
+		t.Fatalf("Localize fallback = %q", got)
+	}
+}
+
 func TestParse(t *testing.T) {
 	t.Parallel()
 
