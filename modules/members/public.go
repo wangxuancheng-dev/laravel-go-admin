@@ -15,6 +15,9 @@ import (
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/tenancy"
+	"app/models"
+	"app/modules/orders"
+	"app/seclog"
 	"app/services"
 )
 
@@ -48,6 +51,7 @@ func LoginStore(r *web.Request) *web.Response {
 		return web.RedirectRoute("public.members.login")
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
+		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha", "via": "member"})
 		return web.Invalid("captcha_token", err.Error())
 	}
 
@@ -66,11 +70,13 @@ func LoginStore(r *web.Request) *web.Response {
 	}
 	if member == nil || !hash.Check(form.Password, member.Password) {
 		_ = rate.Hit(r, key, limit)
+		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials", "via": "member"})
 		return web.Invalid("email", "These credentials do not match our records.")
 	}
 	_ = rate.Clear(r, key)
 
 	Login(r, member)
+	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})
 	inertia.Flash(r, "status", "Signed in.")
 	return web.RedirectRoute("public.members.account")
 }
@@ -83,11 +89,95 @@ func LogoutStore(r *web.Request) *web.Response {
 
 func AccountShow(r *web.Request) *web.Response {
 	m := Current(r)
+	purchases, err := orders.ForMember(r, m.ID, 50)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("public/members/Account", inertia.Props{
 		"member": map[string]any{
 			"id": m.ID, "name": m.Name, "email": m.Email, "phone": m.Phone,
 		},
+		"orders": purchases,
 	})
+}
+
+func ForgotCreate(r *web.Request) *web.Response {
+	return inertia.Render("public/members/ForgotPassword", inertia.Props{})
+}
+
+type forgotForm struct {
+	Email string `json:"email" transform:"lowercase"`
+}
+
+func (f *forgotForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Email, rule.Required, rule.Email))
+}
+
+func ForgotStore(r *web.Request) *web.Response {
+	form, err := r.Validate[forgotForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if res := throttleMemberReset(r, form.Email); res != nil {
+		return res
+	}
+	if err := SendPasswordResetLink(r, form.Email); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "status", "If that email has an account, we've sent it a reset link.")
+	return web.RedirectRoute("public.members.login")
+}
+
+func ResetCreate(r *web.Request) *web.Response {
+	return inertia.Render("public/members/ResetPassword", inertia.Props{
+		"token": r.PathValue("token"),
+		"email": r.URL.Query().Get("email"),
+	})
+}
+
+type resetForm struct {
+	Token                string `json:"token"`
+	Email                string `json:"email" transform:"lowercase"`
+	Password             string `json:"password"`
+	PasswordConfirmation string `json:"password_confirmation"`
+}
+
+func (f *resetForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Token, rule.Required),
+		rule.Field(&f.Email, rule.Required, rule.Email),
+		rule.Field(&f.Password, rule.Required, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed),
+	)
+}
+
+func ResetStore(r *web.Request) *web.Response {
+	form, err := r.Validate[resetForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if res := throttleMemberReset(r, form.Email); res != nil {
+		return res
+	}
+	member, err := ResetPassword(r, form.Email, form.Token, form.Password)
+	if err != nil {
+		return web.Fail(err)
+	}
+	Login(r, member)
+	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_reset", "member_id": member.ID})
+	inertia.Flash(r, "status", "Your password has been reset.")
+	return web.RedirectRoute("public.members.account")
+}
+
+func throttleMemberReset(r *web.Request, email string) *web.Response {
+	limit := rate.PerMinute(5)
+	key := tenancy.Key(r, "member-password-reset:"+strings.ToLower(email)+"|"+r.IP())
+	if _, err := rate.Attempt(r, key, limit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many reset attempts. Please try again later."))
+		}
+		return web.Fail(err)
+	}
+	return nil
 }
 
 type accountForm struct {

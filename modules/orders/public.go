@@ -61,7 +61,7 @@ func PublicStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	meta := payments.ClientMetadata(form.Metadata)
-	order, result, err := place(r, newOrder{
+	order, result, err := place(r, PlaceInput{
 		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount,
 		Product: Snapshot{Quantity: form.Product.Quantity}, Metadata: meta,
 	})

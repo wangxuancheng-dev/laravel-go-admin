@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
@@ -108,6 +108,14 @@ export default function MemberLogin() {
                 <Button type="submit" disabled={form.processing} className="w-full">
                     {form.processing ? t('Signing in...') : t('Sign in')}
                 </Button>
+                <p className="text-center text-sm">
+                    <Link
+                        href="/members/forgot-password"
+                        className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+                    >
+                        {t('Forgot password')}
+                    </Link>
+                </p>
             </form>
         </AuthShell>
     );

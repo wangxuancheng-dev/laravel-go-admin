@@ -55,6 +55,7 @@
 - Withdrawal approve-and-payout: optional payout product on platform approval creates a channel payout before debiting the ledger (crypto stays ledger-only)
 - Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); `MAIL_MAILER` / `SMTP_*` stay the install mailer; layers stay separate (no cross merge)
 - Visitor member sign-in: admin sets email + password on a member; public `/members/login` and `/members/account` on the tenant host (module session, not `users` / `auth.Session`); captcha + login rate limit; account name/password self-service; password change (admin or self) invalidates other device sessions via password fingerprint
+- Member forgot/reset password (email link); member login success/failure in security logs (`via=member`); orders `member_id` + signed-in `/members/orders` and account purchase list; `reconcile-pending-payments` scheduled task (every five minutes)
 
 ## Next
 

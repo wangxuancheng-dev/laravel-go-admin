@@ -21,6 +21,7 @@ type Order struct {
 	ID        int64      `json:"id"`
 	Number    string     `json:"number"`
 	UserID    *int64     `json:"user_id"`
+	MemberID  *int64     `json:"member_id"`
 	Amount    int64      `json:"amount"`
 	Currency  string     `json:"currency"`
 	Status    string     `json:"status" db:",default"`

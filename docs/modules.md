@@ -16,7 +16,7 @@ modules/
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace + platform settings (KV: site name, support email, timezone)
   orders/               visitor orders (`orders`): public create + pay, settled by the payments Paid / Failed events; admin list and cancel
-  members/              feature: customer records in tenant admin; visitor sign-in at `/members/login` (module session) + `/members/account`
+  members/              feature: customer records; visitor sign-in / forgot-reset / account orders (`member_id` via `/members/orders`; depends on orders)
   wallet/               feature: balance ledger (wallet_accounts, wallet_entries) fed by the payment core's events; /wallet page; tenant deposit/withdrawal requests + platform review; platform manual adjust
   billing/              “My plan”; checkout/portal through payments (Stripe), or a one-off payment through a billing-scoped platform product that extends the plan
   platform/             foundation: platform console (tenants, operations, plans, entitlements)

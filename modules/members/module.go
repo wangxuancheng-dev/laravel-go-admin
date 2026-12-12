@@ -1,3 +1,5 @@
+// Package members is tenant customer accounts with visitor sign-in. It depends
+// on orders so a signed-in member can place and list purchases on /members/account.
 package members
 
 import (
@@ -47,10 +49,15 @@ func publicRoutes(route *routing.Router) {
 		route.Middleware(RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 			route.Get("/members/login", LoginCreate).Name("public.members.login")
 			route.Post("/members/login", LoginStore).Name("public.members.login.store")
+			route.Get("/members/forgot-password", ForgotCreate).Name("public.members.password.request")
+			route.Post("/members/forgot-password", ForgotStore).Name("public.members.password.email")
+			route.Get("/members/reset-password/{token}", ResetCreate).Name("public.members.password.reset")
+			route.Post("/members/reset-password", ResetStore).Name("public.members.password.update")
 		})
 		route.Middleware(Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/members/account", AccountShow).Name("public.members.account")
 			route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
+			route.Post("/members/orders", OrderStore).Name("public.members.orders.store")
 			route.Post("/members/logout", LogoutStore).Name("public.members.logout")
 		})
 	})

@@ -21,8 +21,9 @@ var Module = module.Module{
 		"payments/*/payout/notify",
 		"payments/*/payout/confirm",
 	},
-	OpenWeb: openWebRoutes,
-	Share:   shareProps,
+	OpenWeb:  openWebRoutes,
+	Share:    shareProps,
+	Schedule: scheduledTasks(),
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "payments.view", Name: "View payments", Group: "Payments", Roles: []string{"editor"}},

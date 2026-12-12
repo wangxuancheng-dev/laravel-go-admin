@@ -928,6 +928,7 @@ export const zh: Record<string, string> = {
     'Member deleted.': '会员已删除。',
     'Member sign in': '会员登录',
     'My account': '我的账户',
+    'Order placed.': '订单已创建。',
     'Sign-in': '可登录',
     'Leave blank to keep the current password. Email is required for sign-in.':
         '留空则保持原密码。开启访客登录需填写邮箱。',

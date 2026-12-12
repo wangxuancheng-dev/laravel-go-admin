@@ -3,13 +3,17 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/modules/members"
+	"app/modules/orders"
 )
 
 func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
@@ -36,10 +40,12 @@ func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
 	guest.Post("/members/login", url.Values{
 		"email": {"alice@members.test"}, "password": {"wrong"},
 	}).AssertInvalid("email")
+	client.AssertDatabaseHas("security_logs", db.Values{"event": "login.failed", "email": "alice@members.test"})
 
 	guest.Post("/members/login", url.Values{
 		"email": {"alice@members.test"}, "password": {"Password123"},
 	}).AssertRedirect("/members/account")
+	client.AssertDatabaseHas("security_logs", db.Values{"event": "login.success", "email": "alice@members.test"})
 	guest.Get("/members/account").AssertOK().AssertInertia("public/members/Account").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("member.email", "alice@members.test").Equals("member.name", "Alice").Etc()
@@ -47,6 +53,87 @@ func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
 
 	guest.Post("/members/logout", url.Values{}).AssertRedirect("/members/login")
 	guest.Get("/members/account").AssertRedirect("/members/login")
+}
+
+func TestMemberCanResetPasswordByEmail(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	emails := mailtest.New(client)
+	as := client.ActingAs(&admin)
+	as.Post("/members", url.Values{
+		"name": {"Iris"}, "email": {"iris@members.test"}, "status": {"active"},
+		"password": {"Password123"},
+	}).AssertRedirect("/members")
+
+	guest := client.NewBrowser()
+	guest.Get("/members/forgot-password").AssertOK().AssertInertia("public/members/ForgotPassword")
+	guest.Post("/members/forgot-password", url.Values{"email": {"iris@members.test"}}).
+		AssertRedirect("/members/login")
+
+	sent := emails.Queued[auth.ResetPasswordEmail]()
+	if len(sent) != 1 {
+		t.Fatalf("expected 1 reset email, got %d", len(sent))
+	}
+	link, err := url.Parse(sent[0].Mailable.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimPrefix(link.Path, "/members/reset-password/")
+	if token == "" || token == link.Path {
+		t.Fatalf("unexpected reset link path %q", link.Path)
+	}
+
+	guest.Get("/members/reset-password/" + token + "?email=iris@members.test").
+		AssertOK().AssertInertia("public/members/ResetPassword")
+	guest.Post("/members/reset-password", url.Values{
+		"token": {token}, "email": {"iris@members.test"},
+		"password": {"Password456"}, "password_confirmation": {"Password456"},
+	}).AssertRedirect("/members/account")
+	guest.Get("/members/account").AssertOK()
+
+	other := client.NewBrowser()
+	other.Post("/members/login", url.Values{
+		"email": {"iris@members.test"}, "password": {"Password123"},
+	}).AssertInvalid("email")
+	other.Post("/members/login", url.Values{
+		"email": {"iris@members.test"}, "password": {"Password456"},
+	}).AssertRedirect("/members/account")
+}
+
+func TestMemberAccountListsOwnOrders(t *testing.T) {
+	registerFakePay()
+	client, admin := seeded(t, "admin@example.com")
+	product := enableFakePayCollectMethod(t, client)
+	as := client.ActingAs(&admin)
+	as.Post("/members", url.Values{
+		"name": {"Jade"}, "email": {"jade@members.test"}, "status": {"active"},
+		"password": {"Password123"},
+	}).AssertRedirect("/members")
+	row, err := model.Query[members.Member]().Where("email", "=", "jade@members.test").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	guest := client.NewBrowser()
+	guest.Post("/members/login", url.Values{
+		"email": {"jade@members.test"}, "password": {"Password123"},
+	}).AssertRedirect("/members/account")
+
+	placed := guest.PostJSON("/members/orders", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 25,
+		"product": map[string]any{"quantity": 1},
+	}).AssertOK().JSON[placedOrder]()
+
+	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if order.MemberID == nil || *order.MemberID != row.ID {
+		t.Fatalf("order member_id = %v, want %d", order.MemberID, row.ID)
+	}
+
+	guest.Get("/members/account").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("orders", 1).Equals("orders.0.number", placed.Order.Number).Etc()
+	})
 }
 
 func TestMemberCannotSignInWhenDisabledOrWithoutPassword(t *testing.T) {

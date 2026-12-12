@@ -14,6 +14,16 @@ type Member = {
     phone: string;
 };
 
+type Order = {
+    number: string;
+    status: string;
+    amount: number;
+    currency: string;
+    product: string;
+    paid_at: string | null;
+    created_at: string;
+};
+
 type Form = {
     name: string;
     current_password: string;
@@ -21,7 +31,22 @@ type Form = {
     password_confirmation: string;
 };
 
-export default function MemberAccount({ member }: { member: Member }) {
+function productLabel(raw: string): string {
+    try {
+        const parsed = JSON.parse(raw) as { name?: string; quantity?: number };
+        if (!parsed.name) return raw;
+        if (parsed.quantity && parsed.quantity > 1) return `${parsed.name} × ${parsed.quantity}`;
+        return parsed.name;
+    } catch {
+        return raw;
+    }
+}
+
+function money(amount: number, currency: string): string {
+    return `${amount.toLocaleString()} ${currency.toUpperCase()}`;
+}
+
+export default function MemberAccount({ member, orders = [] }: { member: Member; orders?: Order[] }) {
     const t = useT();
     const form = useForm<Form>({
         name: member.name,
@@ -92,6 +117,31 @@ export default function MemberAccount({ member }: { member: Member }) {
                     {t('Save')}
                 </Button>
             </form>
+
+            <section className="mt-10">
+                <h2 className="mb-3 text-base font-semibold tracking-tight">{t('Orders')}</h2>
+                {orders.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('No orders.')}</p>
+                ) : (
+                    <ul className="divide-y divide-border rounded-lg border">
+                        {orders.map((order) => (
+                            <li
+                                key={order.number}
+                                className="flex flex-col gap-1 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                            >
+                                <div>
+                                    <p className="font-medium">{productLabel(order.product)}</p>
+                                    <p className="text-muted-foreground">{order.number}</p>
+                                </div>
+                                <div className="sm:text-right">
+                                    <p>{money(order.amount, order.currency)}</p>
+                                    <p className="text-muted-foreground">{t(order.status)}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
         </AuthShell>
     );
 }

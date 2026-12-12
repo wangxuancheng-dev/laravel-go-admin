@@ -24,18 +24,24 @@ type Snapshot struct {
 	Quantity int    `json:"quantity"`
 }
 
-type newOrder struct {
+// PlaceInput is a new visitor (or member) order.
+type PlaceInput struct {
 	Source   string
 	SourceID int64
 	// Amount is in whole currency units, as shown at checkout.
 	Amount   int64
 	Product  Snapshot
 	Metadata map[string]string
+	MemberID *int64
 }
 
-// place records the order and starts its collect payment: the one write path
+// Place records the order and starts its collect payment: the one write path
 // for new orders. A checkout the provider refuses leaves the order failed.
-func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, error) {
+func Place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, error) {
+	return place(r, in)
+}
+
+func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, error) {
 	method, err := payments.ResolveCollect(r, in.Source, in.SourceID)
 	if err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
@@ -66,6 +72,7 @@ func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, er
 	}
 	order := Order{
 		Number:   uuid.NewString(),
+		MemberID: in.MemberID,
 		Amount:   method.Amount(in.Amount),
 		Currency: method.Currency(),
 		Status:   StatusPending,
@@ -99,6 +106,48 @@ func place(r *web.Request, in newOrder) (Order, module.PaymentCheckoutResult, er
 	order.PaymentID = &payment.ID
 	return order, result, nil
 }
+
+// MemberOrder is a short purchase row for the member account page.
+type MemberOrder struct {
+	Number    string  `json:"number"`
+	Status    string  `json:"status"`
+	Amount    int64   `json:"amount"`
+	Currency  string  `json:"currency"`
+	Product   string  `json:"product"`
+	PaidAt    *string `json:"paid_at"`
+	CreatedAt string  `json:"created_at"`
+}
+
+// ForMember lists a member's recent orders, newest first.
+func ForMember(ctx context.Context, memberID int64, limit int) ([]MemberOrder, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := model.Query[Order]().
+		Where("member_id", "=", memberID).
+		OrderByDesc("id").
+		Limit(limit).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MemberOrder, 0, len(rows))
+	for _, row := range rows {
+		item := MemberOrder{
+			Number: row.Number, Status: row.Status, Amount: row.Amount,
+			Currency: row.Currency, Product: row.Product,
+			CreatedAt: row.CreatedAt.UTC().Format(timeRFC3339),
+		}
+		if row.PaidAt != nil {
+			s := row.PaidAt.UTC().Format(timeRFC3339)
+			item.PaidAt = &s
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
 
 // cancel closes an order that is still waiting for its payment.
 func cancel(ctx context.Context, order *Order) error {

@@ -1,7 +1,8 @@
 // Package orders is the visitor order layer on top of the payments core: an
-// order is created through the public API, its collect payment carries
-// source=order and the order's id, and the payment's Paid / Failed events
-// settle it. It uses the payments foundation module's collect methods.
+// order is created through the public API (or a signed-in member on
+// /members/orders), its collect payment carries source=order and the order's
+// id, and the payment's Paid / Failed events settle it. Optional member_id
+// links purchases to modules/members for the account page.
 package orders
 
 import (
@@ -38,6 +39,7 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_120000_create_orders_table", Run: createOrdersTable},
+			{Name: "2026_12_12_160000_add_member_id_to_orders_table", Run: addOrderMemberID},
 		},
 		Routes:        routes,
 		PublicAPI:     publicAPIRoutes,
