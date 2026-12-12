@@ -18,12 +18,12 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
-	"app/commands"
 	"app/internal/metering"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
+	"app/modules/billing"
 )
 
 func tenantPath(tenant models.Tenant) string {
@@ -442,7 +442,7 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 		}
 	}
 
-	if err := commands.RemindEndingPlans(ctx); err != nil {
+	if err := billing.RemindEndingPlans(ctx); err != nil {
 		t.Fatal(err)
 	}
 

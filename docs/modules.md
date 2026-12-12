@@ -74,7 +74,7 @@ var Module = module.Module{
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 | `Listeners` | Event listeners (`laravel.Listen(fn)`) added to `listeners.All` at boot, for a feature module that reacts to another's events (orders and billing listen to `payments.Paid`). |
 | `Module.WebMiddleware` | Web middleware after staff auth loads and before Inertia share (visitor sessions, request-scoped loaders). Prefer this over editing `bootstrap/app.go` for each feature. |
-| `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map. Return only keys this module owns. |
+| `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map over its defaults. Return only keys this module owns (e.g. `payments` → `currencies`, `settings` → `name` / `logo_url`, `members` → `member_auth`). |
 | `Module.Jobs` | Queued job types; bootstrap merges them into the app job list (with `tenancy.CheckJobs`). |
 | `Module.Schedule` | Cron tasks listed on Platform → Scheduled tasks; `commands.Tasks` merges them after app-owned tasks. |
 | `Module.CSRFExcept` | Path patterns skipped by CSRF validation (signed provider callbacks). |

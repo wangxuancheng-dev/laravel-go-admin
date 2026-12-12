@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"slices"
-	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -228,8 +227,9 @@ func scopedJobs() []any {
 func share(r *web.Request) (inertia.Props, error) {
 	scope := tenancy.ScopeOf(r)
 	props := inertia.Props{
-		"name":     consoleName(r, scope),
-		"logo_url": consoleLogoURL(r, scope),
+		// Defaults; settings.Share overwrites name/logo_url, payments.Share currencies.
+		"name":     config.From(r).App.Name,
+		"logo_url": "",
 		"console":  scope,
 		"base":     tenancy.Path(r, ""),
 		// Demo credentials only match the single-DB / platform seed; tenant
@@ -237,7 +237,6 @@ func share(r *web.Request) (inertia.Props, error) {
 		"demo": config.From(r).App.Env == config.Local &&
 			(!tenancy.Enabled(r) || scope == module.Platform),
 		"max_offset_rows":      queryutil.MaxOffsetRows,
-		"currencies":           payments.Currencies(),
 		"menus":                []module.MenuItem{},
 		"unread_notifications": 0,
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
@@ -281,28 +280,4 @@ func share(r *web.Request) (inertia.Props, error) {
 		props["impersonating"] = impersonating
 	}
 	return props, nil
-}
-
-// consoleName prefers the tenant workspace site name; platform stays on APP_NAME.
-func consoleName(r *web.Request, scope module.Scope) string {
-	fallback := config.From(r).App.Name
-	if scope != module.Tenant {
-		return fallback
-	}
-	site, err := settings.Get(r, settings.KeySiteName, "")
-	if err != nil {
-		return fallback
-	}
-	if site = strings.TrimSpace(site); site != "" {
-		return site
-	}
-	return fallback
-}
-
-// consoleLogoURL is the tenant workspace logo; platform has none.
-func consoleLogoURL(r *web.Request, scope module.Scope) string {
-	if scope != module.Tenant {
-		return ""
-	}
-	return settings.LogoURL(r)
 }

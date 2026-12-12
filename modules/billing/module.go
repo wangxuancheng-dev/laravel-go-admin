@@ -21,7 +21,8 @@ func init() {
 }
 
 var Module = module.Module{
-	Name: "billing",
+	Name:     "billing",
+	Schedule: scheduledTasks(),
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "billing.view", Name: "View billing", Group: "Billing", Roles: []string{"editor"}},

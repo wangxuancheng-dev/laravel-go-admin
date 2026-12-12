@@ -13,7 +13,8 @@ import (
 )
 
 var Module = module.Module{
-	Name: "settings",
+	Name:  "settings",
+	Share: shareProps,
 	APIScopes: []module.APIScope{
 		{Name: "settings:read", Permissions: []string{"settings.view"}},
 		{Name: "settings:write", Permissions: []string{"settings.view", "settings.manage"}},
