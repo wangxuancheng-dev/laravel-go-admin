@@ -645,6 +645,8 @@
     "Download": "下载",
     "Kind": "类型",
     "Rows": "行数",
+    "Only the first {count} rows": "仅含前 {count} 行",
+    "More rows matched than an export holds.": "匹配的行数超过了单次导出的上限。",
     "Two-factor authentication": "两步验证",
     "Authentication code": "验证码",
     "Verifying": "验证中…",

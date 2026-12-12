@@ -1,9 +1,11 @@
 package jobs
 
 import (
-	"bytes"
 	"context"
+	"encoding/csv"
 	"fmt"
+	"io"
+	"os"
 	"path"
 	"time"
 
@@ -20,7 +22,20 @@ import (
 )
 
 // exportLimit caps a queued export; the direct CSV download stops at 5000.
-const exportLimit = 50000
+// exportBatch is how many rows it reads at a time. Both are variables only
+// so tests can make them small (SetExportLimitForTest).
+var (
+	exportLimit int64 = 50000
+	exportBatch       = 1000
+)
+
+// SetExportLimitForTest shrinks the export row limit and batch size until
+// restore is called.
+func SetExportLimitForTest(limit int64, batch int) (restore func()) {
+	oldLimit, oldBatch := exportLimit, exportBatch
+	exportLimit, exportBatch = limit, batch
+	return func() { exportLimit, exportBatch = oldLimit, oldBatch }
+}
 
 var exportOptions = queue.Options{Timeout: 10 * time.Minute, Tries: 2}
 
@@ -89,36 +104,75 @@ func runExport[T any](ctx context.Context, exportID int64, spec csvExport[T]) er
 	if err != nil {
 		return failExport(ctx, &exp, err)
 	}
-	rows, err := query.Limit(exportLimit).Get(ctx)
+	tmp, err := os.CreateTemp("", "export-*.csv")
 	if err != nil {
 		return failExport(ctx, &exp, err)
 	}
-	var buf bytes.Buffer
-	if err := csvsafe.Write(&buf, spec.header, rows, spec.row); err != nil {
+	defer func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmp.Name())
+	}()
+	rows, truncated, err := writeExportCSV(ctx, tmp, query, spec)
+	if err == nil {
+		_, err = tmp.Seek(0, io.SeekStart)
+	}
+	if err != nil {
 		return failExport(ctx, &exp, err)
 	}
 	name := fmt.Sprintf("%s-%d.csv", spec.file, exp.ID)
 	scoped := tenancy.FilePath(ctx, path.Join(models.ExportDir, name))
-	if err := tenancy.PrivateDisk(ctx).Put(ctx, scoped, buf.Bytes()); err != nil {
+	if err := tenancy.PrivateDisk(ctx).WriteStream(ctx, scoped, tmp); err != nil {
 		return failExport(ctx, &exp, err)
 	}
 
 	if err := model.Update(ctx, &exp, db.Values{
-		"status": models.ExportReady,
-		"path":   name,
-		"rows":   int64(len(rows)),
-		"error":  nil,
+		"status":    models.ExportReady,
+		"path":      name,
+		"rows":      rows,
+		"truncated": truncated,
+		"error":     nil,
 	}); err != nil {
 		return err
 	}
 	exp.Status = models.ExportReady
 	exp.Path = &name
-	exp.Rows = int64(len(rows))
+	exp.Rows = rows
+	exp.Truncated = truncated
 	exp.Error = nil
 	publishExport(ctx, exp)
 	_ = actions.NotifyUserPreferred(ctx, exp.UserID, models.NotifyExportReady, "Export ready",
 		fmt.Sprintf("Your %s export is ready to download.", spec.what))
 	return nil
+}
+
+// writeExportCSV writes up to exportLimit of query's rows, newest first, a
+// batch at a time so a large export never holds every row; truncated says
+// more rows matched than were written.
+func writeExportCSV[T any](ctx context.Context, w io.Writer, query *model.Builder[T], spec csvExport[T]) (rows int64, truncated bool, err error) {
+	cw := csv.NewWriter(w)
+	if err := cw.Write(spec.header); err != nil {
+		return 0, false, err
+	}
+	for batch, err := range query.Reorder().ChunkByIDDesc(ctx, exportBatch) {
+		if err != nil {
+			return 0, false, err
+		}
+		for _, row := range batch {
+			if rows == exportLimit {
+				truncated = true
+				break
+			}
+			if err := cw.Write(csvsafe.Row(spec.row(row)...)); err != nil {
+				return 0, false, err
+			}
+			rows++
+		}
+		if truncated {
+			break
+		}
+	}
+	cw.Flush()
+	return rows, truncated, cw.Error()
 }
 
 func exportFailed(ctx context.Context, exportID int64, err error) error {

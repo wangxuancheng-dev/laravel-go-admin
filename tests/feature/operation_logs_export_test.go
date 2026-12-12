@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -94,6 +95,59 @@ func TestQueuedOperationLogsExportRespectsDayFilter(t *testing.T) {
 	}
 	if strings.Contains(csv, "/drop") {
 		t.Fatalf("included out-of-range row: %s", csv)
+	}
+}
+
+func TestQueuedExportsStopAtTheRowLimitAndSaySo(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	defer jobs.SetExportLimitForTest(5, 2)()
+	export := func() models.Export {
+		t.Helper()
+		exp := models.Export{UserID: admin.ID, Kind: models.ExportKindOperationLogs, Status: models.ExportQueued}
+		if err := model.Create(ctx, &exp); err != nil {
+			t.Fatal(err)
+		}
+		queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID}).AssertSucceeded()
+		done, err := model.Query[models.Export]().Find(ctx, exp.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return done
+	}
+	logs := func(n int) {
+		t.Helper()
+		for i := range n {
+			if err := model.Create(ctx, &models.OperationLog{Method: "GET", Path: fmt.Sprintf("/page-%d", i), Status: 200}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	count := func() int {
+		n, err := model.Query[models.OperationLog]().Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	logs(5 - count())
+	if exact := export(); exact.Rows != 5 || exact.Truncated {
+		t.Fatalf("exactly the limit: rows=%d truncated=%v", exact.Rows, exact.Truncated)
+	}
+
+	logs(3)
+	over := export()
+	if over.Rows != 5 || !over.Truncated {
+		t.Fatalf("over the limit: rows=%d truncated=%v", over.Rows, over.Truncated)
+	}
+	data, err := storage.Use("local").Get(ctx, tenancy.FilePath(ctx, "exports/"+*over.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The header and the five newest rows, across several batches.
+	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); len(lines) != 6 || !strings.Contains(lines[1], "/page-2") {
+		t.Fatalf("csv:\n%s", data)
 	}
 }
 

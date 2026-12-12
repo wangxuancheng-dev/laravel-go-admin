@@ -14,6 +14,7 @@ type ExportRow = {
     kind: string;
     status: string;
     rows: number;
+    truncated?: boolean;
     error?: string | null;
     created_at: string;
 };
@@ -60,7 +61,17 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
                     );
                 },
             }),
-            column.accessor('rows', { header: t('Rows') }),
+            column.accessor('rows', {
+                header: t('Rows'),
+                cell: ({ row }) =>
+                    row.original.truncated ? (
+                        <span title={t('More rows matched than an export holds.')}>
+                            {t('Only the first {count} rows', { count: row.original.rows })}
+                        </span>
+                    ) : (
+                        row.original.rows
+                    ),
+            }),
             column.accessor('created_at', {
                 header: t('Created'),
                 cell: (info) => formatDateTime(info.getValue()),
