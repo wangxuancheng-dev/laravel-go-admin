@@ -78,7 +78,7 @@ func LoginStore(r *web.Request) *web.Response {
 	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})
 	inertia.Flash(r, "status", "Signed in.")
-	return web.RedirectRoute("public.members.account")
+	return web.RedirectRoute(memberHome(member))
 }
 
 func LogoutStore(r *web.Request) *web.Response {
@@ -165,7 +165,7 @@ func ResetStore(r *web.Request) *web.Response {
 	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_reset", "member_id": member.ID})
 	inertia.Flash(r, "status", "Your password has been reset.")
-	return web.RedirectRoute("public.members.account")
+	return web.RedirectRoute(memberHome(member))
 }
 
 func throttleMemberReset(r *web.Request, email string) *web.Response {

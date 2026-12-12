@@ -79,14 +79,35 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// RedirectIfAuthenticated sends signed-in members to their account page.
+// RequireVerified sends signed-in members without a verified email to the notice page.
+type RequireVerified struct{}
+
+func (RequireVerified) Handle(r *web.Request, next web.Next) *web.Response {
+	m := Current(r)
+	if m == nil {
+		return web.RedirectRoute("public.members.login")
+	}
+	if !m.emailVerified() {
+		return web.RedirectRoute("public.members.verification.notice")
+	}
+	return next(r)
+}
+
+// RedirectIfAuthenticated sends signed-in members to their post-login home.
 type RedirectIfAuthenticated struct{}
 
 func (RedirectIfAuthenticated) Handle(r *web.Request, next web.Next) *web.Response {
-	if Current(r) != nil {
-		return web.RedirectRoute("public.members.account")
+	if m := Current(r); m != nil {
+		return web.RedirectRoute(memberHome(m))
 	}
 	return next(r)
+}
+
+func memberHome(m *Member) string {
+	if m.emailVerified() {
+		return "public.members.account"
+	}
+	return "public.members.verification.notice"
 }
 
 // RequireMember is for handlers that must have a member without redirecting

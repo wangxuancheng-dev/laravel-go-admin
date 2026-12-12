@@ -37,6 +37,7 @@ var Module = module.Module{
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},
 			{Name: "2026_12_12_100000_add_password_to_members_table", Run: addMemberPassword},
+			{Name: "2026_12_12_170000_add_email_verified_at_to_members_table", Run: addMemberEmailVerifiedAt},
 		},
 		Routes: routes,
 		API:    apiRoutes,
@@ -49,16 +50,24 @@ func publicRoutes(route *routing.Router) {
 		route.Middleware(RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 			route.Get("/members/login", LoginCreate).Name("public.members.login")
 			route.Post("/members/login", LoginStore).Name("public.members.login.store")
+			route.Get("/members/register", RegisterCreate).Name("public.members.register")
+			route.Post("/members/register", RegisterStore).Name("public.members.register.store")
 			route.Get("/members/forgot-password", ForgotCreate).Name("public.members.password.request")
 			route.Post("/members/forgot-password", ForgotStore).Name("public.members.password.email")
 			route.Get("/members/reset-password/{token}", ResetCreate).Name("public.members.password.reset")
 			route.Post("/members/reset-password", ResetStore).Name("public.members.password.update")
 		})
+		// Signed email link may be opened while logged out; still lands in a session after verify.
+		route.Get("/members/verify-email/{token}", VerifyEmail).Name("public.members.verification.verify")
 		route.Middleware(Authenticate{}).Group(func(route *routing.Router) {
-			route.Get("/members/account", AccountShow).Name("public.members.account")
-			route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
-			route.Post("/members/orders", OrderStore).Name("public.members.orders.store")
+			route.Get("/members/verify-email", VerifyNotice).Name("public.members.verification.notice")
+			route.Post("/members/verify-email", VerifyResend).Name("public.members.verification.send")
 			route.Post("/members/logout", LogoutStore).Name("public.members.logout")
+			route.Middleware(RequireVerified{}).Group(func(route *routing.Router) {
+				route.Get("/members/account", AccountShow).Name("public.members.account")
+				route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
+				route.Post("/members/orders", OrderStore).Name("public.members.orders.store")
+			})
 		})
 	})
 }

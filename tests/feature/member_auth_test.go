@@ -55,6 +55,51 @@ func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
 	guest.Get("/members/account").AssertRedirect("/members/login")
 }
 
+func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	emails := mailtest.New(client)
+
+	guest := client.NewBrowser()
+	guest.Get("/members/register").AssertOK().AssertInertia("public/members/Register")
+	guest.Post("/members/register", url.Values{
+		"name": {"Quinn"}, "email": {"quinn@members.test"},
+		"password": {"Password123"}, "password_confirmation": {"Password123"},
+	}).AssertRedirect("/members/verify-email")
+
+	row, err := model.Query[members.Member]().Where("email", "=", "quinn@members.test").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.EmailVerifiedAt != nil {
+		t.Fatal("self-registered member should start unverified")
+	}
+	guest.Get("/members/account").AssertRedirect("/members/verify-email")
+
+	sent := emails.Queued[auth.VerificationEmail]()
+	if len(sent) != 1 {
+		t.Fatalf("expected 1 verification email, got %d", len(sent))
+	}
+	link, err := url.Parse(sent[0].Mailable.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimPrefix(link.Path, "/members/verify-email/")
+	if token == "" || token == link.Path {
+		t.Fatalf("unexpected verify link path %q", link.Path)
+	}
+	guest.Get("/members/verify-email/"+token+"?email=quinn@members.test").
+		AssertRedirect("/members/account")
+	guest.Get("/members/account").AssertOK().AssertInertia("public/members/Account")
+
+	verified, err := model.Query[members.Member]().Where("email", "=", "quinn@members.test").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verified.EmailVerifiedAt == nil {
+		t.Fatal("expected email_verified_at after link")
+	}
+}
+
 func TestMemberCanResetPasswordByEmail(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
@@ -30,27 +31,38 @@ func create(ctx context.Context, form *Form) (Member, error) {
 			return Member{}, err
 		}
 		row.Password = hashed
+		// Admin-created sign-in is trusted; self-register leaves this nil.
+		now := date.Now(ctx)
+		row.EmailVerifiedAt = &now
 	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		if quota.Current(ctx)[Limit] > 0 {
-			n, err := db.Table("tenant_identity").LockForUpdate().Count(ctx)
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				return errors.New("tenant identity stamp is missing")
-			}
-			used, err := count(ctx)
-			if err != nil {
-				return err
-			}
-			if quota.Reached(ctx, Limit, used) {
-				return errLimit
-			}
+		if err := assertMemberQuota(ctx); err != nil {
+			return err
 		}
 		return model.Create(ctx, &row)
 	})
 	return row, err
+}
+
+func assertMemberQuota(ctx context.Context) error {
+	if quota.Current(ctx)[Limit] <= 0 {
+		return nil
+	}
+	n, err := db.Table("tenant_identity").LockForUpdate().Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errors.New("tenant identity stamp is missing")
+	}
+	used, err := count(ctx)
+	if err != nil {
+		return err
+	}
+	if quota.Reached(ctx, Limit, used) {
+		return errLimit
+	}
+	return nil
 }
 
 func count(ctx context.Context) (int64, error) {
@@ -70,7 +82,29 @@ func update(ctx context.Context, row *Member, form *Form) error {
 		}
 		values["password"] = hashed
 	}
+	// Admin editing a member that can sign in marks the email verified.
+	if form.Password != "" || (form.Email != "" && row.Password != "") {
+		values["email_verified_at"] = date.Now(ctx)
+	}
 	return model.Update(ctx, row, values)
+}
+
+// register creates a self-serve member that must verify email before using the account.
+func register(ctx context.Context, name, email, password string) (Member, error) {
+	hashed, err := hash.Make(ctx, password)
+	if err != nil {
+		return Member{}, err
+	}
+	row := Member{
+		Name: name, Email: email, Password: hashed, Status: StatusActive,
+	}
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := assertMemberQuota(ctx); err != nil {
+			return err
+		}
+		return model.Create(ctx, &row)
+	})
+	return row, err
 }
 
 func destroy(ctx context.Context, row *Member) error {

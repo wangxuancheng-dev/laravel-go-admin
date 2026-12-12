@@ -56,6 +56,7 @@
 - Multi-SMTP pools in platform and tenant Settings (round-robin / fail-over, dedupe host+port+username); `MAIL_MAILER` / `SMTP_*` stay the install mailer; layers stay separate (no cross merge)
 - Visitor member sign-in: admin sets email + password on a member; public `/members/login` and `/members/account` on the tenant host (module session, not `users` / `auth.Session`); captcha + login rate limit; account name/password self-service; password change (admin or self) invalidates other device sessions via password fingerprint
 - Member forgot/reset password (email link); member login success/failure in security logs (`via=member`); orders `member_id` + signed-in `/members/orders` and account purchase list; `reconcile-pending-payments` scheduled task (every five minutes)
+- Member email self-registration (`/members/register`) with verification link before account/orders; admin-created members stay trusted/verified
 
 ## Next
 
@@ -63,6 +64,6 @@
 
 ## Later (only if needed)
 
-- 商品目录 / visitor self-registration: sign-in exists; add a goods catalog or open registration only if a tenant must run an in-console shop or membership site
+- 商品目录: add a goods catalog only if a tenant must run an in-console shop
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows

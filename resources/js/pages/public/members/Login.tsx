@@ -108,12 +108,18 @@ export default function MemberLogin() {
                 <Button type="submit" disabled={form.processing} className="w-full">
                     {form.processing ? t('Signing in...') : t('Sign in')}
                 </Button>
-                <p className="text-center text-sm">
+                <p className="flex flex-col items-center gap-2 text-center text-sm">
                     <Link
                         href="/members/forgot-password"
                         className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
                     >
                         {t('Forgot password')}
+                    </Link>
+                    <Link
+                        href="/members/register"
+                        className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
+                    >
+                        {t('Create account')}
                     </Link>
                 </p>
             </form>

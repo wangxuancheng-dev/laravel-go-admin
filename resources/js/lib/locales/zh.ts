@@ -929,6 +929,8 @@ export const zh: Record<string, string> = {
     'Member sign in': '会员登录',
     'My account': '我的账户',
     'Order placed.': '订单已创建。',
+    'Already registered?': '已有账户？去登录',
+    "This workspace has reached its plan's members limit.": '该工作区已达计划会员上限。',
     'Sign-in': '可登录',
     'Leave blank to keep the current password. Email is required for sign-in.':
         '留空则保持原密码。开启访客登录需填写邮箱。',
