@@ -27,6 +27,8 @@ var appleProvider = module.PaymentProvider{
 		{Key: "sandbox", Label: "Sandbox (true/false)"},
 		{Key: "gateway", Label: "Verify URL override"},
 	},
+	// The App Store charges its product's price; receipts carry no amount.
+	CatalogPriced: true,
 	Enabled:       func() bool { return true },
 	MapCredential: apple.MapCredential,
 	Checkout:      appleCheckout,

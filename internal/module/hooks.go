@@ -125,6 +125,10 @@ type PaymentProvider struct {
 	// AmountScale converts major units to the channel's minor unit (ocean=10000).
 	// Zero means 1 (no scaling).
 	AmountScale int64
+	// CatalogPriced marks a channel that charges a price it keeps itself
+	// (Stripe prices, App Store products) rather than an amount the app
+	// sends, so its paid notices needn't carry an amount to check.
+	CatalogPriced bool
 	// CredentialFields drives the credentials admin form. Empty means the
 	// channel uses install env only (e.g. Stripe) and needs no DB secrets.
 	CredentialFields []PaymentCredentialField
@@ -324,7 +328,9 @@ type PaymentUpdate struct {
 	Provider    string // when set, provider_ref lookups are scoped to this channel
 	ProviderRef string
 	Status      string // "paid" or "failed"
-	// PaidAmount, when non-zero, must equal the payment's amount.
+	// PaidAmount is what the channel says was paid, in minor units; a paid
+	// update must carry it and it must equal the payment's amount, unless
+	// the provider is CatalogPriced.
 	PaidAmount int64
 	Metadata   map[string]string
 }

@@ -56,6 +56,9 @@ func findForUpdate(ctx context.Context, update module.PaymentUpdate) (Payment, e
 }
 
 func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate) (Payment, error) {
+	if update.PaidAmount == 0 && !catalogPriced(payment.Provider) {
+		return Payment{}, fmt.Errorf("payments: paid notice for payment %d carries no amount", payment.ID)
+	}
 	if update.PaidAmount > 0 && update.PaidAmount != payment.Amount {
 		return Payment{}, fmt.Errorf("payments: provider paid %d for payment %d amount %d", update.PaidAmount, payment.ID, payment.Amount)
 	}
@@ -178,4 +181,11 @@ func mergeMeta(raw string, extra map[string]string) string {
 		return raw
 	}
 	return string(b)
+}
+
+// catalogPriced reports whether the named provider charges its own catalog
+// prices, so a paid notice from it may come without an amount.
+func catalogPriced(provider string) bool {
+	p := module.PaymentProviderNamed(provider)
+	return p != nil && p.CatalogPriced
 }

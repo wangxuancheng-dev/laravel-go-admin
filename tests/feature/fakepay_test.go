@@ -51,8 +51,16 @@ func registerFakePay() {
 						return module.PaymentNotifyResult{}, err
 					}
 					id, _ := strconv.ParseInt(r.PostForm.Get("payment_id"), 10, 64)
+					update := module.PaymentUpdate{PaymentID: id, Provider: fakePayProvider, Status: r.PostForm.Get("status")}
+					// Like a real channel, report what was paid: the payment's
+					// amount unless the test says otherwise.
+					if raw, ok := r.PostForm["paid_amount"]; ok {
+						update.PaidAmount, _ = strconv.ParseInt(raw[0], 10, 64)
+					} else if payment, err := model.Find[payments.Payment](r, id); err == nil {
+						update.PaidAmount = payment.Amount
+					}
 					return module.PaymentNotifyResult{
-						Updates:  []module.PaymentUpdate{{PaymentID: id, Provider: fakePayProvider, Status: r.PostForm.Get("status")}},
+						Updates:  []module.PaymentUpdate{update},
 						Response: web.Text("OK"),
 					}, nil
 				},

@@ -19,6 +19,8 @@ var provider = module.PaymentProvider{
 	Name:         providerName,
 	Capabilities: []string{"portal", "invoices", "prices"},
 	AmountScale:  1,
+	// Checkout sends price IDs; tax, discounts and trials decide the total.
+	CatalogPriced: true,
 	CredentialFields: []module.PaymentCredentialField{
 		{Key: "secret_key", Label: "Secret key", Secret: true, Required: true},
 		{Key: "webhook_secret", Label: "Webhook secret", Secret: true, Required: true},

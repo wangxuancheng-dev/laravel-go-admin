@@ -42,6 +42,25 @@ func TestApplyUpdatePublishesPaidOnce(t *testing.T) {
 	})
 }
 
+func TestPaidNoticesMustCarryTheAmount(t *testing.T) {
+	client := tests.New(t)
+	payment := payments.Payment{
+		Provider: "test", Status: payments.StatusPending, Source: "billing",
+		Amount: 500, AmountScale: 100, Currency: "usd", IdempotencyKey: "settlement-amount",
+	}
+	if err := model.Create(client.Context(), &payment); err != nil {
+		t.Fatal(err)
+	}
+	for _, paid := range []int64{0, 499} {
+		if _, err := payments.ApplyUpdate(client.Context(), module.PaymentUpdate{
+			PaymentID: payment.ID, Provider: payment.Provider, Status: payments.StatusPaid, PaidAmount: paid,
+		}); err == nil {
+			t.Fatalf("a paid notice for %d settled a 500 payment", paid)
+		}
+	}
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": payments.StatusPending})
+}
+
 func TestConcurrentRefundReservationsCannotExceedPayment(t *testing.T) {
 	client := tests.New(t)
 	payment := payments.Payment{

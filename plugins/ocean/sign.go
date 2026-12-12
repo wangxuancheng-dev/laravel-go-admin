@@ -2,6 +2,7 @@ package ocean
 
 import (
 	"crypto/md5"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"sort"
@@ -38,7 +39,7 @@ func VerifySortedMD5(params map[string]string, secret, sign string) bool {
 		return false
 	}
 	expected := SignSortedMD5(params, secret)
-	return strings.EqualFold(expected, sign)
+	return subtle.ConstantTimeCompare([]byte(expected), []byte(strings.ToLower(sign))) == 1
 }
 
 // FormValues copies a form map to string values (first value only).
