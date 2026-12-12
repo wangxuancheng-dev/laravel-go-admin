@@ -1,0 +1,291 @@
+package lint_test
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// Server copy reaches people through internal/i18n, so a flash or field error
+// must name a catalog key rather than carry English. Plugins have their own
+// go.mod and can't import the app; the make:module scaffold keeps its copy in a
+// template string, which this syntax check doesn't see.
+func TestServerCopyGoesThroughI18n(t *testing.T) {
+	root := moduleRoot(t)
+	var issues []string
+	walkGo(t, root, false, func(rel string, src []byte) error {
+		if strings.HasPrefix(rel, "internal/i18n/") {
+			return nil
+		}
+		found, err := scanCopy(token.NewFileSet(), rel, src)
+		issues = append(issues, found...)
+		return err
+	})
+	if len(issues) > 0 {
+		t.Fatalf("English passed straight to a response (%d); use i18n.Flash / i18n.Invalid with a key:\n  %s",
+			len(issues), strings.Join(issues, "\n  "))
+	}
+}
+
+// Every literal key handed to i18n must be in the catalog, and every fill name
+// must be a {placeholder} in its English text: a missing key shows the key
+// itself to people, and an unknown fill name is dropped without a word.
+func TestI18nKeysAreInTheCatalog(t *testing.T) {
+	root := moduleRoot(t)
+	catalog := readCatalog(t, filepath.Join(root, "internal", "i18n", "messages.go"))
+	var issues []string
+	walkGo(t, root, true, func(rel string, src []byte) error {
+		if strings.HasPrefix(rel, "internal/i18n/") {
+			return nil
+		}
+		found, err := scanKeys(token.NewFileSet(), rel, src, catalog)
+		issues = append(issues, found...)
+		return err
+	})
+	if len(issues) > 0 {
+		t.Fatalf("i18n keys not matching the catalog (%d):\n  %s", len(issues), strings.Join(issues, "\n  "))
+	}
+}
+
+func TestI18nChecksCatchStrayCopy(t *testing.T) {
+	const header = "package demo\n\nimport (\n\t\"fmt\"\n\t\"go.laravel.com/inertia\"\n\t\"go.laravel.com/web\"\n\t\"app/internal/i18n\"\n)\n\n"
+	catalog := map[string]string{"demo.saved": "Saved.", "demo.failed": "Failed: {detail}"}
+	cases := []struct {
+		name, body string
+		copy, keys int
+	}{
+		{"English flash", `func f(r *web.Request) { inertia.Flash(r, "status", "Saved.") }`, 1, 0},
+		{"built flash", `func f(r *web.Request, n int) { inertia.Flash(r, "status", fmt.Sprintf("%d saved.", n)) }`, 1, 0},
+		{"joined flash", `func f(r *web.Request, err error) { inertia.Flash(r, "error", "Failed: "+err.Error()) }`, 1, 0},
+		{"English invalid", `func f() *web.Response { return web.Invalid("name", "Taken.") }`, 1, 0},
+		{"translated flash", `func f(r *web.Request) { inertia.Flash(r, "status", i18n.T(r, "demo.saved")) }`, 0, 0},
+		{"raw value", `func f(r *web.Request, link string) { inertia.Flash(r, "invite_link", link) }`, 0, 0},
+		{"keyed flash", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.saved") }`, 0, 0},
+		{"unknown key", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.gone") }`, 0, 1},
+		{"unknown key in T", `func f(r *web.Request) string { return i18n.T(r, "demo.gone") }`, 0, 1},
+		{"filled key", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "detail", err.Error()) }`, 0, 0},
+		{"unknown fill name", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "reason", err.Error()) }`, 0, 1},
+		{"odd fill", `func f(r *web.Request) { i18n.Flash(r, "error", "demo.failed", "detail") }`, 0, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := []byte(header + c.body + "\n")
+			copyIssues, err := scanCopy(token.NewFileSet(), "handlers/demo/demo.go", src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			keyIssues, err := scanKeys(token.NewFileSet(), "handlers/demo/demo.go", src, catalog)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(copyIssues) != c.copy || len(keyIssues) != c.keys {
+				t.Fatalf("got copy %v and keys %v, want %d and %d", copyIssues, keyIssues, c.copy, c.keys)
+			}
+		})
+	}
+}
+
+// walkGo hands every application .go file to visit, with its slash path
+// relative to root. Test files are included only when withTests is set.
+func walkGo(t *testing.T, root string, withTests bool, visit func(rel string, src []byte) error) {
+	t.Helper()
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if path != root && (name == "plugins" || name == "node_modules" || name == "vendor" || name == "storage" ||
+				name == "public" || strings.HasPrefix(name, ".") || (!withTests && name == "tests")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || (!withTests && strings.HasSuffix(path, "_test.go")) {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		return visit(filepath.ToSlash(rel), src)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// scanCopy reports inertia.Flash messages and web.Invalid errors built from
+// string literals. Literals inside i18n calls are keys, so they don't count.
+func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
+	file, err := parser.ParseFile(fset, rel, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := scannedFile{fset: fset, file: file, rel: rel}
+	inertiaName, hasInertia := f.importName("go.laravel.com/inertia")
+	webName, hasWeb := f.importName("go.laravel.com/web")
+	i18nName, _ := f.importName("app/internal/i18n")
+
+	var issues []string
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		pkg, fn := selector(call)
+		var msg ast.Expr
+		switch {
+		case hasInertia && pkg == inertiaName && fn == "Flash" && len(call.Args) == 3:
+			msg = call.Args[2]
+		case hasWeb && pkg == webName && fn == "Invalid" && len(call.Args) == 2:
+			msg = call.Args[1]
+		default:
+			return true
+		}
+		if hasLiteral(msg, i18nName) {
+			issues = append(issues, fmt.Sprintf("%s:%d: %s.%s", rel, fset.Position(call.Pos()).Line, pkg, fn))
+		}
+		return true
+	})
+	return issues, nil
+}
+
+func hasLiteral(e ast.Expr, i18nName string) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if pkg, _ := selector(call); pkg == i18nName {
+				return false
+			}
+		}
+		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+// keyArg is where each i18n function takes its key; fill pairs follow it.
+var keyArg = map[string]int{"Msg": 0, "En": 0, "T": 1, "Flash": 2, "Invalid": 2}
+
+var placeholder = regexp.MustCompile(`\{(\w+)\}`)
+
+func scanKeys(fset *token.FileSet, rel string, src []byte, catalog map[string]string) ([]string, error) {
+	file, err := parser.ParseFile(fset, rel, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	i18nName, ok := scannedFile{file: file}.importName("app/internal/i18n")
+	if !ok {
+		return nil, nil
+	}
+
+	var issues []string
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		pkg, fn := selector(call)
+		at, known := keyArg[fn]
+		if pkg != i18nName || !known || len(call.Args) <= at || call.Ellipsis.IsValid() {
+			return true
+		}
+		key, ok := stringLit(call.Args[at])
+		if !ok {
+			return true
+		}
+		where := fmt.Sprintf("%s:%d: ", rel, fset.Position(call.Pos()).Line)
+		english, ok := catalog[key]
+		if !ok {
+			issues = append(issues, where+strconv.Quote(key)+" is not in internal/i18n/messages.go")
+			return true
+		}
+		fills := call.Args[at+1:]
+		if len(fills)%2 != 0 {
+			issues = append(issues, where+strconv.Quote(key)+" has a fill name without a value")
+			return true
+		}
+		names := map[string]bool{}
+		for _, m := range placeholder.FindAllStringSubmatch(english, -1) {
+			names[m[1]] = true
+		}
+		for i := 0; i < len(fills); i += 2 {
+			if name, ok := stringLit(fills[i]); ok && !names[name] {
+				issues = append(issues, where+strconv.Quote(key)+" has no {"+name+"} placeholder")
+			}
+		}
+		return true
+	})
+	return issues, nil
+}
+
+// readCatalog parses the messages map literal: key -> English text.
+func readCatalog(t *testing.T, path string) map[string]string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := map[string]string{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		spec, ok := n.(*ast.ValueSpec)
+		if !ok || len(spec.Names) != 1 || spec.Names[0].Name != "messages" || len(spec.Values) != 1 {
+			return true
+		}
+		lit, ok := spec.Values[0].(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		for _, elt := range lit.Elts {
+			kv := elt.(*ast.KeyValueExpr)
+			key, _ := stringLit(kv.Key)
+			catalog[key] = ""
+			for _, field := range kv.Value.(*ast.CompositeLit).Elts {
+				if f, ok := field.(*ast.KeyValueExpr); ok && exprName(f.Key) == "En" {
+					catalog[key], _ = stringLit(f.Value)
+				}
+			}
+		}
+		return false
+	})
+	if len(catalog) == 0 {
+		t.Fatalf("no messages map found in %s", path)
+	}
+	return catalog
+}
+
+func selector(call *ast.CallExpr) (pkg, fn string) {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", ""
+	}
+	id, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return "", ""
+	}
+	return id.Name, sel.Sel.Name
+}
+
+func stringLit(e ast.Expr) (string, bool) {
+	lit, ok := e.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", false
+	}
+	s, err := strconv.Unquote(lit.Value)
+	return s, err == nil
+}
