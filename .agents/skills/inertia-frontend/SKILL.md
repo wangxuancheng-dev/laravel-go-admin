@@ -53,7 +53,7 @@ Do not add filler helper text. Titles, labels, buttons, empty states, and valida
 - Config blockers (`Set STRIPE_SECRET_KEY…`)
 - Domain rules (`Use 0 for unlimited daily requests.`)
 
-When unsure, omit the sentence. Prefer no description over decorative copy. Put new English strings through `t(...)` and add Chinese entries in `resources/js/lib/locales/zh.ts` only for strings that remain on screen.
+When unsure, omit the sentence. Prefer no description over decorative copy. Put new English strings through `t(...)` and add Chinese entries in `resources/js/lib/locales/zh.json` only for strings that remain on screen.
 
 ## Verification Commands
 

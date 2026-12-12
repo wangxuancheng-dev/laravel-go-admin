@@ -1,5 +1,3 @@
-import { zh } from '@/lib/locales/zh';
-
 export type Locale = 'en' | 'zh';
 
 type LocaleDef = {
@@ -11,13 +9,12 @@ type LocaleDef = {
     intl: string;
     /** Browser language prefixes that map here (e.g. zh → zh-CN). */
     match: string[];
-    /** UI dictionary; English uses {} and falls back to the source string. */
-    messages: Record<string, string>;
 };
 
 /**
- * Single place to register UI languages. Add a locale file + one entry here;
- * i18n, the switcher, and date/number formatting all read from this table.
+ * Single place to register UI languages. Add `locales/<code>.json` (English
+ * source strings as keys) and one entry here; i18n, the switcher, and
+ * date/number formatting all read from this table. English needs no file.
  */
 export const catalog: Record<Locale, LocaleDef> = {
     en: {
@@ -25,14 +22,12 @@ export const catalog: Record<Locale, LocaleDef> = {
         htmlLang: 'en',
         intl: 'en-US',
         match: ['en'],
-        messages: {},
     },
     zh: {
         label: 'Chinese',
         htmlLang: 'zh-CN',
         intl: 'zh-CN',
         match: ['zh'],
-        messages: zh,
     },
 };
 

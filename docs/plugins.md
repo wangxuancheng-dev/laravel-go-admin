@@ -9,7 +9,7 @@ Each plugin is two directories:
 | | Where | What it holds | Imports |
 | --- | --- | --- | --- |
 | Package | `plugins/<name>` | Its own Go module, installed as a framework package (`laravel.Package`, see the framework's `packages.md`): the provider, channel or driver itself, configured from env | `go.laravel.com` only, never `app` |
-| App module | `modules/<name>` | Everything on the app's side: workspace settings forms and their stored values, plan features, routes, the app's hooks and its feature tests in Go, beside its page sections (`<page>.tsx`) and translations (`zh.ts`), which the pages find through `import.meta.glob` | `app` foundation packages and its own `plugins/<name>`; the `.tsx` files import `@/components/...` |
+| App module | `modules/<name>` | Everything on the app's side: workspace settings forms and their stored values, plan features, routes, the app's hooks and its feature tests in Go, beside its page sections (`<page>.tsx`) and translations (`zh.json`), which the pages find through `import.meta.glob` | `app` foundation packages and its own `plugins/<name>`; the `.tsx` files import `@/components/...` |
 
 Only `bootstrap/app.go` imports a plugin's app module, and only that module imports its package. No other app code names a plugin: login, notifications, mail and the settings pages reach plugins through the hooks below. That is what keeps removal down to deleting directories; `go test ./tests/lint` (`TestOnlyAPluginsOwnModuleReachesIt`) fails on an import that breaks the rule, tests included.
 
@@ -31,7 +31,7 @@ modules/feishu/                app module
   export_test.go               unexported loaders the tests read
   settings.tsx                 section on Settings (default export)
   login-security.tsx           section on Login security
-  zh.ts                        its UI strings (zh), merged into the locale
+  zh.json                      its UI strings (zh), merged into the locale
 ```
 
 A plugin with nothing per workspace (a storage driver read from env, say) still has a `modules/<name>/module.go`, a few lines that list its package, so installing is always the same one line.
@@ -160,7 +160,7 @@ A plugin that accepts a URL from a settings page must restrict where it sends (`
 
 ### Frontend
 
-Each `.tsx` file in `modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. UI strings go in `zh.ts` (or another registered locale code) as `export const zh`; `lib/i18n` merges any `modules/*/<locale>.ts` whose filename is in `locales/catalog.ts`. Server messages with values use `internal/i18n` keys instead. A plugin carries every string it uses, even one another plugin or `lib/locales/zh.ts` also has, so it never edits the app's frontend. `tsconfig.json` and the Tailwind `@source` in `resources/css/app.css` cover `modules/`, so these files are type-checked, linted and styled like the rest.
+Each `.tsx` file in `modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. UI strings go in `zh.json` (or another registered locale code), English source strings as keys; `lib/i18n` merges any `modules/*/<locale>.json` into that language's dictionary when it loads. Server messages with values use `internal/i18n` keys instead. A plugin carries every string it uses, even one another plugin or `lib/locales/zh.json` also has, so it never edits the app's frontend. `tsconfig.json` and the Tailwind `@source` in `resources/css/app.css` cover `modules/`, so these files are type-checked, linted and styled like the rest.
 
 ## Installing
 

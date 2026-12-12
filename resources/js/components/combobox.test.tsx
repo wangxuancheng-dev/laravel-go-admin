@@ -33,7 +33,7 @@ function Multi({ creatable = false }: { creatable?: boolean }) {
 
 describe('Combobox', () => {
     afterEach(cleanup);
-    setLocale('en');
+    void setLocale('en');
 
     it('filters options by the search text and picks one', () => {
         render(<Single />);

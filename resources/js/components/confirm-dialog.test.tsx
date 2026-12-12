@@ -22,7 +22,7 @@ function open(options: ConfirmOptions) {
 
 describe('ConfirmProvider', () => {
     afterEach(cleanup);
-    setLocale('en');
+    void setLocale('en');
 
     it('resolves true when confirmed', async () => {
         const results = open({ title: 'Delete "Acme"?', confirmLabel: 'Delete' });

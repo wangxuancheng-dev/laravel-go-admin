@@ -1,14 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import {
-    catalog,
-    defaultLocale,
-    htmlLangOf,
-    intlOf,
-    isLocale,
-    localeFromTag,
-    type Locale,
-} from '@/lib/locales/catalog';
+import { defaultLocale, htmlLangOf, intlOf, isLocale, localeFromTag, type Locale } from '@/lib/locales/catalog';
 import { type Timezone, useTimezone } from '@/lib/timezone';
 
 export type { Locale } from '@/lib/locales/catalog';
@@ -17,32 +9,33 @@ export { intlOf, localeOptions } from '@/lib/locales/catalog';
 export type Vars = Record<string, string | number>;
 export type Translate = (text: string, vars?: Vars) => string;
 
-type ModuleLocaleFile = Partial<Record<Locale, Record<string, string>>> & { default?: Record<string, string> };
+type Dictionary = Record<string, string>;
 
-// Plugins keep locale files beside their Go code (modules/<name>/zh.ts). Any
-// file whose name is a registered locale code is merged into that dictionary.
-const moduleLocaleFiles = Object.entries(import.meta.glob<ModuleLocaleFile>('/modules/*/*.ts', { eager: true }));
+// One JSON file per locale, English source strings as keys. Plugins keep theirs
+// beside their Go code (modules/<name>/zh.json), merged by file name. Only the
+// active locale's files are fetched.
+const localeFiles = {
+    ...import.meta.glob<Dictionary>('./locales/*.json', { import: 'default' }),
+    ...import.meta.glob<Dictionary>('/modules/*/*.json', { import: 'default' }),
+};
 
-function buildDictionaries(): Record<Locale, Record<string, string>> {
-    const out = {} as Record<Locale, Record<string, string>>;
-    for (const id of Object.keys(catalog) as Locale[]) {
-        out[id] = { ...catalog[id].messages };
-    }
-    for (const [path, mod] of moduleLocaleFiles) {
-        const code = path.split('/').pop()?.replace(/\.ts$/, '');
-        if (!isLocale(code)) continue;
-        const extra = mod[code] ?? mod.default;
-        if (extra) Object.assign(out[code], extra);
-    }
-    return out;
+const dictionaries: Partial<Record<Locale, Dictionary>> = { en: {} };
+
+async function loadDictionary(locale: Locale): Promise<void> {
+    if (dictionaries[locale]) return;
+    const loaders = Object.entries(localeFiles)
+        .filter(([path]) => path.endsWith(`/${locale}.json`))
+        .map(([, load]) => load);
+    const parts = await Promise.all(loaders.map((load) => load()));
+    dictionaries[locale] = Object.assign({}, ...parts);
 }
 
-/** English source strings are the keys; a missing translation falls back to the English text. */
-const dictionaries = buildDictionaries();
 const storageKey = 'locale';
 const listeners = new Set<() => void>();
 let current: Locale = detect();
 if (typeof document !== 'undefined') document.documentElement.lang = htmlLangOf(current);
+// Every t() is synchronous, so the first render waits for the active locale.
+await loadDictionary(current);
 
 function readCookie(name: string): string | null {
     if (typeof document === 'undefined') return null;
@@ -73,7 +66,12 @@ export function getLocale(): Locale {
     return current;
 }
 
-export function setLocale(locale: Locale) {
+/**
+ * Switches the UI language: at once when its dictionary is already loaded
+ * (English always is), otherwise after fetching it.
+ */
+export function setLocale(locale: Locale): Promise<void> {
+    if (!dictionaries[locale]) return loadDictionary(locale).then(() => setLocale(locale));
     current = locale;
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(storageKey, locale);
@@ -81,6 +79,7 @@ export function setLocale(locale: Locale) {
         document.documentElement.lang = htmlLangOf(locale);
     }
     listeners.forEach((listener) => listener());
+    return Promise.resolve();
 }
 
 function subscribe(listener: () => void) {
@@ -102,7 +101,7 @@ function fill(template: string, vars?: Vars) {
 export function translate(locale: Locale, text: string, vars?: Vars): string {
     if (locale === 'en') return fill(text, vars);
 
-    const exact = dictionaries[locale][text];
+    const exact = dictionaries[locale]?.[text];
     if (exact !== undefined) return fill(exact, vars);
 
     return fill(text, vars);

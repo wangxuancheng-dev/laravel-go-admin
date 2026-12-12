@@ -10,7 +10,7 @@ describe('Toaster', () => {
         cleanup();
         vi.useRealTimers();
     });
-    setLocale('en');
+    void setLocale('en');
 
     it('hides a success toast after a few seconds', () => {
         vi.useFakeTimers();

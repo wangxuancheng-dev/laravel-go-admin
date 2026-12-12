@@ -31,7 +31,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 {localeOptions.map((option) => (
-                    <DropdownMenuItem key={option.id} onSelect={() => setLocale(option.id)}>
+                    <DropdownMenuItem key={option.id} onSelect={() => void setLocale(option.id)}>
                         <span className="flex-1">{t(option.label)}</span>
                         <Check className={cn('h-4 w-4', option.id === locale ? 'opacity-100' : 'opacity-0')} />
                     </DropdownMenuItem>

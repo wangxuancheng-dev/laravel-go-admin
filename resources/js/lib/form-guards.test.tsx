@@ -31,7 +31,7 @@ const navigate = (method: string, extra: Record<string, unknown> = {}) =>
 describe('useUnsavedChanges', () => {
     beforeEach(() => visit.mockClear());
     afterEach(cleanup);
-    setLocale('en');
+    void setLocale('en');
 
     it('does nothing while the form is clean', () => {
         render(<Form dirty={false} />, { wrapper });

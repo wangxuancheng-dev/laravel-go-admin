@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { formatRelative, translate } from '@/lib/i18n';
+import { formatRelative, setLocale, translate } from '@/lib/i18n';
+
+// The test browser starts in English; fetch the Chinese dictionary once.
+beforeAll(() => setLocale('zh'));
 
 describe('translate', () => {
     it('keeps English and fills placeholders', () => {
@@ -16,6 +19,10 @@ describe('translate', () => {
         expect(translate('zh', 'The password field must contain at least one number.')).toBe(
             '密码必须包含至少一个数字。',
         );
+    });
+
+    it('merges plugin dictionaries from modules/<name>/zh.json', () => {
+        expect(translate('zh', 'DingTalk group')).toBe('钉钉群');
     });
 
     it('falls back to the English text', () => {

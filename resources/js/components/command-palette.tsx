@@ -103,7 +103,7 @@ export function CommandPalette() {
                             <Command.Item
                                 value={`${t('Language')} English Chinese locale`}
                                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
-                                onSelect={() => run(() => setLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
+                                onSelect={() => run(() => void setLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
                             >
                                 <Languages className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                                 {t('Toggle language')}

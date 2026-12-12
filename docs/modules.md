@@ -97,7 +97,7 @@ That writes `modules/<name>/` (module with web and API routes, a sample plan lim
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
 3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.
-4. Add English UI strings as keys (and Chinese in `resources/js/lib/locales/zh.ts`); cover happy-path + forbidden cases in `tests/feature`. New languages register once in `locales/catalog.ts`.
+4. Add English UI strings as keys (and Chinese in `resources/js/lib/locales/zh.json`); cover happy-path + forbidden cases in `tests/feature`. New languages register once in `locales/catalog.ts`.
 
 Or create the package by hand from `modules/articles` / `modules/tasks`.
 

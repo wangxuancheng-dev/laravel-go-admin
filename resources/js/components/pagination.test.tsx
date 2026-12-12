@@ -39,7 +39,7 @@ function page(current: number, last: number, perPage = 15): Paginator<never> {
 
 describe('Pagination', () => {
     afterEach(cleanup);
-    setLocale('en');
+    void setLocale('en');
 
     it('links numbered pages', () => {
         render(<Pagination paginator={page(3, 6)} />);
