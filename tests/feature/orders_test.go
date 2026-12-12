@@ -107,7 +107,9 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	if meta := payment.Meta(); meta["order_id"] != strconv.FormatInt(order.ID, 10) || meta["order_number"] != order.Number || meta["campaign"] != "spring" {
 		t.Fatalf("payment metadata = %v", meta)
 	}
-	if got := order.Product; !strings.Contains(got, `"name":"Fake QR"`) || !strings.Contains(got, `"quantity":2`) || !strings.Contains(order.Metadata, "spring") {
+	// The snapshot is the collect method's product; what the visitor sent as
+	// product (a name, a quantity) isn't taken.
+	if got := order.Product; !strings.Contains(got, `"name":"Fake QR"`) || strings.Contains(got, "quantity") || strings.Contains(got, "Starter pack") || !strings.Contains(order.Metadata, "spring") {
 		t.Fatalf("snapshot = %s / %s", order.Product, order.Metadata)
 	}
 

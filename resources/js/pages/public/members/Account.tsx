@@ -33,10 +33,8 @@ type Form = {
 
 function productLabel(raw: string): string {
     try {
-        const parsed = JSON.parse(raw) as { name?: string; quantity?: number };
-        if (!parsed.name) return raw;
-        if (parsed.quantity && parsed.quantity > 1) return `${parsed.name} × ${parsed.quantity}`;
-        return parsed.name;
+        const parsed = JSON.parse(raw) as { name?: string };
+        return parsed.name || raw;
     } catch {
         return raw;
     }

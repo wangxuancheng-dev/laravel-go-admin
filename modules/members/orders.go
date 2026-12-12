@@ -14,7 +14,6 @@ type memberOrderForm struct {
 	Source   string            `json:"source"`
 	SourceID int64             `json:"source_id"`
 	Amount   int64             `json:"amount"`
-	Product  orders.Snapshot   `json:"product"`
 	Metadata map[string]string `json:"metadata"`
 }
 
@@ -23,7 +22,6 @@ func (f *memberOrderForm) Rules() validation.Rules {
 		rule.Field(&f.Source, rule.Required, rule.In(payments.CollectSourceLocal, payments.CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
-		rule.Field(&f.Product.Quantity, rule.Min(0), rule.Max(100_000)),
 		rule.Field(&f.Metadata, rule.Max(20)),
 	)
 }
@@ -38,7 +36,6 @@ func OrderStore(r *web.Request) *web.Response {
 	id := m.ID
 	order, result, err := orders.Place(r, orders.PlaceInput{
 		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount,
-		Product:  orders.Snapshot{Quantity: form.Product.Quantity},
 		Metadata: payments.ClientMetadata(form.Metadata), MemberID: &id,
 	})
 	if err != nil {

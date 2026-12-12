@@ -1,6 +1,7 @@
 package payments
 
 import (
+	"math"
 	"strconv"
 	"time"
 
@@ -49,7 +50,21 @@ func (Product) TableName() string { return "payment_products" }
 
 // AmountRangeOK reports whether a whole major-unit amount meets the product's inclusive limits.
 func (p Product) AmountRangeOK(major int64) bool {
-	return (p.MinAmount == 0 || major >= p.MinAmount) && (p.MaxAmount == 0 || major <= p.MaxAmount)
+	return (p.MinAmount == 0 || major >= p.MinAmount) && major <= p.maxMajor()
+}
+
+// maxMajor is the product's upper limit, or with none set the largest whole
+// amount whose minor units still fit in an int64, so ScaleAmount can't wrap
+// a huge amount around to a small or negative one.
+func (p Product) maxMajor() int64 {
+	limit := int64(math.MaxInt64)
+	if p.AmountScale > 1 {
+		limit /= p.AmountScale
+	}
+	if p.MaxAmount > 0 && p.MaxAmount < limit {
+		return p.MaxAmount
+	}
+	return limit
 }
 
 // AssertMajorInRange checks major units against product min/max (0 = no bound).
@@ -57,14 +72,15 @@ func AssertMajorInRange(product Product, major int64) error {
 	if product.AmountRangeOK(major) {
 		return nil
 	}
+	minMajor, maxMajor := strconv.FormatInt(product.MinAmount, 10), strconv.FormatInt(product.maxMajor(), 10)
 	var message string
 	switch {
-	case product.MinAmount > 0 && product.MaxAmount > 0:
-		message = i18n.En("payments.amount_between", "min", strconv.FormatInt(product.MinAmount, 10), "max", strconv.FormatInt(product.MaxAmount, 10))
+	case product.MinAmount > 0 && (product.MaxAmount > 0 || major > product.maxMajor()):
+		message = i18n.En("payments.amount_between", "min", minMajor, "max", maxMajor)
 	case product.MinAmount > 0:
-		message = i18n.En("payments.amount_at_least", "min", strconv.FormatInt(product.MinAmount, 10))
+		message = i18n.En("payments.amount_at_least", "min", minMajor)
 	default:
-		message = i18n.En("payments.amount_at_most", "max", strconv.FormatInt(product.MaxAmount, 10))
+		message = i18n.En("payments.amount_at_most", "max", maxMajor)
 	}
 	return &web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{message}}}}
 }

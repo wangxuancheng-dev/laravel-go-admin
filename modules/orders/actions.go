@@ -17,11 +17,12 @@ import (
 	"app/modules/payments"
 )
 
-// Snapshot is what was bought, copied onto the order.
+// Snapshot is what was bought, copied onto the order. There is no quantity:
+// the visitor picks the amount, so a count they claimed couldn't be checked
+// against what they paid.
 type Snapshot struct {
-	SKU      string `json:"sku"`
-	Name     string `json:"name"`
-	Quantity int    `json:"quantity"`
+	SKU  string `json:"sku"`
+	Name string `json:"name"`
 }
 
 // PlaceInput is a new visitor (or member) order.
@@ -30,7 +31,6 @@ type PlaceInput struct {
 	SourceID int64
 	// Amount is in whole currency units, as shown at checkout.
 	Amount   int64
-	Product  Snapshot
 	Metadata map[string]string
 	MemberID *int64
 }
@@ -49,16 +49,11 @@ func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, 
 	if err := payments.AssertMajorInRange(method.Product, in.Amount); err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
-	qty := in.Product.Quantity
-	if qty < 1 {
-		qty = 1
-	}
-	// Snapshot comes from the collect method, not the client: a visitor can pick
-	// quantity and amount, not rename or re-SKU what they bought.
+	// Snapshot comes from the collect method, not the client: a visitor picks
+	// the amount, not what they bought.
 	product, err := json.Marshal(Snapshot{
-		SKU:      strconv.FormatInt(method.Product.ID, 10),
-		Name:     method.Product.Name,
-		Quantity: qty,
+		SKU:  strconv.FormatInt(method.Product.ID, 10),
+		Name: method.Product.Name,
 	})
 	if err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err

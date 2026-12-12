@@ -166,7 +166,6 @@ func TestMemberAccountListsOwnOrders(t *testing.T) {
 
 	placed := guest.PostJSON("/members/orders", map[string]any{
 		"source": "local", "source_id": product.ID, "amount": 25,
-		"product": map[string]any{"quantity": 1},
 	}).AssertOK().JSON[placedOrder]()
 
 	order, err := model.Query[orders.Order]().Where("number", "=", placed.Order.Number).First(client.Context())

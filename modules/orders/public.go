@@ -18,7 +18,6 @@ type publicOrderForm struct {
 	SourceID int64  `json:"source_id"`
 	// Amount is in whole currency units of the payment method.
 	Amount   int64             `json:"amount"`
-	Product  Snapshot          `json:"product"`
 	Metadata map[string]string `json:"metadata"`
 }
 
@@ -27,8 +26,6 @@ func (f *publicOrderForm) Rules() validation.Rules {
 		rule.Field(&f.Source, rule.Required, rule.In(payments.CollectSourceLocal, payments.CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required, rule.Func(f.methodOK)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
-		// Name/SKU are ignored; place() snapshots the offering's product.
-		rule.Field(&f.Product.Quantity, rule.Min(0), rule.Max(100_000)),
 		rule.Field(&f.Metadata, rule.Max(20)),
 	)
 }
@@ -62,8 +59,7 @@ func PublicStore(r *web.Request) *web.Response {
 	}
 	meta := payments.ClientMetadata(form.Metadata)
 	order, result, err := place(r, PlaceInput{
-		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount,
-		Product: Snapshot{Quantity: form.Product.Quantity}, Metadata: meta,
+		Source: form.Source, SourceID: form.SourceID, Amount: form.Amount, Metadata: meta,
 	})
 	if err != nil {
 		return web.Fail(err)

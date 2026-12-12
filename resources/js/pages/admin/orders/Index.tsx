@@ -27,7 +27,7 @@ type Order = {
     created_at: string;
 };
 
-type Snapshot = { sku?: string; name?: string; quantity?: number };
+type Snapshot = { sku?: string; name?: string };
 
 const column = createColumnHelper<Order>();
 
@@ -74,12 +74,7 @@ export default function OrdersIndex({
                 header: t('Product'),
                 cell: ({ row }) => {
                     const item = snapshot(row.original);
-                    return (
-                        <span>
-                            {item.name ?? '-'}
-                            {item.quantity && item.quantity > 1 ? ` × ${item.quantity}` : ''}
-                        </span>
-                    );
+                    return <span>{item.name ?? '-'}</span>;
                 },
             }),
             column.display({
