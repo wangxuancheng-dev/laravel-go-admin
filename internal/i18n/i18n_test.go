@@ -2,7 +2,15 @@ package i18n
 
 import (
 	"context"
+	"encoding/json"
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
+
+	"app/lang"
 )
 
 func TestMsgAndT(t *testing.T) {
@@ -61,7 +69,7 @@ func TestMissingTranslationFallsBackToEnglish(t *testing.T) {
 	t.Parallel()
 
 	key := "test.fallback_only_en"
-	messages[key] = entry{En: "English only."}
+	messages[key] = "English only."
 	t.Cleanup(func() { delete(messages, key) })
 
 	zh := WithLocale(context.Background(), Chinese)
@@ -86,27 +94,79 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestEntryRest(t *testing.T) {
-	t.Parallel()
-
-	const ja Locale = "ja"
-	key := "test.rest_ja"
-	messages[key] = entry{
-		En:   "Hello.",
-		Rest: map[Locale]string{ja: "こんにちは。"},
-	}
-	byEnglish["Hello."] = key
-	t.Cleanup(func() {
-		delete(messages, key)
-		delete(byEnglish, "Hello.")
+// Not parallel: it swaps the loaded catalog, and parallel tests only start
+// once the sequential ones are done.
+func TestLoadReadsEveryLangFile(t *testing.T) {
+	t.Cleanup(func() { load(lang.Files) })
+	load(fstest.MapFS{
+		"en.json":    {Data: []byte(`{"demo.hello": "Hello.", "demo.only_en": "Only English.", "demo.required": "The {field} field is required."}`)},
+		"vi.json":    {Data: []byte(`{"demo.hello": "Xin chào.", "demo.required": "{field} là bắt buộc.", "field.amount": "Số tiền"}`)},
+		"zh.json":    {Data: []byte(`{"demo.hello": "你好。"}`)},
+		"zh-TW.json": {Data: []byte(`{"demo.hello": "你好！"}`)},
 	})
 
-	// ja is not in supported yet; put it on ctx directly (Parse would fall back).
-	ctx := context.WithValue(context.Background(), contextKey{}, ja)
-	if got := T(ctx, key); got != "こんにちは。" {
-		t.Fatalf("Rest T = %q", got)
+	for raw, want := range map[string]Locale{"vi-VN": "vi", "zh-TW": "zh-tw", "zh_tw": "zh-tw", "zh-CN": "zh", "fr": DefaultLocale} {
+		if got := Parse(raw); got != want {
+			t.Fatalf("Parse(%q) = %q, want %q", raw, got, want)
+		}
 	}
-	if got := Localize(ctx, "Hello."); got != "こんにちは。" {
-		t.Fatalf("Rest Localize = %q", got)
+	vi := WithLocale(context.Background(), "vi")
+	if got := T(vi, "demo.hello"); got != "Xin chào." {
+		t.Fatalf("vi T = %q", got)
+	}
+	if got := T(vi, "demo.only_en"); got != "Only English." {
+		t.Fatalf("vi fallback = %q", got)
+	}
+	if got := Localize(vi, "The amount field is required."); got != "Số tiền là bắt buộc." {
+		t.Fatalf("vi Localize = %q", got)
+	}
+	if got := T(WithLocale(context.Background(), "zh-TW"), "demo.hello"); got != "你好！" {
+		t.Fatalf("zh-TW T = %q", got)
+	}
+}
+
+// Every translation must name a key from en.json and keep its {placeholders}:
+// a stale key is dead weight, and a dropped placeholder loses the value.
+func TestLangFilesMatchEnglish(t *testing.T) {
+	t.Parallel()
+
+	names, err := fs.Glob(lang.Files, "*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) map[string]string {
+		raw, err := fs.ReadFile(lang.Files, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var texts map[string]string
+		if err := json.Unmarshal(raw, &texts); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return texts
+	}
+	english := read("en.json")
+	placeholders := func(s string) string {
+		found := regexp.MustCompile(`\{\w+\}`).FindAllString(s, -1)
+		slices.Sort(found)
+		return strings.Join(slices.Compact(found), " ")
+	}
+	for _, name := range names {
+		if name == "en.json" {
+			continue
+		}
+		for key, text := range read(name) {
+			if strings.HasPrefix(key, fieldPrefix) {
+				continue
+			}
+			en, ok := english[key]
+			if !ok {
+				t.Errorf("%s: %q is not in en.json", name, key)
+				continue
+			}
+			if placeholders(text) != placeholders(en) {
+				t.Errorf("%s: %q has placeholders %q, en.json has %q", name, key, placeholders(text), placeholders(en))
+			}
+		}
 	}
 }

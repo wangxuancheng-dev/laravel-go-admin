@@ -1,6 +1,7 @@
 package lint_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -41,7 +42,7 @@ func TestServerCopyGoesThroughI18n(t *testing.T) {
 // itself to people, and an unknown fill name is dropped without a word.
 func TestI18nKeysAreInTheCatalog(t *testing.T) {
 	root := moduleRoot(t)
-	catalog := readCatalog(t, filepath.Join(root, "internal", "i18n", "messages.go"))
+	catalog := readCatalog(t, filepath.Join(root, "lang", "en.json"))
 	var issues []string
 	walkGo(t, root, true, func(rel string, src []byte) error {
 		if strings.HasPrefix(rel, "internal/i18n/") {
@@ -237,7 +238,7 @@ func scanKeys(fset *token.FileSet, rel string, src []byte, catalog map[string]st
 		where := fmt.Sprintf("%s:%d: ", rel, fset.Position(call.Pos()).Line)
 		english, ok := catalog[key]
 		if !ok {
-			issues = append(issues, where+strconv.Quote(key)+" is not in internal/i18n/messages.go")
+			issues = append(issues, where+strconv.Quote(key)+" is not in lang/en.json")
 			return true
 		}
 		fills := call.Args[at+1:]
@@ -259,37 +260,19 @@ func scanKeys(fset *token.FileSet, rel string, src []byte, catalog map[string]st
 	return issues, nil
 }
 
-// readCatalog parses the messages map literal: key -> English text.
+// readCatalog reads lang/en.json: key -> English text.
 func readCatalog(t *testing.T, path string) map[string]string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := map[string]string{}
-	ast.Inspect(file, func(n ast.Node) bool {
-		spec, ok := n.(*ast.ValueSpec)
-		if !ok || len(spec.Names) != 1 || spec.Names[0].Name != "messages" || len(spec.Values) != 1 {
-			return true
-		}
-		lit, ok := spec.Values[0].(*ast.CompositeLit)
-		if !ok {
-			return true
-		}
-		for _, elt := range lit.Elts {
-			kv := elt.(*ast.KeyValueExpr)
-			key, _ := stringLit(kv.Key)
-			catalog[key] = ""
-			for _, field := range kv.Value.(*ast.CompositeLit).Elts {
-				if f, ok := field.(*ast.KeyValueExpr); ok && exprName(f.Key) == "En" {
-					catalog[key], _ = stringLit(f.Value)
-				}
-			}
-		}
-		return false
-	})
+	var catalog map[string]string
+	if err := json.Unmarshal(raw, &catalog); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
 	if len(catalog) == 0 {
-		t.Fatalf("no messages map found in %s", path)
+		t.Fatalf("no messages in %s", path)
 	}
 	return catalog
 }

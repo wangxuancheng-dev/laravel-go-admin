@@ -1,6 +1,14 @@
 package i18n
 
-import "strings"
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"slices"
+	"strings"
+
+	"app/lang"
+)
 
 type Locale string
 
@@ -14,45 +22,81 @@ const (
 	// CookieName is a plain (unencrypted) cookie the locale switcher sets so
 	// the server can match the visitor's UI language.
 	CookieName = "locale"
+
+	fieldPrefix = "field."
 )
 
-// localeDef is one supported UI language. Add a row here (and Rest / field
-// labels as needed) when introducing a language; Parse and Localize read
-// from this table.
-type localeDef struct {
-	Code        Locale
-	Match       []string          // cookie / Accept-Language prefixes
-	FieldLabels map[string]string // English field words → localized labels
+var (
+	// messages maps key → English (lang/en.json). The English doubles as
+	// rule.Message text and as the stored form, so Localize can rewrite it
+	// without keys on the wire.
+	messages     map[string]string
+	translations map[Locale]map[string]string // key → text, per non-English locale
+	fieldLabels  map[Locale]map[string]string // English field word → label
+	locales      []Locale                     // every lang/*.json, English included
+	byEnglish    map[string]string
+	templates    []template
+)
+
+func init() {
+	load(lang.Files)
 }
 
-// supported is the single registry of server locales. English needs no
-// messages or field labels (source text is English).
-var supported = []localeDef{
-	{Code: English, Match: []string{"en"}},
-	{Code: Chinese, Match: []string{"zh"}, FieldLabels: fieldLabelsZh},
-}
-
-var byCode map[Locale]localeDef
-
-func initLocales() {
-	byCode = make(map[Locale]localeDef, len(supported))
-	for _, def := range supported {
-		byCode[def.Code] = def
+// load reads one flat JSON file per locale; the file name is the locale code.
+func load(files fs.FS) {
+	names, err := fs.Glob(files, "*.json")
+	if err != nil {
+		panic(err)
 	}
-}
-
-// Parse maps a cookie / header / Accept-Language tag to a registered locale.
-func Parse(raw string) Locale {
-	raw = strings.TrimSpace(strings.ToLower(raw))
-	if raw == "" {
-		return DefaultLocale
-	}
-	for _, def := range supported {
-		for _, prefix := range def.Match {
-			if raw == prefix || strings.HasPrefix(raw, prefix+"-") {
-				return def.Code
+	translations = map[Locale]map[string]string{}
+	fieldLabels = map[Locale]map[string]string{}
+	locales = nil
+	for _, name := range names {
+		raw, err := fs.ReadFile(files, name)
+		if err != nil {
+			panic(err)
+		}
+		var texts map[string]string
+		if err := json.Unmarshal(raw, &texts); err != nil {
+			panic(fmt.Sprintf("lang/%s: %v", name, err))
+		}
+		code := Locale(strings.ToLower(strings.TrimSuffix(name, ".json")))
+		locales = append(locales, code)
+		if code == English {
+			messages = texts
+			continue
+		}
+		labels := map[string]string{}
+		for key, text := range texts {
+			if word, ok := strings.CutPrefix(key, fieldPrefix); ok {
+				labels[word] = text
+				delete(texts, key)
 			}
 		}
+		translations[code], fieldLabels[code] = texts, labels
+	}
+	if messages == nil {
+		panic("lang/en.json is missing")
+	}
+
+	byEnglish = make(map[string]string, len(messages))
+	for key, english := range messages {
+		if english != "" && !strings.Contains(english, "{") {
+			byEnglish[english] = key
+		}
+	}
+	templates = compileTemplates()
+}
+
+// Parse maps a cookie / header / Accept-Language tag to a locale that has a
+// lang file: the exact tag first (zh-TW), then its language (zh).
+func Parse(raw string) Locale {
+	tag := Locale(strings.ReplaceAll(strings.TrimSpace(strings.ToLower(raw)), "_", "-"))
+	if slices.Contains(locales, tag) {
+		return tag
+	}
+	if base, _, ok := strings.Cut(string(tag), "-"); ok && slices.Contains(locales, Locale(base)) {
+		return Locale(base)
 	}
 	return DefaultLocale
 }
@@ -61,11 +105,7 @@ func fieldLabel(loc Locale, placeholder, value string) string {
 	if placeholder != "field" {
 		return value
 	}
-	def, ok := byCode[loc]
-	if !ok || def.FieldLabels == nil {
-		return value
-	}
-	if label, ok := def.FieldLabels[value]; ok {
+	if label, ok := fieldLabels[loc][value]; ok {
 		return label
 	}
 	return value

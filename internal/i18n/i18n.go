@@ -16,31 +16,6 @@ import (
 
 type contextKey struct{}
 
-// entry holds English source text plus translations. Prefer the Zh field for
-// Chinese; put further languages in Rest (empty Rest values fall back to En).
-type entry struct {
-	En   string
-	Zh   string
-	Rest map[Locale]string
-}
-
-func (e entry) text(loc Locale) string {
-	switch loc {
-	case English:
-		return e.En
-	case Chinese:
-		if e.Zh != "" {
-			return e.Zh
-		}
-	}
-	if e.Rest != nil {
-		if s := e.Rest[loc]; s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
 type template struct {
 	key  string
 	re   *regexp.Regexp
@@ -50,8 +25,8 @@ type template struct {
 // Msg returns the English catalog string for key, for use in rule.Message when
 // Rules() has no request. Prefer T when a context is available.
 func Msg(key string) string {
-	if e, ok := messages[key]; ok {
-		return e.En
+	if text, ok := messages[key]; ok {
+		return text
 	}
 	return key
 }
@@ -104,26 +79,22 @@ func Localize(ctx context.Context, text string) string {
 		return text
 	}
 	loc := LocaleOf(ctx)
+	key, ok := text, false
+	if _, ok = messages[text]; !ok {
+		key, ok = byEnglish[text]
+	}
+	if ok {
+		return lookup(loc, key)
+	}
 	if loc == English {
-		if e, ok := messages[text]; ok {
-			return e.En
-		}
 		return text
-	}
-	if e, ok := messages[text]; ok {
-		return fallback(e.text(loc), e.En)
-	}
-	if key, ok := byEnglish[text]; ok {
-		e := messages[key]
-		return fallback(e.text(loc), e.En)
 	}
 	for _, tmpl := range templates {
 		m := tmpl.re.FindStringSubmatch(text)
 		if m == nil {
 			continue
 		}
-		e := messages[tmpl.key]
-		out := fallback(e.text(loc), e.En)
+		out := lookup(loc, tmpl.key)
 		kv := make([]string, 0, len(tmpl.vars)*2)
 		for i, name := range tmpl.vars {
 			kv = append(kv, name, fieldLabel(loc, name, m[i+1]))
@@ -131,13 +102,6 @@ func Localize(ctx context.Context, text string) string {
 		return fill(out, kv...)
 	}
 	return text
-}
-
-func fallback(translated, english string) string {
-	if translated != "" {
-		return translated
-	}
-	return english
 }
 
 // Fail is web.Fail after translating validation / input error messages.
@@ -161,19 +125,16 @@ func FlashText(r *web.Request, bag, text string) {
 }
 
 // lookup returns the string for loc, falling back to English when that locale
-// has no entry yet (empty translation). Missing keys return the key itself.
+// has no translation yet. Missing keys return the key itself.
 func lookup(loc Locale, key string) string {
-	e, ok := messages[key]
+	english, ok := messages[key]
 	if !ok {
 		return key
 	}
-	if loc == English {
-		return e.En
-	}
-	if text := e.text(loc); text != "" {
+	if text := translations[loc][key]; text != "" {
 		return text
 	}
-	return e.En
+	return english
 }
 
 func fill(text string, kv ...string) string {
@@ -204,11 +165,11 @@ func localizeErr(ctx context.Context, err error) error {
 
 func compileTemplates() []template {
 	var out []template
-	for key, e := range messages {
-		if !strings.Contains(e.En, "{") {
+	for key, english := range messages {
+		if !strings.Contains(english, "{") {
 			continue
 		}
-		re, vars, ok := templateRegexp(e.En)
+		re, vars, ok := templateRegexp(english)
 		if !ok {
 			continue
 		}
