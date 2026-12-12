@@ -87,7 +87,7 @@ func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
 	if token == "" || token == link.Path {
 		t.Fatalf("unexpected verify link path %q", link.Path)
 	}
-	guest.Get("/members/verify-email/"+token+"?email=quinn@members.test").
+	guest.Get("/members/verify-email/" + token + "?email=quinn@members.test").
 		AssertRedirect("/members/account")
 	guest.Get("/members/account").AssertOK().AssertInertia("public/members/Account")
 
