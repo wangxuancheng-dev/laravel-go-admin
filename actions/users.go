@@ -36,6 +36,9 @@ type UserInput struct {
 	DepartmentID *int64
 	// SkipVerify leaves email_verified_at null (self-registration).
 	SkipVerify bool
+	// Provider and ProviderID link a social sign-in account (create only).
+	Provider   string
+	ProviderID string
 }
 
 // ErrUserLimit is returned when the tenant's plan has no room for another user.
@@ -72,6 +75,9 @@ func CreateUser(ctx context.Context, in UserInput) (models.User, error) {
 	if !in.SkipVerify {
 		now := date.Now(ctx)
 		user.EmailVerifiedAt = &now
+	}
+	if in.Provider != "" {
+		user.Provider, user.ProviderID = &in.Provider, &in.ProviderID
 	}
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := reserveUserSlot(ctx); err != nil {

@@ -46,6 +46,28 @@ func TestDictionariesCRUD(t *testing.T) {
 	if len(items) != 1 || items[0].Value != "high" {
 		t.Fatalf("items: %#v", items)
 	}
+
+	// Every write drops the cached list, so readers see it at once.
+	item := items[0]
+	itemPath := "/dictionaries/" + strconv.FormatInt(dict.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)
+	as.Put(itemPath, url.Values{"label": {"Urgent"}, "value": {"urgent"}, "sort": {"1"}, "enabled": {"1"}}).
+		AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+	if items, _ := dictionaries.ItemsByCode(client.Context(), "priority"); len(items) != 1 || items[0].Value != "urgent" {
+		t.Fatalf("after update: %#v", items)
+	}
+
+	// An item is only reachable under its own dictionary.
+	as.Post("/dictionaries", url.Values{"code": {"size"}, "name": {"Size"}})
+	other, err := model.Query[dictionaries.Dictionary]().Where("code", "=", "size").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Delete("/dictionaries/" + strconv.FormatInt(other.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)).AssertNotFound()
+
+	as.Delete(itemPath).AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+	if items, _ := dictionaries.ItemsByCode(client.Context(), "priority"); len(items) != 0 {
+		t.Fatalf("after trash: %#v", items)
+	}
 }
 
 func TestLoginSecurityAllowlist(t *testing.T) {
@@ -194,8 +216,11 @@ func TestSocialLoginCreatesUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.Provider == nil || *user.Provider != "google" {
-		t.Fatalf("provider=%v", user.Provider)
+	if user.Provider == nil || *user.Provider != "google" || user.ProviderID == nil || *user.ProviderID != "google-1" {
+		t.Fatalf("provider=%v id=%v", user.Provider, user.ProviderID)
+	}
+	if user.EmailVerifiedAt == nil {
+		t.Fatal("the provider vouched for the address, so the account is verified")
 	}
 }
 

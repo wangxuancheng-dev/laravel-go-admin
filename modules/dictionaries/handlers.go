@@ -1,11 +1,9 @@
 package dictionaries
 
 import (
-	"context"
 	"strconv"
 	"strings"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -101,14 +99,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	dict := Dictionary{Code: form.Code, Name: form.Name}
-	if form.Description != "" {
-		dict.Description = &form.Description
-	}
-	if err := model.Create(r, &dict); err != nil {
+	dict, err := createDictionary(r, form)
+	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
+	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
 func Show(r *web.Request) *web.Response {
@@ -157,17 +152,10 @@ func Update(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
-	values := db.Values{"code": form.Code, "name": form.Name, "description": nil}
-	if form.Description != "" {
-		values["description"] = form.Description
-	}
-	oldCode := dict.Code
-	if err := model.Update(r, &dict, values); err != nil {
+	if err := updateDictionary(r, &dict, form); err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, oldCode)
-	ForgetCache(r, form.Code)
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
+	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -175,23 +163,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	code := dict.Code
-	// The dictionary and its live items share one deleted_at, which is how
-	// Restore tells them from items that were trashed on their own earlier.
-	now := date.Now(r).UTC()
-	err = db.Transaction(r, func(tx context.Context) error {
-		if _, err := model.Query[DictionaryItem]().
-			Scope(softdelete.Alive[DictionaryItem]).
-			Where("dictionary_id", "=", dict.ID).
-			Update(tx, db.Values{"deleted_at": now}); err != nil {
-			return err
-		}
-		return model.Update(tx, &dict, db.Values{"deleted_at": now})
-	})
-	if err != nil {
+	if err := trashDictionary(r, &dict); err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, code)
 	i18n.Flash(r, "status", "dictionaries.trashed")
 	return web.Redirect(tenancy.Path(r, "/dictionaries"))
 }
@@ -202,17 +176,7 @@ func Restore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	deletedAt := *dict.DeletedAt
-	err = db.Transaction(r, func(tx context.Context) error {
-		if err := softdelete.Restore(tx, &dict); err != nil {
-			return err
-		}
-		_, err := model.Query[DictionaryItem]().
-			Where("dictionary_id", "=", dict.ID).
-			Where("deleted_at", "=", deletedAt).
-			Update(tx, db.Values{"deleted_at": nil})
-		return err
-	})
+	err = restoreDictionary(r, &dict)
 	if db.IsUniqueViolation(err) {
 		i18n.Flash(r, "error", "dictionaries.restore_code_taken")
 		return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
@@ -220,7 +184,6 @@ func Restore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, dict.Code)
 	i18n.Flash(r, "status", "dictionaries.restored")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
@@ -231,11 +194,9 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	code := dict.Code
-	if err := softdelete.ForceDelete(r, &dict); err != nil {
+	if err := forceDeleteDictionary(r, &dict); err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, code)
 	i18n.Flash(r, "status", "dictionaries.force_deleted")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
@@ -249,109 +210,68 @@ func StoreItem(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
-	item := DictionaryItem{
-		DictionaryID: dict.ID,
-		Label:        form.Label,
-		Value:        form.Value,
-		Sort:         form.Sort,
-		Enabled:      form.Enabled,
-	}
-	if err := model.Create(r, &item); err != nil {
+	if err := createItem(r, dict, form); err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, dict.Code)
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
+	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
 func UpdateItem(r *web.Request) *web.Response {
-	dict, err := aliveDictionary(r)
+	dict, item, err := itemOf(r, aliveItem)
 	if err != nil {
 		return web.Fail(err)
-	}
-	item, err := aliveItem(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if item.DictionaryID != dict.ID {
-		return web.Abort(404)
 	}
 	form := ItemForm{itemID: item.ID, dictionaryID: dict.ID}
 	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, &item, db.Values{
-		"label": form.Label, "value": form.Value, "sort": form.Sort, "enabled": form.Enabled,
-	}); err != nil {
+	if err := updateItem(r, dict, &item, form); err != nil {
 		return web.Fail(err)
 	}
-	ForgetCache(r, dict.Code)
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
+	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
 func DestroyItem(r *web.Request) *web.Response {
-	dict, err := aliveDictionary(r)
+	dict, item, err := itemOf(r, aliveItem)
 	if err != nil {
 		return web.Fail(err)
 	}
-	item, err := aliveItem(r)
-	if err != nil {
+	if err := trashItem(r, dict, &item); err != nil {
 		return web.Fail(err)
 	}
-	if item.DictionaryID != dict.ID {
-		return web.Abort(404)
-	}
-	if err := softdelete.Delete(r, &item); err != nil {
-		return web.Fail(err)
-	}
-	ForgetCache(r, dict.Code)
 	i18n.Flash(r, "status", "dictionaries.item_trashed")
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)))
+	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
 // RestoreItem brings back a soft-deleted dictionary item.
 func RestoreItem(r *web.Request) *web.Response {
-	dict, err := aliveDictionary(r)
+	dict, item, err := itemOf(r, trashedItem)
 	if err != nil {
 		return web.Fail(err)
 	}
-	item, err := trashedItem(r)
+	err = restoreItem(r, dict, &item)
+	if db.IsUniqueViolation(err) {
+		i18n.Flash(r, "error", "dictionaries.restore_value_taken")
+		return web.Redirect(dictionaryPath(r, dict, true))
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	if item.DictionaryID != dict.ID {
-		return web.Abort(404)
-	}
-	if err := softdelete.Restore(r, &item); err != nil {
-		if db.IsUniqueViolation(err) {
-			i18n.Flash(r, "error", "dictionaries.restore_value_taken")
-			return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
-		}
-		return web.Fail(err)
-	}
-	ForgetCache(r, dict.Code)
 	i18n.Flash(r, "status", "dictionaries.item_restored")
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
+	return web.Redirect(dictionaryPath(r, dict, true))
 }
 
 // ForceDestroyItem permanently removes a soft-deleted dictionary item.
 func ForceDestroyItem(r *web.Request) *web.Response {
-	dict, err := aliveDictionary(r)
+	dict, item, err := itemOf(r, trashedItem)
 	if err != nil {
 		return web.Fail(err)
 	}
-	item, err := trashedItem(r)
-	if err != nil {
+	if err := forceDeleteItem(r, dict, &item); err != nil {
 		return web.Fail(err)
 	}
-	if item.DictionaryID != dict.ID {
-		return web.Abort(404)
-	}
-	if err := softdelete.ForceDelete(r, &item); err != nil {
-		return web.Fail(err)
-	}
-	ForgetCache(r, dict.Code)
 	i18n.Flash(r, "status", "dictionaries.item_force_deleted")
-	return web.Redirect(tenancy.Path(r, "/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"?trash=1"))
+	return web.Redirect(dictionaryPath(r, dict, true))
 }
 
 func APIByCode(r *web.Request) *web.Response {
@@ -377,4 +297,30 @@ func aliveItem(r *web.Request) (DictionaryItem, error) {
 
 func trashedItem(r *web.Request) (DictionaryItem, error) {
 	return model.Query[DictionaryItem]().Scope(softdelete.OnlyTrashed[DictionaryItem]).FromRoute(r, "item")
+}
+
+// itemOf loads the route's live dictionary and its item (found with find),
+// answering 404 for an item of another dictionary.
+func itemOf(r *web.Request, find func(*web.Request) (DictionaryItem, error)) (Dictionary, DictionaryItem, error) {
+	dict, err := aliveDictionary(r)
+	if err != nil {
+		return dict, DictionaryItem{}, err
+	}
+	item, err := find(r)
+	if err != nil {
+		return dict, item, err
+	}
+	if item.DictionaryID != dict.ID {
+		return dict, item, &db.NotFoundError{Table: "dictionary_items"}
+	}
+	return dict, item, nil
+}
+
+// dictionaryPath is the dictionary's page, or its trashed items.
+func dictionaryPath(r *web.Request, dict Dictionary, trash bool) string {
+	p := "/dictionaries/" + strconv.FormatInt(dict.ID, 10)
+	if trash {
+		p += "?trash=1"
+	}
+	return tenancy.Path(r, p)
 }

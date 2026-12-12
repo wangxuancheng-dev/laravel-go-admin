@@ -40,6 +40,6 @@ func ItemsByCode(ctx context.Context, code string) ([]DictionaryItem, error) {
 	return items, nil
 }
 
-func ForgetCache(ctx context.Context, code string) {
+func forgetCache(ctx context.Context, code string) {
 	_ = tenancy.Cache(ctx).Forget(ctx, tenancy.Key(ctx, "dict:"+code))
 }

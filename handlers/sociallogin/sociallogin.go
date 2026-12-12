@@ -13,9 +13,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
-	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -185,29 +183,16 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 		if !registrations.Open(ctx) || registrations.InviteRequired(ctx) {
 			return nil, errSignUpClosed
 		}
-		if err := actions.CheckUserLimit(ctx); err != nil {
-			return nil, err
-		}
-		now := date.Now(ctx)
 		secret, err := randomSecret()
 		if err != nil {
 			return nil, err
 		}
-		hashed, err := hash.Make(ctx, secret)
+		// The provider vouched for the address, so the account is verified.
+		user, err := actions.CreateUser(ctx, actions.UserInput{
+			Name: cmp.Or(profile.Name, email), Email: email, Password: secret,
+			Provider: string(profile.Provider), ProviderID: profile.ID,
+		})
 		if err != nil {
-			return nil, err
-		}
-		provider := string(profile.Provider)
-		providerID := profile.ID
-		user = models.User{
-			Name:            cmp.Or(profile.Name, email),
-			Email:           email,
-			Password:        hashed,
-			EmailVerifiedAt: &now,
-			Provider:        &provider,
-			ProviderID:      &providerID,
-		}
-		if err := model.Create(ctx, &user); err != nil {
 			return nil, err
 		}
 		return &user, nil
