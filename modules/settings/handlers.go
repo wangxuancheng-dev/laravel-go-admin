@@ -57,19 +57,17 @@ func save(ctx context.Context, form *Form) (map[string]string, error) {
 	return before, syncLogo(ctx, form.SiteName, form.LogoMediaID)
 }
 
-// general returns the settings the main form edits, and not the sections
-// with their own forms, such as a plugin's.
+// general returns the settings the main form edits (generalDefaults).
 func general(ctx context.Context) (map[string]string, error) {
 	values, err := Map(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{
-		KeySiteName:     values[KeySiteName],
-		KeySupportEmail: values[KeySupportEmail],
-		KeyDefaultTz:    values[KeyDefaultTz],
-		KeyLogoMediaID:  values[KeyLogoMediaID],
-	}, nil
+	out := make(map[string]string, len(generalDefaults))
+	for key := range generalDefaults {
+		out[key] = values[key]
+	}
+	return out, nil
 }
 
 func anyValues(values map[string]string) map[string]any {
@@ -116,11 +114,9 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		values := map[string]string{
-			KeySiteName:     form.SiteName,
-			KeySupportEmail: form.SupportEmail,
-			KeyDefaultTz:    form.DefaultTimezone,
-		}
+		// The platform console has no media library, so no logo.
+		values := form.values()
+		delete(values, KeyLogoMediaID)
 		if err := PutMany(r, values); err != nil {
 			return web.Fail(err)
 		}

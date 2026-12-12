@@ -12,3 +12,13 @@ const (
 	KeyDefaultTz    = "default_timezone"
 	KeyLogoMediaID  = "logo_media_id"
 )
+
+// generalDefaults holds the settings the main form edits, and what each reads
+// as before it is first saved. Sections with their own forms (a plugin's, the
+// watermark) keep their keys out of it.
+var generalDefaults = map[string]string{
+	KeySiteName:     "",
+	KeySupportEmail: "",
+	KeyDefaultTz:    "UTC",
+	KeyLogoMediaID:  "",
+}

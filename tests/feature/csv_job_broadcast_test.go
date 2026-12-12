@@ -15,6 +15,7 @@ import (
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
+	"app/oplog"
 )
 
 func TestExportOperationLogsBroadcastsProgress(t *testing.T) {
@@ -27,7 +28,7 @@ func TestExportOperationLogsBroadcastsProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID, Tz: "UTC"}).AssertSucceeded()
+	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID, Filter: oplog.Filter{Tz: "UTC"}}).AssertSucceeded()
 
 	channel := broadcast.Private(events.CsvJobsChannelName(ctx, admin.ID))
 	fakes.AssertBroadcasted(func(e events.CsvJobUpdated, b broadcasttest.Broadcast) bool {

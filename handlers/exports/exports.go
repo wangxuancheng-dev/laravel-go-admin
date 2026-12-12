@@ -11,11 +11,12 @@ import (
 	"go.laravel.com/web"
 
 	"app/events"
-	"app/internal/clocktz"
 	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
+	"app/oplog"
+	"app/seclog"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -35,55 +36,37 @@ func Index(r *web.Request) *web.Response {
 }
 
 func StoreOperationLogs(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	q := r.URL.Query()
-	tz := string(clocktz.Parse(q.Get("tz")))
-	exp := models.Export{
-		UserID: user.ID,
-		Kind:   models.ExportKindOperationLogs,
-		Status: models.ExportQueued,
-	}
-	if err := model.Create(r, &exp); err != nil {
+	filter, err := r.Query[oplog.Filter]()
+	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := queue.Dispatch(r, jobs.ExportOperationLogs{
-		ExportID: exp.ID,
-		From:     q.Get("from"),
-		To:       q.Get("to"),
-		Tz:       tz,
-		Method:   q.Get("method"),
-		Path:     q.Get("path"),
-		Email:    q.Get("email"),
-		IP:       q.Get("ip"),
-		Status:   q.Get("status"),
-	}); err != nil {
-		return web.Fail(err)
-	}
-	i18n.Flash(r, "status", "exports.queued")
-	return web.Redirect(tenancy.Path(r, "/exports"))
+	return queueExport(r, models.ExportKindOperationLogs, func(id int64) any {
+		return jobs.ExportOperationLogs{ExportID: id, Filter: filter}
+	})
 }
 
 func StoreSecurityLogs(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	q := r.URL.Query()
-	tz := string(clocktz.Parse(q.Get("tz")))
+	filter, err := r.Query[seclog.Filter]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return queueExport(r, models.ExportKindSecurityLogs, func(id int64) any {
+		return jobs.ExportSecurityLogs{ExportID: id, Filter: filter}
+	})
+}
+
+// queueExport records a queued export of kind for the current user and
+// dispatches the job job builds for it.
+func queueExport(r *web.Request, kind string, job func(exportID int64) any) *web.Response {
 	exp := models.Export{
-		UserID: user.ID,
-		Kind:   models.ExportKindSecurityLogs,
+		UserID: models.CurrentUser(r).ID,
+		Kind:   kind,
 		Status: models.ExportQueued,
 	}
 	if err := model.Create(r, &exp); err != nil {
 		return web.Fail(err)
 	}
-	if _, err := queue.Dispatch(r, jobs.ExportSecurityLogs{
-		ExportID: exp.ID,
-		From:     q.Get("from"),
-		To:       q.Get("to"),
-		Tz:       tz,
-		Event:    q.Get("event"),
-		Email:    q.Get("email"),
-		IP:       q.Get("ip"),
-	}); err != nil {
+	if _, err := queue.Dispatch(r, job(exp.ID)); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "exports.queued")

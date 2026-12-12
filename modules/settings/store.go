@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"maps"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -23,12 +24,7 @@ func Map(ctx context.Context) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{
-		KeySiteName:     "",
-		KeySupportEmail: "",
-		KeyDefaultTz:    "UTC",
-		KeyLogoMediaID:  "",
-	}
+	out := maps.Clone(generalDefaults)
 	for _, row := range rows {
 		out[row.Key] = row.Value
 	}

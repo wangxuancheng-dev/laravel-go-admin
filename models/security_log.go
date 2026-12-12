@@ -20,6 +20,16 @@ const (
 	SecBackupDownloaded   = "backup.downloaded"
 )
 
+// SecEvents lists every Sec* event, in the order the security log filter
+// offers them (tests/lint checks none is missing).
+var SecEvents = []string{
+	SecLoginSuccess, SecLoginFailed, SecLogout,
+	SecTwoFactorChallenge, SecTwoFactorSuccess, SecTwoFactorFailed, SecTwoFactorCleared,
+	SecPasskeyRegister, SecPasskeyLogin, SecPasskeyFailed,
+	SecSessionsRevoked, SecUserDisabled, SecUserEnabled,
+	SecImpersonation, SecBackupDownloaded,
+}
+
 type SecurityLog struct {
 	ID        int64     `json:"id"`
 	UserID    *int64    `json:"user_id"`

@@ -28,20 +28,6 @@ type SecurityLog = {
 
 const columnHelper = createColumnHelper<SecurityLog>();
 
-const EVENT_OPTIONS = [
-    '',
-    'login.success',
-    'login.failed',
-    'logout',
-    'two_factor.challenge',
-    'two_factor.success',
-    'two_factor.failed',
-    'impersonation',
-    'passkey.register',
-    'passkey.login',
-    'passkey.failed',
-];
-
 export default function SecurityLogsIndex({
     logs,
     from = '',
@@ -49,6 +35,7 @@ export default function SecurityLogsIndex({
     event = '',
     email = '',
     ip = '',
+    events,
 }: {
     logs: CursorPaginator<SecurityLog>;
     from?: string;
@@ -57,6 +44,8 @@ export default function SecurityLogsIndex({
     event?: string;
     email?: string;
     ip?: string;
+    /** Every event the server records (models.SecEvents). */
+    events: string[];
 }) {
     const t = useT();
     const base = useBase();
@@ -155,7 +144,7 @@ export default function SecurityLogsIndex({
                             value={list.values.event}
                             onChange={(e) => list.set({ event: e.target.value })}
                         >
-                            {EVENT_OPTIONS.map((value) => (
+                            {['', ...events].map((value) => (
                                 <option key={value || 'all'} value={value}>
                                     {value ? t(value) : t('All events')}
                                 </option>

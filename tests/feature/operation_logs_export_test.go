@@ -15,6 +15,7 @@ import (
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
+	"app/oplog"
 )
 
 func TestOperationLogsCSVExport(t *testing.T) {
@@ -66,9 +67,7 @@ func TestQueuedOperationLogsExportRespectsDayFilter(t *testing.T) {
 
 	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{
 		ExportID: exp.ID,
-		From:     "2024-06-15",
-		To:       "2024-06-15",
-		Tz:       "UTC",
+		Filter:   oplog.Filter{From: "2024-06-15", To: "2024-06-15", Tz: "UTC"},
 	}).AssertSucceeded()
 
 	updated, err := model.Query[models.Export]().Find(ctx, exp.ID)
@@ -181,11 +180,10 @@ func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
 
 	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{
 		ExportID: exp.ID,
-		From:     "2024-07-02T07:00",
-		To:       "2024-07-02T09:00",
-		Tz:       "UTC",
-		Method:   "DELETE",
-		Path:     "keep-range",
+		Filter: oplog.Filter{
+			From: "2024-07-02T07:00", To: "2024-07-02T09:00", Tz: "UTC",
+			Method: "DELETE", Path: "keep-range",
+		},
 	}).AssertSucceeded()
 
 	updated, err := model.Query[models.Export]().Find(ctx, exp.ID)
@@ -211,6 +209,23 @@ func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
 
 	client.ActingAs(&auditor).Post("/security-logs/exports", nil).AssertForbidden()
 	client.ActingAs(&admin).Post("/security-logs/exports", nil).AssertRedirect("/exports")
+}
+
+func TestQueuedExportsKeepTheListFilter(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	queued := queuetest.New(client, queuetest.Only(jobs.ExportOperationLogs{}, jobs.ExportSecurityLogs{}))
+	as := client.ActingAs(&admin)
+
+	as.Post("/operation-logs/exports?method=DELETE&path=keep&from=2024-07-02&tz=Asia/Shanghai", nil).AssertRedirect("/exports")
+	queued.AssertPushed(func(job queuetest.Job[jobs.ExportOperationLogs]) bool {
+		f := job.Job.Filter
+		return f.Method == "DELETE" && f.Path == "keep" && f.From == "2024-07-02" && f.Tz == "Asia/Shanghai"
+	})
+
+	as.Post("/security-logs/exports?event=login.failed&ip=10.0.0.1", nil).AssertRedirect("/exports")
+	queued.AssertPushed(func(job queuetest.Job[jobs.ExportSecurityLogs]) bool {
+		return job.Job.Filter.Event == "login.failed" && job.Job.Filter.IP == "10.0.0.1"
+	})
 }
 
 func TestSecurityLogExportNeutralisesFormulas(t *testing.T) {

@@ -19,6 +19,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/modules/dictionaries"
+	"app/oplog"
 )
 
 func TestDictionariesCRUD(t *testing.T) {
@@ -376,7 +377,7 @@ func TestImportsAndExportsUseTheConfiguredSharedDisk(t *testing.T) {
 	clear()
 	t.Cleanup(clear)
 
-	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID, Tz: "UTC"}).AssertSucceeded()
+	queuetest.Attempt(t, ctx, jobs.ExportOperationLogs{ExportID: exp.ID, Filter: oplog.Filter{Tz: "UTC"}}).AssertSucceeded()
 
 	if ok, _ := storage.Use("public").Exists(ctx, path); !ok {
 		t.Fatal("export not written to FILES_DISK")
