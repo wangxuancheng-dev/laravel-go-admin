@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -13,6 +12,7 @@ import (
 
 	"app/internal/clocktz"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/models"
 	"app/oplog"
 )
@@ -95,7 +95,7 @@ func Update(r *web.Request) *web.Response {
 	oplog.SetChanges(r, before, map[string]any{
 		"plan": form.Plan, "trial_ends_at": rfc3339(trialEnds), "plan_expires_at": rfc3339(expires),
 	})
-	inertia.Flash(r, "status", "Tenant plan updated.")
+	i18n.Flash(r, "status", "tenants.plan_updated")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

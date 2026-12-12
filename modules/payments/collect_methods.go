@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 )
 
@@ -134,7 +135,7 @@ func CollectMethodUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	inertia.Flash(r, "status", "Collect methods updated.")
+	i18n.Flash(r, "status", "payments.collect_updated")
 	return web.Redirect(tenancyPath(r, "/payments/collect-methods"))
 }
 

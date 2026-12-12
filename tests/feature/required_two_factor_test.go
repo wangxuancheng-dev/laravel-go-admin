@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/i18n"
 	"app/internal/totp"
 	"app/models"
 )
@@ -162,7 +164,7 @@ func TestRequiredTwoFactorCannotBeTurnedOff(t *testing.T) {
 	as.Get("/profile").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Equals("two_factor_required", true).Etc() })
 	as.DeleteJSON("/profile/two-factor", map[string]string{"code": code}).
-		AssertInvalidMessage("code", "Two-factor authentication is required for every account.")
+		AssertInvalidMessage("code", i18n.T(context.Background(), "twofactor.required"))
 
 	still, err := model.Query[models.User]().Find(client.Context(), admin.ID)
 	if err != nil {

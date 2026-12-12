@@ -3,11 +3,11 @@
 package tenantdomains
 
 import (
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -28,9 +28,9 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if ok {
-		inertia.Flash(r, "status", "Domain verified.")
+		i18n.Flash(r, "status", "domains.verified")
 	} else {
-		inertia.Flash(r, "error", "DNS verification failed. Check the domain's TXT or CNAME record.")
+		i18n.Flash(r, "error", "tenants.domain_verify_failed")
 	}
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

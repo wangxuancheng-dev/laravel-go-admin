@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 )
@@ -90,7 +91,7 @@ func DepositStore(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Deposit request submitted.")
+	i18n.Flash(r, "status", "wallet.deposit_submitted")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }
 
@@ -107,7 +108,7 @@ func DepositDestroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", err.Error())
 		return web.Redirect(tenancy.Path(r, "/wallet"))
 	}
-	inertia.Flash(r, "status", "Deposit request cancelled.")
+	i18n.Flash(r, "status", "wallet.deposit_cancelled")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }
 
@@ -173,9 +174,9 @@ func reviewDeposit(r *web.Request, approve bool) *web.Response {
 		return web.Redirect(path)
 	}
 	if approve {
-		inertia.Flash(r, "status", "Deposit approved.")
+		i18n.Flash(r, "status", "wallet.deposit_approved")
 	} else {
-		inertia.Flash(r, "status", "Deposit rejected.")
+		i18n.Flash(r, "status", "wallet.deposit_rejected")
 	}
 	return web.Redirect(path)
 }

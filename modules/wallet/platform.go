@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -27,7 +28,7 @@ func TenantShow(r *web.Request) *web.Response {
 	if tenant.IsServing() {
 		ctx, enterErr := tenancy.Enter(r, tenant)
 		if enterErr != nil {
-			inertia.Flash(r, "error", "Could not open the tenant database.")
+			i18n.Flash(r, "error", "wallet.tenant_db_unavailable")
 			return web.Redirect(tenancy.Path(r, "/tenants/"+strconv.FormatInt(tenant.ID, 10)))
 		}
 		var listErr error
@@ -88,7 +89,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 	}
 	path := tenancy.Path(r, "/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/wallet")
 	if !tenant.IsServing() {
-		inertia.Flash(r, "error", "Tenant wallet is only available while the tenant is ready.")
+		i18n.Flash(r, "error", "wallet.tenant_not_ready")
 		return web.Redirect(path)
 	}
 	form, err := r.Validate[adjustForm]()
@@ -97,7 +98,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
-		inertia.Flash(r, "error", "Could not open the tenant database.")
+		i18n.Flash(r, "error", "wallet.tenant_db_unavailable")
 		return web.Redirect(path)
 	}
 	actor := ""
@@ -113,7 +114,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Wallet adjusted.")
+	i18n.Flash(r, "status", "wallet.adjusted")
 	return web.Redirect(path)
 }
 

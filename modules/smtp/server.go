@@ -11,7 +11,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -19,6 +18,7 @@ import (
 
 	"app/authz"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -449,7 +449,7 @@ func UpdateServer(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, map[string]any{"servers": serverListChanges(before)}, map[string]any{"servers": serverListChanges(after)})
-	inertia.Flash(r, "status", "Mail servers saved.")
+	i18n.Flash(r, "status", "smtp.servers_saved")
 	return redirectSettings(r)
 }
 
@@ -472,7 +472,7 @@ func StoreServerTest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Index < 0 || form.Index >= len(servers) || servers[form.Index].Host == "" {
-		inertia.Flash(r, "error", "Save a mail server first.")
+		i18n.Flash(r, "error", "smtp.server_required")
 		return redirectSettings(r)
 	}
 	server := servers[form.Index]
@@ -492,10 +492,10 @@ func StoreServerTest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if sendErr != nil {
-		inertia.Flash(r, "error", "The mail server refused the test email: "+sendErr.Error())
+		i18n.Flash(r, "error", "smtp.test_refused", "detail", sendErr.Error())
 		return redirectSettings(r)
 	}
-	inertia.Flash(r, "status", "Test email sent to "+user.Email+".")
+	i18n.Flash(r, "status", "smtp.test_sent", "email", user.Email)
 	return redirectSettings(r)
 }
 

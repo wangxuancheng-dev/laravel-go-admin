@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 )
 
@@ -65,7 +66,7 @@ func Retry(r *web.Request) *web.Response {
 	if err := queue.Retry(r, job); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Failed job queued for retry.")
+	i18n.Flash(r, "status", "failedjobs.retry_queued")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }
 
@@ -85,6 +86,6 @@ func Destroy(r *web.Request) *web.Response {
 	if _, err := store.Forget(r, job.ID); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Failed job discarded.")
+	i18n.Flash(r, "status", "failedjobs.discarded")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }

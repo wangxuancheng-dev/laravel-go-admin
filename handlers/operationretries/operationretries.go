@@ -5,11 +5,11 @@ import (
 	"net/http"
 
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/handlers/tenantoperations"
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -25,7 +25,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	tenant, err := model.Query[models.Tenant]().Find(r, op.TenantID)
 	if db.IsNotFound(err) {
-		inertia.Flash(r, "error", "The tenant no longer exists.")
+		i18n.Flash(r, "error", "tenants.gone")
 		return web.Back()
 	}
 	if err != nil {

@@ -12,12 +12,12 @@ import (
 	"github.com/google/uuid"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/payments"
@@ -144,7 +144,7 @@ func checkoutWithWallet(r *web.Request, form CheckoutForm) *web.Response {
 		Key: key, Ref: "billing", Note: "Plan " + plan.Slug,
 	})
 	if errors.Is(err, wallet.ErrInsufficientBalance) {
-		return web.Invalid("plan", "Wallet balance can't cover this plan.")
+		return i18n.Invalid(r, "plan", "billing.wallet_insufficient")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -165,7 +165,7 @@ func checkoutWithWallet(r *web.Request, form CheckoutForm) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Plan renewed with wallet balance.")
+	i18n.Flash(r, "status", "billing.wallet_renewed")
 	return web.Redirect(tenancy.Path(r, "/billing"))
 }
 

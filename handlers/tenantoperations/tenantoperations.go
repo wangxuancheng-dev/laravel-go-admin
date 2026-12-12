@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/jobs"
 	"app/models"
@@ -108,14 +109,14 @@ func Start(r *web.Request, tenant models.Tenant, kind, backup string) (bool, err
 	_, err := jobs.StartTenantOperation(r, tenant, kind, backup, authz.User(r))
 	switch {
 	case errors.Is(err, jobs.ErrTenantBusy):
-		inertia.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
+		i18n.Flash(r, "error", "tenants.operation_busy")
 		return false, nil
 	case errors.Is(err, jobs.ErrTenantNotSuspended):
-		inertia.Flash(r, "error", "Suspend the tenant first.")
+		i18n.Flash(r, "error", "tenants.suspend_first")
 		return false, nil
 	case err != nil:
 		return false, err
 	}
-	inertia.Flash(r, "status", "Operation queued.")
+	i18n.Flash(r, "status", "tenants.operation_queued")
 	return true, nil
 }

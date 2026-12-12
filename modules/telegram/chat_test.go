@@ -1,6 +1,7 @@
 package telegram_test
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/events"
+	"app/internal/i18n"
 	"app/listeners"
 	"app/models"
 	"app/modules/settings"
@@ -108,9 +110,9 @@ func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("error", "Save a Telegram chat first.")
+	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("error", i18n.T(context.Background(), "telegram.chat_required"))
 	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
+	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 
 	sent := api.Sent()
 	if len(sent) != 1 || sent[0].URL != "https://api.telegram.org/bot"+botToken+"/sendMessage" || !strings.HasPrefix(postedText(t, sent[0]), "<b>Test message</b>") {
@@ -186,7 +188,7 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 		t.Fatalf("posted to %v, want the alert's own chat", body["chat_id"])
 	}
 
-	acting.Post("/settings/telegram/test", nil).AssertFlash("status", "Test message sent.")
+	acting.Post("/settings/telegram/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
 	api.AssertSentCount(3)
 }
 

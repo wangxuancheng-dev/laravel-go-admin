@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/notification"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -153,7 +152,7 @@ func UpdateAlerts(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, alertChanges(before), alertChanges(after))
-	inertia.Flash(r, "status", "SMS alert number saved.")
+	i18n.Flash(r, "status", "sms.alert_saved")
 	return redirectSettings(r)
 }
 
@@ -166,18 +165,18 @@ func StoreAlertTest(r *web.Request) *web.Response {
 	}
 	phones := routes.All()
 	if len(phones) == 0 {
-		inertia.Flash(r, "error", "Save an SMS alert number first.")
+		i18n.Flash(r, "error", "sms.alert_required")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: smsplugin.Alert("Test message", site)}
 	for _, route := range phones {
 		if err := notification.Send(r, notice, notification.Routes{smsplugin.ChannelName: route}); err != nil {
-			i18n.FlashText(r, "error", i18n.En("sms.gateway_refused", "detail", err.Error()))
+			i18n.Flash(r, "error", "sms.gateway_refused", "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	inertia.Flash(r, "status", "Test message sent.")
+	i18n.Flash(r, "status", "integrations.test_message_sent")
 	return redirectSettings(r)
 }
 

@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/jobs"
 	"app/models"
 )
@@ -46,20 +46,20 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		return web.Invalid("database_url", "Another operation on this tenant hasn't finished yet.")
+		return i18n.Invalid(r, "database_url", "tenants.operation_busy")
 	}
 
 	err = tenants.ChangeDatabase(r, &tenant, form.DatabaseURL)
 	if errors.Is(err, tenants.ErrUnusableDatabase) {
 		slog.WarnContext(r, "Tenant database change refused.", "tenant", tenant.Code, "error", err)
-		return web.Invalid("database_url", "That database can't be reached or holds no tenant schema. The details are in the server log.")
+		return i18n.Invalid(r, "database_url", "tenants.db_unusable_target")
 	}
 	if errors.Is(err, tenants.ErrDatabaseInUse) {
-		return web.Invalid("database_url", "That database is already used by another tenant or the platform.")
+		return i18n.Invalid(r, "database_url", "tenants.database_taken")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Tenant database changed.")
+	i18n.Flash(r, "status", "tenants.database_changed")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

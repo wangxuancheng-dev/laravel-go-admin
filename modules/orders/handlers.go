@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/queryutil"
 )
 
@@ -54,12 +55,12 @@ func Cancel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if order.Status != StatusPending {
-		inertia.Flash(r, "error", "Only a pending order can be cancelled.")
+		i18n.Flash(r, "error", "orders.cancel_pending_only")
 		return web.RedirectRoute("orders.index")
 	}
 	if err := cancel(r, &order); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Order cancelled.")
+	i18n.Flash(r, "status", "orders.cancelled")
 	return web.RedirectRoute("orders.index")
 }

@@ -6,11 +6,11 @@ import (
 	"strings"
 
 	"go.laravel.com/config"
-	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/oplog"
 )
 
@@ -127,7 +127,7 @@ func UpdateWatermark(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, watermarkChanges(before), watermarkChanges(after))
-	inertia.Flash(r, "status", "Watermark saved.")
+	i18n.Flash(r, "status", "settings.watermark_saved")
 	return web.RedirectRoute("settings.edit")
 }
 

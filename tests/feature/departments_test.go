@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/actions"
+	"app/internal/i18n"
 	"app/models"
 	"app/modules/tasks"
 )
@@ -36,7 +38,7 @@ func TestAdminBuildsADepartmentTree(t *testing.T) {
 
 	as.PutJSON("/departments/"+opsID, map[string]any{"name": "Ops", "parent_id": night.ID}).AssertInvalid("parent_id")
 
-	as.Delete("/departments/"+opsID).AssertFlash("error", "Move its sub-departments and users elsewhere before deleting it.")
+	as.Delete("/departments/"+opsID).AssertFlash("error", i18n.T(context.Background(), "departments.delete_blocked"))
 	client.AssertDatabaseHas("departments", db.Values{"id": ops.ID})
 
 	as.Get("/departments").AssertOK().AssertInertia("admin/departments/Index").

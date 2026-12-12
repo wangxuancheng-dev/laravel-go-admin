@@ -2,12 +2,12 @@ package usersessionrevokes
 
 import (
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/models"
 	"app/seclog"
@@ -29,6 +29,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecSessionsRevoked, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	inertia.Flash(r, "status", "All sessions for this user will be signed out.")
+	i18n.Flash(r, "status", "users.sessions_revoked")
 	return web.Back()
 }

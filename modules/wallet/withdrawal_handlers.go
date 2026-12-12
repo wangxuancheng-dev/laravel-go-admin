@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/modules/payments"
@@ -63,13 +64,13 @@ func WithdrawalStore(r *web.Request) *web.Response {
 		PayoutAccountID: form.PayoutAccountID, ProofMediaID: form.ProofMediaID, Address: form.Address,
 	}); err != nil {
 		if errors.Is(err, ErrInsufficientBalance) {
-			return web.Fail(&web.InputError{Fields: validation.Errors{
+			return i18n.Fail(r, &web.InputError{Fields: validation.Errors{
 				{Field: "amount", Messages: []string{"Amount exceeds the available balance."}},
 			}})
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Withdrawal request submitted.")
+	i18n.Flash(r, "status", "wallet.withdrawal_submitted")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }
 
@@ -86,7 +87,7 @@ func WithdrawalDestroy(r *web.Request) *web.Response {
 		inertia.Flash(r, "error", err.Error())
 		return web.Redirect(tenancy.Path(r, "/wallet"))
 	}
-	inertia.Flash(r, "status", "Withdrawal request cancelled.")
+	i18n.Flash(r, "status", "wallet.withdrawal_cancelled")
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }
 
@@ -162,9 +163,9 @@ func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 		return web.Redirect(path)
 	}
 	if approve {
-		inertia.Flash(r, "status", "Withdrawal approved.")
+		i18n.Flash(r, "status", "wallet.withdrawal_approved")
 	} else {
-		inertia.Flash(r, "status", "Withdrawal rejected.")
+		i18n.Flash(r, "status", "wallet.withdrawal_rejected")
 	}
 	return web.Redirect(path)
 }

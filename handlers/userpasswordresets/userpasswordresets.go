@@ -4,12 +4,12 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -27,6 +27,6 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.SendPasswordResetLink(r, user.Email); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Password reset link sent.")
+	i18n.Flash(r, "status", "users.password_reset_sent")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

@@ -3,11 +3,11 @@ package rolerestores
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -27,11 +27,11 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &role); err != nil {
 		if db.IsUniqueViolation(err) {
-			inertia.Flash(r, "error", "Can't restore: that slug is already in use.")
+			i18n.Flash(r, "error", "articles.restore_slug_taken")
 			return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Role restored.")
+	i18n.Flash(r, "status", "roles.restored")
 	return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 }

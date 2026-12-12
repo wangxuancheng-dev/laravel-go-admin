@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -25,7 +24,7 @@ func Store(r *web.Request) *web.Response {
 	took, err := tenants.Probe(r, tenant)
 	if errors.Is(err, tenants.ErrUnusableDatabase) {
 		slog.WarnContext(r, "Tenant database probe failed.", "tenant", tenant.Code, "error", err)
-		inertia.Flash(r, "error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
+		i18n.Flash(r, "error", "tenants.db_unusable")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {

@@ -20,6 +20,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/database/factories"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -170,7 +171,7 @@ func TestTenantResumeRefusesWhileBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	platform.Delete(tenantPath+"/suspension").AssertRedirect(tenantPath).
-		AssertFlash("error", "Another operation on this tenant hasn't finished yet.")
+		AssertFlash("error", i18n.T(context.Background(), "tenants.operation_busy"))
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
 }
 

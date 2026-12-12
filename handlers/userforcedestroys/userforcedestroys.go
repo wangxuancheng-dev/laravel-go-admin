@@ -2,12 +2,12 @@ package userforcedestroys
 
 import (
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -28,6 +28,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := actions.ForceDeleteUser(r, &user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "User permanently deleted.")
+	i18n.Flash(r, "status", "users.force_deleted")
 	return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 }

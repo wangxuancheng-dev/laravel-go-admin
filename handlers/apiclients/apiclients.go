@@ -15,6 +15,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/apiscope"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -72,7 +73,7 @@ func Store(r *web.Request) *web.Response {
 	var userID *int64
 	if form.Service {
 		if !mayGrant(actor, form.Scopes) {
-			return web.Invalid("scopes", "A service key can only carry permissions you hold; an unrestricted one needs an administrator.")
+			return i18n.Invalid(r, "scopes", "apiclients.scopes")
 		}
 	} else {
 		userID = &actor.ID
@@ -92,7 +93,7 @@ func Store(r *web.Request) *web.Response {
 		})
 	}
 	r.Session().Flash("api_client_key", plain)
-	inertia.Flash(r, "status", "API client key created. Copy it now; it is shown once.")
+	i18n.Flash(r, "status", "apiclients.created")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -110,7 +111,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	inertia.Flash(r, "status", "API client revoked.")
+	i18n.Flash(r, "status", "apiclients.revoked")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -137,7 +138,7 @@ func Rotate(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"id": client.ID, "key": plain})
 	}
 	r.Session().Flash("api_client_key", plain)
-	inertia.Flash(r, "status", "API client key rotated. Copy it now; it is shown once.")
+	i18n.Flash(r, "status", "apiclients.rotated")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 

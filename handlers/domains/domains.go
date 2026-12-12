@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
@@ -89,7 +90,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if int(count) >= limit {
-			return web.Invalid("host", "Custom domain limit reached for your plan.")
+			return i18n.Invalid(r, "host", "domains.plan_limit")
 		}
 	}
 
@@ -98,13 +99,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if taken {
-		return web.Invalid("host", "That domain is already registered.")
+		return i18n.Invalid(r, "host", "domains.taken")
 	}
 
 	if _, err := tenants.AddDomain(r, *tenant, host); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Domain added. Configure DNS and verify ownership.")
+	i18n.Flash(r, "status", "domains.added")
 	return web.RedirectRoute("domains.index")
 }
 
@@ -122,9 +123,9 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if ok {
-		inertia.Flash(r, "status", "Domain verified.")
+		i18n.Flash(r, "status", "domains.verified")
 	} else {
-		inertia.Flash(r, "error", "DNS verification failed. Check your TXT or CNAME record and try again.")
+		i18n.Flash(r, "error", "domains.verify_failed")
 	}
 	return web.RedirectRoute("domains.index")
 }
@@ -139,13 +140,13 @@ func SetPrimary(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !domain.IsVerified() {
-		inertia.Flash(r, "error", "Verify the domain before setting it as primary.")
+		i18n.Flash(r, "error", "domains.verify_before_primary")
 		return web.RedirectRoute("domains.index")
 	}
 	if err := tenants.SetPrimaryDomain(r, *tenant, domain.ID); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Primary domain updated.")
+	i18n.Flash(r, "status", "domains.primary_updated")
 	return web.RedirectRoute("domains.index")
 }
 
@@ -161,7 +162,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := tenants.DeleteDomain(r, &domain); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Domain removed.")
+	i18n.Flash(r, "status", "domains.removed")
 	return web.RedirectRoute("domains.index")
 }
 

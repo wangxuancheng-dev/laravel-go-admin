@@ -64,7 +64,7 @@ func CategoryStore(r *web.Request) *web.Response {
 	if last != nil {
 		category.Position = *last + 1
 	}
-	if failed := categoryFailure(saveCategory(r, &category, nil)); failed != nil {
+	if failed := categoryFailure(r, saveCategory(r, &category, nil)); failed != nil {
 		return failed
 	}
 	i18n.Flash(r, "status", "articles.category_created")
@@ -81,7 +81,7 @@ func CategoryUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	values := db.Values{"name": strings.TrimSpace(form.Name), "slug": form.Slug}
-	if failed := categoryFailure(saveCategory(r, &category, values)); failed != nil {
+	if failed := categoryFailure(r, saveCategory(r, &category, values)); failed != nil {
 		return failed
 	}
 	i18n.Flash(r, "status", "articles.category_updated")
@@ -166,14 +166,14 @@ func takenIf(taken bool, err error) error {
 	return nil
 }
 
-func categoryFailure(err error) *web.Response {
+func categoryFailure(r *web.Request, err error) *web.Response {
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, errCategoryNameTaken):
-		return web.Invalid("name", "A category with this name already exists.")
+		return i18n.Invalid(r, "name", "articles.category_name_taken")
 	case errors.Is(err, errCategorySlugTaken):
-		return web.Invalid("slug", "A category with this slug already exists.")
+		return i18n.Invalid(r, "slug", "articles.category_slug_taken")
 	default:
 		return web.Fail(err)
 	}

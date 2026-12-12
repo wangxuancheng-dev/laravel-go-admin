@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/events"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -72,7 +73,7 @@ func StoreUsers(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(data) > jobs.MaxUsersCSVBytes {
-		return web.Invalid("file", "The file must not be greater than 10240 kilobytes.")
+		return i18n.Invalid(r, "file", "imports.file_too_large")
 	}
 	if err := tenancy.PrivateDisk(r).Put(r, scoped, data); err != nil {
 		return web.Fail(err)
@@ -84,7 +85,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	if _, err := queue.Dispatch(r, jobs.ImportUsers{ImportID: job.ID}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Import queued. You will be notified when it finishes.")
+	i18n.Flash(r, "status", "imports.queued")
 	return web.Redirect(tenancy.Path(r, "/imports"))
 }
 

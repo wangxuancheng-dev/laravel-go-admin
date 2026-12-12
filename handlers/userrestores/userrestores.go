@@ -5,12 +5,12 @@ import (
 	"errors"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -32,11 +32,11 @@ func Store(r *web.Request) *web.Response {
 		return softdelete.Restore(ctx, &user)
 	}); err != nil {
 		if errors.Is(err, actions.ErrUserLimit) {
-			inertia.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
+			i18n.Flash(r, "error", "users.plan_limit")
 			return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 		}
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "User restored.")
+	i18n.Flash(r, "status", "users.restored")
 	return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 }

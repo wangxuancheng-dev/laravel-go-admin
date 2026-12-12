@@ -34,8 +34,6 @@ func (f *FolderForm) Rules() validation.Rules {
 
 var errFolderTaken = errors.New("media: folder name taken")
 
-const folderTakenMessage = "A folder with this name already exists."
-
 func FolderStore(r *web.Request) *web.Response {
 	form, err := r.Validate[FolderForm]()
 	if err != nil {
@@ -43,7 +41,7 @@ func FolderStore(r *web.Request) *web.Response {
 	}
 	folder := MediaFolder{Name: strings.TrimSpace(form.Name)}
 	if err := saveFolder(r, &folder, nil); errors.Is(err, errFolderTaken) {
-		return web.Invalid("name", folderTakenMessage)
+		return i18n.Invalid(r, "name", "media.folder_taken")
 	} else if err != nil {
 		return web.Fail(err)
 	}
@@ -61,7 +59,7 @@ func FolderUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := saveFolder(r, &folder, db.Values{"name": strings.TrimSpace(form.Name)}); errors.Is(err, errFolderTaken) {
-		return web.Invalid("name", folderTakenMessage)
+		return i18n.Invalid(r, "name", "media.folder_taken")
 	} else if err != nil {
 		return web.Fail(err)
 	}

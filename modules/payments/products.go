@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/queryutil"
 )
@@ -182,7 +183,7 @@ func ProductStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &p); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Product created.")
+	i18n.Flash(r, "status", "payments.product_created")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 
@@ -217,7 +218,7 @@ func ProductUpdate(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Product updated.")
+	i18n.Flash(r, "status", "payments.product_updated")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 
@@ -265,7 +266,7 @@ func ProductDestroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &product); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Product deleted.")
+	i18n.Flash(r, "status", "payments.product_deleted")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 

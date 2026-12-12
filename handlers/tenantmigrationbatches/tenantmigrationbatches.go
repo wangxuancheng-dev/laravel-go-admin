@@ -1,14 +1,14 @@
 package tenantmigrationbatches
 
 import (
-	"fmt"
+	"strconv"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/jobs"
 )
 
@@ -37,16 +37,16 @@ func Store(r *web.Request) *web.Response {
 	switch {
 	case queued == 0 && busy == 0:
 		if selected {
-			inertia.Flash(r, "status", "No selected ready or suspended tenants to migrate.")
+			i18n.Flash(r, "status", "tenants.migrations_none_selected")
 		} else {
-			inertia.Flash(r, "status", "No ready or suspended tenants to migrate.")
+			i18n.Flash(r, "status", "tenants.migrations_none")
 		}
 	case queued == 0:
-		inertia.Flash(r, "error", "Every selected tenant already has an operation running.")
+		i18n.Flash(r, "error", "tenants.migrations_all_busy")
 	case busy == 0:
-		inertia.Flash(r, "status", fmt.Sprintf("Queued migrations for %d tenants.", queued))
+		i18n.Flash(r, "status", "tenants.migrations_queued", "count", strconv.Itoa(queued))
 	default:
-		inertia.Flash(r, "status", fmt.Sprintf("Queued migrations for %d tenants. %d skipped (busy).", queued, busy))
+		i18n.Flash(r, "status", "tenants.migrations_queued_busy", "queued", strconv.Itoa(queued), "busy", strconv.Itoa(busy))
 	}
 	return web.Redirect("/platform/operations?kind=migrate")
 }

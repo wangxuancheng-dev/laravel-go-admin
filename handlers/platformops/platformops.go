@@ -150,7 +150,7 @@ func Run(r *web.Request) *web.Response {
 	action := r.PathValue("action")
 	operator := authz.User(r)
 	var (
-		output string
+		done   []string // catalog key, then fill pairs
 		runErr error
 		meta   = map[string]any{"action": action}
 	)
@@ -167,13 +167,13 @@ func Run(r *web.Request) *web.Response {
 		if err != nil {
 			runErr = err
 		} else {
-			output = fmt.Sprintf("Cache store `%s` cleared.", name)
+			done = []string{"ops.cache_cleared", "store", name}
 		}
 	case actionQueueRestart:
 		if err := tenancy.SignalQueueRestart(r); err != nil {
 			runErr = err
 		} else {
-			output = "Restart signal sent."
+			done = []string{"ops.restart_sent"}
 		}
 	default:
 		return web.Abort(404)
@@ -188,9 +188,9 @@ func Run(r *web.Request) *web.Response {
 	}
 
 	meta["success"] = true
-	meta["output"] = output
+	meta["output"] = i18n.En(done[0], done[1:]...)
 	seclog.FromRequest(r, opsEvent, &operator.ID, operator.Email, meta)
-	inertia.Flash(r, "status", output)
+	i18n.Flash(r, "status", done[0], done[1:]...)
 	return web.Redirect("/platform/ops")
 }
 

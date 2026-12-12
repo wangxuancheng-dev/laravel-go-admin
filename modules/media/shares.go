@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -68,7 +69,7 @@ func ShareStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !file.Private() {
-		return web.Invalid("hours", "Public files can be shared with their own link.")
+		return i18n.Invalid(r, "hours", "media.share_public")
 	}
 	user := models.CurrentUser(r)
 	if user == nil {

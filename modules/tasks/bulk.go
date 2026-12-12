@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"go.laravel.com/db"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -10,6 +9,7 @@ import (
 
 	"app/authz"
 	"app/events"
+	"app/internal/i18n"
 )
 
 type BulkIDs struct {
@@ -45,7 +45,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		inertia.Flash(r, "error", "No matching tasks to update.")
+		i18n.Flash(r, "error", "tasks.bulk_none_update")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -58,7 +58,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Task: task})
 	}
 
-	inertia.Flash(r, "status", "Tasks updated.")
+	i18n.Flash(r, "status", "tasks.bulk_updated")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -73,7 +73,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		inertia.Flash(r, "error", "No matching tasks to delete.")
+		i18n.Flash(r, "error", "tasks.bulk_none_delete")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -85,7 +85,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		events.Publish(r, Deleted{Task: task})
 	}
 
-	inertia.Flash(r, "status", "Tasks deleted.")
+	i18n.Flash(r, "status", "tasks.bulk_deleted")
 	return web.RedirectRoute("tasks.index")
 }
 

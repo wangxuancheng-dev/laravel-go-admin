@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -132,7 +131,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.ClientID != "" && form.ClientSecret == "" && (!before.HasSecret || before.ClientID != form.ClientID) {
-		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{"Enter the app secret."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{"Enter the app secret."}}}})
 	}
 	if err := saveLogin(r, &form); err != nil {
 		return web.Fail(err)
@@ -142,7 +141,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	inertia.Flash(r, "status", "DingTalk login saved.")
+	i18n.Flash(r, "status", "dingtalk.login_saved")
 	return redirectLoginSecurity(r)
 }
 

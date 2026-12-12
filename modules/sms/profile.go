@@ -3,11 +3,11 @@ package sms
 import (
 	"net/http"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
@@ -58,7 +58,7 @@ func StoreBindCode(r *web.Request) *web.Response {
 	if res := textCode(r, purposeBind, bindSubject(user.ID, phone), phone); res != nil {
 		return res
 	}
-	inertia.Flash(r, "status", "We've texted a code to that number.")
+	i18n.Flash(r, "status", "sms.code_texted")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
@@ -83,7 +83,7 @@ func UpdatePhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		return web.Invalid("code", invalidCode)
+		return i18n.Invalid(r, "code", "sms.code_invalid")
 	}
 	before, err := phoneOf(r, user.ID)
 	if err != nil {
@@ -94,10 +94,10 @@ func UpdatePhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !free {
-		return web.Invalid("phone", "That number belongs to another account.")
+		return i18n.Invalid(r, "phone", "sms.phone_taken")
 	}
 	oplog.SetChanges(r, map[string]any{"phone": mask(before)}, map[string]any{"phone": mask(phone)})
-	inertia.Flash(r, "status", "Phone number saved.")
+	i18n.Flash(r, "status", "sms.phone_saved")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
@@ -115,7 +115,7 @@ func DestroyPhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, map[string]any{"phone": mask(before)}, map[string]any{"phone": ""})
-	inertia.Flash(r, "status", "Phone number removed.")
+	i18n.Flash(r, "status", "sms.phone_removed")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }

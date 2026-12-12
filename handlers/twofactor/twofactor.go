@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/internal/totp"
@@ -66,14 +67,14 @@ func Verify(r *web.Request) *web.Response {
 	}
 	ok, err = actions.VerifyTwoFactor(r, &user, form.Code)
 	if tooMany, isLimit := errors.AsType[*rate.TooManyAttemptsError](err); isLimit {
-		return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
+		return i18n.Fail(r, tooMany.On("code", i18n.Msg("auth.too_many_attempts")))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !ok {
 		seclog.FromRequest(r, models.SecTwoFactorFailed, &user.ID, user.Email, nil)
-		return web.Invalid("code", "The authentication code is invalid.")
+		return i18n.Invalid(r, "code", "auth.code_invalid")
 	}
 	remember, _ := r.Session().Get(sessionRemember).(bool)
 	clearPending(r)
@@ -93,7 +94,7 @@ func Setup(r *web.Request) *web.Response {
 		return web.Abort(401)
 	}
 	if user.HasTwoFactor() {
-		inertia.Flash(r, "error", actions.ErrTwoFactorEnabled.Error())
+		i18n.Flash(r, "error", "twofactor.already_enabled")
 		return web.Redirect(tenancy.Path(r, "/profile"))
 	}
 	setup, ok := pendingSetup(r, user.ID)
@@ -168,11 +169,11 @@ func Confirm(r *web.Request) *web.Response {
 	if err := actions.ConfirmTwoFactor(r, user, setup, form.Code); err != nil {
 		if errors.Is(err, actions.ErrTwoFactorEnabled) {
 			r.Session().Forget(sessionSetup)
-			inertia.Flash(r, "error", err.Error())
+			i18n.Flash(r, "error", "twofactor.already_enabled")
 			return web.Redirect(tenancy.Path(r, "/profile"))
 		}
 		if actions.IsInvalidOTP(err) {
-			return web.Invalid("code", err.Error())
+			return i18n.Invalid(r, "code", "auth.code_invalid")
 		}
 		return web.Fail(err)
 	}
@@ -180,7 +181,7 @@ func Confirm(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Forget(sessionSetup)
-	inertia.Flash(r, "status", "Two-factor authentication enabled.")
+	i18n.Flash(r, "status", "twofactor.enabled")
 	if services.From(r).RequireTwoFactor() {
 		// They were held here on the way in; send them on to the console.
 		return web.RedirectRoute(authz.HomeRoute(r))
@@ -207,20 +208,20 @@ func Disable(r *web.Request) *web.Response {
 	}
 	if err := actions.DisableTwoFactor(r, user, form.Code); err != nil {
 		if errors.Is(err, actions.ErrTwoFactorRequired) {
-			return web.Invalid("code", err.Error())
+			return i18n.Invalid(r, "code", "twofactor.required")
 		}
 		if actions.IsInvalidOTP(err) {
-			return web.Invalid("code", err.Error())
+			return i18n.Invalid(r, "code", "auth.code_invalid")
 		}
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("code", i18n.Msg("auth.too_many_attempts")))
 		}
 		return web.Fail(err)
 	}
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Two-factor authentication disabled.")
+	i18n.Flash(r, "status", "twofactor.disabled")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

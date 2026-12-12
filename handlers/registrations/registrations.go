@@ -16,6 +16,7 @@ import (
 
 	"app/actions"
 	"app/internal/captcha"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/pwned"
@@ -65,18 +66,22 @@ func Store(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
-		return web.Invalid("captcha_token", err.Error())
+		key := "auth.captcha_failed"
+		if errors.Is(err, captcha.ErrUnavailable) {
+			key = "auth.captcha_unavailable"
+		}
+		return i18n.Invalid(r, "captcha_token", key)
 	}
 	needInvite := InviteRequired(r)
 	if needInvite && form.Invite == "" {
-		return web.Invalid("invite", "A valid invite is required.")
+		return i18n.Invalid(r, "invite", "registrations.invite_required")
 	}
 
 	user, err := actions.CreateUser(r, actions.UserInput{
 		Name: form.Name, Email: form.Email, Password: form.Password, SkipVerify: true,
 	})
 	if errors.Is(err, actions.ErrUserLimit) {
-		return web.Invalid("email", "This workspace has reached its plan's user limit.")
+		return i18n.Invalid(r, "email", "users.workspace_limit")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -89,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		if !ok && needInvite {
 			_ = actions.ForceDeleteUser(r, &user)
-			return web.Invalid("invite", "A valid invite is required.")
+			return i18n.Invalid(r, "invite", "registrations.invite_required")
 		}
 	}
 	if err := auth.Login(r, &user, false); err != nil {
@@ -98,7 +103,7 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	actions.StampSession(r)
 	_ = mails.SendVerificationLink(r, &user)
-	inertia.Flash(r, "status", "Account created. Please verify your email.")
+	i18n.Flash(r, "status", "members.register_created")
 	return web.RedirectRoute("verification.notice")
 }
 

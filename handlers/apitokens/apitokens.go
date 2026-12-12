@@ -75,16 +75,16 @@ func Store(r *web.Request) *web.Response {
 			return i18n.Invalid(r, "email", "auth.credentials")
 		}
 		if actions.IsUnverifiedEmail(err) {
-			return web.Invalid("email", "Verify your email address before issuing an API token.")
+			return i18n.Invalid(r, "email", "apitokens.verify_email")
 		}
 		if actions.IsInvalidOTP(err) {
-			return web.Invalid("otp", err.Error())
+			return i18n.Invalid(r, "otp", "auth.code_invalid")
 		}
 		if errors.Is(err, actions.ErrTwoFactorRequired) {
-			return web.Invalid("otp", "Set up two-factor authentication in the console before issuing an API token.")
+			return i18n.Invalid(r, "otp", "apitokens.twofactor_required")
 		}
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("otp", "Too many attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("otp", i18n.Msg("auth.too_many_attempts")))
 		}
 		return web.Fail(err)
 	}
@@ -131,7 +131,7 @@ func StoreForSession(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Flash("api_token_plain", plain)
-	inertia.Flash(r, "status", "Personal access token created. Copy it now; it is shown once.")
+	i18n.Flash(r, "status", "apitokens.created")
 	_ = token
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
@@ -160,7 +160,7 @@ func DestroyOne(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	inertia.Flash(r, "status", "Token revoked.")
+	i18n.Flash(r, "status", "apitokens.revoked")
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
 

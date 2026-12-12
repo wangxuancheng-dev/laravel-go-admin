@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	smsplugin "plugins/sms"
 )
@@ -22,9 +23,6 @@ const (
 
 	codeLifetime = 5 * time.Minute
 	codeAttempts = 5
-
-	invalidCode = "The code is invalid or has expired."
-	codeSent    = "If that number is registered, we've texted it a code."
 )
 
 // codesFor names the cache keys of the code pending for subject, scoped to
@@ -87,7 +85,7 @@ func sendCode(ctx context.Context, purpose, subject, phone string) error {
 func textCode(ctx context.Context, purpose, subject, phone string) *web.Response {
 	if err := sendCode(ctx, purpose, subject, phone); err != nil {
 		laravel.Report(ctx, err)
-		return web.Invalid("phone", "We couldn't send the text message. Try again in a few minutes.")
+		return web.Invalid("phone", i18n.T(ctx, "sms.send_failed"))
 	}
 
 	return nil
@@ -101,10 +99,10 @@ func throttleSend(r *web.Request, phone string) *web.Response {
 	perIP := tenancy.Key(r, "sms-send-ip:"+r.IP())
 
 	if _, err := rate.Attempt(r, perPhone, rate.PerMinute(1), rate.PerHour(5)); err != nil {
-		return tooMany(err)
+		return tooMany(r, err)
 	}
 	if _, err := rate.Attempt(r, perIP, rate.PerHour(20)); err != nil {
-		return tooMany(err)
+		return tooMany(r, err)
 	}
 
 	return nil
@@ -115,15 +113,15 @@ func throttleSend(r *web.Request, phone string) *web.Response {
 func throttleCheck(r *web.Request, phone string) *web.Response {
 	key := tenancy.Key(r, "sms-check:"+phone+"|"+r.IP())
 	if _, err := rate.Attempt(r, key, rate.PerMinute(10)); err != nil {
-		return tooMany(err)
+		return tooMany(r, err)
 	}
 
 	return nil
 }
 
-func tooMany(err error) *web.Response {
+func tooMany(r *web.Request, err error) *web.Response {
 	if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(over.On("phone", "Too many text messages requested. Please try again later."))
+		return web.Fail(over.On("phone", i18n.T(r, "sms.too_many")))
 	}
 
 	return web.Fail(err)

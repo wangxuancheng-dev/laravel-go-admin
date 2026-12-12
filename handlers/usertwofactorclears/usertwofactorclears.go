@@ -4,12 +4,12 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -26,7 +26,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(auth.Deny("You can't manage a user who holds permissions you don't."))
 	}
 	if user.ID == authz.User(r).ID {
-		return web.Invalid("user", "Disable two-factor from your profile instead.")
+		return i18n.Invalid(r, "user", "twofactor.clear_own")
 	}
 	if err := actions.ClearTwoFactor(r, &user); err != nil {
 		return web.Fail(err)
@@ -38,6 +38,6 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	inertia.Flash(r, "status", "Two-factor authentication cleared.")
+	i18n.Flash(r, "status", "twofactor.cleared")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

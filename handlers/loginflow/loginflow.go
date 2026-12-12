@@ -10,6 +10,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/handlers/twofactor"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -23,7 +24,7 @@ func AfterCredential(r *web.Request, user *models.User, remember bool, via strin
 			meta["via"] = via
 		}
 		seclog.FromRequest(r, models.SecLoginFailed, &user.ID, user.Email, meta)
-		return web.Invalid("email", "This account has been disabled.")
+		return i18n.Invalid(r, "email", "auth.account_disabled")
 	}
 	if user.HasTwoFactor() {
 		twofactor.StartChallenge(r, user.ID, remember)

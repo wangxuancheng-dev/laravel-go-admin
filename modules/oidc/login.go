@@ -7,13 +7,13 @@ import (
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/safeurl"
 	"app/internal/tenancy"
@@ -225,7 +225,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 			}
 		}
 		if len(errs) > 0 {
-			return web.Fail(&web.InputError{Fields: errs})
+			return i18n.Fail(r, &web.InputError{Fields: errs})
 		}
 	}
 
@@ -237,7 +237,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	inertia.Flash(r, "status", "OIDC login saved.")
+	i18n.Flash(r, "status", "oidc.login_saved")
 	return redirectLoginSecurity(r)
 }
 

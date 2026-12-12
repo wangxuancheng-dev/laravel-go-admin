@@ -12,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/pwned"
@@ -112,7 +113,7 @@ func Update(r *web.Request) *web.Response {
 	// Email and password are how the account is recovered, so changing either
 	// takes the current password, not just a live session.
 	if (emailChanged || form.Password != "") && !hash.Check(form.CurrentPassword, user.Password) {
-		return web.Invalid("current_password", "Enter your current password to change your email or password.")
+		return i18n.Invalid(r, "current_password", "profile.current_password")
 	}
 	values := db.Values{"name": form.Name, "email": form.Email}
 	if emailChanged {
@@ -150,7 +151,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	inertia.Flash(r, "status", "Profile updated.")
+	i18n.Flash(r, "status", "profile.updated")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -162,7 +163,7 @@ func DestroyOtherSessions(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Other sessions have been signed out.")
+	i18n.Flash(r, "status", "profile.sessions_signed_out")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"app/actions"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/models"
 	"app/modules/payments"
 )
@@ -142,7 +143,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := actions.CreatePlan(r, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Plan created.")
+	i18n.Flash(r, "status", "plans.created")
 	return web.RedirectRoute("platform.plans.index")
 }
 
@@ -166,7 +167,7 @@ func Update(r *web.Request) *web.Response {
 	if err := actions.UpdatePlan(r, &plan, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Plan saved.")
+	i18n.Flash(r, "status", "plans.saved")
 	return web.RedirectRoute("platform.plans.index")
 }
 
@@ -177,13 +178,13 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	switch err := actions.DeletePlan(r, plan); {
 	case errors.Is(err, actions.ErrPlanInUse):
-		inertia.Flash(r, "error", "Move this plan's tenants to another plan first.")
+		i18n.Flash(r, "error", "plans.in_use")
 	case errors.Is(err, actions.ErrPlanRequired):
-		inertia.Flash(r, "error", "The free plan can't be removed.")
+		i18n.Flash(r, "error", "plans.free_locked")
 	case err != nil:
 		return web.Fail(err)
 	default:
-		inertia.Flash(r, "status", "Plan deleted.")
+		i18n.Flash(r, "status", "plans.deleted")
 	}
 	return web.RedirectRoute("platform.plans.index")
 }

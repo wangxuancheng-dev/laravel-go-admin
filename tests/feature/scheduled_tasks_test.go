@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/commands"
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -244,7 +245,7 @@ func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
 
 	as.Post(scheduledTasksURL+"/prune-security-logs/run", url.Values{}).
 		AssertRedirect(scheduledTasksURL).
-		AssertFlash("status", "Task finished.")
+		AssertFlash("status", i18n.T(context.Background(), "scheduledtasks.finished"))
 
 	run, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", "prune-security-logs").First(client.Context())
 	if err != nil {

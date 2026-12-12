@@ -17,6 +17,7 @@ import (
 
 	"app/authz"
 	"app/commands"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/models"
@@ -175,11 +176,11 @@ func Run(r *web.Request) *web.Response {
 	case err != nil:
 		return web.Fail(err)
 	case !ran:
-		inertia.Flash(r, "error", "The task is already running.")
+		i18n.Flash(r, "error", "scheduledtasks.already_running")
 	case runErr != nil:
-		inertia.Flash(r, "error", "The task failed. Its result is in the list.")
+		i18n.Flash(r, "error", "scheduledtasks.failed")
 	default:
-		inertia.Flash(r, "status", "Task finished.")
+		i18n.Flash(r, "status", "scheduledtasks.finished")
 	}
 	return web.Back()
 }

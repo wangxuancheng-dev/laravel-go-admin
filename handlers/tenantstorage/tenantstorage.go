@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -69,18 +69,18 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		return web.Invalid("bucket", "Another operation on this tenant hasn't finished yet.")
+		return i18n.Invalid(r, "bucket", "tenants.operation_busy")
 	}
 
 	err = tenants.ChangeStorage(r, &tenant, form.config())
 	if errors.Is(err, tenants.ErrUnusableStorage) {
 		slog.WarnContext(r, "Tenant storage change refused.", "tenant", tenant.Code, "error", err)
-		return web.Invalid("bucket", "That storage can't be reached. The details are in the server log.")
+		return i18n.Invalid(r, "bucket", "tenants.storage_unreachable")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Tenant storage saved. Run migrate storage to copy existing files.")
+	i18n.Flash(r, "status", "tenants.storage_saved")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -98,13 +98,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		inertia.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
+		i18n.Flash(r, "error", "tenants.operation_busy")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err := tenants.ClearStorage(r, &tenant); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Tenant storage cleared; shared platform disks are used again.")
+	i18n.Flash(r, "status", "tenants.storage_cleared")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -121,12 +121,12 @@ func Probe(r *web.Request) *web.Response {
 	err = tenants.ProbeStorage(r, tenant.ID, form.config())
 	if errors.Is(err, tenants.ErrUnusableStorage) {
 		slog.WarnContext(r, "Tenant storage probe failed.", "tenant", tenant.Code, "error", err)
-		inertia.Flash(r, "error", "That storage can't be reached. The details are in the server log.")
+		i18n.Flash(r, "error", "tenants.storage_unreachable")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Storage answered; read and write succeeded.")
+	i18n.Flash(r, "status", "tenants.storage_ok")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

@@ -27,6 +27,7 @@ import (
 	"app/handlers/invites"
 	"app/internal/csvsafe"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/queryutil"
@@ -305,7 +306,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("database_url", err.Error())
 	}
 
-	inertia.Flash(r, "status", "Tenant provisioned.")
+	i18n.Flash(r, "status", "tenants.provisioned")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -348,7 +349,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if taken {
-			return web.Invalid("domains", "That domain is already assigned to another tenant.")
+			return i18n.Invalid(r, "domains", "tenants.domain_taken")
 		}
 	}
 	profile := tenants.Profile{
@@ -360,7 +361,7 @@ func Update(r *web.Request) *web.Response {
 	if err := tenants.UpdateProfile(r, &tenant, profile); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Tenant profile updated.")
+	i18n.Flash(r, "status", "tenants.profile_updated")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

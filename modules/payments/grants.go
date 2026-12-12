@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -98,6 +99,6 @@ func TenantGrantUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	inertia.Flash(r, "status", "Tenant payment products updated.")
+	i18n.Flash(r, "status", "payments.grants_updated")
 	return web.Redirect(tenancy.Path(r, "/payments/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/products"))
 }

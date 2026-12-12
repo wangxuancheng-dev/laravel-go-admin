@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 )
 
@@ -118,7 +119,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := create(r, authorID, &form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Task created.")
+	i18n.Flash(r, "status", "tasks.created")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -142,7 +143,7 @@ func Update(r *web.Request) *web.Response {
 	if err := update(r, &task, &form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Task updated.")
+	i18n.Flash(r, "status", "tasks.updated")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -154,7 +155,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Task deleted.")
+	i18n.Flash(r, "status", "tasks.deleted")
 	return web.RedirectRoute("tasks.index")
 }
 

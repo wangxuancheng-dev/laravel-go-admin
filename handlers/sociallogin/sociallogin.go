@@ -16,7 +16,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -69,19 +68,19 @@ func Callback(r *web.Request) *web.Response {
 
 	user, err := findOrCreateUser(r, profile)
 	if errors.Is(err, errSignUpClosed) {
-		inertia.Flash(r, "error", "No account matches that sign-in, and registration is closed.")
+		i18n.Flash(r, "error", "auth.social_no_account")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, errUnverifiedLocal) {
-		inertia.Flash(r, "error", "Verify that email (or sign in with your password) before linking a social account.")
+		i18n.Flash(r, "error", "auth.social_verify_email")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, actions.ErrUserLimit) {
-		inertia.Flash(r, "error", "This workspace has reached its plan's user limit.")
+		i18n.Flash(r, "error", "users.workspace_limit")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, errProviderConflict) {
-		inertia.Flash(r, "error", "That email is already linked to a different sign-in provider.")
+		i18n.Flash(r, "error", "auth.social_email_linked")
 		return web.RedirectRoute("login")
 	}
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/models"
 	"app/modules/payments"
 )
@@ -114,7 +115,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := actions.CreateAddon(r, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Add-on created.")
+	i18n.Flash(r, "status", "addons.created")
 	return web.RedirectRoute("platform.addons.index")
 }
 
@@ -138,7 +139,7 @@ func Update(r *web.Request) *web.Response {
 	if err := actions.UpdateAddon(r, &addon, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Add-on saved.")
+	i18n.Flash(r, "status", "addons.saved")
 	return web.RedirectRoute("platform.addons.index")
 }
 
@@ -149,11 +150,11 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	switch err := actions.DeleteAddon(r, addon); {
 	case errors.Is(err, actions.ErrAddonInUse):
-		inertia.Flash(r, "error", "Tenants still have this add-on. Turn it off instead.")
+		i18n.Flash(r, "error", "addons.in_use")
 	case err != nil:
 		return web.Fail(err)
 	default:
-		inertia.Flash(r, "status", "Add-on deleted.")
+		i18n.Flash(r, "status", "addons.deleted")
 	}
 	return web.RedirectRoute("platform.addons.index")
 }

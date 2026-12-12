@@ -12,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -67,6 +68,6 @@ func UpdatePreferences(r *web.Request) *web.Response {
 	if err := actions.UpsertPreference(r, user.ID, form.Event, form.Mail, form.InApp); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Notification preferences saved.")
+	i18n.Flash(r, "status", "notifications.preferences_saved")
 	return web.Redirect(tenancy.Path(r, "/notifications/preferences"))
 }

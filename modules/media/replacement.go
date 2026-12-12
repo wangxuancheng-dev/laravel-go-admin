@@ -59,22 +59,22 @@ func replaceUpload(r *web.Request) (MediaFile, *web.Response) {
 	if err == nil {
 		err = replaceFile(r, &file, data, extension, mime)
 	}
-	return file, replaceFailed("file", err)
+	return file, replaceFailed(r, "file", err)
 }
 
 // replaceFailed answers a failed replacement on field, or nil when it worked.
-func replaceFailed(field string, err error) *web.Response {
+func replaceFailed(r *web.Request, field string, err error) *web.Response {
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, errKindChanged):
-		return web.Invalid(field, "An image can only be replaced by an image, and other files by files that aren't images.")
+		return i18n.Invalid(r, field, "media.replace_kind")
 	case errors.Is(err, errDisallowedType):
-		return web.Invalid(field, "This file type is not allowed.")
+		return i18n.Invalid(r, field, "media.type_not_allowed")
 	case errors.Is(err, errTooLarge):
-		return web.Invalid(field, "The file is too large.")
+		return i18n.Invalid(r, field, "media.too_large")
 	case errors.Is(err, errStorageFull):
-		return web.Invalid(field, storageFullMessage)
+		return i18n.Invalid(r, field, "media.storage_full")
 	}
 	return web.Fail(err)
 }

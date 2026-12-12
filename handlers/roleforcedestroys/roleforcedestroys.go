@@ -2,11 +2,11 @@ package roleforcedestroys
 
 import (
 	"go.laravel.com/auth"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -27,6 +27,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := softdelete.ForceDelete(r, &role); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Role permanently deleted.")
+	i18n.Flash(r, "status", "roles.force_deleted")
 	return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 }

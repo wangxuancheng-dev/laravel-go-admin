@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 )
 
@@ -120,7 +121,7 @@ func CredentialStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Credential created.")
+	i18n.Flash(r, "status", "payments.credential_created")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 
@@ -153,7 +154,7 @@ func CredentialUpdate(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Credential updated.")
+	i18n.Flash(r, "status", "payments.credential_updated")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 
@@ -165,7 +166,7 @@ func CredentialDestroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Credential deleted.")
+	i18n.Flash(r, "status", "payments.credential_deleted")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 

@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"strconv"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/announcements"
@@ -38,7 +40,7 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 
 	as.Post("/announcements", url.Values{"title": {"Maintenance"}, "body": {"Tonight"}, "published": {"1"}}).
 		AssertRedirect("/announcements").
-		AssertFlash("status", "Announcement created.")
+		AssertFlash("status", i18n.T(context.Background(), "announcements.created"))
 	posted, err := model.Query[announcements.Announcement]().Where("title", "=", "Maintenance").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -155,13 +157,13 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 		})
 	})
 
-	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/announcements").AssertFlash("status", "Announcement pinned.")
+	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/announcements").AssertFlash("status", i18n.T(context.Background(), "announcements.pinned"))
 	pinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)
 	if err != nil || pinned.PinnedAt == nil {
 		t.Fatalf("pinned=%+v err=%v", pinned, err)
 	}
 
-	as.Delete(announcementPath(draft)+"/pin").AssertRedirect("/announcements").AssertFlash("status", "Announcement unpinned.")
+	as.Delete(announcementPath(draft)+"/pin").AssertRedirect("/announcements").AssertFlash("status", i18n.T(context.Background(), "announcements.unpinned"))
 	unpinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)
 	if err != nil || unpinned.PinnedAt != nil {
 		t.Fatalf("unpinned=%+v err=%v", unpinned, err)
@@ -222,7 +224,7 @@ func TestAnnouncementsTrackMediaUsages(t *testing.T) {
 		AssertRedirect("/announcements")
 	client.AssertDatabaseHas("media_usages", usage)
 
-	as.Delete(announcementPath(a)).AssertRedirect("/announcements").AssertFlash("status", "Announcement deleted.")
+	as.Delete(announcementPath(a)).AssertRedirect("/announcements").AssertFlash("status", i18n.T(context.Background(), "announcements.deleted"))
 	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
 	client.AssertDatabaseMissing("announcements", db.Values{"id": a.ID, "deleted_at": nil})
 }

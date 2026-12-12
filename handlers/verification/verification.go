@@ -12,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/mails"
 	"app/models"
 )
@@ -38,7 +39,7 @@ func Resend(r *web.Request) *web.Response {
 	if err := mails.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "A new verification link has been sent.")
+	i18n.Flash(r, "status", "members.verify_sent")
 	return web.Back()
 }
 
@@ -68,7 +69,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !hash.Check(form.CurrentPassword, user.Password) {
-		return web.Invalid("current_password", "The current password is incorrect.")
+		return i18n.Invalid(r, "current_password", "auth.current_password_incorrect")
 	}
 	if err := model.Update(r, user, db.Values{"email": form.Email, "email_verified_at": nil}); err != nil {
 		return web.Fail(err)
@@ -77,7 +78,7 @@ func Update(r *web.Request) *web.Response {
 	if err := mails.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Email updated. A new verification link has been sent.")
+	i18n.Flash(r, "status", "users.email_updated_verify")
 	return web.Back()
 }
 
@@ -85,6 +86,6 @@ func Verify(r *web.Request) *web.Response {
 	if _, err := auth.VerifyEmail[models.User](r); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Your email address has been verified.")
+	i18n.Flash(r, "status", "members.email_verified")
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }

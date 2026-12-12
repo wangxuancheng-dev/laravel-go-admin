@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -17,6 +16,7 @@ import (
 
 	"app/actions"
 	"app/handlers/loginflow"
+	"app/internal/i18n"
 	"app/internal/passkeys"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -46,21 +46,21 @@ func RegisterOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !hash.Check(form.CurrentPassword, user.Password) {
-		return web.Invalid("current_password", "The current password is incorrect.")
+		return i18n.Invalid(r, "current_password", "auth.current_password_incorrect")
 	}
 	if user.HasTwoFactor() {
 		if form.Code == "" {
-			return web.Invalid("code", "Enter your authentication code.")
+			return i18n.Invalid(r, "code", "auth.code_required")
 		}
 		ok, err := actions.VerifyTwoFactor(r, user, form.Code)
 		if tooMany, limited := errors.AsType[*rate.TooManyAttemptsError](err); limited {
-			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("code", i18n.Msg("auth.too_many_attempts")))
 		}
 		if err != nil {
 			return web.Fail(err)
 		}
 		if !ok {
-			return web.Invalid("code", "The authentication code is invalid.")
+			return i18n.Invalid(r, "code", "auth.code_invalid")
 		}
 	}
 	wa, err := passkeys.New(r)
@@ -109,7 +109,7 @@ func RegisterFinish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecPasskeyRegister, &user.ID, user.Email, nil)
-	inertia.Flash(r, "status", "Passkey registered.")
+	i18n.Flash(r, "status", "passkeys.registered")
 	if r.ExpectsJSON() {
 		return web.Created(map[string]string{"status": "ok"})
 	}
@@ -131,7 +131,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Passkey removed.")
+	i18n.Flash(r, "status", "passkeys.removed")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -150,17 +150,16 @@ func LoginOptions(r *web.Request) *web.Response {
 	}
 	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-options:"+r.IP()), rate.PerMinute(10)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
 		return web.Fail(err)
 	}
 	// One answer for an unknown email and one without passkeys, so the
 	// endpoint doesn't tell who has an account.
-	const unavailable = "Passkey sign-in isn't available for this email."
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", form.Email).First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
-			return web.Invalid("email", unavailable)
+			return i18n.Invalid(r, "email", "passkeys.unavailable")
 		}
 		return web.Fail(err)
 	}
@@ -169,7 +168,7 @@ func LoginOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(wu.WebAuthnCredentials()) == 0 {
-		return web.Invalid("email", unavailable)
+		return i18n.Invalid(r, "email", "passkeys.unavailable")
 	}
 	wa, err := passkeys.New(r)
 	if err != nil {
@@ -191,7 +190,7 @@ func LoginOptions(r *web.Request) *web.Response {
 func ConditionalLoginOptions(r *web.Request) *web.Response {
 	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-conditional:"+r.IP()), rate.PerMinute(20)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -220,7 +219,7 @@ func LoginFinish(r *web.Request) *web.Response {
 	}
 	userID, ok := sessionUserID(r)
 	if !ok {
-		return web.Invalid("email", "Passkey login session expired.")
+		return i18n.Invalid(r, "email", "passkeys.session_expired")
 	}
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, userID)
 	if err != nil {

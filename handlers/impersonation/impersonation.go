@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -41,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
-		inertia.Flash(r, "error", "Tenant must be ready for impersonation.")
+		i18n.Flash(r, "error", "impersonation.not_ready")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	form, err := r.Validate[Form]()
@@ -101,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Created(out)
 		}
 		r.Session().Flash("impersonation", out)
-		inertia.Flash(r, "status", "Impersonation link created. Open it within 5 minutes.")
+		i18n.Flash(r, "status", "impersonation.link_created")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
@@ -126,7 +127,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Created(out)
 	}
 	r.Session().Flash("impersonation", out)
-	inertia.Flash(r, "status", "Impersonation token issued. Copy it now; it is shown once.")
+	i18n.Flash(r, "status", "impersonation.token_issued")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -188,7 +189,7 @@ func Consume(r *web.Request) *web.Response {
 	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{
 		"via": "session_link", "operator_id": payload.OperatorID, "operator_email": payload.OperatorEmail, "phase": "consume",
 	})
-	inertia.Flash(r, "status", "You are signed in via platform impersonation.")
+	i18n.Flash(r, "status", "impersonation.signed_in")
 	return web.RedirectRoute("dashboard")
 }
 

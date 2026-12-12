@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -123,7 +124,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		oplog.SetChanges(r, anyValues(before), anyValues(values))
-		inertia.Flash(r, "status", "Settings saved.")
+		i18n.Flash(r, "status", "settings.saved")
 		return web.RedirectRoute("platform.settings.edit")
 	}
 	before, err := save(r, &form)
@@ -131,7 +132,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, anyValues(before), anyValues(form.values()))
-	inertia.Flash(r, "status", "Settings saved.")
+	i18n.Flash(r, "status", "settings.saved")
 	return web.RedirectRoute("settings.edit")
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"app/internal/clocktz"
 	"app/internal/csvsafe"
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -33,7 +34,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
+		return i18n.Invalid(r, "from", "logs.datetime_range")
 	}
 	return inertia.Render("admin/security/Index", inertia.Props{
 		"logs":  logs,
@@ -53,7 +54,7 @@ func APIIndex(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
+		return i18n.Invalid(r, "from", "logs.datetime_range")
 	}
 	return web.JSON(logs)
 }
@@ -65,7 +66,7 @@ func Export(r *web.Request) *web.Response {
 	}
 	rows, err := exportRows(r, q)
 	if err != nil {
-		return web.Invalid("from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
+		return i18n.Invalid(r, "from", "logs.datetime_range")
 	}
 	name := "security-logs.csv"
 	if label := rangeLabel(q); label != "" {

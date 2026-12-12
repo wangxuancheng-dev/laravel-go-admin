@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/internal/metering"
 	"app/internal/module"
 	"app/internal/tenancy"
@@ -53,18 +55,18 @@ func TestFailedOperationsCanBeRetried(t *testing.T) {
 	}
 
 	as.Post(retry(failed), url.Values{}).AssertRedirect(platformURL+"/platform/operations?status=failed").
-		AssertFlash("error", "Suspend the tenant first.")
+		AssertFlash("error", i18n.T(context.Background(), "tenants.suspend_first"))
 
 	if err := tenants.SetStatus(client.Context(), &tenant, models.TenantSuspended); err != nil {
 		t.Fatal(err)
 	}
-	as.Post(retry(failed), url.Values{}).AssertFlash("status", "Operation queued.")
+	as.Post(retry(failed), url.Values{}).AssertFlash("status", i18n.T(context.Background(), "tenants.operation_queued"))
 	client.AssertDatabaseHas("tenant_operations", db.Values{
 		"kind": models.OperationRestore, "status": models.OperationQueued, "backup": backup,
 	})
 	queued.AssertPushedTimes[jobs.RunTenantOperation](1)
 
-	as.Post(retry(failed), url.Values{}).AssertFlash("error", "Another operation on this tenant hasn't finished yet.")
+	as.Post(retry(failed), url.Values{}).AssertFlash("error", i18n.T(context.Background(), "tenants.operation_busy"))
 	as.Post(retry(succeeded), url.Values{}).AssertStatus(409)
 }
 
@@ -118,7 +120,7 @@ func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
 	}
 
 	as.Put(path+"/database", url.Values{"database_url": {target}}).AssertRedirect(path).
-		AssertFlash("status", "Tenant database changed.")
+		AssertFlash("status", i18n.T(context.Background(), "tenants.database_changed"))
 	moved := findTenant(t, client, "acme")
 	if moved.DatabaseURL.Value != target {
 		t.Fatalf("database url = %q, want %q", moved.DatabaseURL.Value, target)
@@ -317,7 +319,7 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).
-		AssertFlash("error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
+		AssertFlash("error", i18n.T(context.Background(), "tenants.db_unusable"))
 	as.Get(path).AssertProp("stripe_url", "https://dashboard.stripe.com/customers/cus_9")
 }
 
@@ -334,7 +336,7 @@ func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
 	}
 
 	as.Delete(path+"/suspension").AssertRedirect(path).
-		AssertFlash("error", "The database can't be reached or holds no tenant schema. Fix it or probe again before resuming.")
+		AssertFlash("error", i18n.T(context.Background(), "tenants.db_unusable_resume"))
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
 }
 

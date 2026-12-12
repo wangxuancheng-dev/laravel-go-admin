@@ -12,6 +12,7 @@ import (
 
 	"app/events"
 	"app/internal/clocktz"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -58,7 +59,7 @@ func StoreOperationLogs(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Export queued. You will be notified when it is ready.")
+	i18n.Flash(r, "status", "exports.queued")
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 
@@ -85,7 +86,7 @@ func StoreSecurityLogs(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Export queued. You will be notified when it is ready.")
+	i18n.Flash(r, "status", "exports.queued")
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 

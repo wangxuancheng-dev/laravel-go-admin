@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
 	"app/modules/media"
@@ -169,7 +170,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Announcement created.")
+	i18n.Flash(r, "status", "announcements.created")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -201,7 +202,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Announcement updated.")
+	i18n.Flash(r, "status", "announcements.updated")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -216,7 +217,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Announcement deleted.")
+	i18n.Flash(r, "status", "announcements.deleted")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -266,9 +267,9 @@ func pin(r *web.Request, pinned bool) *web.Response {
 	}
 
 	if pinned {
-		inertia.Flash(r, "status", "Announcement pinned.")
+		i18n.Flash(r, "status", "announcements.pinned")
 	} else {
-		inertia.Flash(r, "status", "Announcement unpinned.")
+		i18n.Flash(r, "status", "announcements.unpinned")
 	}
 	return web.Back()
 }

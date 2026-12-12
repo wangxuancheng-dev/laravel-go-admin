@@ -5,13 +5,13 @@ import (
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -120,7 +120,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 			missing = append(missing, validation.FieldError{Field: "secret", Messages: []string{"Enter the app secret."}})
 		}
 		if len(missing) > 0 {
-			return web.Fail(&web.InputError{Fields: missing})
+			return i18n.Fail(r, &web.InputError{Fields: missing})
 		}
 	}
 	if err := saveLogin(r, &form); err != nil {
@@ -131,7 +131,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	inertia.Flash(r, "status", "WeCom login saved.")
+	i18n.Flash(r, "status", "wecom.login_saved")
 	return redirectLoginSecurity(r)
 }
 

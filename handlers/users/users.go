@@ -318,7 +318,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 	if target != nil && target.ID == actor.ID {
 		for _, role := range target.Roles {
 			if role.IsAdmin() && !slices.Contains(roleIDs, role.ID) {
-				return web.Invalid("role_ids", "You can't remove your own administrator role.")
+				return i18n.Invalid(r, "role_ids", "users.own_admin_role")
 			}
 		}
 	}
@@ -333,7 +333,7 @@ func checkDepartment(r *web.Request, target *models.User, id *int64) *web.Respon
 		if departmentOptional(r) || (target != nil && target.DepartmentID == nil) {
 			return nil
 		}
-		return web.Invalid("department_id", "Choose a department.")
+		return i18n.Invalid(r, "department_id", "users.department_required")
 	}
 	if target != nil && target.DepartmentID != nil && *target.DepartmentID == *id {
 		return nil
@@ -343,7 +343,7 @@ func checkDepartment(r *web.Request, target *models.User, id *int64) *web.Respon
 		return web.Fail(err)
 	}
 	if !authz.CanAssignDepartment(r, department) {
-		return web.Invalid("department_id", "You can only put users in departments you can see.")
+		return i18n.Invalid(r, "department_id", "users.department_scope")
 	}
 	return nil
 }

@@ -112,7 +112,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Role created.")
+	i18n.Flash(r, "status", "roles.created")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -154,7 +154,7 @@ func Update(r *web.Request) *web.Response {
 	oplog.SetChanges(r, before, map[string]any{
 		"name": form.Name, "slug": form.Slug, "data_scope": form.DataScope, "permission_ids": form.PermissionIDs,
 	})
-	inertia.Flash(r, "status", "Role updated.")
+	i18n.Flash(r, "status", "roles.updated")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -171,7 +171,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", "Role moved to trash.")
+	i18n.Flash(r, "status", "roles.trashed")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -225,7 +225,7 @@ func checkDataScope(r *web.Request, role *models.Role, scope string) *web.Respon
 		return nil
 	}
 	if !authz.User(r).CanGrantScope(scope) {
-		return web.Invalid("data_scope", "You can't give a role a data scope broader than your own.")
+		return i18n.Invalid(r, "data_scope", "roles.data_scope")
 	}
 	return nil
 }

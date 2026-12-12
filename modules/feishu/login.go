@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
-	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -143,7 +142,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.AppID != "" && form.AppSecret == "" && (!before.HasSecret || before.AppID != form.AppID) {
-		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "app_secret", Messages: []string{"Enter the app secret."}}}})
+		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "app_secret", Messages: []string{"Enter the app secret."}}}})
 	}
 	if err := saveLogin(r, &form); err != nil {
 		return web.Fail(err)
@@ -153,7 +152,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	inertia.Flash(r, "status", "Feishu login saved.")
+	i18n.Flash(r, "status", "feishu.login_saved")
 	return redirectLoginSecurity(r)
 }
 

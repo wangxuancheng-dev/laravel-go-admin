@@ -451,7 +451,7 @@ func ChunkStore(r *web.Request) *web.Response {
 		// replacement is checked once assembled, against the size it replaces.
 		if form.Replaces == nil {
 			if err := ensureRoom(r, form.Chunk.Size); errors.Is(err, errStorageFull) {
-				return web.Invalid("chunk", storageFullMessage)
+				return i18n.Invalid(r, "chunk", "media.storage_full")
 			} else if err != nil {
 				return web.Fail(err)
 			}
@@ -536,21 +536,21 @@ func ChunkStore(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if len(assembled)+len(part) > maxUploadBytes {
-			return web.Invalid("chunk", "The file is too large.")
+			return i18n.Invalid(r, "chunk", "media.too_large")
 		}
 		assembled = append(assembled, part...)
 	}
 
 	_, extension, mime, err := detect(assembled)
 	if err != nil {
-		return web.Invalid("chunk", "This file type is not allowed.")
+		return i18n.Invalid(r, "chunk", "media.type_not_allowed")
 	}
 	if replaces != "" {
 		file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Where("id", "=", replaces).First(r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		if failed := replaceFailed("chunk", replaceFile(r, &file, assembled, extension, mime)); failed != nil {
+		if failed := replaceFailed(r, "chunk", replaceFile(r, &file, assembled, extension, mime)); failed != nil {
 			return failed
 		}
 		return web.JSON(map[string]any{"complete": true, "file": present(r, file)})
@@ -559,7 +559,7 @@ func ChunkStore(r *web.Request) *web.Response {
 	opts.UploadID = &uploadID
 	file, stored, err := saveBytes(r, assembled, name, extension, mime, opts)
 	if errors.Is(err, errStorageFull) {
-		return web.Invalid("chunk", storageFullMessage)
+		return i18n.Invalid(r, "chunk", "media.storage_full")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -576,7 +576,7 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	if err := trashFile(r, &file); errors.Is(err, errInUse) {
 		if r.ExpectsJSON() {
-			return web.Invalid("file", "This file is still in use and can't be moved to trash.")
+			return i18n.Invalid(r, "file", "media.in_use_no_trash")
 		}
 		i18n.Flash(r, "error", "media.in_use_no_trash")
 		return web.RedirectRoute("media.index")
@@ -626,8 +626,6 @@ func ShowFile(r *web.Request) *web.Response {
 }
 
 const privateFileCache = "private, max-age=300"
-
-const storageFullMessage = "Your plan's storage is full. Delete files or upgrade the plan."
 
 // ShowThumb serves a file's thumbnail. A private file's thumbnail isn't
 // stamped with the viewer: at this size there's nothing worth tracing.
@@ -758,11 +756,11 @@ func storeUpload(r *web.Request) (MediaFile, bool, *web.Response) {
 	})
 	switch {
 	case errors.Is(err, errDisallowedType):
-		return file, false, web.Invalid("file", "This file type is not allowed.")
+		return file, false, i18n.Invalid(r, "file", "media.type_not_allowed")
 	case errors.Is(err, errStorageFull):
-		return file, false, web.Invalid("file", storageFullMessage)
+		return file, false, i18n.Invalid(r, "file", "media.storage_full")
 	case errors.Is(err, errTooLarge):
-		return file, false, web.Invalid("file", "The file is too large.")
+		return file, false, i18n.Invalid(r, "file", "media.too_large")
 	case err != nil:
 		return file, false, web.Fail(err)
 	}
@@ -887,10 +885,10 @@ func applyUpdate(r *web.Request) (MediaFile, *web.Response) {
 	}
 	// A file that is already private may keep that without the plan.
 	if v, ok := form.Visibility.Get(); ok && v == VisibilityPrivate && !file.Private() && !Protected(r) {
-		return file, web.Invalid("visibility", "Private files need a plan with media protection.")
+		return file, i18n.Invalid(r, "visibility", "media.private_plan")
 	}
 	if err := updateFile(r, &file, form); errors.Is(err, errInUse) {
-		return file, web.Invalid("visibility", "This file is in use, so it can't be made private.")
+		return file, i18n.Invalid(r, "visibility", "media.in_use_no_private")
 	} else if err != nil {
 		return file, web.Fail(err)
 	}

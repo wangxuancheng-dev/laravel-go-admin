@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
-	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
@@ -16,6 +15,7 @@ import (
 	"app/actions"
 	"app/handlers/loginflow"
 	"app/internal/captcha"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/pwned"
@@ -67,7 +67,7 @@ func storeCode(r *web.Request, purpose string, enabled func() bool) *web.Respons
 			return res
 		}
 	}
-	inertia.Flash(r, "status", codeSent)
+	i18n.Flash(r, "status", "sms.code_sent")
 
 	return web.Back()
 }
@@ -110,7 +110,7 @@ func StoreLogin(r *web.Request) *web.Response {
 	key := tenancy.Key(r, "sms-login:"+phone+"|"+r.IP())
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(over.On("code", "Too many login attempts. Please try again later."))
+			return web.Fail(over.On("code", i18n.T(r, "auth.login_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -122,7 +122,7 @@ func StoreLogin(r *web.Request) *web.Response {
 	if user == nil {
 		_ = rate.Hit(r, key, limit)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, phone, map[string]any{"reason": "sms_code", "via": "sms"})
-		return web.Invalid("code", invalidCode)
+		return i18n.Invalid(r, "code", "sms.code_invalid")
 	}
 	_ = rate.Clear(r, key)
 
@@ -180,7 +180,7 @@ func UpdateReset(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		return web.Invalid("code", invalidCode)
+		return i18n.Invalid(r, "code", "sms.code_invalid")
 	}
 
 	hashed, err := hash.Make(r, form.Password)
@@ -196,7 +196,7 @@ func UpdateReset(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Your password has been reset.")
+	i18n.Flash(r, "status", "members.password_reset")
 
 	return web.RedirectRoute("login")
 }

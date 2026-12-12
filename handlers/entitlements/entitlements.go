@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/quota"
 	"app/internal/tenancy"
@@ -47,7 +48,7 @@ func Update(r *web.Request) *web.Response {
 	if err := quota.SaveMatrix(r, form.Quotas); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Plan entitlements saved.")
+	i18n.Flash(r, "status", "entitlements.saved")
 	return web.RedirectRoute("platform.entitlements.edit")
 }
 

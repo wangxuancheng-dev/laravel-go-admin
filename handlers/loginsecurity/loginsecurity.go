@@ -115,7 +115,7 @@ func UpdatePolicy(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Login security policy saved.")
+	i18n.Flash(r, "status", "login_security.saved")
 	return web.Redirect(tenancy.Path(r, "/login-security"))
 }
 
@@ -150,7 +150,7 @@ func StoreAllow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !loginsec.Covers(append(existing, form.CIDR), r.IP()) {
-		return web.Invalid("cidr", "This would lock you out: allow your own address ("+r.IP()+") first.")
+		return i18n.Invalid(r, "cidr", "login_security.lockout_add", "ip", r.IP())
 	}
 	entry := models.IPAllowlistEntry{CIDR: strings.TrimSpace(form.CIDR)}
 	if form.Note != "" {
@@ -172,7 +172,7 @@ func DestroyAllow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(remaining) > 0 && !loginsec.Covers(remaining, r.IP()) {
-		return web.Invalid("cidr", "Removing this entry would lock you out ("+r.IP()+").")
+		return i18n.Invalid(r, "cidr", "login_security.lockout_remove", "ip", r.IP())
 	}
 	if err := model.Delete(r, &entry); err != nil {
 		return web.Fail(err)
