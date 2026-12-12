@@ -79,8 +79,7 @@ func (j ExportOperationLogs) Handle(ctx context.Context) error {
 		query = query.Where("status", "=", n)
 	}
 	if email := strings.TrimSpace(j.Email); email != "" {
-		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
-			Where("users.email", "like", "%"+email+"%")
+		query = query.WhereRelation("user", "email", "like", "%"+email+"%")
 	}
 	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(j.Tz), j.From, j.To)
 	if err != nil {

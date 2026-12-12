@@ -97,15 +97,18 @@ func NotifyUsersWith(ctx context.Context, permission, typ, title, body string) e
 // NotifyUsersWithHref is NotifyUsersWith with an optional console path for the
 // full record behind an excerpt body.
 func NotifyUsersWithHref(ctx context.Context, permission, typ, title, body, href string) error {
-	users, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).With("roles.permissions").Get(ctx)
+	users, err := model.Query[models.User]().
+		Scope(softdelete.Alive[models.User]).
+		WhereHas("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
+			return r.Where("slug", "=", models.AdminRole).
+				OrWhereRelationEq("permissions", "slug", permission)
+		}).
+		Get(ctx)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, user := range users {
-		if !user.HasPermission(permission) {
-			continue
-		}
 		errs = append(errs, NotifyUserPreferredHref(ctx, user.ID, typ, title, body, href))
 	}
 	return errors.Join(errs...)

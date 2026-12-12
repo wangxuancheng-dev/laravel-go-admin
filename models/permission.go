@@ -9,5 +9,5 @@ type Permission struct {
 	Group     *string   `json:"group"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
-	Roles     []Role    `json:"roles,omitzero" model:"belongs_to_many"`
+	Roles     []Role    `json:"roles,omitzero" model:"belongs_to_many,scope=Active"`
 }

@@ -150,8 +150,7 @@ func applyFilter(q Filter) (*model.Builder[models.OperationLog], error) {
 		query = query.Where("status", "=", n)
 	}
 	if email := strings.TrimSpace(q.Email); email != "" {
-		query = query.Join("users", "users.id", "=", "operation_logs.user_id").
-			Where("users.email", "like", "%"+email+"%")
+		query = query.WhereRelation("user", "email", "like", "%"+email+"%")
 	}
 	from, to, bounded, err := clocktz.DateRange(clocktz.Parse(q.Tz), q.From, q.To)
 	if err != nil {
