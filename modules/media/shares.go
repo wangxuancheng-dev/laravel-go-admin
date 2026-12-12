@@ -1,9 +1,9 @@
 package media
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"errors"
 	"io"
 	"strconv"
 	"time"
@@ -105,12 +105,17 @@ func ShareDestroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &share); err != nil {
 		return web.Fail(err)
 	}
+	if err := dropSharedCopies(r, share.MediaFileID); err != nil {
+		return web.Fail(err)
+	}
 	return web.NoContent()
 }
 
 // ShowShared serves the file a live share link names, to anyone. When the
 // tenant stamps private images with their viewer, these are stamped with
-// who shared them instead, as the viewer is unknown.
+// who shared them and when instead, as the viewer is unknown. That stamp is
+// the same on every view, so the stamped image is drawn once and kept
+// (sharedCopy): a visitor can't make the server redraw a large image at will.
 func ShowShared(r *web.Request) *web.Response {
 	share, err := model.Query[MediaShare]().
 		Where("token_hash", "=", checksumOf([]byte(r.PathValue("token")))).
@@ -138,25 +143,19 @@ func ShowShared(r *web.Request) *web.Response {
 	if share.User != nil {
 		sharedBy = share.User.Name + " · " + share.User.Email
 	}
-	if s, ok, err := tenantViewerStamp(r, "Shared by "+sharedBy+" · link "+strconv.FormatInt(share.ID, 10)); err != nil {
+	served := file.Path
+	if s, ok, err := tenantViewerStamp(r, "Shared by "+sharedBy+" · link "+strconv.FormatInt(share.ID, 10), share.CreatedAt); err != nil {
 		return web.Fail(err)
 	} else if ok && isImage(file.Mime) {
-		data, err := tenancy.GetPrivate(r, file.Path)
+		stampedCopy, stamped, err := makeStampedCopyOnce(r, file, VariantShared, s)
 		if err != nil {
 			return web.Fail(err)
 		}
-		stamped, _, mime, err := watermark(data, s)
-		switch {
-		case err == nil:
-			return web.Stream(func(w io.Writer) error {
-				_, err := w.Write(stamped)
-				return err
-			}).WithHeader("Content-Type", mime).WithHeader("Cache-Control", sharedFileCache).WithHeader("X-Robots-Tag", "noindex")
-		case !errors.Is(err, errUnsupportedImage):
-			return web.Fail(err)
+		if stamped {
+			served = stampedCopy.Path
 		}
 	}
-	return web.DiskFile(tenancy.PrivateDisk(r), file.Path).
+	return web.DiskFile(tenancy.PrivateDisk(r), served).
 		WithHeader("Cache-Control", sharedFileCache).
 		WithHeader("X-Robots-Tag", "noindex")
 }
@@ -164,3 +163,47 @@ func ShowShared(r *web.Request) *web.Response {
 // sharedFileCache keeps shared copies out of shared caches, so a revoked
 // link stops working for everyone at once.
 const sharedFileCache = "private, no-store"
+
+// makeStampedCopyOnce returns file's copy of kind stamped with s, making it
+// on the first ask; stamped is false for an image s can't be drawn on.
+func makeStampedCopyOnce(ctx context.Context, file MediaFile, kind string, s stamp) (MediaVariant, bool, error) {
+	fp := s.fingerprint()
+	existing, err := model.Query[MediaVariant]().
+		Where("media_file_id", "=", file.ID).
+		Where("kind", "=", kind).
+		Where("fingerprint", "=", fp).
+		First(ctx)
+	if err == nil {
+		return existing, true, nil
+	}
+	if !db.IsNotFound(err) {
+		return MediaVariant{}, false, err
+	}
+	return makeStampedCopy(ctx, file, kind, s, fp)
+}
+
+// dropSharedCopies deletes a file's share-link copies. The links still live
+// draw theirs again on their next view.
+func dropSharedCopies(ctx context.Context, fileID int64) error {
+	copies, err := model.Query[MediaVariant]().
+		Where("media_file_id", "=", fileID).
+		Where("kind", "=", VariantShared).
+		Get(ctx)
+	if err != nil || len(copies) == 0 {
+		return err
+	}
+	return deleteVariants(ctx, copies)
+}
+
+// PruneSharedCopies deletes the share-link copies of files that no live link
+// names any more, such as after the links expired.
+func PruneSharedCopies(ctx context.Context) (int, error) {
+	copies, err := model.Query[MediaVariant]().
+		Where("kind", "=", VariantShared).
+		WhereRaw("media_file_id not in (select media_file_id from media_shares where expires_at > ?)", date.Now(ctx).UTC()).
+		Get(ctx)
+	if err != nil || len(copies) == 0 {
+		return 0, err
+	}
+	return len(copies), deleteVariants(ctx, copies)
+}

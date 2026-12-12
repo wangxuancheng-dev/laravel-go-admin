@@ -10,15 +10,22 @@ import (
 // where a photo was taken. A JPEG keeps its orientation so it still displays
 // upright. Anything it can't parse is returned unchanged.
 func stripMetadata(data []byte, mime string) []byte {
-	switch mime {
-	case "image/jpeg":
-		return stripJPEG(data)
-	case "image/png":
-		return stripPNG(data)
-	case "image/webp":
-		return stripWebP(data)
+	if strip, ok := metadataStrippers[mime]; ok {
+		return strip(data)
 	}
 	return data
+}
+
+var metadataStrippers = map[string]func([]byte) []byte{
+	"image/jpeg": stripJPEG,
+	"image/png":  stripPNG,
+	"image/webp": stripWebP,
+}
+
+// hasStrippableMetadata reports whether stripMetadata can change a file of mime.
+func hasStrippableMetadata(mime string) bool {
+	_, ok := metadataStrippers[mime]
+	return ok
 }
 
 var (

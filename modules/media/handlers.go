@@ -2,23 +2,17 @@ package media
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gabriel-vasile/mimetype"
-
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -92,6 +86,8 @@ func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 			continue
 		case VariantMedium:
 			mediumURL = sizeLink(r, file, variant, api)
+			continue
+		case VariantShared:
 			continue
 		}
 		variants = append(variants, variantPayload{
@@ -461,108 +457,58 @@ func ChunkStore(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 		}
-		metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
-		folder, replaces := "", ""
-		if form.FolderID != nil {
-			folder = strconv.FormatInt(*form.FolderID, 10)
-		}
-		if form.Replaces != nil {
-			replaces = strconv.FormatInt(*form.Replaces, 10)
-		}
-		meta, _ := json.Marshal(map[string]string{
-			"name":       form.Name,
-			"source":     NormalizeSource(form.Source),
-			"alt":        form.Alt,
-			"visibility": form.Visibility,
-			"folder_id":  folder,
-			"replaces":   replaces,
-		})
-		if err := disk.Put(r, metaPath, meta); err != nil {
+		if err := saveChunkMeta(r, disk, chunkRel, metaOf(form)); err != nil {
 			return web.Fail(err)
 		}
 	}
-	// Keep the upload directory fresh so hourly prune skips in-flight uploads.
-	active := tenancy.FilePath(r, chunkRel+"/.active")
-	if err := disk.Put(r, active, []byte(date.Now(r).UTC().Format(time.RFC3339))); err != nil {
+	if err := touchChunks(r, disk, chunkRel); err != nil {
+		return web.Fail(err)
+	}
+	complete, err := chunksComplete(r, disk, chunkRel, form.Total)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !complete {
+		return web.JSON(map[string]any{"complete": false})
+	}
+
+	meta := loadChunkMeta(r, disk, chunkRel, metaOf(form))
+	chunkDir := tenancy.FilePath(r, chunkRel)
+	defer func() { _ = disk.DeleteDirectory(r, chunkDir) }()
+	joined, err := joinChunks(r, disk, chunkRel, form.Total)
+	if errors.Is(err, errTooLarge) {
+		return i18n.Invalid(r, "chunk", "media.too_large")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	defer removeTemp(joined)
+	extension, mime, err := detectType(joined)
+	if errors.Is(err, errDisallowedType) {
+		return i18n.Invalid(r, "chunk", "media.type_not_allowed")
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	for i := 0; i < form.Total; i++ {
-		part := tenancy.FilePath(r, chunkRel+"/"+strconv.Itoa(i)+".part")
-		exists, err := disk.Exists(r, part)
+	if meta.Replaces != nil {
+		file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Where("id", "=", *meta.Replaces).First(r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		if !exists {
-			return web.JSON(map[string]any{"complete": false})
-		}
-	}
-
-	name := form.Name
-	replaces := ""
-	if form.Replaces != nil {
-		replaces = strconv.FormatInt(*form.Replaces, 10)
-	}
-	opts := uploadOptions{
-		Source:  form.Source,
-		Alt:     form.Alt,
-		Private: form.Visibility == VisibilityPrivate,
-	}
-	metaPath := tenancy.FilePath(r, chunkRel+"/meta.json")
-	if raw, err := disk.Get(r, metaPath); err == nil {
-		var meta map[string]string
-		if json.Unmarshal(raw, &meta) == nil {
-			if meta["name"] != "" {
-				name = meta["name"]
-			}
-			if meta["source"] != "" {
-				opts.Source = meta["source"]
-			}
-			if meta["alt"] != "" {
-				opts.Alt = meta["alt"]
-			}
-			opts.Private = meta["visibility"] == VisibilityPrivate
-			if id, err := strconv.ParseInt(meta["folder_id"], 10, 64); err == nil {
-				opts.FolderID = &id
-			}
-			if meta["replaces"] != "" {
-				replaces = meta["replaces"]
-			}
-		}
-	}
-
-	chunkDir := tenancy.FilePath(r, chunkRel)
-	defer func() { _ = disk.DeleteDirectory(r, chunkDir) }()
-	var assembled []byte
-	for i := 0; i < form.Total; i++ {
-		partPath := tenancy.FilePath(r, chunkRel+"/"+strconv.Itoa(i)+".part")
-		part, err := disk.Get(r, partPath)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if len(assembled)+len(part) > maxUploadBytes {
-			return i18n.Invalid(r, "chunk", "media.too_large")
-		}
-		assembled = append(assembled, part...)
-	}
-
-	_, extension, mime, err := detect(assembled)
-	if err != nil {
-		return i18n.Invalid(r, "chunk", "media.type_not_allowed")
-	}
-	if replaces != "" {
-		file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).Where("id", "=", replaces).First(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if failed := replaceFailed(r, "chunk", replaceFile(r, &file, assembled, extension, mime)); failed != nil {
+		if failed := replaceFailed(r, "chunk", replaceFile(r, &file, joined, extension, mime)); failed != nil {
 			return failed
 		}
 		return web.JSON(map[string]any{"complete": true, "file": present(r, file)})
 	}
 	uploadID := form.UploadID
-	opts.UploadID = &uploadID
-	file, stored, err := saveBytes(r, assembled, name, extension, mime, opts)
+	file, stored, err := saveContents(r, joined, meta.Name, extension, mime, uploadOptions{
+		Source:   meta.Source,
+		Alt:      meta.Alt,
+		Private:  meta.Visibility == VisibilityPrivate,
+		FolderID: meta.FolderID,
+		UploadID: &uploadID,
+	})
 	if errors.Is(err, errStorageFull) {
 		return i18n.Invalid(r, "chunk", "media.storage_full")
 	}
@@ -781,42 +727,15 @@ var (
 	errTooLarge       = fmt.Errorf("media file too large")
 )
 
-// saveUpload reads the upload, detects its type from contents (not the client
-// Content-Type), and stores it under a random name with the detected extension.
+// saveUpload detects the upload's type from its contents (not the client
+// Content-Type) and stores it under a random name with the detected extension.
 func saveUpload(r *web.Request, upload *web.Upload, name string, opts uploadOptions) (MediaFile, bool, error) {
-	data, extension, mime, err := readUpload(upload)
+	src, extension, mime, err := openUpload(upload)
 	if err != nil {
 		return MediaFile{}, false, err
 	}
-	return saveBytes(r, data, name, extension, mime, opts)
-}
-
-func readUpload(upload *web.Upload) (data []byte, extension, mime string, err error) {
-	src, err := upload.Open()
-	if err != nil {
-		return nil, "", "", err
-	}
 	defer src.Close()
-	data, err = io.ReadAll(io.LimitReader(src, maxUploadBytes+1))
-	if err != nil {
-		return nil, "", "", err
-	}
-	if len(data) > maxUploadBytes {
-		return nil, "", "", errTooLarge
-	}
-	return detect(data)
-}
-
-// detect returns data's extension and MIME type from its contents, or
-// errDisallowedType when the library doesn't accept it.
-func detect(data []byte) ([]byte, string, string, error) {
-	detected := mimetype.Detect(data)
-	extension := strings.TrimPrefix(detected.Extension(), ".")
-	if !slices.Contains(allowedTypes, extension) {
-		return nil, "", "", errDisallowedType
-	}
-	mime, _, _ := strings.Cut(detected.String(), ";")
-	return data, extension, mime, nil
+	return saveContents(r, src, name, extension, mime, opts)
 }
 
 func authorID(r *web.Request) (int64, error) {
@@ -828,19 +747,6 @@ func authorID(r *web.Request) (int64, error) {
 		return 0, fmt.Errorf("unauthenticated")
 	}
 	return user.ID, nil
-}
-
-func writeChunk(r *web.Request, disk *storage.Disk, rel string, upload *web.Upload) error {
-	f, err := upload.Open()
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return err
-	}
-	return disk.Put(r, tenancy.FilePath(r, rel), data)
 }
 
 // UpdateForm changes any of a file's details; fields left out keep theirs.

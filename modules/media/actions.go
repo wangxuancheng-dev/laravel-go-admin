@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"errors"
+	"io"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -53,21 +54,22 @@ var errKindChanged = errors.New("media: replacement is a different kind of file"
 // media:{id} reference shows the new contents. Its copies are made again; a
 // public file's old URL stops working, as the new contents get a new name.
 // An image can only be replaced by an image, since records may embed it.
-func replaceFile(ctx context.Context, file *MediaFile, data []byte, extension, mime string) error {
+func replaceFile(ctx context.Context, file *MediaFile, src io.ReadSeeker, extension, mime string) error {
 	if isImage(file.Mime) != isImage(mime) {
 		return errKindChanged
 	}
-	if !file.Private() {
-		data = stripMetadata(data, mime)
+	data, err := prepare(src, mime, file.Private())
+	if err != nil {
+		return err
 	}
-	if grow := int64(len(data)) - file.Size; grow > 0 {
+	if grow := data.size - file.Size; grow > 0 {
 		if err := ensureRoom(ctx, grow); err != nil {
 			return err
 		}
 	}
 	disk, dir := storageFor(ctx, file.Private())
 	key := tenancy.FilePath(ctx, path.Join(dir, uuid.New().String()+"."+extension))
-	if err := disk.Put(ctx, key, data); err != nil {
+	if err := disk.WriteStream(ctx, key, data.r); err != nil {
 		return err
 	}
 	if err := dropVariants(ctx, file.ID); err != nil {
@@ -78,8 +80,8 @@ func replaceFile(ctx context.Context, file *MediaFile, data []byte, extension, m
 	if err := model.Update(ctx, file, db.Values{
 		"path":     key,
 		"mime":     mime,
-		"size":     int64(len(data)),
-		"checksum": checksumOf(data),
+		"size":     data.size,
+		"checksum": data.checksum,
 	}); err != nil {
 		_ = disk.Delete(ctx, key)
 		return err

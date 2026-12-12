@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -341,4 +342,77 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 		"title": "Plan", "slug": "plan", "published": false, "body": created.Body,
 	}).AssertOK()
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
+}
+
+// A share link's stamp names who shared it and when, so it's drawn on the
+// first view and the stored copy answers every later one.
+func TestShareLinksServeOneStampedCopy(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+	turnViewerStampOn(t, ctx)
+	original := photo(t)
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: original}).
+		AssertRedirect("/media")
+	file := newestMedia(t, ctx)
+	sharedCopies := func() []media.MediaVariant {
+		t.Helper()
+		copies, err := model.Query[media.MediaVariant]().
+			Where("media_file_id", "=", file.ID).Where("kind", "=", media.VariantShared).Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return copies
+	}
+	share := func() string {
+		t.Helper()
+		link, err := url.Parse(as.PostJSON("/media/"+strconv.FormatInt(file.ID, 10)+"/shares", map[string]any{"hours": 24}).
+			AssertCreated().JSON[struct {
+			URL string `json:"url"`
+		}]().URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return link.Path
+	}
+
+	first := share()
+	viewed := client.Get(first).AssertOK().AssertHeader("Content-Type", "image/png").AssertHeaderContains("Cache-Control", "no-store")
+	if viewed.Body == string(original) {
+		t.Fatal("a shared private image is stamped")
+	}
+	if _, err := png.Decode(strings.NewReader(viewed.Body)); err != nil {
+		t.Fatalf("stamped image doesn't decode: %v", err)
+	}
+	if got := client.Get(first).AssertOK().Body; got != viewed.Body || len(sharedCopies()) != 1 {
+		t.Fatalf("a second view serves the stored copy; %d copies", len(sharedCopies()))
+	}
+	as.GetJSON("/media?ids=" + strconv.FormatInt(file.ID, 10)).AssertOK().AssertJSONMissingPath("data.0.variants")
+
+	second := share()
+	client.Get(second).AssertOK()
+	if len(sharedCopies()) != 2 {
+		t.Fatal("each link has its own stamp")
+	}
+
+	revoked, err := model.Query[media.MediaShare]().OrderByDesc("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.DeleteJSON("/media-shares/" + strconv.FormatInt(revoked.ID, 10)).AssertNoContent()
+	if len(sharedCopies()) != 0 {
+		t.Fatal("revoking a link drops the file's share copies")
+	}
+	client.Get(first).AssertOK()
+	if len(sharedCopies()) != 1 {
+		t.Fatal("a live link draws its copy again")
+	}
+
+	if _, err := model.Query[media.MediaShare]().Where("media_file_id", "=", file.ID).
+		Update(ctx, db.Values{"expires_at": time.Now().UTC().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := media.PruneSharedCopies(ctx); err != nil || n != 1 || len(sharedCopies()) != 0 {
+		t.Fatalf("pruned %d, err %v; copies of ended links are deleted", n, err)
+	}
 }

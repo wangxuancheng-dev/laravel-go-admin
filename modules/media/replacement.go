@@ -55,11 +55,12 @@ func replaceUpload(r *web.Request) (MediaFile, *web.Response) {
 	if err != nil {
 		return file, web.Fail(err)
 	}
-	data, extension, mime, err := readUpload(form.File)
-	if err == nil {
-		err = replaceFile(r, &file, data, extension, mime)
+	src, extension, mime, err := openUpload(form.File)
+	if err != nil {
+		return file, replaceFailed(r, "file", err)
 	}
-	return file, replaceFailed(r, "file", err)
+	defer src.Close()
+	return file, replaceFailed(r, "file", replaceFile(r, &file, src, extension, mime))
 }
 
 // replaceFailed answers a failed replacement on field, or nil when it worked.

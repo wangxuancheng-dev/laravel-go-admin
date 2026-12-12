@@ -29,6 +29,11 @@ func scheduledTasks() []module.ScheduledTask {
 			Description: "Deletes stored media objects that no file or size variant row points to.",
 			Run:         schedulePruneOrphanObjects, Every: (*schedule.Task).Daily,
 		},
+		{
+			Name: "prune-media-share-copies", Expression: "Daily", Scope: module.TaskScopeTenants,
+			Description: "Deletes the stamped copies made for media share links that have ended.",
+			Run:         schedulePruneSharedCopies, Every: (*schedule.Task).Daily,
+		},
 	}
 }
 
@@ -42,6 +47,10 @@ func schedulePurgeTrash(ctx context.Context) error {
 
 func schedulePruneOrphanObjects(ctx context.Context) error {
 	return eachLibrary(ctx, "orphan media objects", PruneOrphanObjects)
+}
+
+func schedulePruneSharedCopies(ctx context.Context) error {
+	return eachLibrary(ctx, "media share copies", PruneSharedCopies)
 }
 
 func eachLibrary(ctx context.Context, label string, task func(context.Context) (int, error)) error {

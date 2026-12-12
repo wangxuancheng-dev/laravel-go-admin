@@ -1,7 +1,10 @@
 package feature_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -58,6 +61,30 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	chunk("png-upload", 0, 2, pngBytes[:half]).AssertOK().AssertJSON(map[string]any{"complete": false})
 	chunk("png-upload", 1, 2, pngBytes[half:]).AssertOK().AssertJSON(map[string]any{"complete": true})
 	client.AssertDatabaseHas("media_files", db.Values{"name": "page.png", "mime": "image/png", "size": len(pngBytes)})
+
+	// Parts may arrive in any order; the file is joined in index order and
+	// kept byte for byte, with the checksum of what was sent.
+	contract := append([]byte("%PDF-1.7\n"), bytes.Repeat([]byte("clause "), 4000)...)
+	parts := [][]byte{contract[:9000], contract[9000:18000], contract[18000:]}
+	for _, i := range []int{2, 0} {
+		as.Upload("/media/chunks", url.Values{
+			"upload_id": {"pdf-upload"}, "index": {strconv.Itoa(i)}, "total": {"3"}, "name": {"contract.pdf"}, "visibility": {"private"},
+		}, webtest.File{Field: "chunk", Name: "contract.pdf", Content: parts[i]}).AssertOK().AssertJSON(map[string]any{"complete": false})
+	}
+	as.Upload("/media/chunks", url.Values{
+		"upload_id": {"pdf-upload"}, "index": {"1"}, "total": {"3"}, "name": {"contract.pdf"}, "visibility": {"private"},
+	}, webtest.File{Field: "chunk", Name: "contract.pdf", Content: parts[1]}).AssertOK().AssertJSONPath("complete", true)
+	stored, err := model.Query[media.MediaFile]().Where("name", "=", "contract.pdf").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(contract)
+	if stored.Mime != "application/pdf" || !stored.Private() || stored.Checksum != hex.EncodeToString(sum[:]) {
+		t.Fatalf("stored %+v", stored)
+	}
+	if got, err := tenancy.GetPrivate(client.Context(), stored.Path); err != nil || !bytes.Equal(got, contract) {
+		t.Fatalf("stored contents differ (%v)", err)
+	}
 }
 
 func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {

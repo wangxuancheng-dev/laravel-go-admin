@@ -26,6 +26,8 @@ const (
 	// VariantMedium is a screen-sized copy of a large image, for previews and
 	// for API clients that build responsive images.
 	VariantMedium = "medium"
+	// VariantShared is a private image's copy stamped for one share link.
+	VariantShared = "shared"
 )
 
 // imageSize is a scaled copy made of every image when it is stored. The
@@ -127,7 +129,7 @@ func watermarkedCopies(ctx context.Context, files []MediaFile) (map[int64]MediaV
 		if _, ok := out[file.ID]; ok {
 			continue
 		}
-		variant, ok, err := makeWatermarkedCopy(ctx, file, s, fp)
+		variant, ok, err := makeStampedCopy(ctx, file, VariantWatermark, s, fp)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +140,9 @@ func watermarkedCopies(ctx context.Context, files []MediaFile) (map[int64]MediaV
 	return out, nil
 }
 
-func makeWatermarkedCopy(ctx context.Context, file MediaFile, s stamp, fp string) (MediaVariant, bool, error) {
+// makeStampedCopy stores file stamped with s as a copy of kind; ok is false
+// for an image the stamp can't be drawn on.
+func makeStampedCopy(ctx context.Context, file MediaFile, kind string, s stamp, fp string) (MediaVariant, bool, error) {
 	data, err := readFile(ctx, file)
 	if err != nil {
 		return MediaVariant{}, false, err
@@ -150,7 +154,7 @@ func makeWatermarkedCopy(ctx context.Context, file MediaFile, s stamp, fp string
 	if err != nil {
 		return MediaVariant{}, false, err
 	}
-	variant, err := storeVariant(ctx, file, VariantWatermark, fp, stamped, ext, mime)
+	variant, err := storeVariant(ctx, file, kind, fp, stamped, ext, mime)
 	return variant, err == nil, err
 }
 
@@ -229,11 +233,18 @@ func dropVariants(ctx context.Context, fileID int64) error {
 	if err != nil || len(variants) == 0 {
 		return err
 	}
-	for _, variant := range variants {
+	return deleteVariants(ctx, variants)
+}
+
+// deleteVariants removes copies with their stored objects.
+func deleteVariants(ctx context.Context, variants []MediaVariant) error {
+	ids := make([]int64, len(variants))
+	for i, variant := range variants {
 		_ = tenancy.DeletePublic(ctx, variant.Path)
 		_ = tenancy.DeletePrivate(ctx, variant.Path)
+		ids[i] = variant.ID
 	}
-	_, err = model.Query[MediaVariant]().Where("media_file_id", "=", fileID).Delete(ctx)
+	_, err := model.Query[MediaVariant]().WhereIn("id", ids).Delete(ctx)
 	forgetUsedBytes(ctx)
 	return err
 }

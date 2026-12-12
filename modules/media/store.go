@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"image"
+	"io"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -33,34 +35,34 @@ type uploadOptions struct {
 	UploadID *string
 }
 
-// saveBytes stores data under a random name with the detected extension, so
-// the client's filename never decides how the file is served. Private files
-// go to the private disk and are only served through the app, and are kept
-// byte for byte; a public image loses its camera metadata first, which can
-// say where it was taken. Images get scaled copies in the background
-// (MakeSizes). Uploading bytes the library already holds, with
-// the same visibility, returns that file instead of storing a second copy,
-// and stored false.
-func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts uploadOptions) (file MediaFile, stored bool, err error) {
+// saveContents stores src under a random name with the detected extension,
+// so the client's filename never decides how the file is served. Private
+// files go to the private disk and are only served through the app, and are
+// kept byte for byte; a public image loses its camera metadata first
+// (prepare). Images get scaled copies in the background (MakeSizes).
+// Uploading bytes the library already holds, with the same visibility,
+// returns that file instead of storing a second copy, and stored false.
+func saveContents(r *web.Request, src io.ReadSeeker, name, extension, mime string, opts uploadOptions) (file MediaFile, stored bool, err error) {
 	visibility := VisibilityPublic
 	if opts.Private {
 		visibility = VisibilityPrivate
-	} else {
-		data = stripMetadata(data, mime)
 	}
-	checksum := checksumOf(data)
-	if same, ok, err := identicalFile(r, checksum, visibility); err != nil || ok {
+	data, err := prepare(src, mime, opts.Private)
+	if err != nil {
+		return MediaFile{}, false, err
+	}
+	if same, ok, err := identicalFile(r, data.checksum, visibility); err != nil || ok {
 		return same, false, err
 	}
-	if err := ensureRoom(r, int64(len(data))); err != nil {
+	if err := ensureRoom(r, data.size); err != nil {
 		return MediaFile{}, false, err
 	}
 	file = MediaFile{
 		Name:       filepath.Base(name),
 		Alt:        opts.Alt,
 		Mime:       mime,
-		Size:       int64(len(data)),
-		Checksum:   checksum,
+		Size:       data.size,
+		Checksum:   data.checksum,
 		Source:     NormalizeSource(opts.Source),
 		Visibility: visibility,
 		FolderID:   opts.FolderID,
@@ -69,7 +71,7 @@ func saveBytes(r *web.Request, data []byte, name, extension, mime string, opts u
 	disk, dir := storageFor(r, file.Private())
 	key := tenancy.FilePath(r, path.Join(dir, uuid.New().String()+"."+extension))
 	file.Path = key
-	if err := disk.Put(r, key, data); err != nil {
+	if err := disk.WriteStream(r, key, data.r); err != nil {
 		return MediaFile{}, false, err
 	}
 
@@ -234,18 +236,18 @@ func viewerStamp(r *web.Request) (stamp, bool, error) {
 	} else if authz.IsService(r) {
 		viewer = "API client " + authz.ServiceName(r)
 	}
-	return tenantViewerStamp(r, viewer)
+	return tenantViewerStamp(r, viewer, date.Now(r))
 }
 
-// tenantViewerStamp stamps who text with the time, when the tenant has
+// tenantViewerStamp stamps who text with the time at, when the tenant has
 // viewer stamps on.
-func tenantViewerStamp(r *web.Request, who string) (stamp, bool, error) {
+func tenantViewerStamp(r *web.Request, who string, at time.Time) (stamp, bool, error) {
 	wm, err := loadWatermark(r)
 	if err != nil || !wm.Viewer || !Protected(r) {
 		return stamp{}, false, err
 	}
 	return stamp{
-		Text:    who + " · " + date.Now(r).UTC().Format("2006-01-02 15:04 UTC"),
+		Text:    who + " · " + at.UTC().Format("2006-01-02 15:04 UTC"),
 		Tiled:   true,
 		Opacity: float64(wm.Opacity) / 100,
 	}, true, nil
