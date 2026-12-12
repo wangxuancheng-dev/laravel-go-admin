@@ -91,7 +91,7 @@ func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := dingTalkLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "Your DingTalk organization (ding_rival) isn't trusted here. Ask an administrator to add it.")
+		AssertFlash("error", "你所在的钉钉企业（ding_rival）未被信任，请联系管理员添加。")
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
@@ -154,7 +154,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
 	res, _ := dingTalkLogin(t, client.NewBrowser(), "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "Your DingTalk organization (ding_rival) isn't trusted here. Ask an administrator to add it.")
+		AssertFlash("error", "你所在的钉钉企业（ding_rival）未被信任，请联系管理员添加。")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
 

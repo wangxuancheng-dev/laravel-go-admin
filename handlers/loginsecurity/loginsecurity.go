@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/logretention"
 	"app/internal/module"
@@ -47,7 +48,7 @@ func (f *PolicyForm) Rules() validation.Rules {
 func withinPlan(ctx context.Context, field validation.Field) error {
 	limit := logretention.MaxDays(ctx)
 	if n, ok := field.Number(); ok && n > float64(limit) {
-		return field.Fail("Your plan keeps logs for at most " + strconv.Itoa(limit) + " days.")
+		return field.Fail(i18n.T(ctx, "auth.log_retention_max", "days", strconv.Itoa(limit)))
 	}
 	return nil
 }

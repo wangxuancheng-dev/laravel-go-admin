@@ -1,11 +1,11 @@
 package members
 
 import (
-	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/modules/orders"
 	"app/modules/payments"
 )
@@ -33,7 +33,7 @@ func OrderStore(r *web.Request) *web.Response {
 	m := Current(r)
 	form, err := r.Validate[memberOrderForm]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	id := m.ID
 	order, result, err := orders.Place(r, orders.PlaceInput{
@@ -44,7 +44,7 @@ func OrderStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Order placed.")
+	i18n.Flash(r, "status", "members.order_placed")
 	return web.JSON(map[string]any{
 		"order": map[string]any{
 			"number": order.Number, "status": order.Status,

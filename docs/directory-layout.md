@@ -13,6 +13,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `apitoken/` | Bearer request guard for personal access tokens |
 | `docs/api.md` | API versioning, Bearer auth, tenancy for clients |
 | `internal/module/` | Module registry: `Module`, `Console`, `Permission`, `MenuItem`, and the plugin hooks (`hooks.go`) |
+| `internal/i18n/` | Server locale facade (`T` / `Msg` / `Fail` / `Flash`); English catalog keys, cookie `locale` |
 | `internal/tenancy/` | Host resolution, tenant connection pool, session guard, platform connection |
 | `modules/<name>/` | Feature modules (`core`, `platform` register core handlers; samples include `articles`, `tasks`, `media`, `dictionaries`, `settings`, `billing`) |
 | `handlers/<resource>/` | Core resource handlers, CRUD verbs only; extra operations are sub-resources (`tenantoperations`, `tenantsuspensions`) |

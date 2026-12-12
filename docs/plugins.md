@@ -31,7 +31,7 @@ modules/feishu/                app module
   export_test.go               unexported loaders the tests read
   settings.tsx                 section on Settings (default export)
   login-security.tsx           section on Login security
-  zh.ts                        its strings (zh, zhPatterns), merged into the locale
+  zh.ts                        its UI strings (zh), merged into the locale
 ```
 
 A plugin with nothing per workspace (a storage driver read from env, say) still has a `modules/<name>/module.go`, a few lines that list its package, so installing is always the same one line.
@@ -160,7 +160,7 @@ A plugin that accepts a URL from a settings page must restrict where it sends (`
 
 ### Frontend
 
-Each `.tsx` file in `modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. Strings go in its `zh.ts` as `export const zh` (and `zhPatterns` for messages with values in them); `lib/i18n` merges every module's. A plugin carries every string it uses, even one another plugin or `lib/locales/zh.ts` also has, so it never edits the app's frontend. `tsconfig.json` and the Tailwind `@source` in `resources/css/app.css` cover `modules/`, so these files are type-checked, linted and styled like the rest.
+Each `.tsx` file in `modules/<name>/` named after a page (`settings.tsx`, `login-security.tsx`) default-exports the section component, which receives its props spread. UI strings go in its `zh.ts` as `export const zh`; `lib/i18n` merges every module's. Server messages with values use `internal/i18n` keys instead. A plugin carries every string it uses, even one another plugin or `lib/locales/zh.ts` also has, so it never edits the app's frontend. `tsconfig.json` and the Tailwind `@source` in `resources/css/app.css` cover `modules/`, so these files are type-checked, linted and styled like the rest.
 
 ## Installing
 

@@ -26,10 +26,3 @@ export const zh: Record<string, string> = {
     'Enter the app secret.': '请填写 Client Secret。',
     'DingTalk login saved.': '钉钉登录设置已保存。',
 };
-
-export const zhPatterns: [RegExp, string][] = [
-    [
-        /^Your DingTalk organization \((\S+)\) isn't trusted here\. Ask an administrator to add it\.$/,
-        '你所在的钉钉企业（$1）未被信任，请联系管理员添加。',
-    ],
-];

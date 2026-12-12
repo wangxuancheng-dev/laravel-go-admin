@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/queryutil"
@@ -40,19 +41,19 @@ type Form struct {
 
 func (f *Form) Rules() validation.Rules {
 	fields := []validation.FieldRules{
-		rule.Field(&f.Name, rule.Required, rule.Max(120)),
+		rule.Field(&f.Name, rule.Required.Message(i18n.Msg("validation.name_required")), rule.Max(120).Message(i18n.Msg("validation.name_max"))),
 		rule.Field(&f.Phone, rule.Max(32)),
-		rule.Field(&f.Email, rule.Max(255), rule.Email),
+		rule.Field(&f.Email, rule.Max(255).Message(i18n.Msg("validation.email_max")), rule.Email.Message(i18n.Msg("validation.email_invalid"))),
 		rule.Field(&f.Note, rule.Max(500)),
 		rule.Field(&f.Status, rule.Required, rule.In(StatusActive, StatusDisabled)),
-		rule.Field(&f.Password, rule.Max(255)),
+		rule.Field(&f.Password, rule.Max(255).Message(i18n.Msg("validation.password_max"))),
 	}
 	if strings.TrimSpace(f.Email) != "" {
 		fields = append(fields, rule.Field(&f.Email, emailUnique(f.memberID)))
 	}
 	if f.Password != "" {
 		fields = append(fields,
-			rule.Field(&f.Email, rule.Required),
+			rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required"))),
 			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 		)
 	}
@@ -94,14 +95,14 @@ func Index(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if _, err := create(r, &form); errors.Is(err, errLimit) {
-		return web.Invalid("name", "Your plan's limit is reached. Upgrade to add more.")
+		return i18n.Invalid(r, "name", "members.plan_limit_upgrade")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Member created.")
+	i18n.Flash(r, "status", "members.created")
 	return web.RedirectRoute("members.index")
 }
 
@@ -112,12 +113,12 @@ func Update(r *web.Request) *web.Response {
 	}
 	form := Form{memberID: row.ID}
 	if err := r.ValidateInto(&form); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Member updated.")
+	i18n.Flash(r, "status", "members.updated")
 	return web.RedirectRoute("members.index")
 }
 
@@ -129,6 +130,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "Member deleted.")
+	i18n.Flash(r, "status", "members.deleted")
 	return web.RedirectRoute("members.index")
 }

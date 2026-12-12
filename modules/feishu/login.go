@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -216,7 +217,7 @@ var workspaceLogin = module.LoginProvider{
 		if profile.Email == "" || tenantKey == "" {
 			return ""
 		}
-		return "Your Feishu organization (" + tenantKey + ") isn't trusted here. Ask an administrator to add it."
+		return i18n.En("feishu.org_untrusted", "org", tenantKey)
 	},
 }
 

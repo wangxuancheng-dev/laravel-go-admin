@@ -20,6 +20,7 @@ import (
 	"app/authz"
 	"app/events"
 	"app/handlers/departments"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/module"
 	"app/internal/pwned"
@@ -309,7 +310,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 		}
 		for _, role := range roles {
 			if !actor.CanGrantRole(role) {
-				return web.Invalid("role_ids", "You can't grant the "+role.Name+" role.")
+				return i18n.Invalid(r, "role_ids", "auth.grant_role", "role", role.Name)
 			}
 		}
 	}

@@ -12,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
@@ -73,9 +74,15 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 		what = "trial"
 	}
 	at := tenant.Deadline().UTC().Format("2006-01-02 15:04") + " UTC"
-	title := "Plan ending soon"
+	title := i18n.En("notify.plan_ending_title")
+	platformKey := "notify.plan_ending_platform_plan"
+	tenantKey := "notify.plan_ending_tenant_plan"
+	if what == "trial" {
+		platformKey = "notify.plan_ending_platform_trial"
+		tenantKey = "notify.plan_ending_tenant_trial"
+	}
 
-	body := fmt.Sprintf("The %s %s of %s (%s) ends on %s.", tenant.Plan, what, tenant.Name, tenant.Code, at)
+	body := i18n.En(platformKey, "plan", tenant.Plan, "name", tenant.Name, "code", tenant.Code, "date", at)
 	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage", models.NotifyPlanEnding, title, body)
 	actions.NotifyOperatorsGroup(ctx, models.NotifyPlanEnding, title, body)
 	if tenant.Status != models.TenantReady {
@@ -86,7 +93,7 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 	if enterErr != nil {
 		return errors.Join(err, enterErr)
 	}
-	body = fmt.Sprintf("Your %s %s ends on %s. Renew to keep its features.", tenant.Plan, what, at)
+	body = i18n.En(tenantKey, "plan", tenant.Plan, "date", at)
 	err = errors.Join(err, actions.NotifyUsersWith(tenantCtx, "billing.manage", models.NotifyPlanEnding, title, body))
 	actions.NotifyWorkspaceGroup(tenantCtx, models.NotifyPlanEnding, title, body)
 	return err

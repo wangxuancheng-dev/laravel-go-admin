@@ -12,6 +12,7 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
@@ -211,7 +212,7 @@ func checkPermissions(r *web.Request, role *models.Role, ids []int64) *web.Respo
 	}
 	for _, permission := range permissions {
 		if !held[permission.ID] && !actor.HasPermission(permission.Slug) {
-			return web.Invalid("permission_ids", "You can't grant a permission you don't have: "+permission.Name+".")
+			return i18n.Invalid(r, "permission_ids", "auth.grant_permission", "permission", permission.Name)
 		}
 	}
 	return nil

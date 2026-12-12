@@ -18,7 +18,3 @@ export const zh: Record<string, string> = {
     'Use the token @BotFather gave the bot, such as 123456789:AA....':
         '请填写 @BotFather 给出的机器人 Token，例如 123456789:AA…。',
 };
-
-export const zhPatterns: [RegExp, string][] = [
-    [/^Telegram refused the message to (\S+): (.+)$/, 'Telegram 拒绝了发往 $1 的消息：$2'],
-];

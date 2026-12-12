@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
+
+	"app/internal/i18n"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -26,11 +28,11 @@ func APIShow(r *web.Request) *web.Response {
 func APIStore(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	row, err := create(r, &form)
 	if errors.Is(err, errLimit) {
-		return web.Invalid("name", "Your plan's limit is reached. Upgrade to add more.")
+		return i18n.Invalid(r, "name", "members.plan_limit_upgrade")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -45,7 +47,7 @@ func APIUpdate(r *web.Request) *web.Response {
 	}
 	form := Form{memberID: row.ID}
 	if err := r.ValidateInto(&form); err != nil {
-		return web.Fail(err)
+		return i18n.Fail(r, err)
 	}
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)

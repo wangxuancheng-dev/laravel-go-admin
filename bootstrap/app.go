@@ -21,6 +21,7 @@ import (
 	"app/handlers/profile"
 	"app/handlers/sociallogin"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/inappnotify"
 	"app/internal/metrics"
 	"app/internal/module"
@@ -162,6 +163,8 @@ func Options() laravel.Options {
 				except = []string{}
 			}
 			m.Replace(middleware.ValidateCSRFToken{Except: except})
+			// locale is set from JS; keep it readable without APP_KEY decryption.
+			m.Replace(middleware.EncryptCookies{Except: []string{i18n.CookieName}})
 			for i, mw := range m.Web {
 				if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
 					m.Web[i] = middleware.StartSession{Store: tenancy.Sessions{Store: start.Store}}
@@ -172,6 +175,7 @@ func Options() laravel.Options {
 			m.Web.Prepend(metrics.Requests{})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
+				appmw.Locale{},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
 				appmw.EndRevokedSessions{},
@@ -192,6 +196,7 @@ func Options() laravel.Options {
 			m.API.Append(
 				appmw.SecurityHeaders{},
 				tenancy.Resolve{},
+				appmw.Locale{},
 				appmw.LogContext{},
 			)
 		},
@@ -230,6 +235,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		// Defaults; settings.Share overwrites name/logo_url, payments.Share currencies.
 		"name":     config.From(r).App.Name,
 		"logo_url": "",
+		"locale":   string(i18n.LocaleOf(r)),
 		"console":  scope,
 		"base":     tenancy.Path(r, ""),
 		// Demo credentials only match the single-DB / platform seed; tenant

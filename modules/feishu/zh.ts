@@ -26,10 +26,3 @@ export const zh: Record<string, string> = {
     'Enter the app secret.': '请填写 App Secret。',
     'Feishu login saved.': '飞书登录设置已保存。',
 };
-
-export const zhPatterns: [RegExp, string][] = [
-    [
-        /^Your Feishu organization \((\S+)\) isn't trusted here\. Ask an administrator to add it\.$/,
-        '你所在的飞书企业（$1）未被信任，请联系管理员添加。',
-    ],
-];

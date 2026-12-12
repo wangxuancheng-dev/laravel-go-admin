@@ -20,6 +20,7 @@ import (
 
 	"app/authz"
 	"app/database/migrations"
+	"app/internal/i18n"
 	"app/internal/selfcheck"
 	"app/internal/tenancy"
 	"app/models"
@@ -113,7 +114,7 @@ func SelfCheck(r *web.Request) *web.Response {
 	if err := tenancy.Cache(r).Put(r, selfCheckKey(r), report, selfCheckTTL); err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", "System check finished.")
+	i18n.Flash(r, "status", "ops.system_check_done")
 	return web.Redirect("/platform/ops?tab=checks")
 }
 
@@ -136,6 +137,10 @@ func lastSelfCheck(r *web.Request) *selfCheckReport {
 	}
 	if !ok {
 		return nil
+	}
+	for i := range report.Results {
+		report.Results[i].Note = i18n.Localize(r, report.Results[i].Note)
+		report.Results[i].Error = i18n.Localize(r, report.Results[i].Error)
 	}
 	return &report
 }

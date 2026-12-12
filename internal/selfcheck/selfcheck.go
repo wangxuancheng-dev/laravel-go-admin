@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/internal/health"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/jobs"
@@ -128,7 +129,7 @@ func checkWorker(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if !ok {
-		return "", skipped(connection + " driver runs no separate worker")
+		return "", skipped(i18n.En("selfcheck.no_worker_driver", "driver", connection))
 	}
 
 	token := uuid.NewString()
@@ -146,12 +147,12 @@ func checkWorker(ctx context.Context) (string, error) {
 			return "", err
 		}
 		if ran {
-			return fmt.Sprintf("ran the probe %d ms after it was queued", time.Since(queuedAt).Milliseconds()), nil
+			return i18n.En("selfcheck.probe_ran", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
 		}
 
 		select {
 		case <-waitCtx.Done():
-			return "", fmt.Errorf("no worker ran the probe within %s: start queue:work for the default queue, and make sure workers share CACHE_STORE with the app", WorkerWait)
+			return "", errors.New(i18n.En("selfcheck.probe_timeout", "wait", WorkerWait.String()))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -198,7 +199,7 @@ func checkAppURL(ctx context.Context) (string, error) {
 		return cfg.App.URL, err
 	}
 	if cfg.App.Env == config.Local || cfg.App.Env == config.Testing {
-		return cfg.App.URL + " (" + string(cfg.App.Env) + ": https not required)", nil
+		return i18n.En("selfcheck.app_url_local", "url", cfg.App.URL, "env", string(cfg.App.Env)), nil
 	}
 
 	return cfg.App.URL, nil
@@ -213,11 +214,11 @@ func appURLError(raw string, env config.Environment) error {
 		return nil
 	}
 	if u.Scheme != "https" {
-		return fmt.Errorf("APP_URL is %s: payment and login callbacks need https", u.Scheme+"://"+u.Host)
+		return errors.New(i18n.En("selfcheck.app_url_https", "host", u.Scheme+"://"+u.Host))
 	}
 	host := u.Hostname()
 	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsPrivate())) {
-		return fmt.Errorf("APP_URL host %s can't be reached from outside, so callbacks will fail", host)
+		return errors.New(i18n.En("selfcheck.app_url_private", "host", host))
 	}
 
 	return nil
@@ -240,7 +241,7 @@ func checkPaymentCallbacks(ctx context.Context) (string, error) {
 		}
 	}
 	if len(urls) == 0 {
-		return "", skipped("no payment channel is enabled")
+		return "", skipped(i18n.En("selfcheck.no_payment"))
 	}
 
 	return strings.Join(urls, "\n"), nil

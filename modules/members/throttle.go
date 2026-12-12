@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 )
 
@@ -19,7 +20,7 @@ func throttleMemberAuthMail(r *web.Request) *web.Response {
 	key := tenancy.Key(r, "member-auth-mail:"+r.IP())
 	if _, err := rate.Attempt(r, key, rate.PerDay(memberAuthMailPerIPDay)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many email requests from this network. Please try again tomorrow."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("members.mail_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -34,7 +35,7 @@ func throttleMemberRegister(r *web.Request, email string) *web.Response {
 	key := tenancy.Key(r, "member-register:"+strings.ToLower(email)+"|"+r.IP())
 	if _, err := rate.Attempt(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many registration attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("members.register_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -49,7 +50,7 @@ func throttleMemberReset(r *web.Request, email string) *web.Response {
 	key := tenancy.Key(r, "member-password-reset:"+strings.ToLower(email)+"|"+r.IP())
 	if _, err := rate.Attempt(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many reset attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("members.reset_throttled")))
 		}
 		return web.Fail(err)
 	}
@@ -64,7 +65,7 @@ func throttleMemberVerifyResend(r *web.Request, email string) *web.Response {
 	key := tenancy.Key(r, "member-verify-resend:"+strings.ToLower(email)+"|"+r.IP())
 	if _, err := rate.Attempt(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many resend attempts. Please try again later."))
+			return i18n.Fail(r, tooMany.On("email", i18n.Msg("members.resend_throttled")))
 		}
 		return web.Fail(err)
 	}

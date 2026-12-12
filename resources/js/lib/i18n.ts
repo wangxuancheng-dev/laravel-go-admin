@@ -1,13 +1,13 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { zh, zhFields, zhPatterns } from '@/lib/locales/zh';
+import { zh } from '@/lib/locales/zh';
 import { type Timezone, useTimezone } from '@/lib/timezone';
 
 export type Locale = 'en' | 'zh';
 export type Vars = Record<string, string | number>;
 export type Translate = (text: string, vars?: Vars) => string;
 
-type ModuleLocale = { zh?: Record<string, string>; zhPatterns?: [RegExp, string][] };
+type ModuleLocale = { zh?: Record<string, string> };
 
 // Plugins keep their strings beside their Go code, in modules/<module>/zh.ts, so
 // removing a plugin's directory removes them too.
@@ -18,18 +18,34 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     en: {},
     zh: Object.assign({}, zh, ...moduleLocales.map((locale) => locale.zh)),
 };
-// Module patterns are specific, so they go before the framework's general ones.
-const patterns: [RegExp, string][] = [...moduleLocales.flatMap((locale) => locale.zhPatterns ?? []), ...zhPatterns];
 const storageKey = 'locale';
 const listeners = new Set<() => void>();
 let current: Locale = detect();
 if (typeof document !== 'undefined') document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
 
+function readCookie(name: string): string | null {
+    if (typeof document === 'undefined') return null;
+    const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : null;
+}
+
+function writeLocaleCookie(locale: Locale) {
+    if (typeof document === 'undefined') return;
+    document.cookie = `locale=${locale};path=/;max-age=31536000;samesite=lax`;
+}
+
 function detect(): Locale {
     if (typeof window === 'undefined') return 'zh';
     const saved = window.localStorage.getItem(storageKey);
-    if (saved === 'en' || saved === 'zh') return saved;
-    return window.navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    if (saved === 'en' || saved === 'zh') {
+        writeLocaleCookie(saved);
+        return saved;
+    }
+    const cookie = readCookie('locale');
+    if (cookie === 'en' || cookie === 'zh') return cookie;
+    const locale = window.navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    writeLocaleCookie(locale);
+    return locale;
 }
 
 export function getLocale(): Locale {
@@ -40,6 +56,7 @@ export function setLocale(locale: Locale) {
     current = locale;
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(storageKey, locale);
+        writeLocaleCookie(locale);
         document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
     }
     listeners.forEach((listener) => listener());
@@ -57,8 +74,8 @@ function fill(template: string, vars?: Vars) {
 }
 
 /**
- * Translates an English UI string, or a message from the server: flash
- * messages match exactly, the framework's validation messages by pattern.
+ * Translates an English UI string. Server flash / validation should already be
+ * localized via internal/i18n; remaining English keys use the exact dictionary.
  */
 export function translate(locale: Locale, text: string, vars?: Vars): string {
     if (locale === 'en') return fill(text, vars);
@@ -66,15 +83,6 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     const exact = dictionaries[locale][text];
     if (exact !== undefined) return fill(exact, vars);
 
-    for (const [pattern, template] of patterns) {
-        const match = pattern.exec(text);
-        if (match) {
-            return template.replace(/\$(\d)/g, (_, index: string) => {
-                const value = match[Number(index)] ?? '';
-                return zhFields[value] ?? value;
-            });
-        }
-    }
     return fill(text, vars);
 }
 

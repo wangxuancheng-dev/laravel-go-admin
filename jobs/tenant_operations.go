@@ -13,6 +13,7 @@ import (
 
 	"app/actions/tenants"
 	"app/events"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -197,13 +198,13 @@ func run(ctx context.Context, op *models.TenantOperation) (string, error) {
 	case models.OperationBackup:
 		name, err := tenants.Backup(ctx, &tenant)
 		op.Backup = &name
-		return "Backup " + name + " written.", err
+		return i18n.En("ops.backup_written", "name", name), err
 
 	case models.OperationRestore:
 		if op.Backup == nil {
 			return "", errors.New("no backup to restore")
 		}
-		return "Restored " + *op.Backup + ".", tenants.Restore(ctx, &tenant, *op.Backup)
+		return i18n.En("ops.restored", "name", *op.Backup), tenants.Restore(ctx, &tenant, *op.Backup)
 
 	case models.OperationDelete:
 		name, err := tenants.Backup(ctx, &tenant)
@@ -211,8 +212,10 @@ func run(ctx context.Context, op *models.TenantOperation) (string, error) {
 			return "", fmt.Errorf("final backup: %w", err)
 		}
 		op.Backup = &name
-		message, err := tenants.Delete(ctx, &tenant)
-		return message + " Final backup: " + name + ".", err
+		if _, err := tenants.Delete(ctx, &tenant); err != nil {
+			return "", err
+		}
+		return i18n.En("ops.deleted_with_backup", "name", name), nil
 
 	case models.OperationMigrateStorage:
 		return tenants.MigrateStorage(ctx, &tenant)

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -228,7 +229,7 @@ func StoreChatTest(r *web.Request) *web.Response {
 	for _, route := range chats {
 		if err := notification.Send(r, notice, notification.Routes{telegramplugin.ChannelName: route}); err != nil {
 			id := route.(telegramplugin.Route).ChatID
-			inertia.Flash(r, "error", "Telegram refused the message to "+id+": "+err.Error())
+			i18n.FlashText(r, "error", i18n.En("telegram.message_refused", "chat", id, "detail", err.Error()))
 			return redirectSettings(r)
 		}
 	}

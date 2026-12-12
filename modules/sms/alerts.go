@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -172,7 +173,7 @@ func StoreAlertTest(r *web.Request) *web.Response {
 	notice := notifications.GroupNotice{Message: smsplugin.Alert("Test message", site)}
 	for _, route := range phones {
 		if err := notification.Send(r, notice, notification.Routes{smsplugin.ChannelName: route}); err != nil {
-			inertia.Flash(r, "error", "The gateway refused the text message: "+err.Error())
+			i18n.FlashText(r, "error", i18n.En("sms.gateway_refused", "detail", err.Error()))
 			return redirectSettings(r)
 		}
 	}

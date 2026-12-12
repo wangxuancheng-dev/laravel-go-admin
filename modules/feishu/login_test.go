@@ -87,7 +87,7 @@ func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "Your Feishu organization (tk_rival) isn't trusted here. Ask an administrator to add it.")
+		AssertFlash("error", "你所在的飞书企业（tk_rival）未被信任，请联系管理员添加。")
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
@@ -144,7 +144,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", "Your Feishu organization (tk_rival) isn't trusted here. Ask an administrator to add it.")
+		AssertFlash("error", "你所在的飞书企业（tk_rival）未被信任，请联系管理员添加。")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
 

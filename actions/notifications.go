@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -35,6 +36,10 @@ func ListNotifications(ctx context.Context, userID int64) ([]models.Notification
 		return nil, err
 	}
 	fillMissingAnnouncementHrefs(ctx, items)
+	for i := range items {
+		items[i].Title = i18n.Localize(ctx, items[i].Title)
+		items[i].Body = i18n.Localize(ctx, items[i].Body)
+	}
 	return items, nil
 }
 

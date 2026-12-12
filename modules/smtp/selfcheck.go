@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 )
 
@@ -16,7 +17,7 @@ const serverCheckTimeout = 10 * time.Second
 // With tenancy off, platform mail uses MAIL_MAILER, so there is no pool to test.
 func platformCheck(ctx context.Context) (string, error) {
 	if !tenancy.Enabled(ctx) {
-		return "platform mail uses MAIL_MAILER", nil
+		return i18n.En("selfcheck.mail_mailer"), nil
 	}
 	platform := tenancy.Platform(ctx)
 	servers, err := loadServers(platform)
@@ -25,7 +26,7 @@ func platformCheck(ctx context.Context) (string, error) {
 	}
 	pool := enabledServers(dedupeServers(servers))
 	if len(pool) == 0 {
-		return "no platform mail server saved; MAIL_MAILER is used", nil
+		return i18n.En("selfcheck.mail_fallback"), nil
 	}
 
 	var errs []error
@@ -40,5 +41,5 @@ func platformCheck(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("%d logged in: %s", len(pool), strings.Join(addresses, ", ")), nil
+	return i18n.En("selfcheck.mail_logged_in", "count", fmt.Sprintf("%d", len(pool)), "hosts", strings.Join(addresses, ", ")), nil
 }

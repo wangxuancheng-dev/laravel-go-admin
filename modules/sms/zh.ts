@@ -59,7 +59,3 @@ export const zh: Record<string, string> = {
         '请填写带国家区号的手机号，例如 +86 138 0013 8000。',
     'A mainland China number has 11 digits.': '中国大陆手机号为 11 位。',
 };
-
-export const zhPatterns: [RegExp, string][] = [
-    [/^The gateway refused the text message: (.+)$/, '短信网关拒绝了这条短信：$1'],
-];

@@ -2,7 +2,6 @@ package loginsec
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/models"
 	"app/modules/settings"
 )
@@ -83,7 +83,7 @@ var MinLength = rule.Func(func(ctx context.Context, field validation.Field) erro
 		return nil
 	}
 	if n := Load(ctx).MinPasswordLength; utf8.RuneCountInString(value) < n {
-		return field.Fail(fmt.Sprintf("The password must be at least %d characters.", n))
+		return field.Fail(i18n.T(ctx, "validation.password_min", "min", strconv.Itoa(n)))
 	}
 	return nil
 })

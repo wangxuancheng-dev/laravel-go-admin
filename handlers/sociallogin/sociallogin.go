@@ -24,6 +24,7 @@ import (
 	"app/handlers/loginflow"
 	"app/handlers/registrations"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -87,7 +88,7 @@ func Callback(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		inertia.Flash(r, "error", unconfirmedEmail(profile))
+		i18n.FlashText(r, "error", unconfirmedEmail(profile))
 		return web.RedirectRoute("login")
 	}
 	// Not remembered: once the session idles out, signing in goes back

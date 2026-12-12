@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -30,6 +31,6 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "status", fmt.Sprintf("The database answered in %d ms.", max(took.Milliseconds(), 1)))
+	i18n.Flash(r, "status", "ops.db_answered", "ms", fmt.Sprintf("%d", max(took.Milliseconds(), 1)))
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

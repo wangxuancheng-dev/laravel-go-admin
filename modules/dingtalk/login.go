@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
@@ -193,7 +194,7 @@ var workspaceLogin = module.LoginProvider{
 		if profile.Email == "" || corpID == "" {
 			return ""
 		}
-		return "Your DingTalk organization (" + corpID + ") isn't trusted here. Ask an administrator to add it."
+		return i18n.En("dingtalk.org_untrusted", "org", corpID)
 	},
 }
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
+	"app/internal/i18n"
 	"app/internal/quota"
 )
 
@@ -151,7 +152,7 @@ func updateAccount(ctx context.Context, row *Member, name, password string) erro
 }
 
 func emailUnique(ignoreID int64) model.UniqueRule[Member] {
-	unique := model.Unique[Member]().Message("That email is already in use.")
+	unique := model.Unique[Member]().Message(i18n.Msg("validation.email_taken"))
 	if ignoreID > 0 {
 		return unique.Ignore(ignoreID)
 	}
