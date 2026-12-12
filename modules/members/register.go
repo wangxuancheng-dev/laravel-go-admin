@@ -2,11 +2,9 @@ package members
 
 import (
 	"errors"
-	"strings"
 
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
-	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -14,7 +12,6 @@ import (
 	"app/internal/captcha"
 	"app/internal/loginsec"
 	"app/internal/pwned"
-	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
 	"app/services"
@@ -106,28 +103,4 @@ func VerifyEmail(r *web.Request) *web.Response {
 	Login(r, member)
 	inertia.Flash(r, "status", "Your email address has been verified.")
 	return web.RedirectRoute("public.members.account")
-}
-
-func throttleMemberRegister(r *web.Request, email string) *web.Response {
-	limit := rate.PerMinute(5)
-	key := tenancy.Key(r, "member-register:"+strings.ToLower(email)+"|"+r.IP())
-	if _, err := rate.Attempt(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many registration attempts. Please try again later."))
-		}
-		return web.Fail(err)
-	}
-	return nil
-}
-
-func throttleMemberVerifyResend(r *web.Request, email string) *web.Response {
-	limit := rate.PerMinute(3)
-	key := tenancy.Key(r, "member-verify-resend:"+strings.ToLower(email)+"|"+r.IP())
-	if _, err := rate.Attempt(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many resend attempts. Please try again later."))
-		}
-		return web.Fail(err)
-	}
-	return nil
 }

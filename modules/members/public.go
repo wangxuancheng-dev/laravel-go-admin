@@ -102,21 +102,34 @@ func AccountShow(r *web.Request) *web.Response {
 }
 
 func ForgotCreate(r *web.Request) *web.Response {
-	return inertia.Render("public/members/ForgotPassword", inertia.Props{})
+	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
+	return inertia.Render("public/members/ForgotPassword", props)
 }
 
 type forgotForm struct {
-	Email string `json:"email" transform:"lowercase"`
+	Email        string `json:"email" transform:"lowercase"`
+	Website      string `json:"website"`
+	CaptchaToken string `json:"captcha_token"`
 }
 
 func (f *forgotForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Email, rule.Required, rule.Email))
+	return validation.For(f,
+		rule.Field(&f.Email, rule.Required, rule.Email),
+		rule.Field(&f.Website, rule.Max(0)),
+		rule.Field(&f.CaptchaToken, rule.Max(2048)),
+	)
 }
 
 func ForgotStore(r *web.Request) *web.Response {
 	form, err := r.Validate[forgotForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.Website != "" {
+		return web.RedirectRoute("public.members.login")
+	}
+	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
+		return web.Invalid("captcha_token", err.Error())
 	}
 	if res := throttleMemberReset(r, form.Email); res != nil {
 		return res
@@ -166,18 +179,6 @@ func ResetStore(r *web.Request) *web.Response {
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_reset", "member_id": member.ID})
 	inertia.Flash(r, "status", "Your password has been reset.")
 	return web.RedirectRoute(memberHome(member))
-}
-
-func throttleMemberReset(r *web.Request, email string) *web.Response {
-	limit := rate.PerMinute(5)
-	key := tenancy.Key(r, "member-password-reset:"+strings.ToLower(email)+"|"+r.IP())
-	if _, err := rate.Attempt(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many reset attempts. Please try again later."))
-		}
-		return web.Fail(err)
-	}
-	return nil
 }
 
 type accountForm struct {

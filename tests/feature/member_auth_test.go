@@ -111,8 +111,9 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 
 	guest := client.NewBrowser()
 	guest.Get("/members/forgot-password").AssertOK().AssertInertia("public/members/ForgotPassword")
-	guest.Post("/members/forgot-password", url.Values{"email": {"iris@members.test"}}).
-		AssertRedirect("/members/login")
+	guest.Post("/members/forgot-password", url.Values{
+		"email": {"iris@members.test"}, "website": {""}, "captcha_token": {""},
+	}).AssertRedirect("/members/login")
 
 	sent := emails.Queued[auth.ResetPasswordEmail]()
 	if len(sent) != 1 {
