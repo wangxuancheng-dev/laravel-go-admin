@@ -121,7 +121,7 @@ function CalendarDayButton({ className, day: _day, modifiers, ...props }: React.
             className={cn(
                 'h-8 w-8 p-0 font-normal',
                 modifiers.selected &&
-                    'bg-zinc-900 text-zinc-50 hover:bg-zinc-900 hover:text-zinc-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200 dark:hover:text-zinc-900',
+                    'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
                 !modifiers.selected && modifiers.today && 'bg-zinc-100 dark:bg-zinc-800',
                 defaults.day,
                 className,

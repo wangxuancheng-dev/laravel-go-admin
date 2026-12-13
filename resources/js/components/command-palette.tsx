@@ -6,10 +6,10 @@ import { useEffect, useState } from 'react';
 import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
-import { switchLocale } from '@/components/locale-switcher';
 import { getLocale, useT } from '@/lib/i18n';
-import { getTheme, setTheme, useTheme } from '@/lib/theme';
-import { getTimezone, setTimezone, timezoneLabel, timezoneOptions, type Timezone } from '@/lib/timezone';
+import { usePreferences } from '@/lib/preferences';
+import { getTheme, useTheme } from '@/lib/theme';
+import { getTimezone, timezoneLabel, timezoneOptions, type Timezone } from '@/lib/timezone';
 import type { SharedProps } from '@/types';
 
 export const OPEN_COMMAND_PALETTE = 'open-command-palette';
@@ -22,6 +22,7 @@ function nextTimezone(timezone: Timezone): Timezone {
 
 export function CommandPalette() {
     const t = useT();
+    const { chooseTheme, chooseTimezone, switchLocale } = usePreferences();
     const { props, url } = usePage<SharedProps>();
     const theme = useTheme();
     const tabs = useConsoleTabs(props.console);
@@ -96,7 +97,7 @@ export function CommandPalette() {
                                     run(() => {
                                         const order = ['light', 'dark', 'system'] as const;
                                         const next = order[(order.indexOf(getTheme()) + 1) % order.length]!;
-                                        setTheme(next);
+                                        chooseTheme(next);
                                     })
                                 }
                             >
@@ -120,7 +121,7 @@ export function CommandPalette() {
                             <Command.Item
                                 value={`${t('Timezone')} ${timezoneOptions.map((option) => option.label).join(' ')}`}
                                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
-                                onSelect={() => run(() => setTimezone(nextTimezone(getTimezone())))}
+                                onSelect={() => run(() => chooseTimezone(nextTimezone(getTimezone())))}
                             >
                                 <Clock className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                                 {t('Toggle timezone')}

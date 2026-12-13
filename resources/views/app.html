@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="{{with .Props.locale}}{{.}}{{else}}en{{end}}">
+<html lang="{{with .Props.locale}}{{.}}{{else}}en{{end}}" data-locale="{{.Props.locale}}"{{with .Props.accent}} data-accent="{{.}}"{{end}}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <script>
             (function () {
                 try {
-                    var theme = localStorage.getItem('theme');
+                    // A signed-in user's saved theme beats this browser's.
+                    var theme = {{with .Props.user_preferences}}{{.theme}}{{else}}''{{end}} || localStorage.getItem('theme');
                     var dark =
                         theme === 'dark' ||
                         ((theme === 'system' || theme === null) &&

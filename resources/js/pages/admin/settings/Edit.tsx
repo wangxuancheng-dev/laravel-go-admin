@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
+import { applyBrandColor, brandColors } from '@/lib/brand';
 import { localeOptions, useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { scrollMainToId } from '@/lib/scroll-main';
@@ -25,6 +26,7 @@ type SettingsMap = {
     default_timezone: string;
     default_locale?: string;
     logo_media_id?: string;
+    brand_color?: string;
 };
 
 function parseLogoID(raw?: string): number | null {
@@ -74,9 +76,19 @@ export default function SettingsEdit({
         default_timezone: coerceTimezone(settings.default_timezone),
         default_locale: settings.default_locale || 'en',
         logo_media_id: parseLogoID(settings.logo_media_id),
+        brand_color: settings.brand_color ?? '',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
+
+    // Preview the picked colour across the console; leaving the page puts back
+    // the colour the page wore (the user's own accent may differ).
+    const savedBrandColor = useRef(props.accent);
+    savedBrandColor.current = props.accent;
+    useEffect(() => {
+        applyBrandColor(form.data.brand_color);
+        return () => applyBrandColor(savedBrandColor.current);
+    }, [form.data.brand_color]);
 
     useEffect(() => {
         return () => {
@@ -182,7 +194,7 @@ export default function SettingsEdit({
                                 className={cn(
                                     'rounded-md border px-2.5 py-1 text-sm',
                                     activeJump === jump.id
-                                        ? 'border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                                        ? 'border-primary bg-primary text-primary-foreground'
                                         : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-900',
                                 )}
                             >
@@ -205,6 +217,12 @@ export default function SettingsEdit({
                                 value={form.data.site_name}
                                 onChange={(e) => form.setData('site_name', e.target.value)}
                                 error={form.errors.site_name}
+                            />
+                            <BrandColorField
+                                value={form.data.brand_color}
+                                disabled={!editable}
+                                error={form.errors.brand_color}
+                                onChange={(value) => form.setData('brand_color', value)}
                             />
                             {brandingMedia ? (
                                 <div className="space-y-2">
@@ -455,5 +473,48 @@ function WatermarkForm({
                 <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
             ) : null}
         </form>
+    );
+}
+
+function BrandColorField({
+    value,
+    disabled,
+    error,
+    onChange,
+}: {
+    value: string;
+    disabled: boolean;
+    error?: string;
+    onChange: (value: string) => void;
+}) {
+    const t = useT();
+    return (
+        <div className="space-y-2">
+            <Label id="brand_color_label">{t('Brand color')}</Label>
+            <div role="radiogroup" aria-labelledby="brand_color_label" className="flex flex-wrap gap-2">
+                {brandColors.map((color) => {
+                    const checked = value === color.id;
+                    return (
+                        <button
+                            key={color.id || 'neutral'}
+                            type="button"
+                            role="radio"
+                            aria-checked={checked}
+                            aria-label={t(color.label)}
+                            title={t(color.label)}
+                            disabled={disabled}
+                            onClick={() => onChange(color.id)}
+                            className={cn(
+                                'flex size-8 items-center justify-center rounded-full border-2 transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
+                                checked ? 'border-zinc-900 dark:border-zinc-50' : 'border-transparent',
+                            )}
+                        >
+                            <span className={cn('size-6 rounded-full', color.swatch)} />
+                        </button>
+                    );
+                })}
+            </div>
+            {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+        </div>
     );
 }

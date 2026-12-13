@@ -16,6 +16,80 @@
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 }
 
+/*
+ * The workspace's brand colour (settings: brand_color) sets data-accent on
+ * <html>. Neutral is the default. Light mode pairs a 600/700 step with white
+ * text, dark mode a 400 step with near-black text: both keep 4.5:1 for button
+ * labels and 3:1 for chart marks on the card surface. modules/settings/brand.go
+ * lists the same names.
+ */
+@theme inline {
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+}
+
+:root {
+    --primary: var(--color-zinc-900);
+    --primary-foreground: var(--color-zinc-50);
+}
+:root.dark {
+    --primary: var(--color-zinc-50);
+    --primary-foreground: var(--color-zinc-900);
+}
+:root[data-accent='blue'] {
+    --primary: var(--color-blue-600);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='blue'] {
+    --primary: var(--color-blue-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
+:root[data-accent='indigo'] {
+    --primary: var(--color-indigo-600);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='indigo'] {
+    --primary: var(--color-indigo-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
+:root[data-accent='violet'] {
+    --primary: var(--color-violet-600);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='violet'] {
+    --primary: var(--color-violet-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
+:root[data-accent='emerald'] {
+    --primary: var(--color-emerald-700);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='emerald'] {
+    --primary: var(--color-emerald-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
+:root[data-accent='rose'] {
+    --primary: var(--color-rose-600);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='rose'] {
+    --primary: var(--color-rose-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
+:root[data-accent='orange'] {
+    --primary: var(--color-orange-700);
+    --primary-foreground: var(--color-white);
+}
+:root.dark[data-accent='orange'] {
+    --primary: var(--color-orange-400);
+    --primary-foreground: var(--color-zinc-950);
+}
+
 @layer base {
     html {
         color-scheme: light;
@@ -23,6 +97,12 @@
 
     html.dark {
         color-scheme: dark;
+    }
+
+    input[type='checkbox'],
+    input[type='radio'],
+    progress {
+        accent-color: var(--primary);
     }
 
     body {

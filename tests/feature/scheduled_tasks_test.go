@@ -311,7 +311,8 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 			props.Equals("tenant_runs.data.0.tenant_code", "acme")
 			props.Equals("tenant_runs.data.0.output", "Prune queued (keeping 30 days).")
 		})
-	as.WithCookie("locale", "zh").Get(scheduledTasksURL + "/" + name).AssertOK().
+	as.PutJSON(platformURL+"/platform/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
+	as.Get(scheduledTasksURL + "/" + name).AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("runs.data.1.output", "已为 1 个租户排队清理。")
 			props.Equals("tenant_runs.data.0.output", "已排队清理（保留 30 天）。")

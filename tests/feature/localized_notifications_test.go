@@ -43,7 +43,8 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 	if len(zh.Data) != 1 || zh.Data[0].Title != "欢迎" || zh.Data[0].Body != "你的账户已就绪。" {
 		t.Fatalf("zh reader got %+v", zh.Data)
 	}
-	en := as.WithCookie("locale", "en").GetJSON("/notifications").AssertOK().JSON[list]()
+	as.PutJSON("/profile/preferences", map[string]any{"locale": "en"}).AssertNoContent()
+	en := as.GetJSON("/notifications").AssertOK().JSON[list]()
 	if len(en.Data) != 1 || en.Data[0].Title != "Welcome" {
 		t.Fatalf("en reader got %+v", en.Data)
 	}
@@ -90,6 +91,6 @@ func TestAuthEmailIsWrittenInTheLanguageOfThePageThatAskedForIt(t *testing.T) {
 
 func TestPagesNameTheirLanguage(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
-	client.WithCookie("locale", "zh").Get("/login").AssertOK().AssertSee(`<html lang="zh">`)
-	client.Get("/login").AssertOK().AssertSee(`<html lang="en">`)
+	client.WithCookie("locale", "zh").Get("/login").AssertOK().AssertSee(`<html lang="zh" data-locale="zh"`)
+	client.Get("/login").AssertOK().AssertSee(`<html lang="en" data-locale="en"`)
 }

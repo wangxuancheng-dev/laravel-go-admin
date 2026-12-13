@@ -23,6 +23,7 @@ import (
 	"app/handlers/loginsecurity"
 	"app/handlers/notifications"
 	"app/handlers/operationlogs"
+	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/roleforcedestroys"
 	"app/handlers/rolerestores"
@@ -297,6 +298,7 @@ func profileRoutes(route *routing.Router, prefix, name string) {
 	route.Post(prefix+"/profile/passkeys/options", webauthn.RegisterOptions).Name(name + "profile.passkeys.options")
 	route.Post(prefix+"/profile/passkeys", webauthn.RegisterFinish).Name(name + "profile.passkeys.store")
 	route.Delete(prefix+"/profile/passkeys/{credential}", webauthn.Destroy).Name(name + "profile.passkeys.destroy")
+	route.Put(prefix+"/profile/preferences", preferences.Update).Name(name + "profile.preferences.update")
 	route.Get(prefix+"/notifications", notifications.Index).Name(name + "notifications.index")
 	route.Get(prefix+"/notifications/stream", notifications.Stream).Name(name + "notifications.stream")
 	route.Get(prefix+"/notifications/preferences", notifications.Preferences).Name(name + "notifications.preferences")

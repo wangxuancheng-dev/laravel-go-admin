@@ -86,7 +86,7 @@ export function ListFilters({
                         <SlidersHorizontal className="h-3.5 w-3.5" />
                         {t('Filters')}
                         {extraActive > 0 ? (
-                            <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] leading-none text-white dark:bg-zinc-50 dark:text-zinc-900">
+                            <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
                                 {extraActive}
                             </span>
                         ) : null}

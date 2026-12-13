@@ -12,13 +12,19 @@ import (
 )
 
 // shareProps owns console branding props: tenant site name and logo; platform
-// keeps APP_NAME and no logo. A tenant that saved a default timezone shares it
-// for members who haven't picked one in the header switcher.
+// keeps APP_NAME and no logo. Both consoles share their brand colour, which
+// app.html also writes onto <html> so the first paint has it. A tenant that
+// saved a default timezone shares it for members who haven't picked one in
+// the header switcher.
 func shareProps(r *web.Request) (inertia.Props, error) {
 	fallback := config.From(r).App.Name
 	props := inertia.Props{
-		"name":     fallback,
-		"logo_url": "",
+		"name":        fallback,
+		"logo_url":    "",
+		"brand_color": "",
+	}
+	if color, err := Get(r, KeyBrandColor, ""); err == nil {
+		props["brand_color"] = color
 	}
 	if tenancy.ScopeOf(r) != module.Tenant {
 		return props, nil

@@ -49,7 +49,7 @@ export function TrendChart({ points, kind, label }: { points: DayPoint[]; kind: 
     }
 
     return (
-        <div ref={box} className="relative text-zinc-800 dark:text-zinc-300">
+        <div ref={box} className="relative text-primary">
             {width > 0 ? (
                 <svg
                     width={width}

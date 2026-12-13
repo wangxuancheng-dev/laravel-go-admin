@@ -50,6 +50,13 @@ function writeLocaleCookie(locale: Locale) {
 
 function detect(): Locale {
     if (typeof window === 'undefined') return defaultLocale;
+    // The server rendered this page in the signed-in user's saved language,
+    // which beats what this browser last used.
+    const server = document.documentElement.dataset.locale;
+    if (isLocale(server)) {
+        writeLocaleCookie(server);
+        return server;
+    }
     const saved = window.localStorage.getItem(storageKey);
     if (isLocale(saved)) {
         writeLocaleCookie(saved);

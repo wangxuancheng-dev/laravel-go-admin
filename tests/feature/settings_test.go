@@ -45,6 +45,33 @@ func TestAdminCanUpdateSettings(t *testing.T) {
 	}).AssertInvalid("default_timezone", "default_locale")
 }
 
+func TestBrandColorTintsEveryPageFromTheFirstPaint(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	form := url.Values{
+		"site_name":        {"Acme"},
+		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
+	}
+
+	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertProp("brand_color", "").AssertDontSee("data-accent")
+
+	form.Set("brand_color", "indigo")
+	client.ActingAs(&admin).Put("/settings", form).AssertRedirect("/settings")
+	client.AssertDatabaseHas("settings", db.Values{"key": "brand_color", "value": "indigo"})
+
+	client.ActingAs(&admin).Get("/dashboard").AssertOK().
+		AssertProp("brand_color", "indigo").
+		AssertSee(`data-accent="indigo"`)
+	client.Get("/login").AssertOK().AssertProp("brand_color", "indigo")
+
+	form.Set("brand_color", "chartreuse")
+	client.ActingAs(&admin).Put("/settings", form).AssertInvalid("brand_color")
+
+	form.Set("brand_color", "")
+	client.ActingAs(&admin).Put("/settings", form).AssertRedirect("/settings")
+	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertProp("brand_color", "")
+}
+
 func TestSettingsSiteNameIsTrimmed(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 

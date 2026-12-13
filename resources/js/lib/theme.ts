@@ -7,10 +7,14 @@ const storageKey = 'theme';
 const listeners = new Set<() => void>();
 let current: Theme = detect();
 
+export function isTheme(value: string | null | undefined): value is Theme {
+    return value === 'light' || value === 'dark' || value === 'system';
+}
+
 function detect(): Theme {
     if (typeof window === 'undefined') return 'system';
     const saved = window.localStorage.getItem(storageKey);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    if (isTheme(saved)) return saved;
     return 'system';
 }
 

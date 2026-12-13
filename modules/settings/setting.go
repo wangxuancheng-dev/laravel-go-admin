@@ -21,7 +21,13 @@ const (
 	// console yet.
 	KeyDefaultLocale = "default_locale"
 	KeyLogoMediaID   = "logo_media_id"
+	// KeyBrandColor is one of BrandColors; empty is the neutral default.
+	KeyBrandColor = "brand_color"
 )
+
+// BrandColors are the accent presets the console offers. resources/css/app.css
+// defines each one's light and dark shades.
+var BrandColors = []string{"blue", "indigo", "violet", "emerald", "rose", "orange"}
 
 // generalDefaults holds the settings the main form edits, and what each reads
 // as before it is first saved. Sections with their own forms (a plugin's, the
@@ -32,6 +38,7 @@ var generalDefaults = map[string]string{
 	KeyDefaultTz:     "UTC",
 	KeyDefaultLocale: string(i18n.DefaultLocale),
 	KeyLogoMediaID:   "",
+	KeyBrandColor:    "",
 }
 
 // DefaultLocale is ctx's workspace language (KeyDefaultLocale), or

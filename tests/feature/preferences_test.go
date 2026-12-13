@@ -1,0 +1,59 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/webtest"
+)
+
+func TestDisplayPreferencesFollowTheUserToAnotherBrowser(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.PutJSON("/profile/preferences", map[string]any{
+		"theme": "dark", "accent": "rose", "timezone": "Asia/Shanghai", "locale": "zh",
+	}).AssertNoContent()
+	client.AssertDatabaseHas("users", db.Values{
+		"id": admin.ID, "theme": "dark", "accent": "rose", "timezone": "Asia/Shanghai", "locale": "zh",
+	})
+
+	other := client.NewBrowser().ActingAs(&admin).WithCookie("locale", "en")
+	other.Get("/dashboard").AssertOK().
+		AssertProp("locale", "zh").
+		AssertProp("accent", "rose").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Scope("user_preferences", func(prefs *webtest.JSON) {
+				prefs.Equals("theme", "dark").Equals("accent", "rose").Equals("timezone", "Asia/Shanghai")
+			})
+		}).
+		AssertSee(`data-accent="rose"`).
+		AssertSee(`data-locale="zh"`)
+}
+
+func TestAccentFollowsTheWorkspaceUntilTheUserPicksOne(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.Put("/settings", url.Values{
+		"site_name": {"Acme"}, "default_timezone": {"UTC"}, "default_locale": {"en"}, "brand_color": {"indigo"},
+	}).AssertRedirect("/settings")
+
+	as.Get("/dashboard").AssertProp("accent", "indigo")
+
+	as.PutJSON("/profile/preferences", map[string]any{"accent": "neutral"}).AssertNoContent()
+	as.Get("/dashboard").AssertProp("accent", "").AssertProp("brand_color", "indigo").AssertDontSee("data-accent")
+
+	as.PutJSON("/profile/preferences", map[string]any{"accent": nil}).AssertNoContent()
+	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "accent": nil})
+	as.Get("/dashboard").AssertProp("accent", "indigo")
+}
+
+func TestDisplayPreferencesRejectUnknownValues(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).PutJSON("/profile/preferences", map[string]any{
+		"theme": "sepia", "accent": "chartreuse", "timezone": "Mars/Olympus", "locale": "xx",
+	}).AssertInvalid("theme", "accent", "timezone", "locale")
+	client.PutJSON("/profile/preferences", map[string]any{"theme": "dark"}).AssertUnauthorized()
+}

@@ -25,6 +25,7 @@ type Form struct {
 	DefaultTimezone string `json:"default_timezone"`
 	DefaultLocale   string `json:"default_locale"`
 	LogoMediaID     *int64 `json:"logo_media_id"`
+	BrandColor      string `json:"brand_color"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -34,6 +35,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In(clocktz.Names()...)),
 		rule.Field(&f.DefaultLocale, rule.Required, rule.In(i18n.Codes()...)),
 		rule.Field(&f.LogoMediaID, softdelete.Exists[media.MediaFile](), rule.Func(publicLogoImage)),
+		rule.Field(&f.BrandColor, rule.In(BrandColors...)),
 	)
 }
 
@@ -48,6 +50,7 @@ func (f *Form) values() map[string]string {
 		KeyDefaultTz:     f.DefaultTimezone,
 		KeyDefaultLocale: f.DefaultLocale,
 		KeyLogoMediaID:   logo,
+		KeyBrandColor:    f.BrandColor,
 	}
 }
 

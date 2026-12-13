@@ -19,6 +19,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/preferences"
 	"app/handlers/profile"
 	"app/handlers/sociallogin"
 	"app/internal/features"
@@ -249,6 +250,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"menus":                []module.MenuItem{},
 		"unread_notifications": 0,
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
+		"user_preferences":     map[string]string{"theme": "", "accent": "", "timezone": ""},
 	}
 	if shared, err := module.Share(r); err != nil {
 		return nil, err
@@ -258,9 +260,25 @@ func share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 
+	// accent is the colour the page wears: the workspace's brand colour, or
+	// the user's own pick. app.html writes it onto <html> for the first paint.
+	props["accent"] = props["brand_color"]
+
 	user := authz.User(r)
 	if user == nil {
 		return props, nil
+	}
+	props["user_preferences"] = map[string]string{
+		"theme":    deref(user.Theme),
+		"accent":   deref(user.Accent),
+		"timezone": deref(user.Timezone),
+	}
+	switch accent := deref(user.Accent); accent {
+	case "":
+	case preferences.Neutral:
+		props["accent"] = ""
+	default:
+		props["accent"] = accent
 	}
 
 	var menus []module.MenuItem
@@ -289,6 +307,13 @@ func share(r *web.Request) (inertia.Props, error) {
 		props["impersonating"] = impersonating
 	}
 	return props, nil
+}
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 // translateInvalidInput localizes field errors in place and leaves rendering to

@@ -16,7 +16,10 @@ type User struct {
 	Name                   string                     `json:"name"`
 	Email                  string                     `json:"email"`
 	Avatar                 *string                    `json:"avatar"`
-	Locale                 *string                    `json:"-"` // language last used in the console; jobs write mail in it
+	Locale                 *string                    `json:"-"` // console language; jobs write mail in it
+	Theme                  *string                    `json:"-"` // light, dark or system; nil follows the browser
+	Accent                 *string                    `json:"-"` // a settings.BrandColors id or "neutral"; nil follows the workspace
+	Timezone               *string                    `json:"-"` // nil follows the workspace default
 	EmailVerifiedAt        *time.Time                 `json:"email_verified_at"`
 	Password               string                     `json:"-"`
 	RememberToken          *string                    `json:"-"`

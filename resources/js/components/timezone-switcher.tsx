@@ -8,12 +8,14 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
-import { setTimezone, timezoneLabel, timezoneOptions, useTimezone } from '@/lib/timezone';
+import { usePreferences } from '@/lib/preferences';
+import { timezoneLabel, timezoneOptions, useTimezone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 
 export function TimezoneSwitcher({ className }: { className?: string }) {
     const t = useT();
     const timezone = useTimezone();
+    const { chooseTimezone } = usePreferences();
     const label = timezoneLabel(timezone);
 
     return (
@@ -33,7 +35,7 @@ export function TimezoneSwitcher({ className }: { className?: string }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 {timezoneOptions.map((option) => (
-                    <DropdownMenuItem key={option.id} onSelect={() => setTimezone(option.id)}>
+                    <DropdownMenuItem key={option.id} onSelect={() => chooseTimezone(option.id)}>
                         <span className="flex-1">{option.label}</span>
                         <Check className={cn('h-4 w-4', option.id === timezone ? 'opacity-100' : 'opacity-0')} />
                     </DropdownMenuItem>

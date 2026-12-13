@@ -49,6 +49,12 @@ export type SharedProps = {
     name: string;
     /** Public URL of the tenant workspace logo; empty on the platform console. */
     logo_url?: string | null;
+    /** The workspace's brand colour, one of brandColors' ids; empty is neutral. */
+    brand_color?: string;
+    /** The colour the page wears: the user's own accent, else brand_color. app.html sets it on <html>. */
+    accent?: string;
+    /** The signed-in user's saved choices; '' is not chosen. */
+    user_preferences?: { theme: string; accent: string; timezone: string };
     /** Tenant workspace default timezone, when one was saved in Settings. */
     default_timezone?: string;
     console: 'platform' | 'tenant';

@@ -28,8 +28,7 @@ export function Steps({
                         <span
                             className={cn(
                                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-medium',
-                                done &&
-                                    'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900',
+                                done && 'border-primary bg-primary text-primary-foreground',
                                 active && 'border-zinc-900 text-zinc-900 dark:border-zinc-50 dark:text-zinc-50',
                                 !done &&
                                     !active &&

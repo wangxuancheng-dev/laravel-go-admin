@@ -17,7 +17,9 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { setSidebarCollapsed, useSidebarCollapsed } from '@/lib/sidebar-collapsed';
-import { adoptWorkspaceTimezone } from '@/lib/timezone';
+import { applyBrandColor } from '@/lib/brand';
+import { getTheme, isTheme, setTheme } from '@/lib/theme';
+import { adoptWorkspaceTimezone, getTimezone, isTimezone, setTimezone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { SharedProps } from '@/types';
@@ -33,7 +35,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const [menuOpen, setMenuOpen] = useState(false);
     const { busy: leaving, run: leaveRun } = useVisitLock();
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
-    useEffect(() => adoptWorkspaceTimezone(props.default_timezone), [props.default_timezone]);
+    useAdoptPreferences(props);
     useEffect(() => {
         document.getElementById('console-page-title')?.focus({ preventScroll: true });
     }, [url]);
@@ -181,4 +183,24 @@ export default function AdminLayout({ children }: PropsWithChildren) {
             </ConfirmProvider>
         </TooltipProvider>
     );
+}
+
+/**
+ * Brings this browser in line with what the signed-in user saved on any
+ * device. The server's copy wins; a choice made here is saved as it is made.
+ */
+function useAdoptPreferences(props: SharedProps) {
+    const theme = props.user_preferences?.theme;
+    const timezone = props.user_preferences?.timezone;
+    useEffect(() => {
+        if (isTheme(theme) && theme !== getTheme()) setTheme(theme);
+    }, [theme]);
+    useEffect(() => {
+        if (isTimezone(timezone)) {
+            if (timezone !== getTimezone()) setTimezone(timezone);
+        } else {
+            adoptWorkspaceTimezone(props.default_timezone);
+        }
+    }, [timezone, props.default_timezone]);
+    useEffect(() => applyBrandColor(props.accent), [props.accent]);
 }

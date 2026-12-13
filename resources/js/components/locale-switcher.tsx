@@ -1,4 +1,3 @@
-import { router } from '@inertiajs/react';
 import { Check, Languages } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -8,23 +7,14 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getLocale, type Locale, localeOptions, setLocale, useLocale, useT } from '@/lib/i18n';
+import { localeOptions, useLocale, useT } from '@/lib/i18n';
+import { usePreferences } from '@/lib/preferences';
 import { cn } from '@/lib/utils';
-
-/**
- * Switches the UI language, then reloads the page's props: copy the server
- * wrote (notifications, flash) follows, and the server records the language
- * for mail sent later.
- */
-export async function switchLocale(locale: Locale) {
-    if (locale === getLocale()) return;
-    await setLocale(locale);
-    router.reload();
-}
 
 export function LocaleSwitcher({ className }: { className?: string }) {
     const t = useT();
     const locale = useLocale();
+    const { switchLocale } = usePreferences();
     const currentLabel = localeOptions.find((option) => option.id === locale)?.label ?? locale;
 
     return (

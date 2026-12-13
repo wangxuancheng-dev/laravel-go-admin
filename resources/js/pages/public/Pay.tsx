@@ -185,7 +185,7 @@ function CollectCheckout({
                         {logoUrl ? (
                             <img src={logoUrl} alt="" className="h-8 w-8 rounded-md object-contain" />
                         ) : (
-                            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
                                 {merchant.slice(0, 1).toUpperCase()}
                             </div>
                         )}

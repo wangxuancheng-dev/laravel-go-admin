@@ -1335,5 +1335,15 @@
     "New tenants": "新增租户",
     "API requests, all tenants": "API 请求（全部租户）",
     "Last 7 days": "近 7 天",
-    "Compared with the 7 days before": "与前 7 天相比"
+    "Compared with the 7 days before": "与前 7 天相比",
+    "Brand color": "品牌色",
+    "Neutral": "中性",
+    "Blue": "蓝",
+    "Indigo": "靛蓝",
+    "Violet": "紫",
+    "Emerald": "翠绿",
+    "Rose": "玫红",
+    "Orange": "橙",
+    "Accent color": "强调色",
+    "Follow workspace": "跟随工作区"
 }

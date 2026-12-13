@@ -15,7 +15,7 @@ export function Brand({
     const logo = logoUrl ? (
         <img src={logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain" />
     ) : (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-xs font-semibold text-white">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
             {mark}
         </div>
     );

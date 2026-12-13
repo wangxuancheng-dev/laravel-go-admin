@@ -169,7 +169,7 @@ function NavLink({
                 collapsed ? 'justify-center px-2' : 'gap-2 px-2',
                 nested && !collapsed && 'font-normal',
                 active
-                    ? 'bg-zinc-900/5 font-medium text-zinc-900 dark:bg-white/5 dark:text-zinc-50'
+                    ? 'bg-primary/10 font-medium text-zinc-900 dark:text-zinc-50 [&>svg]:text-primary'
                     : 'text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-50',
             )}
         >
@@ -233,9 +233,7 @@ function NavGroup({
                         title={label}
                         className={cn(
                             'h-8 w-full justify-center px-2',
-                            active
-                                ? 'bg-zinc-900/5 text-zinc-900 dark:bg-white/5 dark:text-zinc-50'
-                                : 'text-zinc-600 dark:text-zinc-400',
+                            active ? 'bg-primary/10 text-primary' : 'text-zinc-600 dark:text-zinc-400',
                         )}
                     >
                         {Icon ? <Icon aria-hidden="true" className="h-4 w-4" /> : <span>{label[0]}</span>}
