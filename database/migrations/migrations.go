@@ -33,6 +33,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_08_160000_create_tenant_identity_table", Run: createTenantIdentityTable},
 	{Name: "2026_12_13_100000_add_export_truncated", Run: addExportTruncated},
 	{Name: "2026_12_13_120000_add_user_display_preferences", Run: addUserDisplayPreferences},
+	{Name: "2026_12_13_130000_index_operation_logs_path", Run: indexOperationLogsPath},
 }
 
 var platform = []db.Migration{

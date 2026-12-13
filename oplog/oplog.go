@@ -50,6 +50,11 @@ func record(r *web.Request, res *web.Response, userID *int64) error {
 	}
 	if res != nil {
 		entry.Status = int64(res.Status)
+		// A form that fails validation redirects back like one that saved;
+		// record it as the 422 it is so the log doesn't read it as a change.
+		if entry.Status < 400 && len(r.Session().ErrorBags()) > 0 {
+			entry.Status = http.StatusUnprocessableEntity
+		}
 	}
 
 	return model.Create(r, &entry)

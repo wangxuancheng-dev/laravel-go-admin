@@ -36,6 +36,7 @@ import (
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/payments"
+	"app/oplog"
 )
 
 // notPlatformHost refuses hosts the platform already routes: its own host and
@@ -429,7 +430,13 @@ func Show(r *web.Request) *web.Response {
 		"plans":              features.Catalog(r),
 		"impersonation":      r.Session().Get("impersonation"),
 		"stripe_url":         stripeURL(tenant),
-		"all_tags":           inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		"history": inertia.Defer(func(ctx context.Context) ([]oplog.Entry, error) {
+			if !authz.Can(r, "logs.view") {
+				return []oplog.Entry{}, nil
+			}
+			return oplog.History(ctx, "/platform/tenants/"+strconv.FormatInt(tenant.ID, 10), oplog.HistoryLimit)
+		}),
+		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
 		"tenant_users": inertia.Optional(func(context.Context) ([]string, error) {
 			// Impersonation pickers need manage; viewers must not enumerate tenant emails.
 			if !authz.Can(r, "platform.tenants.manage") {

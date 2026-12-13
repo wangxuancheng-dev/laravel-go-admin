@@ -1,6 +1,7 @@
 package users
 
 import (
+	"context"
 	"errors"
 
 	"slices"
@@ -29,6 +30,7 @@ import (
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
+	"app/oplog"
 )
 
 type UserForm struct {
@@ -371,10 +373,20 @@ func form(r *web.Request, user *models.User) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("admin/users/Form", inertia.Props{
+	props := inertia.Props{
 		"user":                user,
 		"roles":               roles,
 		"departments":         depts,
 		"department_required": !departmentOptional(r),
-	})
+	}
+	if user != nil {
+		path := tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10))
+		props["history"] = inertia.Defer(func(ctx context.Context) ([]oplog.Entry, error) {
+			if !authz.Can(r, "logs.view") {
+				return []oplog.Entry{}, nil
+			}
+			return oplog.History(ctx, path, oplog.HistoryLimit)
+		})
+	}
+	return inertia.Render("admin/users/Form", props)
 }

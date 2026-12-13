@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ActivityHistory, type HistoryEntry, type HistoryLabels } from '@/components/activity-history';
 import { Page } from '@/components/page';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
@@ -59,6 +60,8 @@ type Props = {
     tenant_users?: string[];
     all_tags?: string[];
     stripe_url?: string;
+    /** Deferred: undefined while loading; empty without logs.view. */
+    history?: HistoryEntry[];
 };
 
 export default function TenantShow({
@@ -76,12 +79,14 @@ export default function TenantShow({
     tenant_users,
     all_tags: allTags,
     stripe_url: stripeURL,
+    history,
 }: Props) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const timezone = useTimezone();
     const confirm = useConfirm();
-    const manage = useCan()('platform.tenants.manage');
+    const can = useCan();
+    const manage = can('platform.tenants.manage');
     const { busy, visit, run, confirmThen } = useVisitLock();
     const [plan, setPlan] = useState(tenant.plan);
     const savedTrial = lastLocalDay(timezone, tenant.trial_ends_at);
@@ -736,6 +741,7 @@ export default function TenantShow({
                             )}
                         </CardContent>
                     </Card>
+                    {can('logs.view') ? <ActivityHistory entries={history} labels={tenantHistoryLabels} /> : null}
                 </div>
 
                 {manage && (
@@ -1136,3 +1142,22 @@ export default function TenantShow({
         </Page>
     );
 }
+
+const tenantHistoryLabels: HistoryLabels = {
+    'PUT ': 'Edited',
+    'PUT /plan': 'Changed plan',
+    'POST /suspension': 'Suspended the tenant',
+    'DELETE /suspension': 'Resumed the tenant',
+    'POST /operations': 'Queued an operation',
+    'PUT /database': 'Moved database',
+    'PUT /storage': 'Changed file storage',
+    'DELETE /storage': 'Reset file storage',
+    'POST /impersonation': 'Signed in as a tenant user',
+    'POST /invites': 'Created an invite',
+    'DELETE /invites/{id}': 'Revoked an invite',
+    'POST /domains/{id}/verify': 'Verified a domain',
+    'POST /wallet/adjustments': 'Adjusted wallet balance',
+    // Connection checks change nothing.
+    'POST /probe': null,
+    'POST /storage/probe': null,
+};
