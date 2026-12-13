@@ -18,6 +18,7 @@ const (
 	SecPasskeyLogin       = "passkey.login"
 	SecPasskeyFailed      = "passkey.failed"
 	SecBackupDownloaded   = "backup.downloaded"
+	SecPlatformOpsRun     = "platform.ops.run"
 )
 
 // SecEvents lists every Sec* event, in the order the security log filter
@@ -27,7 +28,7 @@ var SecEvents = []string{
 	SecTwoFactorChallenge, SecTwoFactorSuccess, SecTwoFactorFailed, SecTwoFactorCleared,
 	SecPasskeyRegister, SecPasskeyLogin, SecPasskeyFailed,
 	SecSessionsRevoked, SecUserDisabled, SecUserEnabled,
-	SecImpersonation, SecBackupDownloaded,
+	SecImpersonation, SecBackupDownloaded, SecPlatformOpsRun,
 }
 
 type SecurityLog struct {

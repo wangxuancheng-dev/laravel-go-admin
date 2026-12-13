@@ -334,6 +334,7 @@
     "user.disabled": "用户已停用",
     "user.enabled": "用户已启用",
     "backup.downloaded": "下载备份",
+    "platform.ops.run": "平台运维执行",
     "user.created": "用户创建",
     "export.ready": "导出就绪",
     "webhook.failed": "Webhook 失败",

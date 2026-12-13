@@ -30,7 +30,6 @@ import (
 const (
 	actionCacheClear   = "cache_clear"
 	actionQueueRestart = "queue_restart"
-	opsEvent           = "platform.ops.run"
 )
 
 type actionDef struct {
@@ -182,21 +181,21 @@ func Run(r *web.Request) *web.Response {
 	if runErr != nil {
 		meta["success"] = false
 		meta["error"] = runErr.Error()
-		seclog.FromRequest(r, opsEvent, &operator.ID, operator.Email, meta)
+		seclog.FromRequest(r, models.SecPlatformOpsRun, &operator.ID, operator.Email, meta)
 		i18n.Flash(r, "error", "ops.action_failed", "detail", runErr.Error())
 		return web.Redirect("/platform/ops")
 	}
 
 	meta["success"] = true
 	meta["output"] = i18n.En(done[0], done[1:]...)
-	seclog.FromRequest(r, opsEvent, &operator.ID, operator.Email, meta)
+	seclog.FromRequest(r, models.SecPlatformOpsRun, &operator.ID, operator.Email, meta)
 	i18n.Flash(r, "status", done[0], done[1:]...)
 	return web.Redirect("/platform/ops")
 }
 
 func recentRuns(r *web.Request) ([]runRow, error) {
 	logs, err := model.Query[models.SecurityLog]().
-		Where("event", "=", opsEvent).
+		Where("event", "=", models.SecPlatformOpsRun).
 		With("user").
 		OrderByDesc("id").
 		Limit(20).

@@ -39,7 +39,7 @@ func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
 	}
 
 	logs, err := model.Query[models.SecurityLog]().
-		Where("event", "=", "platform.ops.run").
+		Where("event", "=", models.SecPlatformOpsRun).
 		OrderByDesc("id").
 		Limit(5).
 		Get(client.Context())
@@ -47,7 +47,7 @@ func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(logs) < 2 {
-		t.Fatalf("security logs = %d, want at least 2 platform.ops.run rows", len(logs))
+		t.Fatalf("security logs = %d, want at least 2 %s rows", len(logs), models.SecPlatformOpsRun)
 	}
 
 	client.ActingAs(&admin).Get(platformURL + "/platform/ops").AssertOK().
