@@ -173,7 +173,7 @@ export default function UserForm({
                             )}
                             <IdCheckboxes
                                 label={t('Roles')}
-                                options={roles ?? []}
+                                options={roles}
                                 selected={form.data.role_ids}
                                 onChange={(ids) => form.setData('role_ids', ids)}
                                 error={form.errors.role_ids}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	"go.laravel.com/db"
@@ -98,9 +99,7 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 
 func payoutPending(ctx context.Context, provider *module.PaymentProvider, payout Payout, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
 	meta := decodeMeta(payout.Metadata)
-	for k, v := range in.Metadata {
-		meta[k] = v
-	}
+	maps.Copy(meta, in.Metadata)
 	result, err := provider.Payout(ctx, module.PaymentPayout{
 		ID:          payout.ID,
 		Provider:    payout.Provider,

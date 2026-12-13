@@ -22,17 +22,17 @@ type WalletBalance = { currency: string; scale: number; balance: number };
 
 type Props = {
     plan: PlanOption;
-    offers: PlanOption[] | null;
-    addons: AddonOption[] | null;
-    active_addons: AddonOption[] | null;
+    offers: PlanOption[];
+    addons: AddonOption[];
+    active_addons: AddonOption[];
     subscribed: boolean;
     tenant_managed: boolean;
     stripe_enabled: boolean;
     stripe_customer: string | null;
-    pay_options: PayOption[] | null;
-    pay_methods: PayMethod[] | null;
-    wallet_options: WalletOption[] | null;
-    wallet_balances: WalletBalance[] | null;
+    pay_options: PayOption[];
+    pay_methods: PayMethod[];
+    wallet_options: WalletOption[];
+    wallet_balances: WalletBalance[];
     trial_ends_at?: string | null;
     plan_expires_at?: string | null;
 };
@@ -114,14 +114,11 @@ export default function BillingIndex({
         );
     }
 
-    const canPay = tenant_managed && canManage && !subscribed && Boolean(pay_options?.length);
-    const canWalletPay = tenant_managed && canManage && !subscribed && Boolean(wallet_options?.length);
-    const showBalances = tenant_managed && Boolean(wallet_balances?.length);
+    const canPay = tenant_managed && canManage && !subscribed && pay_options.length > 0;
+    const canWalletPay = tenant_managed && canManage && !subscribed && wallet_options.length > 0;
+    const showBalances = tenant_managed && wallet_balances.length > 0;
     const showStripeCheckout =
-        tenant_managed &&
-        canManage &&
-        stripe_enabled &&
-        (Boolean(offers?.length) || (!subscribed && Boolean(addons?.length)));
+        tenant_managed && canManage && stripe_enabled && (offers.length > 0 || (!subscribed && addons.length > 0));
 
     return (
         <Page title={t('Billing')}>
@@ -141,7 +138,7 @@ export default function BillingIndex({
                             )}
                         </div>
                         <PlanDeadline planExpiresAt={planExpiresAt} trialEndsAt={trialEndsAt} />
-                        {active_addons?.length ? (
+                        {active_addons.length ? (
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('Add-ons')}</span>
                                 {active_addons.map((addon) => (
@@ -154,7 +151,7 @@ export default function BillingIndex({
                         {showBalances ? (
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('Balance')}</span>
-                                {(wallet_balances ?? []).map((account) => (
+                                {wallet_balances.map((account) => (
                                     <Badge key={`${account.currency}:${account.scale}`} variant="outline">
                                         {formatAmount(account.balance, account.scale, account.currency)}
                                     </Badge>
@@ -181,7 +178,7 @@ export default function BillingIndex({
                             <CardTitle>{t('Subscribe with Stripe')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {!subscribed && addons?.length ? (
+                            {!subscribed && addons.length ? (
                                 <div className="space-y-2">
                                     <div className="text-sm font-medium">{t('Add-ons')}</div>
                                     {addons.map((addon) => (
@@ -203,7 +200,7 @@ export default function BillingIndex({
                                     ))}
                                 </div>
                             ) : null}
-                            {offers?.length ? (
+                            {offers.length ? (
                                 <div className="flex flex-wrap gap-3">
                                     {offers.map((offer) => (
                                         <Button
@@ -227,8 +224,8 @@ export default function BillingIndex({
                             <CardTitle>{t('Pay for a plan')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {(pay_methods ?? []).map((method) => {
-                                const options = (pay_options ?? []).filter(
+                            {pay_methods.map((method) => {
+                                const options = pay_options.filter(
                                     (o) => o.currency.toLowerCase() === method.currency.toLowerCase(),
                                 );
                                 if (!options.length) return null;
@@ -262,7 +259,7 @@ export default function BillingIndex({
                             <CardTitle>{t('Pay with balance')}</CardTitle>
                         </CardHeader>
                         <CardContent className="flex flex-wrap gap-3">
-                            {(wallet_options ?? []).map((option) => (
+                            {wallet_options.map((option) => (
                                 <Button
                                     key={`wallet:${option.slug}:${option.scale}`}
                                     variant={plan.slug === option.slug ? 'outline' : 'default'}

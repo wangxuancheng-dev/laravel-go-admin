@@ -163,11 +163,11 @@ func drawLogoStamp(canvas *image.RGBA, logo image.Image, tiled bool) {
 // has no CJK glyphs, so Chinese text needs one; the Docker image ships one.
 var stampFont = sync.OnceValue(func() *opentype.Font {
 	if path := strings.TrimSpace(os.Getenv("WATERMARK_FONT")); path != "" {
-		if f, err := parseFontFile(path); err == nil {
+		f, err := parseFontFile(path)
+		if err == nil {
 			return f
-		} else {
-			slog.Warn("WATERMARK_FONT can't be read; using the built-in Latin font.", "path", path, "error", err)
 		}
+		slog.Warn("WATERMARK_FONT can't be read; using the built-in Latin font.", "path", path, "error", err)
 	}
 	f, _ := opentype.Parse(goregular.TTF)
 	return f

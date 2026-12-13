@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"go.laravel.com/db"
@@ -241,9 +242,7 @@ func sealForm(ctx context.Context, form credentialForm, existing CredentialConfi
 	declared := ProviderCredentialFields(form.Provider)
 	cfg := CredentialConfig{}
 	if existing != nil {
-		for k, v := range existing {
-			cfg[k] = v
-		}
+		maps.Copy(cfg, existing)
 	}
 	if len(declared) == 0 {
 		// Stripe-style: no DB merchant fields.

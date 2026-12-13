@@ -117,14 +117,14 @@ export default function CredentialsIndex({
 
     function startEdit(row: Credential) {
         setEditingId(row.id);
-        setSecretsSet(row.secrets_set ?? []);
+        setSecretsSet(row.secrets_set);
         const defs = providerByName.get(row.provider)?.fields ?? [];
         const fields = emptyFields(defs);
         for (const def of defs) {
             if (def.secret) {
                 fields[def.key] = '';
             } else {
-                fields[def.key] = row.fields?.[def.key] ?? '';
+                fields[def.key] = row.fields[def.key] ?? '';
             }
         }
         form.setData({

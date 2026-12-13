@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"maps"
 	"slices"
 
 	laravel "go.laravel.com"
@@ -252,13 +253,11 @@ func share(r *web.Request) (inertia.Props, error) {
 		"auth":                 map[string]any{"user": nil, "permissions": []string{}},
 		"user_preferences":     map[string]string{"theme": "", "accent": "", "timezone": ""},
 	}
-	if shared, err := module.Share(r); err != nil {
+	shared, err := module.Share(r)
+	if err != nil {
 		return nil, err
-	} else {
-		for k, v := range shared {
-			props[k] = v
-		}
 	}
+	maps.Copy(props, shared)
 
 	// accent is the colour the page wears: the workspace's brand colour, or
 	// the user's own pick. app.html writes it onto <html> for the first paint.

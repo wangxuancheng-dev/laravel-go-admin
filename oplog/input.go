@@ -196,9 +196,7 @@ func multipartMap(raw []byte, boundary string) map[string]any {
 		values.Add(name, string(value))
 	}
 	data := nestForm(values)
-	for name, meta := range files {
-		data[name] = meta
-	}
+	maps.Copy(data, files)
 	if len(data) == 0 {
 		return nil
 	}

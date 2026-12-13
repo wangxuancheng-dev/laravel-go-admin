@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -282,9 +283,7 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		"account_no":   strings.TrimSpace(row.AccountNo),
 		"account_name": strings.TrimSpace(row.AccountName),
 	}
-	for k, v := range banks {
-		params[k] = v
-	}
+	maps.Copy(params, banks)
 	idempotencyKey := fmt.Sprintf("withdrawal:%d", row.ID)
 	latest, err := model.Query[payments.Payout]().
 		Where("source", "=", "wallet_withdrawal").

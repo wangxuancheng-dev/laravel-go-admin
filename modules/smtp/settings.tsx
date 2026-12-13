@@ -78,7 +78,7 @@ export default function MailServerForm({
     const can = useCan();
     const base = useBase();
     const editable = can('settings.manage') && can('security.manage');
-    const initial = (servers?.length ? servers.map(toDraft) : [blankServer()]).slice(0, maxServers);
+    const initial = (servers.length > 0 ? servers.map(toDraft) : [blankServer()]).slice(0, maxServers);
     const form = useForm<{ servers: ServerDraft[] }>({ servers: initial });
     const [testing, setTesting] = useState<number | null>(null);
 

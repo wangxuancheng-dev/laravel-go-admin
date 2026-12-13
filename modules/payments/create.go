@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 
 	"go.laravel.com/db"
@@ -87,9 +88,7 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 
 func checkoutPending(ctx context.Context, provider *module.PaymentProvider, payment Payment, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
 	meta := decodeMeta(payment.Metadata)
-	for k, v := range in.Metadata {
-		meta[k] = v
-	}
+	maps.Copy(meta, in.Metadata)
 	result, err := provider.Checkout(ctx, module.PaymentCheckout{
 		ID:         payment.ID,
 		Provider:   payment.Provider,

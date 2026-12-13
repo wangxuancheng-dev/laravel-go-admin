@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -250,12 +251,7 @@ func providerAllowsDirection(provider, direction string) bool {
 	if len(p.Capabilities) == 0 {
 		return true
 	}
-	for _, c := range p.Capabilities {
-		if c == direction {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.Capabilities, direction)
 }
 
 func ProductDestroy(r *web.Request) *web.Response {

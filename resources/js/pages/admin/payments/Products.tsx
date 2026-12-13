@@ -119,7 +119,7 @@ export default function ProductsIndex({
         min_amount: Number(data.min_amount),
         max_amount: Number(data.max_amount),
         requires_bank: data.requires_bank,
-        params: (data.params ?? []).filter((p) => (p?.key ?? '').trim() !== ''),
+        params: data.params.filter((p) => p.key.trim() !== ''),
         status: data.status,
     }));
 
@@ -174,7 +174,7 @@ export default function ProductsIndex({
             min_amount: row.min_amount ? String(row.min_amount) : '',
             max_amount: row.max_amount ? String(row.max_amount) : '',
             requires_bank: row.requires_bank,
-            params: row.param_pairs?.length ? row.param_pairs : [{ key: '', value: '' }],
+            params: row.param_pairs.length > 0 ? row.param_pairs : [{ key: '', value: '' }],
             status: row.status,
         });
         form.clearErrors();

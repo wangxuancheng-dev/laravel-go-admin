@@ -15,7 +15,7 @@ export default function MemberResetPassword({
     const t = useT();
     const form = useForm({
         token,
-        email: email ?? '',
+        email,
         password: '',
         password_confirmation: '',
     });

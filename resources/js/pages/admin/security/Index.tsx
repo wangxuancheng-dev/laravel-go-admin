@@ -175,7 +175,7 @@ export default function SecurityLogsIndex({
                 </ListFilters>
                 <DataTable
                     columns={columns}
-                    data={logs.data ?? []}
+                    data={logs.data}
                     onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No results.') })}

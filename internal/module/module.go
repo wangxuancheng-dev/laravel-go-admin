@@ -5,6 +5,7 @@ package module
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	laravel "go.laravel.com"
@@ -262,9 +263,7 @@ func Share(r *web.Request) (inertia.Props, error) {
 		if err != nil {
 			return nil, err
 		}
-		for k, v := range part {
-			props[k] = v
-		}
+		maps.Copy(props, part)
 	}
 	return props, nil
 }

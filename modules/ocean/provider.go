@@ -2,6 +2,7 @@ package ocean
 
 import (
 	"context"
+	"maps"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -296,8 +297,6 @@ func toQueryResult(result oceanplugin.QueryResult) module.PaymentQueryResult {
 
 func cloneParams(in map[string]string) map[string]string {
 	out := make(map[string]string, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
+	maps.Copy(out, in)
 	return out
 }

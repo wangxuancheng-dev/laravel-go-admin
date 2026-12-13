@@ -20,7 +20,7 @@ export default function RoleForm({
 }: {
     role: Role | null;
     permissions: Permission[];
-    data_scopes?: DataScope[] | null;
+    data_scopes: DataScope[];
 }) {
     const base = useBase();
     const t = useT();
@@ -34,7 +34,7 @@ export default function RoleForm({
         permission_ids: role?.permissions?.map(({ id }) => id) ?? [],
     });
     useUnsavedChanges(form.isDirty && !form.processing);
-    const groups = Object.entries(Object.groupBy(permissions ?? [], (permission) => permission.group || 'Other'));
+    const groups = Object.entries(Object.groupBy(permissions, (permission) => permission.group || 'Other'));
     const selected = new Set(form.data.permission_ids);
 
     function toggle(ids: number[], checked: boolean) {
@@ -78,7 +78,7 @@ export default function RoleForm({
                             onChange={(e) => form.setData('description', e.target.value)}
                             error={form.errors.description}
                         />
-                        {data_scopes && !isAdmin && (
+                        {data_scopes.length > 0 && !isAdmin && (
                             <RadioField
                                 id="data_scope"
                                 label={t('Data scope')}

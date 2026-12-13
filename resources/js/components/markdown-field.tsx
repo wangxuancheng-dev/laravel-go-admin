@@ -144,7 +144,7 @@ export function MarkdownField({
 
     function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
         if (!canUpload || disabled) return;
-        const files = [...(event.clipboardData.files ?? [])].filter((file) => file.type.startsWith('image/'));
+        const files = [...event.clipboardData.files].filter((file) => file.type.startsWith('image/'));
         if (!files.length) return;
         event.preventDefault();
         void handleImageFiles(files);

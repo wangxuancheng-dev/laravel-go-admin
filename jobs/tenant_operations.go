@@ -159,10 +159,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 		status = models.OperationFailed
 		message = i18n.TextOf(runErr)
 	}
-	if err := finishOperation(ctx, &op, status, message); err != nil {
-		return err
-	}
-	return nil
+	return finishOperation(ctx, &op, status, message)
 }
 
 func finishOperation(ctx context.Context, op *models.TenantOperation, status string, message i18n.Text) error {

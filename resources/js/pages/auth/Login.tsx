@@ -26,9 +26,9 @@ type LoginProps = SharedProps & {
     captcha_driver?: string;
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
-    social_providers?: string[];
+    social_providers: string[];
     social_provider_labels?: Record<string, string>;
-    sections?: Section[];
+    sections: Section[];
 };
 
 function providerLabel(provider: string, labels?: Record<string, string>): string {
@@ -51,7 +51,7 @@ export default function Login() {
         captcha_token: '',
     });
 
-    const socialProviders = props.social_providers ?? [];
+    const socialProviders = props.social_providers;
     const emailReady = form.data.email.trim().length > 0;
     const showAltSignIn = socialProviders.length > 0 || emailReady;
 
@@ -213,7 +213,7 @@ export default function Login() {
                         ) : null}
                     </div>
                 </div>
-                <ModuleSections page="login" sections={props.sections ?? []} />
+                <ModuleSections page="login" sections={props.sections} />
             </AuthShell>
         </>
     );

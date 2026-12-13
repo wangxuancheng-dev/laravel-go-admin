@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -46,9 +47,7 @@ var provider = module.PaymentProvider{
 // still reads (merchant_sn / api_secret / alipay_public_key).
 func mapCredential(cfg map[string]string) map[string]string {
 	out := map[string]string{}
-	for k, v := range cfg {
-		out[k] = v
-	}
+	maps.Copy(out, cfg)
 	if v := strings.TrimSpace(cfg["app_id"]); v != "" {
 		out["app_id"] = v
 		if strings.TrimSpace(out["merchant_sn"]) == "" {

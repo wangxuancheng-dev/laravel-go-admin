@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"encoding/json"
+	"maps"
 
 	"go.laravel.com/crypt"
 
@@ -42,20 +43,14 @@ func OpenConfig(ctx context.Context, sealed string) (CredentialConfig, error) {
 // Mapping comes from the registered PaymentProvider; unknown providers copy as-is.
 func ProviderParams(provider string, cfg CredentialConfig, base map[string]string) map[string]string {
 	out := map[string]string{}
-	for k, v := range base {
-		out[k] = v
-	}
+	maps.Copy(out, base)
 	mapped := map[string]string{}
 	if p := module.PaymentProviderNamed(provider); p != nil && p.MapCredential != nil {
 		mapped = p.MapCredential(cfg)
 	} else {
-		for k, v := range cfg {
-			mapped[k] = v
-		}
+		maps.Copy(mapped, cfg)
 	}
-	for k, v := range mapped {
-		out[k] = v
-	}
+	maps.Copy(out, mapped)
 	return out
 }
 

@@ -3,6 +3,7 @@ package payments
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/google/uuid"
@@ -86,9 +87,7 @@ func PublicCollectStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	for k, v := range banks {
-		params[k] = v
-	}
+	maps.Copy(params, banks)
 	meta := ClientMetadata(form.Metadata)
 	idem := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	if idem == "" {
@@ -233,9 +232,7 @@ func collectWithLoaded(ctx context.Context, productSource string, product Produc
 // the caller's echo map is never mutated.
 func attachProductMeta(in map[string]string, productID int64, productSource string) map[string]string {
 	out := map[string]string{}
-	for k, v := range in {
-		out[k] = v
-	}
+	maps.Copy(out, in)
 	out["product_id"] = formatInt64(productID)
 	out["product_source"] = productSource
 	return out

@@ -236,7 +236,7 @@ export default function LogsIndex({
                 </ListFilters>
                 <DataTable
                     columns={columns}
-                    data={logs.data ?? []}
+                    data={logs.data}
                     onRefresh={list.refresh}
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No results.') })}

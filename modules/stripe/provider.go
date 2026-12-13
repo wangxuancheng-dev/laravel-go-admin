@@ -3,6 +3,7 @@ package stripe
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -43,9 +44,7 @@ var provider = module.PaymentProvider{
 
 func mapCredential(cfg map[string]string) map[string]string {
 	out := map[string]string{}
-	for k, v := range cfg {
-		out[k] = v
-	}
+	maps.Copy(out, cfg)
 	return out
 }
 
