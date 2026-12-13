@@ -98,15 +98,10 @@ export function DataTable<T>({
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
         settingsKey ? readStoredVisibility(settingsKey) : {},
     );
-    const [columnWidths, setColumnWidths] = useState<ColumnWidths>(() =>
-        settingsKey ? readStoredWidths(settingsKey) : {},
-    );
-    const widthsRef = useRef(columnWidths);
-    widthsRef.current = columnWidths;
+    const widths = useColumnWidths(settingsKey);
 
     useEffect(() => {
         setColumnVisibility(settingsKey ? readStoredVisibility(settingsKey) : {});
-        setColumnWidths(settingsKey ? readStoredWidths(settingsKey) : {});
     }, [settingsKey]);
 
     const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
@@ -117,23 +112,9 @@ export function DataTable<T>({
         });
     };
 
-    function resizeColumn(id: string, width: number | null) {
-        setColumnWidths((prev) => {
-            const next = { ...prev };
-            if (width === null) delete next[id];
-            else next[id] = width;
-            return next;
-        });
-    }
-
-    function saveWidths(widths: ColumnWidths = widthsRef.current) {
-        if (settingsKey) writeStoredWidths(settingsKey, widths);
-    }
-
     function resetColumns() {
         onColumnVisibilityChange({});
-        setColumnWidths({});
-        saveWidths({});
+        widths.clear();
     }
 
     const table = useReactTable({
@@ -183,7 +164,7 @@ export function DataTable<T>({
                                 <DisplayMenu
                                     table={table}
                                     density={density}
-                                    resized={Object.keys(columnWidths).length > 0}
+                                    resized={Object.keys(widths.current).length > 0}
                                     onReset={resetColumns}
                                 />
                             ) : null}
@@ -254,7 +235,7 @@ export function DataTable<T>({
                                                                   : 'none'
                                                             : undefined
                                                     }
-                                                    style={widthStyle(columnWidths[id])}
+                                                    style={widthStyle(widths.current[id])}
                                                     className={cn(
                                                         'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)] dark:bg-zinc-900 dark:shadow-[inset_0_-1px_0_var(--color-zinc-800)]',
                                                         compact && 'h-8',
@@ -277,14 +258,9 @@ export function DataTable<T>({
                                                     )}
                                                     {isLockedColumn(id) ? null : (
                                                         <ResizeHandle
-                                                            onResize={(width) => resizeColumn(id, width)}
-                                                            onCommit={() => saveWidths()}
-                                                            onReset={() => {
-                                                                const next = { ...widthsRef.current };
-                                                                delete next[id];
-                                                                resizeColumn(id, null);
-                                                                saveWidths(next);
-                                                            }}
+                                                            onResize={(width) => widths.resize(id, width)}
+                                                            onCommit={widths.save}
+                                                            onReset={() => widths.clear(id)}
                                                         />
                                                     )}
                                                 </TableHead>
@@ -303,7 +279,7 @@ export function DataTable<T>({
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell
                                                 key={cell.id}
-                                                style={widthStyle(columnWidths[cell.column.id])}
+                                                style={widthStyle(widths.current[cell.column.id])}
                                                 className={cn(
                                                     compact && 'px-3 py-1.5',
                                                     pinned(cell.column.id),
@@ -363,6 +339,39 @@ function writeStoredWidths(key: string, widths: ColumnWidths) {
 
 function widthStyle(width: number | undefined): CSSProperties | undefined {
     return width ? { width, minWidth: width, maxWidth: width } : undefined;
+}
+
+/**
+ * Column widths the user dragged, remembered under key. resize follows the
+ * pointer without writing storage; save stores the result when the drag ends.
+ */
+function useColumnWidths(key: string | undefined) {
+    const [current, setCurrent] = useState<ColumnWidths>(() => (key ? readStoredWidths(key) : {}));
+    const latest = useRef(current);
+
+    function apply(next: ColumnWidths) {
+        latest.current = next;
+        setCurrent(next);
+    }
+
+    function save() {
+        if (key) writeStoredWidths(key, latest.current);
+    }
+
+    useEffect(() => apply(key ? readStoredWidths(key) : {}), [key]);
+
+    return {
+        current,
+        resize: (id: string, width: number) => apply({ ...latest.current, [id]: width }),
+        save,
+        /** Forgets one column's width, or every column's. */
+        clear: (id?: string) => {
+            const next = { ...latest.current };
+            if (id) delete next[id];
+            apply(id ? next : {});
+            save();
+        },
+    };
 }
 
 /** Drag the header's right edge to set a width; double-click returns it to auto. */

@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { BackToTop } from '@/components/back-to-top';
+import { ColorSwatches } from '@/components/color-swatches';
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
-import { applyBrandColor, brandColors } from '@/lib/brand';
+import { applyBrandColor } from '@/lib/brand';
 import { localeOptions, useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { scrollMainToId } from '@/lib/scroll-main';
@@ -491,29 +492,7 @@ function BrandColorField({
     return (
         <div className="space-y-2">
             <Label id="brand_color_label">{t('Brand color')}</Label>
-            <div role="radiogroup" aria-labelledby="brand_color_label" className="flex flex-wrap gap-2">
-                {brandColors.map((color) => {
-                    const checked = value === color.id;
-                    return (
-                        <button
-                            key={color.id || 'neutral'}
-                            type="button"
-                            role="radio"
-                            aria-checked={checked}
-                            aria-label={t(color.label)}
-                            title={t(color.label)}
-                            disabled={disabled}
-                            onClick={() => onChange(color.id)}
-                            className={cn(
-                                'flex size-8 items-center justify-center rounded-full border-2 transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-                                checked ? 'border-zinc-900 dark:border-zinc-50' : 'border-transparent',
-                            )}
-                        >
-                            <span className={cn('size-6 rounded-full', color.swatch)} />
-                        </button>
-                    );
-                })}
-            </div>
+            <ColorSwatches aria-labelledby="brand_color_label" value={value} disabled={disabled} onChange={onChange} />
             {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
         </div>
     );

@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { ColorSwatches } from '@/components/color-swatches';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -11,7 +12,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { brandColors } from '@/lib/brand';
 import { useT } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { useTheme, type Theme } from '@/lib/theme';
@@ -88,28 +88,14 @@ function AccentPicker({ saved, onChoose }: { saved: string; onChoose: (accent: s
                 <span className="flex-1">{t('Follow workspace')}</span>
                 <Check className={cn('h-4 w-4', accent === '' ? 'opacity-100' : 'opacity-0')} />
             </DropdownMenuItem>
-            <div role="radiogroup" aria-label={t('Accent color')} className="flex flex-wrap gap-1 px-2 pt-1 pb-2">
-                {brandColors.map((color) => {
-                    const id = color.id || 'neutral';
-                    const checked = accent === id;
-                    return (
-                        <button
-                            key={id}
-                            type="button"
-                            role="radio"
-                            aria-checked={checked}
-                            aria-label={t(color.label)}
-                            title={t(color.label)}
-                            onClick={() => choose(id)}
-                            className={cn(
-                                'flex size-6 items-center justify-center rounded-full border-2 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none',
-                                checked ? 'border-zinc-900 dark:border-zinc-50' : 'border-transparent',
-                            )}
-                        >
-                            <span className={cn('size-4 rounded-full', color.swatch)} />
-                        </button>
-                    );
-                })}
+            <div className="px-2 pt-1 pb-2">
+                <ColorSwatches
+                    size="sm"
+                    aria-label={t('Accent color')}
+                    // The user's 'neutral' is the swatch with id ''; '' here means following the workspace.
+                    value={accent === '' ? null : accent === 'neutral' ? '' : accent}
+                    onChange={(id) => choose(id || 'neutral')}
+                />
             </div>
         </>
     );

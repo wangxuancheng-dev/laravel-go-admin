@@ -11,6 +11,7 @@ import (
 	"app/internal/clocktz"
 	"app/models"
 	"app/modules/media"
+	"app/modules/settings"
 )
 
 var catalogEntry = regexp.MustCompile(`(?m)^\s+'?([A-Za-z_+-]+(?:/[A-Za-z_+-]+)*)'?: \{ label:`)
@@ -96,5 +97,39 @@ func TestMediaChunkSizeMatchesClient(t *testing.T) {
 	kb, _ := strconv.Atoi(string(m[1]))
 	if kb*1024 != media.ClientChunkBytes {
 		t.Fatalf("media-upload.ts sends %d KB parts; media.ClientChunkBytes is %d KB", kb, media.ClientChunkBytes/1024)
+	}
+}
+
+var (
+	brandColorItem  = regexp.MustCompile(`\{ id: '([a-z]+)', label:`)
+	accentLightRule = regexp.MustCompile(`:root\[data-accent='([a-z]+)'\]`)
+	accentDarkRule  = regexp.MustCompile(`:root\.dark\[data-accent='([a-z]+)'\]`)
+)
+
+// A brand colour the server accepts but the UI doesn't offer, or that
+// app.css gives no shades, saves fine and then leaves the console neutral.
+func TestBrandColorsMatchTheUIAndStylesheet(t *testing.T) {
+	root := moduleRoot(t)
+	want := slices.Sorted(slices.Values(settings.BrandColors))
+	for _, source := range []struct {
+		file    string
+		pattern *regexp.Regexp
+	}{
+		{filepath.Join("resources", "js", "lib", "brand.ts"), brandColorItem},
+		{filepath.Join("resources", "css", "app.css"), accentLightRule},
+		{filepath.Join("resources", "css", "app.css"), accentDarkRule},
+	} {
+		src, err := os.ReadFile(filepath.Join(root, source.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, m := range source.pattern.FindAllStringSubmatch(string(src), -1) {
+			got = append(got, m[1])
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s (%s) lists %v; settings.BrandColors lists %v", source.file, source.pattern, got, want)
+		}
 	}
 }
