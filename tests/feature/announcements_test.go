@@ -48,8 +48,8 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 	client.AssertDatabaseHas("notifications", db.Values{
 		"user_id": editor.ID,
 		"type":    models.NotifyAnnouncementPublished,
-		"title":   "Maintenance",
-		"body":    "Tonight",
+		"title":   i18n.Literal("Maintenance"),
+		"body":    i18n.Literal("Tonight"),
 		"href":    announcementPath(posted),
 	})
 	client.ActingAs(&editor).Get(announcementPath(posted)).
@@ -67,11 +67,11 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 	}
 	as.Put(announcementPath(draft), url.Values{"title": {"Draft"}, "body": {"Now live"}, "published": {"1"}}).
 		AssertRedirect("/announcements")
-	client.AssertDatabaseHas("notifications", db.Values{"user_id": editor.ID, "title": "Draft"})
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": editor.ID, "title": i18n.Literal("Draft")})
 
 	as.Put(announcementPath(draft), url.Values{"title": {"Draft"}, "body": {"Edited"}, "published": {"1"}}).
 		AssertRedirect("/announcements")
-	count, err := model.Query[models.Notification]().Where("user_id", "=", editor.ID).Where("title", "=", "Draft").Count(client.Context())
+	count, err := model.Query[models.Notification]().Where("user_id", "=", editor.ID).Where("title", "=", i18n.Literal("Draft")).Count(client.Context())
 	if err != nil || count != 1 {
 		t.Fatalf("count=%d err=%v", count, err)
 	}

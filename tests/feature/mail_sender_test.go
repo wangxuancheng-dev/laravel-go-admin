@@ -9,9 +9,11 @@ import (
 	"go.laravel.com/mailtest"
 
 	"app/actions"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/settings"
+	"app/notifications"
 	"app/tests"
 )
 
@@ -37,7 +39,7 @@ func TestWorkspaceEmailComesFromItsNameAndRepliesToItsSupportEmail(t *testing.T)
 	}
 
 	client.Post("/forgot-password", url.Values{"email": {user.Email}}).AssertRedirect("/")
-	if err := actions.NotifyUser(client.Context(), user.ID, "welcome", "Welcome", "Your account is ready."); err != nil {
+	if err := actions.NotifyUser(client.Context(), user.ID, notifications.Notice{Type: "welcome", Title: i18n.Literal("Welcome"), Body: i18n.Literal("Your account is ready.")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -89,7 +91,7 @@ func TestOnlyTenantEmailCarriesTheTenantsName(t *testing.T) {
 
 	client.Post(acmeURL+"/forgot-password", url.Values{"email": {"owner@acme.test"}})
 	client.Post(platformURL+"/forgot-password", url.Values{"email": {"ops@example.com"}})
-	err = actions.NotifyUsersWith(tenancy.Platform(acmeCtx), "platform.tenants.manage", models.NotifyPlanEnding, "Plan ending soon", "Acme's plan ends soon.")
+	err = actions.NotifyUsersWith(tenancy.Platform(acmeCtx), "platform.tenants.manage", notifications.Notice{Type: models.NotifyPlanEnding, Title: i18n.Literal("Plan ending soon"), Body: i18n.Literal("Acme's plan ends soon.")})
 	if err != nil {
 		t.Fatal(err)
 	}

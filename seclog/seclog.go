@@ -11,7 +11,10 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
+	"app/internal/i18n"
 	"app/models"
+	"app/notifications"
 )
 
 // Record writes a security log row. Failures are logged but never break the request.
@@ -38,6 +41,27 @@ func Record(ctx context.Context, event string, userID *int64, email, ip, ua stri
 	if err := model.Create(ctx, &entry); err != nil {
 		slog.ErrorContext(ctx, "Security log couldn't be written.", "error", err, "event", event)
 	}
+	if alert, ok := ownerAlerts[event]; ok && userID != nil {
+		err := actions.NotifyUser(ctx, *userID, notifications.Notice{
+			Type: models.NotifySecurity, Title: i18n.Key("notify.security_title"), Body: alert.body, Href: alert.href,
+		})
+		if err != nil {
+			slog.ErrorContext(ctx, "Security notice couldn't be sent.", "error", err, "event", event)
+		}
+	}
+}
+
+// ownerAlerts are the changes to an account its owner is told about, so a
+// change they didn't make doesn't go unnoticed.
+var ownerAlerts = map[string]struct {
+	body i18n.Text
+	href string
+}{
+	models.SecPasskeyRegister:  {i18n.Key("notify.security_passkey_added"), "/profile"},
+	models.SecTwoFactorCleared: {i18n.Key("notify.security_two_factor_cleared"), "/profile"},
+	models.SecSessionsRevoked:  {i18n.Key("notify.security_sessions_revoked"), ""},
+	models.SecUserDisabled:     {i18n.Key("notify.security_account_disabled"), ""},
+	models.SecUserEnabled:      {i18n.Key("notify.security_account_enabled"), ""},
 }
 
 // FromRequest records using common request fields.

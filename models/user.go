@@ -16,6 +16,7 @@ type User struct {
 	Name                   string                     `json:"name"`
 	Email                  string                     `json:"email"`
 	Avatar                 *string                    `json:"avatar"`
+	Locale                 *string                    `json:"-"` // language last used in the console; jobs write mail in it
 	EmailVerifiedAt        *time.Time                 `json:"email_verified_at"`
 	Password               string                     `json:"-"`
 	RememberToken          *string                    `json:"-"`

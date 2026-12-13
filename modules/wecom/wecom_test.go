@@ -243,7 +243,7 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 		"alerts":  []map[string]any{{"alert": models.NotifyPlanEnding, "webhook": billingHook}},
 	}).AssertRedirect("/settings")
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(1)
 	if sent := api.Sent()[0]; sent.URL != billingHook {
 		t.Fatalf("posted to %s, want the billing group", sent.URL)
@@ -262,8 +262,8 @@ func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	}
 	api := wecomAccepts(client)
 
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "acme ends soon")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, i18n.Literal("Tenant operation failed"), i18n.Literal("backup on acme failed"))
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("acme ends soon"))
 
 	sent := api.Sent()
 	if len(sent) != 2 || sent[0].URL != opsHook || sent[1].URL != wecomHook {

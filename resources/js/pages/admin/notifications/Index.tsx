@@ -36,7 +36,7 @@ export default function NotificationsIndex({ notifications }: { notifications: N
                 cell: ({ row }) => {
                     const item = row.original;
                     const href = notificationHref(item);
-                    const label = t(item.title);
+                    const label = item.title;
                     if (!href) return label;
                     return (
                         <Link href={`${base}${href}`} className="font-medium hover:underline">
@@ -48,7 +48,7 @@ export default function NotificationsIndex({ notifications }: { notifications: N
             columnHelper.accessor('body', {
                 header: t('Message'),
                 cell: (info) => (
-                    <span className="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{t(info.getValue())}</span>
+                    <span className="line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{info.getValue()}</span>
                 ),
             }),
             columnHelper.accessor('read_at', {

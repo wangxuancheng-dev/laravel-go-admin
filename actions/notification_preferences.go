@@ -9,6 +9,7 @@ import (
 
 	"app/internal/softdelete"
 	"app/models"
+	"app/notifications"
 )
 
 // PreferenceFor returns mail/in_app flags for an event (defaults both true).
@@ -72,31 +73,26 @@ func ListPreferences(ctx context.Context, userID int64, events []string) ([]mode
 	return out, nil
 }
 
-// NotifyUserPreferred respects per-event mail / in-app preferences.
-func NotifyUserPreferred(ctx context.Context, userID int64, typ, title, body string) error {
-	return NotifyUserPreferredHref(ctx, userID, typ, title, body, "")
-}
-
-// NotifyUserPreferredHref is NotifyUserPreferred with an optional console path
-// to the full record when body is only an excerpt.
-func NotifyUserPreferredHref(ctx context.Context, userID int64, typ, title, body, href string) error {
-	mailOn, inApp, err := PreferenceFor(ctx, userID, typ)
+// NotifyUser sends n to the user the way their preferences for n.Type ask:
+// by mail, in the app, both or neither (both when they set none).
+func NotifyUser(ctx context.Context, userID int64, n notifications.Notice) error {
+	mailOn, inApp, err := PreferenceFor(ctx, userID, n.Type)
 	if err != nil {
 		return err
 	}
-	return notify(ctx, userID, typ, title, body, href, mailOn, inApp)
+	return notify(ctx, userID, n, mailOn, inApp)
 }
 
 // NotifyUsersWith notifies, by their preferences, every live user in ctx's
 // database who holds permission (admins hold them all). One user's failure
 // doesn't stop the rest.
-func NotifyUsersWith(ctx context.Context, permission, typ, title, body string) error {
-	return NotifyUsersWithHref(ctx, permission, typ, title, body, "")
+func NotifyUsersWith(ctx context.Context, permission string, n notifications.Notice) error {
+	return NotifyOthersWith(ctx, 0, permission, n)
 }
 
-// NotifyUsersWithHref is NotifyUsersWith with an optional console path for the
-// full record behind an excerpt body.
-func NotifyUsersWithHref(ctx context.Context, permission, typ, title, body, href string) error {
+// NotifyOthersWith is NotifyUsersWith leaving out actorID, the person who did
+// what the notice reports.
+func NotifyOthersWith(ctx context.Context, actorID int64, permission string, n notifications.Notice) error {
 	users, err := model.Query[models.User]().
 		Scope(softdelete.Alive[models.User]).
 		WhereHas("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
@@ -109,7 +105,9 @@ func NotifyUsersWithHref(ctx context.Context, permission, typ, title, body, href
 	}
 	var errs []error
 	for _, user := range users {
-		errs = append(errs, NotifyUserPreferredHref(ctx, user.ID, typ, title, body, href))
+		if user.ID != actorID {
+			errs = append(errs, NotifyUser(ctx, user.ID, n))
+		}
 	}
 	return errors.Join(errs...)
 }

@@ -123,11 +123,11 @@ func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := feishuAccepts(client)
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 
 	api.AssertSentCount(1)
 	if got := postedTitle(t, api.Sent()[0]); got != "Plan ending soon" {
@@ -178,7 +178,7 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 	}).AssertRedirect("/settings")
 	client.AssertDatabaseMissing("settings", db.Values{"key": feishu.KeyBotSecret + "." + models.NotifyPlanEnding, "value": "billing-secret"})
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(1)
 	if sent := api.Sent()[0]; sent.URL != billingHook {
 		t.Fatalf("posted to %s, want the billing group", sent.URL)
@@ -200,8 +200,8 @@ func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	}
 	api := feishuAccepts(client)
 
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "acme ends soon")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, i18n.Literal("Tenant operation failed"), i18n.Literal("backup on acme failed"))
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("acme ends soon"))
 
 	sent := api.Sent()
 	if len(sent) != 2 || sent[0].URL != opsHook || sent[1].URL != feishuHook {

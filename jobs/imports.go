@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,10 +21,12 @@ import (
 
 	"app/actions"
 	"app/internal/csvsafe"
+	"app/internal/i18n"
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/tenancy"
 	"app/models"
+	"app/notifications"
 )
 
 const (
@@ -180,8 +183,11 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	job.Failed = failCount
 	job.Error = nil
 	publishImport(ctx, job, int64(dataRows))
-	_ = actions.NotifyUserPreferred(ctx, job.UserID, models.NotifyExportReady, "Import finished",
-		fmt.Sprintf("Imported %d users (%d failed).", okCount, failCount))
+	_ = actions.NotifyUser(ctx, job.UserID, notifications.Notice{
+		Type:  models.NotifyExportReady,
+		Title: i18n.Key("notify.import_finished_title"),
+		Body:  i18n.Key("notify.import_finished_body", "ok", strconv.FormatInt(okCount, 10), "failed", strconv.FormatInt(failCount, 10)),
+	})
 	return nil
 }
 

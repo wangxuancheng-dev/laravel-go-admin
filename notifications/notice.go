@@ -3,6 +3,7 @@ package notifications
 import (
 	"go.laravel.com/notification"
 
+	"app/internal/i18n"
 	"app/internal/inappnotify"
 	"app/models"
 )
@@ -11,8 +12,8 @@ import (
 // one, is sent by actions.notify through the workspace's mailer.
 type Notice struct {
 	Type  string
-	Title string
-	Body  string
+	Title i18n.Text
+	Body  i18n.Text
 	// Href is an optional console path for the full record behind Body.
 	Href string
 }

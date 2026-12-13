@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
 
+	"app/internal/i18n"
 	"app/models"
 )
 
@@ -17,9 +18,9 @@ type Notifiable interface {
 
 // Message is an in-app notice written to the notifications table.
 type Message struct {
-	Type  string `json:"type"`
-	Title string `json:"title"`
-	Body  string `json:"body"`
+	Type  string    `json:"type"`
+	Title i18n.Text `json:"title"`
+	Body  i18n.Text `json:"body"`
 	// Href is an optional console path for the full record behind an excerpt.
 	Href string `json:"href,omitempty"`
 }

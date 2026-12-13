@@ -16,9 +16,11 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/actions"
+	"app/internal/i18n"
 	"app/internal/safeurl"
 	"app/jobs"
 	"app/models"
+	"app/notifications"
 )
 
 func TestWebhookEndpointsCRUD(t *testing.T) {
@@ -166,14 +168,14 @@ func TestProfileUpdateAndNotifications(t *testing.T) {
 	}).AssertRedirect("/profile")
 	client.AssertDatabaseHas("users", db.Values{"name": "Admin Updated", "email": "admin@example.com"})
 
-	if err := actions.NotifyUser(client.Context(), admin.ID, "test", "Hello", "Body"); err != nil {
+	if err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{Type: "test", Title: i18n.Literal("Hello"), Body: i18n.Literal("Body")}); err != nil {
 		t.Fatal(err)
 	}
 	client.ActingAs(&admin).Get("/dashboard").
 		AssertOK().
 		AssertProp("unread_notifications", 1)
 	client.ActingAs(&admin).Get("/notifications").AssertOK().AssertInertia("admin/notifications/Index")
-	client.AssertDatabaseHas("notifications", db.Values{"title": "Hello", "user_id": admin.ID})
+	client.AssertDatabaseHas("notifications", db.Values{"title": i18n.Literal("Hello"), "user_id": admin.ID})
 }
 
 func TestServiceAccountClientAuthenticatesWithoutUser(t *testing.T) {
@@ -331,14 +333,14 @@ func TestWebhookDeliveryKeepsTheWholePayloadForRetries(t *testing.T) {
 func TestBellPanelReadsAndMarksNotificationsAsJSON(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	for _, title := range []string{"First", "Second"} {
-		if err := actions.NotifyUser(client.Context(), admin.ID, models.NotifySecurity, title, "Body"); err != nil {
+		if err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{Type: models.NotifySecurity, Title: i18n.Literal(title), Body: i18n.Literal("Body")}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	as := client.ActingAs(&admin)
 
 	list := as.GetJSON("/notifications").AssertOK().JSON[struct {
-		Data []models.Notification `json:"data"`
+		Data []actions.NotificationItem `json:"data"`
 	}]()
 	if len(list.Data) != 2 || list.Data[0].Title != "Second" {
 		t.Fatalf("panel should list the newest first, got %+v", list.Data)

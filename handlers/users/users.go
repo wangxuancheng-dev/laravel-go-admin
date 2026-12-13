@@ -198,7 +198,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name})
+	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name, By: authz.User(r).ID})
 
 	i18n.Flash(r, "status", "users.created")
 	return web.Redirect(tenancy.Path(r, "/users"))

@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { Check, Languages } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -7,8 +8,19 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { localeOptions, setLocale, useLocale, useT } from '@/lib/i18n';
+import { getLocale, type Locale, localeOptions, setLocale, useLocale, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+/**
+ * Switches the UI language, then reloads the page's props: copy the server
+ * wrote (notifications, flash) follows, and the server records the language
+ * for mail sent later.
+ */
+export async function switchLocale(locale: Locale) {
+    if (locale === getLocale()) return;
+    await setLocale(locale);
+    router.reload();
+}
 
 export function LocaleSwitcher({ className }: { className?: string }) {
     const t = useT();
@@ -31,7 +43,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 {localeOptions.map((option) => (
-                    <DropdownMenuItem key={option.id} onSelect={() => void setLocale(option.id)}>
+                    <DropdownMenuItem key={option.id} onSelect={() => void switchLocale(option.id)}>
                         <span className="flex-1">{t(option.label)}</span>
                         <Check className={cn('h-4 w-4', option.id === locale ? 'opacity-100' : 'opacity-0')} />
                     </DropdownMenuItem>

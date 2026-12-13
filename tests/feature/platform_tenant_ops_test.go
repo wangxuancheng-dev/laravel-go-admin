@@ -362,7 +362,7 @@ func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
 
 	client.AssertDatabaseHas("tenant_operations", db.Values{"id": op.ID, "status": models.OperationFailed})
 	client.AssertDatabaseHas("notifications", db.Values{
-		"user_id": admin.ID, "type": models.NotifyOperationFailed, "title": "Tenant operation failed",
+		"user_id": admin.ID, "type": models.NotifyOperationFailed, "title": i18n.Key("notify.operation_failed_title"),
 	})
 	client.AssertDatabaseMissing("notifications", db.Values{"user_id": viewer.ID})
 }
@@ -452,10 +452,10 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 	at := func(deadline time.Time) string { return deadline.Format("2006-01-02 15:04") + " UTC" }
 	client.AssertDatabaseHas("notifications", db.Values{
 		"user_id": admin.ID, "type": models.NotifyPlanEnding,
-		"body": "The pro trial of Acme (acme) ends on " + at(inAWeek) + ".",
+		"body": i18n.Key("notify.plan_ending_platform_trial", "plan", "pro", "name", "Acme", "code", "acme", "date", at(inAWeek)),
 	})
 	client.AssertDatabaseHas("notifications", db.Values{
-		"user_id": admin.ID, "body": "The pro plan of globex (globex) ends on " + at(tomorrow) + ".",
+		"user_id": admin.ID, "body": i18n.Key("notify.plan_ending_platform_plan", "plan", "pro", "name", "globex", "code", "globex", "date", at(tomorrow)),
 	})
 	client.AssertDatabaseCount("notifications", 2)
 
@@ -467,7 +467,7 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "Your pro trial ends on " + at(inAWeek) + ". Renew to keep its features."; len(notes) != 1 || notes[0].Body != want {
+	if want := "Your pro trial ends on " + at(inAWeek) + ". Renew to keep its features."; len(notes) != 1 || notes[0].Body.String() != want {
 		t.Fatalf("tenant notifications %+v, want one saying %q", notes, want)
 	}
 }

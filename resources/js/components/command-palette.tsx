@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
-import { getLocale, setLocale, useT } from '@/lib/i18n';
+import { switchLocale } from '@/components/locale-switcher';
+import { getLocale, useT } from '@/lib/i18n';
 import { getTheme, setTheme, useTheme } from '@/lib/theme';
 import { getTimezone, setTimezone, timezoneLabel, timezoneOptions, type Timezone } from '@/lib/timezone';
 import type { SharedProps } from '@/types';
@@ -108,7 +109,7 @@ export function CommandPalette() {
                             <Command.Item
                                 value={`${t('Language')} English Chinese locale`}
                                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
-                                onSelect={() => run(() => void setLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
+                                onSelect={() => run(() => void switchLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
                             >
                                 <Languages className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                                 {t('Toggle language')}

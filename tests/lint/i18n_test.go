@@ -77,6 +77,8 @@ func TestI18nChecksCatchStrayCopy(t *testing.T) {
 		{"keyed flash", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.saved") }`, 0, 0},
 		{"unknown key", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.gone") }`, 0, 1},
 		{"unknown key in T", `func f(r *web.Request) string { return i18n.T(r, "demo.gone") }`, 0, 1},
+		{"unknown key in stored text", `func f() i18n.Text { return i18n.Key("demo.gone") }`, 0, 1},
+		{"unknown fill name in stored text", `func f() i18n.Text { return i18n.Key("demo.failed", "reason", "x") }`, 0, 1},
 		{"filled key", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "detail", err.Error()) }`, 0, 0},
 		{"unknown fill name", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "reason", err.Error()) }`, 0, 1},
 		{"odd fill", `func f(r *web.Request) { i18n.Flash(r, "error", "demo.failed", "detail") }`, 0, 1},
@@ -206,7 +208,7 @@ func hasLiteral(e ast.Expr, i18nName string) bool {
 }
 
 // keyArg is where each i18n function takes its key; fill pairs follow it.
-var keyArg = map[string]int{"Msg": 0, "En": 0, "T": 1, "Flash": 2, "Invalid": 2}
+var keyArg = map[string]int{"Msg": 0, "En": 0, "Key": 0, "T": 1, "Flash": 2, "Invalid": 2}
 
 var placeholder = regexp.MustCompile(`\{(\w+)\}`)
 

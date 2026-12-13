@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/internal/captcha"
 	"app/internal/i18n"
 	"app/internal/loginsec"
@@ -97,6 +98,7 @@ func Store(r *web.Request) *web.Response {
 			return i18n.Invalid(r, "invite", "registrations.invite_required")
 		}
 	}
+	events.Publish(r, events.UserCreated{UserID: user.ID, Email: user.Email, Name: user.Name})
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Fail(err)
 	}

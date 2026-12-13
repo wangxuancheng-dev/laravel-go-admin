@@ -188,6 +188,7 @@ func Options() laravel.Options {
 			m.Web.Append(
 				appmw.LogContext{},
 				appmw.TrackActivity{},
+				appmw.RememberLocale{},
 				inertia.Middleware{
 					Share:          share,
 					ErrorPage:      "Error",

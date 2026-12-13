@@ -13,8 +13,10 @@ import (
 	"go.laravel.com/queue"
 
 	"app/actions"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/models"
+	"app/notifications"
 )
 
 // Handlers go through these, so a side effect added here reaches every entry
@@ -191,8 +193,12 @@ func notifyAfterCommit(tx context.Context, a Announcement) error {
 // preferences. A failure is reported, not returned: the post is already out,
 // and a retry would notify the others twice.
 func notifyPublished(ctx context.Context, a Announcement) {
-	href := "/announcements/" + strconv.FormatInt(a.ID, 10)
-	err := actions.NotifyUsersWithHref(ctx, "announcements.view", models.NotifyAnnouncementPublished, a.Title, excerpt(a.Body), href)
+	err := actions.NotifyUsersWith(ctx, "announcements.view", notifications.Notice{
+		Type:  models.NotifyAnnouncementPublished,
+		Title: i18n.Literal(a.Title),
+		Body:  i18n.Literal(excerpt(a.Body)),
+		Href:  "/announcements/" + strconv.FormatInt(a.ID, 10),
+	})
 	if err != nil {
 		laravel.Report(ctx, err)
 	}

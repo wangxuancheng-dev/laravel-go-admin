@@ -323,7 +323,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 	api := gateway(client)
 	acting := client.ActingAs(&admin)
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
 	acting.Post("/settings/sms/test", nil).AssertFlash("error", i18n.T(context.Background(), "sms.alert_required"))
 
@@ -333,7 +333,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 		t.Fatalf("section = %v", section)
 	}
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(1)
 	sent := form(t, api.Sent()[0])
 	var params map[string]string
@@ -349,7 +349,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 	api.AssertSentCount(2)
 
 	acting.Put("/settings/sms", url.Values{"phone": {""}}).AssertRedirect("/settings")
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(2)
 }
 
@@ -393,8 +393,8 @@ func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 	}
 	api := gateway(client)
 
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "acme's plan ends")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, i18n.Literal("Tenant operation failed"), i18n.Literal("backup on acme failed"))
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("acme's plan ends"))
 
 	api.AssertSentCount(2)
 	if got := form(t, api.Sent()[0]).Get("PhoneNumbers"); got != "13900139000" {
@@ -431,7 +431,7 @@ func TestEmptySettingsLeavesTheGatewayOff(t *testing.T) {
 	}
 
 	acting.Put("/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/settings")
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "body")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("body"))
 	api.AssertNothingSent()
 
 	saveGateway(t, acting, "", map[string]any{
@@ -442,7 +442,7 @@ func TestEmptySettingsLeavesTheGatewayOff(t *testing.T) {
 	client.AssertDatabaseHas("settings", db.Values{"key": "sms_driver", "value": "aliyun"})
 	client.AssertDatabaseMissing("settings", db.Values{"key": "sms_aliyun_access_key_secret", "value": "settings-secret"})
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "body")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("body"))
 	api.AssertSentCount(1)
 	if got := form(t, api.Sent()[0]).Get("SignName"); got != "SettingsCo" {
 		t.Fatalf("SignName = %q, want SettingsCo from Settings", got)

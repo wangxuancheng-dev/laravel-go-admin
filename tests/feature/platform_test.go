@@ -17,6 +17,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/internal/i18n"
+	"app/internal/tenancy"
 	"app/models"
 	"app/tests"
 )
@@ -279,6 +280,18 @@ func TestInviteRegistersOneAccountOnTheTenantHost(t *testing.T) {
 
 	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("first@acme.test")).AssertRedirect(acmeURL + "/email/verify")
 	client.NewBrowser().PostJSON(acmeURL+"/register", signUp("second@acme.test")).AssertInvalid("invite")
+
+	acme, err := tenancy.Enter(client.Context(), findTenant(t, client, "acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes, err := model.Query[models.Notification]().Where("type", "=", models.NotifyUserCreated).Get(acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "New (first@acme.test) signed up."; len(notes) != 1 || notes[0].Body.String() != want {
+		t.Fatalf("user managers got %+v, want one saying %q", notes, want)
+	}
 }
 
 func TestFailedJobsStayInTheirConsole(t *testing.T) {

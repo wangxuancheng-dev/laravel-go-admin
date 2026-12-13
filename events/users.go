@@ -1,11 +1,14 @@
 package events
 
-// UserCreated is published when an admin adds a user from the console. It
-// sends the new user a welcome notification and the user.created webhook.
+// UserCreated is published when a console user is added: by an admin, or by
+// the person themselves signing up (directly or through a login provider). It
+// welcomes the new user, tells the other user managers, and sends the
+// user.created webhook.
 type UserCreated struct {
 	UserID int64
 	Email  string
 	Name   string
+	By     int64 // the admin who added them; 0 when they signed up
 }
 
 func (UserCreated) WebhookEvent() string { return "user.created" }

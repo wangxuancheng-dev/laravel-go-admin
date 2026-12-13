@@ -22,6 +22,8 @@ First release in preparation; everything below is new.
 - Billing page for tenant workspaces
 - Async operation-log exports (queue + download page)
 - SSE unread notification stream and per-event notification preferences
+- Notifications in each reader's language: stored as catalog key + fills, rendered per request in-app, in the recipient's last-used language by mail, and in the team's language in group chats
+- Notices for new users (admin-added or signed up, to the other user managers), webhook deliveries that give up (to webhook managers), and account security changes (passkey added, two-factor cleared, signed out everywhere, disabled / enabled, to the account owner)
 - Operation-log change diffs for role and settings updates
 - Dashboard first-run onboarding checklist
 - Dedicated `slow` queue for tenant backup/migrate/restore/delete jobs

@@ -138,14 +138,29 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
 
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 
 	api.AssertSentCount(1)
 	if got := postedText(t, api.Sent()[0]); got != "<b>Plan ending soon</b>\nYour pro plan ends soon." {
+		t.Fatalf("text = %q", got)
+	}
+}
+
+func TestWorkspaceAlertsAreWrittenInTheTeamsLanguage(t *testing.T) {
+	client, admin := tests.Seeded(t, "admin@example.com")
+	acting := client.ActingAs(&admin)
+	acting.WithCookie("locale", "zh").Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	api := telegramAccepts(client)
+
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Key("notify.plan_ending_title"),
+		i18n.Key("notify.plan_ending_tenant_plan", "plan", "pro", "date", "2026-12-20 00:00 UTC"))
+
+	api.AssertSentCount(1)
+	if got := postedText(t, api.Sent()[0]); got != "<b>套餐即将到期</b>\n你的 pro 套餐将于 2026-12-20 00:00 UTC 到期，请续费以保留相关功能。" {
 		t.Fatalf("text = %q", got)
 	}
 }
@@ -182,7 +197,7 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 		"alerts":  []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
 	}).AssertRedirect("/settings")
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	body, _ := api.Sent()[0].JSON[map[string]any]()
 	if body["chat_id"] != "-100777" {
 		t.Fatalf("posted to %v, want the alert's own chat", body["chat_id"])
@@ -201,8 +216,8 @@ func TestAnAlertChatAloneIsEnough(t *testing.T) {
 		"alerts": []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
 	}).AssertRedirect("/settings")
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
-	actions.NotifyWorkspaceGroup(client.Context(), "something.else", "Other", "Not routed anywhere.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
+	actions.NotifyWorkspaceGroup(client.Context(), "something.else", i18n.Literal("Other"), i18n.Literal("Not routed anywhere."))
 	api.AssertSentCount(1)
 }
 
@@ -229,8 +244,8 @@ func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
 	}
 	api := telegramAccepts(client)
 
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, "Tenant operation failed", "backup on acme failed")
-	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "no default chat, so not sent")
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyOperationFailed, i18n.Literal("Tenant operation failed"), i18n.Literal("backup on acme failed"))
+	actions.NotifyOperatorsGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("no default chat, so not sent"))
 
 	api.AssertSentCount(1)
 	if body, _ := api.Sent()[0].JSON[map[string]any](); body["chat_id"] != "-100222" {
@@ -245,7 +260,7 @@ func TestGroupAlertsAreQueued(t *testing.T) {
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
 	sent := notificationtest.New(client)
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, "Plan ending soon", "Your pro plan ends soon.")
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 
 	sent.AssertSent(func(s notificationtest.Sent[notifications.GroupNotice]) bool { return s.Queued })
 }

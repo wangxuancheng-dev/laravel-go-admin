@@ -16,6 +16,7 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/models"
+	"app/notifications"
 )
 
 func scheduledTasks() []module.ScheduledTask {
@@ -74,7 +75,7 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 		what = "trial"
 	}
 	at := tenant.Deadline().UTC().Format("2006-01-02 15:04") + " UTC"
-	title := i18n.En("notify.plan_ending_title")
+	title := i18n.Key("notify.plan_ending_title")
 	platformKey := "notify.plan_ending_platform_plan"
 	tenantKey := "notify.plan_ending_tenant_plan"
 	if what == "trial" {
@@ -82,8 +83,9 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 		tenantKey = "notify.plan_ending_tenant_trial"
 	}
 
-	body := i18n.En(platformKey, "plan", tenant.Plan, "name", tenant.Name, "code", tenant.Code, "date", at)
-	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage", models.NotifyPlanEnding, title, body)
+	body := i18n.Key(platformKey, "plan", tenant.Plan, "name", tenant.Name, "code", tenant.Code, "date", at)
+	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage",
+		notifications.Notice{Type: models.NotifyPlanEnding, Title: title, Body: body})
 	actions.NotifyOperatorsGroup(ctx, models.NotifyPlanEnding, title, body)
 	if tenant.Status != models.TenantReady {
 		return err
@@ -93,8 +95,9 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 	if enterErr != nil {
 		return errors.Join(err, enterErr)
 	}
-	body = i18n.En(tenantKey, "plan", tenant.Plan, "date", at)
-	err = errors.Join(err, actions.NotifyUsersWith(tenantCtx, "billing.manage", models.NotifyPlanEnding, title, body))
+	body = i18n.Key(tenantKey, "plan", tenant.Plan, "date", at)
+	err = errors.Join(err, actions.NotifyUsersWith(tenantCtx, "billing.manage",
+		notifications.Notice{Type: models.NotifyPlanEnding, Title: title, Body: body}))
 	actions.NotifyWorkspaceGroup(tenantCtx, models.NotifyPlanEnding, title, body)
 	return err
 }

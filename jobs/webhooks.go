@@ -18,10 +18,13 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
+	"app/actions"
 	"app/internal/features"
+	"app/internal/i18n"
 	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
+	"app/notifications"
 )
 
 // DeliverWebhook POSTs a signed JSON payload to a webhook endpoint.
@@ -107,6 +110,23 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	}
 
 	return recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "success", attempt, &status, "")
+}
+
+// Failed tells the people who manage webhooks that a delivery gave up, so a
+// broken endpoint is fixed before its receiver misses more events.
+func (j DeliverWebhook) Failed(ctx context.Context, err error) error {
+	return tenancy.BindTenant(ctx, func(ctx context.Context) error {
+		endpoint, findErr := model.Query[models.WebhookEndpoint]().Find(ctx, j.EndpointID)
+		if findErr != nil {
+			return nil
+		}
+		return actions.NotifyUsersWith(ctx, "webhooks.manage", notifications.Notice{
+			Type:  models.NotifyWebhookFailed,
+			Title: i18n.Key("notify.webhook_failed_title"),
+			Body:  i18n.Key("notify.webhook_failed_body", "event", j.Event, "url", endpoint.URL, "detail", err.Error()),
+			Href:  "/webhooks",
+		})
+	})
 }
 
 // DispatchWebhooks queues delivery jobs for every active endpoint matching event.

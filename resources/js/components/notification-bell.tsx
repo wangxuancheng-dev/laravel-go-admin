@@ -153,11 +153,7 @@ export function NotificationBell() {
             toast.error(t('Could not update notifications.'));
             return;
         }
-        const href = notificationHref({
-            type: item.type ?? '',
-            title: item.title,
-            href: item.href,
-        });
+        const href = notificationHref(item);
         if (!href) return;
         setOpen(false);
         router.visit(`${base}${href}`);
@@ -244,21 +240,13 @@ export function NotificationBell() {
                                                 )}
                                             />
                                             <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-sm font-medium">
-                                                    {t(item.title)}
-                                                </span>
+                                                <span className="block truncate text-sm font-medium">{item.title}</span>
                                                 <span className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
-                                                    {t(item.body)}
+                                                    {item.body}
                                                 </span>
                                                 <span className="mt-1 block text-[11px] text-zinc-400 dark:text-zinc-500">
                                                     {formatDateTime(item.created_at)}
-                                                    {notificationHref({
-                                                        type: item.type ?? '',
-                                                        title: item.title,
-                                                        href: item.href,
-                                                    })
-                                                        ? ` · ${t('View details')}`
-                                                        : ''}
+                                                    {notificationHref(item) ? ` · ${t('View details')}` : ''}
                                                 </span>
                                             </span>
                                         </button>

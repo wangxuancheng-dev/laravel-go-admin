@@ -15,8 +15,10 @@ import (
 
 	"app/actions"
 	"app/internal/csvsafe"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
+	"app/notifications"
 	"app/oplog"
 	"app/seclog"
 )
@@ -54,7 +56,7 @@ func (j ExportOperationLogs) Failed(ctx context.Context, err error) error {
 
 func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	return runExport(ctx, j.ExportID, csvExport[models.OperationLog]{
-		file: "operation-logs", what: "operation logs",
+		file: "operation-logs", what: i18n.Key("notify.export_operation_logs"),
 		query: j.Filter.Query, header: oplog.CSVHeader, row: oplog.CSVRow,
 	})
 }
@@ -74,15 +76,15 @@ func (j ExportSecurityLogs) Failed(ctx context.Context, err error) error {
 
 func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 	return runExport(ctx, j.ExportID, csvExport[models.SecurityLog]{
-		file: "security-logs", what: "security logs",
+		file: "security-logs", what: i18n.Key("notify.export_security_logs"),
 		query: j.Filter.Query, header: seclog.CSVHeader, row: seclog.CSVRow,
 	})
 }
 
 // csvExport describes one kind of export; runExport does the rest.
 type csvExport[T any] struct {
-	file   string // file name prefix, before -<export id>.csv
-	what   string // names the rows in the ready notice
+	file   string    // file name prefix, before -<export id>.csv
+	what   i18n.Text // names the rows in the ready notice
 	query  func() (*model.Builder[T], error)
 	header []string
 	row    func(T) []string
@@ -140,8 +142,11 @@ func runExport[T any](ctx context.Context, exportID int64, spec csvExport[T]) er
 	exp.Truncated = truncated
 	exp.Error = nil
 	publishExport(ctx, exp)
-	_ = actions.NotifyUserPreferred(ctx, exp.UserID, models.NotifyExportReady, "Export ready",
-		fmt.Sprintf("Your %s export is ready to download.", spec.what))
+	_ = actions.NotifyUser(ctx, exp.UserID, notifications.Notice{
+		Type:  models.NotifyExportReady,
+		Title: i18n.Key("notify.export_ready_title"),
+		Body:  i18n.Key("notify.export_ready_body").With("what", spec.what),
+	})
 	return nil
 }
 

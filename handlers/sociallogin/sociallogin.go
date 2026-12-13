@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/events"
 	"app/handlers/loginflow"
 	"app/handlers/registrations"
 	"app/internal/features"
@@ -195,6 +196,7 @@ func findOrCreateUser(ctx context.Context, profile *social.Profile) (*models.Use
 		if err != nil {
 			return nil, err
 		}
+		events.Publish(ctx, events.UserCreated{UserID: user.ID, Email: user.Email, Name: user.Name})
 		return &user, nil
 	}
 	if err != nil {
