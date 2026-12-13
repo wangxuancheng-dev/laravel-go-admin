@@ -182,6 +182,7 @@ func LoginOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Put("webauthn:login_user", user.ID)
+	r.Session().Put("webauthn:login_email", user.Email)
 	return web.JSON(options)
 }
 
@@ -206,6 +207,7 @@ func ConditionalLoginOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Forget("webauthn:login_user")
+	r.Session().Forget("webauthn:login_email")
 	return web.JSON(options)
 }
 
@@ -218,11 +220,18 @@ func LoginFinish(r *web.Request) *web.Response {
 		return discoverableLoginFinish(r, session)
 	}
 	userID, ok := sessionUserID(r)
+	email := sessionLoginEmail(r)
 	if !ok {
+		if email != "" {
+			seclog.FromRequest(r, models.SecPasskeyFailed, nil, email, map[string]any{"phase": "login", "reason": "session_expired"})
+		}
 		return i18n.Invalid(r, "email", "passkeys.session_expired")
 	}
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, userID)
 	if err != nil {
+		if email != "" {
+			seclog.FromRequest(r, models.SecPasskeyFailed, &userID, email, map[string]any{"phase": "login"})
+		}
 		return web.Fail(err)
 	}
 	wu, err := passkeys.LoadUser(r, user)
@@ -249,16 +258,23 @@ func discoverableLoginFinish(r *web.Request, session *webauthn.SessionData) *web
 		return web.Fail(err)
 	}
 	var found *passkeys.User
+	var hint *models.User
 	user, cred, err := wa.FinishPasskeyLogin(func(rawID, userHandle []byte) (webauthn.User, error) {
 		u, err := passkeys.DiscoverUser(r, rawID, userHandle)
 		found = u
+		if u == nil {
+			hint = passkeys.AccountHint(r, rawID, userHandle)
+		}
 		return u, err
 	}, *session, r.Request)
 	if err != nil {
 		var id *int64
 		var email string
-		if found != nil {
+		switch {
+		case found != nil:
 			id, email = &found.ID, found.Email
+		case hint != nil:
+			id, email = &hint.ID, hint.Email
 		}
 		seclog.FromRequest(r, models.SecPasskeyFailed, id, email, map[string]any{"phase": "login"})
 		return web.Fail(err)
@@ -283,4 +299,15 @@ func sessionUserID(r *web.Request) (int64, bool) {
 	default:
 		return 0, false
 	}
+}
+
+func sessionLoginEmail(r *web.Request) string {
+	if email, ok := r.Session().Pull[string]("webauthn:login_email"); ok {
+		return email
+	}
+	if email, ok := r.Session().Get("webauthn:login_email").(string); ok {
+		r.Session().Forget("webauthn:login_email")
+		return email
+	}
+	return ""
 }

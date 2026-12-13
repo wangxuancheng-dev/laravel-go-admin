@@ -1,6 +1,7 @@
 package passkeys
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
@@ -147,6 +148,31 @@ func DiscoverUser(r *web.Request, rawID, userHandle []byte) (*User, error) {
 		return nil, err
 	}
 	return LoadUser(r, user)
+}
+
+// AccountHint is a best-effort user for security logs when DiscoverUser rejects
+// the assertion but the handle or credential still names an account.
+func AccountHint(ctx context.Context, rawID, userHandle []byte) *models.User {
+	if len(userHandle) == 8 {
+		id := int64(binary.BigEndian.Uint64(userHandle))
+		if user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, id); err == nil {
+			return &user
+		}
+	}
+	if len(rawID) == 0 {
+		return nil
+	}
+	row, err := model.Query[models.WebAuthnCredential]().
+		Where("credential_hash", "=", credentialHash(rawID)).
+		First(ctx)
+	if err != nil {
+		return nil
+	}
+	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(ctx, row.UserID)
+	if err != nil {
+		return nil
+	}
+	return &user
 }
 
 // credentialHash is the indexed key of a credential ID.
