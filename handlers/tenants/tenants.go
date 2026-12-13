@@ -422,7 +422,7 @@ func Show(r *web.Request) *web.Response {
 		"database_url":       tenancy.MaskURL(dsn),
 		"database_defaults":  platformDatabaseDefaults(r),
 		"storage":            storageSummary,
-		"operations":         operations,
+		"operations":         tenants.ViewOperations(r, operations),
 		"pending_migrations": pendingMigrations,
 		"invites":            openInvites,
 		"backups":            backups,

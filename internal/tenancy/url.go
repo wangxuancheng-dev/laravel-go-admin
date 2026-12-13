@@ -17,6 +17,20 @@ func TenantURL(ctx context.Context, tenantCode, path string) string {
 	return AbsoluteURL(ctx, host, path)
 }
 
+// ConsoleURL is the absolute URL of path in ctx's console (the tenant's host,
+// the platform host, or APP_URL without tenancy), for a link that leaves the
+// app, such as one in an email.
+func ConsoleURL(ctx context.Context, path string) string {
+	if tenant := From(ctx).Tenant; tenant != nil {
+		return TenantURL(ctx, tenant.Code, path)
+	}
+	path = Path(ctx, path)
+	if host := ConfigFrom(ctx).PlatformHost; Enabled(ctx) && host != "" {
+		return AbsoluteURL(ctx, host, path)
+	}
+	return strings.TrimRight(config.From(ctx).App.URL, "/") + path
+}
+
 // AbsoluteURL joins host and path using APP_URL's public scheme and port.
 func AbsoluteURL(ctx context.Context, host, path string) string {
 	host = strings.ToLower(strings.TrimSpace(host))

@@ -2,12 +2,13 @@ package payments
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/schedule"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/taskrun"
 	"app/internal/tenancy"
@@ -31,7 +32,7 @@ func scheduleReconcilePending(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		taskrun.Write(ctx, "checked %d, updated %d, failed %d", res.Checked, res.Updated, res.Failed)
+		taskrun.Write(ctx, reconciled(res))
 		return nil
 	}
 
@@ -40,11 +41,11 @@ func scheduleReconcilePending(ctx context.Context) error {
 	note := func(ctx context.Context) error {
 		started := date.Now(ctx)
 		res, err := ReconcilePending(ctx, olderThan, limit)
-		out := fmt.Sprintf("checked %d, updated %d, failed %d", res.Checked, res.Updated, res.Failed)
+		out := reconciled(res)
 		if tenant := tenancy.From(ctx).Tenant; tenant != nil {
 			taskrun.NoteTenant(ctx, *tenant, started, date.Now(ctx), err, out)
 		} else {
-			taskrun.Write(ctx, "platform: %s", out)
+			taskrun.Write(ctx, i18n.Key("taskrun.platform").With("line", out))
 		}
 		if err != nil {
 			return err
@@ -62,6 +63,11 @@ func scheduleReconcilePending(ctx context.Context) error {
 	if err := tenancy.EachTenant(ctx, note); err != nil {
 		return err
 	}
-	taskrun.Write(ctx, "checked %d, updated %d, failed %d across %d databases", total.Checked, total.Updated, total.Failed, scopes)
+	taskrun.Write(ctx, i18n.Key("taskrun.reconciled_across", "databases", strconv.Itoa(scopes)).With("line", reconciled(total)))
 	return nil
+}
+
+func reconciled(res ReconcileResult) i18n.Text {
+	return i18n.Key("taskrun.reconciled",
+		"checked", strconv.Itoa(res.Checked), "updated", strconv.Itoa(res.Updated), "failed", strconv.Itoa(res.Failed))
 }

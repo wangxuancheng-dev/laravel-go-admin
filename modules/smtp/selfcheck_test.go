@@ -21,7 +21,7 @@ func TestPlatformCheckLogsInToEachPlatformServerWithoutSending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(note, "1 logged in") {
+	if !strings.HasPrefix(note.String(), "1 logged in") {
 		t.Fatalf("note = %q", note)
 	}
 	if server.Last().Data != "" {

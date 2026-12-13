@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"go.laravel.com/date"
@@ -40,7 +41,7 @@ func dailyAt(at string) func(*schedule.Task) *schedule.Task {
 // tenant; each ready tenant's billing managers hear about their own.
 func RemindEndingPlans(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
-		actions.WriteRunOutput(ctx, "tenancy off; nothing to remind")
+		actions.WriteRunOutput(ctx, i18n.Key("taskrun.tenancy_off"))
 		return nil
 	}
 	platform := tenancy.Platform(ctx)
@@ -57,15 +58,15 @@ func RemindEndingPlans(ctx context.Context) error {
 			started := date.Now(ctx)
 			err := remindEndingPlan(ctx, tenant)
 			if err != nil {
-				actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("%dd window", days))
+				actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.reminder_window", "days", strconv.Itoa(days)))
 				errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
 				continue
 			}
-			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, fmt.Sprintf("reminded (%dd window)", days))
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("taskrun.reminded", "days", strconv.Itoa(days)))
 			reminded++
 		}
 	}
-	actions.WriteRunOutput(ctx, "sent plan-ending reminders for %d tenants", reminded)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.reminders_sent", "n", strconv.Itoa(reminded)))
 	return errors.Join(errs...)
 }
 

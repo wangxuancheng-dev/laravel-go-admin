@@ -51,7 +51,7 @@ func LoginStore(r *web.Request) *web.Response {
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha", "via": "member"})
-		return web.Invalid("captcha_token", i18n.Localize(r, err.Error()))
+		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 
 	throttle := loginsec.Throttle{Prefix: "member-login", Email: form.Email, IP: r.IP()}
@@ -127,7 +127,7 @@ func ForgotStore(r *web.Request) *web.Response {
 		return web.RedirectRoute("public.members.login")
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
-		return web.Invalid("captcha_token", i18n.Localize(r, err.Error()))
+		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 	if res := throttleMemberReset(r, form.Email); res != nil {
 		return res

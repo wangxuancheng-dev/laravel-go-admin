@@ -188,7 +188,7 @@ func TestPlatformDashboardListsOps(t *testing.T) {
 	if err := model.Create(client.Context(), &tenant); err != nil {
 		t.Fatal(err)
 	}
-	msg := "disk full"
+	msg := i18n.Literal("disk full")
 	failed := models.TenantOperation{
 		TenantID: tenant.ID, TenantCode: tenant.Code, Kind: models.OperationBackup,
 		Status: models.OperationFailed, Message: &msg,

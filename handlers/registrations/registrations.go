@@ -67,11 +67,7 @@ func Store(r *web.Request) *web.Response {
 		return web.RedirectRoute("login")
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
-		key := "auth.captcha_failed"
-		if errors.Is(err, captcha.ErrUnavailable) {
-			key = "auth.captcha_unavailable"
-		}
-		return i18n.Invalid(r, "captcha_token", key)
+		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 	needInvite := InviteRequired(r)
 	if needInvite && form.Invite == "" {

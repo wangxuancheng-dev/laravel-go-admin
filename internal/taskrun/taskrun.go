@@ -5,17 +5,17 @@ package taskrun
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"sync"
 	"time"
 
+	"app/internal/i18n"
 	"app/models"
 )
 
 const (
-	ErrorMax  = 2000
-	OutputMax = 8000
+	ErrorMax = 2000
+	// LinesMax caps a run's output; a task over it keeps its first lines.
+	LinesMax = 200
 )
 
 type runOutputKey struct{}
@@ -29,7 +29,12 @@ type Note struct {
 	FinishedAt time.Time
 	Success    bool
 	Error      *string
-	Output     *string
+	Output     *i18n.Text
+}
+
+type outputBuffer struct {
+	mu    sync.Mutex
+	lines i18n.Lines
 }
 
 type tenantRunBuffer struct {
@@ -39,34 +44,41 @@ type tenantRunBuffer struct {
 
 // WithOutput attaches buffers tasks write into with Write and NoteTenant.
 func WithOutput(ctx context.Context) context.Context {
-	ctx = context.WithValue(ctx, runOutputKey{}, &strings.Builder{})
+	ctx = context.WithValue(ctx, runOutputKey{}, &outputBuffer{})
 	ctx = context.WithValue(ctx, tenantRunsKey{}, &tenantRunBuffer{})
 	return ctx
 }
 
-// Write appends a line to the current run's output, if any.
-func Write(ctx context.Context, format string, args ...any) {
-	buf, _ := ctx.Value(runOutputKey{}).(*strings.Builder)
+// Write appends line to the current run's output, if any.
+func Write(ctx context.Context, line i18n.Text) {
+	buf, _ := ctx.Value(runOutputKey{}).(*outputBuffer)
 	if buf == nil {
 		return
 	}
-	if buf.Len() > 0 {
-		buf.WriteByte('\n')
+	buf.mu.Lock()
+	defer buf.mu.Unlock()
+	switch {
+	case len(buf.lines) < LinesMax:
+		buf.lines = append(buf.lines, line)
+	case len(buf.lines) == LinesMax:
+		buf.lines = append(buf.lines, i18n.Key("taskrun.truncated"))
 	}
-	fmt.Fprintf(buf, format, args...)
 }
 
-// Output returns the text collected for this run.
-func Output(ctx context.Context) string {
-	buf, _ := ctx.Value(runOutputKey{}).(*strings.Builder)
+// Output returns the lines collected for this run.
+func Output(ctx context.Context) i18n.Lines {
+	buf, _ := ctx.Value(runOutputKey{}).(*outputBuffer)
 	if buf == nil {
-		return ""
+		return nil
 	}
-	return buf.String()
+	buf.mu.Lock()
+	defer buf.mu.Unlock()
+	return append(i18n.Lines(nil), buf.lines...)
 }
 
-// NoteTenant records one tenant's outcome for the current platform run.
-func NoteTenant(ctx context.Context, tenant models.Tenant, started, finished time.Time, runErr error, output string) {
+// NoteTenant records one tenant's outcome for the current platform run;
+// output may be the zero Text.
+func NoteTenant(ctx context.Context, tenant models.Tenant, started, finished time.Time, runErr error, output i18n.Text) {
 	buf, _ := ctx.Value(tenantRunsKey{}).(*tenantRunBuffer)
 	if buf == nil {
 		return
@@ -85,10 +97,7 @@ func NoteTenant(ctx context.Context, tenant models.Tenant, started, finished tim
 		}
 		note.Error = &message
 	}
-	if output = strings.TrimSpace(output); output != "" {
-		if len(output) > OutputMax {
-			output = Truncate(output)
-		}
+	if !output.IsZero() {
 		note.Output = &output
 	}
 	buf.mu.Lock()
@@ -105,14 +114,4 @@ func SnapshotNotes(ctx context.Context) []Note {
 	buf.mu.Lock()
 	defer buf.mu.Unlock()
 	return append([]Note(nil), buf.notes...)
-}
-
-// Truncate shortens run output to OutputMax.
-func Truncate(output string) string {
-	const mark = "\n… (truncated)"
-	keep := OutputMax - len(mark)
-	if keep < 0 {
-		keep = 0
-	}
-	return output[:keep] + mark
 }

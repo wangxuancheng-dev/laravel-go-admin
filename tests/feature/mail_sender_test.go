@@ -28,6 +28,18 @@ func resetEmailTo(t *testing.T, emails *mailtest.Fake, email string) *mail.Email
 	return nil
 }
 
+// queuedTitled is the queued email whose subject is subject: notices are
+// queued, not sent while the request waits.
+func queuedTitled(emails *mailtest.Fake, subject string) []*mail.Email {
+	var out []*mail.Email
+	for _, queued := range emails.QueuedEmails() {
+		if queued.Subject == subject {
+			out = append(out, queued.Email)
+		}
+	}
+	return out
+}
+
 func TestWorkspaceEmailComesFromItsNameAndRepliesToItsSupportEmail(t *testing.T) {
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
@@ -44,7 +56,7 @@ func TestWorkspaceEmailComesFromItsNameAndRepliesToItsSupportEmail(t *testing.T)
 	}
 
 	reset := resetEmailTo(t, emails, user.Email)
-	notice := emails.Emails()
+	notice := queuedTitled(emails, "Welcome")
 	if len(notice) != 1 {
 		t.Fatalf("sent %d notification emails", len(notice))
 	}
@@ -102,12 +114,13 @@ func TestOnlyTenantEmailCarriesTheTenantsName(t *testing.T) {
 	if from := resetEmailTo(t, emails, "ops@example.com").From; from.Name != "Laravel Go Admin" {
 		t.Errorf("the platform's email is from %+v", from)
 	}
-	for _, email := range emails.Emails() {
+	alerts := queuedTitled(emails, "Plan ending soon")
+	for _, email := range alerts {
 		if email.From.Name == "Acme Brand" {
 			t.Errorf("a platform alert to %v is from acme", email.To)
 		}
 	}
-	if len(emails.Emails()) == 0 {
+	if len(alerts) == 0 {
 		t.Fatal("no platform alert was sent")
 	}
 }

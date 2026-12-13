@@ -16,6 +16,7 @@ import (
 	"app/actions"
 	"app/commands"
 	"app/internal/i18n"
+	"app/internal/taskrun"
 	"app/models"
 )
 
@@ -54,7 +55,7 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	first := commands.Tasks()[0]
 	message := "disk full"
-	output := "pruned 3 rows"
+	output := i18n.Lines{i18n.Key("taskrun.pinged", "n", "3")}
 	run := models.ScheduledTaskRun{
 		TaskName: first.Name, StartedAt: time.Now().Add(-time.Minute), FinishedAt: time.Now(),
 		DurationMs: 60000, Success: false, Error: &message, Output: &output, Trigger: models.TaskTriggerCron,
@@ -72,7 +73,7 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 			props.Equals("tasks.0.description", first.Description)
 			props.Equals("tasks.0.scope", first.Scope)
 			props.Equals("tasks.0.last_run.error", message)
-			props.Equals("tasks.0.last_run.output", output)
+			props.Equals("tasks.0.last_run.output", "Pinged 3 tenants.")
 			props.Equals("tasks.0.last_run.trigger", models.TaskTriggerCron)
 			props.Equals("tasks.0.last_run.success", false)
 		})
@@ -106,7 +107,7 @@ func TestSchedulerRunsAreRecorded(t *testing.T) {
 	if !runs[0].Success || runs[0].Error != nil || runs[0].Trigger != models.TaskTriggerCron {
 		t.Fatalf("unexpected successful run: %+v", runs[0])
 	}
-	if runs[0].Output == nil || !strings.Contains(*runs[0].Output, "queued prune-security-logs") {
+	if runs[0].Output == nil || !strings.Contains(runs[0].Output.In(i18n.English), "Queued a prune for 1 tenants.") {
 		t.Fatalf("expected run output, got %+v", runs[0].Output)
 	}
 	if runs[1].Success || runs[1].Error == nil || *runs[1].Error != "queue is down" {
@@ -138,14 +139,14 @@ func TestTenantSchedulePingRecordsPerTenant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Output == nil || !strings.Contains(*run.Output, "pinged") {
+	if run.Output == nil || !strings.Contains(run.Output.In(i18n.English), "Pinged 1 tenants.") {
 		t.Fatalf("unexpected ping output: %+v", run.Output)
 	}
 	rows, err := model.Query[models.ScheduledTaskTenantRun]().Where("task_name", "=", def.Name).Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0].TenantCode != tenant.Code || rows[0].Output == nil || !strings.Contains(*rows[0].Output, "ping ok") {
+	if len(rows) != 1 || rows[0].TenantCode != tenant.Code || rows[0].Output == nil || !strings.HasPrefix(rows[0].Output.String(), "Ping OK at ") {
 		t.Fatalf("expected tenant ping line for %s, got %+v", tenant.Code, rows)
 	}
 	if rows[0].RunID == nil || *rows[0].RunID != run.ID {
@@ -164,7 +165,7 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), ""); err != nil {
+	if err := actions.RecordScheduledTaskRun(ctx, "purge-media-trash", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,24 +181,20 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 func TestScheduledTaskRunOutputIsTruncated(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
-	long := strings.Repeat("x", 9000)
-	if err := actions.RecordScheduledTaskRun(ctx, "prune-orphan-media", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), long); err != nil {
+	out := actions.WithRunOutput(ctx)
+	for range taskrun.LinesMax + 50 {
+		actions.WriteRunOutput(out, i18n.Key("taskrun.usage_rolled_up"))
+	}
+	if err := actions.RecordScheduledTaskRun(ctx, "prune-orphan-media", time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, actions.ScheduledTaskRunKeep("Daily"), actions.RunOutput(out)); err != nil {
 		t.Fatal(err)
 	}
 	run, err := model.Query[models.ScheduledTaskRun]().Where("task_name", "=", "prune-orphan-media").First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Output == nil || len(*run.Output) > 8000 || !strings.HasSuffix(*run.Output, "… (truncated)") {
-		t.Fatalf("expected truncated output, got len=%d value=%q", len(ptrStr(run.Output)), ptrStr(run.Output))
+	if run.Output == nil || len(*run.Output) != taskrun.LinesMax+1 || (*run.Output)[taskrun.LinesMax].Key != "taskrun.truncated" {
+		t.Fatalf("expected the first %d lines and a truncation mark, got %+v", taskrun.LinesMax, run.Output)
 	}
-}
-
-func ptrStr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
@@ -226,7 +223,7 @@ func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
 		t.Fatalf("second keep = %v, want 1 day", got)
 	}
 
-	if err := actions.RecordScheduledTaskRun(ctx, name, time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, keep, ""); err != nil {
+	if err := actions.RecordScheduledTaskRun(ctx, name, time.Now(), time.Now(), nil, models.TaskTriggerCron, nil, keep, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -254,7 +251,7 @@ func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
 	if !run.Success || run.Trigger != models.TaskTriggerManual || run.OperatorID == nil || *run.OperatorID != admin.ID {
 		t.Fatalf("unexpected manual run: %+v", run)
 	}
-	if run.Output == nil || !strings.Contains(*run.Output, "queued prune-security-logs") {
+	if run.Output == nil || !strings.Contains(run.Output.In(i18n.English), "Queued a prune for") {
 		t.Fatalf("expected manual run output, got %+v", run.Output)
 	}
 
@@ -265,7 +262,7 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	name := "prune-security-logs"
-	output := "queued prune-security-logs for 1 tenants"
+	output := i18n.Lines{i18n.Key("taskrun.prune_queued_tenants", "n", "1")}
 	older := models.ScheduledTaskRun{
 		TaskName: name, StartedAt: time.Now().Add(-2 * time.Minute), FinishedAt: time.Now().Add(-2 * time.Minute),
 		DurationMs: 10, Success: true, Output: &output, Trigger: models.TaskTriggerCron,
@@ -285,7 +282,7 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 	}
 
 	as := client.ActingAs(&admin)
-	tenantOut := "queued prune-security-logs (keep 30 days)"
+	tenantOut := i18n.Key("taskrun.prune_queued", "days", "30")
 	tenantRow := models.ScheduledTaskTenantRun{
 		RunID: &newer.ID, TaskName: name, TenantID: 1, TenantCode: "acme",
 		StartedAt: newer.StartedAt, FinishedAt: newer.FinishedAt, Success: true, Output: &tenantOut,
@@ -308,11 +305,16 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 			props.Equals("runs.data.0.operator_name", admin.Name)
 			props.Equals("runs.data.1.id", older.ID)
 			props.Equals("runs.data.1.success", true)
-			props.Equals("runs.data.1.output", output)
+			props.Equals("runs.data.1.output", "Queued a prune for 1 tenants.")
 			props.Equals("runs.data.1.operator_name", nil)
 			props.Count("tenant_runs.data", 1)
 			props.Equals("tenant_runs.data.0.tenant_code", "acme")
-			props.Equals("tenant_runs.data.0.output", tenantOut)
+			props.Equals("tenant_runs.data.0.output", "Prune queued (keeping 30 days).")
+		})
+	as.WithCookie("locale", "zh").Get(scheduledTasksURL + "/" + name).AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("runs.data.1.output", "已为 1 个租户排队清理。")
+			props.Equals("tenant_runs.data.0.output", "已排队清理（保留 30 天）。")
 		})
 
 	as.Get(scheduledTasksURL + "/" + name + "?run_id=" + strconv.FormatInt(newer.ID, 10) + "&q=ac").AssertOK().

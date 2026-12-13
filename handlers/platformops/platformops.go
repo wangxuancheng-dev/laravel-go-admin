@@ -57,11 +57,11 @@ type runRow struct {
 }
 
 type runMeta struct {
-	Action  string `json:"action"`
-	Store   string `json:"store"`
-	Success *bool  `json:"success"`
-	Output  string `json:"output"`
-	Error   string `json:"error"`
+	Action  string    `json:"action"`
+	Store   string    `json:"store"`
+	Success *bool     `json:"success"`
+	Output  i18n.Text `json:"output"`
+	Error   string    `json:"error"`
 }
 
 type RunForm struct {
@@ -128,7 +128,22 @@ func selfCheckKey(r *web.Request) string {
 	return fmt.Sprintf("self-check:%d", authz.User(r).ID)
 }
 
-func lastSelfCheck(r *web.Request) *selfCheckReport {
+// checkRow is a stored check result in the reader's language.
+type checkRow struct {
+	Group      string `json:"group"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Note       string `json:"note,omitempty"`
+	Error      string `json:"error,omitempty"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+type selfCheckView struct {
+	RanAt   time.Time  `json:"ran_at"`
+	Results []checkRow `json:"results"`
+}
+
+func lastSelfCheck(r *web.Request) *selfCheckView {
 	report, ok, err := tenancy.Cache(r).Get[selfCheckReport](r, selfCheckKey(r))
 	if err != nil {
 		slog.WarnContext(r, "Could not read last system check from cache.", "error", err)
@@ -137,11 +152,15 @@ func lastSelfCheck(r *web.Request) *selfCheckReport {
 	if !ok {
 		return nil
 	}
-	for i := range report.Results {
-		report.Results[i].Note = i18n.Localize(r, report.Results[i].Note)
-		report.Results[i].Error = i18n.Localize(r, report.Results[i].Error)
+	loc := i18n.LocaleOf(r)
+	view := selfCheckView{RanAt: report.RanAt, Results: make([]checkRow, len(report.Results))}
+	for i, res := range report.Results {
+		view.Results[i] = checkRow{
+			Group: res.Group, Name: res.Name, Status: res.Status,
+			Note: res.Note.In(loc), Error: res.Error.In(loc), DurationMs: res.DurationMs,
+		}
 	}
-	return &report
+	return &view
 }
 
 // Run performs one allowlisted mutating action and records its output in security logs.
@@ -187,7 +206,7 @@ func Run(r *web.Request) *web.Response {
 	}
 
 	meta["success"] = true
-	meta["output"] = i18n.En(done[0], done[1:]...)
+	meta["output"] = i18n.Key(done[0], done[1:]...)
 	seclog.FromRequest(r, models.SecPlatformOpsRun, &operator.ID, operator.Email, meta)
 	i18n.Flash(r, "status", done[0], done[1:]...)
 	return web.Redirect("/platform/ops")
@@ -220,7 +239,7 @@ func recentRuns(r *web.Request) ([]runRow, error) {
 			if json.Unmarshal([]byte(*entry.Meta), &m) == nil {
 				row.Action = m.Action
 				row.Store = m.Store
-				row.Output = m.Output
+				row.Output = m.Output.In(i18n.LocaleOf(r))
 				row.Error = m.Error
 				if m.Success != nil {
 					row.Success = *m.Success

@@ -38,26 +38,36 @@ var WorkerWait = 10 * time.Second
 
 const checkTimeout = 30 * time.Second
 
-// Result is one check's outcome. Error and Note are for operators only.
+// Result is one check's outcome. Error and Note are for operators only, and
+// kept as i18n.Text so a stored report reads in each operator's language.
 type Result struct {
-	Group      string `json:"group"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
-	Note       string `json:"note,omitempty"`
-	Error      string `json:"error,omitempty"`
-	DurationMs int64  `json:"duration_ms"`
+	Group      string    `json:"group"`
+	Name       string    `json:"name"`
+	Status     string    `json:"status"`
+	Note       i18n.Text `json:"note"`
+	Error      i18n.Text `json:"error"`
+	DurationMs int64     `json:"duration_ms"`
 }
 
 type check struct {
 	group string
 	name  string
-	run   func(ctx context.Context) (note string, err error)
+	run   func(ctx context.Context) (note i18n.Text, err error)
 }
 
 // skipped is returned by a check that doesn't apply to this install.
-type skipped string
+type skipped struct{ why i18n.Text }
 
-func (s skipped) Error() string { return string(s) }
+func (s skipped) Error() string { return s.why.String() }
+
+// plain adapts a check whose note is written as is, such as health's probes
+// that /readyz shares.
+func plain(run func(context.Context) (string, error)) func(context.Context) (i18n.Text, error) {
+	return func(ctx context.Context) (i18n.Text, error) {
+		note, err := run(ctx)
+		return i18n.Literal(note), err
+	}
+}
 
 // Run executes every check concurrently and returns the results in check order.
 func Run(ctx context.Context) []Result {
@@ -77,9 +87,9 @@ func Run(ctx context.Context) []Result {
 
 func checks() []check {
 	base := []check{
-		{"Core", "Database", health.CheckDatabase},
-		{"Core", "Redis", health.CheckRedis},
-		{"Queue", "Queue connection", health.CheckQueue},
+		{"Core", "Database", plain(health.CheckDatabase)},
+		{"Core", "Redis", plain(health.CheckRedis)},
+		{"Queue", "Queue connection", plain(health.CheckQueue)},
 		{"Queue", "Queue worker", checkWorker},
 		{"Storage", "Shared private disk", checkStorage},
 		{"Callbacks", "APP_URL", checkAppURL},
@@ -110,11 +120,11 @@ func runCheck(ctx context.Context, c check) Result {
 	switch {
 	case errors.As(err, &skip):
 		result.Status = StatusSkipped
-		result.Note = string(skip)
+		result.Note = skip.why
 	case err != nil:
 		slog.WarnContext(ctx, "System check failed.", "check", c.name, "error", err)
 		result.Status = StatusFailed
-		result.Error = err.Error()
+		result.Error = i18n.TextOf(err)
 	}
 
 	return result
@@ -122,20 +132,21 @@ func runCheck(ctx context.Context, c check) Result {
 
 // checkWorker dispatches a WorkerProbe and waits for a worker to run it. A
 // reachable queue with no consumer passes health's queue check but fails here.
-func checkWorker(ctx context.Context) (string, error) {
+func checkWorker(ctx context.Context) (i18n.Text, error) {
+	var none i18n.Text
 	connection := config.From(ctx).Queue.Default
 	_, ok, err := queue.From(ctx).Sizes(ctx, connection, "")
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	if !ok {
-		return "", skipped(i18n.En("selfcheck.no_worker_driver", "driver", connection))
+		return none, skipped{i18n.Key("selfcheck.no_worker_driver", "driver", connection)}
 	}
 
 	token := uuid.NewString()
 	queuedAt := time.Now()
 	if _, err := queue.Dispatch(ctx, jobs.WorkerProbe{Token: token}); err != nil {
-		return "", fmt.Errorf("dispatch probe: %w", err)
+		return none, fmt.Errorf("dispatch probe: %w", err)
 	}
 
 	waitCtx, cancel := context.WithTimeout(ctx, WorkerWait)
@@ -144,15 +155,15 @@ func checkWorker(ctx context.Context) (string, error) {
 	for {
 		ran, err := tenancy.SharedCache(ctx).Has(ctx, key)
 		if err != nil {
-			return "", err
+			return none, err
 		}
 		if ran {
-			return i18n.En("selfcheck.probe_ran", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
+			return i18n.Key("selfcheck.probe_ran", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
 		}
 
 		select {
 		case <-waitCtx.Done():
-			return "", errors.New(i18n.En("selfcheck.probe_timeout", "wait", WorkerWait.String()))
+			return none, i18n.NewError("selfcheck.probe_timeout", "wait", WorkerWait.String())
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -160,9 +171,9 @@ func checkWorker(ctx context.Context) (string, error) {
 
 // checkStorage runs health's read/write probe on the shared private disk and
 // describes where that disk points, without its credentials.
-func checkStorage(ctx context.Context) (string, error) {
+func checkStorage(ctx context.Context) (i18n.Text, error) {
 	_, err := health.CheckStorage(ctx)
-	return describeDisk(ctx, tenancy.SharedPrivateDiskName()), err
+	return i18n.Literal(describeDisk(ctx, tenancy.SharedPrivateDiskName())), err
 }
 
 func describeDisk(ctx context.Context, name string) string {
@@ -193,16 +204,16 @@ func endpointLabel(endpoint string) string {
 
 // checkAppURL rejects an APP_URL that payment and login callbacks can't rely
 // on: a plain-HTTP or loopback address outside local development.
-func checkAppURL(ctx context.Context) (string, error) {
+func checkAppURL(ctx context.Context) (i18n.Text, error) {
 	cfg := config.From(ctx)
 	if err := appURLError(cfg.App.URL, cfg.App.Env); err != nil {
-		return cfg.App.URL, err
+		return i18n.Literal(cfg.App.URL), err
 	}
 	if cfg.App.Env == config.Local || cfg.App.Env == config.Testing {
-		return i18n.En("selfcheck.app_url_local", "url", cfg.App.URL, "env", string(cfg.App.Env)), nil
+		return i18n.Key("selfcheck.app_url_local", "url", cfg.App.URL, "env", string(cfg.App.Env)), nil
 	}
 
-	return cfg.App.URL, nil
+	return i18n.Literal(cfg.App.URL), nil
 }
 
 func appURLError(raw string, env config.Environment) error {
@@ -214,11 +225,11 @@ func appURLError(raw string, env config.Environment) error {
 		return nil
 	}
 	if u.Scheme != "https" {
-		return errors.New(i18n.En("selfcheck.app_url_https", "host", u.Scheme+"://"+u.Host))
+		return i18n.NewError("selfcheck.app_url_https", "host", u.Scheme+"://"+u.Host)
 	}
 	host := u.Hostname()
 	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsPrivate())) {
-		return errors.New(i18n.En("selfcheck.app_url_private", "host", host))
+		return i18n.NewError("selfcheck.app_url_private", "host", host)
 	}
 
 	return nil
@@ -226,7 +237,7 @@ func appURLError(raw string, env config.Environment) error {
 
 // checkPaymentCallbacks lists the notify URLs to register with each enabled
 // payment channel, built from APP_URL.
-func checkPaymentCallbacks(ctx context.Context) (string, error) {
+func checkPaymentCallbacks(ctx context.Context) (i18n.Text, error) {
 	base := config.From(ctx).App.URL
 	var urls []string
 	for _, p := range module.PaymentProviders() {
@@ -241,10 +252,10 @@ func checkPaymentCallbacks(ctx context.Context) (string, error) {
 		}
 	}
 	if len(urls) == 0 {
-		return "", skipped(i18n.En("selfcheck.no_payment"))
+		return i18n.Text{}, skipped{i18n.Key("selfcheck.no_payment")}
 	}
 
-	return strings.Join(urls, "\n"), nil
+	return i18n.Literal(strings.Join(urls, "\n")), nil
 }
 
 func paymentReady(ctx context.Context, p module.PaymentProvider) bool {

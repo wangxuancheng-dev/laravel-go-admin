@@ -81,6 +81,7 @@ func TestMySQLTenantAutoCreatesMissingDatabase(t *testing.T) {
 	t.Cleanup(func() {
 		dropMySQLDatabase(t, base, tenantName)
 		dropMySQLDatabase(t, base, platformName)
+		dropMySQLTestCopies(t, base, platformName)
 	})
 	dropMySQLDatabase(t, base, tenantName)
 	dropMySQLDatabase(t, base, platformName)
@@ -180,6 +181,32 @@ func dropMySQLDatabase(t *testing.T, base, name string) {
 	conn := mysqlServerConn(t, base)
 	defer conn.Close()
 	_, _ = conn.Exec(context.Background(), "drop database if exists "+conn.Dialect().Quote(name))
+}
+
+// dropMySQLTestCopies drops the numbered copies (name_test_1, ...) that
+// RefreshDatabase makes of a DATABASE_URL and keeps between runs: this name is
+// used once, so its copies would only pile up.
+func dropMySQLTestCopies(t *testing.T, base, name string) {
+	t.Helper()
+	conn := mysqlServerConn(t, base)
+	defer conn.Close()
+	ctx := context.Background()
+	rows, err := conn.QueryContext(ctx, "select schema_name from information_schema.schemata where schema_name like ?", name+`\_test\_%`)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	var copies []string
+	for rows.Next() {
+		var copy string
+		if err := rows.Scan(&copy); err == nil {
+			copies = append(copies, copy)
+		}
+	}
+	_ = rows.Close()
+	for _, copy := range copies {
+		_, _ = conn.Exec(ctx, "drop database if exists "+conn.Dialect().Quote(copy))
+	}
 }
 
 // tenantLifecycleOn provisions a tenant on the database dsn names after wipe

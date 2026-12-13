@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/mail"
 	"go.laravel.com/web"
+
+	"app/internal/i18n"
 )
 
 // The hooks below are how plugins (docs/plugins.md) reach the app's login,
@@ -84,7 +86,7 @@ type LoginProvider struct {
 	Platform func(ctx context.Context, provider string) (*WorkspaceLogin, error)
 	// Refused, when set, explains a login refused for want of a trusted
 	// email; an empty result keeps the default message.
-	Refused func(profile *social.Profile) string
+	Refused func(profile *social.Profile) i18n.Text
 }
 
 // WorkspaceLogin runs the OAuth flow with a workspace's own app.
@@ -361,7 +363,7 @@ type SectionProps struct {
 type Check struct {
 	Group string
 	Name  string
-	Run   func(ctx context.Context) (note string, err error)
+	Run   func(ctx context.Context) (note i18n.Text, err error)
 }
 
 // Checks returns the self-checks modules add to scope's console.

@@ -200,10 +200,10 @@ export default function PlatformOpsIndex({
                 header: t('Details'),
                 cell: ({ row }) => (
                     <div className="space-y-1">
-                        {row.original.note ? <RunOutput value={t(row.original.note)} preview={160} /> : null}
+                        {row.original.note ? <RunOutput value={row.original.note} preview={160} /> : null}
                         {row.original.error ? (
                             <RunOutput
-                                value={t(row.original.error)}
+                                value={row.original.error}
                                 preview={160}
                                 className="[&_pre]:text-red-600 dark:[&_pre]:text-red-400"
                             />

@@ -51,7 +51,7 @@ func RegisterStore(r *web.Request) *web.Response {
 		return web.RedirectRoute("public.members.login")
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
-		return web.Invalid("captcha_token", i18n.Localize(r, err.Error()))
+		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 	if res := throttleMemberRegister(r, form.Email); res != nil {
 		return res

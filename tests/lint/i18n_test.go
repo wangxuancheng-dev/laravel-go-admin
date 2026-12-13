@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"app/models"
 )
 
 // Server copy reaches people through internal/i18n, so a flash or field error
@@ -54,6 +56,17 @@ func TestI18nKeysAreInTheCatalog(t *testing.T) {
 	})
 	if len(issues) > 0 {
 		t.Fatalf("i18n keys not matching the catalog (%d):\n  %s", len(issues), strings.Join(issues, "\n  "))
+	}
+}
+
+// Operation messages name their kind by operation.<kind>, which is built at
+// run time, so the key check above can't see it.
+func TestEveryOperationKindHasALabel(t *testing.T) {
+	catalog := readCatalog(t, filepath.Join(moduleRoot(t), "lang", "en.json"))
+	for _, kind := range models.OperationKinds {
+		if _, ok := catalog["operation."+kind]; !ok {
+			t.Errorf("operation.%s is not in lang/en.json", kind)
+		}
 	}
 }
 
@@ -208,7 +221,7 @@ func hasLiteral(e ast.Expr, i18nName string) bool {
 }
 
 // keyArg is where each i18n function takes its key; fill pairs follow it.
-var keyArg = map[string]int{"Msg": 0, "En": 0, "Key": 0, "T": 1, "Flash": 2, "Invalid": 2}
+var keyArg = map[string]int{"Msg": 0, "En": 0, "Key": 0, "NewError": 0, "T": 1, "Flash": 2, "Invalid": 2}
 
 var placeholder = regexp.MustCompile(`\{(\w+)\}`)
 

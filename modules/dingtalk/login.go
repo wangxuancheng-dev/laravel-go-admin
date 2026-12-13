@@ -188,12 +188,12 @@ var workspaceLogin = module.LoginProvider{
 	},
 	// A DingTalk user outside the trusted organizations learns its corp ID,
 	// for an administrator to add.
-	Refused: func(profile *social.Profile) string {
+	Refused: func(profile *social.Profile) i18n.Text {
 		corpID, _ := profile.Raw["corp_id"].(string)
 		if profile.Email == "" || corpID == "" {
-			return ""
+			return i18n.Text{}
 		}
-		return i18n.En("dingtalk.org_untrusted", "org", corpID)
+		return i18n.Key("dingtalk.org_untrusted", "org", corpID)
 	},
 }
 

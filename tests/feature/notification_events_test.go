@@ -3,13 +3,18 @@ package feature_test
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
+	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/actions"
+	"app/internal/i18n"
 	"app/jobs"
 	"app/models"
 	"app/tests"
@@ -48,6 +53,7 @@ func TestANewUserIsAnnouncedToTheOtherUserManagers(t *testing.T) {
 	}
 }
 
+// An endpoint that keeps failing is reported once an hour, not per event.
 func TestAWebhookThatGivesUpIsReportedToItsManagers(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	endpoint, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "*")
@@ -57,6 +63,10 @@ func TestAWebhookThatGivesUpIsReportedToItsManagers(t *testing.T) {
 
 	job := jobs.DeliverWebhook{EndpointID: endpoint.ID, Event: "task.created", Payload: map[string]any{"id": 1}, Attempt: 1}
 	if err := job.Failed(client.Context(), errors.New("unexpected status 500")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := job.Failed(client.Context(), errors.New("unexpected status 502")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,5 +97,45 @@ func TestAccountOwnersHearOfSecurityChanges(t *testing.T) {
 	}
 	if n := noticesFor(t, client, admin.ID, models.NotifySecurity); len(n) != 0 {
 		t.Fatalf("the admin was told about someone else's account: %+v", n)
+	}
+}
+
+func TestOldNotificationsArePruned(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	if _, err := db.Table("notifications").Where("user_id", "=", admin.ID).Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := date.Now(ctx).UTC()
+	days := func(n int) time.Time { return now.AddDate(0, 0, -n) }
+	for title, at := range map[string][2]any{
+		"read long ago":   {days(100), days(91)},
+		"read recently":   {days(100), days(10)},
+		"unread, old":     {days(100), nil},
+		"unread, ancient": {days(400), nil},
+	} {
+		if err := db.Table("notifications").Insert(ctx, db.Values{
+			"user_id": admin.ID, "type": models.NotifySecurity,
+			"title": i18n.Literal(title), "body": i18n.Literal(""),
+			"created_at": at[0], "updated_at": at[0], "read_at": at[1],
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	n, err := actions.PruneNotifications(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("pruned %d, want 2", n)
+	}
+	var left []string
+	for _, note := range noticesFor(t, client, admin.ID, models.NotifySecurity) {
+		left = append(left, note.Title.String())
+	}
+	slices.Sort(left)
+	if !slices.Equal(left, []string{"read recently", "unread, old"}) {
+		t.Fatalf("left %v", left)
 	}
 }

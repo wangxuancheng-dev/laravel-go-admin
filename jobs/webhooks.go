@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,6 +113,10 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	return recordDelivery(ctx, endpoint.ID, j.Event, string(payloadJSON), "success", attempt, &status, "")
 }
 
+// webhookAlertEvery is how often an endpoint that keeps failing is reported:
+// every event fails while its receiver is down, and one notice says enough.
+const webhookAlertEvery = time.Hour
+
 // Failed tells the people who manage webhooks that a delivery gave up, so a
 // broken endpoint is fixed before its receiver misses more events.
 func (j DeliverWebhook) Failed(ctx context.Context, err error) error {
@@ -119,6 +124,10 @@ func (j DeliverWebhook) Failed(ctx context.Context, err error) error {
 		endpoint, findErr := model.Query[models.WebhookEndpoint]().Find(ctx, j.EndpointID)
 		if findErr != nil {
 			return nil
+		}
+		key := "webhook-failed:" + strconv.FormatInt(endpoint.ID, 10)
+		if first, cacheErr := tenancy.Cache(ctx).Add(ctx, key, true, webhookAlertEvery); cacheErr != nil || !first {
+			return cacheErr
 		}
 		return actions.NotifyUsersWith(ctx, "webhooks.manage", notifications.Notice{
 			Type:  models.NotifyWebhookFailed,

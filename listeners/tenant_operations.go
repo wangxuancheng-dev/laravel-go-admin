@@ -20,8 +20,9 @@ func NotifyOperatorsOfFailedOperation(ctx context.Context, e events.TenantOperat
 	n := notifications.Notice{
 		Type:  models.NotifyOperationFailed,
 		Title: i18n.Key("notify.operation_failed_title"),
-		Body: i18n.Key("ops.tenant_task_failed", "tenant", e.TenantCode, "detail", e.Message).
-			With("kind", i18n.Key("operation."+e.Kind)),
+		Body: i18n.Key("ops.tenant_task_failed", "tenant", e.TenantCode).
+			With("kind", i18n.Key("operation."+e.Kind)).
+			With("detail", e.Message),
 	}
 	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage", n)
 	if err != nil {

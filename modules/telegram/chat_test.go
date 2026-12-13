@@ -150,10 +150,12 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 	}
 }
 
-func TestWorkspaceAlertsAreWrittenInTheTeamsLanguage(t *testing.T) {
+func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
-	acting := client.ActingAs(&admin)
-	acting.WithCookie("locale", "zh").Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	if err := settings.PutMany(client.Context(), map[string]string{settings.KeyDefaultLocale: "zh"}); err != nil {
+		t.Fatal(err)
+	}
 	api := telegramAccepts(client)
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Key("notify.plan_ending_title"),
@@ -173,7 +175,7 @@ func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
 	api := telegramAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
-		Kind: "backup", TenantCode: "acme", Message: "disk full",
+		Kind: "backup", TenantCode: "acme", Message: i18n.Literal("disk full"),
 	})
 	if err != nil {
 		t.Fatal(err)

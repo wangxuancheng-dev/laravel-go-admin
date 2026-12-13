@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"app/actions"
 	"app/internal/tenancy"
 	"app/oplog"
 	"app/seclog"
@@ -17,6 +18,7 @@ import (
 var All = []any{
 	PruneOperationLogs{},
 	PruneSecurityLogs{},
+	PruneNotifications{},
 	RunTenantOperation{},
 	DeliverWebhook{},
 	ExportOperationLogs{},
@@ -33,6 +35,16 @@ type PruneOperationLogs struct {
 
 func (j PruneOperationLogs) Handle(ctx context.Context) error {
 	_, err := oplog.Prune(ctx, time.Duration(j.Days)*24*time.Hour)
+	return err
+}
+
+// PruneNotifications deletes a tenant's old notices.
+type PruneNotifications struct {
+	tenancy.Job
+}
+
+func (PruneNotifications) Handle(ctx context.Context) error {
+	_, err := actions.PruneNotifications(ctx)
 	return err
 }
 

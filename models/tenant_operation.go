@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"app/internal/i18n"
+)
 
 const (
 	OperationMigrate        = "migrate"
@@ -15,6 +19,16 @@ const (
 	OperationFailed    = "failed"
 )
 
+// OperationKinds lists every kind; each is labelled by operation.<kind> in
+// lang/en.json.
+var OperationKinds = []string{
+	OperationMigrate,
+	OperationBackup,
+	OperationRestore,
+	OperationDelete,
+	OperationMigrateStorage,
+}
+
 // TenantOperation records one queued maintenance task on a tenant (platform
 // database). It keeps the tenant's code because the tenant may be deleted.
 type TenantOperation struct {
@@ -24,7 +38,7 @@ type TenantOperation struct {
 	Kind         string     `json:"kind"`
 	Status       string     `json:"status"`
 	Backup       *string    `json:"backup"`
-	Message      *string    `json:"message"`
+	Message      *i18n.Text `json:"-"` // shown through tenants.ViewOperations
 	OperatorID   *int64     `json:"operator_id"`
 	OperatorName string     `json:"operator_name"`
 	StartedAt    *time.Time `json:"started_at"`

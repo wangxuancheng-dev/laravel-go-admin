@@ -119,9 +119,15 @@ func Flash(r *web.Request, bag, key string, kv ...string) {
 	inertia.Flash(r, bag, T(r, key, kv...))
 }
 
-// FlashText localizes an English catalog sentence (possibly already filled).
-func FlashText(r *web.Request, bag, text string) {
-	inertia.Flash(r, bag, Localize(r, text))
+// FlashText sets an Inertia flash from Text, in the visitor's language.
+func FlashText(r *web.Request, bag string, text Text) {
+	inertia.Flash(r, bag, text.In(LocaleOf(r)))
+}
+
+// InvalidText is web.Invalid with Text, in the visitor's language, such as an
+// Error's message.
+func InvalidText(r *web.Request, field string, text Text) *web.Response {
+	return web.Invalid(field, text.In(LocaleOf(r)))
 }
 
 // lookup returns the string for loc, falling back to English when that locale

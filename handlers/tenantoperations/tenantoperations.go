@@ -10,20 +10,13 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions/tenants"
 	"app/authz"
 	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/jobs"
 	"app/models"
 )
-
-var kinds = []string{
-	models.OperationMigrate,
-	models.OperationBackup,
-	models.OperationRestore,
-	models.OperationDelete,
-	models.OperationMigrateStorage,
-}
 
 var statuses = []string{models.OperationQueued, models.OperationRunning, models.OperationSucceeded, models.OperationFailed}
 
@@ -36,7 +29,7 @@ type IndexQuery struct {
 func (q *IndexQuery) Rules() validation.Rules {
 	return validation.For(q,
 		rule.Field(&q.Q, rule.Max(50)),
-		rule.Field(&q.Kind, rule.In(append([]string{""}, kinds...)...)),
+		rule.Field(&q.Kind, rule.In(append([]string{""}, models.OperationKinds...)...)),
 		rule.Field(&q.Status, rule.In(append([]string{""}, statuses...)...)),
 	)
 }
@@ -63,7 +56,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("platform/operations/Index", inertia.Props{
-		"operations": page.WithQueryString(),
+		"operations": page.Map(func(op models.TenantOperation) tenants.OperationView { return tenants.ViewOperation(r, op) }).WithQueryString(),
 		"q":          strings.TrimSpace(q.Q),
 		"kind":       q.Kind,
 		"status":     q.Status,
@@ -77,7 +70,7 @@ type OperationForm struct {
 
 func (f *OperationForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Kind, rule.Required, rule.In(kinds...)),
+		rule.Field(&f.Kind, rule.Required, rule.In(models.OperationKinds...)),
 		rule.Field(&f.Backup, rule.When(f.Kind == models.OperationRestore, rule.Required), rule.Max(100)),
 	)
 }

@@ -211,12 +211,12 @@ var workspaceLogin = module.LoginProvider{
 	},
 	// A Feishu user outside the trusted organizations learns its key, for an
 	// administrator to add.
-	Refused: func(profile *social.Profile) string {
+	Refused: func(profile *social.Profile) i18n.Text {
 		tenantKey, _ := profile.Raw["tenant_key"].(string)
 		if profile.Email == "" || tenantKey == "" {
-			return ""
+			return i18n.Text{}
 		}
-		return i18n.En("feishu.org_untrusted", "org", tenantKey)
+		return i18n.Key("feishu.org_untrusted", "org", tenantKey)
 	},
 }
 

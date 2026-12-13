@@ -138,7 +138,7 @@ func TestMigrateStorageFailsWithoutConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failed.Message == nil || *failed.Message == "" {
+	if failed.Message == nil || failed.Message.IsZero() {
 		t.Fatal("expected failure message")
 	}
 }

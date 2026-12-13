@@ -54,7 +54,7 @@ func TestSystemCheckFailsTheWorkerWhenNothingRunsTheProbe(t *testing.T) {
 	results := selfcheck.Run(client.Context())
 
 	worker := systemCheck(t, results, "Queue worker")
-	if worker.Status != selfcheck.StatusFailed || !strings.Contains(worker.Error, "no worker ran the probe") {
+	if worker.Status != selfcheck.StatusFailed || !strings.Contains(worker.Error.String(), "no worker ran the probe") {
 		t.Fatalf("worker = %+v", worker)
 	}
 	if connection := systemCheck(t, results, "Queue connection"); connection.Status != selfcheck.StatusOK {

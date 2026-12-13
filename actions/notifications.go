@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"app/internal/tenancy"
 	"app/mails"
 	"app/models"
+	"app/modules/settings"
 	"app/notifications"
 )
 
@@ -53,6 +53,25 @@ func ListNotifications(ctx context.Context, userID int64) ([]NotificationItem, e
 		}
 	}
 	return items, nil
+}
+
+// Notices are kept this long once read, and keepNotices at most: the list
+// shows only the latest, so older ones would only take up space.
+const (
+	keepReadNotices = 90 * 24 * time.Hour
+	keepNotices     = 365 * 24 * time.Hour
+)
+
+// PruneNotifications deletes ctx's notices read longer ago than
+// keepReadNotices, and any older than keepNotices.
+func PruneNotifications(ctx context.Context) (int64, error) {
+	now := date.Now(ctx)
+	read, err := db.Table("notifications").Where("read_at", "<", now.Add(-keepReadNotices)).Delete(ctx)
+	if err != nil {
+		return read, err
+	}
+	old, err := db.Table("notifications").Where("created_at", "<", now.Add(-keepNotices)).Delete(ctx)
+	return read + old, err
 }
 
 func UnreadNotificationCount(ctx context.Context, userID int64) (int, error) {
@@ -102,10 +121,8 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 	}
 	var errs []error
 	if mailOn {
-		loc := userLocale(user)
-		subject := n.Title.In(loc)
-		message := mail.Message{Subject: subject, Text: fmt.Sprintf("%s\n\n%s", subject, n.Body.In(loc))}
-		errs = append(errs, mails.SenderFor(ctx).Send(ctx, &user, message))
+		loc := userLocale(ctx, user)
+		errs = append(errs, mails.SenderFor(ctx).Queue(ctx, &user, noticeMail(ctx, n, loc)))
 	}
 	if inApp {
 		errs = append(errs, notification.Send(ctx, n, &user))
@@ -113,11 +130,22 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 	return errors.Join(errs...)
 }
 
+// noticeMail is n as an email in loc, linking to n.Href in the console when
+// it has one.
+func noticeMail(ctx context.Context, n notifications.Notice, loc i18n.Locale) mail.Message {
+	subject := n.Title.In(loc)
+	text := subject + "\n\n" + n.Body.In(loc)
+	if n.Href != "" {
+		text += "\n\n" + i18n.Key("notify.mail_view", "url", tenancy.ConsoleURL(ctx, n.Href)).In(loc)
+	}
+	return mail.Message{Subject: subject, Text: text}
+}
+
 // userLocale is the language mail to user is written in: the one they last
-// used the console in.
-func userLocale(user models.User) i18n.Locale {
+// used the console in, or the workspace's before they have.
+func userLocale(ctx context.Context, user models.User) i18n.Locale {
 	if user.Locale == nil {
-		return i18n.DefaultLocale
+		return settings.DefaultLocale(ctx)
 	}
 	return i18n.Parse(*user.Locale)
 }
@@ -155,7 +183,7 @@ func NotifyWorkspaceGroup(ctx context.Context, alert string, title, body i18n.Te
 	if len(channels) == 0 {
 		return
 	}
-	loc := teamLocale(ctx)
+	loc := settings.DefaultLocale(ctx)
 	for _, channel := range channels {
 		if channel.Workspace == nil {
 			continue
@@ -177,7 +205,7 @@ func NotifyOperatorsGroup(ctx context.Context, alert string, title, body i18n.Te
 		return
 	}
 	platform := tenancy.Platform(ctx)
-	loc := teamLocale(platform)
+	loc := settings.DefaultLocale(platform)
 	for _, channel := range channels {
 		if channel.Operators == nil {
 			continue
@@ -199,21 +227,4 @@ func notifyGroup(ctx context.Context, channel module.GroupChannel, route any, ti
 	if err := notification.Queue(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
 		laravel.Report(ctx, err)
 	}
-}
-
-// teamLocale is the language a group chat post is written in: the one most
-// live users in ctx's database last used the console in, since the whole
-// team reads it.
-func teamLocale(ctx context.Context) i18n.Locale {
-	code, err := db.Table("users").
-		WhereNotNull("locale").
-		WhereNull("deleted_at").
-		GroupBy("locale").
-		OrderByRaw("count(*) desc").
-		OrderBy("locale").
-		Value[string](ctx, "locale")
-	if err != nil {
-		return i18n.DefaultLocale
-	}
-	return i18n.Parse(code)
 }

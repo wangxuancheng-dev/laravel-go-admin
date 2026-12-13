@@ -69,17 +69,6 @@ func headerSafe(name string) string {
 	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(name))
 }
 
-// Send sends message to user now, from s, through ctx's mailer.
-func (s Sender) Send(ctx context.Context, user *models.User, message mail.Message) error {
-	if s.From.Email != "" {
-		message.From = s.From
-	}
-	if len(s.ReplyTo) > 0 {
-		message.ReplyTo = s.ReplyTo
-	}
-	return Mailer(ctx).To(user).Send(ctx, message)
-}
-
 // SendVerificationLink queues the verification email, as
 // auth.SendVerificationLink does, from the workspace's sender.
 func SendVerificationLink(r *web.Request, user *models.User) error {

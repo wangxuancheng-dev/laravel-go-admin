@@ -133,7 +133,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	switch op.Status {
 	case models.OperationQueued:
 		if op.UpdatedAt.Before(now.Add(-staleQueued)) {
-			return finishOperation(ctx, &op, models.OperationFailed, "Queued too long without a worker.")
+			return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("ops.queued_too_long"))
 		}
 		n, err := db.Table("tenant_operations").
 			Where("id", "=", op.ID).
@@ -148,7 +148,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 		op.Status = models.OperationRunning
 	case models.OperationRunning:
 		// A prior attempt claimed the row then died; don't run restore/delete twice.
-		return finishOperation(ctx, &op, models.OperationFailed, "Worker interrupted before the operation finished.")
+		return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("ops.worker_interrupted"))
 	default:
 		return nil
 	}
@@ -157,7 +157,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	status := models.OperationSucceeded
 	if runErr != nil {
 		status = models.OperationFailed
-		message = runErr.Error()
+		message = i18n.TextOf(runErr)
 	}
 	if err := finishOperation(ctx, &op, status, message); err != nil {
 		return err
@@ -165,7 +165,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	return nil
 }
 
-func finishOperation(ctx context.Context, op *models.TenantOperation, status, message string) error {
+func finishOperation(ctx context.Context, op *models.TenantOperation, status string, message i18n.Text) error {
 	values := db.Values{"status": status, "finished_at": date.Now(ctx), "message": message}
 	if op.Backup != nil {
 		values["backup"] = *op.Backup
@@ -181,44 +181,45 @@ func finishOperation(ctx context.Context, op *models.TenantOperation, status, me
 	return nil
 }
 
-func run(ctx context.Context, op *models.TenantOperation) (string, error) {
+func run(ctx context.Context, op *models.TenantOperation) (i18n.Text, error) {
+	var none i18n.Text
 	tenant, err := model.Query[models.Tenant]().Find(ctx, op.TenantID)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	// The tenant may have been resumed while the operation sat in the queue.
 	if (op.Kind == models.OperationRestore || op.Kind == models.OperationDelete || op.Kind == models.OperationMigrateStorage) && tenant.Status != models.TenantSuspended {
-		return "", ErrTenantNotSuspended
+		return none, ErrTenantNotSuspended
 	}
 
 	switch op.Kind {
 	case models.OperationMigrate:
-		return "Migrations are up to date.", tenants.Migrate(ctx, &tenant)
+		return i18n.Key("ops.migrations_current"), tenants.Migrate(ctx, &tenant)
 
 	case models.OperationBackup:
 		name, err := tenants.Backup(ctx, &tenant)
 		op.Backup = &name
-		return i18n.En("ops.backup_written", "name", name), err
+		return i18n.Key("ops.backup_written", "name", name), err
 
 	case models.OperationRestore:
 		if op.Backup == nil {
-			return "", errors.New("no backup to restore")
+			return none, i18n.NewError("ops.no_backup")
 		}
-		return i18n.En("ops.restored", "name", *op.Backup), tenants.Restore(ctx, &tenant, *op.Backup)
+		return i18n.Key("ops.restored", "name", *op.Backup), tenants.Restore(ctx, &tenant, *op.Backup)
 
 	case models.OperationDelete:
 		name, err := tenants.Backup(ctx, &tenant)
 		if err != nil {
-			return "", fmt.Errorf("final backup: %w", err)
+			return none, fmt.Errorf("final backup: %w", err)
 		}
 		op.Backup = &name
 		if _, err := tenants.Delete(ctx, &tenant); err != nil {
-			return "", err
+			return none, err
 		}
-		return i18n.En("ops.deleted_with_backup", "name", name), nil
+		return i18n.Key("ops.deleted_with_backup", "name", name), nil
 
 	case models.OperationMigrateStorage:
 		return tenants.MigrateStorage(ctx, &tenant)
 	}
-	return "", fmt.Errorf("unknown operation %q", op.Kind)
+	return none, fmt.Errorf("unknown operation %q", op.Kind)
 }

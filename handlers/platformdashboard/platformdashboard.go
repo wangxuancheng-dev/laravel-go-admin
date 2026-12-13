@@ -99,8 +99,8 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.Render("platform/Dashboard", inertia.Props{
 		"stats":      stats,
-		"active_ops": activeOps,
-		"failed_ops": failedOps,
+		"active_ops": tenants.ViewOperations(r, activeOps),
+		"failed_ops": tenants.ViewOperations(r, failedOps),
 		"top_usage":  topUsage,
 		"plans":      features.Catalog(r),
 		"usage_days": usageDays,

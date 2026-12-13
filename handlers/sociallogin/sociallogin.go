@@ -140,13 +140,13 @@ func platformLogin(ctx context.Context) bool {
 
 // unconfirmedEmail explains a login refused for want of a trusted email,
 // in the provider's own words when its hook has some.
-func unconfirmedEmail(profile *social.Profile) string {
+func unconfirmedEmail(profile *social.Profile) i18n.Text {
 	if hook := module.LoginProviderFor(string(profile.Provider)); hook != nil && hook.Refused != nil {
-		if message := hook.Refused(profile); message != "" {
+		if message := hook.Refused(profile); !message.IsZero() {
 			return message
 		}
 	}
-	return "We couldn't confirm your email address."
+	return i18n.Key("auth.social_email_unconfirmed")
 }
 
 var (

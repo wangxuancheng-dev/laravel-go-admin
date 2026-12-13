@@ -2,11 +2,12 @@ package media
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 
 	"go.laravel.com/date"
 	"go.laravel.com/schedule"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/taskrun"
 	"app/internal/tenancy"
@@ -38,28 +39,28 @@ func scheduledTasks() []module.ScheduledTask {
 }
 
 func schedulePruneAbandonedChunks(ctx context.Context) error {
-	return eachLibrary(ctx, "abandoned media chunks", PruneAbandonedChunks)
+	return eachLibrary(ctx, i18n.Key("taskrun.media_chunks"), PruneAbandonedChunks)
 }
 
 func schedulePurgeTrash(ctx context.Context) error {
-	return eachLibrary(ctx, "trashed media", PurgeTrash)
+	return eachLibrary(ctx, i18n.Key("taskrun.media_trash"), PurgeTrash)
 }
 
 func schedulePruneOrphanObjects(ctx context.Context) error {
-	return eachLibrary(ctx, "orphan media objects", PruneOrphanObjects)
+	return eachLibrary(ctx, i18n.Key("taskrun.media_orphans"), PruneOrphanObjects)
 }
 
 func schedulePruneSharedCopies(ctx context.Context) error {
-	return eachLibrary(ctx, "media share copies", PruneSharedCopies)
+	return eachLibrary(ctx, i18n.Key("taskrun.media_share_copies"), PruneSharedCopies)
 }
 
-func eachLibrary(ctx context.Context, label string, task func(context.Context) (int, error)) error {
+func eachLibrary(ctx context.Context, label i18n.Text, task func(context.Context) (int, error)) error {
 	if !tenancy.Enabled(ctx) {
 		n, err := task(ctx)
 		if err != nil {
 			return err
 		}
-		taskrun.Write(ctx, "removed %d %s", n, label)
+		taskrun.Write(ctx, i18n.Key("taskrun.removed", "n", strconv.Itoa(n)).With("what", label))
 		return nil
 	}
 	total, count := 0, 0
@@ -67,7 +68,7 @@ func eachLibrary(ctx context.Context, label string, task func(context.Context) (
 		started := date.Now(ctx)
 		tenant := *tenancy.From(ctx).Tenant
 		n, err := task(ctx)
-		taskrun.NoteTenant(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("removed %d %s", n, label))
+		taskrun.NoteTenant(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.removed", "n", strconv.Itoa(n)).With("what", label))
 		if err != nil {
 			return err
 		}
@@ -78,6 +79,6 @@ func eachLibrary(ctx context.Context, label string, task func(context.Context) (
 	if err != nil {
 		return err
 	}
-	taskrun.Write(ctx, "removed %d %s across %d tenants", total, label, count)
+	taskrun.Write(ctx, i18n.Key("taskrun.removed_across", "n", strconv.Itoa(total), "tenants", strconv.Itoa(count)).With("what", label))
 	return nil
 }

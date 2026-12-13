@@ -22,7 +22,10 @@ First release in preparation; everything below is new.
 - Billing page for tenant workspaces
 - Async operation-log exports (queue + download page)
 - SSE unread notification stream and per-event notification preferences
-- Notifications in each reader's language: stored as catalog key + fills, rendered per request in-app, in the recipient's last-used language by mail, and in the team's language in group chats
+- Notifications in each reader's language: stored as catalog key + fills, rendered per request in-app, in the recipient's last-used language by mail (queued, with a link to the console), and in the workspace's default language (new setting) in group chats
+- Scheduled-task run output, tenant operation messages, self-check notes and captcha / social sign-in refusals are shown in the viewer's language
+- Daily `prune-notifications` task: deletes notices read over 90 days ago and any over a year old
+- Webhook-failure notices are sent at most once an hour per endpoint
 - Notices for new users (admin-added or signed up, to the other user managers), webhook deliveries that give up (to webhook managers), and account security changes (passkey added, two-factor cleared, signed out everywhere, disabled / enabled, to the account owner)
 - Operation-log change diffs for role and settings updates
 - Dashboard first-run onboarding checklist

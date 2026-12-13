@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useUnsavedChanges } from '@/lib/form-guards';
-import { useT } from '@/lib/i18n';
+import { localeOptions, useT } from '@/lib/i18n';
 import { uploadErrorMessage, uploadMediaFile, type UploadedMedia } from '@/lib/media-upload';
 import { scrollMainToId } from '@/lib/scroll-main';
 import { coerceTimezone, timezoneSelectOptions } from '@/lib/timezone';
@@ -23,6 +23,7 @@ type SettingsMap = {
     site_name: string;
     support_email: string;
     default_timezone: string;
+    default_locale?: string;
     logo_media_id?: string;
 };
 
@@ -71,6 +72,7 @@ export default function SettingsEdit({
         site_name: settings.site_name || props.name || '',
         support_email: settings.support_email ?? '',
         default_timezone: coerceTimezone(settings.default_timezone),
+        default_locale: settings.default_locale || 'en',
         logo_media_id: parseLogoID(settings.logo_media_id),
     });
     useUnsavedChanges(form.isDirty && !form.processing);
@@ -295,6 +297,18 @@ export default function SettingsEdit({
                                 onChange={(value) => form.setData('default_timezone', coerceTimezone(value))}
                                 error={form.errors.default_timezone}
                                 options={[...timezoneSelectOptions]}
+                            />
+                            <SelectField
+                                id="default_locale"
+                                label={t('Default language')}
+                                hint={t(
+                                    'Used for group chat alerts, and for email to people who have not signed in yet.',
+                                )}
+                                disabled={!editable}
+                                value={form.data.default_locale}
+                                onChange={(value) => form.setData('default_locale', value)}
+                                error={form.errors.default_locale}
+                                options={localeOptions.map((option) => ({ value: option.id, label: t(option.label) }))}
                             />
                         </CardContent>
                     </Card>

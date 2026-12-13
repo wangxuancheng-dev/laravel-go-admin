@@ -65,9 +65,10 @@ func platformRoutes(route *routing.Router) {
 
 func demo(ctx context.Context) error {
 	return PutMany(ctx, map[string]string{
-		KeySiteName:     "Laravel Go Admin",
-		KeySupportEmail: "support@example.com",
-		KeyDefaultTz:    "UTC",
+		KeySiteName:      "Laravel Go Admin",
+		KeySupportEmail:  "support@example.com",
+		KeyDefaultTz:     "UTC",
+		KeyDefaultLocale: "en",
 	})
 }
 

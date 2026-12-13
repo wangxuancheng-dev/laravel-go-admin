@@ -66,7 +66,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "captcha"})
-		return i18n.Invalid(r, "captcha_token", captchaKey(err))
+		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 
 	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IP()}
@@ -100,13 +100,6 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	actions.StampSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
-}
-
-func captchaKey(err error) string {
-	if errors.Is(err, captcha.ErrUnavailable) {
-		return "auth.captcha_unavailable"
-	}
-	return "auth.captcha_failed"
 }
 
 func Destroy(r *web.Request) *web.Response {

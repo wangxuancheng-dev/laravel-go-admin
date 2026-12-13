@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"app/internal/i18n"
 	"app/internal/taskrun"
 	"app/internal/tenancy"
 	"app/models"
@@ -24,18 +25,19 @@ func WithRunOutput(ctx context.Context) context.Context {
 	return taskrun.WithOutput(ctx)
 }
 
-// WriteRunOutput appends a line to the current run's output, if any.
-func WriteRunOutput(ctx context.Context, format string, args ...any) {
-	taskrun.Write(ctx, format, args...)
+// WriteRunOutput appends line to the current run's output, if any.
+func WriteRunOutput(ctx context.Context, line i18n.Text) {
+	taskrun.Write(ctx, line)
 }
 
-// RunOutput returns the text collected for this run.
-func RunOutput(ctx context.Context) string {
+// RunOutput returns the lines collected for this run.
+func RunOutput(ctx context.Context) i18n.Lines {
 	return taskrun.Output(ctx)
 }
 
-// NoteTenantTaskResult records one tenant's outcome for the current platform run.
-func NoteTenantTaskResult(ctx context.Context, tenant models.Tenant, started, finished time.Time, runErr error, output string) {
+// NoteTenantTaskResult records one tenant's outcome for the current platform
+// run; output may be the zero Text.
+func NoteTenantTaskResult(ctx context.Context, tenant models.Tenant, started, finished time.Time, runErr error, output i18n.Text) {
 	taskrun.NoteTenant(ctx, tenant, started, finished, runErr, output)
 }
 
@@ -56,7 +58,7 @@ func ScheduledTaskRunKeep(expression string) time.Duration {
 // RecordScheduledTaskRun stores how a scheduled task went on the platform
 // database, writes any noted per-tenant results, and drops history older than
 // keep (or the default when keep is not positive).
-func RecordScheduledTaskRun(ctx context.Context, name string, started, finished time.Time, runErr error, trigger string, operator *models.User, keep time.Duration, output string) error {
+func RecordScheduledTaskRun(ctx context.Context, name string, started, finished time.Time, runErr error, trigger string, operator *models.User, keep time.Duration, output i18n.Lines) error {
 	platform := tenancy.Platform(ctx)
 	run := models.ScheduledTaskRun{
 		TaskName:   name,
@@ -73,10 +75,7 @@ func RecordScheduledTaskRun(ctx context.Context, name string, started, finished 
 		}
 		run.Error = &message
 	}
-	if output = strings.TrimSpace(output); output != "" {
-		if len(output) > taskrun.OutputMax {
-			output = taskrun.Truncate(output)
-		}
+	if len(output) > 0 {
 		run.Output = &output
 	}
 	if operator != nil {

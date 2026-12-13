@@ -69,7 +69,7 @@ func (m *MigrateTenants) migrateNow(ctx context.Context, tenant models.Tenant) e
 		return err
 	}
 	if op.Status == models.OperationFailed && op.Message != nil {
-		return errors.New(*op.Message)
+		return errors.New(op.Message.String())
 	}
 	return nil
 }

@@ -15,6 +15,8 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/httpclient"
+
+	"app/internal/i18n"
 )
 
 const (
@@ -148,7 +150,7 @@ func Verify(ctx context.Context, cfg Config, token, remoteIP string) error {
 
 var (
 	// ErrFailed is returned when the provider rejects the token.
-	ErrFailed = errors.New("Captcha verification failed.")
+	ErrFailed = i18n.NewError("auth.captcha_failed")
 	// ErrUnavailable is returned when the provider can't be asked; the cause is logged.
-	ErrUnavailable = errors.New("The captcha couldn't be checked right now. Please try again.")
+	ErrUnavailable = i18n.NewError("auth.captcha_unavailable")
 )

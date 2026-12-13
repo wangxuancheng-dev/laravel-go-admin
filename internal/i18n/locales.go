@@ -88,6 +88,15 @@ func load(files fs.FS) {
 	templates = compileTemplates()
 }
 
+// Codes lists every locale with a catalog in lang/, English included.
+func Codes() []string {
+	out := make([]string, len(locales))
+	for i, loc := range locales {
+		out[i] = string(loc)
+	}
+	return out
+}
+
 // Parse maps a cookie / header / Accept-Language tag to a locale that has a
 // lang file: the exact tag first (zh-TW), then its language (zh).
 func Parse(raw string) Locale {

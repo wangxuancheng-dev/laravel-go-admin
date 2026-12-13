@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/database/migrations"
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -162,4 +163,30 @@ func clearSchemaVersion(ctx context.Context, tenant *models.Tenant) error {
 	}
 	tenant.SchemaVersion = nil
 	return nil
+}
+
+// OperationView is a tenant operation with its message in the reader's
+// language.
+type OperationView struct {
+	models.TenantOperation
+	Message *string `json:"message"`
+}
+
+// ViewOperations renders ops' messages in ctx's language.
+func ViewOperations(ctx context.Context, ops []models.TenantOperation) []OperationView {
+	views := make([]OperationView, len(ops))
+	for i, op := range ops {
+		views[i] = ViewOperation(ctx, op)
+	}
+	return views
+}
+
+// ViewOperation renders op's message in ctx's language.
+func ViewOperation(ctx context.Context, op models.TenantOperation) OperationView {
+	view := OperationView{TenantOperation: op}
+	if op.Message != nil {
+		text := op.Message.In(i18n.LocaleOf(ctx))
+		view.Message = &text
+	}
+	return view
 }

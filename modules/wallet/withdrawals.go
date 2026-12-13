@@ -144,7 +144,7 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 		return err
 	}
 	if n == 0 {
-		return refusal{"wallet.withdrawal_not_pending"}
+		return i18n.NewError("wallet.withdrawal_not_pending")
 	}
 	return nil
 }
@@ -160,14 +160,14 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	if row.Status != WithdrawalPending {
-		return refusal{"wallet.withdrawal_not_pending"}
+		return i18n.NewError("wallet.withdrawal_not_pending")
 	}
 	tenant, err := model.Find[models.Tenant](platform, row.TenantID)
 	if err != nil {
 		return err
 	}
 	if !tenant.IsServing() {
-		return refusal{"wallet.tenant_not_ready"}
+		return i18n.NewError("wallet.tenant_not_ready")
 	}
 	tenantCtx, err := tenancy.Enter(ctx, tenant)
 	if err != nil {
@@ -205,7 +205,7 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 		return err
 	}
 	if n == 0 {
-		reviewErr := refusal{"wallet.withdrawal_not_pending"}
+		reviewErr := i18n.NewError("wallet.withdrawal_not_pending")
 		if posted {
 			if err := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer); err != nil {
 				return errors.Join(reviewErr, err)
@@ -266,13 +266,13 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		return payments.Payout{}, err
 	}
 	if product.Status != payments.ProductActive || product.Direction != payments.DirectionPayout {
-		return payments.Payout{}, refusal{"wallet.payout_product_inactive"}
+		return payments.Payout{}, i18n.NewError("wallet.payout_product_inactive")
 	}
 	if !strings.EqualFold(product.Currency, row.Currency) {
-		return payments.Payout{}, refusal{"wallet.payout_product_currency"}
+		return payments.Payout{}, i18n.NewError("wallet.payout_product_currency")
 	}
 	if strings.TrimSpace(row.AccountNo) == "" || strings.TrimSpace(row.AccountName) == "" {
-		return payments.Payout{}, refusal{"wallet.payout_account_incomplete"}
+		return payments.Payout{}, i18n.NewError("wallet.payout_account_incomplete")
 	}
 	banks, err := payments.BankParams(product, row.BankCode)
 	if err != nil {
@@ -333,7 +333,7 @@ func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string
 		return err
 	}
 	if row.Status != WithdrawalPending {
-		return refusal{"wallet.withdrawal_not_pending"}
+		return i18n.NewError("wallet.withdrawal_not_pending")
 	}
 	now := date.Now(ctx)
 	n, err := db.Table("wallet_withdrawal_requests").
@@ -347,7 +347,7 @@ func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string
 		return err
 	}
 	if n == 0 {
-		return refusal{"wallet.withdrawal_not_pending"}
+		return i18n.NewError("wallet.withdrawal_not_pending")
 	}
 	return nil
 }

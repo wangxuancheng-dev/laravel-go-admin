@@ -113,7 +113,7 @@ func CancelDeposit(ctx context.Context, id int64) error {
 		return err
 	}
 	if n == 0 {
-		return refusal{"wallet.deposit_not_pending"}
+		return i18n.NewError("wallet.deposit_not_pending")
 	}
 	return nil
 }
@@ -126,14 +126,14 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return err
 	}
 	if row.Status != DepositPending {
-		return refusal{"wallet.deposit_not_pending"}
+		return i18n.NewError("wallet.deposit_not_pending")
 	}
 	tenant, err := model.Find[models.Tenant](platform, row.TenantID)
 	if err != nil {
 		return err
 	}
 	if !tenant.IsServing() {
-		return refusal{"wallet.tenant_not_ready"}
+		return i18n.NewError("wallet.tenant_not_ready")
 	}
 	tenantCtx, err := tenancy.Enter(ctx, tenant)
 	if err != nil {
@@ -151,7 +151,7 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return err
 	}
 	if n == 0 {
-		return refusal{"wallet.deposit_not_pending"}
+		return i18n.NewError("wallet.deposit_not_pending")
 	}
 
 	reason := strings.TrimSpace(reviewNote)
@@ -188,7 +188,7 @@ func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) e
 		return err
 	}
 	if row.Status != DepositPending {
-		return refusal{"wallet.deposit_not_pending"}
+		return i18n.NewError("wallet.deposit_not_pending")
 	}
 	now := date.Now(ctx)
 	n, err := db.Table("wallet_deposit_requests").
@@ -202,7 +202,7 @@ func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) e
 		return err
 	}
 	if n == 0 {
-		return refusal{"wallet.deposit_not_pending"}
+		return i18n.NewError("wallet.deposit_not_pending")
 	}
 	return nil
 }

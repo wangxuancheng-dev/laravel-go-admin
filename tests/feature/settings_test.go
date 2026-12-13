@@ -24,9 +24,11 @@ func TestAdminCanUpdateSettings(t *testing.T) {
 		"site_name":        {"Acme Console"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"Asia/Shanghai"},
+		"default_locale":   {"zh"},
 	}).AssertRedirect("/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": "site_name", "value": "Acme Console"})
+	client.AssertDatabaseHas("settings", db.Values{"key": "default_locale", "value": "zh"})
 	client.AssertDatabaseHas("settings", db.Values{"key": "support_email", "value": "help@acme.test"})
 
 	client.ActingAs(&admin).Get("/dashboard").
@@ -39,7 +41,8 @@ func TestAdminCanUpdateSettings(t *testing.T) {
 		"site_name":        {"Acme Console"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"Mars/Olympus"},
-	}).AssertInvalid("default_timezone")
+		"default_locale":   {"xx"},
+	}).AssertInvalid("default_timezone", "default_locale")
 }
 
 func TestSettingsSiteNameIsTrimmed(t *testing.T) {
@@ -49,6 +52,7 @@ func TestSettingsSiteNameIsTrimmed(t *testing.T) {
 		"site_name":        {"  Trimmed Co  "},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 	}).AssertRedirect("/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": "site_name", "value": "Trimmed Co"})
@@ -58,6 +62,7 @@ func TestSettingsSiteNameIsTrimmed(t *testing.T) {
 		"site_name":        {"   "},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 	}).AssertInvalid("site_name")
 }
 
@@ -68,6 +73,7 @@ func TestEditorCanViewButNotManageSettings(t *testing.T) {
 		"site_name":        {"Nope"},
 		"support_email":    {"x@y.z"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 	}).AssertForbidden()
 }
 
@@ -81,7 +87,7 @@ func TestAPISettingsRoundTrip(t *testing.T) {
 	}]().Token)
 
 	api.PutJSON("/api/v1/settings", map[string]string{
-		"site_name": "API Site", "support_email": "api@example.com", "default_timezone": "UTC",
+		"site_name": "API Site", "support_email": "api@example.com", "default_timezone": "UTC", "default_locale": "en",
 	}).AssertOK()
 	body := api.GetJSON("/api/v1/settings").AssertOK().JSON[map[string]string]()
 	if body["site_name"] != "API Site" {
@@ -89,12 +95,12 @@ func TestAPISettingsRoundTrip(t *testing.T) {
 	}
 
 	api.PutJSON("/api/v1/settings", map[string]string{
-		"site_name": "  Trimmed API  ", "support_email": "api@example.com", "default_timezone": "UTC",
+		"site_name": "  Trimmed API  ", "support_email": "api@example.com", "default_timezone": "UTC", "default_locale": "en",
 	}).AssertOK()
 	client.AssertDatabaseHas("settings", db.Values{"key": "site_name", "value": "Trimmed API"})
 
 	api.PutJSON("/api/v1/settings", map[string]string{
-		"site_name": "   ", "support_email": "api@example.com", "default_timezone": "UTC",
+		"site_name": "   ", "support_email": "api@example.com", "default_timezone": "UTC", "default_locale": "en",
 	}).AssertInvalid("site_name")
 }
 
@@ -109,6 +115,7 @@ func TestPlatformConsoleKeepsAppName(t *testing.T) {
 		"site_name":        {"Acme Brand"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 	}).AssertRedirect(acmeURL + "/settings")
 
 	owner.Get(acmeURL+"/dashboard").AssertOK().AssertProp("name", "Acme Brand")
@@ -147,6 +154,7 @@ func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
 		"site_name":        {"Acme Console"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 		"logo_media_id":    {fileID},
 	}).AssertRedirect("/settings")
 
@@ -172,6 +180,7 @@ func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
 		"site_name":        {"Acme Console"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 	}).AssertRedirect("/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": "logo_media_id", "value": ""})
@@ -193,6 +202,7 @@ func TestWorkspaceLogoMustBePublicImage(t *testing.T) {
 		"site_name":        {"Acme"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 		"logo_media_id":    {strconv.FormatInt(text.ID, 10)},
 	}).AssertInvalid("logo_media_id")
 
@@ -207,6 +217,7 @@ func TestWorkspaceLogoMustBePublicImage(t *testing.T) {
 		"site_name":        {"Acme"},
 		"support_email":    {"help@acme.test"},
 		"default_timezone": {"UTC"},
+		"default_locale":   {"en"},
 		"logo_media_id":    {strconv.FormatInt(secret.ID, 10)},
 	}).AssertInvalid("logo_media_id")
 }

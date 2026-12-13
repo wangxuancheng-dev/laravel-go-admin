@@ -141,7 +141,7 @@ func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
 	api := feishuAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
-		Kind: "backup", TenantCode: "acme", Message: "disk full",
+		Kind: "backup", TenantCode: "acme", Message: i18n.Literal("disk full"),
 	})
 	if err != nil {
 		t.Fatal(err)

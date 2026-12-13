@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/storage"
 
+	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -105,27 +106,27 @@ func ProbeStorage(ctx context.Context, tenantID int64, cfg tenancy.StorageConfig
 
 // MigrateStorage copies tenants/{id}/ from the shared private and public disks
 // onto the tenant's configured disk (same relative paths).
-func MigrateStorage(ctx context.Context, tenant *models.Tenant) (string, error) {
+func MigrateStorage(ctx context.Context, tenant *models.Tenant) (i18n.Text, error) {
 	if tenant.Status != models.TenantSuspended {
-		return "", fmt.Errorf("actions: tenant %s must be suspended to migrate storage", tenant.Code)
+		return i18n.Text{}, fmt.Errorf("actions: tenant %s must be suspended to migrate storage", tenant.Code)
 	}
 	if !tenancy.StorageConfigured(*tenant) {
-		return "", ErrStorageNotConfigured
+		return i18n.Text{}, ErrStorageNotConfigured
 	}
 	dest, err := tenancy.DiskForTenant(ctx, *tenant)
 	if err != nil {
-		return "", err
+		return i18n.Text{}, err
 	}
 	prefix := path.Join("tenants", strconv.FormatInt(tenant.ID, 10))
 	copied := 0
 	for _, source := range []*storage.Disk{tenancy.SharedPrivateDisk(), tenancy.SharedPublicDisk()} {
 		n, err := copyDiskPrefix(ctx, source, dest, prefix)
 		if err != nil {
-			return "", err
+			return i18n.Text{}, err
 		}
 		copied += n
 	}
-	return fmt.Sprintf("Copied %d object(s) under %s.", copied, prefix), nil
+	return i18n.Key("ops.storage_copied", "n", strconv.Itoa(copied), "prefix", prefix), nil
 }
 
 func validateStorageEndpoint(endpoint string) error {

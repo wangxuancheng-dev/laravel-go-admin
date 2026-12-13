@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	laravel "go.laravel.com"
@@ -14,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/actions/tenants"
+	"app/internal/i18n"
 	"app/internal/logretention"
 	"app/internal/metering"
 	"app/internal/module"
@@ -54,6 +56,7 @@ func Tasks() []TaskDef {
 		{Name: "tenant-schedule-ping", Expression: "Every five minutes", Scope: TaskScopeTenants, Description: "Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.", Run: tenantSchedulePing, every: (*schedule.Task).EveryFiveMinutes},
 		{Name: "prune-operation-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
 		{Name: "prune-security-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
+		{Name: "prune-notifications", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes notifications read over 90 days ago, and any over a year old, on the platform and in each tenant.", Run: pruneNotifications, every: (*schedule.Task).Daily},
 		{Name: "backup-tenants", Expression: "Daily at 03:00", Scope: TaskScopeTenants, Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
 		{Name: "verify-pending-domains", Expression: "Every five minutes", Scope: TaskScopePlatform, Description: "Checks DNS TXT and CNAME records for pending custom domains and activates verified ones.", Run: verifyPendingDomains, every: (*schedule.Task).EveryFiveMinutes},
 	}
@@ -109,22 +112,22 @@ func dailyAt(at string) func(*schedule.Task) *schedule.Task {
 // tenantSchedulePing notes one cheap line per ready tenant for schedule history tests.
 func tenantSchedulePing(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
-		actions.WriteRunOutput(ctx, "tenancy off; ping skipped")
+		actions.WriteRunOutput(ctx, i18n.Key("taskrun.tenancy_off"))
 		return nil
 	}
 	n := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
 		tenant := *tenancy.From(ctx).Tenant
-		msg := "ping ok at " + started.UTC().Format(time.RFC3339)
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, msg)
+		at := started.UTC().Format(time.RFC3339)
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("taskrun.ping_ok", "at", at))
 		n++
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "pinged %d tenants", n)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.pinged", "n", strconv.Itoa(n)))
 	return nil
 }
 
@@ -137,7 +140,7 @@ func pruneOperationLogs(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		actions.WriteRunOutput(ctx, "platform: pruned %d operation logs (keep %d days)", n, days)
+		actions.WriteRunOutput(ctx, onPlatform(pruned(n, days, "taskrun.operation_logs")))
 	}
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
@@ -145,7 +148,7 @@ func pruneOperationLogs(ctx context.Context) error {
 		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).OperationDays
 		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("queued prune-operation-logs (keep %d days)", days))
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
 		}
@@ -155,7 +158,7 @@ func pruneOperationLogs(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "queued prune-operation-logs for %d tenants", queued)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.prune_queued_tenants", "n", strconv.Itoa(queued)))
 	return nil
 }
 
@@ -166,7 +169,7 @@ func pruneSecurityLogs(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		actions.WriteRunOutput(ctx, "platform: pruned %d security logs (keep %d days)", n, days)
+		actions.WriteRunOutput(ctx, onPlatform(pruned(n, days, "taskrun.security_logs")))
 	}
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
@@ -174,7 +177,7 @@ func pruneSecurityLogs(ctx context.Context) error {
 		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).SecurityDays
 		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, fmt.Sprintf("queued prune-security-logs (keep %d days)", days))
+		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
 		}
@@ -184,30 +187,70 @@ func pruneSecurityLogs(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "queued prune-security-logs for %d tenants", queued)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.prune_queued_tenants", "n", strconv.Itoa(queued)))
 	return nil
+}
+
+// pruneNotifications prunes the default database's notices here and queues
+// the same prune for each tenant.
+func pruneNotifications(ctx context.Context) error {
+	if tenancy.Enabled(ctx) {
+		n, err := actions.PruneNotifications(ctx)
+		if err != nil {
+			return err
+		}
+		actions.WriteRunOutput(ctx, onPlatform(i18n.Key("taskrun.notifications_pruned", "n", strconv.FormatInt(n, 10))))
+	}
+	queued := 0
+	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		started := date.Now(ctx)
+		_, err := queue.Dispatch(ctx, jobs.PruneNotifications{})
+		actions.NoteTenantTaskResult(ctx, *tenancy.From(ctx).Tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued_plain"))
+		if err != nil {
+			return err
+		}
+		queued++
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.prune_queued_tenants", "n", strconv.Itoa(queued)))
+	return nil
+}
+
+// pruned is the run line for n rows of what (a catalog key) deleted, keeping
+// days of them.
+func pruned(n int64, days int, what string) i18n.Text {
+	return i18n.Key("taskrun.pruned", "n", strconv.FormatInt(n, 10), "days", strconv.Itoa(days)).With("what", i18n.Key(what))
+}
+
+// onPlatform marks a run line as the platform database's, beside the
+// tenants' own.
+func onPlatform(line i18n.Text) i18n.Text {
+	return i18n.Key("taskrun.platform").With("line", line)
 }
 
 func pruneOrphanTenantDatabases(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
-		actions.WriteRunOutput(ctx, "tenancy off; nothing to prune")
+		actions.WriteRunOutput(ctx, i18n.Key("taskrun.tenancy_off"))
 		return nil
 	}
 	n, err := tenants.PruneOrphanDatabases(ctx)
 	if err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "deleted %d orphan tenant database files", n)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.orphan_databases_deleted", "n", strconv.Itoa(n)))
 	return nil
 }
 
 func verifyPendingDomains(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
-		actions.WriteRunOutput(ctx, "tenancy off; nothing to verify")
+		actions.WriteRunOutput(ctx, i18n.Key("taskrun.tenancy_off"))
 		return nil
 	}
 	verified, pending, err := tenants.VerifyPendingDomains(ctx)
-	actions.WriteRunOutput(ctx, "verified %d custom domains, %d still pending", verified, pending)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.domains_verified", "verified", strconv.Itoa(verified), "pending", strconv.Itoa(pending)))
 	return err
 }
 
@@ -215,7 +258,7 @@ func rollUpTenantUsage(ctx context.Context) error {
 	if err := metering.RollUp(ctx); err != nil {
 		return err
 	}
-	actions.WriteRunOutput(ctx, "rolled up tenant API usage")
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.usage_rolled_up"))
 	return nil
 }
 
@@ -224,7 +267,7 @@ func rollUpTenantUsage(ctx context.Context) error {
 // tenant busy with another operation is skipped until the next run.
 func BackupTenants(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) || !tenancy.ConfigFrom(ctx).BackupDaily {
-		actions.WriteRunOutput(ctx, "daily tenant backups off; nothing queued")
+		actions.WriteRunOutput(ctx, i18n.Key("taskrun.backups_off"))
 		return nil
 	}
 	ready, err := model.Query[models.Tenant]().Where("status", "=", models.TenantReady).OrderBy("id").Get(ctx)
@@ -240,15 +283,15 @@ func BackupTenants(ctx context.Context) error {
 		switch {
 		case errors.Is(err, jobs.ErrTenantBusy):
 			skipped++
-			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, "skipped: tenant busy")
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("taskrun.skipped_busy"))
 		case err != nil:
-			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, "")
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Text{})
 			errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
 		default:
 			queued++
-			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, "queued backup")
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("taskrun.backup_queued"))
 		}
 	}
-	actions.WriteRunOutput(ctx, "queued %d backups, skipped busy %d", queued, skipped)
+	actions.WriteRunOutput(ctx, i18n.Key("taskrun.backups_queued", "queued", strconv.Itoa(queued), "skipped", strconv.Itoa(skipped)))
 	return errors.Join(errs...)
 }

@@ -101,7 +101,7 @@ func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
 
 	// The site settings form doesn't carry watermark fields, so saving it must not reset them.
 	turnViewerStampOn(t, client.Context())
-	as.Put("/settings", url.Values{"site_name": {"Acme"}, "default_timezone": {"UTC"}}).AssertRedirect("/settings")
+	as.Put("/settings", url.Values{"site_name": {"Acme"}, "default_timezone": {"UTC"}, "default_locale": {"en"}}).AssertRedirect("/settings")
 	wm, err := settings.LoadWatermark(client.Context())
 	if err != nil || !wm.Viewer {
 		t.Fatalf("watermark after saving site settings: %+v %v", wm, err)
@@ -131,7 +131,7 @@ func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
 	as.Upload("/media", nil, webtest.File{Field: "file", Name: "mark.png", Content: photo(t)}).AssertRedirect("/media")
 	logo := newestMedia(t, ctx)
 	as.Put("/settings", url.Values{
-		"site_name": {"Acme"}, "support_email": {"help@acme.test"}, "default_timezone": {"UTC"},
+		"site_name": {"Acme"}, "support_email": {"help@acme.test"}, "default_timezone": {"UTC"}, "default_locale": {"en"},
 		"logo_media_id": {strconv.FormatInt(logo.ID, 10)},
 	}).AssertRedirect("/settings")
 	as.Put("/settings/watermark", url.Values{

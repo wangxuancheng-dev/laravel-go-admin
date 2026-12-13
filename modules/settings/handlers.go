@@ -23,6 +23,7 @@ type Form struct {
 	SiteName        string `json:"site_name"`
 	SupportEmail    string `json:"support_email" transform:"lowercase"`
 	DefaultTimezone string `json:"default_timezone"`
+	DefaultLocale   string `json:"default_locale"`
 	LogoMediaID     *int64 `json:"logo_media_id"`
 }
 
@@ -31,6 +32,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In(clocktz.Names()...)),
+		rule.Field(&f.DefaultLocale, rule.Required, rule.In(i18n.Codes()...)),
 		rule.Field(&f.LogoMediaID, softdelete.Exists[media.MediaFile](), rule.Func(publicLogoImage)),
 	)
 }
@@ -41,10 +43,11 @@ func (f *Form) values() map[string]string {
 		logo = strconv.FormatInt(*f.LogoMediaID, 10)
 	}
 	return map[string]string{
-		KeySiteName:     f.SiteName,
-		KeySupportEmail: f.SupportEmail,
-		KeyDefaultTz:    f.DefaultTimezone,
-		KeyLogoMediaID:  logo,
+		KeySiteName:      f.SiteName,
+		KeySupportEmail:  f.SupportEmail,
+		KeyDefaultTz:     f.DefaultTimezone,
+		KeyDefaultLocale: f.DefaultLocale,
+		KeyLogoMediaID:   logo,
 	}
 }
 
