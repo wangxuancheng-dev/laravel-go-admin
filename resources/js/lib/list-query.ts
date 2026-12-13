@@ -102,6 +102,8 @@ export function useListQuery(path: string, initial: ListValues, options: Options
     const active = Object.entries(values).filter(([key, value]) => key !== 'sort' && key !== 'dir' && value !== '');
 
     return {
+        /** The list's URL path, which also keys its saved views. */
+        path,
         values,
         set,
         flush,

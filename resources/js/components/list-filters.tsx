@@ -1,6 +1,7 @@
 import { RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Children, useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
 
+import { SavedViews } from '@/components/saved-views';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -91,6 +92,7 @@ export function ListFilters({
                         ) : null}
                     </Button>
                 ) : null}
+                <SavedViews list={list} />
                 {showRefresh ? (
                     <Button
                         type="button"

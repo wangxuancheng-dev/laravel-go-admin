@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { DataTable } from '@/components/data-table';
 import { useListQuery } from '@/lib/list-query';
+import { setTableDensity } from '@/lib/table-density';
 
 const get = vi.fn();
 vi.mock('@inertiajs/react', () => ({
@@ -28,7 +29,7 @@ function UsersTable({ sort = 'id', dir = 'desc' }: { sort?: string; dir?: string
 }
 
 function openColumnsMenu() {
-    const trigger = screen.getByRole('button', { name: 'Columns' });
+    const trigger = screen.getByRole('button', { name: 'Display' });
     fireEvent.pointerDown(trigger, { button: 0, ctrl: 0 });
     fireEvent.click(trigger);
     return screen.getByRole('menu');
@@ -134,6 +135,43 @@ describe('DataTable column settings', () => {
         expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Actions' })).toBeNull();
         // Menu open sets aria-hidden on the table; actions still render on each row.
         expect(screen.getAllByRole('button', { name: 'Edit', hidden: true }).length).toBeGreaterThan(0);
+    });
+});
+
+describe('DataTable display settings', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => {
+        cleanup();
+        setTableDensity('comfortable');
+    });
+
+    it('switches every table to compact rows and remembers it', () => {
+        render(<DataTable columns={columns} data={rows} onRefresh={() => {}} />);
+
+        const menu = openColumnsMenu();
+        fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Compact' }));
+
+        expect(localStorage.getItem('datatable.density')).toBe('compact');
+        expect(screen.getAllByRole('cell', { hidden: true })[0].className).toContain('py-1.5');
+    });
+
+    it('remembers a dragged column width and forgets it on double-click', () => {
+        render(<DataTable columns={columns} data={rows} columnSettingsKey="test.users" />);
+
+        const handle = screen
+            .getByRole('columnheader', { name: 'Name' })
+            .querySelector('[data-resize-handle]') as HTMLElement;
+        fireEvent.pointerDown(handle, { button: 0, clientX: 100 });
+        fireEvent.pointerMove(window, { clientX: 300 });
+        fireEvent.pointerUp(window);
+
+        expect(screen.getByRole('columnheader', { name: 'Name' }).style.width).toBe('200px');
+        expect(localStorage.getItem('datatable.widths.test.users')).toBe('{"name":200}');
+
+        fireEvent.doubleClick(handle);
+
+        expect(screen.getByRole('columnheader', { name: 'Name' }).style.width).toBe('');
+        expect(localStorage.getItem('datatable.widths.test.users')).toBeNull();
     });
 });
 

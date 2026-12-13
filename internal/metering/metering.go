@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/web"
 
+	"app/internal/daily"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -49,6 +50,15 @@ func LastDays(ctx context.Context, n int) []map[string]any {
 			"day": day,
 			"api": Count(ctx, day, "api"),
 		})
+	}
+	return out
+}
+
+// Daily returns this workspace's API requests on each of the last n UTC days.
+func Daily(ctx context.Context, n int) []daily.Point {
+	out := daily.Days(ctx, n)
+	for i := range out {
+		out[i].Value = Count(ctx, out[i].Day, "api")
 	}
 	return out
 }

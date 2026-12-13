@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/internal/daily"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -62,6 +63,31 @@ func RollUp(ctx context.Context) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+type dayTotal struct {
+	Day   string
+	Calls int64
+}
+
+// AllTenantsDaily sums every tenant's API calls on each of the last n UTC
+// days, as of the latest rollup.
+func AllTenantsDaily(ctx context.Context, n int) ([]daily.Point, error) {
+	days := daily.Days(ctx, n)
+	totals, err := db.Table("tenant_usage").
+		Select("day").
+		SelectRaw("sum(api_calls) as calls").
+		Where("day", ">=", days[0].Day).
+		GroupBy("day").
+		Get[dayTotal](ctx)
+	if err != nil {
+		return nil, err
+	}
+	byDay := make(map[string]int64, len(totals))
+	for _, total := range totals {
+		byDay[total.Day] = total.Calls
+	}
+	return daily.Fill(ctx, n, byDay), nil
 }
 
 // TenantCalls is one tenant's API calls over a window.

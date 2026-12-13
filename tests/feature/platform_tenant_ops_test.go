@@ -264,7 +264,7 @@ func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
 	client.AssertDatabaseCount("tenant_usage", 2)
 	client.AssertDatabaseHas("tenant_usage", db.Values{"tenant_id": globex.ID, "api_calls": 5})
 
-	client.ActingAs(&admin).Get(platformURL + "/platform/dashboard").AssertOK().
+	page := client.ActingAs(&admin).Get(platformURL + "/platform/dashboard").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("top_usage", 2)
 			props.Equals("top_usage.0.code", "globex")
@@ -272,7 +272,19 @@ func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
 			props.Equals("top_usage.1.code", "acme")
 			props.Equals("usage_days", 7)
 			props.Etc()
-		})
+		}).
+		AssertDeferred("trends")
+
+	today := date.Now(ctx).UTC().Format(time.DateOnly)
+	page.LoadDeferredProps().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("trends.api", 30)
+		props.Equals("trends.api.29.day", today)
+		props.Equals("trends.api.29.value", 8)
+		props.Equals("trends.api.0.value", 0)
+		props.Count("trends.tenants", 30)
+		props.Equals("trends.tenants.29.value", 2)
+		props.Etc()
+	})
 }
 
 func TestTenantListExportsWithItsFilters(t *testing.T) {

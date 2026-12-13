@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { StatCard } from '@/components/stat-card';
 import { Page } from '@/components/page';
+import { TrendCard, type DayPoint } from '@/components/trend-chart';
 import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { planName, useCan } from '@/lib/utils';
@@ -14,6 +15,7 @@ export default function PlatformDashboard({
     top_usage: topUsage = [],
     usage_days: usageDays = 7,
     plans = [],
+    trends,
 }: {
     stats: {
         tenants: number;
@@ -29,6 +31,8 @@ export default function PlatformDashboard({
     top_usage?: TenantCalls[];
     usage_days?: number;
     plans?: Plan[];
+    /** Deferred: undefined until the follow-up request returns. */
+    trends?: { tenants: DayPoint[]; api: DayPoint[] };
 }) {
     const t = useT();
 
@@ -57,6 +61,11 @@ export default function PlatformDashboard({
                     {stats.online !== undefined && (
                         <StatCard title={t('Online now')} value={stats.online} href="/platform/users?online=1" />
                     )}
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <TrendCard title={t('New tenants')} points={trends?.tenants} kind="bar" />
+                    <TrendCard title={t('API requests, all tenants')} points={trends?.api} kind="area" />
                 </div>
 
                 <TopUsage rows={topUsage} days={usageDays} plans={plans} />

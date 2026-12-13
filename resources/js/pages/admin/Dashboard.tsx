@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { StatCard } from '@/components/stat-card';
 import { Page } from '@/components/page';
+import { TrendCard, type DayPoint } from '@/components/trend-chart';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
@@ -18,10 +19,13 @@ export default function Dashboard({
     stats,
     onboarding,
     show_onboarding,
+    trends,
 }: {
     stats: { users: number; roles: number; online?: number };
     onboarding?: ChecklistItem[];
     show_onboarding?: boolean;
+    /** Deferred: undefined until the follow-up request returns. */
+    trends?: { signups: DayPoint[]; api?: DayPoint[] };
 }) {
     const t = useT();
     const base = useBase();
@@ -35,6 +39,12 @@ export default function Dashboard({
                     {stats.online !== undefined && (
                         <StatCard title={t('Online now')} value={stats.online} href={`${base}/users?online=1`} />
                     )}
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <TrendCard title={t('New users')} points={trends?.signups} kind="bar" />
+                    {trends === undefined || trends.api ? (
+                        <TrendCard title={t('API requests')} points={trends?.api} kind="area" />
+                    ) : null}
                 </div>
                 {show_onboarding && onboarding ? (
                     <div className="space-y-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">

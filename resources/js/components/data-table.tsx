@@ -11,8 +11,17 @@ import {
     type Table as TanstackTable,
     type VisibilityState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, RefreshCw } from 'lucide-react';
-import { Fragment, isValidElement, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw, Settings2 } from 'lucide-react';
+import {
+    Fragment,
+    isValidElement,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,11 +30,14 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useT } from '@/lib/i18n';
+import { setTableDensity, useTableDensity, type TableDensity } from '@/lib/table-density';
 import { cn } from '@/lib/utils';
 
 type DataTableProps<T> = {
@@ -46,8 +58,8 @@ type DataTableProps<T> = {
     /** Columns the server can sort by; others show no sort control. Defaults to every column. */
     sortableColumns?: string[];
     /**
-     * Show a Columns menu (hide/show). Pass a stable key to remember choices in
-     * localStorage (e.g. `tasks`, `platform.tenants`).
+     * Key that remembers hidden columns and column widths in localStorage (e.g.
+     * `tasks`, `platform.tenants`). Tables with a toolbar default to the page path.
      */
     columnSettingsKey?: string;
     /** Refresh control in the toolbar above the table (preferred over `ListFilters` refresh). */
@@ -77,23 +89,52 @@ export function DataTable<T>({
     toolbarStart,
 }: DataTableProps<T>) {
     const t = useT();
+    const density = useTableDensity();
+    const compact = density === 'compact';
     const selectable = Boolean(enableRowSelection);
+    const showToolbar = Boolean(toolbarStart || columnSettingsKey || onRefresh);
+    const settingsKey = columnSettingsKey ?? (showToolbar ? pagePathKey() : undefined);
     const visibleColumns = useMemo(() => columnsWithActionsWhenUsed(columns, data), [columns, data]);
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
-        columnSettingsKey ? readStoredVisibility(columnSettingsKey) : {},
+        settingsKey ? readStoredVisibility(settingsKey) : {},
     );
+    const [columnWidths, setColumnWidths] = useState<ColumnWidths>(() =>
+        settingsKey ? readStoredWidths(settingsKey) : {},
+    );
+    const widthsRef = useRef(columnWidths);
+    widthsRef.current = columnWidths;
 
     useEffect(() => {
-        setColumnVisibility(columnSettingsKey ? readStoredVisibility(columnSettingsKey) : {});
-    }, [columnSettingsKey]);
+        setColumnVisibility(settingsKey ? readStoredVisibility(settingsKey) : {});
+        setColumnWidths(settingsKey ? readStoredWidths(settingsKey) : {});
+    }, [settingsKey]);
 
     const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
         setColumnVisibility((prev) => {
             const next = typeof updater === 'function' ? updater(prev) : updater;
-            if (columnSettingsKey) writeStoredVisibility(columnSettingsKey, next);
+            if (settingsKey) writeStoredVisibility(settingsKey, next);
             return next;
         });
     };
+
+    function resizeColumn(id: string, width: number | null) {
+        setColumnWidths((prev) => {
+            const next = { ...prev };
+            if (width === null) delete next[id];
+            else next[id] = width;
+            return next;
+        });
+    }
+
+    function saveWidths(widths: ColumnWidths = widthsRef.current) {
+        if (settingsKey) writeStoredWidths(settingsKey, widths);
+    }
+
+    function resetColumns() {
+        onColumnVisibilityChange({});
+        setColumnWidths({});
+        saveWidths({});
+    }
 
     const table = useReactTable({
         data,
@@ -105,11 +146,11 @@ export function DataTable<T>({
         manualSorting: Boolean(onSortingChange),
         enableSortingRemoval: false,
         onSortingChange,
-        onColumnVisibilityChange: columnSettingsKey ? onColumnVisibilityChange : undefined,
+        onColumnVisibilityChange: settingsKey ? onColumnVisibilityChange : undefined,
         state: {
             ...(rowSelection !== undefined ? { rowSelection } : {}),
             ...(sorting !== undefined ? { sorting } : {}),
-            ...(columnSettingsKey ? { columnVisibility } : {}),
+            ...(settingsKey ? { columnVisibility } : {}),
         },
     });
 
@@ -122,7 +163,6 @@ export function DataTable<T>({
     );
 
     const selectedCount = rowSelection ? Object.values(rowSelection).filter(Boolean).length : 0;
-    const showToolbar = Boolean(toolbarStart || columnSettingsKey || onRefresh);
     const toolbarElevated = Boolean(toolbarStart) && selectedCount > 0;
 
     return (
@@ -137,13 +177,14 @@ export function DataTable<T>({
                     )}
                 >
                     {toolbarStart ? <div className="min-w-0 flex-1">{toolbarStart}</div> : null}
-                    {columnSettingsKey || onRefresh ? (
+                    {settingsKey || onRefresh ? (
                         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
-                            {columnSettingsKey ? (
-                                <ColumnSettingsMenu
+                            {settingsKey ? (
+                                <DisplayMenu
                                     table={table}
-                                    storageKey={columnSettingsKey}
-                                    onReset={onColumnVisibilityChange}
+                                    density={density}
+                                    resized={Object.keys(columnWidths).length > 0}
+                                    onReset={resetColumns}
                                 />
                             ) : null}
                             {onRefresh ? (
@@ -200,6 +241,7 @@ export function DataTable<T>({
                                                 Boolean(onSortingChange) &&
                                                 (!sortableColumns || sortableColumns.includes(header.column.id));
                                             const sorted = header.column.getIsSorted();
+                                            const id = header.column.id;
                                             return (
                                                 <TableHead
                                                     key={header.id}
@@ -212,11 +254,13 @@ export function DataTable<T>({
                                                                   : 'none'
                                                             : undefined
                                                     }
+                                                    style={widthStyle(columnWidths[id])}
                                                     className={cn(
                                                         'sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-zinc-200)] dark:bg-zinc-900 dark:shadow-[inset_0_-1px_0_var(--color-zinc-800)]',
-                                                        pinned(header.column.id),
-                                                        header.column.id === 'select' && 'z-20 w-10',
-                                                        header.column.id === 'actions' && 'z-20',
+                                                        compact && 'h-8',
+                                                        pinned(id),
+                                                        id === 'select' && 'z-20 w-10',
+                                                        id === 'actions' && 'z-20',
                                                     )}
                                                 >
                                                     {header.isPlaceholder ? null : (
@@ -230,6 +274,18 @@ export function DataTable<T>({
                                                                 header.getContext(),
                                                             )}
                                                         </SortableHeader>
+                                                    )}
+                                                    {isLockedColumn(id) ? null : (
+                                                        <ResizeHandle
+                                                            onResize={(width) => resizeColumn(id, width)}
+                                                            onCommit={() => saveWidths()}
+                                                            onReset={() => {
+                                                                const next = { ...widthsRef.current };
+                                                                delete next[id];
+                                                                resizeColumn(id, null);
+                                                                saveWidths(next);
+                                                            }}
+                                                        />
                                                     )}
                                                 </TableHead>
                                             );
@@ -247,7 +303,9 @@ export function DataTable<T>({
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell
                                                 key={cell.id}
+                                                style={widthStyle(columnWidths[cell.column.id])}
                                                 className={cn(
+                                                    compact && 'px-3 py-1.5',
                                                     pinned(cell.column.id),
                                                     pinned(cell.column.id) &&
                                                         'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/50 dark:group-data-[state=selected]:bg-zinc-800/50',
@@ -269,6 +327,81 @@ export function DataTable<T>({
 
 const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'endpoint', 'code', 'path'];
 const STORAGE_PREFIX = 'datatable.columns.';
+const WIDTHS_PREFIX = 'datatable.widths.';
+const MIN_COLUMN_WIDTH = 60;
+
+type ColumnWidths = Record<string, number>;
+
+/** One key per list page, so a table without an explicit key still remembers its layout. */
+function pagePathKey() {
+    if (typeof window === 'undefined') return undefined;
+    return `path:${window.location.pathname}`;
+}
+
+function readStoredWidths(key: string): ColumnWidths {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(`${WIDTHS_PREFIX}${key}`) ?? '{}') as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        const out: ColumnWidths = {};
+        for (const [id, value] of Object.entries(parsed)) {
+            if (!isLockedColumn(id) && typeof value === 'number' && value >= MIN_COLUMN_WIDTH) out[id] = value;
+        }
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+function writeStoredWidths(key: string, widths: ColumnWidths) {
+    try {
+        if (Object.keys(widths).length === 0) localStorage.removeItem(`${WIDTHS_PREFIX}${key}`);
+        else localStorage.setItem(`${WIDTHS_PREFIX}${key}`, JSON.stringify(widths));
+    } catch {
+        // Private mode / quota — preferences are best-effort.
+    }
+}
+
+function widthStyle(width: number | undefined): CSSProperties | undefined {
+    return width ? { width, minWidth: width, maxWidth: width } : undefined;
+}
+
+/** Drag the header's right edge to set a width; double-click returns it to auto. */
+function ResizeHandle({
+    onResize,
+    onCommit,
+    onReset,
+}: {
+    onResize: (width: number) => void;
+    onCommit: () => void;
+    onReset: () => void;
+}) {
+    return (
+        <div
+            aria-hidden
+            data-resize-handle
+            className="absolute inset-y-0 right-0 w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-transparent hover:after:bg-zinc-300 dark:hover:after:bg-zinc-600"
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={onReset}
+            onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                const cell = event.currentTarget.parentElement;
+                if (!cell) return;
+                const startX = event.clientX;
+                const startWidth = cell.getBoundingClientRect().width;
+                const move = (e: PointerEvent) =>
+                    onResize(Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + e.clientX - startX)));
+                const up = () => {
+                    window.removeEventListener('pointermove', move);
+                    window.removeEventListener('pointerup', up);
+                    onCommit();
+                };
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+            }}
+        />
+    );
+}
 
 function isActionColumn(columnId: string) {
     return columnId === 'actions' || columnId === 'retry';
@@ -320,59 +453,69 @@ function columnLabel<T>(column: Column<T, unknown>): string {
     return column.id;
 }
 
-function ColumnSettingsMenu<T>({
+function DisplayMenu<T>({
     table,
-    storageKey,
+    density,
+    resized,
     onReset,
 }: {
     table: TanstackTable<T>;
-    storageKey: string;
-    onReset: OnChangeFn<VisibilityState>;
+    density: TableDensity;
+    resized: boolean;
+    onReset: () => void;
 }) {
     const t = useT();
     const hideable = table.getAllColumns().filter((column) => column.getCanHide() && !isLockedColumn(column.id));
-    if (!hideable.length) return null;
-
     const visibleCount = hideable.filter((column) => column.getIsVisible()).length;
+    const customized = resized || visibleCount < hideable.length;
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button type="button" size="sm" variant="outline" className="gap-1.5">
-                    <Columns3 className="size-3.5" aria-hidden />
-                    {t('Columns')}
+                    <Settings2 className="size-3.5" aria-hidden />
+                    {t('Display')}
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuLabel>{t('Toggle columns')}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {hideable.map((column) => {
-                    const checked = column.getIsVisible();
-                    return (
-                        <DropdownMenuCheckboxItem
-                            key={column.id}
-                            checked={checked}
-                            disabled={checked && visibleCount <= 1}
-                            onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
-                            onSelect={(event) => event.preventDefault()}
-                        >
-                            {columnLabel(column)}
-                        </DropdownMenuCheckboxItem>
-                    );
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    onSelect={() => {
-                        try {
-                            localStorage.removeItem(storageKeyFor(storageKey));
-                        } catch {
-                            // ignore
-                        }
-                        onReset({});
-                    }}
+                <DropdownMenuLabel>{t('Row density')}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                    value={density}
+                    onValueChange={(value) => setTableDensity(value === 'compact' ? 'compact' : 'comfortable')}
                 >
-                    {t('Reset columns')}
-                </DropdownMenuItem>
+                    <DropdownMenuRadioItem value="comfortable" onSelect={(event) => event.preventDefault()}>
+                        {t('Comfortable')}
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="compact" onSelect={(event) => event.preventDefault()}>
+                        {t('Compact')}
+                    </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                {hideable.length > 1 ? (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>{t('Toggle columns')}</DropdownMenuLabel>
+                        {hideable.map((column) => {
+                            const checked = column.getIsVisible();
+                            return (
+                                <DropdownMenuCheckboxItem
+                                    key={column.id}
+                                    checked={checked}
+                                    disabled={checked && visibleCount <= 1}
+                                    onCheckedChange={(value) => column.toggleVisibility(Boolean(value))}
+                                    onSelect={(event) => event.preventDefault()}
+                                >
+                                    {columnLabel(column)}
+                                </DropdownMenuCheckboxItem>
+                            );
+                        })}
+                    </>
+                ) : null}
+                {customized ? (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={onReset}>{t('Reset columns')}</DropdownMenuItem>
+                    </>
+                ) : null}
             </DropdownMenuContent>
         </DropdownMenu>
     );

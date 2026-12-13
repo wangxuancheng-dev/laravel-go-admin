@@ -12,6 +12,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/authz"
+	"app/internal/daily"
 	"app/internal/features"
 	"app/internal/metering"
 	"app/models"
@@ -19,6 +20,14 @@ import (
 
 // usageDays is the window the API usage ranking sums over.
 const usageDays = 7
+
+// trendDays is how far back the dashboard charts reach.
+const trendDays = 30
+
+type trends struct {
+	Tenants []daily.Point `json:"tenants"`
+	API     []daily.Point `json:"api"`
+}
 
 func Show(r *web.Request) *web.Response {
 	var total, ready, pending, suspended, ending, needsMigration, online int
@@ -104,5 +113,18 @@ func Show(r *web.Request) *web.Response {
 		"top_usage":  topUsage,
 		"plans":      features.Catalog(r),
 		"usage_days": usageDays,
+		"trends":     inertia.Defer(loadTrends),
 	})
+}
+
+func loadTrends(ctx context.Context) (trends, error) {
+	created, err := daily.Created(ctx, model.Query[models.Tenant](), trendDays)
+	if err != nil {
+		return trends{}, err
+	}
+	api, err := metering.AllTenantsDaily(ctx, trendDays)
+	if err != nil {
+		return trends{}, err
+	}
+	return trends{Tenants: created, API: api}, nil
 }

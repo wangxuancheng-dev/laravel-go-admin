@@ -1322,5 +1322,18 @@
     "Verify DNS": "验证 DNS",
     "Set primary": "设为主域名",
     "Primary": "主域名",
-    "DNS verification required (TXT or CNAME):": "需要完成 DNS 归属验证（TXT 或 CNAME 任选其一）："
+    "DNS verification required (TXT or CNAME):": "需要完成 DNS 归属验证（TXT 或 CNAME 任选其一）：",
+    "Display": "显示",
+    "Row density": "行密度",
+    "Comfortable": "标准",
+    "Compact": "紧凑",
+    "Views": "视图",
+    "View name": "视图名称",
+    "Save view": "保存视图",
+    "Delete view {name}": "删除视图 {name}",
+    "New users": "新增用户",
+    "New tenants": "新增租户",
+    "API requests, all tenants": "API 请求（全部租户）",
+    "Last 7 days": "近 7 天",
+    "Compared with the 7 days before": "与前 7 天相比"
 }

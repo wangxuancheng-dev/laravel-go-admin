@@ -10,10 +10,22 @@ import (
 
 	"app/actions"
 	"app/authz"
+	"app/internal/daily"
+	"app/internal/features"
+	"app/internal/metering"
 	"app/internal/softdelete"
 	"app/models"
 	"app/modules/settings"
 )
+
+// signupDays is how far back the sign-up chart reaches. The API chart shows
+// every day metering keeps.
+const signupDays = 30
+
+type trends struct {
+	Signups []daily.Point `json:"signups"`
+	API     []daily.Point `json:"api,omitempty"`
+}
 
 func Show(r *web.Request) *web.Response {
 	var users, roles, tokens, online int
@@ -77,5 +89,24 @@ func Show(r *web.Request) *web.Response {
 		"stats":           stats,
 		"onboarding":      checklist,
 		"show_onboarding": showOnboarding,
+		"trends": inertia.Defer(func(ctx context.Context) (trends, error) {
+			return loadTrends(ctx, canAPIUsage(r))
+		}),
 	})
+}
+
+func canAPIUsage(r *web.Request) bool {
+	return features.Enabled(r, features.API) && authz.Can(r, "usage.view")
+}
+
+func loadTrends(ctx context.Context, withAPI bool) (trends, error) {
+	signups, err := daily.Created(ctx, model.Query[models.User](), signupDays)
+	if err != nil {
+		return trends{}, err
+	}
+	out := trends{Signups: signups}
+	if withAPI {
+		out.API = metering.Daily(ctx, metering.KeepDays)
+	}
+	return out, nil
 }
