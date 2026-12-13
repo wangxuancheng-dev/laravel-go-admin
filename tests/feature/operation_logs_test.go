@@ -127,6 +127,15 @@ func TestGuestRequestsAreNotLogged(t *testing.T) {
 	client.AssertDatabaseCount("operation_logs", 0)
 }
 
+func TestLogoutIsLoggedWithTheUser(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+	client.AssertDatabaseHas("operation_logs", db.Values{
+		"user_id": admin.ID, "method": "POST", "path": "/logout", "status": 302,
+	})
+}
+
 func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)

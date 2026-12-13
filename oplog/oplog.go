@@ -21,11 +21,17 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 		r = stashInput(r)
 	}
 
+	// Capture before the handler: logout (and similar) clear the session first.
+	var userID *int64
+	if user := models.CurrentUser(r); user != nil {
+		userID = &user.ID
+	}
+
 	res := next(r)
 
 	switch r.Method {
 	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-		if err := record(r, res); err != nil {
+		if err := record(r, res, userID); err != nil {
 			slog.ErrorContext(r, "Operation log couldn't be written.", "error", err)
 		}
 	}
@@ -33,16 +39,14 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-func record(r *web.Request, res *web.Response) error {
+func record(r *web.Request, res *web.Response, userID *int64) error {
 	entry := models.OperationLog{
+		UserID:    userID,
 		Method:    r.Method,
 		Path:      r.URL.Path,
 		IP:        new(r.IP()),
 		UserAgent: new(r.Header.Get("User-Agent")),
 		Changes:   changesFrom(r),
-	}
-	if user := models.CurrentUser(r); user != nil {
-		entry.UserID = &user.ID
 	}
 	if res != nil {
 		entry.Status = int64(res.Status)
