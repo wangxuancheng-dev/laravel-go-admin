@@ -219,7 +219,7 @@ export default function WebhooksIndex({
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>
-                            <div className="min-w-0 flex-1">
+                            <div className="w-full sm:w-[28rem]">
                                 <TextField
                                     id="url"
                                     label={t('URL')}
@@ -231,7 +231,7 @@ export default function WebhooksIndex({
                             </div>
                             <MultiComboboxField
                                 id="events"
-                                className="min-w-0 flex-1"
+                                className="w-full sm:w-80"
                                 label={t('Events')}
                                 options={eventOptions}
                                 value={splitList(form.data.events)}

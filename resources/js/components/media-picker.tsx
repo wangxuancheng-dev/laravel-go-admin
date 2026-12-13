@@ -123,13 +123,14 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                 aria-describedby={undefined}
             >
                 <DialogTitle>{t('From library')}</DialogTitle>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Input
                         value={q}
                         onChange={(event) => setQ(event.target.value)}
                         placeholder={t('Name, alt text, article title or #id…')}
                         autoFocus
                         aria-label={t('Search')}
+                        className="min-w-0 flex-1 sm:max-w-xs sm:flex-none"
                     />
                     <Combobox
                         className="h-8 min-h-8 w-full sm:w-44"

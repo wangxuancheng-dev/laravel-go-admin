@@ -167,10 +167,20 @@ export default function LogsIndex({
                     }}
                 >
                     <FilterField id="from" label={t('From')}>
-                        <DateTimePicker id="from" value={list.values.from} onChange={(from) => list.set({ from })} />
+                        <DateTimePicker
+                            id="from"
+                            className="h-8 w-full sm:w-52"
+                            value={list.values.from}
+                            onChange={(from) => list.set({ from })}
+                        />
                     </FilterField>
                     <FilterField id="to" label={t('To')}>
-                        <DateTimePicker id="to" value={list.values.to} onChange={(to) => list.set({ to })} />
+                        <DateTimePicker
+                            id="to"
+                            className="h-8 w-full sm:w-52"
+                            value={list.values.to}
+                            onChange={(to) => list.set({ to })}
+                        />
                     </FilterField>
                     <FilterField id="method" label={t('Method')}>
                         <Combobox

@@ -50,7 +50,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                            <div className="flex-1 space-y-1.5">
+                            <div className="w-full space-y-1.5 sm:w-80">
                                 <Label htmlFor="host">{t('Domain')}</Label>
                                 <Input
                                     id="host"

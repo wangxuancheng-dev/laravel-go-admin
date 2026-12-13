@@ -144,7 +144,7 @@ export default function ApiClientsIndex({
                     <CardContent>
                         <form className="flex flex-col gap-3" onSubmit={submit}>
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                                <div className="min-w-0 flex-1">
+                                <div className="w-full sm:w-56">
                                     <TextField
                                         id="name"
                                         label={t('Name')}
@@ -156,7 +156,7 @@ export default function ApiClientsIndex({
                                 </div>
                                 <MultiComboboxField
                                     id="scopes"
-                                    className="min-w-0 flex-1"
+                                    className="w-full sm:w-80"
                                     label={t('Scopes')}
                                     creatable
                                     options={scopeOptions}

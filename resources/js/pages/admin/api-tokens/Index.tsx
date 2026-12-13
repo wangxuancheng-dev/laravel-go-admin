@@ -111,17 +111,19 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
                     </CardHeader>
                     <CardContent>
                         <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submit}>
-                            <TextField
-                                id="name"
-                                label={t('Name')}
-                                required
-                                value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
-                                error={form.errors.name}
-                            />
+                            <div className="w-full sm:w-56">
+                                <TextField
+                                    id="name"
+                                    label={t('Name')}
+                                    required
+                                    value={form.data.name}
+                                    onChange={(e) => form.setData('name', e.target.value)}
+                                    error={form.errors.name}
+                                />
+                            </div>
                             <ComboboxField
                                 id="expires_in"
-                                className="sm:w-44"
+                                className="w-full sm:w-44"
                                 label={t('Expires')}
                                 options={lifetimes.map(({ days, label }) => ({
                                     value: String(days * day),
