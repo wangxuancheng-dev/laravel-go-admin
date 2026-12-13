@@ -198,7 +198,7 @@ func TestWorkspaceEmailIsQueuedThroughTheWorkspaceMailer(t *testing.T) {
 
 	client.Post("/forgot-password", url.Values{"email": {user.Email}}).AssertRedirect("/")
 
-	queued := emails.Queued[auth.ResetPasswordEmail]()
+	queued := emails.Queued[mails.ResetPasswordEmail]()
 	if len(queued) != 1 || queued[0].Mailer != mails.WorkspaceMailer {
 		t.Fatalf("queued %+v", queued)
 	}

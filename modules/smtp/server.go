@@ -479,8 +479,8 @@ func StoreServerTest(r *web.Request) *web.Response {
 	user := authz.User(r)
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	email, err := mail.To(user).Render(r, mail.Message{
-		Subject: "Test email",
-		Text:    "Your workspace can send email through " + server.Host + ".",
+		Subject: i18n.T(r, "smtp.test_subject"),
+		Text:    i18n.T(r, "smtp.test_body", "host", server.Host),
 	})
 	if err != nil {
 		return web.Fail(err)

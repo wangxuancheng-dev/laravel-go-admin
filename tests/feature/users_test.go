@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"testing"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
@@ -22,6 +21,7 @@ import (
 	"app/internal/i18n"
 	"app/internal/totp"
 	"app/listeners"
+	"app/mails"
 	"app/models"
 )
 
@@ -153,7 +153,7 @@ func TestAdminCanSendUserPasswordReset(t *testing.T) {
 	client.ActingAs(&admin).
 		Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/password-reset", url.Values{}).
 		AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
-	if sent := emails.Queued[auth.ResetPasswordEmail](); len(sent) != 1 {
+	if sent := emails.Queued[mails.ResetPasswordEmail](); len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}
 }

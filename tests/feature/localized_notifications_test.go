@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 
 	"app/actions"
 	"app/internal/i18n"
+	"app/mails"
 	"app/modules/settings"
 	"app/notifications"
 	"app/tests"
@@ -29,7 +31,8 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := queuedTitled(emails, "欢迎")
-	if len(sent) != 1 || !strings.Contains(sent[0].Text, "查看详情：http://localhost/profile") {
+	if len(sent) != 1 || !strings.Contains(sent[0].HTML, `href="http://localhost/profile"`) ||
+		!strings.Contains(sent[0].Text, "查看详情") || !strings.Contains(sent[0].HTML, `href="http://localhost/notifications/preferences"`) {
 		t.Fatalf("want one queued mail in the user's language linking to the console, got %+v", sent)
 	}
 
@@ -63,4 +66,30 @@ func TestMailToSomeoneWhoNeverSignedInUsesTheWorkspaceLanguage(t *testing.T) {
 	if sent := queuedTitled(emails, "欢迎"); len(sent) != 1 {
 		t.Fatalf("want one mail in the workspace language, got %d", len(sent))
 	}
+}
+
+func TestAuthEmailIsWrittenInTheLanguageOfThePageThatAskedForIt(t *testing.T) {
+	client, user := seeded(t, "demo@example.com")
+	emails := mailtest.New(client)
+	if err := settings.Put(client.Context(), settings.KeySiteName, "Acme Console"); err != nil {
+		t.Fatal(err)
+	}
+
+	client.WithCookie("locale", "zh").Post("/forgot-password", url.Values{"email": {user.Email}}).AssertRedirect("/")
+
+	sent := emails.Queued[mails.ResetPasswordEmail]()
+	if len(sent) != 1 {
+		t.Fatalf("reset emails = %d, want 1", len(sent))
+	}
+	email := sent[0].Email
+	if email.Subject != "重置密码" || !strings.Contains(email.HTML, "Acme Console") ||
+		!strings.Contains(email.HTML, `href="`+sent[0].Mailable.URL+`"`) || !strings.Contains(email.Text, "60 分钟后失效") {
+		t.Fatalf("got subject %q\nhtml %s\ntext %s", email.Subject, email.HTML, email.Text)
+	}
+}
+
+func TestPagesNameTheirLanguage(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	client.WithCookie("locale", "zh").Get("/login").AssertOK().AssertSee(`<html lang="zh">`)
+	client.Get("/login").AssertOK().AssertSee(`<html lang="en">`)
 }

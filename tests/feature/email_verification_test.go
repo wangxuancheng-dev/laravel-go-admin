@@ -5,12 +5,12 @@ import (
 	"net/url"
 	"testing"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
 	"app/actions"
+	"app/mails"
 	"app/models"
 )
 
@@ -87,7 +87,7 @@ func TestUnverifiedUserCanCorrectTheirEmail(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{
 		"id": admin.ID, "email": "correct@example.com", "email_verified_at": nil,
 	})
-	if queued := emails.Queued[auth.VerificationEmail](); len(queued) != 2 {
+	if queued := emails.Queued[mails.VerificationEmail](); len(queued) != 2 {
 		t.Fatalf("verification emails = %d, want 2", len(queued))
 	}
 }

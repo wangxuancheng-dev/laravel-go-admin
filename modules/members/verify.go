@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -105,19 +104,7 @@ func MarkEmailVerified(ctx context.Context, email, token string) (*Member, error
 }
 
 func queueMemberVerify(ctx context.Context, email, link string) error {
-	sender := mails.SenderFor(ctx)
-	mailer := mails.Mailer(ctx).To(mail.Addr(email))
-	message, err := mailer.Render(ctx, auth.VerificationEmail{URL: link})
-	if err != nil {
-		return err
-	}
-	if sender.From.Email != "" {
-		message.From = sender.From
-	}
-	if len(sender.ReplyTo) > 0 {
-		message.ReplyTo = sender.ReplyTo
-	}
-	return mailer.QueueEmail(ctx, message)
+	return mails.SenderFor(ctx).Queue(ctx, mail.Addr(email), mails.Verification(ctx, link, int(memberVerifyLifetime.Minutes())))
 }
 
 func memberVerifyKey(memberID int64) string {

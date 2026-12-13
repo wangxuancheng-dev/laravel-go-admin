@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -113,19 +112,7 @@ func ResetPassword(ctx context.Context, email, token, password string) (*Member,
 }
 
 func queueMemberReset(ctx context.Context, email, link string) error {
-	sender := mails.SenderFor(ctx)
-	mailer := mails.Mailer(ctx).To(mail.Addr(email))
-	message, err := mailer.Render(ctx, auth.ResetPasswordEmail{URL: link})
-	if err != nil {
-		return err
-	}
-	if sender.From.Email != "" {
-		message.From = sender.From
-	}
-	if len(sender.ReplyTo) > 0 {
-		message.ReplyTo = sender.ReplyTo
-	}
-	return mailer.QueueEmail(ctx, message)
+	return mails.SenderFor(ctx).Queue(ctx, mail.Addr(email), mails.ResetPassword(ctx, link, int(memberResetLifetime.Minutes())))
 }
 
 func memberResetKey(memberID int64) string {

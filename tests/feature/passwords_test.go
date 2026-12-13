@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 
 	"app/actions"
+	"app/mails"
 	"app/tests"
 )
 
@@ -20,7 +20,7 @@ func TestUsersCanResetTheirPassword(t *testing.T) {
 
 	client.Post("/forgot-password", url.Values{"email": {user.Email}}).AssertRedirect("/")
 
-	sent := emails.Queued[auth.ResetPasswordEmail]()
+	sent := emails.Queued[mails.ResetPasswordEmail]()
 	if len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}
@@ -48,7 +48,7 @@ func TestAPICanResetPassword(t *testing.T) {
 
 	client.PostJSON("/api/v1/forgot-password", map[string]string{"email": user.Email}).AssertOK()
 
-	sent := emails.Queued[auth.ResetPasswordEmail]()
+	sent := emails.Queued[mails.ResetPasswordEmail]()
 	if len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}
@@ -73,7 +73,7 @@ func TestAPICanResetPassword(t *testing.T) {
 // resetToken returns the token of the queued reset email sent to host.
 func resetToken(t *testing.T, emails *mailtest.Fake, host string) string {
 	t.Helper()
-	for _, sent := range emails.Queued[auth.ResetPasswordEmail]() {
+	for _, sent := range emails.Queued[mails.ResetPasswordEmail]() {
 		link, err := url.Parse(sent.Mailable.URL)
 		if err != nil {
 			t.Fatal(err)

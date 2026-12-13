@@ -235,6 +235,9 @@ func TestTenantLookupIsCachedAndClearedOnChange(t *testing.T) {
 	client.Get(acmeURL + "/login").AssertServiceUnavailable().
 		AssertSee("This workspace is temporarily unavailable").
 		AssertDontSee("Service Unavailable")
+	client.WithCookie("locale", "zh").Get(acmeURL + "/login").AssertServiceUnavailable().
+		AssertSee(`<html lang="zh">`).
+		AssertSee("此工作区暂时无法访问")
 
 	platform.Delete(tenantPath + "/suspension").AssertRedirect(tenantPath)
 	client.Get(acmeURL + "/login").AssertOK()

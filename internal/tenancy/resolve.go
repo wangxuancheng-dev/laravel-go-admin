@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/models"
 )
@@ -52,7 +53,13 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 // unavailable answers 503 with a calm status page (or JSON) instead of Abort,
 // so APP_DEBUG does not turn a suspended tenant into a stack-trace error page.
 func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
-	title, message, eyebrow := unavailableCopy(tenant.Status)
+	// Resolve runs before the locale middleware, so the page reads it here.
+	loc := i18n.Detect(r)
+	page := "tenant.unavailable"
+	if tenant.Status == models.TenantPending {
+		page = "tenant.pending"
+	}
+	title, message := i18n.Key(page+".title").In(loc), i18n.Key(page+".message").In(loc)
 	if r.ExpectsJSON() {
 		return web.JSON(map[string]any{
 			"message": message,
@@ -63,23 +70,11 @@ func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
 	return web.View("tenant_unavailable", map[string]any{
 		"Title":      title,
 		"Message":    message,
-		"Eyebrow":    eyebrow,
+		"Eyebrow":    i18n.Key(page + ".eyebrow").In(loc),
+		"Lang":       string(loc),
 		"TenantName": tenant.Name,
 		"TenantCode": tenant.Code,
 	}).WithStatus(http.StatusServiceUnavailable)
-}
-
-func unavailableCopy(status string) (title, message, eyebrow string) {
-	switch status {
-	case models.TenantPending:
-		return "This workspace is being prepared",
-			"Provisioning is still in progress. Please check back in a few minutes.",
-			"Not ready yet"
-	default:
-		return "This workspace is temporarily unavailable",
-			"Access is paused right now. If you need it restored, contact the site administrator.",
-			"Unavailable"
-	}
 }
 
 // TrustHosts replaces Laravel's global host check. With tenancy on, tenants

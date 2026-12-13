@@ -133,12 +133,12 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 // noticeMail is n as an email in loc, linking to n.Href in the console when
 // it has one.
 func noticeMail(ctx context.Context, n notifications.Notice, loc i18n.Locale) mail.Message {
-	subject := n.Title.In(loc)
-	text := subject + "\n\n" + n.Body.In(loc)
+	letter := mails.Letter{Subject: n.Title, Lines: []i18n.Text{n.Body}, Preferences: true}
 	if n.Href != "" {
-		text += "\n\n" + i18n.Key("notify.mail_view", "url", tenancy.ConsoleURL(ctx, n.Href)).In(loc)
+		letter.Action = i18n.Key("notify.mail_action")
+		letter.URL = tenancy.ConsoleURL(ctx, n.Href)
 	}
-	return mail.Message{Subject: subject, Text: text}
+	return letter.In(ctx, loc)
 }
 
 // userLocale is the language mail to user is written in: the one they last

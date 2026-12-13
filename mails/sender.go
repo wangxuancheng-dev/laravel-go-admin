@@ -48,10 +48,10 @@ func SenderFor(ctx context.Context) Sender {
 }
 
 // Queue queues mailable, which must not name its own sender (such as the
-// auth emails), to user from s. It renders the email and sets the sender on
+// auth emails), to to from s. It renders the email and sets the sender on
 // it, rather than wrapping mailable, so the queued email keeps mailable's type.
-func (s Sender) Queue(ctx context.Context, user *models.User, mailable mail.Mailable) error {
-	mailer := Mailer(ctx).To(user)
+func (s Sender) Queue(ctx context.Context, to mail.Recipient, mailable mail.Mailable) error {
+	mailer := Mailer(ctx).To(to)
 	email, err := mailer.Render(ctx, mailable)
 	if err != nil {
 		return err
@@ -73,6 +73,6 @@ func headerSafe(name string) string {
 // auth.SendVerificationLink does, from the workspace's sender.
 func SendVerificationLink(r *web.Request, user *models.User) error {
 	return auth.SendVerificationLinkWith(r, user, func(ctx context.Context, user *models.User, link string) error {
-		return SenderFor(ctx).Queue(ctx, user, auth.VerificationEmail{URL: link})
+		return SenderFor(ctx).Queue(ctx, user, Verification(ctx, link, verifyMinutes))
 	})
 }

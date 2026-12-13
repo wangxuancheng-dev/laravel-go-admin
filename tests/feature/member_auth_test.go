@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/mails"
 	"app/modules/members"
 	"app/modules/orders"
 )
@@ -75,7 +75,7 @@ func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
 	}
 	guest.Get("/members/account").AssertRedirect("/members/verify-email")
 
-	sent := emails.Queued[auth.VerificationEmail]()
+	sent := emails.Queued[mails.VerificationEmail]()
 	if len(sent) != 1 {
 		t.Fatalf("expected 1 verification email, got %d", len(sent))
 	}
@@ -115,7 +115,7 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 		"email": {"iris@members.test"}, "website": {""}, "captcha_token": {""},
 	}).AssertRedirect("/members/login")
 
-	sent := emails.Queued[auth.ResetPasswordEmail]()
+	sent := emails.Queued[mails.ResetPasswordEmail]()
 	if len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}

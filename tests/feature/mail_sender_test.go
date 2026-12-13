@@ -4,13 +4,13 @@ import (
 	"net/url"
 	"testing"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 
 	"app/actions"
 	"app/internal/i18n"
 	"app/internal/tenancy"
+	"app/mails"
 	"app/models"
 	"app/modules/settings"
 	"app/notifications"
@@ -19,7 +19,7 @@ import (
 
 func resetEmailTo(t *testing.T, emails *mailtest.Fake, email string) *mail.Email {
 	t.Helper()
-	for _, sent := range emails.Queued[auth.ResetPasswordEmail]() {
+	for _, sent := range emails.Queued[mails.ResetPasswordEmail]() {
 		if sent.Email.HasTo(email) {
 			return sent.Email
 		}

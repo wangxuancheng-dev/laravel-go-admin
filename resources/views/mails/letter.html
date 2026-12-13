@@ -1,0 +1,30 @@
+{{template "mail::layout" .}}
+
+{{define "header"}}
+<tr>
+<td class="header" style="padding: 0 0 40px;">
+<a href="{{.HomeURL}}" style="color: #09090b; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;">
+{{if .LogoURL}}<img src="{{.LogoURL}}" alt="{{.Brand}}" height="32" style="display: block; height: 32px; width: auto; border: 0;">{{else}}{{.Brand}}{{end}}
+</a>
+</td>
+</tr>
+{{end}}
+
+{{define "content"}}
+<h1>{{.Heading}}</h1>
+{{range .Lines}}<p>{{.}}</p>
+{{end}}
+{{if .URL}}{{template "mail::button" (dict "Label" .Action "URL" .URL)}}{{end}}
+{{range .After}}<p>{{.}}</p>
+{{end}}
+{{end}}
+
+{{define "subcopy"}}
+{{if .URL}}{{template "mail::subcopy" (render "mails::letter-link" .)}}{{end}}
+{{if .PreferencesURL}}{{template "mail::subcopy" (render "mails::letter-preferences" .)}}{{end}}
+{{end}}
+
+{{define "footer"}}{{template "mail::footer" .Footer}}{{end}}
+
+{{define "mails::letter-link"}}{{.LinkFallback}} <a href="{{.URL}}">{{.URL}}</a>{{end}}
+{{define "mails::letter-preferences"}}<a href="{{.PreferencesURL}}">{{.Preferences}}</a>{{end}}

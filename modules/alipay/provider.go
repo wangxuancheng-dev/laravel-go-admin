@@ -10,8 +10,10 @@ import (
 
 	"go.laravel.com/model"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/modules/payments"
+	"app/modules/settings"
 	alipayplugin "plugins/alipay"
 )
 
@@ -88,7 +90,7 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 	sn := alipayplugin.OutTradeNo(req.ID, time.Now())
 	charge, err := alipayplugin.CreateTrade(ctx, cfg, alipayplugin.Trade{
 		OutTradeNo: sn,
-		Subject:    cmp.Or(req.Params["subject"], req.Params["description"], "Payment "+strconv.FormatInt(req.ID, 10)),
+		Subject:    cmp.Or(req.Params["subject"], req.Params["description"], i18n.Key("alipay.subject", "id", strconv.FormatInt(req.ID, 10)).In(settings.DefaultLocale(ctx))),
 		Amount:     req.Amount,
 		NotifyURL:  cmp.Or(req.Params["callback_url"], cfg.NotifyURL),
 		ReturnURL:  cmp.Or(req.Params["return_url"], req.SuccessURL, cfg.ReturnURL),
