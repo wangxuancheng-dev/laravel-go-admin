@@ -14,6 +14,10 @@ updates:
       schedule:
           interval: weekly
       open-pull-requests-limit: 5
+      ignore:
+          # v9 rewrote the table API; migrating DataTable and every list page is its own project.
+          - dependency-name: '@tanstack/react-table'
+            update-types: ['version-update:semver-major']
       groups:
           npm:
               patterns: ['*']
