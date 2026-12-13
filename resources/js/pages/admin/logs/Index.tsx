@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
+import { CopyableSnippet } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { DateTimePicker } from '@/components/date-picker';
 import { FilterField, ListFilters } from '@/components/list-filters';
@@ -123,15 +124,7 @@ export default function LogsIndex({
                 cell: (info) => {
                     const value = info.getValue();
                     if (!value) return '-';
-                    const summary = summarizeChanges(value);
-                    return (
-                        <span
-                            className="block max-w-sm truncate font-mono text-[11px] text-zinc-600 dark:text-zinc-400"
-                            title={value}
-                        >
-                            {summary}
-                        </span>
-                    );
+                    return <CopyableSnippet value={value} preview={summarizeChanges(value)} />;
                 },
             }),
         ],
