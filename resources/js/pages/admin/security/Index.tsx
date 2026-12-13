@@ -129,7 +129,7 @@ export default function SecurityLogsIndex({
                     <FilterField id="from" label={t('From')}>
                         <DateTimePicker
                             id="from"
-                            className="h-8 w-full sm:w-52"
+                            className="h-8 w-full min-w-0 sm:w-48"
                             value={list.values.from}
                             onChange={(from) => list.set({ from })}
                         />
@@ -137,7 +137,7 @@ export default function SecurityLogsIndex({
                     <FilterField id="to" label={t('To')}>
                         <DateTimePicker
                             id="to"
-                            className="h-8 w-full sm:w-52"
+                            className="h-8 w-full min-w-0 sm:w-48"
                             value={list.values.to}
                             onChange={(to) => list.set({ to })}
                         />
@@ -145,7 +145,7 @@ export default function SecurityLogsIndex({
                     <FilterField id="event" label={t('Event')}>
                         <Combobox
                             id="event"
-                            className="h-8 min-h-8 w-full sm:w-44"
+                            className="h-8 min-h-8 w-full sm:w-48"
                             clearable
                             placeholder={t('All events')}
                             options={events.map((value) => ({ value, label: t(value) }))}
@@ -160,7 +160,7 @@ export default function SecurityLogsIndex({
                             value={list.values.email}
                             onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder={t('admin@')}
-                            className="w-full sm:w-40"
+                            className="h-8 w-full sm:w-48"
                         />
                     </FilterField>
                     <FilterField id="ip" label={t('IP')}>
@@ -169,7 +169,7 @@ export default function SecurityLogsIndex({
                             type="search"
                             value={list.values.ip}
                             onChange={(e) => list.set({ ip: e.target.value }, true)}
-                            className="w-full sm:w-32"
+                            className="h-8 w-full sm:w-40"
                         />
                     </FilterField>
                 </ListFilters>

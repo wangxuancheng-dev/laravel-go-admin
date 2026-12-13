@@ -198,7 +198,7 @@ function Picker({
                 aria-controls={listId}
                 aria-invalid={invalid || undefined}
                 disabled={disabled}
-                className={triggerClass}
+                className={cn(triggerClass, className)}
                 onClick={() => (open ? setOpen(false) : show())}
                 onKeyDown={(event) => {
                     if (!open && (event.key === 'ArrowDown' || event.key === 'Enter')) {

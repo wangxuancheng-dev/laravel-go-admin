@@ -169,7 +169,7 @@ export default function LogsIndex({
                     <FilterField id="from" label={t('From')}>
                         <DateTimePicker
                             id="from"
-                            className="h-8 w-full sm:w-52"
+                            className="h-8 w-full min-w-0 sm:w-48"
                             value={list.values.from}
                             onChange={(from) => list.set({ from })}
                         />
@@ -177,7 +177,7 @@ export default function LogsIndex({
                     <FilterField id="to" label={t('To')}>
                         <DateTimePicker
                             id="to"
-                            className="h-8 w-full sm:w-52"
+                            className="h-8 w-full min-w-0 sm:w-48"
                             value={list.values.to}
                             onChange={(to) => list.set({ to })}
                         />
@@ -185,7 +185,7 @@ export default function LogsIndex({
                     <FilterField id="method" label={t('Method')}>
                         <Combobox
                             id="method"
-                            className="h-8 min-h-8 w-full sm:w-32"
+                            className="h-8 min-h-8 w-full sm:w-40"
                             clearable
                             placeholder={t('All methods')}
                             options={METHOD_OPTIONS.filter(Boolean).map((value) => ({ value, label: value }))}
@@ -200,7 +200,7 @@ export default function LogsIndex({
                             value={list.values.path}
                             onChange={(e) => list.set({ path: e.target.value }, true)}
                             placeholder="/users"
-                            className="w-full sm:w-40"
+                            className="h-8 w-full sm:w-48"
                         />
                     </FilterField>
                     <FilterField id="email" label={t('Email')}>
@@ -210,7 +210,7 @@ export default function LogsIndex({
                             value={list.values.email}
                             onChange={(e) => list.set({ email: e.target.value }, true)}
                             placeholder="admin@"
-                            className="w-full sm:w-40"
+                            className="h-8 w-full sm:w-48"
                         />
                     </FilterField>
                     <FilterField id="ip" label={t('IP')}>
@@ -219,7 +219,7 @@ export default function LogsIndex({
                             type="search"
                             value={list.values.ip}
                             onChange={(e) => list.set({ ip: e.target.value }, true)}
-                            className="w-full sm:w-32"
+                            className="h-8 w-full sm:w-40"
                         />
                     </FilterField>
                     <FilterField id="status" label={t('Status')}>
@@ -230,7 +230,7 @@ export default function LogsIndex({
                             value={list.values.status}
                             onChange={(e) => list.set({ status: e.target.value }, true)}
                             placeholder="200"
-                            className="w-full sm:w-24"
+                            className="h-8 w-full sm:w-28"
                         />
                     </FilterField>
                 </ListFilters>

@@ -49,7 +49,7 @@ export function ListFilters({
     }, [extraActive]);
 
     return (
-        <div className="space-y-1.5">
+        <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
                 {search ? (
                     <div className="relative min-w-0 flex-1 sm:max-w-xs sm:flex-none">
@@ -107,7 +107,7 @@ export function ListFilters({
                 ) : null}
             </div>
             {hasExtras && filtersOpen ? (
-                <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5">{children}</div>
+                <div className="flex flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
             ) : null}
             {chips.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -148,7 +148,7 @@ export function ListFilters({
 /** A labelled control inside ListFilters. */
 export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
     return (
-        <div className="w-full space-y-0.5 sm:w-auto">
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
             <Label htmlFor={id} className="text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
                 {label}
             </Label>
