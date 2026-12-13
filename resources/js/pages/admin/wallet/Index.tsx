@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
@@ -85,7 +84,6 @@ export default function WalletIndex({
     const t = useT();
     const currencies = useCurrencies();
     const base = useBase();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
     const formatAmount = useFormatAmount();
@@ -210,14 +208,13 @@ export default function WalletIndex({
                                       disabled={busy}
                                       onClick={() =>
                                           confirmThen(
-                                              () =>
-                                                  confirm({
-                                                      title:
-                                                          kind === 'deposit'
-                                                              ? t('Cancel deposit request?')
-                                                              : t('Cancel withdrawal request?'),
-                                                      confirmLabel: t('Cancel request'),
-                                                  }),
+                                              {
+                                                  title:
+                                                      kind === 'deposit'
+                                                          ? t('Cancel deposit request?')
+                                                          : t('Cancel withdrawal request?'),
+                                                  confirmLabel: t('Cancel request'),
+                                              },
                                               (opts) =>
                                                   router.delete(
                                                       `/wallet/${kind === 'deposit' ? 'deposits' : 'withdrawals'}/${row.original.id}`,

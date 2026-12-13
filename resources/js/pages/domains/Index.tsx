@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Globe, Star, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { PageHeader } from '@/components/page-header';
+import { FieldError } from '@/components/form-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,7 +60,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                                     placeholder="app.example.com"
                                     disabled={atLimit || form.processing}
                                 />
-                                {form.errors.host && <p className="text-sm text-destructive">{form.errors.host}</p>}
+                                <FieldError message={form.errors.host} />
                             </div>
                             <Button type="submit" disabled={atLimit || form.processing || !form.data.host.trim()}>
                                 {t('Add domain')}

@@ -4,7 +4,6 @@ import { FileIcon, FolderCog, Link2, Pencil, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { BulkBar } from '@/components/bulk-bar';
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ImageLightbox, type LightboxImage } from '@/components/image-lightbox';
 import { Combobox } from '@/components/combobox';
@@ -240,7 +239,6 @@ export default function MediaIndex({
     const selectedIds = Object.keys(rowSelection)
         .filter((id) => rowSelection[id])
         .map(Number);
-    const confirm = useConfirm();
     const { busy, run, confirmThen } = useVisitLock();
     const manage = can('media.manage');
     const list = useListQuery(
@@ -266,13 +264,12 @@ export default function MediaIndex({
 
     async function bulkTrash() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Move {count} selected files to trash?', { count: selectedIds.length }),
-                    description: t('Files in use are skipped.'),
-                    confirmLabel: t('Move to trash'),
-                    destructive: true,
-                }),
+            {
+                title: t('Move {count} selected files to trash?', { count: selectedIds.length }),
+                description: t('Files in use are skipped.'),
+                confirmLabel: t('Move to trash'),
+                destructive: true,
+            },
             (opts) => router.post(`${base}/media/bulk-destroy`, { ids: selectedIds }, opts),
             bulkDone,
         );
@@ -280,11 +277,10 @@ export default function MediaIndex({
 
     async function bulkRestore() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Restore {count} selected files?', { count: selectedIds.length }),
-                    confirmLabel: t('Restore'),
-                }),
+            {
+                title: t('Restore {count} selected files?', { count: selectedIds.length }),
+                confirmLabel: t('Restore'),
+            },
             (opts) => router.post(`${base}/media/bulk-restore`, { ids: selectedIds }, opts),
             bulkDone,
         );
@@ -292,13 +288,12 @@ export default function MediaIndex({
 
     async function bulkForceDelete() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Permanently delete {count} selected files?', { count: selectedIds.length }),
-                    description: t("This can't be undone."),
-                    confirmLabel: t('Delete forever'),
-                    destructive: true,
-                }),
+            {
+                title: t('Permanently delete {count} selected files?', { count: selectedIds.length }),
+                description: t("This can't be undone."),
+                confirmLabel: t('Delete forever'),
+                destructive: true,
+            },
             (opts) => router.post(`${base}/media/bulk-force-destroy`, { ids: selectedIds }, opts),
             bulkDone,
         );

@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
-import { PasswordField, TextField } from '@/components/form-fields';
+import { PasswordField, TextField, FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -63,11 +63,7 @@ export default function SmsPasswordReset({ captcha }: { captcha: CaptchaProps })
                         siteKey={captcha.captcha_site_key}
                         challenge={captcha.captcha_challenge}
                     />
-                    {form.errors.captcha_token ? (
-                        <p role="alert" className="text-sm text-red-600">
-                            {t(form.errors.captcha_token)}
-                        </p>
-                    ) : null}
+                    <FieldError message={form.errors.captcha_token} />
                     <Button
                         type="button"
                         variant="outline"

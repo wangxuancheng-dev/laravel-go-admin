@@ -1,7 +1,6 @@
 import { router } from '@inertiajs/react';
 import { RotateCcw } from 'lucide-react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -35,7 +34,6 @@ export function canRetryOperation(operation: TenantOperation) {
 /** Queues a failed operation again from where it stopped: same kind, same backup. */
 export function RetryOperationButton({ operation }: { operation: TenantOperation }) {
     const t = useT();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     if (!canRetryOperation(operation)) return null;
 
@@ -43,18 +41,17 @@ export function RetryOperationButton({ operation }: { operation: TenantOperation
         const kind = t(operationKindLabels[operation.kind] ?? operation.kind);
         const destructive = operation.kind === 'restore' || operation.kind === 'delete';
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Retry {kind} on {tenant}?', {
-                        kind,
-                        tenant: operation.tenant_code,
-                    }),
-                    description: destructive
-                        ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
-                        : t('This queues the same operation again.'),
-                    confirmLabel: t('Retry'),
-                    destructive,
+            {
+                title: t('Retry {kind} on {tenant}?', {
+                    kind,
+                    tenant: operation.tenant_code,
                 }),
+                description: destructive
+                    ? t("This runs the same {kind} again and can replace or remove the tenant's data.", { kind })
+                    : t('This queues the same operation again.'),
+                confirmLabel: t('Retry'),
+                destructive,
+            },
             (opts) => router.post(`/platform/operations/${operation.id}/retry`, {}, opts),
         );
     }

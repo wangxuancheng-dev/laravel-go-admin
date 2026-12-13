@@ -1,10 +1,9 @@
 import { Link, router } from '@inertiajs/react';
 import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { BulkBar } from '@/components/bulk-bar';
 import { Combobox } from '@/components/combobox';
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
@@ -93,35 +92,26 @@ export default function TenantsIndex({
         { q, status, migration, plan, tag, ending },
         { onVisit: () => setRowSelection({}) },
     );
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
-
-    // Tags load after the list, so a large tag set never slows the first paint.
-    useEffect(() => {
-        if (allTags === undefined) router.reload({ only: ['all_tags'] });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     async function migrateAll() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Migrate all tenants?'),
-                    description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
-                    confirmLabel: t('Queue migrations'),
-                }),
+            {
+                title: t('Migrate all tenants?'),
+                description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
+                confirmLabel: t('Queue migrations'),
+            },
             (opts) => router.post('/platform/tenant-migrations', {}, opts),
         );
     }
 
     async function migrateSelected() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Migrate {count} selected tenants?', { count: selectedIds.length }),
-                    description: t('Busy tenants are skipped.'),
-                    confirmLabel: t('Queue migrations'),
-                }),
+            {
+                title: t('Migrate {count} selected tenants?', { count: selectedIds.length }),
+                description: t('Busy tenants are skipped.'),
+                confirmLabel: t('Queue migrations'),
+            },
             (opts) => router.post('/platform/tenant-migrations', { ids: selectedIds }, opts),
             { onSuccess: () => setRowSelection({}) },
         );

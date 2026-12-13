@@ -2,7 +2,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { SelectField, TextField } from '@/components/form-fields';
+import { FieldError, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { RequestError, requestJSON } from '@/lib/http';
 import { useT } from '@/lib/i18n';
@@ -348,7 +348,7 @@ function CollectCheckout({
                             onChange={(e) => setUserId(e.target.value)}
                         />
 
-                        {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+                        <FieldError message={error} />
 
                         {result?.kind === 'redirect' && result.url ? <CheckoutResult result={result} /> : null}
 

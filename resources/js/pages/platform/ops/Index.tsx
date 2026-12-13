@@ -2,7 +2,6 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { Page } from '@/components/page';
@@ -79,7 +78,6 @@ export default function PlatformOpsIndex({
     const can = useCan();
     const manage = can('platform.tenants.manage');
     const canViewSecurityLogs = can('security.view');
-    const confirm = useConfirm();
     const { busy, confirmThen, run: runLocked } = useVisitLock();
     const { url } = usePage();
     const [tab, setTab] = useState(() => new URL(url, 'http://localhost').searchParams.get('tab') ?? 'actions');
@@ -222,12 +220,11 @@ export default function PlatformOpsIndex({
     async function run(action: OpsAction) {
         const body = action.has_store ? { store } : {};
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Run {action}?', { action: t(action.title) }),
-                    description: t(action.description),
-                    confirmLabel: t('Run'),
-                }),
+            {
+                title: t('Run {action}?', { action: t(action.title) }),
+                description: t(action.description),
+                confirmLabel: t('Run'),
+            },
             (opts) => router.post(`/platform/ops/${action.id}`, body, opts),
         );
     }

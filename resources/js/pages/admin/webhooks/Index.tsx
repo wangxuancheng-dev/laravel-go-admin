@@ -3,7 +3,6 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
 import { Combobox, splitList } from '@/components/combobox';
-import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { MultiComboboxField, TextField } from '@/components/form-fields';
@@ -58,7 +57,6 @@ export default function WebhooksIndex({
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const form = useForm({ url: '', events: '*' });
     const eventOptions = useMemo(
@@ -74,42 +72,37 @@ export default function WebhooksIndex({
 
     async function rotateSecret(webhook: Webhook) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Rotate the signing secret for {url}?', {
-                        url: webhook.url,
-                    }),
-                    description: t(
-                        'Deliveries are signed with the new secret right away; the receiver must be updated.',
-                    ),
-                    confirmLabel: t('Rotate secret'),
-                    destructive: true,
+            {
+                title: t('Rotate the signing secret for {url}?', {
+                    url: webhook.url,
                 }),
+                description: t('Deliveries are signed with the new secret right away; the receiver must be updated.'),
+                confirmLabel: t('Rotate secret'),
+                destructive: true,
+            },
             (opts) => router.post(`${base}/webhooks/${webhook.id}/rotate-secret`, {}, opts),
         );
     }
 
     async function destroy(webhook: Webhook) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Delete the webhook for {url}?', { url: webhook.url }),
-                    description: t("It stops receiving events. This can't be undone."),
-                    confirmLabel: t('Delete'),
-                    destructive: true,
-                }),
+            {
+                title: t('Delete the webhook for {url}?', { url: webhook.url }),
+                description: t("It stops receiving events. This can't be undone."),
+                confirmLabel: t('Delete'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/webhooks/${webhook.id}`, opts),
         );
     }
 
     async function retry(delivery: Delivery) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Send {event} again?', { event: delivery.event }),
-                    description: t('The receiver gets the same payload a second time.'),
-                    confirmLabel: t('Retry'),
-                }),
+            {
+                title: t('Send {event} again?', { event: delivery.event }),
+                description: t('The receiver gets the same payload a second time.'),
+                confirmLabel: t('Retry'),
+            },
             (opts) => router.post(`${base}/webhooks/deliveries/${delivery.id}/retry`, {}, opts),
         );
     }

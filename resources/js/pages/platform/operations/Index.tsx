@@ -2,7 +2,6 @@ import { Link, router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
@@ -45,17 +44,15 @@ export default function OperationsIndex({
     const formatDateTime = useFormatDateTime();
     const manage = useCan()('platform.tenants.manage');
     const list = useListQuery('/platform/operations', { q, kind, status });
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
 
     async function migrateAll() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Migrate all tenants?'),
-                    description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
-                    confirmLabel: t('Queue migrations'),
-                }),
+            {
+                title: t('Migrate all tenants?'),
+                description: t('Queues a migration for every ready or suspended tenant. Busy tenants are skipped.'),
+                confirmLabel: t('Queue migrations'),
+            },
             (opts) => router.post('/platform/tenant-migrations', {}, opts),
         );
     }

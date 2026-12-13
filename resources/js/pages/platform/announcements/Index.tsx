@@ -1,7 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import { Pin } from 'lucide-react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -16,20 +15,18 @@ import type { Announcement, Paginator } from '@/types';
 export default function PlatformAnnouncementsIndex({ announcements }: { announcements: Paginator<Announcement> }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
-    const confirm = useConfirm();
     const can = useCan();
     const { busy, run, confirmThen } = useVisitLock();
     const manage = can('platform.announcements.manage');
 
     async function remove(announcement: Announcement) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Delete the announcement "{name}"?', { name: announcement.title }),
-                    description: t('Workspaces lose their copy of it.'),
-                    confirmLabel: t('Delete'),
-                    destructive: true,
-                }),
+            {
+                title: t('Delete the announcement "{name}"?', { name: announcement.title }),
+                description: t('Workspaces lose their copy of it.'),
+                confirmLabel: t('Delete'),
+                destructive: true,
+            },
             (opts) => router.delete(`/platform/announcements/${announcement.id}`, opts),
         );
     }

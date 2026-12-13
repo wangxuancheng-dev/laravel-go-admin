@@ -1,7 +1,6 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { IdCheckboxes, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -48,7 +47,6 @@ export default function UserForm({
     }));
     useUnsavedChanges(form.isDirty && !form.processing);
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
 
     function submit(event: FormEvent) {
@@ -61,14 +59,13 @@ export default function UserForm({
     async function sendResetLink() {
         if (!user) return;
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Send a password reset link to {email}?', {
-                        email: user.email,
-                    }),
-                    description: t('They can choose a new password from the link in the email.'),
-                    confirmLabel: t('Send password reset'),
+            {
+                title: t('Send a password reset link to {email}?', {
+                    email: user.email,
                 }),
+                description: t('They can choose a new password from the link in the email.'),
+                confirmLabel: t('Send password reset'),
+            },
             (opts) => router.post(`${base}/users/${user.id}/password-reset`, {}, opts),
         );
     }
@@ -76,13 +73,12 @@ export default function UserForm({
     async function clearTwoFactor() {
         if (!user) return;
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Clear two-factor for {name}?', { name: user.name }),
-                    description: t('They can sign in with only a password until they set it up again.'),
-                    confirmLabel: t('Clear two-factor'),
-                    destructive: true,
-                }),
+            {
+                title: t('Clear two-factor for {name}?', { name: user.name }),
+                description: t('They can sign in with only a password until they set it up again.'),
+                confirmLabel: t('Clear two-factor'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/users/${user.id}/two-factor`, opts),
         );
     }
@@ -90,13 +86,12 @@ export default function UserForm({
     async function revokeSessions() {
         if (!user) return;
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Sign out all sessions for {name}?', { name: user.name }),
-                    description: t('Every browser and device signed in as this user is signed out.'),
-                    confirmLabel: t('Sign out all sessions'),
-                    destructive: true,
-                }),
+            {
+                title: t('Sign out all sessions for {name}?', { name: user.name }),
+                description: t('Every browser and device signed in as this user is signed out.'),
+                confirmLabel: t('Sign out all sessions'),
+                destructive: true,
+            },
             (opts) => router.post(`${base}/users/${user.id}/sessions/revoke`, {}, opts),
         );
     }
@@ -105,21 +100,18 @@ export default function UserForm({
         if (!user) return;
         const disabled = Boolean(user.disabled_at);
         await confirmThen(
-            () =>
-                confirm(
-                    disabled
-                        ? {
-                              title: t('Enable {name}?', { name: user.name }),
-                              description: t('They can sign in again with their existing password.'),
-                              confirmLabel: t('Enable user'),
-                          }
-                        : {
-                              title: t('Disable {name}?', { name: user.name }),
-                              description: t('They are signed out everywhere and cannot sign in again until enabled.'),
-                              confirmLabel: t('Disable user'),
-                              destructive: true,
-                          },
-                ),
+            disabled
+                ? {
+                      title: t('Enable {name}?', { name: user.name }),
+                      description: t('They can sign in again with their existing password.'),
+                      confirmLabel: t('Enable user'),
+                  }
+                : {
+                      title: t('Disable {name}?', { name: user.name }),
+                      description: t('They are signed out everywhere and cannot sign in again until enabled.'),
+                      confirmLabel: t('Disable user'),
+                      destructive: true,
+                  },
             (opts) =>
                 disabled
                     ? router.delete(`${base}/users/${user.id}/disable`, opts)

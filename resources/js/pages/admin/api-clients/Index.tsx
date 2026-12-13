@@ -3,7 +3,6 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
 import { splitList } from '@/components/combobox';
-import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { MultiComboboxField, TextField } from '@/components/form-fields';
@@ -38,7 +37,6 @@ export default function ApiClientsIndex({
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const form = useForm({ name: '', scopes: '*', service: false });
     const scopeOptions = useMemo(
@@ -54,26 +52,24 @@ export default function ApiClientsIndex({
 
     async function rotate(client: Client) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Rotate the key for "{name}"?', { name: client.name }),
-                    description: t('The current key stops working immediately. Integrations using it must be updated.'),
-                    confirmLabel: t('Rotate key'),
-                    destructive: true,
-                }),
+            {
+                title: t('Rotate the key for "{name}"?', { name: client.name }),
+                description: t('The current key stops working immediately. Integrations using it must be updated.'),
+                confirmLabel: t('Rotate key'),
+                destructive: true,
+            },
             (opts) => router.post(`${base}/api-clients/${client.id}/rotate`, {}, opts),
         );
     }
 
     async function revoke(client: Client) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Revoke "{name}"?', { name: client.name }),
-                    description: t("Requests with this key are rejected immediately. This can't be undone."),
-                    confirmLabel: t('Revoke'),
-                    destructive: true,
-                }),
+            {
+                title: t('Revoke "{name}"?', { name: client.name }),
+                description: t("Requests with this key are rejected immediately. This can't be undone."),
+                confirmLabel: t('Revoke'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/api-clients/${client.id}`, opts),
         );
     }

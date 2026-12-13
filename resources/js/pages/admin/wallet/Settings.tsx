@@ -1,7 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
@@ -42,7 +41,6 @@ export function PayoutAccounts({
 }) {
     const t = useT();
     const [edit, setEdit] = useState<PayoutAccount | 'new' | null>(null);
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const codes = [
         ...new Set([
@@ -76,9 +74,8 @@ export function PayoutAccounts({
                             variant="outline"
                             size="sm"
                             onClick={() =>
-                                confirmThen(
-                                    () => confirm({ title: t('Delete payout account?'), confirmLabel: t('Delete') }),
-                                    (opts) => router.delete(`/wallet/accounts/${a.id}`, opts),
+                                confirmThen({ title: t('Delete payout account?'), confirmLabel: t('Delete') }, (opts) =>
+                                    router.delete(`/wallet/accounts/${a.id}`, opts),
                                 )
                             }
                         >

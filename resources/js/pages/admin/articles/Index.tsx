@@ -5,7 +5,6 @@ import { useMemo, useState } from 'react';
 
 import { ArticleCategoriesDialog } from '@/components/article-categories-dialog';
 import { BulkBar } from '@/components/bulk-bar';
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
@@ -48,7 +47,6 @@ export default function ArticlesIndex({
     const userId = usePage<SharedProps>().props.auth.user?.id;
     const canEdit = can('articles.update');
     const canDelete = can('articles.delete');
-    const confirm = useConfirm();
     const { busy, run, confirmThen } = useVisitLock();
     const selectable = !trash && (canEdit || canDelete);
     const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -67,17 +65,16 @@ export default function ArticlesIndex({
 
     async function bulkPublish(next: boolean) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: next
-                        ? t('Publish {count} selected articles?', {
-                              count: selectedIds.length,
-                          })
-                        : t('Unpublish {count} selected articles?', {
-                              count: selectedIds.length,
-                          }),
-                    confirmLabel: next ? t('Publish') : t('Unpublish'),
-                }),
+            {
+                title: next
+                    ? t('Publish {count} selected articles?', {
+                          count: selectedIds.length,
+                      })
+                    : t('Unpublish {count} selected articles?', {
+                          count: selectedIds.length,
+                      }),
+                confirmLabel: next ? t('Publish') : t('Unpublish'),
+            },
             (opts) => router.post('/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
@@ -97,15 +94,14 @@ export default function ArticlesIndex({
 
     async function bulkTrash() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Move {count} selected articles to trash?', {
-                        count: selectedIds.length,
-                    }),
-                    description: t('You can restore them later from the trash.'),
-                    confirmLabel: t('Move to trash'),
-                    destructive: true,
+            {
+                title: t('Move {count} selected articles to trash?', {
+                    count: selectedIds.length,
                 }),
+                description: t('You can restore them later from the trash.'),
+                confirmLabel: t('Move to trash'),
+                destructive: true,
+            },
             (opts) => router.post('/articles/bulk-destroy', { ids: selectedIds }, opts),
             { onSuccess: () => setRowSelection({}) },
         );

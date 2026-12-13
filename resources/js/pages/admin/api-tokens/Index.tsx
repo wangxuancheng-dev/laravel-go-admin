@@ -2,7 +2,6 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { ComboboxField, TextField } from '@/components/form-fields';
@@ -38,19 +37,17 @@ export default function ApiTokensIndex({ tokens, plain }: { tokens: Token[]; pla
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const form = useForm({ name: '', expires_in: 30 * day });
 
     async function revoke(token: Token) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Revoke "{name}"?', { name: token.name }),
-                    description: t("Requests with this token are rejected immediately. This can't be undone."),
-                    confirmLabel: t('Revoke'),
-                    destructive: true,
-                }),
+            {
+                title: t('Revoke "{name}"?', { name: token.name }),
+                description: t("Requests with this token are rejected immediately. This can't be undone."),
+                confirmLabel: t('Revoke'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/api-tokens/${token.id}`, opts),
         );
     }

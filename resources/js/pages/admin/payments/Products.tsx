@@ -2,7 +2,6 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ComboboxField, SelectField, TextField } from '@/components/form-fields';
 import { Combobox } from '@/components/combobox';
@@ -93,7 +92,6 @@ export default function ProductsIndex({
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -185,13 +183,12 @@ export default function ProductsIndex({
 
     async function destroy(row: Product) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Delete product "{name}"?', { name: row.name }),
-                    description: t("This can't be undone."),
-                    confirmLabel: t('Delete'),
-                    destructive: true,
-                }),
+            {
+                title: t('Delete product "{name}"?', { name: row.name }),
+                description: t("This can't be undone."),
+                confirmLabel: t('Delete'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/payments/products/${row.id}`, opts),
         );
     }

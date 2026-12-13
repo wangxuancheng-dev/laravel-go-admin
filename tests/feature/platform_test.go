@@ -352,6 +352,25 @@ func TestCustomDomainsCannotShadowPlatformHosts(t *testing.T) {
 	}
 	client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{"acme.example.com"}}).
 		AssertRedirect(path)
+	// Saving again keeps its own domain.
+	client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{"acme.example.com"}}).
+		AssertRedirect(path)
+}
+
+func TestCustomDomainsCannotTakeAnotherTenantsDomain(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, Plan: "free", DatabaseURL: crypt.NewEncrypted("unused")}
+	if err := model.Create(client.Context(), &other); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &models.TenantDomain{TenantID: other.ID, Host: "globex.example.com", IsPrimary: true, Status: models.DomainVerified}); err != nil {
+		t.Fatal(err)
+	}
+	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
+
+	client.ActingAs(&admin).PutJSON(path, map[string]any{"name": "Acme", "domains": []string{"globex.example.com"}}).
+		AssertInvalid("domains.0")
 }
 
 func TestPlatformAPIServesAccountRoutesButNotWebhooks(t *testing.T) {

@@ -190,10 +190,7 @@ func UpdateReset(r *web.Request) *web.Response {
 	if err := model.Update(r, user, db.Values{"password": hashed}); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
-		return web.Fail(err)
-	}
-	if err := actions.RevokeSessions(r, user); err != nil {
+	if err := actions.SignOutEverywhere(r, user); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "members.password_reset")

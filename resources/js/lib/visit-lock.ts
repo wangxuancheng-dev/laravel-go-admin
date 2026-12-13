@@ -1,17 +1,20 @@
 import type { VisitHelperOptions } from '@inertiajs/core';
 import { useCallback, useRef, useState } from 'react';
 
+import { useConfirm, type ConfirmOptions } from '@/components/confirm-dialog';
+
 /**
  * Locks mutating Inertia visits against double-clicks.
  *
  * - `run(dispatch)` for immediate clicks (locks before the visit starts)
- * - `confirmThen(ask, dispatch)` for confirm-then-visit flows
+ * - `confirmThen(options, dispatch)` for confirm-then-visit flows
  * - Or pass `visit()` into router options yourself and gate with `idle()`
  *
  * `visit()` unlocks on finish, cancel, or when `onBefore` returns false
  * (Inertia returns early in that case without calling onCancel/onFinish).
  */
 export function useVisitLock() {
+    const confirm = useConfirm();
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
 
@@ -75,18 +78,14 @@ export function useVisitLock() {
 
     /**
      * Lock during the confirm dialog; dispatch with `visit()` options on OK.
-     * Unlock if the user cancels or ask/dispatch throws before the visit starts.
+     * Unlock if the user cancels or the dialog/dispatch throws before the visit starts.
      */
     const confirmThen = useCallback(
-        async (
-            ask: () => Promise<boolean>,
-            dispatch: (opts: VisitHelperOptions) => void,
-            extra?: VisitHelperOptions,
-        ) => {
+        async (options: ConfirmOptions, dispatch: (opts: VisitHelperOptions) => void, extra?: VisitHelperOptions) => {
             if (busyRef.current) return;
             lock();
             try {
-                if (!(await ask())) {
+                if (!(await confirm(options))) {
                     unlock();
                     return;
                 }
@@ -96,7 +95,7 @@ export function useVisitLock() {
                 throw error;
             }
         },
-        [lock, unlock, visit],
+        [confirm, lock, unlock, visit],
     );
 
     return { busy, visit, run, lock, unlock, idle, confirmThen };

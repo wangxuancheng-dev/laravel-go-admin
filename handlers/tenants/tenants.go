@@ -3,7 +3,6 @@ package tenants
 import (
 	"cmp"
 	"context"
-	"encoding/csv"
 	"io"
 	"log/slog"
 	"net/url"
@@ -128,7 +127,8 @@ func Index(r *web.Request) *web.Response {
 		"tag":       strings.TrimSpace(q.Tag),
 		"ending":    q.Ending,
 		"plans":     features.Catalog(r),
-		"all_tags":  inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		// Tags load after the list, so a large tag set never slows the first paint.
+		"all_tags": inertia.Defer(allTags),
 	})
 }
 
@@ -179,11 +179,11 @@ func Export(r *web.Request) *web.Response {
 	}
 	query := q.filtered(date.Now(r))
 	return web.StreamDownload("tenants.csv", func(w io.Writer) error {
-		cw := csv.NewWriter(w)
-		if err := cw.Write([]string{
+		cw, err := csvsafe.NewWriter(w, []string{
 			"id", "code", "name", "status", "migration_status", "plan", "trial_ends_at", "plan_expires_at",
 			"domains", "tags", "db_driver", "stripe_customer_id", "migrated_at", "schema_version", "created_at", "notes",
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
 		for batch, err := range query.With("domains", "tags").ChunkByID(r, 500) {
@@ -194,13 +194,12 @@ func Export(r *web.Request) *web.Response {
 				return err
 			}
 			for _, tenant := range batch {
-				if err := cw.Write(csvRow(tenant)); err != nil {
+				if err := cw.Write(csvRow(tenant)...); err != nil {
 					return err
 				}
 			}
 		}
-		cw.Flush()
-		return cw.Error()
+		return cw.Flush()
 	})
 }
 
@@ -212,7 +211,7 @@ func csvRow(tenant models.Tenant) []string {
 	for _, tag := range tenant.Tags {
 		tags = append(tags, tag.Tag)
 	}
-	return csvsafe.Row(
+	return []string{
 		strconv.FormatInt(tenant.ID, 10),
 		tenant.Code,
 		tenant.Name,
@@ -229,7 +228,7 @@ func csvRow(tenant models.Tenant) []string {
 		ptrCell(tenant.SchemaVersion),
 		tenant.CreatedAt.UTC().Format(time.RFC3339),
 		ptrCell(tenant.Notes),
-	)
+	}
 }
 
 func timeCell(t *time.Time) string {
@@ -312,10 +311,11 @@ func Store(r *web.Request) *web.Response {
 }
 
 type ProfileForm struct {
-	Name    string   `json:"name"`
-	Domains []string `json:"domains"`
-	Notes   string   `json:"notes"`
-	Tags    []string `json:"tags"`
+	tenantID int64
+	Name     string   `json:"name"`
+	Domains  []string `json:"domains"`
+	Notes    string   `json:"notes"`
+	Tags     []string `json:"tags"`
 }
 
 func (f *ProfileForm) Rules() validation.Rules {
@@ -327,6 +327,11 @@ func (f *ProfileForm) Rules() validation.Rules {
 			rule.Max(253),
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
 			notPlatformHost,
+			model.Unique[models.TenantDomain]("host").
+				WhereGroup(func(q *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
+					return q.Where("tenant_id", "<>", f.tenantID)
+				}).
+				Message(i18n.Msg("tenants.domain_taken")),
 		)),
 	)
 }
@@ -336,26 +341,13 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[ProfileForm]()
-	if err != nil {
+	form := ProfileForm{tenantID: tenant.ID}
+	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
-	}
-	hosts := uniqueHosts(form.Domains)
-	for _, host := range hosts {
-		taken, err := model.Query[models.TenantDomain]().
-			Where("host", "=", host).
-			Where("tenant_id", "!=", tenant.ID).
-			Exists(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if taken {
-			return i18n.Invalid(r, "domains", "tenants.domain_taken")
-		}
 	}
 	profile := tenants.Profile{
 		Name:    form.Name,
-		Domains: hosts,
+		Domains: uniqueHosts(form.Domains),
 		Notes:   strings.TrimSpace(form.Notes),
 		Tags:    uniqueTags(form.Tags),
 	}
@@ -418,7 +410,7 @@ func Show(r *web.Request) *web.Response {
 	}
 	tenant = rows[0]
 
-	pendingMigrations := inertia.Optional(func(ctx context.Context) ([]string, error) {
+	pendingMigrations := inertia.Defer(func(ctx context.Context) ([]string, error) {
 		names, err := tenants.PendingMigrationNames(ctx, tenant)
 		if err != nil {
 			slog.WarnContext(ctx, "list pending migrations", "tenant", tenant.Code, "error", err)
@@ -445,7 +437,12 @@ func Show(r *web.Request) *web.Response {
 			}
 			return oplog.History(ctx, "/platform/tenants/"+strconv.FormatInt(tenant.ID, 10), oplog.HistoryLimit)
 		}),
-		"all_tags": inertia.Optional(func(ctx context.Context) ([]string, error) { return allTags(ctx) }),
+		"all_tags": inertia.Defer(func(ctx context.Context) ([]string, error) {
+			if !authz.Can(r, "platform.tenants.manage") {
+				return []string{}, nil
+			}
+			return allTags(ctx)
+		}),
 		"tenant_users": inertia.Optional(func(context.Context) ([]string, error) {
 			// Impersonation pickers need manage; viewers must not enumerate tenant emails.
 			if !authz.Can(r, "platform.tenants.manage") {

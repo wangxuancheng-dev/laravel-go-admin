@@ -26,11 +26,13 @@ type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm | null>(null);
 
+// Hooks such as useVisitLock take useConfirm on pages without the admin
+// layout; only asking there is a mistake.
+const missingProvider: Confirm = () => Promise.reject(new Error('useConfirm needs a ConfirmProvider above it'));
+
 /** Asks the user to confirm with a dialog; resolves true when they do. */
 export function useConfirm(): Confirm {
-    const confirm = useContext(ConfirmContext);
-    if (!confirm) throw new Error('useConfirm needs a ConfirmProvider above it');
-    return confirm;
+    return useContext(ConfirmContext) ?? missingProvider;
 }
 
 export function ConfirmProvider({ children }: PropsWithChildren) {

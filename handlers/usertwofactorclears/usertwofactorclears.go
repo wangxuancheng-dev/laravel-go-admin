@@ -31,10 +31,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := actions.ClearTwoFactor(r, &user); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
-		return web.Fail(err)
-	}
-	if err := actions.RevokeSessions(r, &user); err != nil {
+	if err := actions.SignOutEverywhere(r, &user); err != nil {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})

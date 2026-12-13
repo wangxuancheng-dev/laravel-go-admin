@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
@@ -154,8 +153,8 @@ func runExport[T any](ctx context.Context, exportID int64, spec csvExport[T]) er
 // batch at a time so a large export never holds every row; truncated says
 // more rows matched than were written.
 func writeExportCSV[T any](ctx context.Context, w io.Writer, query *model.Builder[T], spec csvExport[T]) (rows int64, truncated bool, err error) {
-	cw := csv.NewWriter(w)
-	if err := cw.Write(spec.header); err != nil {
+	cw, err := csvsafe.NewWriter(w, spec.header)
+	if err != nil {
 		return 0, false, err
 	}
 	for batch, err := range query.Reorder().ChunkByIDDesc(ctx, exportBatch) {
@@ -167,7 +166,7 @@ func writeExportCSV[T any](ctx context.Context, w io.Writer, query *model.Builde
 				truncated = true
 				break
 			}
-			if err := cw.Write(csvsafe.Row(spec.row(row)...)); err != nil {
+			if err := cw.Write(spec.row(row)...); err != nil {
 				return 0, false, err
 			}
 			rows++
@@ -176,8 +175,7 @@ func writeExportCSV[T any](ctx context.Context, w io.Writer, query *model.Builde
 			break
 		}
 	}
-	cw.Flush()
-	return rows, truncated, cw.Error()
+	return rows, truncated, cw.Flush()
 }
 
 func exportFailed(ctx context.Context, exportID int64, err error) error {

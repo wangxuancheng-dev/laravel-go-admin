@@ -2,7 +2,6 @@ import { Link, router } from '@inertiajs/react';
 import { MoreHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -50,31 +49,28 @@ export function RecordActions({
     children,
 }: RecordActionsProps) {
     const t = useT();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const restoreAllowed = canRestore ?? canDelete;
 
     async function destroy() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
-                    description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
-                    confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
-                    destructive: true,
-                }),
+            {
+                title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
+                description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
+                confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
+                destructive: true,
+            },
             (opts) => router.delete(trash ? `${href}/force` : href, opts),
         );
     }
 
     async function restore() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Restore "{name}"?', { name }),
-                    description: t('It will appear in the list again.'),
-                    confirmLabel: t('Restore'),
-                }),
+            {
+                title: t('Restore "{name}"?', { name }),
+                description: t('It will appear in the list again.'),
+                confirmLabel: t('Restore'),
+            },
             (opts) => router.post(`${href}/restore`, {}, opts),
         );
     }

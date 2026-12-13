@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
@@ -58,7 +57,6 @@ export default function OrdersIndex({
 }) {
     const t = useT();
     const base = useBase();
-    const confirm = useConfirm();
     const { confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
     const canManage = useCan()('orders.manage');
@@ -111,12 +109,11 @@ export default function OrdersIndex({
                                       variant="outline"
                                       onClick={() =>
                                           confirmThen(
-                                              () =>
-                                                  confirm({
-                                                      title: t('Cancel this order?'),
-                                                      confirmLabel: t('Cancel order'),
-                                                      destructive: true,
-                                                  }),
+                                              {
+                                                  title: t('Cancel this order?'),
+                                                  confirmLabel: t('Cancel order'),
+                                                  destructive: true,
+                                              },
                                               (opts) =>
                                                   router.post(`${base}/orders/${row.original.id}/cancel`, {}, opts),
                                           )

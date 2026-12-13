@@ -1,6 +1,6 @@
-import { useForm, usePoll } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { FileField } from '@/components/form-fields';
@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { usePollWhile } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 
 type ImportRow = {
@@ -38,14 +39,7 @@ export default function ImportsIndex({ imports: rows }: { imports: ImportRow[] }
     const form = useForm<{ file: File | null }>({ file: null });
     const [fileName, setFileName] = useState<string | null>(null);
     const busy = rows.some((row) => row.status === 'queued' || row.status === 'running');
-    const poll = usePoll(3000, { only: ['imports'] }, { autoStart: false });
-
-    useEffect(() => {
-        if (busy) poll.start();
-        else poll.stop();
-        return poll.stop;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [busy]);
+    usePollWhile(busy, ['imports']);
 
     function submit(event: FormEvent) {
         event.preventDefault();

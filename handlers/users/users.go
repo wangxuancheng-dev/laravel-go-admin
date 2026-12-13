@@ -245,10 +245,7 @@ func Update(r *web.Request) *web.Response {
 	after["password_changed"] = form.Password != ""
 	oplog.SetChanges(r, before, after)
 	if form.Password != "" {
-		if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
-			return web.Fail(err)
-		}
-		if err := actions.RevokeSessions(r, &user); err != nil {
+		if err := actions.SignOutEverywhere(r, &user); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -266,10 +263,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.DeleteUser(&user)); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
-		return web.Fail(err)
-	}
-	if err := actions.RevokeSessions(r, &user); err != nil {
+	if err := actions.SignOutEverywhere(r, &user); err != nil {
 		return web.Fail(err)
 	}
 	if err := softdelete.Delete(r, &user); err != nil {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { BackToTop } from '@/components/back-to-top';
 import { ColorSwatches } from '@/components/color-swatches';
-import { SelectField, SwitchField, TextField } from '@/components/form-fields';
+import { SelectField, SwitchField, TextField, FieldError } from '@/components/form-fields';
 import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
 import { ModuleSections, moduleSectionId, type Section } from '@/components/module-sections';
@@ -277,11 +277,7 @@ export default function SettingsEdit({
                                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
                                         {t('Square crop; public image for login, sidebar, and watermarks.')}
                                     </p>
-                                    {form.errors.logo_media_id ? (
-                                        <p className="text-sm text-red-600 dark:text-red-400">
-                                            {form.errors.logo_media_id}
-                                        </p>
-                                    ) : null}
+                                    <FieldError message={form.errors.logo_media_id} />
                                     <input
                                         ref={fileInput}
                                         type="file"
@@ -493,7 +489,7 @@ function BrandColorField({
         <div className="space-y-2">
             <Label id="brand_color_label">{t('Brand color')}</Label>
             <ColorSwatches aria-labelledby="brand_color_label" value={value} disabled={disabled} onChange={onChange} />
-            {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+            <FieldError message={error} />
         </div>
     );
 }

@@ -3,7 +3,6 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { Play } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
 import { RunOutput } from '@/components/run-output';
@@ -18,17 +17,15 @@ const column = createColumnHelper<ScheduledTask>();
 
 function RunTaskButton({ task }: { task: ScheduledTask }) {
     const t = useT();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
 
     async function run() {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Run {task} now?', { task: task.name }),
-                    description: t('The task runs now, outside its schedule, and the page waits until it finishes.'),
-                    confirmLabel: t('Run now'),
-                }),
+            {
+                title: t('Run {task} now?', { task: task.name }),
+                description: t('The task runs now, outside its schedule, and the page waits until it finishes.'),
+                confirmLabel: t('Run now'),
+            },
             (opts) => router.post(`/platform/scheduled-tasks/${task.name}/run`, {}, opts),
         );
     }

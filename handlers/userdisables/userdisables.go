@@ -35,10 +35,7 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.SetUserDisabled(r, &user, true); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
-		return web.Fail(err)
-	}
-	if err := actions.RevokeSessions(r, &user); err != nil {
+	if err := actions.SignOutEverywhere(r, &user); err != nil {
 		return web.Fail(err)
 	}
 	if err := actions.ForgetActivity(r, user.ID); err != nil {

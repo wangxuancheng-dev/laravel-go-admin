@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"go.laravel.com/date"
@@ -131,18 +132,16 @@ func ForMember(ctx context.Context, memberID int64, limit int) ([]MemberOrder, e
 		item := MemberOrder{
 			Number: row.Number, Status: row.Status, Amount: row.Amount,
 			Currency: row.Currency, Product: row.Product,
-			CreatedAt: row.CreatedAt.UTC().Format(timeRFC3339),
+			CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
 		}
 		if row.PaidAt != nil {
-			s := row.PaidAt.UTC().Format(timeRFC3339)
+			s := row.PaidAt.UTC().Format(time.RFC3339)
 			item.PaidAt = &s
 		}
 		out = append(out, item)
 	}
 	return out, nil
 }
-
-const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
 
 // cancel closes an order that is still waiting for its payment.
 func cancel(ctx context.Context, order *Order) error {

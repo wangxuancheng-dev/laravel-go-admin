@@ -2,7 +2,6 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { PasswordField, SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
@@ -71,7 +70,6 @@ export default function CredentialsIndex({
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -142,13 +140,12 @@ export default function CredentialsIndex({
 
     async function destroy(row: Credential) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Delete credential "{name}"?', { name: row.name }),
-                    description: t("This can't be undone."),
-                    confirmLabel: t('Delete'),
-                    destructive: true,
-                }),
+            {
+                title: t('Delete credential "{name}"?', { name: row.name }),
+                description: t("This can't be undone."),
+                confirmLabel: t('Delete'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/payments/credentials/${row.id}`, opts),
         );
     }

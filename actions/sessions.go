@@ -77,6 +77,15 @@ func SessionRevoked(r *web.Request, user *models.User) bool {
 	return stamped != user.SessionVersion
 }
 
+// SignOutEverywhere revokes user's API credentials and browser sessions, for
+// when their account changes in a way that must end access already handed out.
+func SignOutEverywhere(r *web.Request, user *models.User) error {
+	if err := RevokeAPIAccess(r, user.ID); err != nil {
+		return err
+	}
+	return RevokeSessions(r, user)
+}
+
 // RevokeAPIAccess deletes personal access tokens and user-owned API clients.
 // Service-account clients (user_id null) are left alone.
 func RevokeAPIAccess(ctx context.Context, userID int64) error {

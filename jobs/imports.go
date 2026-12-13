@@ -109,8 +109,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		failCount int64
 		errBuf    bytes.Buffer
 	)
-	ew := csv.NewWriter(&errBuf)
-	_ = ew.Write([]string{"row", "email", "error"})
+	ew, _ := csvsafe.NewWriter(&errBuf, []string{"row", "email", "error"})
 
 	dataRows := 0
 	for {
@@ -125,7 +124,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		}
 		if err != nil {
 			failCount++
-			_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), "", err.Error()))
+			_ = ew.Write(fmt.Sprintf("%d", rowNum), "", err.Error())
 		} else {
 			row := importRow{
 				Name:     cell(record, cols, "name"),
@@ -139,7 +138,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 				return failImport(ctx, &job, err)
 			} else if msg != "" {
 				failCount++
-				_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, msg))
+				_ = ew.Write(fmt.Sprintf("%d", rowNum), row.Email, msg)
 			} else {
 				if row.Password == "" {
 					// No shared default: these users set a password via "forgot password".
@@ -150,7 +149,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 				})
 				if err != nil {
 					failCount++
-					_ = ew.Write(csvsafe.Row(fmt.Sprintf("%d", rowNum), row.Email, err.Error()))
+					_ = ew.Write(fmt.Sprintf("%d", rowNum), row.Email, err.Error())
 				} else {
 					okCount++
 				}
@@ -160,7 +159,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 			publishImport(ctx, job, int64(dataRows))
 		}
 	}
-	ew.Flush()
+	_ = ew.Flush()
 
 	values := db.Values{
 		"status": models.ImportReady,

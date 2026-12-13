@@ -5,7 +5,6 @@ import { useCallback, useMemo } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Combobox } from '@/components/combobox';
-import { useConfirm } from '@/components/confirm-dialog';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
@@ -60,7 +59,6 @@ export default function UsersIndex({
     const locale = useLocale();
     const manage = useCan()('users.manage');
     const currentUserId = usePage<SharedProps>().props.auth.user?.id;
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const list = useListQuery(
         `${base}/users`,
@@ -78,13 +76,12 @@ export default function UsersIndex({
     const signOut = useCallback(
         (user: User) =>
             confirmThen(
-                () =>
-                    confirm({
-                        title: t('Sign out all sessions for {name}?', { name: user.name }),
-                        description: t('Every browser and device signed in as this user is signed out.'),
-                        confirmLabel: t('Sign out all sessions'),
-                        destructive: true,
-                    }),
+                {
+                    title: t('Sign out all sessions for {name}?', { name: user.name }),
+                    description: t('Every browser and device signed in as this user is signed out.'),
+                    confirmLabel: t('Sign out all sessions'),
+                    destructive: true,
+                },
                 (opts) => router.post(`${base}/users/${user.id}/sessions/revoke`, {}, opts),
             ),
         [base, t, confirm, confirmThen],
@@ -92,13 +89,12 @@ export default function UsersIndex({
     const disableUser = useCallback(
         (user: User) =>
             confirmThen(
-                () =>
-                    confirm({
-                        title: t('Disable {name}?', { name: user.name }),
-                        description: t('They are signed out everywhere and cannot sign in again until enabled.'),
-                        confirmLabel: t('Disable user'),
-                        destructive: true,
-                    }),
+                {
+                    title: t('Disable {name}?', { name: user.name }),
+                    description: t('They are signed out everywhere and cannot sign in again until enabled.'),
+                    confirmLabel: t('Disable user'),
+                    destructive: true,
+                },
                 (opts) => router.post(`${base}/users/${user.id}/disable`, {}, opts),
             ),
         [base, t, confirm, confirmThen],
@@ -106,12 +102,11 @@ export default function UsersIndex({
     const enableUser = useCallback(
         (user: User) =>
             confirmThen(
-                () =>
-                    confirm({
-                        title: t('Enable {name}?', { name: user.name }),
-                        description: t('They can sign in again with their existing password.'),
-                        confirmLabel: t('Enable user'),
-                    }),
+                {
+                    title: t('Enable {name}?', { name: user.name }),
+                    description: t('They can sign in again with their existing password.'),
+                    confirmLabel: t('Enable user'),
+                },
                 (opts) => router.delete(`${base}/users/${user.id}/disable`, opts),
             ),
         [base, t, confirm, confirmThen],

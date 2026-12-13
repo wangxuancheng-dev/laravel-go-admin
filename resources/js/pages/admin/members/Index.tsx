@@ -2,7 +2,6 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Combobox } from '@/components/combobox';
@@ -42,7 +41,6 @@ export default function Index({
     status?: string;
 }) {
     const t = useT();
-    const confirm = useConfirm();
     const canManage = useCan()('members.manage');
     const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
@@ -138,12 +136,11 @@ export default function Index({
                                       disabled={busy}
                                       onClick={() =>
                                           confirmThen(
-                                              () =>
-                                                  confirm({
-                                                      title: t('Delete "{name}"?', { name: row.original.name }),
-                                                      confirmLabel: t('Delete'),
-                                                      destructive: true,
-                                                  }),
+                                              {
+                                                  title: t('Delete "{name}"?', { name: row.original.name }),
+                                                  confirmLabel: t('Delete'),
+                                                  destructive: true,
+                                              },
                                               (opts) => router.delete(`/members/${row.original.id}`, opts),
                                           )
                                       }

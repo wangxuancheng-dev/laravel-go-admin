@@ -4,7 +4,7 @@ import { useRef } from 'react';
 
 import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
-import { PasswordField, TextField } from '@/components/form-fields';
+import { PasswordField, TextField, FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
@@ -106,11 +106,7 @@ export default function Register() {
                                     challenge={props.captcha_challenge}
                                 />
                             ) : null}
-                            {form.errors.captcha_token ? (
-                                <p role="alert" className="text-sm text-red-600">
-                                    {t(form.errors.captcha_token)}
-                                </p>
-                            ) : null}
+                            <FieldError message={form.errors.captcha_token} />
                             <Button className="w-full" disabled={form.processing}>
                                 {form.processing ? t('Creating...') : t('Create account')}
                             </Button>

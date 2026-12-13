@@ -17,10 +17,10 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /** Shows a validation message from the server, translated. */
-export function FieldError({ message }: { message?: string }) {
+export function FieldError({ message }: { message?: string | null }) {
     const t = useT();
     return message ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {t(message)}
         </p>
     ) : null;

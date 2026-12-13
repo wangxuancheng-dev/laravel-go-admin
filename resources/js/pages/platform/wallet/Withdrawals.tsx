@@ -5,7 +5,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
-import { TextField } from '@/components/form-fields';
+import { TextField, FieldError } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -304,9 +304,7 @@ export default function WithdrawalsIndex({
                                         form.setData('payout_product_id', payout_product_id)
                                     }
                                 />
-                                {form.errors.payout_product_id ? (
-                                    <p className="text-sm text-red-600">{form.errors.payout_product_id}</p>
-                                ) : null}
+                                <FieldError message={form.errors.payout_product_id} />
                             </div>
                         ) : null}
                         <DialogFooter>

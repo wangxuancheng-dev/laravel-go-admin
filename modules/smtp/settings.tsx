@@ -167,7 +167,7 @@ export default function MailServerForm({
                         </CardHeader>
                         <CardContent className="max-w-xl space-y-4">
                             {server.last_error ? (
-                                <p role="alert" className="text-sm text-red-600">
+                                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                                     {t('Last delivery failed:')} {server.last_error}
                                 </p>
                             ) : null}

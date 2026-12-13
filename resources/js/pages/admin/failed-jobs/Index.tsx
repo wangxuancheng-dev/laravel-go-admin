@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -24,31 +23,28 @@ const column = createColumnHelper<FailedJob>();
 export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: FailedJob[]; enabled?: boolean }) {
     const t = useT();
     const base = useBase();
-    const confirm = useConfirm();
     const formatDateTime = useFormatDateTime();
     const { busy, confirmThen } = useVisitLock();
 
     async function retry(job: FailedJob) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Retry this failed job?'),
-                    description: t('It is pushed back onto the queue and runs again.'),
-                    confirmLabel: t('Retry'),
-                }),
+            {
+                title: t('Retry this failed job?'),
+                description: t('It is pushed back onto the queue and runs again.'),
+                confirmLabel: t('Retry'),
+            },
             (opts) => router.post(`${base}/failed-jobs/${encodeURIComponent(job.id)}/retry`, {}, opts),
         );
     }
 
     async function discard(job: FailedJob) {
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Discard this failed job?'),
-                    description: t("This can't be undone."),
-                    confirmLabel: t('Discard'),
-                    destructive: true,
-                }),
+            {
+                title: t('Discard this failed job?'),
+                description: t("This can't be undone."),
+                confirmLabel: t('Discard'),
+                destructive: true,
+            },
             (opts) => router.delete(`${base}/failed-jobs/${encodeURIComponent(job.id)}`, opts),
         );
     }

@@ -3,7 +3,6 @@ import { createColumnHelper, type RowSelectionState } from '@tanstack/react-tabl
 import { useMemo, useState } from 'react';
 
 import { BulkBar } from '@/components/bulk-bar';
-import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
@@ -42,7 +41,6 @@ export default function TasksIndex({
     manage_all: boolean;
 }) {
     const t = useT();
-    const confirm = useConfirm();
     const { busy, confirmThen } = useVisitLock();
     const formatDateTime = useFormatDateTime();
     const can = useCan();
@@ -122,14 +120,13 @@ export default function TasksIndex({
     async function bulkStatus(next: string) {
         if (!selectedIds.length) return;
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Mark {count} selected tasks as {status}?', {
-                        count: selectedIds.length,
-                        status: t(next),
-                    }),
-                    confirmLabel: t('Confirm'),
+            {
+                title: t('Mark {count} selected tasks as {status}?', {
+                    count: selectedIds.length,
+                    status: t(next),
                 }),
+                confirmLabel: t('Confirm'),
+            },
             (opts) => router.post('/tasks/bulk-status', { ids: selectedIds, status: next }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
@@ -138,15 +135,14 @@ export default function TasksIndex({
     async function bulkDestroy() {
         if (!selectedIds.length) return;
         await confirmThen(
-            () =>
-                confirm({
-                    title: t('Delete {count} selected tasks?', {
-                        count: selectedIds.length,
-                    }),
-                    description: t("This can't be undone."),
-                    confirmLabel: t('Delete'),
-                    destructive: true,
+            {
+                title: t('Delete {count} selected tasks?', {
+                    count: selectedIds.length,
                 }),
+                description: t("This can't be undone."),
+                confirmLabel: t('Delete'),
+                destructive: true,
+            },
             (opts) => router.post('/tasks/bulk-destroy', { ids: selectedIds }, opts),
             { onSuccess: () => setRowSelection({}) },
         );

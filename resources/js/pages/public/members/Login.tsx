@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { AuthNotice } from '@/components/auth-notice';
 import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
-import { PasswordField, TextField } from '@/components/form-fields';
+import { PasswordField, TextField, FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
@@ -100,11 +100,7 @@ export default function MemberLogin() {
                         challenge={props.captcha_challenge}
                     />
                 ) : null}
-                {form.errors.captcha_token ? (
-                    <p role="alert" className="text-sm text-red-600">
-                        {t(form.errors.captcha_token)}
-                    </p>
-                ) : null}
+                <FieldError message={form.errors.captcha_token} />
                 <Button type="submit" disabled={form.processing} className="w-full">
                     {form.processing ? t('Signing in...') : t('Sign in')}
                 </Button>

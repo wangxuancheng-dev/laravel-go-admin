@@ -1,12 +1,13 @@
-import { Link, usePoll } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { usePollWhile } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 
 type ExportRow = {
@@ -32,14 +33,7 @@ export default function ExportsIndex({ exports: rows }: { exports: ExportRow[] }
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const busy = rows.some((row) => row.status === 'queued' || row.status === 'running');
-    const poll = usePoll(3000, { only: ['exports'] }, { autoStart: false });
-
-    useEffect(() => {
-        if (busy) poll.start();
-        else poll.stop();
-        return poll.stop;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [busy]);
+    usePollWhile(busy, ['exports']);
 
     const columns = useMemo(
         () => [
