@@ -1,5 +1,5 @@
 import { CalendarIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { enUS, zhCN } from 'react-day-picker/locale';
 
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
+    type DateTimeParts,
     formatDateTimeLocalValue,
     formatDateValue,
     pad2,
@@ -41,10 +42,11 @@ function TimeSelect({
             disabled={disabled}
             onValueChange={(next) => onChange(next === emptyValue ? '' : next)}
         >
-            <SelectTrigger className="h-8 w-[4.5rem] shrink-0 gap-1 px-2 shadow-none">
+            <SelectTrigger className="h-8 w-[4.5rem] shrink-0 gap-1 border-zinc-300 bg-white px-2 font-medium text-zinc-900 shadow-sm dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-50">
                 <SelectValue placeholder={emptyLabel} />
             </SelectTrigger>
-            <SelectContent position="popper" className="max-h-56 min-w-[4.5rem]">
+            {/* Above the parent Popover (z-50), same as calendar month/year. */}
+            <SelectContent position="popper" className="z-[100] max-h-56 min-w-[4.5rem]">
                 <SelectItem value={emptyValue}>{emptyLabel}</SelectItem>
                 {options.map((option) => (
                     <SelectItem key={option} value={option}>
@@ -180,7 +182,12 @@ export function DateTimePicker({
     const t = useT();
     const locale = useLocale();
     const [open, setOpen] = useState(false);
-    const parts = useMemo(() => parseDateTimeLocalValue(value), [value]);
+    // Parts draft while open: hour/minute stay editable before a day is picked.
+    const [draft, setDraft] = useState<DateTimeParts>(() => parseDateTimeLocalValue(value));
+    useEffect(() => {
+        if (!open) setDraft(parseDateTimeLocalValue(value));
+    }, [value, open]);
+    const parts = open ? draft : parseDateTimeLocalValue(value);
     const now = new Date();
     const startMonth = new Date(now.getFullYear() - 20, 0);
     const endMonth = new Date(now.getFullYear() + 20, 11);
@@ -190,12 +197,25 @@ export function DateTimePicker({
         ? `${displayDate(locale, parts.date)} ${parts.hour || '--'}:${parts.minute || '--'}`
         : (placeholder ?? t('Pick a date'));
 
-    function emit(date: Date | undefined, hour: string, minute: string) {
-        onChange(formatDateTimeLocalValue(date, hour, minute));
+    function patchDraft(next: Partial<DateTimeParts>) {
+        setDraft((current) => ({ ...current, ...next }));
+    }
+
+    function commitOpen(next: boolean) {
+        if (next) {
+            setDraft(parseDateTimeLocalValue(value));
+            setOpen(true);
+            return;
+        }
+        const committed = draft.date
+            ? formatDateTimeLocalValue(draft.date, draft.hour || '00', draft.minute || '00')
+            : '';
+        if (committed !== value) onChange(committed);
+        setOpen(false);
     }
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={commitOpen}>
             <PopoverTrigger asChild>
                 <Button
                     id={id}
@@ -233,32 +253,34 @@ export function DateTimePicker({
                     endMonth={endMonth}
                     selected={parts.date}
                     defaultMonth={parts.date}
-                    onSelect={(date) => {
-                        const hour = parts.hour || '00';
-                        const minute = parts.minute || '00';
-                        emit(date, hour, minute);
-                    }}
+                    onSelect={(date) =>
+                        patchDraft({
+                            date,
+                            hour: parts.hour || '00',
+                            minute: parts.minute || '00',
+                        })
+                    }
                 />
                 <div className="flex items-center gap-2 border-t border-zinc-100 px-3 py-2 dark:border-zinc-800">
-                    <label className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200">
                         <span className="shrink-0">{t('Hour')}</span>
                         <TimeSelect
                             value={parts.hour}
-                            disabled={disabled || !parts.date}
+                            disabled={disabled}
                             emptyLabel={emptyLabel}
                             options={hours}
-                            onChange={(hour) => emit(parts.date, hour, parts.minute || '00')}
+                            onChange={(hour) => patchDraft({ hour: hour || '00', minute: parts.minute || '00' })}
                         />
                     </label>
-                    <span className="text-zinc-400 dark:text-zinc-500">:</span>
-                    <label className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    <span className="text-zinc-500 dark:text-zinc-400">:</span>
+                    <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200">
                         <span className="shrink-0">{t('Minute')}</span>
                         <TimeSelect
                             value={parts.minute}
-                            disabled={disabled || !parts.date}
+                            disabled={disabled}
                             emptyLabel={emptyLabel}
                             options={minutes}
-                            onChange={(minute) => emit(parts.date, parts.hour || '00', minute)}
+                            onChange={(minute) => patchDraft({ minute: minute || '00', hour: parts.hour || '00' })}
                         />
                     </label>
                     {!required ? (
@@ -268,6 +290,7 @@ export function DateTimePicker({
                             size="sm"
                             className="ml-auto"
                             onClick={() => {
+                                setDraft({ date: undefined, hour: '', minute: '' });
                                 onChange('');
                                 setOpen(false);
                             }}
