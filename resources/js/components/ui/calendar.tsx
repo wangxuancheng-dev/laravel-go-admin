@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as React from 'react';
 import { DayPicker, getDefaultClassNames, type DayButton } from 'react-day-picker';
 
@@ -39,12 +39,16 @@ export function Calendar({
                 ),
                 month_caption: cn('flex h-8 w-full items-center justify-center px-8', defaults.month_caption),
                 dropdowns: cn('flex h-8 items-center justify-center gap-1.5 text-sm font-medium', defaults.dropdowns),
+                // Custom classes after defaults so Windows native <select> can't force a wrap.
                 dropdown_root: cn(
-                    'relative rounded-md border border-zinc-200 dark:border-zinc-800',
                     defaults.dropdown_root,
+                    'relative flex h-8 items-center overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800',
                 ),
-                dropdown: cn('absolute inset-0 opacity-0', defaults.dropdown),
-                caption_label: cn('text-sm font-medium', defaults.caption_label),
+                dropdown: cn(defaults.dropdown, 'absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0'),
+                caption_label: cn(
+                    defaults.caption_label,
+                    'flex h-8 items-center gap-1 px-2 text-sm font-medium whitespace-nowrap',
+                ),
                 month_grid: cn('w-full border-collapse', defaults.month_grid),
                 weekdays: cn('flex', defaults.weekdays),
                 weekday: cn(
@@ -61,8 +65,9 @@ export function Calendar({
             }}
             components={{
                 Chevron: ({ orientation, className: chevronClass, ...chevronProps }) => {
-                    const Icon = orientation === 'left' ? ChevronLeft : ChevronRight;
-                    return <Icon className={cn('h-4 w-4', chevronClass)} {...chevronProps} />;
+                    const Icon =
+                        orientation === 'left' ? ChevronLeft : orientation === 'right' ? ChevronRight : ChevronDown;
+                    return <Icon className={cn('h-4 w-4 shrink-0', chevronClass)} {...chevronProps} />;
                 },
                 DayButton: CalendarDayButton,
                 ...components,

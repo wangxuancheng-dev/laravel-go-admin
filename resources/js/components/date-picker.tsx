@@ -5,6 +5,7 @@ import { enUS, zhCN } from 'react-day-picker/locale';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     formatDateTimeLocalValue,
     formatDateValue,
@@ -14,6 +15,46 @@ import {
 } from '@/lib/date-value';
 import { intlOf, useLocale, useT, type Locale } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+const emptyValue = '__empty__';
+
+const hours = Array.from({ length: 24 }, (_, i) => pad2(i));
+const minutes = Array.from({ length: 60 }, (_, i) => pad2(i));
+
+/** Compact Radix select for hour/minute — avoids Windows native <select> layout bugs. */
+function TimeSelect({
+    value,
+    disabled,
+    onChange,
+    emptyLabel,
+    options,
+}: {
+    value: string;
+    disabled?: boolean;
+    onChange: (value: string) => void;
+    emptyLabel: string;
+    options: string[];
+}) {
+    return (
+        <Select
+            value={value || emptyValue}
+            disabled={disabled}
+            onValueChange={(next) => onChange(next === emptyValue ? '' : next)}
+        >
+            <SelectTrigger className="h-8 w-[4.5rem] shrink-0 gap-1 px-2 shadow-none">
+                <SelectValue placeholder={emptyLabel} />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-56 min-w-[4.5rem]">
+                <SelectItem value={emptyValue}>{emptyLabel}</SelectItem>
+                {options.map((option) => (
+                    <SelectItem key={option} value={option}>
+                        {option}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
 
 const dayPickerByLocale: Partial<Record<Locale, typeof enUS>> = { zh: zhCN };
 
@@ -70,12 +111,12 @@ export function DatePicker({
                     aria-invalid={rest['aria-invalid']}
                     aria-required={required || undefined}
                     className={cn(
-                        'h-9 w-full justify-start px-3 font-normal shadow-sm',
+                        'h-9 w-full min-w-[11rem] justify-start px-3 font-normal whitespace-nowrap shadow-sm',
                         !selected && 'text-zinc-400 dark:text-zinc-500',
                         className,
                     )}
                 >
-                    <CalendarIcon className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    <CalendarIcon className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
                     {selected ? displayDate(locale, selected) : (placeholder ?? t('Pick a date'))}
                 </Button>
             </PopoverTrigger>
@@ -94,7 +135,7 @@ export function DatePicker({
                     }}
                 />
                 {!required ? (
-                    <div className="border-t border-zinc-100 dark:border-zinc-800 p-2">
+                    <div className="border-t border-zinc-100 p-2 dark:border-zinc-800">
                         <Button
                             type="button"
                             variant="ghost"
@@ -134,6 +175,7 @@ export function DateTimePicker({
     const now = new Date();
     const startMonth = new Date(now.getFullYear() - 20, 0);
     const endMonth = new Date(now.getFullYear() + 20, 11);
+    const emptyLabel = required ? t('Select') : '—';
 
     const label = parts.date
         ? `${displayDate(locale, parts.date)} ${parts.hour || '--'}:${parts.minute || '--'}`
@@ -154,16 +196,26 @@ export function DateTimePicker({
                     aria-invalid={rest['aria-invalid']}
                     aria-required={required || undefined}
                     className={cn(
-                        'h-9 w-full justify-start px-3 font-normal shadow-sm',
+                        'h-9 w-full min-w-[12.5rem] justify-start px-3 font-normal whitespace-nowrap shadow-sm',
                         !parts.date && 'text-zinc-400 dark:text-zinc-500',
                         className,
                     )}
                 >
-                    <CalendarIcon className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                    <CalendarIcon className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
                     {label}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
+            <PopoverContent
+                className="w-auto p-0"
+                onOpenAutoFocus={(event) => event.preventDefault()}
+                onInteractOutside={(event) => {
+                    // Keep the calendar open while choosing hour/minute from the portaled Select.
+                    const target = event.target as HTMLElement | null;
+                    if (target?.closest('[role="listbox"]')) {
+                        event.preventDefault();
+                    }
+                }}
+            >
                 <Calendar
                     mode="single"
                     locale={dayPickerLocale(locale)}
@@ -178,45 +230,27 @@ export function DateTimePicker({
                         emit(date, hour, minute);
                     }}
                 />
-                <div className="flex items-center gap-2 border-t border-zinc-100 dark:border-zinc-800 px-3 py-2">
-                    <label className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span>{t('Hour')}</span>
-                        <select
-                            className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 text-sm"
+                <div className="flex items-center gap-2 border-t border-zinc-100 px-3 py-2 dark:border-zinc-800">
+                    <label className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="shrink-0">{t('Hour')}</span>
+                        <TimeSelect
                             value={parts.hour}
                             disabled={disabled || !parts.date}
-                            onChange={(e) => emit(parts.date, e.target.value, parts.minute || '00')}
-                        >
-                            <option value="">{required ? t('Select') : '—'}</option>
-                            {Array.from({ length: 24 }, (_, i) => {
-                                const hour = pad2(i);
-                                return (
-                                    <option key={hour} value={hour}>
-                                        {hour}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                            emptyLabel={emptyLabel}
+                            options={hours}
+                            onChange={(hour) => emit(parts.date, hour, parts.minute || '00')}
+                        />
                     </label>
                     <span className="text-zinc-400 dark:text-zinc-500">:</span>
-                    <label className="flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span>{t('Minute')}</span>
-                        <select
-                            className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1 text-sm"
+                    <label className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="shrink-0">{t('Minute')}</span>
+                        <TimeSelect
                             value={parts.minute}
                             disabled={disabled || !parts.date}
-                            onChange={(e) => emit(parts.date, parts.hour || '00', e.target.value)}
-                        >
-                            <option value="">{required ? t('Select') : '—'}</option>
-                            {Array.from({ length: 60 }, (_, i) => {
-                                const minute = pad2(i);
-                                return (
-                                    <option key={minute} value={minute}>
-                                        {minute}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                            emptyLabel={emptyLabel}
+                            options={minutes}
+                            onChange={(minute) => emit(parts.date, parts.hour || '00', minute)}
+                        />
                     </label>
                     {!required ? (
                         <Button
