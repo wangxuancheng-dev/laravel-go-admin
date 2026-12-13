@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 export function TimezoneSwitcher({ className }: { className?: string }) {
     const t = useT();
     const timezone = useTimezone();
+    const label = timezoneLabel(timezone);
 
     return (
         <DropdownMenu>
@@ -21,12 +22,13 @@ export function TimezoneSwitcher({ className }: { className?: string }) {
                 <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    className={cn('h-8 w-8', className)}
-                    aria-label={t('Timezone') + ': ' + timezoneLabel(timezone)}
-                    title={t('Timezone') + ': ' + timezoneLabel(timezone)}
+                    size="sm"
+                    className={cn('h-8 gap-1.5 px-2 font-medium tabular-nums', className)}
+                    aria-label={t('Timezone') + ': ' + label}
+                    title={t('Timezone') + ': ' + label}
                 >
                     <Clock className="h-4 w-4" />
+                    <span>{label}</span>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

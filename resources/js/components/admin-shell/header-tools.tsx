@@ -31,9 +31,9 @@ export function HeaderTools() {
                 <TooltipContent>{t('Press Ctrl+K to open')}</TooltipContent>
             </Tooltip>
             <NotificationBell />
-            <TimezoneSwitcher />
             <LocaleSwitcher />
             <ThemeSwitcher />
+            <TimezoneSwitcher />
             <KeyboardShortcutsButton />
         </div>
     );
