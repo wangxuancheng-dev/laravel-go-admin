@@ -120,7 +120,16 @@ export function DatePicker({
                     {selected ? displayDate(locale, selected) : (placeholder ?? t('Pick a date'))}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
+            <PopoverContent
+                className="w-auto p-0"
+                onOpenAutoFocus={(event) => event.preventDefault()}
+                onInteractOutside={(event) => {
+                    const target = event.target as HTMLElement | null;
+                    if (target?.closest('[role="listbox"]')) {
+                        event.preventDefault();
+                    }
+                }}
+            >
                 <Calendar
                     mode="single"
                     locale={dayPickerLocale(locale)}
