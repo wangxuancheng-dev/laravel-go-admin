@@ -34,3 +34,21 @@ func TestTextRoundTripsThroughTheDatabase(t *testing.T) {
 		t.Fatalf("scanned %+v", got)
 	}
 }
+
+func TestPlainTextFromBeforeJSONScansAsLiteral(t *testing.T) {
+	t.Parallel()
+
+	var text Text
+	if err := text.Scan("Backup finished."); err != nil || text.Literal != "Backup finished." || text.Key != "" {
+		t.Fatalf("text = %+v, %v", text, err)
+	}
+	var lines Lines
+	if err := lines.Scan([]byte("ran one\nran two")); err != nil || lines.In(Chinese) != "ran one\nran two" {
+		t.Fatalf("lines = %+v, %v", lines, err)
+	}
+	var empty Lines
+	stored, _ := Lines(nil).Value()
+	if err := empty.Scan(stored); err != nil || empty != nil {
+		t.Fatalf("empty lines = %+v, %v", empty, err)
+	}
+}

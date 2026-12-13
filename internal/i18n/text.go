@@ -76,10 +76,19 @@ func (t Text) Value() (driver.Value, error) {
 	return string(raw), err
 }
 
-// Scan reads Text stored by Value.
+// Scan reads Text stored by Value. Plain text, written before copy was
+// stored as JSON, reads as a literal.
 func (t *Text) Scan(src any) error {
 	*t = Text{}
-	return scanJSON(src, t)
+	raw, err := scanned(src)
+	if err != nil || raw == "" {
+		return err
+	}
+	if !strings.HasPrefix(raw, "{") {
+		*t = Literal(raw)
+		return nil
+	}
+	return json.Unmarshal([]byte(raw), t)
 }
 
 // Lines is a log kept to be read later, one Text per line, such as a
@@ -101,25 +110,34 @@ func (l Lines) Value() (driver.Value, error) {
 	return string(raw), err
 }
 
-// Scan reads Lines stored by Value.
+// Scan reads Lines stored by Value. Plain text, written before copy was
+// stored as JSON, reads as one literal per line.
 func (l *Lines) Scan(src any) error {
 	*l = nil
-	return scanJSON(src, l)
+	raw, err := scanned(src)
+	if err != nil || raw == "" {
+		return err
+	}
+	if raw != "null" && !strings.HasPrefix(raw, "[") {
+		for line := range strings.SplitSeq(raw, "\n") {
+			*l = append(*l, Literal(line))
+		}
+		return nil
+	}
+	return json.Unmarshal([]byte(raw), l)
 }
 
-func scanJSON(src, dst any) error {
-	var raw []byte
+func scanned(src any) (string, error) {
 	switch v := src.(type) {
 	case nil:
-		return nil
+		return "", nil
 	case string:
-		raw = []byte(v)
+		return v, nil
 	case []byte:
-		raw = v
+		return string(v), nil
 	default:
-		return fmt.Errorf("i18n: cannot scan %T into %T", src, dst)
+		return "", fmt.Errorf("i18n: cannot scan %T", src)
 	}
-	return json.Unmarshal(raw, dst)
 }
 
 // Error is an error whose message is catalog copy, so whoever shows it can
