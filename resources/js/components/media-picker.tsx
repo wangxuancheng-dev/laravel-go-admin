@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { filterSelectClass } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -131,39 +131,37 @@ export function MediaPicker({ open, onOpenChange, onSelect, bodyIds = [] }: Medi
                         autoFocus
                         aria-label={t('Search')}
                     />
-                    <select
-                        aria-label={t('Show')}
-                        className={filterSelectClass}
+                    <Combobox
+                        className="h-8 min-h-8 w-full sm:w-44"
+                        clearable
+                        placeholder={t('All images')}
+                        options={[
+                            { value: 'mine', label: t('Uploaded by me') },
+                            ...(bodyIds.length > 0 ? [{ value: 'body', label: t('In this text') }] : []),
+                            { value: 'unused', label: t('Unused') },
+                            { value: 'no_alt', label: t('Images without alt text') },
+                        ]}
                         value={show}
-                        onChange={(event) => {
-                            setShow(event.target.value as Show);
+                        onChange={(value) => {
+                            setShow(value as Show);
                             setCursor(undefined);
                         }}
-                    >
-                        <option value="">{t('All images')}</option>
-                        <option value="mine">{t('Uploaded by me')}</option>
-                        {bodyIds.length > 0 ? <option value="body">{t('In this text')}</option> : null}
-                        <option value="unused">{t('Unused')}</option>
-                        <option value="no_alt">{t('Images without alt text')}</option>
-                    </select>
+                    />
                     {folders.length > 0 ? (
-                        <select
-                            aria-label={t('Folder')}
-                            className={filterSelectClass}
+                        <Combobox
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All folders')}
+                            options={[
+                                { value: 'none', label: t('No folder') },
+                                ...folders.map((f) => ({ value: String(f.id), label: f.name })),
+                            ]}
                             value={folder}
-                            onChange={(event) => {
-                                setFolder(event.target.value);
+                            onChange={(value) => {
+                                setFolder(value);
                                 setCursor(undefined);
                             }}
-                        >
-                            <option value="">{t('All folders')}</option>
-                            <option value="none">{t('No folder')}</option>
-                            {folders.map((f) => (
-                                <option key={f.id} value={String(f.id)}>
-                                    {f.name}
-                                </option>
-                            ))}
-                        </select>
+                        />
                     ) : null}
                 </div>
                 <div className="min-h-48 flex-1 overflow-y-auto">

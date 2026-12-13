@@ -156,6 +156,3 @@ export function FilterField({ id, label, children }: { id: string; label: string
         </div>
     );
 }
-
-export const filterSelectClass =
-    'flex h-8 w-full min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-sm sm:w-auto sm:min-w-32';

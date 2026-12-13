@@ -6,7 +6,7 @@ import { DataTable } from '@/components/data-table';
 import { Pagination } from '@/components/pagination';
 import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
 import { Badge } from '@/components/ui/badge';
@@ -327,28 +327,30 @@ export default function UsersIndex({
                     )}
                     {!trash && (
                         <FilterField id="status" label={t('Status')}>
-                            <select
+                            <Combobox
                                 id="status"
-                                className={filterSelectClass}
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('All statuses')}
+                                options={[
+                                    { value: 'enabled', label: t('Enabled') },
+                                    { value: 'disabled', label: t('Disabled') },
+                                ]}
                                 value={list.values.status}
-                                onChange={(e) => list.set({ status: e.target.value })}
-                            >
-                                <option value="">{t('All statuses')}</option>
-                                <option value="enabled">{t('Enabled')}</option>
-                                <option value="disabled">{t('Disabled')}</option>
-                            </select>
+                                onChange={(status) => list.set({ status })}
+                            />
                         </FilterField>
                     )}
                     <FilterField id="online" label={t('Activity')}>
-                        <select
+                        <Combobox
                             id="online"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All users')}
+                            options={[{ value: '1', label: t('Online now') }]}
                             value={list.values.online}
-                            onChange={(e) => list.set({ online: e.target.value })}
-                        >
-                            <option value="">{t('All users')}</option>
-                            <option value="1">{t('Online now')}</option>
-                        </select>
+                            onChange={(online) => list.set({ online })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

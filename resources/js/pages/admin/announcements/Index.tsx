@@ -2,7 +2,8 @@ import { Link, router } from '@inertiajs/react';
 import { Pin } from 'lucide-react';
 
 import { EmptyState } from '@/components/empty-state';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { MarkdownPreview } from '@/components/markdown-preview';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -84,28 +85,32 @@ export default function AnnouncementsIndex({
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'unread', label: t('Unread') },
+                                ...(canManage ? [{ value: 'draft', label: t('Draft') }] : []),
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="unread">{t('Unread')}</option>
-                            {canManage && <option value="draft">{t('Draft')}</option>}
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                     <FilterField id="source" label={t('Source')}>
-                        <select
+                        <Combobox
                             id="source"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All sources')}
+                            options={[
+                                { value: 'platform', label: t('Platform') },
+                                { value: 'workspace', label: t('Workspace') },
+                            ]}
                             value={list.values.source}
-                            onChange={(e) => list.set({ source: e.target.value })}
-                        >
-                            <option value="">{t('All sources')}</option>
-                            <option value="platform">{t('Platform')}</option>
-                            <option value="workspace">{t('Workspace')}</option>
-                        </select>
+                            onChange={(source) => list.set({ source })}
+                        />
                     </FilterField>
                 </ListFilters>
                 {announcements.data.length === 0 ? (

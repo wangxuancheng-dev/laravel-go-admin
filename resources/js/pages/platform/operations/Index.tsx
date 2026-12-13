@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import {
@@ -140,34 +141,32 @@ export default function OperationsIndex({
                     }}
                 >
                     <FilterField id="kind" label={t('Operation')}>
-                        <select
+                        <Combobox
                             id="kind"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All operations')}
+                            options={Object.entries(operationKindLabels).map(([value, label]) => ({
+                                value,
+                                label: t(label),
+                            }))}
                             value={list.values.kind}
-                            onChange={(e) => list.set({ kind: e.target.value })}
-                        >
-                            <option value="">{t('All operations')}</option>
-                            {Object.entries(operationKindLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {t(label)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(kind) => list.set({ kind })}
+                        />
                     </FilterField>
                     <FilterField id="status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={Object.entries(statusLabels).map(([value, label]) => ({
+                                value,
+                                label: t(label),
+                            }))}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            {Object.entries(statusLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {t(label)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

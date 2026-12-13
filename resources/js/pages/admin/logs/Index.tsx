@@ -5,12 +5,12 @@ import { useMemo } from 'react';
 import { CopyableSnippet } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { DateTimePicker } from '@/components/date-picker';
+import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Page } from '@/components/page';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
@@ -173,22 +173,15 @@ export default function LogsIndex({
                         <DateTimePicker id="to" value={list.values.to} onChange={(to) => list.set({ to })} />
                     </FilterField>
                     <FilterField id="method" label={t('Method')}>
-                        <Select
-                            value={list.values.method || '__all__'}
-                            onValueChange={(method) => list.set({ method: method === '__all__' ? '' : method })}
-                        >
-                            <SelectTrigger id="method" className="w-full sm:w-28">
-                                <SelectValue placeholder={t('All methods')} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="__all__">{t('All methods')}</SelectItem>
-                                {METHOD_OPTIONS.filter(Boolean).map((value) => (
-                                    <SelectItem key={value} value={value}>
-                                        {value}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <Combobox
+                            id="method"
+                            className="h-8 min-h-8 w-full sm:w-32"
+                            clearable
+                            placeholder={t('All methods')}
+                            options={METHOD_OPTIONS.filter(Boolean).map((value) => ({ value, label: value }))}
+                            value={list.values.method}
+                            onChange={(method) => list.set({ method })}
+                        />
                     </FilterField>
                     <FilterField id="path" label={t('Path')}>
                         <Input

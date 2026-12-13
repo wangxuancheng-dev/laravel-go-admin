@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { filterSelectClass } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
 import { Page } from '@/components/page';
 import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
@@ -278,18 +278,18 @@ export default function PlatformOpsIndex({
                                     {action.has_store && manage ? (
                                         <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                                             <span className="text-zinc-500">{t('Cache store')}</span>
-                                            <select
-                                                className={filterSelectClass + ' sm:w-40'}
+                                            <Combobox
+                                                className="h-8 min-h-8 w-full sm:w-40"
+                                                clearable
+                                                placeholder={t('Default ({store})', { store: cacheStore })}
+                                                options={[
+                                                    { value: 'database', label: 'database' },
+                                                    { value: 'redis', label: 'redis' },
+                                                    { value: 'memory', label: 'memory' },
+                                                ]}
                                                 value={store}
-                                                onChange={(e) => setStore(e.target.value)}
-                                            >
-                                                <option value="">
-                                                    {t('Default ({store})', { store: cacheStore })}
-                                                </option>
-                                                <option value="database">database</option>
-                                                <option value="redis">redis</option>
-                                                <option value="memory">memory</option>
-                                            </select>
+                                                onChange={setStore}
+                                            />
                                         </label>
                                     ) : null}
                                 </div>

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
+import { Combobox } from '@/components/combobox';
 import { CopyableSnippet } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
 import { DateTimePicker } from '@/components/date-picker';
@@ -132,18 +133,15 @@ export default function SecurityLogsIndex({
                         <DateTimePicker id="to" value={list.values.to} onChange={(to) => list.set({ to })} />
                     </FilterField>
                     <FilterField id="event" label={t('Event')}>
-                        <select
+                        <Combobox
                             id="event"
-                            className="flex h-9 w-full min-w-0 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-sm sm:w-auto sm:min-w-36"
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All events')}
+                            options={events.map((value) => ({ value, label: t(value) }))}
                             value={list.values.event}
-                            onChange={(e) => list.set({ event: e.target.value })}
-                        >
-                            {['', ...events].map((value) => (
-                                <option key={value || 'all'} value={value}>
-                                    {value ? t(value) : t('All events')}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(event) => list.set({ event })}
+                        />
                     </FilterField>
                     <FilterField id="email" label={t('Email')}>
                         <Input

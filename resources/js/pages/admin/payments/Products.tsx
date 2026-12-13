@@ -5,7 +5,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ComboboxField, SelectField, TextField } from '@/components/form-fields';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-editor';
 import { PaymentsNav } from '@/components/payments-nav';
@@ -340,71 +341,69 @@ export default function ProductsIndex({
                     }}
                 >
                     <FilterField id="filter-provider" label={t('Provider')}>
-                        <select
+                        <Combobox
                             id="filter-provider"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All providers')}
+                            options={providers.map((p) => ({ value: p.name, label: p.name }))}
                             value={list.values.provider}
-                            onChange={(e) => list.set({ provider: e.target.value })}
-                        >
-                            <option value="">{t('All providers')}</option>
-                            {providers.map((p) => (
-                                <option key={p.name} value={p.name}>
-                                    {p.name}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(provider) => list.set({ provider })}
+                        />
                     </FilterField>
                     <FilterField id="filter-direction" label={t('Direction')}>
-                        <select
+                        <Combobox
                             id="filter-direction"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All directions')}
+                            options={[
+                                { value: 'collect', label: t('Collect') },
+                                { value: 'payout', label: t('Payout') },
+                            ]}
                             value={list.values.direction}
-                            onChange={(e) => list.set({ direction: e.target.value })}
-                        >
-                            <option value="">{t('All directions')}</option>
-                            <option value="collect">{t('Collect')}</option>
-                            <option value="payout">{t('Payout')}</option>
-                        </select>
+                            onChange={(direction) => list.set({ direction })}
+                        />
                     </FilterField>
                     <FilterField id="filter-scope_use" label={t('Scope')}>
-                        <select
+                        <Combobox
                             id="filter-scope_use"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-48"
+                            clearable
+                            placeholder={t('All scopes')}
+                            options={[
+                                { value: 'billing', label: t('Billing only') },
+                                { value: 'collect', label: t('Collect only') },
+                                { value: 'both', label: t('Billing and collect') },
+                            ]}
                             value={list.values.scope_use}
-                            onChange={(e) => list.set({ scope_use: e.target.value })}
-                        >
-                            <option value="">{t('All scopes')}</option>
-                            <option value="billing">{t('Billing only')}</option>
-                            <option value="collect">{t('Collect only')}</option>
-                            <option value="both">{t('Billing and collect')}</option>
-                        </select>
+                            onChange={(scope_use) => list.set({ scope_use })}
+                        />
                     </FilterField>
                     <FilterField id="filter-status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="filter-status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'active', label: t('Enabled') },
+                                { value: 'disabled', label: t('Disabled') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="active">{t('Enabled')}</option>
-                            <option value="disabled">{t('Disabled')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                     <FilterField id="filter-currency" label={t('Currency')}>
-                        <select
+                        <Combobox
                             id="filter-currency"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-36"
+                            clearable
+                            placeholder={t('All currencies')}
+                            options={currencies.map((c) => ({ value: c.code, label: c.code }))}
                             value={list.values.currency}
-                            onChange={(e) => list.set({ currency: e.target.value })}
-                        >
-                            <option value="">{t('All currencies')}</option>
-                            {currencies.map((c) => (
-                                <option key={c.code} value={c.code}>
-                                    {c.code}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(currency) => list.set({ currency })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

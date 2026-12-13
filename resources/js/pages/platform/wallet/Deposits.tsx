@@ -3,7 +3,8 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -220,18 +221,20 @@ export default function DepositsIndex({
                     }}
                 >
                     <FilterField id="filter-status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="filter-status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'pending', label: t('Pending review') },
+                                { value: 'approved', label: t('Approved') },
+                                { value: 'rejected', label: t('Rejected') },
+                                { value: 'cancelled', label: t('Cancelled') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="pending">{t('Pending review')}</option>
-                            <option value="approved">{t('Approved')}</option>
-                            <option value="rejected">{t('Rejected')}</option>
-                            <option value="cancelled">{t('Cancelled')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

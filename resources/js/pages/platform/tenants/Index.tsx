@@ -6,7 +6,7 @@ import { BulkBar } from '@/components/bulk-bar';
 import { Combobox } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { TenantMigrationBadge } from '@/components/tenant-migration-badge';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
@@ -230,32 +230,33 @@ export default function TenantsIndex({
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'pending', label: t('Pending') },
+                                { value: 'ready', label: t('Ready') },
+                                { value: 'suspended', label: t('Suspended') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="pending">{t('Pending')}</option>
-                            <option value="ready">{t('Ready')}</option>
-                            <option value="suspended">{t('Suspended')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                     <FilterField id="migration" label={t('Schema')}>
-                        <select
+                        <Combobox
                             id="migration"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All schemas')}
+                            options={Object.entries(migrationLabels).map(([value, label]) => ({
+                                value,
+                                label: t(label),
+                            }))}
                             value={list.values.migration}
-                            onChange={(e) => list.set({ migration: e.target.value })}
-                        >
-                            <option value="">{t('All schemas')}</option>
-                            {Object.entries(migrationLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {t(label)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(migration) => list.set({ migration })}
+                        />
                     </FilterField>
                     <FilterField id="plan" label={t('Plan')}>
                         <Combobox
@@ -283,19 +284,18 @@ export default function TenantsIndex({
                         />
                     </FilterField>
                     <FilterField id="ending" label={t('Plan ends')}>
-                        <select
+                        <Combobox
                             id="ending"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('Any time')}
+                            options={Object.entries(endingLabels).map(([value, label]) => ({
+                                value,
+                                label: t(label),
+                            }))}
                             value={list.values.ending}
-                            onChange={(e) => list.set({ ending: e.target.value })}
-                        >
-                            <option value="">{t('Any time')}</option>
-                            {Object.entries(endingLabels).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                    {t(label)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(ending) => list.set({ ending })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

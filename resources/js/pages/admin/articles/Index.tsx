@@ -7,7 +7,8 @@ import { ArticleCategoriesDialog } from '@/components/article-categories-dialog'
 import { BulkBar } from '@/components/bulk-bar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
 import { TrashToggle } from '@/components/trash-toggle';
@@ -219,32 +220,32 @@ export default function ArticlesIndex({
                     }}
                 >
                     <FilterField id="category" label={t('Category')}>
-                        <select
+                        <Combobox
                             id="category"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All categories')}
+                            options={[
+                                { value: 'none', label: t('Uncategorized') },
+                                ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+                            ]}
                             value={list.values.category}
-                            onChange={(e) => list.set({ category: e.target.value })}
-                        >
-                            <option value="">{t('All categories')}</option>
-                            <option value="none">{t('Uncategorized')}</option>
-                            {categories.map((c) => (
-                                <option key={c.id} value={String(c.id)}>
-                                    {c.name}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(category) => list.set({ category })}
+                        />
                     </FilterField>
                     <FilterField id="published" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="published"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: '1', label: t('Published') },
+                                { value: '0', label: t('Draft') },
+                            ]}
                             value={list.values.published}
-                            onChange={(e) => list.set({ published: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="1">{t('Published')}</option>
-                            <option value="0">{t('Draft')}</option>
-                        </select>
+                            onChange={(published) => list.set({ published })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable
@@ -271,23 +272,19 @@ export default function ArticlesIndex({
                                 {canEdit && (
                                     <>
                                         {categories.length > 0 && (
-                                            <select
-                                                aria-label={t('Move to category')}
-                                                className={filterSelectClass}
-                                                value=""
+                                            <Combobox
+                                                className="h-8 min-h-8 w-full sm:w-44"
                                                 disabled={busy}
-                                                onChange={(e) => bulkCategorize(e.target.value)}
-                                            >
-                                                <option value="" disabled>
-                                                    {t('Move to category…')}
-                                                </option>
-                                                <option value="none">{t('Uncategorized')}</option>
-                                                {categories.map((c) => (
-                                                    <option key={c.id} value={String(c.id)}>
-                                                        {c.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                placeholder={t('Move to category…')}
+                                                options={[
+                                                    { value: 'none', label: t('Uncategorized') },
+                                                    ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+                                                ]}
+                                                value=""
+                                                onChange={(value) => {
+                                                    if (value) bulkCategorize(value);
+                                                }}
+                                            />
                                         )}
                                         <Button
                                             size="sm"

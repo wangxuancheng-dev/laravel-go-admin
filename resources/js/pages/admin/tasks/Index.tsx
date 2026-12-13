@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { BulkBar } from '@/components/bulk-bar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RecordActions } from '@/components/record-actions';
@@ -172,17 +173,19 @@ export default function TasksIndex({
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'open', label: t('open') },
+                                { value: 'doing', label: t('doing') },
+                                { value: 'done', label: t('done') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="open">{t('open')}</option>
-                            <option value="doing">{t('doing')}</option>
-                            <option value="done">{t('done')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

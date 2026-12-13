@@ -2,11 +2,10 @@ import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
-import { splitList } from '@/components/combobox';
+import { Combobox, splitList } from '@/components/combobox';
 import { useConfirm } from '@/components/confirm-dialog';
 import { SecretValue } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
-import { filterSelectClass } from '@/components/list-filters';
 import { MultiComboboxField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -253,16 +252,18 @@ export default function WebhooksIndex({
                             <Label htmlFor="delivery-status" className="text-xs text-zinc-500 dark:text-zinc-400">
                                 {t('Status')}
                             </Label>
-                            <select
+                            <Combobox
                                 id="delivery-status"
-                                className={filterSelectClass}
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('All statuses')}
+                                options={[
+                                    { value: 'success', label: t('Success') },
+                                    { value: 'failed', label: t('Failed') },
+                                ]}
                                 value={deliveryFilter.values.status}
-                                onChange={(e) => deliveryFilter.set({ status: e.target.value })}
-                            >
-                                <option value="">{t('All statuses')}</option>
-                                <option value="success">{t('Success')}</option>
-                                <option value="failed">{t('Failed')}</option>
-                            </select>
+                                onChange={(status) => deliveryFilter.set({ status })}
+                            />
                         </div>
                     </div>
                     <DataTable

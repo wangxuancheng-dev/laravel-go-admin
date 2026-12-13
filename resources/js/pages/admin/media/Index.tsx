@@ -7,7 +7,8 @@ import { BulkBar } from '@/components/bulk-bar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { ImageLightbox, type LightboxImage } from '@/components/image-lightbox';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import {
     MediaEditDialog,
     MediaFoldersDialog,
@@ -470,16 +471,16 @@ export default function MediaIndex({
             <>
                 <input ref={inputRef} type="file" className="hidden" multiple onChange={onFilesSelected} />
                 {protectedFiles ? (
-                    <select
-                        aria-label={t('Upload as')}
-                        className={filterSelectClass}
-                        value={uploadMode}
+                    <Combobox
+                        className="h-8 min-h-8 w-full sm:w-32"
                         disabled={uploading}
-                        onChange={(e) => setUploadMode(e.target.value as UploadMode)}
-                    >
-                        <option value="public">{t('Public')}</option>
-                        <option value="private">{t('Private')}</option>
-                    </select>
+                        options={[
+                            { value: 'public', label: t('Public') },
+                            { value: 'private', label: t('Private') },
+                        ]}
+                        value={uploadMode}
+                        onChange={(value) => setUploadMode(value as UploadMode)}
+                    />
                 ) : null}
                 <Button type="button" disabled={uploading} onClick={() => inputRef.current?.click()}>
                     <Upload className="h-4 w-4" />
@@ -546,61 +547,61 @@ export default function MediaIndex({
                     }}
                 >
                     <FilterField id="folder" label={t('Folder')}>
-                        <select
+                        <Combobox
                             id="folder"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All folders')}
+                            options={[
+                                { value: 'none', label: t('No folder') },
+                                ...folders.map((f) => ({ value: String(f.id), label: f.name })),
+                            ]}
                             value={list.values.folder}
-                            onChange={(e) => list.set({ folder: e.target.value })}
-                        >
-                            <option value="">{t('All folders')}</option>
-                            <option value="none">{t('No folder')}</option>
-                            {folders.map((f) => (
-                                <option key={f.id} value={String(f.id)}>
-                                    {f.name}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(folder) => list.set({ folder })}
+                        />
                     </FilterField>
                     <FilterField id="kind" label={t('Type')}>
-                        <select
+                        <Combobox
                             id="kind"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All types')}
+                            options={[
+                                { value: 'image', label: t('Images') },
+                                { value: 'image_no_alt', label: t('Images without alt text') },
+                                { value: 'other', label: t('Other files') },
+                            ]}
                             value={list.values.kind}
-                            onChange={(e) => list.set({ kind: e.target.value })}
-                        >
-                            <option value="">{t('All types')}</option>
-                            <option value="image">{t('Images')}</option>
-                            <option value="image_no_alt">{t('Images without alt text')}</option>
-                            <option value="other">{t('Other files')}</option>
-                        </select>
+                            onChange={(kind) => list.set({ kind })}
+                        />
                     </FilterField>
                     <FilterField id="source" label={t('Source')}>
-                        <select
+                        <Combobox
                             id="source"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All sources')}
+                            options={[
+                                { value: 'library', label: t('Media library') },
+                                ...sources.map((option) => ({ value: option.value, label: t(option.label) })),
+                            ]}
                             value={list.values.source}
-                            onChange={(e) => list.set({ source: e.target.value })}
-                        >
-                            <option value="">{t('All sources')}</option>
-                            <option value="library">{t('Media library')}</option>
-                            {sources.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {t(option.label)}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={(source) => list.set({ source })}
+                        />
                     </FilterField>
                     <FilterField id="used" label={t('Usage status')}>
-                        <select
+                        <Combobox
                             id="used"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-36"
+                            clearable
+                            placeholder={t('All files')}
+                            options={[
+                                { value: '1', label: t('In use') },
+                                { value: '0', label: t('Unused') },
+                            ]}
                             value={list.values.used}
-                            onChange={(e) => list.set({ used: e.target.value })}
-                        >
-                            <option value="">{t('All files')}</option>
-                            <option value="1">{t('In use')}</option>
-                            <option value="0">{t('Unused')}</option>
-                        </select>
+                            onChange={(used) => list.set({ used })}
+                        />
                     </FilterField>
                 </ListFilters>
 
@@ -646,28 +647,22 @@ export default function MediaIndex({
                                     </>
                                 ) : (
                                     <>
-                                        <select
-                                            aria-label={t('Move to folder')}
-                                            className={filterSelectClass}
-                                            value=""
+                                        <Combobox
+                                            className="h-8 min-h-8 w-full sm:w-44"
                                             disabled={busy}
-                                            onChange={(e) =>
+                                            placeholder={t('Move to folder…')}
+                                            options={[
+                                                { value: 'none', label: t('No folder') },
+                                                ...folders.map((f) => ({ value: String(f.id), label: f.name })),
+                                            ]}
+                                            value=""
+                                            onChange={(value) => {
+                                                if (!value) return;
                                                 bulkUpdate({
-                                                    folder_id:
-                                                        e.target.value === 'none' ? null : Number(e.target.value),
-                                                })
-                                            }
-                                        >
-                                            <option value="" disabled>
-                                                {t('Move to folder…')}
-                                            </option>
-                                            <option value="none">{t('No folder')}</option>
-                                            {folders.map((f) => (
-                                                <option key={f.id} value={String(f.id)}>
-                                                    {f.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                                    folder_id: value === 'none' ? null : Number(value),
+                                                });
+                                            }}
+                                        />
                                         <Button
                                             size="sm"
                                             variant="outline"

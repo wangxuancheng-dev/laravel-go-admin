@@ -3,7 +3,8 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -247,18 +248,20 @@ export default function WithdrawalsIndex({
                     }}
                 >
                     <FilterField id="filter-status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="filter-status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-44"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'pending', label: t('Pending review') },
+                                { value: 'approved', label: t('Approved') },
+                                { value: 'rejected', label: t('Rejected') },
+                                { value: 'cancelled', label: t('Cancelled') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="pending">{t('Pending review')}</option>
-                            <option value="approved">{t('Approved')}</option>
-                            <option value="rejected">{t('Rejected')}</option>
-                            <option value="cancelled">{t('Cancelled')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable
@@ -287,19 +290,20 @@ export default function WithdrawalsIndex({
                                 <label htmlFor="payout_product_id" className="text-sm font-medium">
                                     {t('Payout product')}
                                 </label>
-                                <select
+                                <Combobox
                                     id="payout_product_id"
-                                    className={filterSelectClass}
+                                    className="h-8 min-h-8 w-full"
+                                    clearable
+                                    placeholder={t('Ledger only (no channel payout)')}
+                                    options={matchingProducts.map((product) => ({
+                                        value: String(product.id),
+                                        label: `${product.name} · ${product.provider} · ${product.currency}`,
+                                    }))}
                                     value={form.data.payout_product_id}
-                                    onChange={(e) => form.setData('payout_product_id', e.target.value)}
-                                >
-                                    <option value="">{t('Ledger only (no channel payout)')}</option>
-                                    {matchingProducts.map((product) => (
-                                        <option key={product.id} value={String(product.id)}>
-                                            {product.name} · {product.provider} · {product.currency}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(payout_product_id) =>
+                                        form.setData('payout_product_id', payout_product_id)
+                                    }
+                                />
                                 {form.errors.payout_product_id ? (
                                     <p className="text-sm text-red-600">{form.errors.payout_product_id}</p>
                                 ) : null}

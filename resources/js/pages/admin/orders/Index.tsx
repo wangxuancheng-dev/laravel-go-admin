@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -143,18 +144,20 @@ export default function OrdersIndex({
                     }}
                 >
                     <FilterField id="status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'pending', label: t('pending') },
+                                { value: 'paid', label: t('paid') },
+                                { value: 'failed', label: t('failed') },
+                                { value: 'cancelled', label: t('cancelled') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="pending">{t('pending')}</option>
-                            <option value="paid">{t('paid')}</option>
-                            <option value="failed">{t('failed')}</option>
-                            <option value="cancelled">{t('cancelled')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable

@@ -3,7 +3,8 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RunOutput } from '@/components/run-output';
@@ -153,16 +154,18 @@ export default function ScheduledTasksShow({
                         }}
                     >
                         <FilterField id="success" label={t('Result')}>
-                            <select
+                            <Combobox
                                 id="success"
-                                className={filterSelectClass}
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('All results')}
+                                options={[
+                                    { value: '1', label: t('Succeeded') },
+                                    { value: '0', label: t('Failed') },
+                                ]}
                                 value={list.values.success}
-                                onChange={(e) => list.set({ success: e.target.value })}
-                            >
-                                <option value="">{t('All results')}</option>
-                                <option value="1">{t('Succeeded')}</option>
-                                <option value="0">{t('Failed')}</option>
-                            </select>
+                                onChange={(success) => list.set({ success })}
+                            />
                         </FilterField>
                     </ListFilters>
                     <DataTable
@@ -193,16 +196,18 @@ export default function ScheduledTasksShow({
                             }}
                         >
                             <FilterField id="tenant-success" label={t('Result')}>
-                                <select
+                                <Combobox
                                     id="tenant-success"
-                                    className={filterSelectClass}
+                                    className="h-8 min-h-8 w-full sm:w-40"
+                                    clearable
+                                    placeholder={t('All results')}
+                                    options={[
+                                        { value: '1', label: t('Succeeded') },
+                                        { value: '0', label: t('Failed') },
+                                    ]}
                                     value={list.values.success}
-                                    onChange={(e) => list.set({ success: e.target.value })}
-                                >
-                                    <option value="">{t('All results')}</option>
-                                    <option value="1">{t('Succeeded')}</option>
-                                    <option value="0">{t('Failed')}</option>
-                                </select>
+                                    onChange={(success) => list.set({ success })}
+                                />
                             </FilterField>
                         </ListFilters>
                         <DataTable

@@ -5,7 +5,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import { PasswordField, SelectField, TextField } from '@/components/form-fields';
-import { FilterField, filterSelectClass, ListFilters } from '@/components/list-filters';
+import { Combobox } from '@/components/combobox';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -182,16 +183,18 @@ export default function Index({
                     }}
                 >
                     <FilterField id="filter-status" label={t('Status')}>
-                        <select
+                        <Combobox
                             id="filter-status"
-                            className={filterSelectClass}
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All statuses')}
+                            options={[
+                                { value: 'active', label: t('Enabled') },
+                                { value: 'disabled', label: t('Disabled') },
+                            ]}
                             value={list.values.status}
-                            onChange={(e) => list.set({ status: e.target.value })}
-                        >
-                            <option value="">{t('All statuses')}</option>
-                            <option value="active">{t('Enabled')}</option>
-                            <option value="disabled">{t('Disabled')}</option>
-                        </select>
+                            onChange={(status) => list.set({ status })}
+                        />
                     </FilterField>
                 </ListFilters>
                 <DataTable
