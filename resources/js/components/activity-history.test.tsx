@@ -25,13 +25,23 @@ describe('detailsOf', () => {
         expect(details).toEqual([['name', 'Ada → Bea']]);
     });
 
+    it('writes lists as plain values and an empty one as a dash', () => {
+        const details = detailsOf(
+            entry({ before: { roles: ['Admin'], tags: [] }, after: { roles: ['Admin', 'Editor'], tags: ['vip'] } }),
+        );
+        expect(details).toEqual([
+            ['roles', 'Admin → Admin, Editor'],
+            ['tags', '— → vip'],
+        ]);
+    });
+
     it('falls back to the submitted form, without tokens or passwords', () => {
         const details = detailsOf(
             entry({ input: { _token: 'x', name: 'Bea', password: '[redacted]', role_ids: [1, 2] } }),
         );
         expect(details).toEqual([
             ['name', 'Bea'],
-            ['role_ids', '[1,2]'],
+            ['role_ids', '1, 2'],
         ]);
     });
 });

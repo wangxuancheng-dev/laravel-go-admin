@@ -86,3 +86,48 @@ func TestTenantHistoryKeepsToItsOwnTenant(t *testing.T) {
 			props.Etc()
 		})
 }
+
+func TestUserEditRecordsWhatChanged(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	target := models.User{Name: "Bea", Email: "bea@example.com", Password: "unused"}
+	if err := model.Create(client.Context(), &target); err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + strconv.FormatInt(target.ID, 10)
+
+	as.Put(path, url.Values{
+		"name": {"Bea Two"}, "email": {"bea@example.com"}, "role_ids[]": {roleID(t, client, "editor")},
+	}).AssertRedirect("/users")
+
+	as.Get(path + "/edit").LoadDeferredProps().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Scope("history.0.before", func(before *webtest.JSON) {
+			before.Equals("name", "Bea").Equals("roles", []any{}).Equals("password_changed", false).Etc()
+		})
+		props.Scope("history.0.after", func(after *webtest.JSON) {
+			after.Equals("name", "Bea Two").Equals("roles", []any{"Editor"}).Equals("password_changed", false).Etc()
+		})
+		props.Etc()
+	})
+}
+
+func TestTenantProfileEditRecordsWhatChanged(t *testing.T) {
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	as := client.ActingAs(&admin)
+
+	as.PutJSON(tenantPath(tenant), map[string]any{
+		"name": "Acme Corp", "notes": "Moving soon.", "tags": []string{"vip"},
+	}).AssertRedirect(tenantPath(tenant))
+
+	as.Get(tenantPath(tenant)).LoadDeferredProps().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("history.0.action", "")
+		props.Scope("history.0.before", func(before *webtest.JSON) {
+			before.Equals("name", "Acme").Equals("notes", nil).Equals("tags", []any{}).Etc()
+		})
+		props.Scope("history.0.after", func(after *webtest.JSON) {
+			after.Equals("name", "Acme Corp").Equals("notes", "Moving soon.").Equals("tags", []any{"vip"}).Etc()
+		})
+		props.Etc()
+	})
+}

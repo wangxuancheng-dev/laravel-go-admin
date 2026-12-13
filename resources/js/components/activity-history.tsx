@@ -119,6 +119,10 @@ export function detailsOf(entry: HistoryEntry): [string, string][] {
 
 function format(value: unknown): string {
     if (value === null || value === undefined || value === '') return '—';
+    if (Array.isArray(value)) {
+        if (value.length === 0) return '—';
+        if (value.every((item) => typeof item === 'string' || typeof item === 'number')) value = value.join(', ');
+    }
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     return text.length > MAX_VALUE ? `${text.slice(0, MAX_VALUE)}…` : text;
 }

@@ -231,9 +231,19 @@ func Update(r *web.Request) *web.Response {
 		return res
 	}
 
+	before, err := snapshot(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := actions.UpdateUser(r, &user, form.input()); err != nil {
 		return web.Fail(err)
 	}
+	after, err := snapshot(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	after["password_changed"] = form.Password != ""
+	oplog.SetChanges(r, before, after)
 	if form.Password != "" {
 		if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
 			return web.Fail(err)
@@ -268,6 +278,31 @@ func Destroy(r *web.Request) *web.Response {
 
 	i18n.Flash(r, "status", "users.trashed")
 	return web.Redirect(tenancy.Path(r, "/users"))
+}
+
+// snapshot is what an edit can change, as the change history shows it: roles
+// and department by name rather than id.
+func snapshot(ctx context.Context, id int64) (map[string]any, error) {
+	user, err := model.Query[models.User]().With("roles", "department").Find(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	roles := make([]string, len(user.Roles))
+	for i, role := range user.Roles {
+		roles[i] = role.Name
+	}
+	slices.Sort(roles)
+	var department any
+	if user.Department != nil {
+		department = user.Department.Name
+	}
+	return map[string]any{
+		"name":             user.Name,
+		"email":            user.Email,
+		"roles":            roles,
+		"department":       department,
+		"password_changed": false,
+	}, nil
 }
 
 // manageable loads the route's user with roles.permissions, refusing anyone

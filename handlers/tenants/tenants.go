@@ -359,9 +359,18 @@ func Update(r *web.Request) *web.Response {
 		Notes:   strings.TrimSpace(form.Notes),
 		Tags:    uniqueTags(form.Tags),
 	}
+	before, err := profileSnapshot(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if err := tenants.UpdateProfile(r, &tenant, profile); err != nil {
 		return web.Fail(err)
 	}
+	after, err := profileSnapshot(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	oplog.SetChanges(r, before, after)
 	i18n.Flash(r, "status", "tenants.profile_updated")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
@@ -506,4 +515,41 @@ func uniqueHosts(hosts []string) []string {
 		}
 	}
 	return out
+}
+
+// profileSnapshot is what a profile edit can change, as the change history
+// shows it: custom domains primary first, tags sorted.
+func profileSnapshot(ctx context.Context, id int64) (map[string]any, error) {
+	tenant, err := model.Query[models.Tenant]().With("domains", "tags").Find(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(tenant.Domains, func(a, b models.TenantDomain) int {
+		if a.IsPrimary != b.IsPrimary {
+			if a.IsPrimary {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
+	domains := make([]string, len(tenant.Domains))
+	for i, domain := range tenant.Domains {
+		domains[i] = domain.Host
+	}
+	tags := make([]string, len(tenant.Tags))
+	for i, tag := range tenant.Tags {
+		tags[i] = tag.Tag
+	}
+	slices.Sort(tags)
+	var notes any
+	if tenant.Notes != nil {
+		notes = *tenant.Notes
+	}
+	return map[string]any{
+		"name":    tenant.Name,
+		"notes":   notes,
+		"domains": domains,
+		"tags":    tags,
+	}, nil
 }
