@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
 [![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
 
-Production-minded **SaaS admin starter** for [Laravel Go](https://laravel.com/go/) — Inertia, React, TypeScript, Tailwind, and shadcn-style UI.
+Production-minded **admin starter** for [Laravel Go](https://laravel.com/go/) — Inertia, React, TypeScript, Tailwind, and shadcn-style UI. Use it as a single console by default; turn on tenancy when you need SaaS.
 
-**Core** RBAC admin · **Modules** as in-process plugins · **Tenancy** with optional DB-per-tenant dual consoles.
+**Core** RBAC admin · **Modules** as in-process plugins · **Optional tenancy** with DB-per-tenant dual consoles.
 
 ## Screenshots
 
@@ -227,7 +227,7 @@ MIT — see [LICENSE.md](LICENSE.md).
 
 ## 中文
 
-开源 SaaS 管理后台底座：双控制台（平台 + 租户）、进程内声明式模块、可选每租户独立数据库。本地默认 SQLite、单库。
+开源管理后台底座：RBAC、进程内声明式模块；默认单控制台，需要时再打开双控制台（平台 + 租户）与每租户独立数据库。本地默认 SQLite、单库。
 
 ```powershell
 laravel migrate

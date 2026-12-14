@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Laravel Go Admin
-  text: SaaS 管理后台起步项目
-  tagline: 模块、双控制台多租户、API、支付与运维 — 基于 Laravel Go + Inertia。
+  text: 管理后台起步项目
+  tagline: RBAC、模块、API、支付与运维 — 需要时再打开多租户做成 SaaS。基于 Laravel Go + Inertia。
   actions:
     - theme: brand
       text: 快速开始
@@ -21,8 +21,8 @@ features:
     details: 功能包通过进程内注册表挂载路由、菜单与权限 — 没有进程外插件运行时。
     link: /zh/modules
     linkText: 阅读模块
-  - title: 双控制台多租户
-    details: 可选「每租户独立库」的平台与工作区控制台，缓存、限流键与存储路径按租户隔离。
+  - title: 可选多租户
+    details: 默认单控制台；打开后为「每租户独立库」的平台与工作区控制台，缓存、限流键与存储路径按租户隔离。
     link: /zh/tenancy
     linkText: 阅读多租户
   - title: 插件

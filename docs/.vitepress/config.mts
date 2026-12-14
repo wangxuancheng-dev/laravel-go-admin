@@ -190,7 +190,7 @@ function sidebar(prefix: '' | '/zh'): DefaultTheme.Sidebar {
 export default defineConfig({
     title: 'Laravel Go Admin',
     description:
-        'SaaS admin starter for Laravel Go — modules, tenancy, API, security, and ops.',
+        'Admin starter for Laravel Go — modules, optional tenancy, API, security, and ops.',
     base,
     cleanUrls: true,
     lastUpdated: true,
@@ -206,7 +206,7 @@ export default defineConfig({
             {
                 property: 'og:description',
                 content:
-                    'SaaS admin starter for Laravel Go — modules, tenancy, API, security, and ops.',
+                    'Admin starter for Laravel Go — modules, optional tenancy, API, security, and ops.',
             },
         ],
         ['meta', { name: 'twitter:card', content: 'summary' }],
@@ -257,7 +257,7 @@ export default defineConfig({
             lang: 'zh-CN',
             link: '/zh/',
             description:
-                '面向 Laravel Go 的 SaaS 管理后台起步项目 — 模块、多租户、API、安全与运维。',
+                '面向 Laravel Go 的管理后台起步项目 — 模块、可选多租户、API、安全与运维。',
             themeConfig: {
                 siteTitle: 'Laravel Go Admin',
                 logo: { src: '/logo.svg', alt: 'Laravel Go Admin' },

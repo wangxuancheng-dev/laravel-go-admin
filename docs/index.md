@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Laravel Go Admin
-  text: SaaS admin starter
-  tagline: Modules, dual-console tenancy, API, payments, and ops — built on Laravel Go + Inertia.
+  text: Admin starter
+  tagline: RBAC, modules, API, payments, and ops — optional multi-tenant SaaS when you need it. Built on Laravel Go + Inertia.
   actions:
     - theme: brand
       text: Get started
@@ -21,8 +21,8 @@ features:
     details: Feature packages register routes, menus, and permissions through an in-process registry — no out-of-process plugin runtime.
     link: /modules
     linkText: Read modules
-  - title: Dual-console tenancy
-    details: Optional DB-per-tenant platform and workspace consoles, with scoped cache, rate keys, and storage paths.
+  - title: Optional tenancy
+    details: Leave it off for a single console, or turn on DB-per-tenant platform and workspace consoles with scoped cache, rate keys, and storage.
     link: /tenancy
     linkText: Read tenancy
   - title: Plugins
