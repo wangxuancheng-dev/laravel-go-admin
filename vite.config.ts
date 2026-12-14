@@ -16,14 +16,15 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
+        // docs/ is a separate VitePress package (own node_modules / lockfile).
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'docs/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'docs/**'],
         // The locale table mixes sentence keys with identifiers; quote every
         // key so English UI strings look uniform.
         overrides: [{ files: ['**/locales/catalog.ts'], options: { quoteProps: 'consistent' } }],
