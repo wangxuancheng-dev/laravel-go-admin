@@ -35,6 +35,7 @@ function nav(prefix: '' | '/zh'): DefaultTheme.NavItem[] {
             {
                 text: '运维',
                 items: [
+                    { text: '部署', link: `${p}/deploy` },
                     { text: '安全', link: `${p}/security` },
                     { text: '可观测性', link: `${p}/observability` },
                 ],
@@ -79,6 +80,7 @@ function nav(prefix: '' | '/zh'): DefaultTheme.NavItem[] {
         {
             text: 'Ops',
             items: [
+                { text: 'Deploy', link: '/deploy' },
                 { text: 'Security', link: '/security' },
                 { text: 'Observability', link: '/observability' },
             ],
@@ -132,6 +134,7 @@ function sidebar(prefix: '' | '/zh'): DefaultTheme.Sidebar {
                 text: '运维',
                 collapsed: false,
                 items: [
+                    { text: '部署', link: `${p}/deploy` },
                     { text: '安全', link: `${p}/security` },
                     { text: '可观测性', link: `${p}/observability` },
                 ],
@@ -176,6 +179,7 @@ function sidebar(prefix: '' | '/zh'): DefaultTheme.Sidebar {
             text: 'Ops',
             collapsed: false,
             items: [
+                { text: 'Deploy', link: '/deploy' },
                 { text: 'Security', link: '/security' },
                 { text: 'Observability', link: '/observability' },
             ],

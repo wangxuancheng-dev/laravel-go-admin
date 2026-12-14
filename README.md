@@ -90,6 +90,8 @@ Realtime (optional): CSV export/import progress can refresh Exports/Imports via 
 
 ### Production checklist
 
+Full guide (build, processes, proxy, checklist): [docs/deploy.md](docs/deploy.md).
+
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`
 - [ ] HTTPS `APP_URL`, strong `APP_KEY`
 - [ ] Shared cache (`CACHE_STORE=database` or `redis`)
@@ -160,6 +162,7 @@ Browse as a site (VitePress, English / 简体中文): first time `cd docs; npm i
 | Plugins | [docs/plugins.md](docs/plugins.md) · [catalog](docs/plugins-catalog.md) |
 | Tenancy | [docs/tenancy.md](docs/tenancy.md) |
 | HTTP API | [docs/api.md](docs/api.md) · [OpenAPI](handlers/openapi/openapi.yaml) |
+| Deploy | [docs/deploy.md](docs/deploy.md) |
 | Security | [docs/security.md](docs/security.md) |
 | Layout | [docs/directory-layout.md](docs/directory-layout.md) |
 | AG Grid (optional) | [docs/ag-grid.md](docs/ag-grid.md) — per-page complex grids; default lists stay on `DataTable` |

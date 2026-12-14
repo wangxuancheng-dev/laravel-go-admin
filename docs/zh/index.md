@@ -81,6 +81,7 @@ features:
 | 插件 | [plugins](/zh/plugins) · [目录](/zh/plugins-catalog) |
 | 多租户 | [tenancy](/zh/tenancy) |
 | HTTP API | [api](/zh/api) · [变更记录](/zh/api-changelog) |
+| 部署 | [deploy](/zh/deploy) |
 | 安全 | [security](/zh/security) |
 | 目录结构 | [directory-layout](/zh/directory-layout) |
 | 可观测性 | [observability](/zh/observability) |

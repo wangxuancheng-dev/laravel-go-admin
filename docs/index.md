@@ -81,6 +81,7 @@ features:
 | Plugins | [plugins](/plugins) · [catalog](/plugins-catalog) |
 | Tenancy | [tenancy](/tenancy) |
 | HTTP API | [api](/api) · [changelog](/api-changelog) |
+| Deploy | [deploy](/deploy) |
 | Security | [security](/security) |
 | Layout | [directory-layout](/directory-layout) |
 | Observability | [observability](/observability) |

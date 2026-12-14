@@ -53,6 +53,7 @@ npm run docs:dev
 1. [模块](./modules) — 功能如何挂入控制台
 2. [多租户](./tenancy) — 双控制台与作用域资源
 3. [HTTP API](./api) — Token、客户端、公开 vs 员工 API
-4. [安全](./security) / [可观测性](./observability) — 生产检查清单
+4. [部署](./deploy) — 生产构建、进程与检查清单
+5. [安全](./security) / [可观测性](./observability) — 加固与监控
 
 应用 README（Docker、MySQL、CI 徽章）：[GitHub README](https://github.com/wangxuancheng-dev/laravel-go-admin#quick-start)。
