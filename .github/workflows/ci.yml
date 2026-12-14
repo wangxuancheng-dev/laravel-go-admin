@@ -56,6 +56,7 @@ jobs:
               with:
                   # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
+                  cache: true
 
             - name: Gofmt
               run: |
@@ -69,25 +70,79 @@ jobs:
             - name: Go vet
               run: go vet ./...
 
-            - name: Vulnerability scan
-              run: |
-                  # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); use a current release.
-                  go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-                  govulncheck ./...
+            # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); pin a current release.
+            - uses: actions/cache@v4
+              id: govulncheck-bin
+              with:
+                  path: ~/go/bin/govulncheck
+                  key: govulncheck-v1.10.0-${{ runner.os }}-${{ runner.arch }}
 
+            - name: Install govulncheck
+              if: steps.govulncheck-bin.outputs.cache-hit != 'true'
+              run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+            - name: Vulnerability scan
+              run: govulncheck ./...
+
+            # Separate go.mod trees; overlap their vet+test instead of serial for-loop.
+            # Tenancy scope guard (tests/lint) lives in the main go job via go test ./....
             - name: Plugins
               run: |
+                  status=0
+                  pids=()
                   for dir in plugins/*/; do
-                    (cd "$dir" && go vet ./... && go test ./... -count=1) || exit 1
+                    (
+                      cd "$dir" && go vet ./... && go test ./... -count=1
+                    ) &
+                    pids+=("$!")
                   done
+                  for pid in "${pids[@]}"; do
+                    wait "$pid" || status=1
+                  done
+                  exit "$status"
 
-            - name: Tenancy scope guard
-              run: go test ./tests/lint -count=1
-
+    # SQLite-backed suite: no Postgres/MySQL wait. Tenant DB tests skip without
+    # TEST_TENANT_* and run in go-tenant instead.
     go:
         needs: changes
         # Full CI on PR / main so cross-stack contracts can't slip through path skips.
         # Feature-branch pushes stay path-filtered for speed.
+        if: >-
+            github.event_name == 'pull_request' ||
+            github.ref == 'refs/heads/main' ||
+            needs.changes.outputs.go == 'true'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v7
+              with:
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
+                  go-version-file: go.mod
+                  cache: true
+
+            - name: Go tests
+              run: go test ./... -count=1 -timeout 10m
+
+            - name: Migrate and seed smoke
+              run: |
+                  mkdir -p storage
+                  touch storage/database.sqlite
+                  export APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+                  export APP_ENV=local
+                  export APP_DEBUG=true
+                  export DATABASE_URL=sqlite:storage/database.sqlite
+                  export CACHE_STORE=database
+                  export QUEUE_CONNECTION=sync
+                  export SESSION_DRIVER=memory
+                  go run . migrate --force -n
+                  go run . db:seed -n
+                  go run . upgrade:check
+
+    # Real Postgres/MySQL tenant lifecycle + MySQL platform migrate/seed. Runs
+    # beside go so the main suite does not wait on service health checks.
+    go-tenant:
+        needs: changes
         if: >-
             github.event_name == 'pull_request' ||
             github.ref == 'refs/heads/main' ||
@@ -131,6 +186,7 @@ jobs:
               with:
                   # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
                   go-version-file: go.mod
+                  cache: true
 
             - name: PostgreSQL client
               run: pg_dump --version && psql --version
@@ -138,23 +194,13 @@ jobs:
             - name: MySQL client
               run: mysqldump --version && mysql --version
 
-            - name: Go tests
-              run: go test ./... -count=1 -timeout 10m
-
-            - name: Migrate and seed smoke
-              run: |
-                  mkdir -p storage
-                  touch storage/database.sqlite
-                  export APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-                  export APP_ENV=local
-                  export APP_DEBUG=true
-                  export DATABASE_URL=sqlite:storage/database.sqlite
-                  export CACHE_STORE=database
-                  export QUEUE_CONNECTION=sync
-                  export SESSION_DRIVER=memory
-                  go run . migrate --force -n
-                  go run . db:seed -n
-                  go run . upgrade:check
+            - name: Tenant database tests
+              # Only the cases that need a real Postgres/MySQL URL (others skip
+              # without TEST_TENANT_* in the main go job). Avoid a broad Tenant
+              # regex — that would re-run the SQLite tenancy suite.
+              run: >-
+                  go test ./tests/feature ./actions/tenants -count=1 -timeout 10m
+                  -run 'TestPostgresTenantLifecycle|TestMySQLTenant|TestCreateServerDatabaseAndEmptyChecks'
 
             - name: Migrate and seed smoke (MySQL)
               run: |
@@ -204,7 +250,7 @@ jobs:
     # Required check for branch protection. On feature-branch pushes, unrelated
     # jobs may be skipped; on PR/main both must succeed.
     ci:
-        needs: [changes, go-lint, go, frontend]
+        needs: [changes, go-lint, go, go-tenant, frontend]
         if: always()
         runs-on: ubuntu-24.04
         steps:
@@ -212,12 +258,16 @@ jobs:
               run: |
                   lint_result='${{ needs.go-lint.result }}'
                   go_result='${{ needs.go.result }}'
+                  tenant_result='${{ needs.go-tenant.result }}'
                   frontend_result='${{ needs.frontend.result }}'
-                  echo "go-lint=$lint_result go=$go_result frontend=$frontend_result"
+                  echo "go-lint=$lint_result go=$go_result go-tenant=$tenant_result frontend=$frontend_result"
                   if [ "$lint_result" != success ] && [ "$lint_result" != skipped ]; then
                     exit 1
                   fi
                   if [ "$go_result" != success ] && [ "$go_result" != skipped ]; then
+                    exit 1
+                  fi
+                  if [ "$tenant_result" != success ] && [ "$tenant_result" != skipped ]; then
                     exit 1
                   fi
                   if [ "$frontend_result" != success ] && [ "$frontend_result" != skipped ]; then
