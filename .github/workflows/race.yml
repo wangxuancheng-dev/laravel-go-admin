@@ -1,0 +1,27 @@
+name: race
+
+# Run by hand (Actions → race → Run workflow): the race detector makes the
+# suite several times slower, so it isn't part of every push. Worth a run
+# before a release or after changing shared state, caches or parallel tests.
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    go-race:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v7
+              with:
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
+                  go-version-file: go.mod
+                  cache: true
+
+            - name: Go tests (race)
+              env:
+                  CGO_ENABLED: '1'
+              run: go test -race ./... -count=1 -timeout 20m
