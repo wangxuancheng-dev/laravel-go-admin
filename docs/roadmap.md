@@ -32,8 +32,6 @@
 - Ocean payment plugin (`plugins/ocean` + `modules/ocean`): collect, payout, query, balance, payout confirm; same independent shape as WeChat / Alipay / Stripe
 - Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant collect methods, platform bank codes (VN + CNY; Ocean maps `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
-## Done (continued)
-
 - WeChat Pay and Alipay: collect, notify, query, refund; async refund notify (`payments.ApplyRefundUpdate`); statement download via `PaymentProvider.Reconcile` / `payments.Statement`
 - DingTalk and WeCom: OAuth login + signed group bots
 - Announcements, workspace logo / watermark, Stripe add-ons / invoices / tax
@@ -64,14 +62,13 @@ Ordered by priority. Markets: global, CN (mainland), intl (overseas). Size: S â‰
 
 Quick wins first (S):
 
-- Online users (global, S): every live session with IP, device and last activity; sign out a user or a single session
-- Auto reconcile (global, S): a daily task downloads each channel's statement, runs the existing match and sends mismatches to the group bots
-- Ops monitor page (global, Sâ€“M): platform console view of CPU, memory, goroutines, queue backlog, cache and DB pool, fed by `/metrics`
-- New-location sign-in alert (global, S): GeoIP + device fingerprint; notice through `actions.NotifyUser`
+- Sessions by device (global, S): online status, the online filter and "sign out everywhere" exist; add a per-session record (IP, device, last activity) so admins and the user's own profile can list where an account is signed in and sign out one device
+- Auto reconcile (global, S): statement match is manual and `reconcile-pending-payments` only asks about pending collects; add a daily task that downloads each channel's statement, runs the existing match and sends mismatches to the group bots
+- New-device sign-in alert (global, S): add a sign-in from an unseen device or country to `seclog`'s owner alerts (passkey, 2FA cleared and sessions revoked already notify); builds on sessions by device
 
 Foundation:
 
-- Approval flows (global, L): multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawal payouts become maker-checker (the approver is never the requester)
+- Approval flows (global, L): today only wallet deposit and withdrawal requests have a single review step. Generalize to multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawal payouts become maker-checker (the approver is never the requester)
 
 Enterprise identity:
 
@@ -82,10 +79,10 @@ Enterprise identity:
 
 Data protection and compliance:
 
-- Field masking and field permissions (global, M): phone, email, ID and bank numbers masked by default, shown whole only with a permission, and every reveal logged
+- Field masking and field permissions (global, M): only SMS alert numbers are masked today; mask phone, email, ID and bank numbers in lists and details by default, show them whole only with a permission, and log every reveal
 - Personal data export and account deletion (intl GDPR, CN PIPL; M): for users and members; self-service ZIP export, deletion after a cooling-off period by anonymizing
 - Audit log streaming and tamper evidence (intl, M): stream operation and security logs to a webhook / syslog / S3; each row carries the previous row's hash
-- Encrypted sensitive fields (global, M): bank and ID numbers encrypted at rest with rotatable keys
+- Encrypt personal account numbers (global, S): payment credentials, tenant DB / storage secrets and 2FA secrets are already encrypted with `crypt`; payout account numbers (`wallet_payout_accounts.account_no`) and future ID numbers are still plain
 
 Productivity:
 
@@ -106,4 +103,5 @@ Productivity:
 
 ## Not planned
 
+- In-console ops monitor (CPU, memory, queue backlog, DB pool): `/metrics` already feeds a provisioned Grafana dashboard and the platform ops page has the system check; console dashboards stay product UI (see [observability.md](observability.md))
 - Online form, report or dashboard designers: large, and at odds with code-first self-contained modules; embed an existing BI tool if a customer needs one
