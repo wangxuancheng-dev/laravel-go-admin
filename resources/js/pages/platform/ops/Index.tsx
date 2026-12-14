@@ -273,10 +273,10 @@ export default function PlatformOpsIndex({
                                         {t(action.description)}
                                     </p>
                                     {action.has_store && manage ? (
-                                        <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                                            <span className="text-zinc-500">{t('Cache store')}</span>
+                                        <label className="mt-2 flex flex-col gap-1.5 text-sm sm:flex-row sm:items-center sm:gap-2">
+                                            <span className="shrink-0 text-zinc-500">{t('Cache store')}</span>
                                             <Combobox
-                                                className="h-8 min-h-8 w-full sm:w-40"
+                                                className="h-8 min-h-8 w-full sm:w-56"
                                                 clearable
                                                 placeholder={t('Default ({store})', { store: cacheStore })}
                                                 options={[

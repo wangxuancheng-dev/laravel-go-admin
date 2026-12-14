@@ -207,9 +207,11 @@ function Picker({
                     }
                 }}
             >
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 overflow-hidden">
                     {children ?? (
-                        <span className="text-zinc-400 dark:text-zinc-500">{placeholder ?? t('Select...')}</span>
+                        <span className="block truncate text-zinc-400 dark:text-zinc-500">
+                            {placeholder ?? t('Select...')}
+                        </span>
                     )}
                 </span>
                 {onClear && !disabled ? (
