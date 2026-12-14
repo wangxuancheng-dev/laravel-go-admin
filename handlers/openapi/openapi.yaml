@@ -123,6 +123,21 @@ paths:
             responses:
                 '201': { description: Created }
     /clients/{client}:
+        put:
+            summary: Set the IPs an API client key may be used from
+            parameters:
+                - $ref: '#/components/parameters/ClientId'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                allowed_ips:
+                                    type: string
+                                    description: Comma-separated IPs or CIDR ranges; empty allows any address
+            responses:
+                '200': { description: OK }
         delete:
             summary: Revoke API client
             parameters:

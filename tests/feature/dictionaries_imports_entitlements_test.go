@@ -184,7 +184,7 @@ func TestSecurityLogsQueueExport(t *testing.T) {
 
 func TestAPIClientKeyRotation(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
-	plain, issued, err := actions.IssueAPIClient(client.Context(), &admin.ID, "Rotate me", "*")
+	plain, issued, err := actions.IssueAPIClient(client.Context(), &admin.ID, "Rotate me", "*", "")
 	if err != nil {
 		t.Fatal(err)
 	}

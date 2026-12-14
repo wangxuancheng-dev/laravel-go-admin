@@ -16,21 +16,49 @@ import (
 	"app/authz"
 	"app/internal/apiscope"
 	"app/internal/i18n"
+	"app/internal/loginsec"
 	"app/internal/tenancy"
 	"app/models"
 )
 
 type Issue struct {
-	Name    string `json:"name"`
-	Scopes  string `json:"scopes"`
-	Service bool   `json:"service"`
+	Name       string `json:"name"`
+	Scopes     string `json:"scopes"`
+	Service    bool   `json:"service"`
+	AllowedIPs string `json:"allowed_ips"`
 }
 
 func (f *Issue) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Scopes, rule.Max(255), rule.Func(knownScopes)),
+		rule.Field(&f.AllowedIPs, rule.Max(1000), rule.Func(validIPs)),
 	)
+}
+
+type IPs struct {
+	AllowedIPs string `json:"allowed_ips"`
+}
+
+func (f *IPs) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.AllowedIPs, rule.Max(1000), rule.Func(validIPs)),
+	)
+}
+
+func validIPs(ctx context.Context, field validation.Field) error {
+	for _, entry := range (models.APIClient{AllowedIPs: field.String()}).IPList() {
+		if !loginsec.ValidEntry(entry) {
+			return field.Fail(i18n.T(ctx, "apiclients.invalid_ip", "entry", entry))
+		}
+	}
+	return nil
+}
+
+// listed is a client with the latest address its key was refused from.
+type listed struct {
+	models.APIClient
+	LastDenied *actions.APIClientDenial `json:"last_denied"`
 }
 
 func knownScopes(_ context.Context, field validation.Field) error {
@@ -44,9 +72,20 @@ func Index(r *web.Request) *web.Response {
 	if res := denyScopedClient(r); res != nil {
 		return res
 	}
-	clients, err := actions.ListAPIClients(r)
+	all, err := actions.ListAPIClients(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	denials, err := actions.LastAPIClientDenials(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients := make([]listed, len(all))
+	for i, client := range all {
+		clients[i] = listed{APIClient: client}
+		if d, ok := denials[client.ID]; ok {
+			clients[i].LastDenied = &d
+		}
 	}
 	if r.ExpectsJSON() {
 		return web.JSON(map[string]any{"data": clients, "scopes": apiscope.All()})
@@ -78,22 +117,53 @@ func Store(r *web.Request) *web.Response {
 	} else {
 		userID = &actor.ID
 	}
-	plain, client, err := actions.IssueAPIClient(r, userID, form.Name, form.Scopes)
+	plain, client, err := actions.IssueAPIClient(r, userID, form.Name, form.Scopes, form.AllowedIPs)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if r.ExpectsJSON() {
 		return web.Created(map[string]any{
-			"key":        plain,
-			"id":         client.ID,
-			"name":       client.Name,
-			"scopes":     client.Scopes,
-			"service":    client.IsService(),
-			"created_at": client.CreatedAt,
+			"key":         plain,
+			"id":          client.ID,
+			"name":        client.Name,
+			"scopes":      client.Scopes,
+			"service":     client.IsService(),
+			"allowed_ips": client.AllowedIPs,
+			"created_at":  client.CreatedAt,
 		})
 	}
 	r.Session().Flash("api_client_key", plain)
 	i18n.Flash(r, "status", "apiclients.created")
+	return web.Redirect(tenancy.Path(r, "/api-clients"))
+}
+
+// Update replaces the addresses a client key may be used from.
+func Update(r *web.Request) *web.Response {
+	if res := denyScopedClient(r); res != nil {
+		return res
+	}
+	id, err := r.PathInt("client")
+	if err != nil {
+		return web.Fail(auth.Deny("Client not found."))
+	}
+	client, err := model.Query[models.APIClient]().Find(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !mayManage(authz.User(r), client) {
+		return web.Fail(auth.Deny("You can only change your own keys or service keys whose permissions you hold."))
+	}
+	form, err := r.Validate[IPs]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.UpdateAPIClientIPs(r, &client, form.AllowedIPs); err != nil {
+		return web.Fail(err)
+	}
+	if r.ExpectsJSON() {
+		return web.JSON(map[string]any{"id": client.ID, "allowed_ips": client.AllowedIPs})
+	}
+	i18n.Flash(r, "status", "apiclients.updated")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -127,7 +197,7 @@ func Rotate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !mayRotate(authz.User(r), existing) {
+	if !mayManage(authz.User(r), existing) {
 		return web.Fail(auth.Deny("You can only rotate your own keys or service keys whose permissions you hold."))
 	}
 	plain, client, err := actions.RotateAPIClientKey(r, id)
@@ -171,10 +241,10 @@ func mayGrant(actor *models.User, scopes string) bool {
 	return true
 }
 
-// mayRotate reports whether actor may take a fresh key for client: rotating
-// hands over the key, so it's limited to the actor's own keys and service keys
-// they could have issued.
-func mayRotate(actor *models.User, client models.APIClient) bool {
+// mayManage reports whether actor may rotate client's key or change its
+// addresses: rotating hands over the key, so both are limited to the actor's
+// own keys and service keys they could have issued.
+func mayManage(actor *models.User, client models.APIClient) bool {
 	if actor == nil {
 		return false
 	}

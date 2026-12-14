@@ -243,6 +243,8 @@
     "apiclients.created": "已创建 API 客户端密钥，请立即复制，仅显示一次。",
     "apiclients.revoked": "API 客户端已吊销。",
     "apiclients.rotated": "API 客户端密钥已轮换，请立即复制，仅显示一次。",
+    "apiclients.invalid_ip": "“{entry}”不是 IP 地址或 CIDR 网段（如 203.0.113.0/24）。",
+    "apiclients.updated": "已保存允许的 IP。",
     "users.already_disabled": "该用户已停用。",
     "users.disabled": "用户已停用，无法再登录。",
     "users.already_enabled": "该用户已启用。",

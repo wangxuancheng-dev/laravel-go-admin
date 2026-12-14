@@ -243,6 +243,8 @@
     "apiclients.created": "API client key created. Copy it now; it is shown once.",
     "apiclients.revoked": "API client revoked.",
     "apiclients.rotated": "API client key rotated. Copy it now; it is shown once.",
+    "apiclients.invalid_ip": "\"{entry}\" is not an IP address or a CIDR range such as 203.0.113.0/24.",
+    "apiclients.updated": "Allowed IPs saved.",
     "users.already_disabled": "User is already disabled.",
     "users.disabled": "User disabled. They can no longer sign in.",
     "users.already_enabled": "User is already enabled.",

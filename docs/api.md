@@ -33,13 +33,14 @@ Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /doc
 
 ### API client keys (server-to-server)
 
-1. Authenticated user with `api.manage` creates a client: `POST /api/v1/clients` `{ "name", "scopes?", "service?" }`
+1. Authenticated user with `api.manage` creates a client: `POST /api/v1/clients` `{ "name", "scopes?", "service?", "allowed_ips?" }`
 2. Plain key (`ck_…`) is returned **once**
 3. Call with `Authorization: Bearer ck_…` or `X-API-Key: ck_…`
 4. `service: true` creates a **tenant service account** (no human user); otherwise the client acts as its owning user
 5. `scopes` is a comma-separated list of public scopes (below), or `*`
 6. Service accounts may **update/delete** user-owned records when their scopes allow it, but **cannot create** them (no `user_id`); use a user-linked client for creates
-7. `DELETE /api/v1/clients/{id}` revokes the key
+7. `allowed_ips` (comma-separated IPs or CIDRs, empty = any) limits where the key works; `PUT /api/v1/clients/{id}` `{ "allowed_ips" }` changes it. A right key from another address gets 403 and an `api_client.ip_denied` security log entry (client, method, path, the address seen; at most one a minute per client and address). The client list shows each client's latest refused address for a week. Set `TRUSTED_PROXIES` behind a proxy, or every caller looks like the proxy
+8. `DELETE /api/v1/clients/{id}` revokes the key
 
 ### Public scopes
 
@@ -93,7 +94,7 @@ An overview by resource. The complete list of operations, with their parameters,
 | `POST` | `/api/v1/notifications/{notification}/read`, `/notifications/read-all` | authenticated |
 | `GET` | `/api/v1/users`, `/users/{id}` | `users.view` (`GET` list is cursor-paginated; see changelog) |
 | `GET` | `/api/v1/roles`, `/roles/{id}` | `roles.view` |
-| `GET`/`POST`/`DELETE` | `/api/v1/clients…` | `api.manage` |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/clients…` | `api.manage` |
 | `GET`/`POST`/`DELETE` | `/api/v1/webhooks…` | `webhooks.manage` + plan feature `webhooks` |
 | `GET` | `/api/v1/usage` | `usage.view` |
 | `GET` | `/api/v1/operation-logs?from=&to=&tz=` | `logs.view` |

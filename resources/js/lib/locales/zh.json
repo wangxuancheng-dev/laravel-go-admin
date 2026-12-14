@@ -1370,5 +1370,14 @@
     "Disabled the account": "禁用了账号",
     "Enabled the account": "启用了账号",
     "Suspended the tenant": "暂停了租户",
-    "Resumed the tenant": "恢复了租户"
+    "Resumed the tenant": "恢复了租户",
+    "Allowed IPs": "允许的 IP",
+    "One IP or CIDR range per line. Leave empty to allow any address.": "每行一个 IP 或 CIDR 网段，留空表示不限制。",
+    "Allowed IPs for \"{name}\"": "“{name}”允许的 IP",
+    "Allow {ip} for \"{name}\"?": "允许 {ip} 使用“{name}”？",
+    "Requests from this address with this key will be accepted.": "之后该地址使用此密钥的请求将被放行。",
+    "Allow": "允许",
+    "Any": "不限",
+    "Last refused": "最近拒绝",
+    "api_client.ip_denied": "API 客户端 IP 被拒绝"
 }

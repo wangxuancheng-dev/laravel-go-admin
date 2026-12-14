@@ -237,6 +237,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Get(prefix+"/api-clients", apiclients.Index).Name(name + "api-clients.index")
 		route.Post(prefix+"/api-clients", apiclients.Store).Name(name + "api-clients.store")
 		route.Post(prefix+"/api-clients/{client}/rotate", apiclients.Rotate).Name(name + "api-clients.rotate")
+		route.Put(prefix+"/api-clients/{client}", apiclients.Update).Name(name + "api-clients.update")
 		route.Delete(prefix+"/api-clients/{client}", apiclients.Destroy).Name(name + "api-clients.destroy")
 	})
 
@@ -343,6 +344,7 @@ func accountAPIRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
 		route.Get("/clients", apiclients.Index)
 		route.Post("/clients", apiclients.Store)
+		route.Put("/clients/{client}", apiclients.Update)
 		route.Delete("/clients/{client}", apiclients.Destroy)
 	})
 

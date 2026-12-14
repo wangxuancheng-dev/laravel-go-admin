@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
-import { useMemo, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 
 import { splitList } from '@/components/combobox';
 import { SecretValue } from '@/components/copy-button';
@@ -14,10 +14,14 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+import { AllowedIpsDialog, AllowedIpsField, ipList } from './AllowedIpsDialog';
+
 type Client = {
     id: number;
     name: string;
     scopes: string;
+    allowed_ips: string;
+    last_denied: { ip: string; at: string } | null;
     user_id: number | null;
     last_used_at: string | null;
     created_at: string;
@@ -38,7 +42,17 @@ export default function ApiClientsIndex({
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const { busy, confirmThen } = useVisitLock();
-    const form = useForm({ name: '', scopes: '*', service: false });
+    const form = useForm({
+        name: '',
+        scopes: '*',
+        service: false,
+        allowed_ips: '',
+    });
+    form.transform((data) => ({
+        ...data,
+        allowed_ips: ipList(data.allowed_ips),
+    }));
+    const [editingIps, setEditingIps] = useState<Client | null>(null);
     const scopeOptions = useMemo(
         () => [{ value: '*', label: t('All scopes (unrestricted)') }, ...scopes.map((s) => ({ value: s, label: s }))],
         [scopes, t],
@@ -59,6 +73,22 @@ export default function ApiClientsIndex({
                 destructive: true,
             },
             (opts) => router.post(`${base}/api-clients/${client.id}/rotate`, {}, opts),
+        );
+    }
+
+    async function allowDenied(client: Client, ip: string) {
+        await confirmThen(
+            {
+                title: t('Allow {ip} for "{name}"?', { ip, name: client.name }),
+                description: t('Requests from this address with this key will be accepted.'),
+                confirmLabel: t('Allow'),
+            },
+            (opts) =>
+                router.put(
+                    `${base}/api-clients/${client.id}`,
+                    { allowed_ips: [...splitList(client.allowed_ips), ip].join(',') },
+                    { ...opts, preserveScroll: true },
+                ),
         );
     }
 
@@ -86,6 +116,38 @@ export default function ApiClientsIndex({
                     </Badge>
                 ),
             }),
+            columnHelper.accessor('allowed_ips', {
+                header: t('Allowed IPs'),
+                cell: (info) =>
+                    info.getValue() ? (
+                        <span className="font-mono text-xs">{splitList(info.getValue()).join(', ')}</span>
+                    ) : (
+                        <span className="text-zinc-500">{t('Any')}</span>
+                    ),
+            }),
+            columnHelper.accessor('last_denied', {
+                header: t('Last refused'),
+                cell: ({ row }) => {
+                    const denied = row.original.last_denied;
+                    if (!denied) return null;
+                    return (
+                        <div className="flex flex-col items-start gap-1">
+                            <span className="font-mono text-xs">{denied.ip}</span>
+                            <span className="text-xs text-zinc-500">{formatDateTime(denied.at)}</span>
+                            {splitList(row.original.allowed_ips).includes(denied.ip) ? null : (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => allowDenied(row.original, denied.ip)}
+                                >
+                                    {t('Allow')}
+                                </Button>
+                            )}
+                        </div>
+                    );
+                },
+            }),
             columnHelper.accessor('created_at', {
                 header: t('Created'),
                 cell: (info) => formatDateTime(info.getValue()),
@@ -99,6 +161,9 @@ export default function ApiClientsIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditingIps(row.original)}>
+                            {t('Allowed IPs')}
+                        </Button>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => rotate(row.original)}>
                             {t('Rotate key')}
                         </Button>
@@ -170,12 +235,22 @@ export default function ApiClientsIndex({
                                 />
                                 {t('Service account (no human user; authorized by scopes only)')}
                             </label>
+                            <div className="w-full sm:w-80">
+                                <AllowedIpsField
+                                    value={form.data.allowed_ips}
+                                    onChange={(value) => form.setData('allowed_ips', value)}
+                                    error={form.errors.allowed_ips}
+                                />
+                            </div>
                         </form>
                     </CardContent>
                 </Card>
 
                 <DataTable columns={columns} data={clients} />
             </div>
+            {editingIps ? (
+                <AllowedIpsDialog key={editingIps.id} client={editingIps} onClose={() => setEditingIps(null)} />
+            ) : null}
         </Page>
     );
 }
