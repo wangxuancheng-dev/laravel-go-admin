@@ -365,3 +365,30 @@ func TestBellPanelReadsAndMarksNotificationsAsJSON(t *testing.T) {
 	as.PostJSON("/notifications/read-all", nil).AssertNoContent()
 	as.Get("/dashboard").AssertProp("unread_notifications", 0)
 }
+
+func TestSendTestQueuesATestEventWhateverTheEndpointSubscribesTo(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	queue := queuetest.New(client)
+	endpoint, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "article.created")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Post("/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/test", url.Values{}).
+		AssertRedirect("/webhooks")
+
+	queue.AssertPushed(func(job queuetest.Job[jobs.DeliverWebhook]) bool {
+		return job.Job.EndpointID == endpoint.ID && job.Job.Event == jobs.WebhookTestEvent
+	})
+}
+
+func TestSendTestForAMissingEndpointIsNotFound(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	queue := queuetest.New(client)
+
+	client.ActingAs(&admin).Post("/webhooks/999999/test", url.Values{}).AssertNotFound()
+
+	queue.AssertNotPushed[jobs.DeliverWebhook]()
+}

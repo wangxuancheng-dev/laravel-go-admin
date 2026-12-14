@@ -164,6 +164,26 @@ func DispatchWebhooks(ctx context.Context, event string, payload map[string]any)
 	return nil
 }
 
+// WebhookTestEvent is sent only on request, so a receiver can check its URL
+// and signature before real events arrive; endpoints never subscribe to it.
+const WebhookTestEvent = "webhook.test"
+
+// SendTestWebhook queues one signed test delivery to an endpoint, whatever
+// events it subscribes to; its result is recorded like any other delivery.
+func SendTestWebhook(ctx context.Context, id int64) error {
+	endpoint, err := model.Query[models.WebhookEndpoint]().Find(ctx, id)
+	if err != nil {
+		return err
+	}
+	_, err = queue.Dispatch(ctx, DeliverWebhook{
+		EndpointID: endpoint.ID,
+		Event:      WebhookTestEvent,
+		Payload:    map[string]any{"webhook_id": endpoint.ID, "test": true},
+		Attempt:    1,
+	})
+	return err
+}
+
 // RetryDelivery re-queues a stored delivery.
 func RetryDelivery(ctx context.Context, delivery models.WebhookDelivery) error {
 	var payload map[string]any

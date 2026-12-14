@@ -146,7 +146,7 @@ Outbound POSTs send JSON `{ event, payload, delivered }` with headers:
 
 Events include `article.*`, `task.*`, and `user.created`.
 
-Endpoint URLs must be `http`/`https` and must not resolve to loopback, RFC1918, link-local, or cloud metadata addresses (checked on create and again on delivery). Recent deliveries (status, attempt, HTTP code, error) appear on the Webhooks admin page; failed rows can be retried.
+Endpoint URLs must be `http`/`https` and must not resolve to loopback, RFC1918, link-local, or cloud metadata addresses (checked on create and again on delivery). Recent deliveries (status, attempt, HTTP code, error) appear on the Webhooks admin page; failed rows can be retried. **Send test** on an endpoint queues one `webhook.test` event (payload `{ webhook_id, test: true }`) whatever events it subscribes to, so a receiver can check its URL and signature first.
 
 ## Design rules
 

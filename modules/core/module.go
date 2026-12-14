@@ -314,6 +314,7 @@ func webhookRoutes(route *routing.Router) {
 		route.Post("/webhooks", webhooks.Store).Name("webhooks.store")
 		route.Post("/webhooks/{webhook}/rotate-secret", webhooks.RotateSecret).Name("webhooks.rotate-secret")
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Name("webhooks.destroy")
+		route.Post("/webhooks/{webhook}/test", webhooks.SendTest).Name("webhooks.test")
 		route.Post("/webhooks/deliveries/{delivery}/retry", webhooks.RetryDelivery).Name("webhooks.deliveries.retry")
 	})
 }

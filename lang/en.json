@@ -256,6 +256,7 @@
     "webhooks.deleted": "Webhook deleted.",
     "webhooks.rotated": "Webhook signing secret rotated. Copy it now.",
     "webhooks.retry_queued": "Webhook delivery queued for retry.",
+    "webhooks.test_queued": "Test event queued. Its result appears under recent deliveries.",
     "entitlements.saved": "Plan entitlements saved.",
     "addons.created": "Add-on created.",
     "addons.saved": "Add-on saved.",

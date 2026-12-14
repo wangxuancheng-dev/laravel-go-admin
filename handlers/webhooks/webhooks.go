@@ -139,6 +139,21 @@ func RotateSecret(r *web.Request) *web.Response {
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
+func SendTest(r *web.Request) *web.Response {
+	id, err := r.PathInt("webhook")
+	if err != nil {
+		return web.Fail(auth.Deny("Webhook not found."))
+	}
+	if err := jobs.SendTestWebhook(r, id); err != nil {
+		return web.Fail(err)
+	}
+	if r.ExpectsJSON() {
+		return web.NoContent()
+	}
+	i18n.Flash(r, "status", "webhooks.test_queued")
+	return web.Redirect(tenancy.Path(r, "/webhooks"))
+}
+
 func RetryDelivery(r *web.Request) *web.Response {
 	id, err := r.PathInt("delivery")
 	if err != nil {

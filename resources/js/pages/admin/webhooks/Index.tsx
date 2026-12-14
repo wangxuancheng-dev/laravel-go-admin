@@ -57,7 +57,7 @@ export default function WebhooksIndex({
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
-    const { busy, confirmThen } = useVisitLock();
+    const { busy, visit, confirmThen } = useVisitLock();
     const form = useForm({ url: '', events: '*' });
     const eventOptions = useMemo(
         () => [{ value: '*', label: t('All events') }, ...events.map((e) => ({ value: e, label: e }))],
@@ -82,6 +82,10 @@ export default function WebhooksIndex({
             },
             (opts) => router.post(`${base}/webhooks/${webhook.id}/rotate-secret`, {}, opts),
         );
+    }
+
+    function sendTest(webhook: Webhook) {
+        router.post(`${base}/webhooks/${webhook.id}/test`, {}, visit());
     }
 
     async function destroy(webhook: Webhook) {
@@ -124,6 +128,9 @@ export default function WebhooksIndex({
                 header: t('Actions'),
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => sendTest(row.original)}>
+                            {t('Send test')}
+                        </Button>
                         <Button size="sm" variant="outline" disabled={busy} onClick={() => rotateSecret(row.original)}>
                             {t('Rotate secret')}
                         </Button>

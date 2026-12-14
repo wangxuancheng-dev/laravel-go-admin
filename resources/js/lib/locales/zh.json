@@ -1146,6 +1146,7 @@
     "Deliveries are signed with the new secret right away; the receiver must be updated.": "投递将立即使用新密钥签名，接收方需同步更新。",
     "Delete the webhook for {url}?": "删除 {url} 的 Webhook？",
     "It stops receiving events. This can't be undone.": "它将不再接收事件，此操作无法撤销。",
+    "Send test": "发送测试",
     "Send {event} again?": "重新发送 {event}？",
     "The receiver gets the same payload a second time.": "接收方会再次收到相同的内容。",
     "Disable two-factor authentication?": "关闭两步验证？",

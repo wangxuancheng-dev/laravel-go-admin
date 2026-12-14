@@ -256,6 +256,7 @@
     "webhooks.deleted": "Webhook 已删除。",
     "webhooks.rotated": "Webhook 签名密钥已轮换，请立即复制。",
     "webhooks.retry_queued": "Webhook 投递已重新入队。",
+    "webhooks.test_queued": "测试事件已入队，结果会显示在最近投递中。",
     "entitlements.saved": "套餐权益已保存。",
     "addons.created": "附加项已创建。",
     "addons.saved": "附加项已保存。",
