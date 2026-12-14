@@ -43,25 +43,39 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 
 ### 进程
 
-同一二进制（或镜像），三种角色：
+同一二进制（或镜像），三种角色——与框架 [deployment](https://laravel.com/go/docs/deployment) 一致（HTTP 旁再跑 `queue:work` 与调度器）：
 
 | 角色 | 命令 | 说明 |
 |------|---------|-------|
-| Web | `./laravel-go-admin` | 提供 HTTP |
+| Web | `./laravel-go-admin` | 提供 HTTP（默认监听 `127.0.0.1:8000`；容器内用 `SERVER_HOST=0.0.0.0`） |
 | 队列 | `./laravel-go-admin queue:work --queue=slow,default` | `QUEUE_CONNECTION=sync` 时可省略 |
-| 调度 | `./laravel-go-admin schedule:work` | 常驻，每分钟跑到期任务。一次性替代：cron `* * * * * … schedule:run` |
+| 调度 | 见下 | 虚拟机上框架默认：**cron** 每分钟一次。无 cron 的容器：常驻 `schedule:work` |
 
-改动任务代码后的部署：`queue:restart`。切换流量时执行 `migrate`（仅在有意时再 seed）。
+**调度（服务器上的官方写法）：**
 
-多机共享缓存 / 会话 / 磁盘：[tenancy.md § 生产说明](tenancy.md#生产说明)（关闭多租户时同样适用）。
+```cron
+* * * * * cd /path/to/app && ./laravel-go-admin schedule:run >> /dev/null 2>&1
+```
+
+**调度（Compose / Kubernetes）：** 单独进程跑 `./laravel-go-admin schedule:work`（无需装 cron）。若使用亚分钟任务，部署后还可跑 `schedule:interrupt`，避免正在跑的 `schedule:run` 在本分钟内继续用旧二进制。
+
+切换流量时：
+
+```shell
+./laravel-go-admin migrate --force   # 生产环境不加 --force 会交互确认
+./laravel-go-admin queue:restart     # worker 跑完当前任务后退出，由监督进程拉起新二进制
+```
+
+仅在有意时再 seed。多机共享缓存 / 会话 / 磁盘：[tenancy.md § 生产说明](tenancy.md#生产说明)（关闭多租户时同样适用）。
 
 ### 反向代理
 
-在 nginx / Caddy / ALB / Ingress 终止 TLS。将 `APP_URL` 设为对外 HTTPS 源，`TRUSTED_PROXIES` 设为代理网段，这样 `r.IP()`、Secure Cookie、白名单与限流才能看到真实客户端。
+在 nginx / Caddy / ALB / Ingress 终止 TLS。将 `APP_URL` 设为对外 HTTPS 源，`TRUSTED_PROXIES` 设为代理网段（本应用在 `bootstrap/app.go` 里映射到 `m.Proxies`），这样 `r.IP()`、Secure Cookie、白名单与限流才能看到真实客户端。
 
 - 除非控制台必须共享 Cookie，否则保持 `SESSION_DOMAIN` 为空。
 - 租户自定义域名与按需 TLS：[tenancy.md § 自定义域名与自动 HTTPS](tenancy.md#自定义域名与自动-https)（`/internal/tls/ask` 不得对公网开放）。
-- 探针：`/healthz`（存活）、`/readyz`（就绪）、`/up`。
+- 框架健康路由：`/up`。本应用另有 `/healthz`（存活）与 `/readyz`（含依赖检查的就绪）。
+- `SIGTERM` 会排空进行中的请求（默认约 20s；可用 `SERVER_SHUTDOWN_TIMEOUT` 覆盖）。
 
 ### 检查清单
 
@@ -84,9 +98,11 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 ```powershell
 $env:GOTOOLCHAIN = "go1.27.5"
 $env:CGO_ENABLED = "0"
-go build -o laravel-go-admin .
 npm ci
 npm run build
+go build -o laravel-go-admin .
+# 交叉编译示例（在 macOS/Windows 上为 Linux 服务器构建）：
+# $env:GOOS = "linux"; $env:GOARCH = "amd64"; go build -o laravel-go-admin .
 ```
 
 服务器上放置：
@@ -98,9 +114,9 @@ npm run build
 
 布局细节：[security.md § 二进制部署](security.md#二进制部署)。
 
-### systemd（示意）
+### systemd + cron（示意）
 
-三个 unit，相同 `WorkingDirectory` 与 `EnvironmentFile`：
+Web 与队列用 unit；调度用 cron（框架默认）：
 
 ```ini
 # /etc/systemd/system/laravel-go-admin.service
@@ -111,10 +127,13 @@ ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
 # laravel-go-admin-queue.service — ExecStart=… queue:work --queue=slow,default
-# laravel-go-admin-scheduler.service — ExecStart=… schedule:work
 ```
 
-前面用 nginx/Caddy；若代理终止 TLS，勿把 Go 端口直接暴露公网。
+```cron
+* * * * * cd /opt/laravel-go-admin && ./laravel-go-admin schedule:run >> /dev/null 2>&1
+```
+
+也可用第三个 unit 跑 `schedule:work` 代替 cron。前面用 nginx/Caddy；若代理终止 TLS，勿把 Go 端口直接暴露公网。
 
 ---
 
@@ -126,12 +145,12 @@ Restart=always
 |---------|------|
 | `app` | Web（镜像默认 `CMD`），`/readyz` 健康检查，`app_storage` 卷 |
 | `queue` | `queue:work --queue=slow,default` |
-| `scheduler` | `schedule:work` |
+| `scheduler` | `schedule:work`（容器里代替 cron `schedule:run`） |
 | `postgres` / `redis` | 本地依赖（真实部署可改用托管 DB/Redis） |
 
 ```powershell
 docker compose up --build -d
-docker compose exec app /app/laravel-go-admin migrate
+docker compose exec app /app/laravel-go-admin migrate --force
 ```
 
 Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，并把 `DATABASE_URL` 指到 `postgres` 服务。用 `.env` / `env_file` 合并密钥；前面有主机反代时设置生产用的 `APP_URL`、`APP_KEY`、`TRUSTED_PROXIES`。
@@ -152,7 +171,7 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 |----------|-----------|
 | web | `["/app/laravel-go-admin"]` |
 | queue | `["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]` |
-| scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1**（任务有 `OnOneRunner()`，一个 Pod 即可） |
+| scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1**（代替 cron `schedule:run`；任务另有 `OnOneRunner()`） |
 
 共同要求：
 
@@ -161,7 +180,7 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 - **文件**：仅单 Web 副本时可用 PVC；否则用对象存储作 `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`。
 - Web Pod **探针**：存活 `GET /healthz`，就绪 `GET /readyz`。
 - **Service + Ingress**（或 Gateway）终止 TLS；设置 `APP_URL` 与指向 Ingress/网段的 `TRUSTED_PROXIES`。
-- 发布：切流量前用 Job 或 init 跑 `migrate`；worker 仍跑旧代码时再 `queue:restart`。
+- 发布：切流量前用 Job 或 init 跑 `migrate --force`；再 `queue:restart` 让 worker 换上新二进制。
 
 最小起步清单（改镜像、密钥、主机）：[`docs/deploy/k8s/`](../deploy/k8s/)。仅为示例，不是受支持的生产 Chart。
 
@@ -174,6 +193,7 @@ kubectl apply -f docs/deploy/k8s/
 
 ## 相关文档
 
+- 框架：[Deployment](https://laravel.com/go/docs/deployment)（已安装的 `go.laravel.com` 模块内亦有 `docs/deployment.md`）— 构建、`/up`、优雅停止、cron `schedule:run`、Laravel Cloud
 - [security.md](security.md) — 响应头、白名单、二进制布局
 - [tenancy.md](tenancy.md) — 多主机与多机
 - [observability.md](observability.md) — 生产追踪与指标

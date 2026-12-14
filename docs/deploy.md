@@ -43,25 +43,39 @@ With tenancy on, also set `TENANCY_ENABLED`, `PLATFORM_HOST`, `TENANCY_BASE_DOMA
 
 ### Processes
 
-Same binary (or image), three roles:
+Same binary (or image), three roles — matches the framework [deployment](https://laravel.com/go/docs/deployment) guide (`queue:work` + scheduler beside the HTTP server):
 
 | Role | Command | Notes |
 |------|---------|-------|
-| Web | `./laravel-go-admin` | Serves HTTP |
+| Web | `./laravel-go-admin` | Serves HTTP (default listen `127.0.0.1:8000`; use `SERVER_HOST=0.0.0.0` in containers) |
 | Queue | `./laravel-go-admin queue:work --queue=slow,default` | Skip if `QUEUE_CONNECTION=sync` |
-| Scheduler | `./laravel-go-admin schedule:work` | Long-lived; runs due tasks every minute. One-shot alternative: cron `* * * * * … schedule:run` |
+| Scheduler | See below | Framework default on a VM: **cron** every minute. Containers without cron: long-lived `schedule:work` |
 
-After a deploy that changes job code: `queue:restart`. Migrate on cutover: `migrate` (seed only when intentional).
+**Scheduler (official pattern on a server):**
 
-Multi-machine shared cache / sessions / disks: [tenancy.md § Production notes](tenancy.md#production-notes) (applies with tenancy off too).
+```cron
+* * * * * cd /path/to/app && ./laravel-go-admin schedule:run >> /dev/null 2>&1
+```
+
+**Scheduler (Compose / Kubernetes):** run `./laravel-go-admin schedule:work` as its own process (same effect without installing cron). After a deploy that uses sub-minute tasks, also run `schedule:interrupt` so an in-flight `schedule:run` does not keep the old binary for the rest of the minute.
+
+On cutover:
+
+```shell
+./laravel-go-admin migrate --force   # production prompts without --force
+./laravel-go-admin queue:restart     # workers finish current jobs, then exit for the supervisor
+```
+
+Seed only when intentional. Multi-machine shared cache / sessions / disks: [tenancy.md § Production notes](tenancy.md#production-notes) (applies with tenancy off too).
 
 ### Reverse proxy
 
-Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTPS origin and `TRUSTED_PROXIES` to the proxy network so `r.IP()`, Secure cookies, allowlists, and rate limits see the client.
+Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTPS origin and `TRUSTED_PROXIES` to the proxy network (this app maps that env into `m.Proxies` in `bootstrap/app.go`) so `r.IP()`, Secure cookies, allowlists, and rate limits see the client.
 
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 - Custom tenant domains + on-demand TLS: [tenancy.md § Custom domains](tenancy.md#custom-domains--automatic-https) (`/internal/tls/ask` must stay private).
-- Probes: `/healthz` (liveness), `/readyz` (readiness), `/up`.
+- Framework health route: `/up`. This app also exposes `/healthz` (liveness) and `/readyz` (readiness with dependency checks).
+- `SIGTERM` drains in-flight requests (default ~20s; override with `SERVER_SHUTDOWN_TIMEOUT`).
 
 ### Checklist
 
@@ -84,9 +98,11 @@ Build on CI or a build host, copy artifacts to the server.
 ```powershell
 $env:GOTOOLCHAIN = "go1.27.5"
 $env:CGO_ENABLED = "0"
-go build -o laravel-go-admin .
 npm ci
 npm run build
+go build -o laravel-go-admin .
+# Cross-compile example (build on macOS/Windows for a Linux server):
+# $env:GOOS = "linux"; $env:GOARCH = "amd64"; go build -o laravel-go-admin .
 ```
 
 Place on the server:
@@ -98,9 +114,9 @@ Place on the server:
 
 Layout detail: [security.md § Binary deploy](security.md#binary-deploy).
 
-### systemd (sketch)
+### systemd + cron (sketch)
 
-Three units, same `WorkingDirectory` and `EnvironmentFile`:
+Web and queue as units; scheduler via cron (framework default):
 
 ```ini
 # /etc/systemd/system/laravel-go-admin.service
@@ -111,10 +127,13 @@ ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
 # laravel-go-admin-queue.service — ExecStart=… queue:work --queue=slow,default
-# laravel-go-admin-scheduler.service — ExecStart=… schedule:work
 ```
 
-Put nginx/Caddy in front; do not expose the Go port publicly if the proxy terminates TLS.
+```cron
+* * * * * cd /opt/laravel-go-admin && ./laravel-go-admin schedule:run >> /dev/null 2>&1
+```
+
+Or replace cron with a third unit running `schedule:work`. Put nginx/Caddy in front; do not expose the Go port publicly if the proxy terminates TLS.
 
 ---
 
@@ -126,12 +145,12 @@ Root [`Dockerfile`](../Dockerfile) builds a static Go binary and copies `public/
 |---------|------|
 | `app` | Web (`CMD` of the image), `/readyz` healthcheck, `app_storage` volume |
 | `queue` | `queue:work --queue=slow,default` |
-| `scheduler` | `schedule:work` |
+| `scheduler` | `schedule:work` (container stand-in for cron `schedule:run`) |
 | `postgres` / `redis` | Local dependencies (override URLs for managed DB/Redis in real deploys) |
 
 ```powershell
 docker compose up --build -d
-docker compose exec app /app/laravel-go-admin migrate
+docker compose exec app /app/laravel-go-admin migrate --force
 ```
 
 Compose injects `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis` and points `DATABASE_URL` at the `postgres` service. Merge your secrets via `.env` / `env_file`; set production `APP_URL`, `APP_KEY`, and `TRUSTED_PROXIES` when a host proxy sits in front.
@@ -152,7 +171,7 @@ No Helm chart ships with the repo. Treat the app as **three Deployments** (or on
 |----------|-----------|
 | web | `["/app/laravel-go-admin"]` |
 | queue | `["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]` |
-| scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1** (tasks use `OnOneRunner()`, but one pod is enough) |
+| scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1** (stand-in for cron `schedule:run`; tasks also use `OnOneRunner()`) |
 
 Shared requirements:
 
@@ -161,7 +180,7 @@ Shared requirements:
 - **Files**: PVC only if a single web replica; otherwise object storage for `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`.
 - **Probes** on the web pod: liveness `GET /healthz`, readiness `GET /readyz`.
 - **Service + Ingress** (or Gateway) terminating TLS; set `APP_URL` and `TRUSTED_PROXIES` to the Ingress CIDR / mesh.
-- Rollout: run `migrate` as a Job or init step before switching traffic; then `queue:restart` if workers keep old code.
+- Rollout: run `migrate --force` as a Job or init step before switching traffic; then `queue:restart` so workers pick up the new binary.
 
 Minimal starter manifests (edit image, secrets, host): [`docs/deploy/k8s/`](./deploy/k8s/). They are examples, not a supported production chart.
 
@@ -174,6 +193,7 @@ kubectl apply -f docs/deploy/k8s/
 
 ## Related
 
+- Framework: [Deployment](https://laravel.com/go/docs/deployment) (also `docs/deployment.md` on the installed `go.laravel.com` module) — build, `/up`, graceful stop, cron `schedule:run`, Laravel Cloud
 - [security.md](security.md) — headers, allowlists, binary layout
 - [tenancy.md](tenancy.md) — multi-host and multi-machine
 - [observability.md](observability.md) — traces and metrics in production
