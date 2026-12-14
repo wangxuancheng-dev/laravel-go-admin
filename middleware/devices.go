@@ -3,11 +3,13 @@ package middleware
 import (
 	"strconv"
 
+	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/internal/i18n"
 	"app/models"
+	"app/seclog"
 )
 
 // EndSignedOutDevices signs this browser out once its user_sessions row is
@@ -31,4 +33,24 @@ func (EndSignedOutDevices) Handle(r *web.Request, next web.Next) *web.Response {
 	r.Session().Invalidate()
 	i18n.Flash(r, "status", "auth.device_signed_out")
 	return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
+}
+
+// RememberDevices gives a browser that signs in its known-device cookie, and
+// tells the user of a sign-in on a browser their account hasn't used.
+type RememberDevices struct{}
+
+func (RememberDevices) Handle(r *web.Request, next web.Next) *web.Response {
+	res := next(r)
+	if !r.HasSession() {
+		return res
+	}
+	if token, ok := actions.PullDeviceCookie(r); ok {
+		res.WithCookie(cookie.Forever(actions.KnownDeviceCookie, token))
+	}
+	if actions.PullNewDevice(r) {
+		if user := models.CurrentUser(r); user != nil {
+			seclog.FromRequest(r, models.SecNewDevice, &user.ID, user.Email, nil)
+		}
+	}
+	return res
 }

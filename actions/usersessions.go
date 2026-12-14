@@ -40,15 +40,22 @@ func CurrentDevice(r *web.Request) int64 {
 }
 
 // startDevice records the browser that just signed in as userID, in place of
-// whatever row this session was on before.
-func startDevice(r *web.Request, userID int64) error {
+// whatever row this session was on before. signIn is false for a session that
+// signed in before rows were kept: it is no news to report.
+func startDevice(r *web.Request, userID int64, signIn bool) error {
 	if old := CurrentDevice(r); old != 0 {
 		if _, err := model.Query[models.UserSession]().Where("id", "=", old).Delete(r); err != nil {
 			return err
 		}
 	}
-	now := date.Now(r)
-	row := models.UserSession{UserID: userID, LastActiveAt: now}
+	known, isNew, err := recognizeDevice(r, userID)
+	if err != nil {
+		return err
+	}
+	if signIn && isNew {
+		r.Session().Put(newDeviceKey, true)
+	}
+	row := models.UserSession{UserID: userID, KnownDeviceID: &known, LastActiveAt: date.Now(r)}
 	if ip := r.IP(); ip != "" {
 		row.IPAddress = &ip
 	}
@@ -60,7 +67,7 @@ func startDevice(r *web.Request, userID int64) error {
 		return err
 	}
 	r.Session().Put(deviceKey, row.ID)
-	_, err := tenancy.Cache(r).Add(r, deviceActivityKey(row.ID), true, activityInterval)
+	_, err = tenancy.Cache(r).Add(r, deviceActivityKey(row.ID), true, activityInterval)
 	return err
 }
 
@@ -72,7 +79,7 @@ func KeepDevice(r *web.Request, userID, carried int64) (signedOut bool, err erro
 	id := CurrentDevice(r)
 	if id == 0 {
 		if carried == 0 {
-			return false, startDevice(r, userID)
+			return false, startDevice(r, userID, false)
 		}
 		id = carried
 	}
@@ -115,17 +122,24 @@ func EndCurrentDevice(r *web.Request) {
 	r.Session().Forget(deviceKey)
 }
 
-// EndDevice signs one of userID's browsers out.
+// EndDevice signs one of userID's browsers out, and forgets it: signing in on
+// it again is reported to the user.
 func EndDevice(ctx context.Context, userID, id int64) (models.UserSession, error) {
 	row, err := model.Query[models.UserSession]().Where("user_id", "=", userID).Find(ctx, id)
 	if err != nil {
 		return row, err
 	}
-	return row, model.Delete(ctx, &row)
+	if err := model.Delete(ctx, &row); err != nil {
+		return row, err
+	}
+	if row.KnownDeviceID != nil {
+		_, err = model.Query[models.KnownDevice]().Where("id", "=", *row.KnownDeviceID).Delete(ctx)
+	}
+	return row, err
 }
 
 // EndOtherDevices drops every browser of userID but this request's, for when
-// their other sessions are ended.
+// their other sessions are ended, and forgets them.
 func EndOtherDevices(r *web.Request, userID int64) error {
 	q := model.Query[models.UserSession]().Where("user_id", "=", userID)
 	// API requests have no session, and no session user to keep.
@@ -134,8 +148,10 @@ func EndOtherDevices(r *web.Request, userID int64) error {
 			q = q.Where("id", "!=", CurrentDevice(r))
 		}
 	}
-	_, err := q.Delete(r)
-	return err
+	if _, err := q.Delete(r); err != nil {
+		return err
+	}
+	return forgetOtherKnownDevices(r, userID)
 }
 
 // ListDevices returns userID's signed-in browsers, this one first, then the
@@ -166,11 +182,17 @@ func ListDevices(r *web.Request, userID int64) ([]DeviceSession, error) {
 }
 
 // PruneDevices deletes the rows of sign-ins older than the console's maximum
-// session age: those browsers are signed out by then.
+// session age, as those browsers are signed out by then, and forgets browsers
+// unused for KnownDeviceKeep.
 func PruneDevices(ctx context.Context) (int64, error) {
-	return model.Query[models.UserSession]().
-		Where("created_at", "<", date.Now(ctx).Add(-loginsec.SessionMaxAge(ctx))).
-		Delete(ctx)
+	now := date.Now(ctx)
+	sessions, err := model.Query[models.UserSession]().
+		Where("created_at", "<", now.Add(-loginsec.SessionMaxAge(ctx))).Delete(ctx)
+	if err != nil {
+		return sessions, err
+	}
+	known, err := model.Query[models.KnownDevice]().Where("last_seen_at", "<", now.Add(-KnownDeviceKeep)).Delete(ctx)
+	return sessions + known, err
 }
 
 func deviceActivityKey(id int64) string {

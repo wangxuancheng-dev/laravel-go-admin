@@ -62,7 +62,7 @@ func StampSession(r *web.Request) {
 		return
 	}
 	// KeepDevice starts the row on the next request if this one can't.
-	if err := startDevice(r, user.ID); err != nil {
+	if err := startDevice(r, user.ID, true); err != nil {
 		slog.ErrorContext(r, "Signed-in browser couldn't be recorded.", "error", err)
 	}
 }

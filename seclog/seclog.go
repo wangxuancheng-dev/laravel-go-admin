@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/internal/i18n"
+	"app/internal/useragent"
 	"app/models"
 	"app/notifications"
 )
@@ -43,7 +44,7 @@ func Record(ctx context.Context, event string, userID *int64, email, ip, ua stri
 	}
 	if alert, ok := ownerAlerts[event]; ok && userID != nil {
 		err := actions.NotifyUser(ctx, *userID, notifications.Notice{
-			Type: models.NotifySecurity, Title: i18n.Key("notify.security_title"), Body: alert.body, Href: alert.href,
+			Type: models.NotifySecurity, Title: i18n.Key("notify.security_title"), Body: alert.body(ip, ua), Href: alert.href,
 		})
 		if err != nil {
 			slog.ErrorContext(ctx, "Security notice couldn't be sent.", "error", err, "event", event)
@@ -54,15 +55,34 @@ func Record(ctx context.Context, event string, userID *int64, email, ip, ua stri
 // ownerAlerts are the changes to an account its owner is told about, so a
 // change they didn't make doesn't go unnoticed.
 var ownerAlerts = map[string]struct {
-	body i18n.Text
+	body func(ip, ua string) i18n.Text
 	href string
 }{
-	models.SecPasskeyRegister:  {i18n.Key("notify.security_passkey_added"), "/profile"},
-	models.SecTwoFactorCleared: {i18n.Key("notify.security_two_factor_cleared"), "/profile"},
-	models.SecSessionsRevoked:  {i18n.Key("notify.security_sessions_revoked"), ""},
-	models.SecSessionRevoked:   {i18n.Key("notify.security_session_revoked"), "/profile"},
-	models.SecUserDisabled:     {i18n.Key("notify.security_account_disabled"), ""},
-	models.SecUserEnabled:      {i18n.Key("notify.security_account_enabled"), ""},
+	models.SecNewDevice:        {newDevice, "/profile"},
+	models.SecPasskeyRegister:  {fixed("notify.security_passkey_added"), "/profile"},
+	models.SecTwoFactorCleared: {fixed("notify.security_two_factor_cleared"), "/profile"},
+	models.SecSessionsRevoked:  {fixed("notify.security_sessions_revoked"), ""},
+	models.SecSessionRevoked:   {fixed("notify.security_session_revoked"), "/profile"},
+	models.SecUserDisabled:     {fixed("notify.security_account_disabled"), ""},
+	models.SecUserEnabled:      {fixed("notify.security_account_enabled"), ""},
+}
+
+func fixed(key string) func(ip, ua string) i18n.Text {
+	return func(string, string) i18n.Text { return i18n.Key(key) }
+}
+
+// newDevice names the browser and address of a sign-in the owner should
+// recognise, or else sign out.
+func newDevice(ip, ua string) i18n.Text {
+	d := useragent.Parse(ua)
+	device := i18n.Key("device.unknown")
+	switch {
+	case d.Browser != "" && d.OS != "":
+		device = i18n.Key("device.on", "browser", d.Browser, "os", d.OS)
+	case d.Browser != "" || d.OS != "":
+		device = i18n.Literal(d.Browser + d.OS)
+	}
+	return i18n.Key("notify.security_new_device", "ip", ip).With("device", device)
 }
 
 // FromRequest records using common request fields.

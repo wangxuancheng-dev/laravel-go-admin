@@ -187,3 +187,79 @@ func TestOldSignInRowsArePruned(t *testing.T) {
 		t.Fatalf("expected the 8-day-old sign-in pruned, pruned %d", n)
 	}
 }
+
+func newDeviceAlerts(t *testing.T, client *laraveltest.Client, userID int64) int {
+	t.Helper()
+	n, err := model.Query[models.SecurityLog]().Where("user_id", "=", userID).Where("event", "=", models.SecNewDevice).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestSigningInOnANewBrowserTellsTheOwner(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
+
+	laptop := client.NewBrowser()
+	laptop.Post("/login", login).AssertRedirect("/dashboard").AssertCookiePresent(actions.KnownDeviceCookie)
+	if n := newDeviceAlerts(t, client, admin.ID); n != 0 {
+		t.Fatalf("the first browser an account is seen on is no news, got %d alerts", n)
+	}
+
+	laptop.Post("/logout", nil).AssertRedirect("/login")
+	laptop.Post("/login", login).AssertRedirect("/dashboard")
+	if n := newDeviceAlerts(t, client, admin.ID); n != 0 {
+		t.Fatalf("signing in again on the same browser is no news, got %d alerts", n)
+	}
+
+	client.NewBrowser().WithHeader("User-Agent", chromeOnWindows).Post("/login", login).AssertRedirect("/dashboard")
+	if n := newDeviceAlerts(t, client, admin.ID); n != 1 {
+		t.Fatalf("expected one new-browser alert, got %d", n)
+	}
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": admin.ID})
+}
+
+func TestABrowserSignedOutByItsOwnerIsNewAgain(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
+	signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
+	stolen := signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
+	alerts := newDeviceAlerts(t, client, admin.ID)
+	rows := userSessions(t, client, admin.ID)
+
+	if _, err := actions.EndDevice(client.Context(), admin.ID, rows[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	stolen.Get("/profile").AssertRedirect("/login")
+	stolen.Post("/login", login).AssertRedirect("/dashboard")
+
+	if n := newDeviceAlerts(t, client, admin.ID); n != alerts+1 {
+		t.Fatalf("expected signing back in on a signed-out browser to alert, got %d then %d", alerts, n)
+	}
+}
+
+func TestSigningOutOthersKeepsThisBrowserKnown(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	laptop := signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
+	signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
+
+	laptop.Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	known, err := model.Query[models.KnownDevice]().Where("user_id", "=", admin.ID).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if known != 1 {
+		t.Fatalf("expected only the laptop known, got %d", known)
+	}
+
+	alerts := newDeviceAlerts(t, client, admin.ID)
+	laptop.Post("/logout", nil).AssertRedirect("/login")
+	signInAs(laptop, "admin@example.com", "Admin123")
+	if n := newDeviceAlerts(t, client, admin.ID); n != alerts {
+		t.Fatal("signing in again on the kept browser must not alert")
+	}
+}

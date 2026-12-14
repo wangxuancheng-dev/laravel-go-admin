@@ -334,6 +334,7 @@
     "passkey.failed": "通行密钥失败",
     "two_factor.cleared": "两步验证已重置",
     "sessions.revoked": "会话已撤销",
+    "login.new_device": "新浏览器登录",
     "user.disabled": "用户已停用",
     "user.enabled": "用户已启用",
     "backup.downloaded": "下载备份",

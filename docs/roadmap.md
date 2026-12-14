@@ -56,6 +56,7 @@
 - Member forgot/reset password (email link); member login success/failure in security logs (`via=member`); orders `member_id` + signed-in `/members/orders` and account purchase list; `reconcile-pending-payments` scheduled task (every five minutes)
 - Member email self-registration (`/members/register`) with verification link before account/orders; admin-created members stay trusted/verified
 - Signed-in browsers (`user_sessions`): profile and user pages list each browser with IP and last activity and sign out one; works on redis sessions and across remember-me restores; webhook endpoints can send a signed test event
+- New-browser sign-in alert: a `known_device` cookie (hash kept per user in `known_devices`) tells a browser the account has used from one it hasn't; a sign-in on another browser logs `login.new_device` and notifies the owner. Signing a browser out, or signing out everywhere, forgets it. No GeoIP / country check yet
 
 ## Next
 
@@ -64,7 +65,6 @@ Ordered by priority. Markets: global, CN (mainland), intl (overseas). Size: S â‰
 Quick wins first (S):
 
 - Auto reconcile (global, S): statement match is manual and `reconcile-pending-payments` only asks about pending collects; add a daily task that downloads each channel's statement, runs the existing match and sends mismatches to the group bots
-- New-device sign-in alert (global, S): add a sign-in from an unseen device or country to `seclog`'s owner alerts (passkey, 2FA cleared and sessions revoked already notify); compare against the user's `user_sessions` rows
 
 Foundation:
 

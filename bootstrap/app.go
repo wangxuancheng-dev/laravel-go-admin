@@ -185,6 +185,7 @@ func Options() laravel.Options {
 				appmw.EndRevokedSessions{},
 				appmw.EndAgedSessions{},
 				appmw.EndSignedOutDevices{},
+				appmw.RememberDevices{},
 				authz.LoadUser{},
 			)
 			m.Web.Append(module.WebMiddleware()...)

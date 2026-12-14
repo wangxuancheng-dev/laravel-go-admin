@@ -5,6 +5,7 @@ import "time"
 const (
 	SecLoginSuccess       = "login.success"
 	SecLoginFailed        = "login.failed"
+	SecNewDevice          = "login.new_device"
 	SecLogout             = "logout"
 	SecTwoFactorChallenge = "two_factor.challenge"
 	SecTwoFactorSuccess   = "two_factor.success"
@@ -26,7 +27,7 @@ const (
 // SecEvents lists every Sec* event, in the order the security log filter
 // offers them (tests/lint checks none is missing).
 var SecEvents = []string{
-	SecLoginSuccess, SecLoginFailed, SecLogout,
+	SecLoginSuccess, SecLoginFailed, SecNewDevice, SecLogout,
 	SecTwoFactorChallenge, SecTwoFactorSuccess, SecTwoFactorFailed, SecTwoFactorCleared,
 	SecPasskeyRegister, SecPasskeyLogin, SecPasskeyFailed,
 	SecSessionsRevoked, SecSessionRevoked, SecUserDisabled, SecUserEnabled,
