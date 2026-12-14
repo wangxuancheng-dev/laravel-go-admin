@@ -11,6 +11,7 @@ Pick one path below. Environment variables and the checklist are shared.
 | [Binary](#binary) | VM / bare metal, systemd + reverse proxy | `go build` + `npm run build` |
 | [Docker Compose](#docker-compose) | Single host, Postgres + Redis beside the app | [`Dockerfile`](../Dockerfile), [`docker-compose.yml`](../docker-compose.yml) |
 | [Kubernetes](#kubernetes) | Multi-node, your own cluster / Helm | Principles + [minimal manifests](./deploy/k8s/) (not a full chart) |
+| [Laravel Cloud](#laravel-cloud) | Managed host — no systemd / cron of your own | Optional; follow framework + Cloud docs |
 
 ## What every deploy needs
 
@@ -188,6 +189,34 @@ Minimal starter manifests (edit image, secrets, host): [`docs/deploy/k8s/`](./de
 # after editing image + secret
 kubectl apply -f docs/deploy/k8s/
 ```
+
+---
+
+## Laravel Cloud
+
+[Laravel Cloud](https://laravel.com/cloud) is the framework’s managed path: push to Git, Cloud builds, migrates, and rolls out. Use it when you do **not** want to run web / queue / cron yourself. This repo’s default docs still assume self-hosting; Cloud is optional.
+
+On the Cloud environment, set build and deploy commands (same shape as the framework [deployment guide](https://laravel.com/go/docs/deployment#deploying-to-laravel-cloud)):
+
+```shell
+# Build
+npm ci && npm run build
+go build -o app .
+
+# Deploy
+./app migrate --force
+```
+
+Cloud notes that matter for this app:
+
+- Cloud sets listen address / port and trusts its proxies — you normally skip `SERVER_HOST` / `SERVER_PORT` / hand-rolled `TRUSTED_PROXIES`.
+- Enable the environment **Scheduler** toggle so Cloud runs `schedule:run` every minute (no cron unit of your own).
+- For managed queues, set `QUEUE_CONNECTION=cloud` per the framework queues guide; otherwise keep a worker-capable connection you configure in Cloud.
+- Prefer Cloud object storage (or any S3-compatible disk) for uploads — local `storage/` does not survive multi-instance or redeploy the way a shared disk does.
+- **Tenancy:** still set `TENANCY_ENABLED`, `PLATFORM_HOST`, `TENANCY_BASE_DOMAIN`, and a **shared** `CACHE_STORE` when you turn multi-tenant on; custom domains and `/internal/tls/ask` stay your concern if you use them.
+- This app’s `prodguard` still applies: production needs a real `APP_KEY`, `APP_DEBUG=false`, and non-file/array cache & session drivers.
+
+Full Cloud product docs: [laravel.com/cloud/docs](https://laravel.com/cloud/docs). Do not duplicate them here.
 
 ---
 

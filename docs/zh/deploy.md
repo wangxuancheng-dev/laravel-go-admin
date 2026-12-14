@@ -11,6 +11,7 @@
 | [二进制](#二进制) | 虚拟机 / 裸机，systemd + 反向代理 | `go build` + `npm run build` |
 | [Docker Compose](#docker-compose) | 单机，应用旁挂 Postgres + Redis | [`Dockerfile`](../../Dockerfile)、[`docker-compose.yml`](../../docker-compose.yml) |
 | [Kubernetes](#kubernetes) | 多节点、自有集群 / Helm | 原则 + [最小清单](../deploy/k8s/)（不是完整 Chart） |
+| [Laravel Cloud](#laravel-cloud) | 托管平台 — 自己不用管 systemd / cron | 可选；跟框架与 Cloud 文档 |
 
 ## 每种部署都需要
 
@@ -188,6 +189,34 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 # 编辑 image 与 secret 之后
 kubectl apply -f docs/deploy/k8s/
 ```
+
+---
+
+## Laravel Cloud
+
+[Laravel Cloud](https://laravel.com/cloud) 是框架提供的托管路径：推送到 Git，由 Cloud 构建、迁移并滚动发布。适合**不想自己跑** Web / 队列 / cron 的情况。本仓库文档默认仍以自建为主；Cloud 为可选。
+
+在 Cloud 环境里配置构建与部署命令（与框架 [deployment 指南](https://laravel.com/go/docs/deployment#deploying-to-laravel-cloud) 相同）：
+
+```shell
+# 构建
+npm ci && npm run build
+go build -o app .
+
+# 部署
+./app migrate --force
+```
+
+对本应用有关的注意点：
+
+- Cloud 会设置监听地址 / 端口并信任其代理 — 通常不必再设 `SERVER_HOST` / `SERVER_PORT`，也不用手写 `TRUSTED_PROXIES`。
+- 打开环境的 **Scheduler** 开关，由 Cloud 每分钟跑 `schedule:run`（无需自建 cron）。
+- 托管队列按框架 queues 指南设 `QUEUE_CONNECTION=cloud`；否则使用你在 Cloud 里配置的、能跑 worker 的连接。
+- 上传优先用 Cloud 对象存储（或任意 S3 兼容盘）— 多实例或重新部署时，本地 `storage/` 不如共享盘可靠。
+- **多租户：** 开启时仍要设 `TENANCY_ENABLED`、`PLATFORM_HOST`、`TENANCY_BASE_DOMAIN` 与**共享** `CACHE_STORE`；若用自定义域名与 `/internal/tls/ask`，仍须自行处理。
+- 本应用的 `prodguard` 仍然生效：生产需要真实 `APP_KEY`、`APP_DEBUG=false`，以及非 file/array 的缓存与会话驱动。
+
+Cloud 产品文档见 [laravel.com/cloud/docs](https://laravel.com/cloud/docs)，此处不重复展开。
 
 ---
 
