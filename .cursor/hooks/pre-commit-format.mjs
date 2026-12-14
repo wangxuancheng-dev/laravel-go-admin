@@ -78,10 +78,16 @@ if (badGo.length > 0) {
     process.exit(0);
 }
 
-// Vite Plus targets only — avoid matching .md docs or Node .mjs hook scripts.
-const frontend = staged.filter(
-    (file) => /\.(?:jsx?|tsx?|cjs|cts|css|json|mdx)$/i.test(file) && !file.includes(`${'node_modules'}/`),
-);
+// Vite Plus targets only — skip docs site, lockfiles, and Node .mjs hook scripts.
+const frontend = staged.filter((file) => {
+    if (file.includes(`${'node_modules'}/`) || file.startsWith('docs/')) {
+        return false;
+    }
+    if (/(?:^|\/)package(?:-lock)?\.json$/i.test(file)) {
+        return false;
+    }
+    return /\.(?:jsx?|tsx?|cjs|cts|css|json|mdx)$/i.test(file);
+});
 if (frontend.length > 0) {
     const check = run('npm', ['run', 'check', '--', ...frontend]);
     if (!check.error && check.status !== 0) {

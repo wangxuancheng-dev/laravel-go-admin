@@ -15,7 +15,10 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "lock:normalize": "node scripts/normalize-lock.mjs",
-        "test": "node scripts/test.mjs"
+        "test": "node scripts/test.mjs",
+        "docs:dev": "npm run docs:dev --prefix docs",
+        "docs:build": "npm run docs:build --prefix docs",
+        "docs:preview": "npm run docs:preview --prefix docs"
     },
     "dependencies": {
         "@inertiajs/react": "^3.8.0",

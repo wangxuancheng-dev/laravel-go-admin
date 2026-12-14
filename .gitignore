@@ -12,3 +12,7 @@ docker/observability/secrets/
 /storage/*.sqlite*
 /storage/tenants
 /storage/backups
+/docs/node_modules
+/docs/.vitepress/cache
+/docs/.vitepress/dist
+/docs/.vitepress/.temp

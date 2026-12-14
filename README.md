@@ -144,8 +144,11 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 
 ## Docs
 
+Browse as a site (VitePress): first time `cd docs; npm install`, then from the repo root `npm run docs:dev` (start with [getting-started](docs/getting-started.md)). After the first push to `main`, GitHub Pages deploys from [`.github/workflows/docs.yml`](.github/workflows/docs.yml) — enable **Settings → Pages → Source: GitHub Actions**.
+
 | Topic | Link |
 |-------|------|
+| Getting started | [docs/getting-started.md](docs/getting-started.md) |
 | Modules | [docs/modules.md](docs/modules.md) |
 | Plugins | [docs/plugins.md](docs/plugins.md) · [catalog](docs/plugins-catalog.md) |
 | Tenancy | [docs/tenancy.md](docs/tenancy.md) |

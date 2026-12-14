@@ -202,7 +202,8 @@ Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `
 
 Example `Caddyfile` using Caddy On-Demand TLS:
 
-```caddyfile
+```nginx
+# Caddyfile (Caddy On-Demand TLS)
 {
     on_demand_tls {
         ask http://127.0.0.1:8080/internal/tls/ask
