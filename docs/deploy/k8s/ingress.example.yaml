@@ -1,0 +1,25 @@
+# Requires an Ingress controller. Adjust host and TLS secret.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: laravel-go-admin
+  annotations:
+    # Example only — use your controller's TLS / proxy headers settings.
+    nginx.ingress.kubernetes.io/proxy-body-size: "32m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - admin.example.com
+      secretName: laravel-go-admin-tls
+  rules:
+    - host: admin.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: laravel-go-admin
+                port:
+                  number: 80

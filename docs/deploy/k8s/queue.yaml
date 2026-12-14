@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: laravel-go-admin-queue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: laravel-go-admin
+      role: queue
+  template:
+    metadata:
+      labels:
+        app: laravel-go-admin
+        role: queue
+    spec:
+      containers:
+        - name: queue
+          image: ghcr.io/example/laravel-go-admin:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]
+          envFrom:
+            - secretRef:
+                name: laravel-go-admin
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi

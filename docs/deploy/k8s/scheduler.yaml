@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: laravel-go-admin-scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: laravel-go-admin
+      role: scheduler
+  template:
+    metadata:
+      labels:
+        app: laravel-go-admin
+        role: scheduler
+    spec:
+      containers:
+        - name: scheduler
+          image: ghcr.io/example/laravel-go-admin:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/laravel-go-admin", "schedule:work"]
+          envFrom:
+            - secretRef:
+                name: laravel-go-admin
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi

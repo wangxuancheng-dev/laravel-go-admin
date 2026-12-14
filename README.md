@@ -98,7 +98,7 @@ Full guide (build, processes, proxy, checklist): [docs/deploy.md](docs/deploy.md
 - [ ] `PASSWORD_BREACH_CHECK=hibp`
 - [ ] Ship binary + `.env` + `public/` (Vite `build/`) + writable `storage/`
 - [ ] `SERVER_HOST=0.0.0.0` when needed; `TRUSTED_PROXIES` behind nginx/ALB
-- [ ] Separate processes: web, `queue:work`, and one `schedule:run`
+- [ ] Separate processes: web, `queue:work`, and one `schedule:work` (or cron `schedule:run`)
 - [ ] Optional: `SENTRY_DSN` for errors; `OTEL_*` for traces + `METRICS_TOKEN` (sample traces in production — see [observability](docs/observability.md))
 
 Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked; API traffic is plan-quota limited. See [docs/security.md](docs/security.md) and [tenancy production notes](docs/tenancy.md#production-notes).
