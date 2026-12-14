@@ -1,7 +1,7 @@
 export type Locale = 'en' | 'zh';
 
 type LocaleDef = {
-    /** English UI label key shown in the switcher (translated via t()). */
+    /** Native endonym for the switcher (never translated — English stays English, 中文 stays 中文). */
     label: string;
     /** <html lang> */
     htmlLang: string;
@@ -15,6 +15,7 @@ type LocaleDef = {
  * Single place to register UI languages. Add `locales/<code>.json` (English
  * source strings as keys) and one entry here; i18n, the switcher, and
  * date/number formatting all read from this table. English needs no file.
+ * Labels are fixed endonyms so people can find their language in any UI locale.
  */
 export const catalog: Record<Locale, LocaleDef> = {
     en: {
@@ -24,7 +25,7 @@ export const catalog: Record<Locale, LocaleDef> = {
         match: ['en'],
     },
     zh: {
-        label: 'Chinese',
+        label: '中文',
         htmlLang: 'zh-CN',
         intl: 'zh-CN',
         match: ['zh'],

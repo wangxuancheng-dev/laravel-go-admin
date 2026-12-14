@@ -323,7 +323,7 @@ export default function SettingsEdit({
                                 value={form.data.default_locale}
                                 onChange={(value) => form.setData('default_locale', value)}
                                 error={form.errors.default_locale}
-                                options={localeOptions.map((option) => ({ value: option.id, label: t(option.label) }))}
+                                options={localeOptions.map((option) => ({ value: option.id, label: option.label }))}
                             />
                         </CardContent>
                     </Card>

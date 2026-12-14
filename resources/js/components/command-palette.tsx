@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
-import { getLocale, useT } from '@/lib/i18n';
+import { getLocale, localeOptions, useT } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { getTheme, useTheme } from '@/lib/theme';
 import { getTimezone, timezoneLabel, timezoneOptions, type Timezone } from '@/lib/timezone';
@@ -108,14 +108,14 @@ export function CommandPalette() {
                                 </span>
                             </Command.Item>
                             <Command.Item
-                                value={`${t('Language')} English Chinese locale`}
+                                value={`${t('Language')} ${localeOptions.map((option) => option.label).join(' ')} locale`}
                                 className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm aria-selected:bg-zinc-100 dark:aria-selected:bg-zinc-800"
                                 onSelect={() => run(() => void switchLocale(getLocale() === 'zh' ? 'en' : 'zh'))}
                             >
                                 <Languages className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
                                 {t('Toggle language')}
                                 <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
-                                    {getLocale() === 'zh' ? t('Chinese') : t('English')}
+                                    {localeOptions.find((option) => option.id === getLocale())?.label ?? getLocale()}
                                 </span>
                             </Command.Item>
                             <Command.Item

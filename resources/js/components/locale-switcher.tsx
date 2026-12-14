@@ -15,7 +15,6 @@ export function LocaleSwitcher({ className }: { className?: string }) {
     const t = useT();
     const locale = useLocale();
     const { switchLocale } = usePreferences();
-    const currentLabel = localeOptions.find((option) => option.id === locale)?.label ?? locale;
 
     return (
         <DropdownMenu>
@@ -25,8 +24,8 @@ export function LocaleSwitcher({ className }: { className?: string }) {
                     variant="ghost"
                     size="icon"
                     className={cn('h-8 w-8', className)}
-                    aria-label={t(currentLabel)}
-                    title={t(currentLabel)}
+                    aria-label={t('Language')}
+                    title={t('Language')}
                 >
                     <Languages className="h-4 w-4" />
                 </Button>
@@ -34,7 +33,7 @@ export function LocaleSwitcher({ className }: { className?: string }) {
             <DropdownMenuContent align="end">
                 {localeOptions.map((option) => (
                     <DropdownMenuItem key={option.id} onSelect={() => void switchLocale(option.id)}>
-                        <span className="flex-1">{t(option.label)}</span>
+                        <span className="flex-1">{option.label}</span>
                         <Check className={cn('h-4 w-4', option.id === locale ? 'opacity-100' : 'opacity-0')} />
                     </DropdownMenuItem>
                 ))}
