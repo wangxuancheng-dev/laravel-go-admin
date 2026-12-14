@@ -61,6 +61,8 @@ Grafana 界面可改中文：头像 → Profile → Preferences → Language →
 4. **看链路**：Explore → Jaeger → Service `laravel-go-admin` → Run query。点开一条：
    根 span 是 HTTP，下面常有 DB / cache 子 span。
 
+![Jaeger 中 GET /login 的瀑布图](../screenshots/otel-jaeger.png)
+
 5. **看曲线**：Dashboards → Laravel Go Admin，时间选 Last 15 minutes。全是 No data
    时先看 http://127.0.0.1:9090/targets ：`host.docker.internal:8000` 应为 UP
    （`app:8000` DOWN 可忽略），再等约 30 秒。
@@ -70,6 +72,8 @@ Grafana 界面可改中文：头像 → Profile → Preferences → Language →
 ### 读看板
 
 看板 `Laravel Go Admin`（`docker/observability/grafana/dashboards/app.json`）四个面板：
+
+![Grafana Laravel Go Admin 看板](../screenshots/otel-grafana.png)
 
 | 面板 | 看什么 | 怎么读 |
 |------|--------|--------|
@@ -278,7 +282,10 @@ docker compose -f docker-compose.observability.yml ps
 | `401 Unauthorized` | token 不一致 | 对齐 `.env` 与 `docker/observability/metrics_token` |
 | `connection refused` | Go 未起或端口不是 8000 | 启动服务并核对端口 |
 
-`host.docker.internal:8000` = 宿主机 Go；`app:8000` = Compose 内 Go。有一个 UP 即可。
+`host.docker.internal:8000` = 宿主机 Go；`app:8000` = Compose 内 Go。有一个 UP 即可
+（仅宿主机跑应用时，host UP + compose DOWN 是正常的）：
+
+![Prometheus Targets：host UP、app DOWN](../screenshots/otel-prom-targets.png)
 
 ### 3. Grafana 面板 No data
 

@@ -69,6 +69,8 @@ Grafana UI language: avatar → Profile → Preferences → Language.
 4. **Read traces**: Explore → Jaeger → Service `laravel-go-admin` → Run query.
    Open one: root span is HTTP; DB / cache child spans are common underneath.
 
+![Jaeger waterfall for GET /login](./screenshots/otel-jaeger.png)
+
 5. **Read charts**: Dashboards → Laravel Go Admin, time range Last 15 minutes.
    If everything is No data, check http://127.0.0.1:9090/targets first —
    `host.docker.internal:8000` should be UP (`app:8000` DOWN is fine), then wait
@@ -80,6 +82,8 @@ Habit: **chart spike → note the time → Explore/Jaeger with the same range**.
 
 Dashboard `Laravel Go Admin`
 (`docker/observability/grafana/dashboards/app.json`) has four panels:
+
+![Grafana Laravel Go Admin dashboard](./screenshots/otel-grafana.png)
 
 | Panel | Shows | How to read |
 |-------|-------|-------------|
@@ -297,7 +301,10 @@ Open http://127.0.0.1:9090/targets:
 | `401 Unauthorized` | Token mismatch | Align `.env` and `docker/observability/metrics_token` |
 | `connection refused` | Go not up or not on 8000 | Start the app and check the port |
 
-`host.docker.internal:8000` = host Go; `app:8000` = Compose Go. One UP is enough.
+`host.docker.internal:8000` = host Go; `app:8000` = Compose Go. One UP is enough
+(host UP + compose DOWN is normal when the app runs on the host only):
+
+![Prometheus targets: host UP, app DOWN](./screenshots/otel-prom-targets.png)
 
 ### 3. Grafana panels show No data
 
