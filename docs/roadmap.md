@@ -37,7 +37,7 @@
 - Announcements, workspace logo / watermark, Stripe add-ons / invoices / tax
 - Scheduled tasks page; `/healthz` `/readyz` `/metrics`; Sentry + OTEL; discoverable passkeys
 - SMS (Aliyun / Tencent / Twilio): gateway + login/reset flags and alert numbers in Settings; login and reset codes, alerts
-- Visitor orders; billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
+- Visitor orders (console list pages by cursor; the match count is deferred, counted on the first page and reused by later pages of the same filters); billing renewal via payment products; refunds admin + wallet ledger (debits only on confirmed refunds)
 - Aliyun OSS / Tencent COS disks; Reverb docs; CSV export/import progress via `events.CsvJobUpdated` (live props + poll fallback; safe when broadcast is off); `openapi:sdk`; `plugin:install` / `remove` / `sign` / `verify` with optional signature enforcement
 - Statement match UI (`/payments/statements`): download a channel bill for a day and pair rows with local payments/refunds (matched / amount or status mismatch / channel-only / local-only)
 - Static plugin catalog ([docs/plugins-catalog.md](plugins-catalog.md)); no hosted marketplace / public SDK
@@ -96,6 +96,7 @@ Productivity:
 ## Later (only if needed)
 
 - One account in several workspaces (intl SaaS, L): one email joins many tenants and switches between them; needs identity across tenant databases, so assess before starting
+- Capped list counts: when one tenant's orders reach tens of millions and the first-page `count(*)` takes seconds, count at most 10,000 matches (`select count(*) from (select 1 … limit 10001)`) and show "10,000+"; other cursor lists can take the same count
 - 商品目录: add a goods catalog only if a tenant must run an in-console shop
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows

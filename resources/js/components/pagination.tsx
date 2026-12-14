@@ -7,23 +7,32 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { CursorPaginator, Paginator, SharedProps } from '@/types';
 
-export function Pagination<T>({ paginator }: { paginator: Paginator<T> | CursorPaginator<T> }) {
+/** `total` is a cursor list's separately counted matches; undefined while a deferred count loads. */
+export function Pagination<T>({ paginator, total }: { paginator: Paginator<T> | CursorPaginator<T>; total?: number }) {
     return 'links' in paginator ? (
         <NumberedPagination paginator={paginator} />
     ) : (
-        <CursorPagination paginator={paginator} />
+        <CursorPagination paginator={paginator} total={total} />
     );
 }
 
-/** Previous and next only: log tables grow without bound, so they never count or skip rows. */
-function CursorPagination<T>({ paginator }: { paginator: CursorPaginator<T> }) {
+/** Previous and next only: cursor lists never skip rows, so they can't jump to a page. */
+function CursorPagination<T>({ paginator, total }: { paginator: CursorPaginator<T>; total?: number }) {
     const t = useT();
-    if (!paginator.prev_page_url && !paginator.next_page_url) return null;
+    const paged = Boolean(paginator.prev_page_url || paginator.next_page_url);
+    if (!paged && total === undefined) return null;
 
     return (
-        <div className="flex justify-end gap-2">
-            <PageLink href={paginator.prev_page_url}>{t('Previous')}</PageLink>
-            <PageLink href={paginator.next_page_url}>{t('Next')}</PageLink>
+        <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                {total === undefined ? null : t('{total} total', { total })}
+            </p>
+            {paged ? (
+                <div className="flex gap-2">
+                    <PageLink href={paginator.prev_page_url}>{t('Previous')}</PageLink>
+                    <PageLink href={paginator.next_page_url}>{t('Next')}</PageLink>
+                </div>
+            ) : null}
         </div>
     );
 }

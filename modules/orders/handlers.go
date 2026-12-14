@@ -1,6 +1,7 @@
 package orders
 
 import (
+	"context"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -25,26 +26,32 @@ func (q *IndexQuery) Rules() validation.Rules {
 	)
 }
 
+func (q *IndexQuery) query(ctx context.Context) *model.Builder[Order] {
+	query := model.Query[Order]()
+	if term := strings.TrimSpace(q.Q); term != "" {
+		query = queryutil.WhereStartsWith(ctx, query, term, "number")
+	}
+	if q.Status != "" {
+		query = query.Where("status", "=", q.Status)
+	}
+	return query
+}
+
 func Index(r *web.Request) *web.Response {
 	q, err := r.Query[IndexQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[Order]().OrderByDesc("id")
-	term := strings.TrimSpace(q.Q)
-	if term != "" {
-		query = queryutil.WhereStartsWith(r, query, term, "number")
-	}
-	if q.Status != "" {
-		query = query.Where("status", "=", q.Status)
-	}
-	orders, err := query.Paginate(r, queryutil.Page(r, 15))
+	orders, err := q.query(r).OrderByDesc("id").CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
 	return inertia.Render("admin/orders/Index", inertia.Props{
 		"orders": orders.WithQueryString(),
-		"q":      term,
+		"total": queryutil.CursorTotal(r, "orders", func(ctx context.Context) (int, error) {
+			return q.query(ctx).Count(ctx)
+		}),
+		"q":      strings.TrimSpace(q.Q),
 		"status": q.Status,
 	})
 }

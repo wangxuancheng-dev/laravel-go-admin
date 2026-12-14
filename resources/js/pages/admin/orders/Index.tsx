@@ -13,7 +13,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { Paginator } from '@/types';
+import type { CursorPaginator } from '@/types';
 
 type Order = {
     id: number;
@@ -48,10 +48,13 @@ const statusVariant = {
 
 export default function OrdersIndex({
     orders,
+    total,
     q = '',
     status = '',
 }: {
-    orders: Paginator<Order>;
+    orders: CursorPaginator<Order>;
+    /** Deferred: undefined until the count returns. */
+    total?: number;
     q?: string;
     status?: string;
 }) {
@@ -165,7 +168,7 @@ export default function OrdersIndex({
                     loading={list.pending}
                     empty={listEmptyMessage(t, list, { empty: t('No orders.') })}
                 />
-                <Pagination paginator={orders} />
+                <Pagination paginator={orders} total={total} />
             </div>
         </Page>
     );

@@ -1,7 +1,11 @@
 package feature_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/url"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/modules/orders"
 	"app/modules/payments"
@@ -224,9 +229,9 @@ func TestAdminListsAndCancelsOrders(t *testing.T) {
 	as := client.ActingAs(&admin)
 	as.Get("/orders").AssertOK().
 		AssertInertia("admin/orders/Index").
-		AssertProp("orders.total", 2)
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("orders.data", 2) })
 	as.Get("/orders?status=paid").AssertOK().
-		AssertProp("orders.total", 1).
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("orders.data", 1) }).
 		AssertProp("orders.data.0.number", paidOrder.Order.Number)
 	as.Get("/orders?q="+pending.Order.Number[:8]).AssertOK().
 		AssertProp("orders.data.0.number", pending.Order.Number)
@@ -244,6 +249,86 @@ func TestAdminListsAndCancelsOrders(t *testing.T) {
 
 	other := userWith(t, client, "other@example.com", "articles.view")
 	client.ActingAs(&other).Get("/orders").AssertForbidden()
+}
+
+func TestAdminOrdersPageByCursorAndCountTheirFilter(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	for i := range 40 {
+		status := orders.StatusPaid
+		if i%2 == 1 {
+			status = orders.StatusPending
+		}
+		order := orders.Order{Number: fmt.Sprintf("T%04d", i), Currency: "cny", Status: status}
+		if err := model.Create(client.Context(), &order); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&admin)
+
+	as.Get("/orders").AssertOK().AssertDeferred("total").
+		LoadDeferredProps().AssertProp("total", 40)
+	as.Get("/orders?status=pending&q=T001").AssertOK().
+		LoadDeferredProps().AssertProp("total", 5)
+
+	first := as.Get("/orders?status=paid").AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("orders.data", 15)
+			props.Missing("orders.total")
+			props.Equals("orders.data.0.number", "T0038")
+			props.Where[string]("orders.next_page_url", func(next string) bool {
+				return strings.Contains(next, "status=paid") && strings.Contains(next, "cursor=")
+			})
+		})
+
+	next := first.Prop[string]("orders.next_page_url")
+	as.Get(next).AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("orders.data", 5)
+			props.Equals("orders.data.0.number", "T0008")
+			props.Equals("orders.data.4.status", orders.StatusPaid)
+			props.Equals("orders.next_page_url", nil)
+		})
+
+	// The browser keeps the first page's count under a key for its filters:
+	// later pages reuse it, while the first page and other filters count again.
+	const kept = "orders.total?status=paid"
+	if !counts(t, as, "/orders?status=paid", kept) {
+		t.Error("the first page reused a kept count")
+	}
+	if counts(t, as, next, kept) {
+		t.Error("a later page counted again although the browser kept the count")
+	}
+	if !counts(t, as, "/orders?status=pending", kept) {
+		t.Error("another filter reused the count kept for status=paid")
+	}
+}
+
+// counts makes an Inertia visit by a browser that holds the once prop kept,
+// and reports whether the page asks it to load the order count.
+func counts(t *testing.T, as *laraveltest.Client, path, kept string) bool {
+	t.Helper()
+	var full struct {
+		Version string `json:"version"`
+	}
+	match := regexp.MustCompile(`(?s)data-page[^>]*>(.*?)</script>`).FindStringSubmatch(as.Get(path).Body)
+	if match == nil {
+		t.Fatalf("%s: no Inertia page", path)
+	}
+	if err := json.Unmarshal([]byte(match[1]), &full); err != nil {
+		t.Fatal(err)
+	}
+	res := as.WithHeader("X-Inertia", "true").
+		WithHeader("X-Inertia-Version", full.Version).
+		WithHeader("X-Inertia-Except-Once-Props", kept).
+		Get(path).AssertOK()
+	var page struct {
+		DeferredProps map[string][]string `json:"deferredProps"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &page); err != nil {
+		t.Fatalf("%s: %v: %s", path, err, res.Body)
+	}
+	return slices.Contains(page.DeferredProps["default"], "total")
 }
 
 func publicOrderStatus(t *testing.T, client *laraveltest.Client, number string) string {

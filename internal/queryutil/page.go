@@ -1,6 +1,9 @@
 package queryutil
 
 import (
+	"context"
+
+	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/web"
 )
@@ -18,4 +21,15 @@ func Page(r *web.Request, size int) pagination.Page {
 		page.Number = last
 	}
 	return page
+}
+
+// CursorTotal is a cursor list's match count as a deferred prop. Counting
+// reads every matching row, so the first page counts and the browser keeps
+// the number for later pages of the same query string; any other filter is
+// another key and counts again. name keeps lists apart, such as "orders".
+func CursorTotal(r *web.Request, name string, count func(context.Context) (int, error)) *inertia.Prop {
+	filters := r.URL.Query()
+	first := filters.Get("cursor") == ""
+	filters.Del("cursor")
+	return inertia.Defer(count).As(name + ".total?" + filters.Encode()).Fresh(first)
 }
