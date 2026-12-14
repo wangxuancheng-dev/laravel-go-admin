@@ -4,25 +4,122 @@ Errors (`SENTRY_DSN`), traces (`OTEL_*`), and Prometheus metrics (`/metrics`)
 are env-only. Leave them empty until a collector exists; an empty OTLP endpoint
 records no spans.
 
-This guide covers a **local stack that mirrors production shape** (OTLP collector
-UI + Prometheus + Grafana), then the production checklist. Framework detail for
-span names and sampling lives in the installed `tracing.md`.
-
-## What each piece is for
+This guide: **新手上手** (how to read the UIs) → **Local stack** (env + Compose) →
+**Production** → **排查手册** (when something is empty or wrong). Framework span
+names and sampling: installed `tracing.md`. There is **no video** in this repo.
 
 | Signal | Config | Local UI | Production |
 |--------|--------|----------|------------|
-| Traces | `OTEL_EXPORTER_OTLP_ENDPOINT` | Jaeger `http://127.0.0.1:16686` (also Grafana → Explore → Jaeger) | Jaeger / Grafana Tempo / Sentry OTLP |
-| Metrics | App serves `/metrics` | Grafana `http://127.0.0.1:3300` (admin/admin) | Prometheus scrape + Grafana; protect with `METRICS_TOKEN` |
-| Errors | `SENTRY_DSN` | — (Sentry cloud or self-hosted) | Same; separate from traces |
+| Traces | `OTEL_EXPORTER_OTLP_ENDPOINT` | Jaeger `http://127.0.0.1:16686`；Grafana → Explore → Jaeger | Jaeger / Tempo / Sentry OTLP |
+| Metrics | App `/metrics` | Grafana Dashboards → **Laravel Go Admin**（`admin`/`admin`） | Prometheus scrape + Grafana；`METRICS_TOKEN` |
+| Errors | `SENTRY_DSN` | Sentry cloud / self-hosted | Same；与 traces 分开 |
 
 Console **Dashboard** pages are product UI, not an APM board.
 
+Grafana 端口：Compose 默认宿主机 **`3300`**（`GRAFANA_PORT` 可改）。若 Docker 映射是
+`3000:3000`，则打开 `http://127.0.0.1:3000`。以
+`docker compose -f docker-compose.observability.yml ps` 为准。
+
+---
+
+## 新手上手
+
+目标：先看到链路和曲线，再学会「看板异常 → 下钻一条 trace」。
+
+### 看什么去哪
+
+| 我想看… | 去哪 | 怎么找 |
+|---------|------|--------|
+| 某次请求慢在哪一步 | Explore → **Jaeger**，或 http://127.0.0.1:16686 | Service `laravel-go-admin`；Min Duration 可填 `200ms` |
+| 某次 5xx / 任务失败的瀑布图 | 同上 | Tags `error=true`，点开红色那条 |
+| HTTP QPS、哪些路由最忙、有没有 5xx | Dashboards → **Laravel Go Admin** | 见下方 [读看板](#读看板) |
+| 队列是否积压 | 同一看板 `Queue jobs` | `pending` / `reserved` 是否持续升高 |
+| 哪个队列永久失败了多少次 | Explore → **Prometheus** | `rate(queue_jobs_failed_total[5m])`（按 `queue` 分线） |
+| 失败任务清单（名、队列、错误原文） | 控制台 **Failed jobs** | 比看板更适合定位「哪一个」 |
+| 邮件有没有发出、卡在哪 | Explore → **Jaeger** | Operation 搜 `mail.send`；细节见 [邮件发送排查](#9-邮件发送排查) |
+
+**易混：** 看板 **Queue jobs ≠ 队列失败**（只反映积压）。失败用
+`queue_jobs_failed_total`、错误 span 或 Failed jobs 页。
+
+Grafana 界面可改中文：头像 → Profile → Preferences → Language → 中文（简体）。
+**面板标题**写在看板 JSON 里，不会自动翻译。
+
+### 五分钟跑通
+
+1. **起采集栈**（可与主 Compose 并存）：
+
+   ```powershell
+   docker compose -f docker-compose.observability.yml up -d
+   docker compose -f docker-compose.observability.yml ps
+   ```
+
+2. **应用导出**（宿主机 `laravel dev` / `serve`）：`.env` 里设
+   `OTEL_SERVICE_NAME=laravel-go-admin`、
+   `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`、
+   `OTEL_SDK_DISABLED=false`，以及与 `docker/observability/metrics_token` 一致的
+   `METRICS_TOKEN`。改完重启 Web；保持 `queue:work` 在跑（`laravel dev` 已带）。
+   完整说明：[Local stack](#local-stack)。
+
+3. **真实流量**：登录控制台，点几个列表页。不要只跑 `go test`（测试会关掉追踪）。
+
+4. **看链路**：Explore → Jaeger → Service `laravel-go-admin` → Run query。点开一条：
+   根 span 是 HTTP，下面常有 DB / cache 子 span。
+
+5. **看曲线**：Dashboards → Laravel Go Admin，时间选 Last 15 minutes。全是 No data
+   时先看 http://127.0.0.1:9090/targets ：`host.docker.internal:8000` 应为 UP
+   （`app:8000` DOWN 可忽略），再等约 30 秒。
+
+日常习惯：**曲线突变 → 记下时间 → Explore/Jaeger 用同一时间范围下钻**。
+
+### 读看板
+
+看板 `Laravel Go Admin`（`docker/observability/grafana/dashboards/app.json`）四个面板：
+
+| 面板 | 看什么 | 怎么读 |
+|------|--------|--------|
+| **HTTP request rate** | 每秒请求数，按 HTTP status | `5xx` 突起 = 服务端出错时段；`404` 多 = 路由/链接问题 |
+| **HTTP requests by route** | 最热的 method + 路由 | 找「谁把流量打满」；和慢 trace 对照路由名 |
+| **Queue jobs** | 各队列 `pending` / `delayed` / `reserved` | 积压；**不是**失败次数 |
+| **Tenants by status** | 租户数量（开了多租户才有意义） | 例如 `ready` 是否突然变少 |
+
+时间范围先用 Last 15 minutes / 1 hour；刷新可开 10s。数值很小（如 0.04 req/s）
+时曲线仍算「有数据」，不是 No data。
+
+### 找慢请求与报错
+
+**从曲线到一条请求（推荐）：**
+
+1. 看板里看到某时刻 5xx 升高或某路由突增，记住时间。
+2. Explore → **Jaeger**，时间范围对齐该时段，Service `laravel-go-admin`。
+3. 报错：Tags `error=true`。慢请求：在 Jaeger UI 填 Min Duration `200ms`，或在
+   结果里按 Duration 排序，打开最长的一条。
+4. 瀑布图里**横条最长**的子 span 就是主要耗时（常见：慢 SQL、出站 HTTP、邮件）。
+
+**多租户过滤（可选）：** Tags 可用 `console=platform`、`tenant.code=…`、
+`tenant.id=…`。
+
+**N+1：** 同一次请求里，同一个 SQL 的 span 重复很多次。
+
+**队列失败（认队列 / 认任务）：**
+
+| 你要知道 | 看 |
+|----------|-----|
+| 哪个队列 | span 标签 `messaging.destination.name`，或 PromQL 的 `queue` |
+| 哪个任务 | span Operation（如 `app/jobs.DeliverWebhook`），或 Failed jobs 的 Name |
+| 错误原文 | Failed jobs 页，或应用 error 日志里的 `attempt` |
+
+更深步骤：[队列任务失败](#5-队列任务失败)。
+
+自定义 span：`tracing.Start(ctx, …)`（把 request / command / job 的 ctx 往下传）。
+多租户时 HTTP/任务 span 带 `console`；租户侧还有 `tenant.id` / `tenant.code`。
+指标故意不加 per-tenant 标签（控制基数）。
+
+---
+
 ## Local stack
 
-Compose file: [`docker-compose.observability.yml`](../docker-compose.observability.yml).
-It does **not** replace [`docker-compose.yml`](../docker-compose.yml); start it
-beside a host binary or merge it with the main stack.
+Compose: [`docker-compose.observability.yml`](../docker-compose.observability.yml).
+It does **not** replace [`docker-compose.yml`](../docker-compose.yml).
 
 ### 1. Start collectors
 
@@ -33,16 +130,16 @@ docker compose -f docker-compose.observability.yml up -d
 | Service | Port |
 |---------|------|
 | Jaeger UI | http://127.0.0.1:16686 |
-| OTLP HTTP | `127.0.0.1:4318` (framework appends `/v1/traces`) |
+| OTLP HTTP | `127.0.0.1:4318`（framework 会拼 `/v1/traces`） |
 | Prometheus | http://127.0.0.1:9090 |
-| Grafana | http://127.0.0.1:3300 (user `admin` / password `admin`; override port with `GRAFANA_PORT`, credentials with `GF_SECURITY_ADMIN_USER` / `GF_SECURITY_ADMIN_PASSWORD`) |
+| Grafana | 默认 http://127.0.0.1:3300（`admin`/`admin`；`GRAFANA_PORT` / 映射以 `ps` 为准） |
 
-Stop with `docker compose -f docker-compose.observability.yml down`.
-Add `-v` only if you want to wipe Prometheus/Grafana volumes.
+Stop: `docker compose -f docker-compose.observability.yml down`。加 `-v` 会清空
+Prometheus/Grafana 卷。
 
 ### 2. Point the app at them
 
-In `.env` (host binary or IDE run on port 8000):
+Host binary / IDE on port 8000 — `.env`:
 
 ```ini
 OTEL_SERVICE_NAME=laravel-go-admin
@@ -57,13 +154,12 @@ OTEL_SDK_DISABLED=false
 METRICS_TOKEN=local-metrics-token
 ```
 
-Restart the web process (and `queue:work` if you want job spans). Feature tests
-force `OTEL_SDK_DISABLED=true`; they will not export.
+Restart web (and `queue:work` for job spans). Feature tests force
+`OTEL_SDK_DISABLED=true` and do not export.
 
-Prometheus scrapes `host.docker.internal:8000/metrics` (host app) and
-`app:8000/metrics` (Compose app). Whichever is up wins; the other target stays
-down without breaking scrapes. Keep `docker/observability/metrics_token` in sync
-with `METRICS_TOKEN` (or leave both empty and disable scrape auth).
+Prometheus scrapes `host.docker.internal:8000/metrics` and `app:8000/metrics`.
+One UP is enough. Keep `docker/observability/metrics_token` in sync with
+`METRICS_TOKEN` (or leave both empty and disable scrape auth).
 
 ### 3. Optional: main Compose + observability together
 
@@ -71,41 +167,21 @@ with `METRICS_TOKEN` (or leave both empty and disable scrape auth).
 docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
 ```
 
-Give the app/queue containers the same OTEL settings via `.env`, but use the
-Docker DNS name so traffic stays on the compose network:
+App/queue on the Compose network should use:
 
 ```ini
 OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
 OTEL_SERVICE_NAME=laravel-go-admin
 ```
 
-### 4. Exercise and read
+Then follow [新手上手](#新手上手).
 
-1. Hit a few console pages or APIs that query the DB (login, list views).
-2. **Traces:** Jaeger → Search → Service `laravel-go-admin` → Find Traces. Open
-   one request: expect the HTTP root span with child DB / cache / outgoing HTTP
-   spans. Or Grafana → Explore → Jaeger.
-3. **Metrics:** Grafana → Dashboards → Laravel Go Admin (provisioned). Or
-   Prometheus → Graph → `rate(http_requests_total[1m])`.
-4. **Failed spans (optional):** trigger one real 5xx, failed command, or failed
-   job, then look for the red/error span; revert afterward. No need to leave
-   intentional sleeps or broken handlers in the tree.
-
-Custom app spans: `tracing.Start(ctx, …)` from the framework (pass the request /
-command / job context down so children nest).
-
-With tenancy on, HTTP and job spans get `console=platform|tenant`. Tenant-host
-and tenant-job spans also set `tenant.id` / `tenant.code`. Platform handlers that
-`Enter` a workspace keep `console=platform` and only add the tenant refs, so you
-can still tell platform traffic from tenant-host traffic. `EachTenant` opens a
-child span per workspace instead of overwriting one parent. Metrics stay without
-per-tenant labels on purpose (cardinality).
+---
 
 ## Production reference
 
-Same topology as local: app exports OTLP → collector; Prometheus scrapes
-`/metrics`; Grafana (or Sentry) for people. Differences are auth, sampling, and
-network exposure.
+Same shape as local: app → OTLP collector; Prometheus scrapes `/metrics`;
+Grafana or Sentry for people. Differences: auth, sampling, exposure.
 
 ### Traces
 
@@ -116,13 +192,11 @@ OTEL_TRACES_SAMPLER=parentbased_traceidratio
 OTEL_TRACES_SAMPLER_ARG=0.1
 ```
 
-- Sample in production (~10% above). Full volume only in staging when debugging.
-- Prefer a collector (Grafana Alloy / OpenTelemetry Collector) in front of
-  Tempo/Jaeger rather than shipping every app replica straight to a SaaS URL when
-  you need buffering and tail sampling.
-- Sentry traces: set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` +
-  `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (framework `tracing.md`), and `SENTRY_DSN`
-  for issues — two pipelines.
+- Sample in production (~10%). Full volume only when debugging staging.
+- Prefer Alloy / OTel Collector in front of Tempo/Jaeger for buffering and tail
+  sampling.
+- Sentry traces: `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` +
+  `OTEL_EXPORTER_OTLP_TRACES_HEADERS`（见 `tracing.md`），issues 用 `SENTRY_DSN`。
 
 ### Metrics
 
@@ -130,9 +204,8 @@ OTEL_TRACES_SAMPLER_ARG=0.1
 METRICS_TOKEN=long-random-secret
 ```
 
-Scrapers must send `Authorization: Bearer <token>`. Do not publish `/metrics` on
-the public internet without the token (or scrape only on a private network /
-sidecar). Example Prometheus job:
+Scrapers send `Authorization: Bearer <token>`. Do not expose `/metrics` publicly
+without the token. Example:
 
 ```yaml
 scrape_configs:
@@ -146,28 +219,29 @@ scrape_configs:
       - targets: ['app.internal:8000']
 ```
 
-Series the app exposes: `http_requests_total`, `queue_jobs`, `tenants` (when
-tenancy is on). Gauges refresh about every 30s in the server process.
+Series include `http_requests_total`, `queue_jobs`, `queue_jobs_failed_total`,
+`queue_failed_jobs`, `tenants` (when tenancy is on). Gauges refresh ~30s in the
+server process.
 
 ### Health (orchestrators, not APM)
 
 | Path | Role |
 |------|------|
 | `/up`, `/healthz` | Liveness |
-| `/readyz` | Ready when DB / queue / storage checks pass (no error details; the platform's **System check** shows them) |
+| `/readyz` | Ready when DB / queue / storage checks pass（细节在平台 System check） |
 
-These sit outside console auth and IP allowlists. See `.env.example`.
+Outside console auth and IP allowlists. See `.env.example`.
 
 ### Sizing
 
-`docker-compose.observability.yml` defaults are sized for a **minimal 2C4G host**
-(running web + `queue:work` + scheduler, with Postgres and Redis external):
+Defaults target a **minimal 2C4G** host (web + `queue:work` + scheduler; Postgres
+and Redis external):
 
-| Host spec | Observability stack | Key adjustments |
-|-----------|---------------------|-----------------|
-| **2C4G (default)** | Prometheus (`512m`), Grafana (`512m`), Alertmanager (`128m`); Jaeger (`512m`) optional | Keep `retention.time=7d`; skip `jaeger` unless debugging (`up -d prometheus alertmanager grafana`), or sample at `0.05`–`0.1`; enable 1–2 GB swap |
-| **4C8G** | All four services | Raise Prometheus `mem_limit` to `1g` and `retention.time=15d`; sample traces at `0.1` |
-| **8C16G+ / multi-node** | Separate monitoring host or managed SaaS | Move Prometheus/Grafana/Tempo/Jaeger off app nodes; put an OTel Collector in front for buffering and tail sampling |
+| Host | Stack | Notes |
+|------|-------|-------|
+| **2C4G** | Prometheus/Grafana `512m`，Alertmanager `128m`；Jaeger 可选 | `retention.time=7d`；不查链路可停 jaeger；采样 `0.05`–`0.1`；建议 1–2G swap |
+| **4C8G** | 四件套 | Prometheus `1g`，`retention.time=15d`，采样 `0.1` |
+| **8C16G+** | 独立监控机或托管 | 监控与业务分离；前置 OTel Collector |
 
 ### Checklist
 
@@ -175,11 +249,13 @@ These sit outside console auth and IP allowlists. See `.env.example`.
 - [ ] `OTEL_TRACES_SAMPLER` set for production load
 - [ ] `METRICS_TOKEN` set; scrape only from trusted network
 - [ ] Grafana/Sentry access controlled; local `admin`/`admin` never reused
-- [ ] Separate processes still apply: web, `queue:work`, `schedule:run` (see [tenancy production notes](tenancy.md#production-notes))
+- [ ] Separate processes: web, `queue:work`, `schedule:run`（见 [tenancy production notes](tenancy.md#production-notes)）
+
+---
 
 ## 排查手册
 
-按顺序看，遇到现象就跳到对应小节。每一步都先确认上一步通过。
+按现象跳转；每步先确认上一步已通过。日常读数见 [新手上手](#新手上手)。
 
 ### 0. 启动前检查
 
@@ -187,99 +263,110 @@ These sit outside console auth and IP allowlists. See `.env.example`.
 docker compose -f docker-compose.observability.yml ps
 ```
 
-- 三个容器（jaeger、prometheus、grafana）都是 `running`。
-- Grafana 端口以 Docker Desktop 里显示的映射为准（默认 `3300:3000`，`GRAFANA_PORT` 可改；若显示 `3000:3000`，访问 `http://127.0.0.1:3000`）。
-- `.env` 里已配置 `OTEL_SERVICE_NAME`、`OTEL_EXPORTER_OTLP_ENDPOINT`、`OTEL_SDK_DISABLED=false`，并且 `METRICS_TOKEN` 与 `docker/observability/metrics_token` 内容一致。
-- 修改 `.env` 后已重启 Go Web 进程（以及 `queue:work`）。
+- jaeger、prometheus、grafana 均为 `running`。
+- Grafana 端口以映射为准（默认 `3300:3000`；若是 `3000:3000` 则访问 `:3000`）。
+- `.env`：`OTEL_SERVICE_NAME`、`OTEL_EXPORTER_OTLP_ENDPOINT`、`OTEL_SDK_DISABLED=false`；
+  `METRICS_TOKEN` 与 `docker/observability/metrics_token` 一致。
+- 改 `.env` 后已重启 Web 与 `queue:work`。
 
-### 1. Jaeger 里没有 `laravel-go-admin` 服务
+### 1. Jaeger 里没有 `laravel-go-admin`
 
-1. 确认 `OTEL_SDK_DISABLED=false`，且 `OTEL_EXPORTER_OTLP_ENDPOINT` 指向 `http://127.0.0.1:4318`（Go 在宿主机运行）或 `http://jaeger:4318`（Go 在 Compose 容器内运行）。
-2. 必须发真实 HTTP 请求。`go test` 会强制关闭追踪，测试跑完 Jaeger 里不会有数据。
-3. 刷新 Jaeger 页面，Service 下拉框可能需要几秒才出现新服务。
+1. `OTEL_SDK_DISABLED=false`；endpoint 为 `http://127.0.0.1:4318`（宿主机）或
+   `http://jaeger:4318`（Compose 内）。
+2. 必须有真实 HTTP；`go test` 不会导出。
+3. 刷新页面，Service 下拉可能延迟几秒。
 
-### 2. Prometheus 的 Targets 显示 DOWN
+### 2. Prometheus Targets 为 DOWN
 
-打开 `http://127.0.0.1:9090/targets`，看错误信息：
+打开 http://127.0.0.1:9090/targets ：
 
 | 错误 | 原因 | 处理 |
 |------|------|------|
-| `401 Unauthorized` | token 不一致 | 对齐 `.env` 的 `METRICS_TOKEN` 与 `docker/observability/metrics_token` |
-| `connection refused` | Go 服务没启动，或端口不是 8000 | 启动服务，确认监听端口 |
+| `401 Unauthorized` | token 不一致 | 对齐 `.env` 与 `docker/observability/metrics_token` |
+| `connection refused` | Go 未起或端口不是 8000 | 启动服务并核对端口 |
 
-`host.docker.internal:8000` 对应宿主机运行的 Go，`app:8000` 对应 Compose 中的 Go 容器。两个目标只要有一个 UP 就不影响采集，另一个 DOWN 可以忽略。
+`host.docker.internal:8000` = 宿主机 Go；`app:8000` = Compose 内 Go。有一个 UP 即可。
 
-### 3. Grafana 面板全是 No data
+### 3. Grafana 面板 No data
 
-1. 先去 Prometheus（`http://127.0.0.1:9090`）直接查询 `http_requests_total`。查不到，说明问题在采集（回到第 2 节）。
-2. 能查到，再检查 Grafana 面板的数据源是否指向 Prometheus，以及右上角时间范围是否包含数据时段。
-3. 指标在 Go 进程内每 30 秒左右刷新一次，刚启动时需要等一会儿。
+1. Prometheus 查 `http_requests_total`。没有 → 回到第 2 节。
+2. 有数据 → 确认看板数据源是 Prometheus，时间范围盖住采集时段。
+3. 指标约 30s 刷新一次；刚启动请稍等。
+4. `Queue jobs` 全为 0 时可能几乎看不见线，仍算有序列；失败请另查
+   `queue_jobs_failed_total`。
 
-### 4. 用 Jaeger 找慢请求或报错
+### 4. 慢请求 / 报错找不到
 
-- **慢请求**：Service 选 `laravel-go-admin`，Min Duration 填 `200ms`，点 Find Traces，打开耗时最长的一条，看瀑布图里哪根横条最长。
-- **报错**：Tags 填 `error=true`，带红色标记的就是出错的请求或任务。
-- **按端或租户过滤**（开启多租户时）：`console=platform`、`tenant.code=<租户编码>`、`tenant.id=<id>`。
-- **N+1 查询**：同一个 SQL 的 Span 在一次请求里重复出现很多次。
+先按 [找慢请求与报错](#找慢请求与报错)。仍没有：确认该时段确有流量、时间范围对齐、
+Tags 未写错（`error=true` 无空格）。
 
 ### 5. 队列任务失败
 
-1. 确认 `queue:work` 进程在运行。没有它，任务不会执行，Jaeger 里也不会有任务的 span。
-2. 在 Grafana 的 `Queue jobs` 面板看 `queue_jobs`（按 state 区分 pending、delayed、reserved）是否持续积压。再看 `queue_jobs_failed_total`（按队列统计永久失败的任务）和 `queue_failed_jobs`（`failed_jobs` 表当前行数）是否上升。
-3. 在 Jaeger 里 Service 选 `laravel-go-admin`，Tags 填 `error=true`，找到任务对应的 span（红色标记）。租户任务带 `tenant.id`、`tenant.code`，可以按租户过滤。
-4. 框架会为每次失败的队列任务以 `error` 级别写一条日志，包含 `attempt`（第几次尝试）。在应用日志里搜索对应时间的错误，看失败原因。
+| 现象 | 入口 | 含义 |
+|------|------|------|
+| 积压 | 看板 `Queue jobs` → `queue_jobs` | 还在等或正在跑 |
+| 永久失败 | `queue_jobs_failed_total`、`queue_failed_jobs`、Failed jobs 页 | 重试耗尽写入 `failed_jobs` |
 
-### 6. 从 Grafana 定位异常时段，再到 Jaeger
+1. 确认 `queue:work` 在跑，否则没有任务 span。
+2. 失败按队列：Explore → Prometheus → `rate(queue_jobs_failed_total[5m])`。
+3. 单次失败：Explore → Jaeger → `error=true`；看 Operation、
+   `messaging.destination.name`、租户 Tags。
+4. 清单与原文：控制台 Failed jobs；日志里搜对应时间的 error（含 `attempt`）。
 
-1. Grafana 打开 `Laravel Go Admin` 面板，右上角时间范围调到最近 1 小时，或者故障发生的时段。
-2. 先看整体，面板名与 `docker/observability/grafana/dashboards/app.json` 一致：`HTTP request rate`（按 status 拆分，5xx 在这里看）、`HTTP requests by route`（哪个路由流量最大）、`Queue jobs`、`Tenants by status`。哪一项在某个时间点突变，就记下这个时间。
-3. 点左侧 **Explore**，数据源切到 **Jaeger**，时间范围框选同一段，Service 选 `laravel-go-admin`，Tags 填 `error=true`。
-4. 找到具体请求或任务后，按第 4 节（慢请求或报错）或第 5 节（队列任务）下钻。
+### 6. 从看板到 Jaeger（复习）
 
-### 7. 数据量太大或机器变卡
+1. 看板框住异常时段。
+2. Explore → Jaeger，同一时间，Service `laravel-go-admin`，需要时 Tags `error=true`。
+3. 下钻后对照第 4 / 5 节。
 
-- 本地可以先 `docker compose -f docker-compose.observability.yml stop jaeger` 停掉 Jaeger，需要时再启动。
-- 生产环境必须设置采样：`OTEL_TRACES_SAMPLER=parentbased_traceidratio`，`OTEL_TRACES_SAMPLER_ARG=0.1`。
+### 7. 机器卡或数据太多
 
-### 8. 常用查询速查
+- 本地：`docker compose -f docker-compose.observability.yml stop jaeger`，需要再起。
+- 生产：必须采样，`OTEL_TRACES_SAMPLER=parentbased_traceidratio`，
+  `OTEL_TRACES_SAMPLER_ARG=0.1`。
 
-| 目的 | 查询（Prometheus） |
+### 8. 常用 Prometheus 查询
+
+Explore → **Prometheus**（或 http://127.0.0.1:9090 → Graph）：
+
+| 目的 | 查询 |
 |------|------|
-| 请求速率 | `rate(http_requests_total[1m])` |
-| 指标是否采集到 | `http_requests_total` |
+| 请求速率（按状态） | `sum by (status) (rate(http_requests_total[1m]))` |
+| 是否采到指标 | `http_requests_total` |
 | 队列积压 | `queue_jobs` |
-| 队列永久失败（按队列） | `rate(queue_jobs_failed_total[5m])` |
-| `failed_jobs` 表行数 | `queue_failed_jobs` |
-| 租户数量（按 status） | `tenants` |
+| 永久失败（按队列） | `rate(queue_jobs_failed_total[5m])` |
+| 只看 default 队列失败 | `rate(queue_jobs_failed_total{queue="default"}[5m])` |
+| 失败表行数 | `queue_failed_jobs` |
+| 租户数 | `tenants` |
 
 ### 9. 邮件发送排查
 
-后台配置的邮箱（租户自定义 SMTP、平台 SMTP 账号）和 `MAIL_MAILER` 都会产生追踪数据，但表现不同：
-
 | 发送来源 | `mail.send` span | `mail sent` 日志 | HTTP 子 span |
-|------|------|------|------|
-| 租户自定义 SMTP（`mailer=workspace`） | 有 | 有 | 无（SMTP 直连 TCP） |
-| 平台后台 SMTP 账号（`mailer=platform`） | 有 | 有 | 无 |
-| 回退到 `MAIL_MAILER`（如 `resend`、`ses`） | 有，嵌套在外层 span 下 | 每层各一条 | Resend/SES 有 |
-| 后台「发送测试邮件」按钮 | 无 | 无 | 无（直接调用传输层） |
+|----------|------------------|------------------|--------------|
+| 租户自定义 SMTP（`mailer=workspace`） | 有 | 有 | 无（SMTP TCP） |
+| 平台 SMTP 账号（`mailer=platform`） | 有 | 有 | 无 |
+| 回退 `MAIL_MAILER`（resend / ses 等） | 有（可嵌套） | 每层各一条 | 常有 |
+| 后台「发送测试邮件」 | 无 | 无 | 无（直连传输层） |
 
-1. **先确认日志级别。** `mail sent` 是 `debug` 级别，`.env` 默认 `LOG_LEVEL=info` 看不到。排查时临时改成 `LOG_LEVEL=debug`，用完改回。
-2. **在 Jaeger 里找邮件。** Operation 搜 `mail.send`，Tags 填 `mail.mailer=workspace` 或 `mail.mailer=platform`。用 `mail.message.id` 可以把 span 和日志对应起来。
-3. **看不到是哪台 SMTP 服务器。** span 和日志只记录 `workspace` 或 `platform`，不记录主机名。服务器失败的原因要查数据库里的 `last_error`，或者应用错误日志里的 `laravel.Report` 记录。
-4. **测试邮件不在追踪里。** 「发送测试邮件」直接调用传输层，不经过框架的邮件管道，所以没有 `mail.send` span。要验证它是否成功，看页面上的提示即可。
+1. `mail sent` 是 **debug** 日志；默认 `LOG_LEVEL=info` 看不到，排查时临时改
+   `debug`。
+2. Jaeger：Operation `mail.send`；Tags `mail.mailer=workspace|platform`；用
+   `mail.message.id` 对照日志。
+3. span/日志不暴露 SMTP 主机名；失败看库里的 `last_error` 或 `laravel.Report`。
+4. 「测试邮件」成功与否只看页面提示，不进追踪。
 
 ### 10. 收尾
-
-排查完后：
 
 ```powershell
 docker compose -f docker-compose.observability.yml down
 ```
 
-只有删除数据卷时才加 `-v`，它会清空 Prometheus 和 Grafana 的历史数据。
+只有要清空历史时才加 `-v`。
+
+---
 
 ## Related
 
-- [security.md § Observability](security.md#observability) — short production recipe
+- [security.md § Observability](security.md#observability) — production recipe
 - [plugins-catalog.md](plugins-catalog.md) — Sentry plugin
-- Framework docs: `tracing.md`, logging Sentry section
+- Framework: `tracing.md`；logging 中的 Sentry 小节
