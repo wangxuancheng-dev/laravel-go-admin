@@ -13,6 +13,20 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 
 A visitor-facing feature never calls `/api/v1`: a token in the browser is a staff credential anyone can copy, and every page view would spend the tenant's quota. Its customers are not `users` either (they would count against the plan's user limit); a module that needs customer sign-in keeps its own accounts. Public routes expose only what may be public, cache what they can with `tenancy.Cache`, and never write staff data.
 
+## Public pay and visitor APIs
+
+On the **tenant** host (not the platform), enabled collect methods are exposed without staff auth. They sit outside the IP allowlist and the plan's `/api/v1` quota; each group is rate-limited (~60–120 requests a minute per IP). Deep detail: [modules.md](modules.md) (payments / orders).
+
+| Surface | Path | Role |
+|---------|------|------|
+| Pay page | `GET /pay` | Inertia form: pick an enabled collect method, amount, optional bank |
+| Methods | `GET /api/public/v1/payments/methods` | JSON list of enabled collect methods |
+| Collect | `POST /api/public/v1/payments/collect` | Start a collect payment (channel params / redirect URL in the response) |
+| Create order | `POST /api/public/v1/orders` | Store an order then open collect (`source`, `source_id`, whole-unit `amount`, optional `metadata`) |
+| Order status | `GET /api/public/v1/orders/{number}` | Report order / payment status |
+
+Channel payout and refunds stay on staff console routes. Provider callbacks use `/payments/{provider}/notify` (`Module.OpenWeb`), not `/api/public/v1`.
+
 ## Versioning
 
 | Path | Role |

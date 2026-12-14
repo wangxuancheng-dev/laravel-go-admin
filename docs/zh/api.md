@@ -13,6 +13,20 @@
 
 面向访客的功能**绝不**调用 `/api/v1`：浏览器里的令牌是员工凭证，任何人可复制，且每次页面浏览都会消耗租户配额。其客户也不是 `users`（会计入计划用户数上限）；需要客户登录的模块维护自有账户。公开路由只暴露可公开内容，能用 `tenancy.Cache` 则缓存，且绝不写入员工数据。
 
+## 公开支付与访客 API
+
+在**租户**主机上（非平台），已启用的收款方式无需员工认证即可访问。它们在 IP 白名单与计划的 `/api/v1` 配额之外；各组约每 IP 每分钟 60–120 次限流。细节见 [modules.md](modules.md)（支付 / 订单）。
+
+| 面 | 路径 | 作用 |
+|---------|------|------|
+| 支付页 | `GET /pay` | Inertia 表单：选已启用收款方式、金额、可选银行 |
+| 收款方式 | `GET /api/public/v1/payments/methods` | 已启用收款方式的 JSON 列表 |
+| 发起收款 | `POST /api/public/v1/payments/collect` | 创建收款支付（响应含渠道参数 / 跳转 URL） |
+| 创建订单 | `POST /api/public/v1/orders` | 存订单并打开收款（`source`、`source_id`、整币 `amount`、可选 `metadata`） |
+| 订单状态 | `GET /api/public/v1/orders/{number}` | 报告订单 / 支付状态 |
+
+渠道代付与退款留在员工控制台路由。渠道回调走 `/payments/{provider}/notify`（`Module.OpenWeb`），不是 `/api/public/v1`。
+
 ## 版本
 
 | 路径 | 作用 |

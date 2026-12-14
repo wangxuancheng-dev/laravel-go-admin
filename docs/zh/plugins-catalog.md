@@ -2,7 +2,7 @@
 
 内置可选集成。每一个都是 `plugins/<name>` 包 + `modules/<name>` 应用模块。用 `laravel plugin:install` / `plugin:remove` 安装或移除（见 [plugins.md](plugins.md)）。没有托管应用市场：本表即目录。
 
-各配置项归属（平台 / 租户 / 环境变量）：[plugins.md — 配置写在哪里](plugins.md#where-its-settings-live)。
+各配置项归属（平台 / 租户 / 环境变量）：[plugins.md — 配置写在哪里](plugins.md#设置存放位置)。
 
 | 插件 | 类型 | 作用 | 配置位置 |
 | --- | --- | --- | --- |
@@ -23,4 +23,4 @@
 
 没有 `plugins/` 包的功能模块（articles、tasks、announcements、orders、wallet …）列在 [modules.md](modules.md)，不在这里。
 
-提议第三方插件：发布 Go 包、附带签名的 `PLUGIN.toml`，按 [plugins.md](plugins.md#signing-and-review) 清单评审，并提 PR 往本表加一行。公开 SDK / 托管商店不在范围内。
+提议第三方插件：发布 Go 包、附带签名的 `PLUGIN.toml`，按 [plugins.md](plugins.md#签名与审查) 清单评审，并提 PR 往本表加一行。公开 SDK / 托管商店不在范围内。

@@ -81,7 +81,7 @@ var Module = module.Module{
 | `Module.OpenWeb` | 在 IP 白名单之前注册的 Web 路由（仍需 `tenancy.Resolve` 的提供商 Webhook）。不同于 `routes.Bare`（无会话 / 无租户）。 |
 | `Sections` | 模块挂到控制台页面的片段（设置、登录安全），由 `modules/<module>/<page>.tsx` 渲染。 |
 | `GroupAlerts` | 本控制台模块发到群聊的告警类型（通知事件键），插件可按类型发到不同群。 |
-| `Module.Packages`、`GroupChannels`、`LoginProviders`、`WorkspaceMail`、`PaymentProviders` | 插件钩子：要安装的框架包、团队告警群聊、每工作区登录应用、工作区自有邮件服务器、支付渠道。见 [plugins.md](plugins.md#hooks)。 |
+| `Module.Packages`、`GroupChannels`、`LoginProviders`、`WorkspaceMail`、`PaymentProviders` | 插件钩子：要安装的框架包、团队告警群聊、每工作区登录应用、工作区自有邮件服务器、支付渠道。见 [plugins.md](plugins.md#钩子)。 |
 
 ## 添加模块
 

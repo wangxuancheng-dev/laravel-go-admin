@@ -21,8 +21,14 @@ This document describes what the admin ships with out of the box. It is not a pe
 | Production headers | `SecurityHeaders` middleware: `nosniff`, `SAMEORIGIN`, Referrer-Policy, Permissions-Policy; **HSTS + CSP** when `APP_ENV=production` |
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |
 | Trusted proxies | `TRUSTED_PROXIES` (comma-separated CIDRs or `*`) so `r.IP()`, Secure cookies, and HTTPS URLs honour `X-Forwarded-*` only from those peers |
+| IP allowlist | Login security → IP allowlist (`ip_allowlist` plan feature). Empty list = open. With entries, console pages and `/api/v1` require a matching client IP/CIDR (403 otherwise). Visitor `/pay`, `/api/public/v1`, and provider notify callbacks stay outside the list |
+| Impersonation | Platform tenant detail can issue a one-time session link; the tenant host shows a confirm page, then a banner with **Exit impersonation**. Links are cache-backed and short-lived; events land in `security_logs` |
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Production boot (`prodguard`) refuses `APP_DEBUG=true`, empty `APP_KEY`, file/array cache or session drivers, and incomplete tenancy host settings. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`). Set `PASSWORD_BREACH_CHECK=hibp` so create/reset/import reject passwords that appear in known breaches (k-anonymity; outbound HTTPS required; API failures fail open).
+Set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, HTTPS `APP_URL`, and a shared `CACHE_STORE` (database/redis) before exposing the app. Production boot (`prodguard`) refuses `APP_DEBUG=true`, empty `APP_KEY`, file/array cache or session drivers, and incomplete tenancy host settings. Behind nginx/ALB, set `TRUSTED_PROXIES` to the proxy network (or `*` only if the load balancer replaces client `X-Forwarded-For`) — otherwise allowlists and rate limits see the proxy address. Set `PASSWORD_BREACH_CHECK=hibp` so create/reset/import reject passwords that appear in known breaches (k-anonymity; outbound HTTPS required; API failures fail open).
+
+### IP allowlist
+
+Each console (platform DB and each tenant DB) has its own `ip_allowlist_entries` rows. Edit them under **Login security** when the plan includes `ip_allowlist` (enterprise by default). Middleware `middleware.IPAllowlist` runs on signed-in console routes and on `/api/v1`; it does **not** run on `Console.Public` / `PublicAPI`, login/register/reset, or `Module.OpenWeb` payment notifies. An empty table leaves access open so you can recover after locking yourself out by clearing rows in the DB.
 
 ## Binary deploy
 

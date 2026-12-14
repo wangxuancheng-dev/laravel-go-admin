@@ -360,6 +360,6 @@ docker compose -f docker-compose.observability.yml down
 
 ## 相关文档
 
-- [security.md § 可观测性](security.md#observability) — 生产配置要点
+- [security.md § 可观测性](security.md#可观测性) — 生产配置要点
 - [plugins-catalog.md](plugins-catalog.md) — Sentry 插件
 - 框架：`tracing.md`；logging 中的 Sentry 小节

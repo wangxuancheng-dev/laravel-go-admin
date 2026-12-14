@@ -21,8 +21,14 @@
 | 生产响应头 | `SecurityHeaders` 中间件：`nosniff`、`SAMEORIGIN`、Referrer-Policy、Permissions-Policy；**`APP_ENV=production` 时 HSTS + CSP** |
 | 可信主机 | 自定义租户域名须登记；开启多租户时未知主机 404 |
 | 可信代理 | `TRUSTED_PROXIES`（逗号分隔 CIDR 或 `*`），使 `r.IP()`、Secure Cookie 与 HTTPS URL 仅信任这些对等方的 `X-Forwarded-*` |
+| IP 白名单 | Login security → IP 白名单（计划功能 `ip_allowlist`）。空列表 = 开放。有条目时，控制台页面与 `/api/v1` 要求客户端 IP/CIDR 匹配（否则 403）。访客 `/pay`、`/api/public/v1` 与渠道通知回调在名单外 |
+| 模拟登录 | 平台租户详情可签发一次性会话链接；租户主机先确认，再显示带 **Exit impersonation** 的横幅。链接走缓存且短时有效；事件记入 `security_logs` |
 
-对外暴露前请设置 `APP_ENV=production`、`APP_DEBUG=false`、强 `APP_KEY`、HTTPS `APP_URL`，以及共享 `CACHE_STORE`（database/redis）。生产启动（`prodguard`）拒绝 `APP_DEBUG=true`、空 `APP_KEY`、file/array 缓存或会话驱动，以及不完整的多租户主机配置。在 nginx/ALB 后将 `TRUSTED_PROXIES` 设为代理网段（仅当负载均衡器覆盖客户端 `X-Forwarded-For` 时才用 `*`）。设置 `PASSWORD_BREACH_CHECK=hibp`，使创建/重置/导入拒绝已知泄露库中的密码（k-匿名；需出站 HTTPS；API 失败时 fail open）。
+对外暴露前请设置 `APP_ENV=production`、`APP_DEBUG=false`、强 `APP_KEY`、HTTPS `APP_URL`，以及共享 `CACHE_STORE`（database/redis）。生产启动（`prodguard`）拒绝 `APP_DEBUG=true`、空 `APP_KEY`、file/array 缓存或会话驱动，以及不完整的多租户主机配置。在 nginx/ALB 后将 `TRUSTED_PROXIES` 设为代理网段（仅当负载均衡器覆盖客户端 `X-Forwarded-For` 时才用 `*`）——否则白名单与限流会看到代理地址。设置 `PASSWORD_BREACH_CHECK=hibp`，使创建/重置/导入拒绝已知泄露库中的密码（k-匿名；需出站 HTTPS；API 失败时 fail open）。
+
+### IP 白名单
+
+每个控制台（平台库与各租户库）各自有 `ip_allowlist_entries`。计划包含 `ip_allowlist`（默认 enterprise）时在 **Login security** 编辑。中间件 `middleware.IPAllowlist` 作用于已登录控制台路由与 `/api/v1`；**不**作用于 `Console.Public` / `PublicAPI`、登录/注册/重置，以及 `Module.OpenWeb` 支付通知。空表保持开放，以便把自己锁在外后可用数据库清行恢复。
 
 ## 二进制部署
 
