@@ -314,6 +314,41 @@ func TestShareLinksOpenAPrivateFileUntilTheyEndOrAreRevoked(t *testing.T) {
 	}
 }
 
+// PDFs open in the browser's viewer, which refuses a sandboxed document, and
+// the console reads text through the app whichever disk the file is on.
+func TestPDFsAndTextAreServedForPreview(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	as := client.ActingAs(&admin)
+
+	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "contract.pdf", Content: []byte("%PDF-1.7 contract")}).
+		AssertRedirect("/media")
+	pdf := newestMedia(t, ctx)
+	opened := as.Get(mediaPath(pdf.ID, "/file")).AssertOK().
+		AssertHeader("Content-Type", "application/pdf").
+		AssertHeaderContains("Content-Disposition", "inline")
+	if csp := opened.Header.Get("Content-Security-Policy"); strings.Contains(csp, "sandbox") || !strings.Contains(csp, "frame-ancestors 'self'") {
+		t.Fatalf("a PDF may be framed by the console but not sandboxed, got %q", csp)
+	}
+	link := as.PostJSON(mediaPath(pdf.ID, "/shares"), map[string]any{"hours": 1}).AssertCreated().JSON[struct {
+		URL string `json:"url"`
+	}]().URL
+	shared, _ := url.Parse(link)
+	if csp := client.Get(shared.Path).AssertOK().Header.Get("Content-Security-Policy"); strings.Contains(csp, "sandbox") {
+		t.Fatalf("a shared PDF opens in the viewer too, got %q", csp)
+	}
+
+	as.Upload("/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("public notes")}).AssertRedirect("/media")
+	text := newestMedia(t, ctx)
+	read := as.Get(mediaPath(text.ID, "/file")).AssertOK().
+		AssertHeader("Content-Type", "text/plain").
+		AssertHeaderContains("Content-Security-Policy", "sandbox")
+	if read.Body != "public notes" {
+		t.Fatalf("a public text file is read through the app, got %q", read.Body)
+	}
+}
+
 // A file's copies (thumbnail, medium, watermarked) and share links all point
 // back at it, go with it to trash, and come back (copies only) on restore.
 func TestTrashingAFileTakesEverythingMadeFromIt(t *testing.T) {

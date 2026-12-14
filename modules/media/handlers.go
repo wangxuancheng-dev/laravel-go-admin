@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -555,11 +556,20 @@ func Destroy(r *web.Request) *web.Response {
 // who may view media. When the tenant asks for it, a private image is stamped
 // with the viewer; the browser may keep that copy for a few minutes so
 // list thumbnails aren't redrawn on every visit. Public files redirect to
-// their public URL, so one link works for any file.
+// their public URL, so one link works for any file, except the PDFs and text
+// the console previews, which stay on the app's origin so a frame or fetch
+// can load them.
 func ShowFile(r *web.Request) *web.Response {
 	file, err := model.Query[MediaFile]().Scope(softdelete.Alive[MediaFile]).FromRoute(r, "mediaFile")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if previewable(file.Mime) {
+		disk := tenancy.PrivateDisk(r)
+		if !file.Private() {
+			disk = tenancy.PublicDisk(r)
+		}
+		return inlineFile(disk, file.Path, file.Mime).WithHeader("Cache-Control", privateFileCache)
 	}
 	if !file.Private() {
 		return web.Redirect(tenancy.PublicURL(r, file.Path))
@@ -587,6 +597,33 @@ func ShowFile(r *web.Request) *web.Response {
 }
 
 const privateFileCache = "private, max-age=300"
+
+const pdfMime = "application/pdf"
+
+// previewable reports whether the console shows a file of this type in place:
+// PDFs in the browser's viewer, text read as it is.
+func previewable(mime string) bool {
+	switch mime {
+	case pdfMime, "text/plain", "text/csv", "application/json":
+		return true
+	}
+	return false
+}
+
+// inlineFile serves path as mime. A PDF drops the sandbox the framework puts
+// on disk files: browsers refuse to run their PDF viewer in a sandboxed
+// document. That is safe because mime was detected from the file's bytes, so
+// nothing served as a PDF can render as a page.
+func inlineFile(disk *storage.Disk, path, mime string) *web.Response {
+	res := web.DiskFile(disk, path).WithHeader("Content-Type", mime)
+	if mime != pdfMime {
+		return res
+	}
+	return res.Then(func(_ *web.Request, res *web.Response) error {
+		res.Header.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+		return nil
+	})
+}
 
 // ShowThumb serves a file's thumbnail. A private file's thumbnail isn't
 // stamped with the viewer: at this size there's nothing worth tracing.

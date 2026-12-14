@@ -31,6 +31,8 @@ import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { CursorPaginator } from '@/types';
 
+import { PreviewDialog, previewable, type PreviewFile } from './PreviewDialog';
+
 type MediaUsage = {
     type: string;
     /** English label of the record kind, from the module's media usable registration. */
@@ -232,6 +234,7 @@ export default function MediaIndex({
     const [uploadMode, setUploadMode] = useState<UploadMode>('public');
     const [progress, setProgress] = useState<number | null>(null);
     const [lightbox, setLightbox] = useState<LightboxImage | null>(null);
+    const [preview, setPreview] = useState<PreviewFile | null>(null);
     const [editing, setEditing] = useState<MediaFile | null>(null);
     const [sharing, setSharing] = useState<MediaFile | null>(null);
     const [foldersOpen, setFoldersOpen] = useState(false);
@@ -251,6 +254,10 @@ export default function MediaIndex({
     function openFile(file: MediaFile) {
         if (isImage(file.mime)) {
             setLightbox({ url: file.medium_url || file.url, name: file.name });
+            return;
+        }
+        if (previewable(file.mime) && !trash) {
+            setPreview({ ...file, url: `${base}/media/${file.id}/file` });
             return;
         }
         window.open(file.url, '_blank', 'noopener,noreferrer');
@@ -687,6 +694,7 @@ export default function MediaIndex({
                 />
                 <Pagination paginator={files} />
                 <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
+                <PreviewDialog file={preview} onClose={() => setPreview(null)} />
                 <MediaEditDialog
                     base={base}
                     file={editing}

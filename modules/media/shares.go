@@ -155,7 +155,7 @@ func ShowShared(r *web.Request) *web.Response {
 			served = stampedCopy.Path
 		}
 	}
-	return web.DiskFile(tenancy.PrivateDisk(r), served).
+	return inlineFile(tenancy.PrivateDisk(r), served, file.Mime).
 		WithHeader("Cache-Control", sharedFileCache).
 		WithHeader("X-Robots-Tag", "noindex")
 }
