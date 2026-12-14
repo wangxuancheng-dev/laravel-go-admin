@@ -1,14 +1,14 @@
 # 可观测性
 
-错误（`SENTRY_DSN`）、追踪（`OTEL_*`）与 Prometheus 指标（`/metrics`）仅通过 env 配置。在采集器就绪前留空；空的 OTLP 端点不会记录 span。
+错误（`SENTRY_DSN`）、链路（`OTEL_*`）与 Prometheus 指标（`/metrics`）仅通过环境变量配置。在尚无采集端前保持为空；空的 OTLP 端点不会记录 span。
 
-本指南：**新手上手**（如何读 UI）→ **Local stack**（env + Compose）→ **Production** → **排查手册**（数据为空或异常时）。框架 span 名称与采样：已安装的 `tracing.md`。本仓库**无视频**。
+本指南结构：**新手上手**（如何读界面）→ **本地栈**（环境变量 + Compose）→ **生产** → **排查手册**（数据为空或异常时）。框架 span 命名与采样：已安装的 `tracing.md`。本仓库**无**视频。
 
-| 信号 | 配置 | 本地 UI | 生产 |
+| 信号 | 配置 | 本地界面 | 生产 |
 |--------|--------|----------|------------|
-| 追踪 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Jaeger `http://127.0.0.1:16686`；Grafana → Explore → Jaeger | Jaeger / Tempo / Sentry OTLP |
+| 链路 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Jaeger `http://127.0.0.1:16686`；Grafana → Explore → Jaeger | Jaeger / Tempo / Sentry OTLP |
 | 指标 | 应用 `/metrics` | Grafana Dashboards → **Laravel Go Admin**（`admin`/`admin`） | Prometheus 抓取 + Grafana；`METRICS_TOKEN` |
-| 错误 | `SENTRY_DSN` | Sentry 云 / 自建 | 同上；与 traces 分开 |
+| 错误 | `SENTRY_DSN` | Sentry 云 / 自托管 | 同上；与 traces 分开 |
 
 控制台 **Dashboard** 页面是产品 UI，不是 APM 看板。
 
@@ -54,7 +54,7 @@ Grafana 界面可改中文：头像 → Profile → Preferences → Language →
    `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`、
    `OTEL_SDK_DISABLED=false`，以及与 `docker/observability/metrics_token` 一致的
    `METRICS_TOKEN`。改完重启 Web；保持 `queue:work` 在跑（`laravel dev` 已带）。
-   完整说明：[Local stack](#local-stack)。
+   完整说明：[本地栈](#本地栈)。
 
 3. **真实流量**：登录控制台，点几个列表页。不要只跑 `go test`（测试会关掉追踪）。
 
@@ -112,10 +112,10 @@ Grafana 界面可改中文：头像 → Profile → Preferences → Language →
 
 ---
 
-## Local stack
+## 本地栈
 
 Compose：[`docker-compose.observability.yml`](../../docker-compose.observability.yml)。
-**不**替代 [`docker-compose.yml`](../../docker-compose.yml)。
+它**不**替代 [`docker-compose.yml`](../../docker-compose.yml)。
 
 ### 1. 启动采集器
 
@@ -126,16 +126,16 @@ docker compose -f docker-compose.observability.yml up -d
 | 服务 | 端口 |
 |---------|------|
 | Jaeger UI | http://127.0.0.1:16686 |
-| OTLP HTTP | `127.0.0.1:4318`（framework 会拼 `/v1/traces`） |
+| OTLP HTTP | `127.0.0.1:4318`（框架会拼 `/v1/traces`） |
 | Prometheus | http://127.0.0.1:9090 |
 | Grafana | 默认 http://127.0.0.1:3300（`admin`/`admin`；`GRAFANA_PORT` / 映射以 `ps` 为准） |
 
 停止：`docker compose -f docker-compose.observability.yml down`。加 `-v` 会清空
 Prometheus/Grafana 卷。
 
-### 2. 让应用指向它们
+### 2. 将应用指向它们
 
-宿主机二进制 / IDE 在 8000 端口 — `.env`：
+宿主机二进制 / IDE 监听 8000 — `.env`：
 
 ```ini
 OTEL_SERVICE_NAME=laravel-go-admin
@@ -150,14 +150,14 @@ OTEL_SDK_DISABLED=false
 METRICS_TOKEN=local-metrics-token
 ```
 
-重启 Web（任务 span 还需 `queue:work`）。特性测试强制
+重启 Web（以及 `queue:work` 以获取任务 span）。特性测试强制
 `OTEL_SDK_DISABLED=true` 且不导出。
 
 Prometheus 抓取 `host.docker.internal:8000/metrics` 与 `app:8000/metrics`。
 有一个 UP 即可。保持 `docker/observability/metrics_token` 与
-`METRICS_TOKEN` 同步（或两者都空并关闭抓取认证）。
+`METRICS_TOKEN` 同步（或二者皆空并关闭抓取鉴权）。
 
-### 3. 可选：主 Compose + 可观测性一起
+### 3. 可选：主 Compose 与可观测性一起
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build
@@ -174,12 +174,12 @@ OTEL_SERVICE_NAME=laravel-go-admin
 
 ---
 
-## Production reference
+## 生产参考
 
-与本地同构：应用 → OTLP 采集器；Prometheus 抓取 `/metrics`；
-Grafana 或 Sentry 给人看。差异：认证、采样、暴露面。
+形态与本地相同：应用 → OTLP 采集器；Prometheus 抓取 `/metrics`；
+人用 Grafana 或 Sentry。差异在鉴权、采样与暴露面。
 
-### 追踪
+### 链路
 
 ```ini
 OTEL_SERVICE_NAME=laravel-go-admin
@@ -188,10 +188,10 @@ OTEL_TRACES_SAMPLER=parentbased_traceidratio
 OTEL_TRACES_SAMPLER_ARG=0.1
 ```
 
-- 生产采样（约 10%）。全量仅调试预发时用。
-- 建议在 Tempo/Jaeger 前用 Alloy / OTel Collector 做缓冲与尾部采样。
-- Sentry 追踪：`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` +
-  `OTEL_EXPORTER_OTLP_TRACES_HEADERS`（见 `tracing.md`）；issue 用 `SENTRY_DSN`。
+- 生产采样（约 10%）。全量仅调试预发时使用。
+- 建议在 Tempo/Jaeger 前加 Alloy / OTel Collector 做缓冲与尾部采样。
+- Sentry 链路：`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` +
+  `OTEL_EXPORTER_OTLP_TRACES_HEADERS`（见 `tracing.md`），issue 用 `SENTRY_DSN`。
 
 ### 指标
 
@@ -199,8 +199,7 @@ OTEL_TRACES_SAMPLER_ARG=0.1
 METRICS_TOKEN=long-random-secret
 ```
 
-抓取方发送 `Authorization: Bearer <token>`。无 token 不要将 `/metrics` 公开暴露。
-示例：
+抓取方发送 `Authorization: Bearer <token>`。无 token 勿将 `/metrics` 公网暴露。示例：
 
 ```yaml
 scrape_configs:
@@ -215,20 +214,20 @@ scrape_configs:
 ```
 
 序列含 `http_requests_total`、`queue_jobs`、`queue_jobs_failed_total`、
-`queue_failed_jobs`、`tenants`（开启租户时）。Gauge 在服务端进程约 30s 刷新。
+`queue_failed_jobs`、`tenants`（开启多租户时）。Gauge 在服务进程内约每 30s 刷新。
 
-### 健康检查（编排器用，非 APM）
+### 健康检查（编排用，非 APM）
 
 | 路径 | 作用 |
 |------|------|
 | `/up`、`/healthz` | 存活 |
-| `/readyz` | DB / 队列 / 存储检查通过时就绪（细节见平台 System check） |
+| `/readyz` | DB / 队列 / 存储检查通过即为就绪（细节见平台 System check） |
 
 在控制台认证与 IP 白名单之外。见 `.env.example`。
 
 ### 容量规划
 
-默认面向 **最小 2C4G** 主机（web + `queue:work` + scheduler；Postgres
+默认面向 **最小 2C4G** 主机（Web + `queue:work` + 调度器；Postgres
 与 Redis 外置）：
 
 | 主机 | 栈 | 说明 |
@@ -239,11 +238,11 @@ scrape_configs:
 
 ### 检查清单
 
-- [ ] 采集器从每个 Web 与队列进程可达
+- [ ] 每个 Web 与队列进程可达采集器
 - [ ] 生产负载已设 `OTEL_TRACES_SAMPLER`
 - [ ] 已设 `METRICS_TOKEN`；仅从可信网络抓取
-- [ ] Grafana/Sentry 访问受控；勿复用本地 `admin`/`admin`
-- [ ] 独立进程：web、`queue:work`、`schedule:run`（见 [tenancy 生产说明](tenancy.md#生产说明)）
+- [ ] Grafana/Sentry 访问受控；绝不复用本地 `admin`/`admin`
+- [ ] 独立进程：Web、`queue:work`、`schedule:run`（见 [tenancy 生产说明](tenancy.md#生产说明)）
 
 ---
 
@@ -359,8 +358,8 @@ docker compose -f docker-compose.observability.yml down
 
 ---
 
-## 相关
+## 相关文档
 
-- [security.md § Observability](security.md#observability) — 生产配方
+- [security.md § 可观测性](security.md#observability) — 生产配置要点
 - [plugins-catalog.md](plugins-catalog.md) — Sentry 插件
 - 框架：`tracing.md`；logging 中的 Sentry 小节

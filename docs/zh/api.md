@@ -116,21 +116,21 @@
 签发个人访问令牌，再调用受保护端点：
 
 ```bash
-# 1) Token
+# 1) 签发令牌
 curl -s -X POST "$APP_URL/api/v1/tokens" \
   -H 'Content-Type: application/json' \
   -d '{"email":"admin@example.com","password":"Admin123","name":"cli"}'
 
-# 2) Me
+# 2) 当前用户
 curl -s "$APP_URL/api/v1/me" -H "Authorization: Bearer $TOKEN"
 
-# 3) Workspace settings
+# 3) 工作区设置
 curl -s "$APP_URL/api/v1/settings" -H "Authorization: Bearer $TOKEN"
 curl -s -X PUT "$APP_URL/api/v1/settings" \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"site_name":"Acme","support_email":"help@acme.test","default_timezone":"UTC"}'
 
-# 4) Operation logs CSV
+# 4) 操作日志 CSV
 curl -s "$APP_URL/api/v1/operation-logs/export?tz=UTC" \
   -H "Authorization: Bearer $TOKEN" -o operation-logs.csv
 ```
