@@ -65,9 +65,8 @@ func TestLocalizeFilledTemplate(t *testing.T) {
 	}
 }
 
+// Not parallel: it adds a key to the shared catalog that parallel tests read.
 func TestMissingTranslationFallsBackToEnglish(t *testing.T) {
-	t.Parallel()
-
 	key := "test.fallback_only_en"
 	messages[key] = "English only."
 	t.Cleanup(func() { delete(messages, key) })
