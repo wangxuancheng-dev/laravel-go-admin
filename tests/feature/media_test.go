@@ -178,6 +178,10 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	as.Get("/media").AssertOK().AssertDeferred("total").
+		LoadDeferredProps().AssertProp("total", map[string]any{"count": 2, "more": false})
+	as.Get("/media?used=1").AssertOK().
+		LoadDeferredProps().AssertProp("total", map[string]any{"count": 1, "more": false})
 	as.Get("/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Contains("sources", map[string]string{"value": "article", "label": "Article editor"})
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {

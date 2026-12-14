@@ -96,7 +96,7 @@ Productivity:
 ## Later (only if needed)
 
 - One account in several workspaces (intl SaaS, L): one email joins many tenants and switches between them; needs identity across tenant databases, so assess before starting
-- Capped list counts: when one tenant's orders reach tens of millions and the first-page `count(*)` takes seconds, count at most 10,000 matches (`select count(*) from (select 1 … limit 10001)`) and show "10,000+"; other cursor lists can take the same count
+- Capped order count: the media library already counts up to 10,000 (`queryutil.CountUpTo`, shown as "10,000+"); switch the orders list to it when one tenant's orders reach tens of millions and its exact first-page `count(*)` takes seconds
 - 商品目录: add a goods catalog only if a tenant must run an in-console shop
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows

@@ -99,6 +99,9 @@ export type CursorPaginator<T> = {
     prev_page_url: string | null;
 };
 
+/** A cursor list's match count (`queryutil.CursorTotal`): exact, or capped with `more` past the cap. */
+export type ListTotal = number | { count: number; more: boolean };
+
 export type Permission = {
     id: number;
     name: string;

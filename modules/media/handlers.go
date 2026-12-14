@@ -163,6 +163,10 @@ func (q *IndexQuery) Rules() validation.Rules {
 
 const mediaPageSize = 24
 
+// mediaCountCap is where the list stops counting: past it "10,000+" is all
+// anyone needs to know about a filter.
+const mediaCountCap = 10_000
+
 func Index(r *web.Request) *web.Response {
 	q, err := r.Query[IndexQuery]()
 	if err != nil {
@@ -194,13 +198,20 @@ func Index(r *web.Request) *web.Response {
 		"storage":    usage,
 		"trash_days": TrashDays,
 		"files":      files,
-		"trash":      q.Trash,
-		"q":          strings.TrimSpace(q.Q),
-		"kind":       q.Kind,
-		"source":     q.Source,
-		"used":       q.Used,
-		"sources":    sourceOptions(),
-		"protected":  Protected(r),
+		"total": queryutil.CursorTotal(r, "media", func(ctx context.Context) (queryutil.Capped, error) {
+			query, err := filterMedia(r, q)
+			if err != nil {
+				return queryutil.Capped{}, err
+			}
+			return queryutil.CountUpTo(ctx, query, mediaCountCap)
+		}),
+		"trash":     q.Trash,
+		"q":         strings.TrimSpace(q.Q),
+		"kind":      q.Kind,
+		"source":    q.Source,
+		"used":      q.Used,
+		"sources":   sourceOptions(),
+		"protected": Protected(r),
 	})
 }
 
@@ -222,19 +233,28 @@ func sourceOptions() []sourceOption {
 // safe for large libraries (cursor pages + prefix search + EXISTS usage
 // checks); searchMedia says what a search term matches.
 func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) {
-	scope := softdelete.Alive[MediaFile]
-	if q.Trash {
-		scope = softdelete.OnlyTrashed[MediaFile]
+	query, err := filterMedia(r, q)
+	if err != nil {
+		return nil, err
 	}
-	query := model.Query[MediaFile]().Scope(scope).
+	return query.
 		With("user").
 		WithCount("usages").
 		WithQuery("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
 			return u.OrderByDesc("id").Limit(usagePreviewLimit)
 		}).
 		With("variants").
-		OrderByDesc("id")
-	query, err := searchMedia(r, query, strings.TrimSpace(q.Q))
+		OrderByDesc("id"), nil
+}
+
+// filterMedia is the files the list's filters keep, without what each row
+// loads, so counting them reads nothing else.
+func filterMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) {
+	scope := softdelete.Alive[MediaFile]
+	if q.Trash {
+		scope = softdelete.OnlyTrashed[MediaFile]
+	}
+	query, err := searchMedia(r, model.Query[MediaFile]().Scope(scope), strings.TrimSpace(q.Q))
 	if err != nil {
 		return nil, err
 	}

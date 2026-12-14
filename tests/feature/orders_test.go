@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/queryutil"
 	"app/modules/orders"
 	"app/modules/payments"
 )
@@ -301,6 +302,34 @@ func TestAdminOrdersPageByCursorAndCountTheirFilter(t *testing.T) {
 	}
 	if !counts(t, as, "/orders?status=pending", kept) {
 		t.Error("another filter reused the count kept for status=paid")
+	}
+}
+
+func TestCountUpToStopsAtItsLimit(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	for i := range 12 {
+		order := orders.Order{Number: fmt.Sprintf("C%04d", i), Currency: "cny"}
+		if err := model.Create(client.Context(), &order); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := client.Context()
+	for _, tc := range []struct {
+		limit int
+		want  queryutil.Capped
+	}{
+		{10, queryutil.Capped{Count: 10, More: true}},
+		{12, queryutil.Capped{Count: 12}},
+		{20, queryutil.Capped{Count: 12}},
+	} {
+		got, err := queryutil.CountUpTo(ctx, model.Query[orders.Order](), tc.limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != tc.want {
+			t.Errorf("CountUpTo(limit %d) = %+v, want %+v", tc.limit, got, tc.want)
+		}
 	}
 }
 

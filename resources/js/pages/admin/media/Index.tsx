@@ -29,7 +29,7 @@ import { mediaDimensions, uploadErrorMessage, uploadMediaFile } from '@/lib/medi
 import { toast } from '@/lib/toast';
 import { useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
-import type { CursorPaginator } from '@/types';
+import type { CursorPaginator, ListTotal } from '@/types';
 
 import { PreviewDialog, previewable, type PreviewFile } from './PreviewDialog';
 
@@ -197,6 +197,7 @@ function StorageUsage({ used, limit, own }: { used: number; limit: number; own: 
 
 export default function MediaIndex({
     files,
+    total,
     trash = false,
     trash_days: trashDays = 30,
     q = '',
@@ -210,6 +211,8 @@ export default function MediaIndex({
     protected: protectedFiles = false,
 }: {
     files: CursorPaginator<MediaFile>;
+    /** Deferred: undefined until the count returns. */
+    total?: ListTotal;
     trash?: boolean;
     trash_days?: number;
     q?: string;
@@ -692,7 +695,7 @@ export default function MediaIndex({
                         ) : undefined
                     }
                 />
-                <Pagination paginator={files} />
+                <Pagination paginator={files} total={total} />
                 <ImageLightbox image={lightbox} onClose={() => setLightbox(null)} />
                 <PreviewDialog file={preview} onClose={() => setPreview(null)} />
                 <MediaEditDialog

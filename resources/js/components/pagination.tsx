@@ -5,10 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { CursorPaginator, Paginator, SharedProps } from '@/types';
+import type { CursorPaginator, ListTotal, Paginator, SharedProps } from '@/types';
 
 /** `total` is a cursor list's separately counted matches; undefined while a deferred count loads. */
-export function Pagination<T>({ paginator, total }: { paginator: Paginator<T> | CursorPaginator<T>; total?: number }) {
+export function Pagination<T>({
+    paginator,
+    total,
+}: {
+    paginator: Paginator<T> | CursorPaginator<T>;
+    total?: ListTotal;
+}) {
     return 'links' in paginator ? (
         <NumberedPagination paginator={paginator} />
     ) : (
@@ -17,7 +23,7 @@ export function Pagination<T>({ paginator, total }: { paginator: Paginator<T> | 
 }
 
 /** Previous and next only: cursor lists never skip rows, so they can't jump to a page. */
-function CursorPagination<T>({ paginator, total }: { paginator: CursorPaginator<T>; total?: number }) {
+function CursorPagination<T>({ paginator, total }: { paginator: CursorPaginator<T>; total?: ListTotal }) {
     const t = useT();
     const paged = Boolean(paginator.prev_page_url || paginator.next_page_url);
     if (!paged && total === undefined) return null;
@@ -25,7 +31,11 @@ function CursorPagination<T>({ paginator, total }: { paginator: CursorPaginator<
     return (
         <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                {total === undefined ? null : t('{total} total', { total })}
+                {total === undefined
+                    ? null
+                    : typeof total === 'number'
+                      ? t('{total} total', { total })
+                      : t(total.more ? '{total}+ total' : '{total} total', { total: total.count.toLocaleString() })}
             </p>
             {paged ? (
                 <div className="flex gap-2">

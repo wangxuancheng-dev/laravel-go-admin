@@ -44,6 +44,7 @@
     "Next": "下一页",
     "Page {page} of {pages} · {total} total": "第 {page} / {pages} 页 · 共 {total} 条",
     "{total} total": "共 {total} 条",
+    "{total}+ total": "超过 {total} 条",
     "Delete \"{name}\"?": "确定删除「{name}」吗？",
     "This can't be undone.": "此操作无法撤销。",
     "Type {text} to confirm": "输入 {text} 以确认",
