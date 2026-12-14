@@ -25,6 +25,13 @@ Production-minded **SaaS admin starter** for [Laravel Go](https://laravel.com/go
 </p>
 <p align="center"><sub>Tenant lifecycle · Users &amp; roles</sub></p>
 
+<p align="center">
+  <img src="docs/screenshots/tenant.png" alt="Tenant console" width="48%" />
+  &nbsp;
+  <img src="docs/screenshots/pay.png" alt="Public pay page" width="48%" />
+</p>
+<p align="center"><sub>Tenant console · Visitor pay page</sub></p>
+
 ## Quick start
 
 Requires Go **1.27.5+** (or `GOTOOLCHAIN=go1.27.5`), Node.js 20+, and the [Laravel CLI](https://laravel.com/go/docs).

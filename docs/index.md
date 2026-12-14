@@ -62,6 +62,14 @@ features:
     <img src="./screenshots/users.png" alt="Users" />
     <figcaption>Users &amp; roles</figcaption>
   </figure>
+  <figure>
+    <img src="./screenshots/tenant.png" alt="Tenant console" />
+    <figcaption>Tenant console</figcaption>
+  </figure>
+  <figure>
+    <img src="./screenshots/pay.png" alt="Public pay page" />
+    <figcaption>Visitor pay page</figcaption>
+  </figure>
 </div>
 
 ## Browse

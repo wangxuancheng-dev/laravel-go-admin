@@ -62,6 +62,14 @@ features:
     <img src="../screenshots/users.png" alt="用户" />
     <figcaption>用户与角色</figcaption>
   </figure>
+  <figure>
+    <img src="../screenshots/tenant.png" alt="租户控制台" />
+    <figcaption>租户控制台</figcaption>
+  </figure>
+  <figure>
+    <img src="../screenshots/pay.png" alt="公开支付页" />
+    <figcaption>访客支付页</figcaption>
+  </figure>
 </div>
 
 ## 浏览
