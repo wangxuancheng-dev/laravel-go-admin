@@ -44,9 +44,10 @@ jobs:
     # waiting on the service containers.
     go-lint:
         needs: changes
+        # PRs still run the full suite (cross-stack). main / feature pushes
+        # follow the path filter so docs- or frontend-only commits skip Go.
         if: >-
             github.event_name == 'pull_request' ||
-            github.ref == 'refs/heads/main' ||
             needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         steps:
@@ -105,11 +106,8 @@ jobs:
     # TEST_TENANT_* and run in go-tenant instead.
     go:
         needs: changes
-        # Full CI on PR / main so cross-stack contracts can't slip through path skips.
-        # Feature-branch pushes stay path-filtered for speed.
         if: >-
             github.event_name == 'pull_request' ||
-            github.ref == 'refs/heads/main' ||
             needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         steps:
@@ -145,7 +143,6 @@ jobs:
         needs: changes
         if: >-
             github.event_name == 'pull_request' ||
-            github.ref == 'refs/heads/main' ||
             needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         services:
@@ -219,7 +216,6 @@ jobs:
         needs: changes
         if: >-
             github.event_name == 'pull_request' ||
-            github.ref == 'refs/heads/main' ||
             needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-24.04
         steps:
@@ -247,8 +243,8 @@ jobs:
             - name: Build
               run: npm run build
 
-    # Required check for branch protection. On feature-branch pushes, unrelated
-    # jobs may be skipped; on PR/main both must succeed.
+    # Required check for branch protection. Unrelated jobs may be skipped on
+    # path-filtered pushes; PRs still run the full suite above.
     ci:
         needs: [changes, go-lint, go, go-tenant, frontend]
         if: always()
