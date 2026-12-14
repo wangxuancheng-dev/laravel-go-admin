@@ -69,6 +69,10 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	devices, err := actions.ListDevices(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/profile/Edit", inertia.Props{
 		"sections":            sections,
 		"user":                user,
@@ -76,6 +80,7 @@ func Edit(r *web.Request) *web.Response {
 		"two_factor_enabled":  user != nil && user.HasTwoFactor(),
 		"two_factor_required": services.From(r).RequireTwoFactor(),
 		"passkeys":            passkeys,
+		"sessions":            devices,
 	})
 }
 
@@ -148,6 +153,9 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err := actions.RevokeAPIAccess(r, user.ID); err != nil {
+			return web.Fail(err)
+		}
+		if err := actions.EndOtherDevices(r, user.ID); err != nil {
 			return web.Fail(err)
 		}
 	}

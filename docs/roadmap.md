@@ -55,6 +55,7 @@
 - Visitor member sign-in: admin sets email + password on a member; public `/members/login` and `/members/account` on the tenant host (module session, not `users` / `auth.Session`); captcha + login rate limit; account name/password self-service; password change (admin or self) invalidates other device sessions via password fingerprint
 - Member forgot/reset password (email link); member login success/failure in security logs (`via=member`); orders `member_id` + signed-in `/members/orders` and account purchase list; `reconcile-pending-payments` scheduled task (every five minutes)
 - Member email self-registration (`/members/register`) with verification link before account/orders; admin-created members stay trusted/verified
+- Signed-in browsers (`user_sessions`): profile and user pages list each browser with IP and last activity and sign out one; works on redis sessions and across remember-me restores; webhook endpoints can send a signed test event
 
 ## Next
 
@@ -62,9 +63,8 @@ Ordered by priority. Markets: global, CN (mainland), intl (overseas). Size: S â‰
 
 Quick wins first (S):
 
-- Sessions by device (global, S): online status, the online filter and "sign out everywhere" exist; add a per-session record (IP, device, last activity) so admins and the user's own profile can list where an account is signed in and sign out one device
 - Auto reconcile (global, S): statement match is manual and `reconcile-pending-payments` only asks about pending collects; add a daily task that downloads each channel's statement, runs the existing match and sends mismatches to the group bots
-- New-device sign-in alert (global, S): add a sign-in from an unseen device or country to `seclog`'s owner alerts (passkey, 2FA cleared and sessions revoked already notify); builds on sessions by device
+- New-device sign-in alert (global, S): add a sign-in from an unseen device or country to `seclog`'s owner alerts (passkey, 2FA cleared and sessions revoked already notify); compare against the user's `user_sessions` rows
 
 Foundation:
 

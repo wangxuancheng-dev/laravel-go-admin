@@ -11,6 +11,7 @@ const (
 	SecTwoFactorFailed    = "two_factor.failed"
 	SecTwoFactorCleared   = "two_factor.cleared"
 	SecSessionsRevoked    = "sessions.revoked"
+	SecSessionRevoked     = "session.revoked"
 	SecUserDisabled       = "user.disabled"
 	SecUserEnabled        = "user.enabled"
 	SecImpersonation      = "impersonation"
@@ -28,7 +29,7 @@ var SecEvents = []string{
 	SecLoginSuccess, SecLoginFailed, SecLogout,
 	SecTwoFactorChallenge, SecTwoFactorSuccess, SecTwoFactorFailed, SecTwoFactorCleared,
 	SecPasskeyRegister, SecPasskeyLogin, SecPasskeyFailed,
-	SecSessionsRevoked, SecUserDisabled, SecUserEnabled,
+	SecSessionsRevoked, SecSessionRevoked, SecUserDisabled, SecUserEnabled,
 	SecImpersonation, SecBackupDownloaded, SecPlatformOpsRun,
 	SecAPIClientIPDenied,
 }

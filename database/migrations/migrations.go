@@ -35,6 +35,7 @@ var tenant = []db.Migration{
 	{Name: "2026_12_13_120000_add_user_display_preferences", Run: addUserDisplayPreferences},
 	{Name: "2026_12_13_130000_index_operation_logs_path", Run: indexOperationLogsPath},
 	{Name: "2026_12_14_100000_add_api_client_allowed_ips", Run: addAPIClientAllowedIPs},
+	{Name: "2026_12_14_120000_create_user_sessions_table", Run: createUserSessionsTable},
 }
 
 var platform = []db.Migration{

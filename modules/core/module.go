@@ -25,6 +25,7 @@ import (
 	"app/handlers/operationlogs"
 	"app/handlers/preferences"
 	"app/handlers/profile"
+	"app/handlers/profilesessions"
 	"app/handlers/roleforcedestroys"
 	"app/handlers/rolerestores"
 	"app/handlers/roles"
@@ -37,6 +38,7 @@ import (
 	"app/handlers/userrestores"
 	"app/handlers/users"
 	"app/handlers/usersessionrevokes"
+	"app/handlers/usersessions"
 	"app/handlers/usertwofactorclears"
 	"app/handlers/webauthn"
 	"app/handlers/webhooks"
@@ -214,6 +216,7 @@ func accountRoutes(route *routing.Router, prefix, name string) {
 		route.Post(prefix+"/users/{user}/password-reset", userpasswordresets.Store).Name(name + "users.password-reset")
 		route.Delete(prefix+"/users/{user}/two-factor", usertwofactorclears.Destroy).Name(name + "users.two-factor.destroy")
 		route.Post(prefix+"/users/{user}/sessions/revoke", usersessionrevokes.Store).Name(name + "users.sessions.revoke")
+		route.Delete(prefix+"/users/{user}/sessions/{session}", usersessions.Destroy).Name(name + "users.sessions.destroy")
 		route.Post(prefix+"/users/{user}/disable", userdisables.Store).Name(name + "users.disable")
 		route.Delete(prefix+"/users/{user}/disable", userdisables.Destroy).Name(name + "users.enable")
 	})
@@ -293,6 +296,7 @@ func profileRoutes(route *routing.Router, prefix, name string) {
 	route.Get(prefix+"/profile", profile.Edit).Name(name + "profile.edit")
 	route.Post(prefix+"/profile", profile.Update).Name(name + "profile.update")
 	route.Post(prefix+"/profile/sessions/logout-others", profile.DestroyOtherSessions).Name(name + "profile.sessions.destroy-others")
+	route.Delete(prefix+"/profile/sessions/{session}", profilesessions.Destroy).Name(name + "profile.sessions.destroy")
 	route.Get(prefix+"/profile/two-factor", twofactor.Setup).Name(name + "profile.two-factor.setup")
 	route.Post(prefix+"/profile/two-factor", twofactor.Confirm).Name(name + "profile.two-factor.confirm")
 	route.Delete(prefix+"/profile/two-factor", twofactor.Disable).Name(name + "profile.two-factor.destroy")

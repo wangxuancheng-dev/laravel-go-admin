@@ -409,6 +409,11 @@ func form(r *web.Request, user *models.User) *web.Response {
 		"department_required": !departmentOptional(r),
 	}
 	if user != nil {
+		devices, err := actions.ListDevices(r, user.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["sessions"] = devices
 		path := tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10))
 		props["history"] = inertia.Defer(func(ctx context.Context) ([]oplog.Entry, error) {
 			if !authz.Can(r, "logs.view") {

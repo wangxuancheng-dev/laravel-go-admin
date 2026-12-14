@@ -3,9 +3,10 @@ import type { FormEvent } from 'react';
 
 import { IdCheckboxes, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActivityHistory, type HistoryEntry, type HistoryLabels } from '@/components/activity-history';
 import { Page } from '@/components/page';
+import { SessionList, useDeviceName, type DeviceSession } from '@/components/session-list';
 import { departmentOptions } from '@/lib/departments';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
@@ -21,12 +22,14 @@ export default function UserForm({
     roles,
     departments = [],
     department_required = false,
+    sessions = [],
     history,
 }: {
     user: User | null;
     roles: Role[];
     departments?: Department[];
     department_required?: boolean;
+    sessions?: DeviceSession[];
     /** Deferred: undefined while loading; empty without logs.view. */
     history?: HistoryEntry[];
 }) {
@@ -48,6 +51,7 @@ export default function UserForm({
     useUnsavedChanges(form.isDirty && !form.processing);
     const hasTwoFactor = Boolean(user?.two_factor_confirmed_at);
     const { busy, confirmThen } = useVisitLock();
+    const deviceName = useDeviceName();
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -93,6 +97,19 @@ export default function UserForm({
                 destructive: true,
             },
             (opts) => router.post(`${base}/users/${user.id}/sessions/revoke`, {}, opts),
+        );
+    }
+
+    async function signOutSession(session: DeviceSession) {
+        if (!user) return;
+        await confirmThen(
+            {
+                title: t('Sign {name} out of {device}?', { name: user.name, device: deviceName(session) }),
+                description: t('That browser is signed out on its next request.'),
+                confirmLabel: t('Sign out'),
+                destructive: true,
+            },
+            (opts) => router.delete(`${base}/users/${user.id}/sessions/${session.id}`, opts),
         );
     }
 
@@ -222,6 +239,16 @@ export default function UserForm({
                         </form>
                     </CardContent>
                 </Card>
+                {user && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Signed-in browsers')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <SessionList sessions={sessions} busy={busy} onSignOut={signOutSession} />
+                        </CardContent>
+                    </Card>
+                )}
                 {user && can('logs.view') ? <ActivityHistory entries={history} labels={userHistoryLabels} /> : null}
             </div>
         </Page>
@@ -236,6 +263,7 @@ const userHistoryLabels: HistoryLabels = {
     'POST /password-reset': 'Sent a password reset',
     'DELETE /two-factor': 'Cleared two-factor',
     'POST /sessions/revoke': 'Signed out every session',
+    'DELETE /sessions/{id}': 'Signed out one browser',
     'POST /disable': 'Disabled the account',
     'DELETE /disable': 'Enabled the account',
 };

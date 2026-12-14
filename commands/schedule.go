@@ -16,6 +16,7 @@ import (
 	"app/actions"
 	"app/actions/tenants"
 	"app/internal/i18n"
+	"app/internal/loginsec"
 	"app/internal/logretention"
 	"app/internal/metering"
 	"app/internal/module"
@@ -56,6 +57,7 @@ func Tasks() []TaskDef {
 		{Name: "tenant-schedule-ping", Expression: "Every five minutes", Scope: TaskScopeTenants, Description: "Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.", Run: tenantSchedulePing, every: (*schedule.Task).EveryFiveMinutes},
 		{Name: "prune-operation-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old operation logs on the platform and queues the same prune for each tenant.", Run: pruneOperationLogs, every: (*schedule.Task).Daily},
 		{Name: "prune-security-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
+		{Name: "prune-user-sessions", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes signed-in browser records older than the maximum session age, on the platform and in each tenant.", Run: pruneUserSessions, every: (*schedule.Task).Daily},
 		{Name: "prune-notifications", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes notifications read over 90 days ago, and any over a year old, on the platform and in each tenant.", Run: pruneNotifications, every: (*schedule.Task).Daily},
 		{Name: "backup-tenants", Expression: "Daily at 03:00", Scope: TaskScopeTenants, Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
 		{Name: "verify-pending-domains", Expression: "Every five minutes", Scope: TaskScopePlatform, Description: "Checks DNS TXT and CNAME records for pending custom domains and activates verified ones.", Run: verifyPendingDomains, every: (*schedule.Task).EveryFiveMinutes},
@@ -223,6 +225,32 @@ func pruneNotifications(ctx context.Context) error {
 // days of them.
 func pruned(n int64, days int, what string) i18n.Text {
 	return i18n.Key("taskrun.pruned", "n", strconv.FormatInt(n, 10), "days", strconv.Itoa(days)).With("what", i18n.Key(what))
+}
+
+// pruneUserSessions drops the signed-in browser rows of sign-ins past the
+// console's maximum session age; those browsers are signed out by then.
+func pruneUserSessions(ctx context.Context) error {
+	if tenancy.Enabled(ctx) {
+		n, err := actions.PruneDevices(ctx)
+		if err != nil {
+			return err
+		}
+		actions.WriteRunOutput(ctx, onPlatform(prunedSessions(ctx, n)))
+	}
+	return tenancy.EachTenant(ctx, func(ctx context.Context) error {
+		started := date.Now(ctx)
+		n, err := actions.PruneDevices(ctx)
+		if tenant := tenancy.From(ctx).Tenant; tenant != nil {
+			actions.NoteTenantTaskResult(ctx, *tenant, started, date.Now(ctx), err, prunedSessions(ctx, n))
+		} else if err == nil {
+			actions.WriteRunOutput(ctx, prunedSessions(ctx, n))
+		}
+		return err
+	})
+}
+
+func prunedSessions(ctx context.Context, n int64) i18n.Text {
+	return pruned(n, int(loginsec.SessionMaxAge(ctx)/(24*time.Hour)), "taskrun.user_sessions")
 }
 
 // onPlatform marks a run line as the platform database's, beside the

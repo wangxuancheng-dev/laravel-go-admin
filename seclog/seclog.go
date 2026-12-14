@@ -60,6 +60,7 @@ var ownerAlerts = map[string]struct {
 	models.SecPasskeyRegister:  {i18n.Key("notify.security_passkey_added"), "/profile"},
 	models.SecTwoFactorCleared: {i18n.Key("notify.security_two_factor_cleared"), "/profile"},
 	models.SecSessionsRevoked:  {i18n.Key("notify.security_sessions_revoked"), ""},
+	models.SecSessionRevoked:   {i18n.Key("notify.security_session_revoked"), "/profile"},
 	models.SecUserDisabled:     {i18n.Key("notify.security_account_disabled"), ""},
 	models.SecUserEnabled:      {i18n.Key("notify.security_account_enabled"), ""},
 }

@@ -565,7 +565,6 @@
     "Avatar": "头像",
     "Current": "当前",
     "Sessions": "会话",
-    "Sign out of other browsers and devices. Your current session stays signed in.": "退出其他浏览器和设备上的登录，当前会话保持登录。",
     "Sign out other sessions": "退出其他会话",
     "Message": "消息",
     "Read": "已读",
@@ -1383,5 +1382,18 @@
     "Allow": "允许",
     "Any": "不限",
     "Last refused": "最近拒绝",
-    "api_client.ip_denied": "API 客户端 IP 被拒绝"
+    "api_client.ip_denied": "API 客户端 IP 被拒绝",
+    "{browser} on {os}": "{os} 上的 {browser}",
+    "Unknown browser": "未知浏览器",
+    "No signed-in browsers.": "没有已登录的浏览器。",
+    "This browser": "当前浏览器",
+    "Signed in {time}": "登录于 {time}",
+    "Sign out": "退出登录",
+    "Signed-in browsers": "已登录的浏览器",
+    "Sign {name} out of {device}?": "将 {name} 从 {device} 退出登录？",
+    "Sign out of {device}?": "从 {device} 退出登录？",
+    "That browser is signed out on its next request.": "该浏览器会在下一次请求时退出登录。",
+    "Signed out one browser": "退出了一个浏览器的登录",
+    "session.revoked": "单个会话已撤销",
+    "Deletes signed-in browser records older than the maximum session age, on the platform and in each tenant.": "删除平台和每个租户中超过最长会话时长的登录设备记录。"
 }

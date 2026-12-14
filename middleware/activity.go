@@ -18,5 +18,6 @@ func (TrackActivity) Handle(r *web.Request, next web.Next) *web.Response {
 		return next(r)
 	}
 	_ = actions.TouchActivity(r, user.ID)
+	_ = actions.TouchDevice(r)
 	return next(r)
 }

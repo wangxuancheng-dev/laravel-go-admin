@@ -174,7 +174,6 @@ func Consume(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	tenancy.BindSession(r)
-	actions.StampSession(r)
 	tenantCode := ""
 	if tenant := tenancy.From(r).Tenant; tenant != nil {
 		tenantCode = tenant.Code
@@ -186,6 +185,7 @@ func Consume(r *web.Request) *web.Response {
 		"operator_id":    payload.OperatorID,
 		"operator_email": payload.OperatorEmail,
 	})
+	actions.StampSession(r)
 	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{
 		"via": "session_link", "operator_id": payload.OperatorID, "operator_email": payload.OperatorEmail, "phase": "consume",
 	})

@@ -5,8 +5,9 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { FileField, TextField } from '@/components/form-fields';
 import { ModuleSections, type Section } from '@/components/module-sections';
 import { Page } from '@/components/page';
+import { SessionList, useDeviceName, type DeviceSession } from '@/components/session-list';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { registerPasskey } from '@/lib/passkeys';
@@ -28,6 +29,7 @@ export default function ProfileEdit({
     two_factor_enabled,
     two_factor_required,
     passkeys = [],
+    sessions: devices = [],
     sections = [],
 }: {
     user: ProfileUser;
@@ -35,6 +37,7 @@ export default function ProfileEdit({
     two_factor_enabled?: boolean;
     two_factor_required?: boolean;
     passkeys?: Passkey[];
+    sessions?: DeviceSession[];
     sections?: Section[];
 }) {
     const t = useT();
@@ -55,6 +58,7 @@ export default function ProfileEdit({
     const disable2fa = useForm({ code: '' });
     const removePasskey = useForm({});
     const confirm = useConfirm();
+    const deviceName = useDeviceName();
     useUnsavedChanges((form.isDirty || avatarFile !== null) && !form.processing);
 
     async function disableTwoFactor(event: FormEvent) {
@@ -92,6 +96,16 @@ export default function ProfileEdit({
             sessions.post(`${base}/profile/sessions/logout-others`, {
                 preserveScroll: true,
             });
+    }
+
+    async function signOutDevice(device: DeviceSession) {
+        const ok = await confirm({
+            title: t('Sign out of {device}?', { device: deviceName(device) }),
+            description: t('That browser is signed out on its next request.'),
+            confirmLabel: t('Sign out'),
+            destructive: true,
+        });
+        if (ok) sessions.delete(`${base}/profile/sessions/${device.id}`, { preserveScroll: true });
     }
 
     async function addPasskey() {
@@ -300,12 +314,10 @@ export default function ProfileEdit({
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t('Sessions')}</CardTitle>
-                        <CardDescription>
-                            {t('Sign out of other browsers and devices. Your current session stays signed in.')}
-                        </CardDescription>
+                        <CardTitle>{t('Signed-in browsers')}</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-4">
+                        <SessionList sessions={devices} busy={sessions.processing} onSignOut={signOutDevice} />
                         <Button variant="outline" disabled={sessions.processing} onClick={signOutOthers}>
                             {t('Sign out other sessions')}
                         </Button>

@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -31,6 +32,9 @@ func RevokeSessions(r *web.Request, user *models.User) error {
 		return err
 	}
 	user.SessionVersion++
+	if err := EndOtherDevices(r, user.ID); err != nil {
+		return err
+	}
 	if !r.HasSession() {
 		return nil
 	}
@@ -45,11 +49,21 @@ func RevokeSessions(r *web.Request, user *models.User) error {
 const signedInAtKey = "auth.signed_in_at"
 
 // StampSession records, at sign-in, the session version the signed-in user is
-// on and when they signed in.
+// on, when they signed in, and the browser they signed in on. An impersonated
+// session lists no browser: the user didn't sign in.
 func StampSession(r *web.Request) {
-	if user := models.CurrentUser(r); user != nil {
-		r.Session().Put(sessionVersionKey, user.SessionVersion)
-		r.Session().Put(signedInAtKey, date.Now(r).Unix())
+	user := models.CurrentUser(r)
+	if user == nil {
+		return
+	}
+	r.Session().Put(sessionVersionKey, user.SessionVersion)
+	r.Session().Put(signedInAtKey, date.Now(r).Unix())
+	if r.Session().Get("impersonating") != nil {
+		return
+	}
+	// KeepDevice starts the row on the next request if this one can't.
+	if err := startDevice(r, user.ID); err != nil {
+		slog.ErrorContext(r, "Signed-in browser couldn't be recorded.", "error", err)
 	}
 }
 

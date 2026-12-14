@@ -106,6 +106,7 @@ func Destroy(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil {
 		seclog.FromRequest(r, models.SecLogout, &user.ID, user.Email, nil)
 	}
+	actions.EndCurrentDevice(r)
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}

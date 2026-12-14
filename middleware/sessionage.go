@@ -41,6 +41,7 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 			}
 		}
 		if !ok || !date.Now(r).Before(at.Add(maxAge)) {
+			actions.EndCurrentDevice(r)
 			r.Session().Invalidate()
 			i18n.Flash(r, "status", "auth.session_expired")
 			return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
@@ -54,20 +55,39 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-// sentSignedInAt reads the sign-in time from the browser's cookie, if it
-// belongs to userID.
-func sentSignedInAt(r *web.Request, userID string) (time.Time, bool) {
+// sentSignedIn reads the browser's signed-in cookie, if it belongs to userID:
+// user ID, sign-in time, maximum age and user_sessions row.
+func sentSignedIn(r *web.Request, userID string) ([]string, bool) {
 	sent, err := r.Cookie(signedInCookie)
+	if err != nil {
+		return nil, false
+	}
+	parts := strings.Split(sent.Value, "|")
+	return parts, parts[0] == userID
+}
+
+// sentSignedInAt reads the sign-in time from the browser's cookie.
+func sentSignedInAt(r *web.Request, userID string) (time.Time, bool) {
+	parts, ok := sentSignedIn(r, userID)
+	if !ok || len(parts) < 2 {
+		return time.Time{}, false
+	}
+	at, err := strconv.ParseInt(parts[1], 10, 64)
 	if err != nil {
 		return time.Time{}, false
 	}
-	id, rest, _ := strings.Cut(sent.Value, "|")
-	unix, _, _ := strings.Cut(rest, "|")
-	at, err := strconv.ParseInt(unix, 10, 64)
-	if id != userID || err != nil {
-		return time.Time{}, false
-	}
 	return time.Unix(at, 0), true
+}
+
+// sentDevice reads the user_sessions row a remember-me restore carries over,
+// or 0 for a cookie from before rows were kept.
+func sentDevice(r *web.Request, userID string) int64 {
+	parts, ok := sentSignedIn(r, userID)
+	if !ok || len(parts) < 4 {
+		return 0
+	}
+	id, _ := strconv.ParseInt(parts[3], 10, 64)
+	return id
 }
 
 // signedInCookieFor returns the cookie to send for the session's sign-in, or
@@ -86,7 +106,8 @@ func signedInCookieFor(r *web.Request, maxAge time.Duration) *http.Cookie {
 	if maxAge == 0 {
 		maxAge = loginsec.SessionMaxAge(r)
 	}
-	value := userID + "|" + strconv.FormatInt(at.Unix(), 10) + "|" + strconv.FormatInt(int64(maxAge/time.Second), 10)
+	value := userID + "|" + strconv.FormatInt(at.Unix(), 10) + "|" + strconv.FormatInt(int64(maxAge/time.Second), 10) +
+		"|" + strconv.FormatInt(actions.CurrentDevice(r), 10)
 	if sent, err := r.Cookie(signedInCookie); err == nil && sent.Value == value {
 		return nil
 	}
