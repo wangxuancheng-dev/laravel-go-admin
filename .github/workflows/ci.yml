@@ -139,6 +139,30 @@ jobs:
                   go run . db:seed -n
                   go run . upgrade:check
 
+    # Same suite under the race detector, beside go: tests run in parallel, so a
+    # test or handler touching shared state without a lock fails here every time
+    # instead of crashing now and then. Needs cgo (gcc is on the runner).
+    go-race:
+        needs: changes
+        if: >-
+            github.event_name == 'pull_request' ||
+            github.ref == 'refs/heads/main' ||
+            needs.changes.outputs.go == 'true'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v7
+              with:
+                  # go.mod pins a patched 1.27.x (1.27.0 sql close deadlock; stdlib CVEs through 1.27.5).
+                  go-version-file: go.mod
+                  cache: true
+
+            - name: Go tests (race)
+              env:
+                  CGO_ENABLED: '1'
+              run: go test -race ./... -count=1 -timeout 20m
+
     # Real Postgres/MySQL tenant lifecycle + MySQL platform migrate/seed. Runs
     # beside go so the main suite does not wait on service health checks.
     go-tenant:
@@ -250,7 +274,7 @@ jobs:
     # Required check for branch protection. On feature-branch pushes, unrelated
     # jobs may be skipped; on PR/main both must succeed.
     ci:
-        needs: [changes, go-lint, go, go-tenant, frontend]
+        needs: [changes, go-lint, go, go-race, go-tenant, frontend]
         if: always()
         runs-on: ubuntu-24.04
         steps:
@@ -258,13 +282,17 @@ jobs:
               run: |
                   lint_result='${{ needs.go-lint.result }}'
                   go_result='${{ needs.go.result }}'
+                  race_result='${{ needs.go-race.result }}'
                   tenant_result='${{ needs.go-tenant.result }}'
                   frontend_result='${{ needs.frontend.result }}'
-                  echo "go-lint=$lint_result go=$go_result go-tenant=$tenant_result frontend=$frontend_result"
+                  echo "go-lint=$lint_result go=$go_result go-race=$race_result go-tenant=$tenant_result frontend=$frontend_result"
                   if [ "$lint_result" != success ] && [ "$lint_result" != skipped ]; then
                     exit 1
                   fi
                   if [ "$go_result" != success ] && [ "$go_result" != skipped ]; then
+                    exit 1
+                  fi
+                  if [ "$race_result" != success ] && [ "$race_result" != skipped ]; then
                     exit 1
                   fi
                   if [ "$tenant_result" != success ] && [ "$tenant_result" != skipped ]; then
