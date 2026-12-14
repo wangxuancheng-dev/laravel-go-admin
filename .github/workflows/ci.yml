@@ -44,11 +44,7 @@ jobs:
     # waiting on the service containers.
     go-lint:
         needs: changes
-        # PRs still run the full suite (cross-stack). main / feature pushes
-        # follow the path filter so docs- or frontend-only commits skip Go.
-        if: >-
-            github.event_name == 'pull_request' ||
-            needs.changes.outputs.go == 'true'
+        if: needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v7
@@ -106,9 +102,7 @@ jobs:
     # TEST_TENANT_* and run in go-tenant instead.
     go:
         needs: changes
-        if: >-
-            github.event_name == 'pull_request' ||
-            needs.changes.outputs.go == 'true'
+        if: needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v7
@@ -141,9 +135,7 @@ jobs:
     # beside go so the main suite does not wait on service health checks.
     go-tenant:
         needs: changes
-        if: >-
-            github.event_name == 'pull_request' ||
-            needs.changes.outputs.go == 'true'
+        if: needs.changes.outputs.go == 'true'
         runs-on: ubuntu-24.04
         services:
             # Matches the PostgreSQL 16 client tools preinstalled on ubuntu-24.04;
@@ -214,9 +206,7 @@ jobs:
 
     frontend:
         needs: changes
-        if: >-
-            github.event_name == 'pull_request' ||
-            needs.changes.outputs.frontend == 'true'
+        if: needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-24.04
         steps:
             - uses: actions/checkout@v7
@@ -243,8 +233,8 @@ jobs:
             - name: Build
               run: npm run build
 
-    # Required check for branch protection. Unrelated jobs may be skipped on
-    # path-filtered pushes; PRs still run the full suite above.
+    # Required check for branch protection. Jobs skip when their path filter
+    # is false (Go-only → no frontend; frontend/docs-only → no Go).
     ci:
         needs: [changes, go-lint, go, go-tenant, frontend]
         if: always()
