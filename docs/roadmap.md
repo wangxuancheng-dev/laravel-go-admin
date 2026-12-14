@@ -60,10 +60,50 @@
 
 ## Next
 
+Ordered by priority. Markets: global, CN (mainland), intl (overseas). Size: S ≈ 1–2 days, M ≈ 3–5 days, L ≈ 1–2 weeks or more.
+
+Quick wins first (S):
+
+- Online users (global, S): every live session with IP, device and last activity; sign out a user or a single session
+- Auto reconcile (global, S): a daily task downloads each channel's statement, runs the existing match and sends mismatches to the group bots
+- Ops monitor page (global, S–M): platform console view of CPU, memory, goroutines, queue backlog, cache and DB pool, fed by `/metrics`
+- New-location sign-in alert (global, S): GeoIP + device fingerprint; notice through `actions.NotifyUser`
+
+Foundation:
+
+- Approval flows (global, L): multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawal payouts become maker-checker (the approver is never the requester)
+
+Enterprise identity:
+
+- SAML SSO (intl, M): per-tenant IdP (Okta, Azure AD, Google Workspace), optional "SSO only" for a workspace
+- Org sync from DingTalk / Feishu / WeCom (CN, M): departments and people into the department tree, leavers disabled; each in its own plugin
+- SCIM provisioning (intl, M): IdP-driven create / disable / role changes; disabling calls `actions.SignOutEverywhere`
+- LDAP / AD sign-in (global, M): a login provider that creates the account on first sign-in
+
+Data protection and compliance:
+
+- Field masking and field permissions (global, M): phone, email, ID and bank numbers masked by default, shown whole only with a permission, and every reveal logged
+- Personal data export and account deletion (intl GDPR, CN PIPL; M): for users and members; self-service ZIP export, deletion after a cooling-off period by anonymizing
+- Audit log streaming and tamper evidence (intl, M): stream operation and security logs to a webhook / syslog / S3; each row carries the previous row's hash
+- Encrypted sensitive fields (global, M): bank and ID numbers encrypted at rest with rotatable keys
+
+Productivity:
+
+- Command palette record search (global, S–M): modules provide results through `Module.Search`, filtered by `authz.Visible`
+- Field-driven `make:module` (CN especially, M): generate migration, model, rules, list filters, CSV export, API routes and page from a field list
+- Positions (CN, S): alongside departments; approval steps can target a position
+- Scheduled report mail (global, S): weekly / monthly usage, orders and wallet summary to workspace admins as a `mails.Letter`
+- Browser end-to-end tests (internal, M): Playwright over sign-in, 2FA, passkeys, the pay page and tenant creation
 - More payment plugins as customers need them (Ocean stays without native refund until that API is documented)
 
 ## Later (only if needed)
 
+- One account in several workspaces (intl SaaS, L): one email joins many tenants and switches between them; needs identity across tenant databases, so assess before starting
 - 商品目录: add a goods catalog only if a tenant must run an in-console shop
 - Optional [go-pay/gopay](https://github.com/go-pay/gopay) as an HTTP/signing client inside a **new** payment plugin (通联 / 拉卡拉 / 抖音, …) when a customer needs that channel; do not rewrite existing WeChat / Alipay / Stripe / Ocean onto gopay
 - Activities (per-tenant): admin rules → materialized `activity_windows` (second-precision); participation by time window; open/close via Redis `DelayUntil` + 5–10s Sweep fallback; one platform schedule entry, not per-rule cron/workflows
+- OAuth2 authorization server for third-party apps: API clients and tokens cover today's needs
+
+## Not planned
+
+- Online form, report or dashboard designers: large, and at odds with code-first self-contained modules; embed an existing BI tool if a customer needs one
