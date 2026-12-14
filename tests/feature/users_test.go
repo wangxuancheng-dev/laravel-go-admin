@@ -26,6 +26,7 @@ import (
 )
 
 func TestAdminCanCreateUserWithRole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.Role]().Where("slug", "=", "editor").First(client.Context())
 	if err != nil {
@@ -47,6 +48,7 @@ func TestAdminCanCreateUserWithRole(t *testing.T) {
 }
 
 func TestUserPasswordMustBeStrong(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/users", url.Values{
@@ -57,6 +59,7 @@ func TestUserPasswordMustBeStrong(t *testing.T) {
 }
 
 func TestUserEmailMustBeUnique(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/users", url.Values{
@@ -67,6 +70,7 @@ func TestUserEmailMustBeUnique(t *testing.T) {
 }
 
 func TestUpdatingUserWithoutPasswordKeepsIt(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -91,6 +95,7 @@ func TestUpdatingUserWithoutPasswordKeepsIt(t *testing.T) {
 }
 
 func TestAdminPasswordChangeRevokesUserAPIAccessAndSessions(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -112,6 +117,7 @@ func TestAdminPasswordChangeRevokesUserAPIAccessAndSessions(t *testing.T) {
 }
 
 func TestUserCannotDeleteThemselves(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(admin.ID, 10)).AssertForbidden()
@@ -119,6 +125,7 @@ func TestUserCannotDeleteThemselves(t *testing.T) {
 }
 
 func TestSoftDeletedUserEmailMustBeRestored(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -143,6 +150,7 @@ func TestSoftDeletedUserEmailMustBeRestored(t *testing.T) {
 }
 
 func TestAdminCanSendUserPasswordReset(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
@@ -159,6 +167,7 @@ func TestAdminCanSendUserPasswordReset(t *testing.T) {
 }
 
 func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -203,6 +212,7 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 }
 
 func TestAdminCanDisableAndEnableAUser(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -225,6 +235,7 @@ func TestAdminCanDisableAndEnableAUser(t *testing.T) {
 }
 
 func TestAdminCannotDisableThemselves(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	path := "/users/" + strconv.FormatInt(admin.ID, 10)
 
@@ -235,11 +246,13 @@ func TestAdminCannotDisableThemselves(t *testing.T) {
 }
 
 func TestFailedJobsIndex(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index")
 }
 
 func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.Role]().Where("slug", "=", "editor").First(client.Context())
 	if err != nil {
@@ -266,6 +279,7 @@ func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
 }
 
 func TestUsersIndexFiltersByDisabledStatus(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -299,6 +313,7 @@ func TestUsersIndexFiltersByDisabledStatus(t *testing.T) {
 }
 
 func TestUserTrashRestoreAndForceDelete(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -317,6 +332,7 @@ func TestUserTrashRestoreAndForceDelete(t *testing.T) {
 }
 
 func TestATrashedUsersEmailStaysTheirsUntilRestored(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -337,6 +353,7 @@ func TestATrashedUsersEmailStaysTheirsUntilRestored(t *testing.T) {
 }
 
 func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	user := userWith(t, client, "integrator@example.com", "api.manage", "articles.view")
 	key := apiToken(t, client, "integrator@example.com", "Password123").
@@ -355,6 +372,7 @@ func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
 }
 
 func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/login-security", url.Values{
@@ -371,6 +389,7 @@ func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
 }
 
 func TestCreatingUserPublishesUserCreated(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	dispatched := eventtest.New(client, eventtest.Only(events.UserCreated{}))
 
@@ -382,6 +401,7 @@ func TestCreatingUserPublishesUserCreated(t *testing.T) {
 }
 
 func TestNewUserIsWelcomed(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	user := client.Create(factories.User)
 
@@ -393,6 +413,7 @@ func TestNewUserIsWelcomed(t *testing.T) {
 }
 
 func TestUserListUsesPrefixSearch(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	_ = client.Create(factories.User.State(func(_ *factory.Faker, u *models.User) {

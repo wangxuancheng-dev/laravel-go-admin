@@ -22,6 +22,7 @@ import (
 )
 
 func TestTenantStorageRequiresSuspension(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	platform := client.ActingAs(&admin)
@@ -34,6 +35,7 @@ func TestTenantStorageRequiresSuspension(t *testing.T) {
 }
 
 func TestTenantStorageSaveClearAndMigrate(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	platform := client.ActingAs(&admin)
@@ -105,6 +107,7 @@ func TestTenantStorageSaveClearAndMigrate(t *testing.T) {
 }
 
 func TestTenantStorageProbeWithoutSaving(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	platform := client.ActingAs(&admin)
@@ -121,6 +124,7 @@ func TestTenantStorageProbeWithoutSaving(t *testing.T) {
 }
 
 func TestMigrateStorageFailsWithoutConfig(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"status": models.TenantSuspended}); err != nil {
@@ -144,6 +148,7 @@ func TestMigrateStorageFailsWithoutConfig(t *testing.T) {
 }
 
 func TestChangeStorageRejectsUnusableLocalRoot(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	platform := client.ActingAs(&admin)

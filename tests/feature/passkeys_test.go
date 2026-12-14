@@ -7,6 +7,7 @@ import (
 )
 
 func TestConditionalPasskeyOptionsNeedNoEmail(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	client.PostJSON("/passkeys/login/conditional-options", map[string]any{}).
@@ -15,6 +16,7 @@ func TestConditionalPasskeyOptionsNeedNoEmail(t *testing.T) {
 }
 
 func TestPasskeyRegistrationRequiresADiscoverableCredential(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "admin@example.com")
 	as := client.ActingAs(&user)
 	as.PostJSON("/profile/passkeys/options", map[string]any{}).
@@ -26,6 +28,7 @@ func TestPasskeyRegistrationRequiresADiscoverableCredential(t *testing.T) {
 }
 
 func TestPasskeyRegistrationRequiresTwoFactorReauthentication(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &user)
 	as := client.ActingAs(&user)

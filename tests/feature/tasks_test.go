@@ -16,6 +16,7 @@ import (
 )
 
 func TestAdminCanCreateTask(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/tasks", url.Values{
@@ -28,11 +29,13 @@ func TestAdminCanCreateTask(t *testing.T) {
 }
 
 func TestEditorCanViewTasks(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	client.ActingAs(&editor).Get("/tasks").AssertOK().AssertInertia("admin/tasks/Index")
 }
 
 func TestTasksIndexFiltersByPrefix(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -56,6 +59,7 @@ func TestTasksIndexFiltersByPrefix(t *testing.T) {
 }
 
 func TestAdminCanBulkUpdateAndDeleteTasks(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -82,6 +86,7 @@ func TestAdminCanBulkUpdateAndDeleteTasks(t *testing.T) {
 }
 
 func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	admin, err := model.Query[models.User]().Where("email", "=", "admin@example.com").First(client.Context())
 	if err != nil {
@@ -106,6 +111,7 @@ func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
 }
 
 func TestTasksIndexFiltersByStatus(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	open := tasks.Task{UserID: admin.ID, Title: "Open one", Status: "open"}
 	done := tasks.Task{UserID: admin.ID, Title: "Done one", Status: "done"}
@@ -124,6 +130,7 @@ func TestTasksIndexFiltersByStatus(t *testing.T) {
 }
 
 func TestAPITasksCRUD(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123",
@@ -150,6 +157,7 @@ func TestAPITasksCRUD(t *testing.T) {
 }
 
 func TestBadTaskDueDateIsAValidationError(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Post("/tasks", url.Values{
 		"title": {"Bad date"}, "status": {"open"}, "due_at": {"next tuesday"},
@@ -157,6 +165,7 @@ func TestBadTaskDueDateIsAValidationError(t *testing.T) {
 }
 
 func TestBulkTaskActionsPublishAnEventPerTask(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	a := tasks.Task{UserID: admin.ID, Title: "Bulk A", Status: "open"}
 	b := tasks.Task{UserID: admin.ID, Title: "Bulk B", Status: "open"}
@@ -177,6 +186,7 @@ func TestBulkTaskActionsPublishAnEventPerTask(t *testing.T) {
 }
 
 func TestTaskWebhookPayloadsKeepTheirShape(t *testing.T) {
+	t.Parallel()
 	task := tasks.Task{ID: 3, Title: "Ship", Status: "done"}
 
 	if got := (tasks.Updated{Task: task}).WebhookPayload(); !reflect.DeepEqual(got, map[string]any{"id": int64(3), "title": "Ship", "status": "done"}) {

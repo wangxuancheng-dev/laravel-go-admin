@@ -28,6 +28,7 @@ import (
 var pngBytes = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
 
 func TestMediaRefusesFilesABrowserWouldRun(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -45,6 +46,7 @@ func TestMediaRefusesFilesABrowserWouldRun(t *testing.T) {
 }
 
 func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	chunk := func(id string, index, total int, content []byte) *webtest.Response {
@@ -103,6 +105,7 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 }
 
 func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -150,6 +153,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 }
 
 func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -192,6 +196,7 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 }
 
 func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).
@@ -207,6 +212,7 @@ func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
 }
 
 func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -233,6 +239,7 @@ func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {
 }
 
 func TestMediaIndexSearchesByNamePrefix(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -252,6 +259,7 @@ func TestMediaIndexSearchesByNamePrefix(t *testing.T) {
 }
 
 func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Upload("/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
@@ -278,6 +286,7 @@ func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 }
 
 func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -361,6 +370,7 @@ func TestAbandonedMediaChunksArePruned(t *testing.T) {
 }
 
 func TestArticleBodiesWrittenBackByAPIKeepTheirMediaUsages(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).
 		Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).

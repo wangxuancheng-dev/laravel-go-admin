@@ -67,14 +67,14 @@ func ShowMine(r *web.Request) *web.Response {
 	}
 	features.EnsureLoaded(r)
 	quota.EnsureLoaded(r)
-	limits, err := planLimits(r, quota.ForPlan(plan), ownStorage)
+	limits, err := planLimits(r, quota.ForPlan(r, plan), ownStorage)
 	if err != nil {
 		return web.Fail(err)
 	}
 	current, _ := features.Find(r, plan)
 	return inertia.Render("admin/billing/Plan", inertia.Props{
 		"plan":            current.Name,
-		"features":        features.FeaturesFor(plan),
+		"features":        features.FeaturesFor(r, plan),
 		"all_features":    offered(r),
 		"limits":          limits,
 		"trial_ends_at":   trial,

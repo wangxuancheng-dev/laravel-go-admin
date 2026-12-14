@@ -94,6 +94,7 @@ func bound(t *testing.T, ctx context.Context, user models.User, phone string) {
 }
 
 func TestAdminBindsANumberWithACodeTextedToIt(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	api := gateway(client)
@@ -122,6 +123,7 @@ func TestAdminBindsANumberWithACodeTextedToIt(t *testing.T) {
 }
 
 func TestACodeCannotBindANumberAnotherAccountHolds(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	editor := tests.UserWith(t, client, "editor@example.com", "settings.view")
@@ -137,6 +139,7 @@ func TestACodeCannotBindANumberAnotherAccountHolds(t *testing.T) {
 }
 
 func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -155,6 +158,7 @@ func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
 }
 
 func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	api := gateway(client)
@@ -167,6 +171,7 @@ func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
 }
 
 func TestADisabledAccountIsNotTexted(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -181,6 +186,7 @@ func TestADisabledAccountIsNotTexted(t *testing.T) {
 }
 
 func TestWrongCodesNeverSignIn(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -198,6 +204,7 @@ func TestWrongCodesNeverSignIn(t *testing.T) {
 }
 
 func TestAskingForCodesIsRateLimited(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -211,6 +218,7 @@ func TestAskingForCodesIsRateLimited(t *testing.T) {
 }
 
 func TestAGatewayFailureIsReportedWithoutLeavingACodeBehind(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -220,6 +228,7 @@ func TestAGatewayFailureIsReportedWithoutLeavingACodeBehind(t *testing.T) {
 }
 
 func TestSignInByTextIsOffUntilSMSLoginIsSet(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 	saveGateway(t, acting, "", map[string]any{"login": false})
@@ -240,6 +249,7 @@ func TestSignInByTextIsOffUntilSMSLoginIsSet(t *testing.T) {
 }
 
 func TestNothingIsOfferedWithoutAGateway(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	for _, path := range []string{"/login", "/forgot-password"} {
@@ -254,6 +264,7 @@ func TestNothingIsOfferedWithoutAGateway(t *testing.T) {
 }
 
 func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	bound(t, client.Context(), admin, e164Number)
@@ -283,6 +294,7 @@ func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
 }
 
 func TestPasswordResetByTextCanBeSwitchedOff(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", map[string]any{"password_reset": false})
 	bound(t, client.Context(), admin, e164Number)
@@ -294,6 +306,7 @@ func TestPasswordResetByTextCanBeSwitchedOff(t *testing.T) {
 }
 
 func TestACodeOpensOnlyTheWorkspaceItWasAskedIn(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	saveGateway(t, client.ActingAs(&admin), tests.PlatformURL+"/platform", nil)
 	acme := tests.ProvisionAcme(t, client)
@@ -318,6 +331,7 @@ func TestACodeOpensOnlyTheWorkspaceItWasAskedIn(t *testing.T) {
 }
 
 func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	api := gateway(client)
@@ -354,6 +368,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 }
 
 func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"not a number"}}).AssertInvalid("phone")
@@ -364,6 +379,7 @@ func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
 }
 
 func TestOnlySecurityManagersChangeTheSMSGateway(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 
@@ -385,6 +401,7 @@ func TestOnlySecurityManagersChangeTheSMSGateway(t *testing.T) {
 }
 
 func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"13900139000"}}).AssertRedirect("/settings")
@@ -406,6 +423,7 @@ func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 }
 
 func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveGateway(t, client.ActingAs(&admin), "", nil)
 	client.ActingAs(&admin).PutJSON("/settings/sms", map[string]any{
@@ -416,6 +434,7 @@ func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
 }
 
 func TestEmptySettingsLeavesTheGatewayOff(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := gateway(client)
 	acting := client.ActingAs(&admin)

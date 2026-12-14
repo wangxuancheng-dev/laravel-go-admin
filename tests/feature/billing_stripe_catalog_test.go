@@ -64,6 +64,7 @@ func addAddon(t *testing.T, client *laraveltest.Client, slug, price string, enab
 }
 
 func TestOperatorsManageAddons(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	// No Stripe credential: catalog validation is off, so any price id is accepted.
 	stripePrices(t, client)
@@ -111,6 +112,7 @@ func TestOperatorsManageAddons(t *testing.T) {
 }
 
 func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
+	t.Parallel()
 	posted, _, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -162,6 +164,7 @@ func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
 }
 
 func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
+	t.Parallel()
 	posted, _, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -207,6 +210,7 @@ func subscriptionItems(prices ...string) map[string]any {
 }
 
 func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -261,6 +265,7 @@ func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
 }
 
 func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -291,6 +296,7 @@ func TestCheckoutWebhookKeepsOperatorPlanDates(t *testing.T) {
 }
 
 func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {
+	t.Parallel()
 	_, customers, apiBase := fakeStripeCatalog(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)

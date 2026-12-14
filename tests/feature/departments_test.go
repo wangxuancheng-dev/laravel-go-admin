@@ -18,6 +18,7 @@ import (
 )
 
 func TestAdminBuildsADepartmentTree(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -48,6 +49,7 @@ func TestAdminBuildsADepartmentTree(t *testing.T) {
 }
 
 func TestMovingADepartmentMovesItsSubtree(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	a := department(t, client, "A", nil)
@@ -70,6 +72,7 @@ func TestMovingADepartmentMovesItsSubtree(t *testing.T) {
 }
 
 func TestDataScopesLimitWhichUsersAndTasksAreSeen(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	head := department(t, client, "HQ", nil)
 	team := department(t, client, "Team", &head.ID)
@@ -118,6 +121,7 @@ func TestDataScopesLimitWhichUsersAndTasksAreSeen(t *testing.T) {
 }
 
 func TestScopedManagerCannotWidenTheirReach(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	head := department(t, client, "HQ", nil)
 	other := department(t, client, "Other", nil)
@@ -146,6 +150,7 @@ func TestScopedManagerCannotWidenTheirReach(t *testing.T) {
 }
 
 func TestScopedUsersSeeOnlyTheirTasksThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	team := department(t, client, "Team", nil)
 	mine := scopedUser(t, client, "me@example.com", models.DataScopeSelf, &team.ID, "tasks.view")
@@ -200,6 +205,7 @@ func taskFor(t *testing.T, client *laraveltest.Client, user models.User, title s
 }
 
 func TestOnlyManagersWhoSeeSubDepartmentsMayAddThem(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	head := department(t, client, "HQ", nil)
 	headID := strconv.FormatInt(head.ID, 10)

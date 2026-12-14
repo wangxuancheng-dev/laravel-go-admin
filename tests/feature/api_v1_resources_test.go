@@ -13,6 +13,7 @@ import (
 )
 
 func TestAPIListsUsersAndArticles(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123", "name": "cli",
@@ -37,6 +38,7 @@ func TestAPIListsUsersAndArticles(t *testing.T) {
 }
 
 func TestAPIListsAndRevokesNamedTokens(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 
 	first := client.PostJSON("/api/v1/tokens", map[string]any{
@@ -82,6 +84,7 @@ func TestAPIListsAndRevokesNamedTokens(t *testing.T) {
 }
 
 func TestExpiredAPITokenIsRejected(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]any{
 		"email": "admin@example.com", "password": "Admin123", "name": "brief", "expires_in": 60,
@@ -103,6 +106,7 @@ func TestExpiredAPITokenIsRejected(t *testing.T) {
 }
 
 func TestAPIClientsCanBeIssued(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123",

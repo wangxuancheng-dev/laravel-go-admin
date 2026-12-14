@@ -17,6 +17,7 @@ import (
 )
 
 func TestMutatingRequestsAreLogged(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -49,6 +50,7 @@ func TestMutatingRequestsAreLogged(t *testing.T) {
 }
 
 func TestOperationLogsRedactSensitiveInput(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -81,6 +83,7 @@ func TestOperationLogsRedactSensitiveInput(t *testing.T) {
 }
 
 func TestOperationLogsHonorExtraRedactKeys(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/login-security", url.Values{
@@ -112,6 +115,7 @@ func TestOperationLogsHonorExtraRedactKeys(t *testing.T) {
 }
 
 func TestRefusedRequestsAreLoggedWithTheirStatus(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Delete("/articles/1").AssertForbidden()
@@ -121,6 +125,7 @@ func TestRefusedRequestsAreLoggedWithTheirStatus(t *testing.T) {
 }
 
 func TestGuestRequestsAreNotLogged(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 
 	client.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"wrong"}})
@@ -128,6 +133,7 @@ func TestGuestRequestsAreNotLogged(t *testing.T) {
 }
 
 func TestLogoutIsLoggedWithTheUser(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/logout", nil).AssertRedirect("/login").AssertGuest()
@@ -137,6 +143,7 @@ func TestLogoutIsLoggedWithTheUser(t *testing.T) {
 }
 
 func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 
@@ -162,6 +169,7 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 }
 
 func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", turnstileOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
@@ -181,6 +189,7 @@ func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
 }
 
 func TestOperationLogsPageByCursorAndKeepTheirFilters(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	for range 25 {
 		if err := model.Create(client.Context(), &models.OperationLog{Method: "POST", Path: "/roles", Status: 302}); err != nil {

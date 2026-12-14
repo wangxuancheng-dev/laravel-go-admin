@@ -19,6 +19,7 @@ import (
 )
 
 func TestConsoleRequestsRecordLastActive(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -45,6 +46,7 @@ func TestConsoleRequestsRecordLastActive(t *testing.T) {
 }
 
 func TestImpersonatedSessionsDoNotCountAsActivity(t *testing.T) {
+	t.Parallel()
 	client, demo := seeded(t, "demo@example.com")
 
 	client.WithSession(map[string]any{"impersonating": map[string]any{"operator": "ops@example.com"}}).
@@ -56,6 +58,7 @@ func TestImpersonatedSessionsDoNotCountAsActivity(t *testing.T) {
 }
 
 func TestUsersIndexAndDashboardShowWhoIsOnline(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	stale := date.Now(client.Context()).UTC().Add(-10 * time.Minute)
 	if _, err := db.Table("users").Where("email", "=", "demo@example.com").
@@ -79,6 +82,7 @@ func TestUsersIndexAndDashboardShowWhoIsOnline(t *testing.T) {
 }
 
 func TestPlatformConsoleShowsOnlineOperators(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	as := client.ActingAs(&admin)
 
@@ -97,6 +101,7 @@ func TestPlatformConsoleShowsOnlineOperators(t *testing.T) {
 var sessionDrivers = []string{"database", "cookie"}
 
 func TestSigningOutAUserEndsTheirSessionAndTakesThemOffline(t *testing.T) {
+	t.Parallel()
 	for _, driver := range sessionDrivers {
 		t.Run(driver, func(t *testing.T) {
 			client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
@@ -128,6 +133,7 @@ func TestSigningOutAUserEndsTheirSessionAndTakesThemOffline(t *testing.T) {
 }
 
 func TestDisablingAUserEndsTheirSessionAndBlocksLogin(t *testing.T) {
+	t.Parallel()
 	for _, driver := range sessionDrivers {
 		t.Run(driver, func(t *testing.T) {
 			client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
@@ -160,6 +166,7 @@ func TestDisablingAUserEndsTheirSessionAndBlocksLogin(t *testing.T) {
 }
 
 func TestSigningOutOtherSessionsKeepsThisOne(t *testing.T) {
+	t.Parallel()
 	for _, driver := range sessionDrivers {
 		t.Run(driver, func(t *testing.T) {
 			client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))

@@ -19,6 +19,7 @@ import (
 )
 
 func TestTrashIsPurgedAfterItsRetentionPeriod(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -56,6 +57,7 @@ func TestTrashIsPurgedAfterItsRetentionPeriod(t *testing.T) {
 }
 
 func TestUploadingTheSameBytesReusesTheFile(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)

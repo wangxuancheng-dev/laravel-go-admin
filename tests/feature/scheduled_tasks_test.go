@@ -23,6 +23,7 @@ import (
 const scheduledTasksURL = platformURL + "/platform/scheduled-tasks"
 
 func TestScheduleRegistersEveryTask(t *testing.T) {
+	t.Parallel()
 	s := schedule.New(schedule.Config{})
 	commands.Schedule(t.Context(), s)
 
@@ -52,6 +53,7 @@ func TestScheduleRegistersEveryTask(t *testing.T) {
 }
 
 func TestScheduledTasksListLastRun(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	first := commands.Tasks()[0]
 	message := "disk full"
@@ -80,6 +82,7 @@ func TestScheduledTasksListLastRun(t *testing.T) {
 }
 
 func TestSchedulerRunsAreRecorded(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	ctx := client.Context()
@@ -124,6 +127,7 @@ func TestSchedulerRunsAreRecorded(t *testing.T) {
 }
 
 func TestTenantSchedulePingRecordsPerTenant(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	ctx := client.Context()
@@ -155,6 +159,7 @@ func TestTenantSchedulePingRecordsPerTenant(t *testing.T) {
 }
 
 func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	old := models.ScheduledTaskRun{
@@ -179,6 +184,7 @@ func TestOldScheduledTaskRunsAreDropped(t *testing.T) {
 }
 
 func TestScheduledTaskRunOutputIsTruncated(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	out := actions.WithRunOutput(ctx)
@@ -198,6 +204,7 @@ func TestScheduledTaskRunOutputIsTruncated(t *testing.T) {
 }
 
 func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	name := "demo-every-minute"
@@ -237,6 +244,7 @@ func TestFrequentScheduledTaskRunsKeepLessHistory(t *testing.T) {
 }
 
 func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	as := client.ActingAs(&admin).From(scheduledTasksURL)
 
@@ -259,6 +267,7 @@ func TestOperatorRunsAScheduledTaskByHand(t *testing.T) {
 }
 
 func TestScheduledTaskRunHistory(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	name := "prune-security-logs"
@@ -336,6 +345,7 @@ func TestScheduledTaskRunHistory(t *testing.T) {
 }
 
 func TestPlatformViewerCanListButNotRunScheduledTasks(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	viewer, err := model.Query[models.Role]().Where("slug", "=", "viewer").First(client.Context())
 	if err != nil {

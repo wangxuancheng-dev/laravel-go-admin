@@ -55,6 +55,7 @@ func placeOrder(t *testing.T, client *laraveltest.Client, product payments.Produ
 }
 
 func TestPublicCollectEchoesMetadata(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -73,6 +74,7 @@ func TestPublicCollectEchoesMetadata(t *testing.T) {
 }
 
 func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -141,6 +143,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 }
 
 func TestOrderFailsWhenThePaymentFails(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -157,6 +160,7 @@ func TestOrderFailsWhenThePaymentFails(t *testing.T) {
 }
 
 func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := seedFakePayProduct(t, client, payments.ScopeCollect) // no collect method
@@ -177,6 +181,7 @@ func TestPublicOrderNeedsAnEnabledMethod(t *testing.T) {
 }
 
 func TestOrderAmountMismatchIsNotMarkedPaid(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -197,6 +202,7 @@ func TestOrderAmountMismatchIsNotMarkedPaid(t *testing.T) {
 }
 
 func TestAdminListsAndCancelsOrders(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)

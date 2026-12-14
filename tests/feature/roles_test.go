@@ -13,6 +13,7 @@ import (
 )
 
 func TestRolesIndexFiltersBySearch(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/roles?q=edit").AssertOK().AssertInertia("admin/roles/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
@@ -21,6 +22,7 @@ func TestRolesIndexFiltersBySearch(t *testing.T) {
 }
 
 func TestAdministratorRoleCannotBeDeletedOrRenamed(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	role, err := model.Query[models.Role]().Where("slug", "=", models.AdminRole).First(client.Context())
 	if err != nil {
@@ -35,6 +37,7 @@ func TestAdministratorRoleCannotBeDeletedOrRenamed(t *testing.T) {
 }
 
 func TestRoleSlugMustBeUnique(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/roles", url.Values{"name": {"Editors"}, "slug": {"editor"}}).
@@ -42,6 +45,7 @@ func TestRoleSlugMustBeUnique(t *testing.T) {
 }
 
 func TestSoftDeletedRoleSlugCanBeReused(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.Role]().Where("slug", "=", "editor").First(client.Context())
 	if err != nil {
@@ -55,6 +59,7 @@ func TestSoftDeletedRoleSlugCanBeReused(t *testing.T) {
 }
 
 func TestNewModulePermissionsAreGrantedOnlyOnce(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.Role]().With("permissions").Where("slug", "=", "editor").First(client.Context())
 	if err != nil {

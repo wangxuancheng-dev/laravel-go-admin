@@ -12,6 +12,7 @@ import (
 )
 
 func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).Get(platformURL + "/platform/ops").AssertOK().
@@ -63,6 +64,7 @@ func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
 }
 
 func TestPlatformOpsRunNeedsManage(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	viewer := userWith(t, client, "ops-viewer@example.com", "platform.tenants.view")
 

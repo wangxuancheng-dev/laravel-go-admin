@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/config"
 
 	"app/internal/captcha"
+	"app/internal/features"
+	"app/internal/quota"
 	"app/internal/tenancy"
 )
 
@@ -15,6 +17,8 @@ type Services struct {
 	captcha captcha.Config
 	tenancy tenancy.Config
 	pool    *tenancy.Pool
+	plans   *features.Cache
+	limits  *quota.Cache
 	env     *config.Env
 	// socialLogins are providers registered by packages with env credentials
 	// (e.g. Feishu SocialProvider). Platform Settings apps are listed at
@@ -42,6 +46,8 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			captcha:            captcha.ConfigFromEnv(env),
 			tenancy:            cfg,
 			pool:               tenancy.NewPool(cfg.MaxConnections),
+			plans:              &features.Cache{},
+			limits:             &quota.Cache{},
 			env:                env,
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
@@ -76,6 +82,10 @@ func (s *Services) MetricsToken() string { return s.metricsToken }
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }
 func (s *Services) TenantPool() *tenancy.Pool     { return s.pool }
+
+// PlanCache implements features.Runtime and LimitCache quota.Runtime.
+func (s *Services) PlanCache() *features.Cache { return s.plans }
+func (s *Services) LimitCache() *quota.Cache   { return s.limits }
 
 // SocialLogins lists the social login providers that installed packages
 // registered and have credentials for.

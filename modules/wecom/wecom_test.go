@@ -57,6 +57,7 @@ func saveApp(t *testing.T, admin *laraveltest.Client, base string) {
 }
 
 func TestTheLoginPageOffersWeComOnceItsCredentialsAreSet(t *testing.T) {
+	t.Parallel()
 	without, _ := tests.Seeded(t, "admin@example.com")
 	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "wecom") {
 		t.Fatalf("offers %v without credentials", got)
@@ -70,12 +71,14 @@ func TestTheLoginPageOffersWeComOnceItsCredentialsAreSet(t *testing.T) {
 }
 
 func TestWithoutCredentialsThereIsNoWeComLogin(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 
 	client.NewBrowser().Get("/auth/wecom/redirect").AssertNotFound()
 }
 
 func TestTheSavedAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveApp(t, client.ActingAs(&admin), "")
 	api := fakeWeCom(client, "admin@example.com")
@@ -93,6 +96,7 @@ func TestTheSavedAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
 }
 
 func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 
@@ -128,6 +132,7 @@ func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	saveApp(t, client.ActingAs(&admin), "")
 	api := fakeWeCom(client, "admin@example.com")
@@ -145,6 +150,7 @@ func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnWeComApp(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	saveApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
@@ -174,6 +180,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnWeComApp(t *testing.T) {
 }
 
 func TestOnlyPlansWithSingleSignOnOfferTheWeComApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -189,6 +196,7 @@ func TestOnlyPlansWithSingleSignOnOfferTheWeComApp(t *testing.T) {
 }
 
 func TestOnlySecurityManagersChangeTheWeComApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)
@@ -198,6 +206,7 @@ func TestOnlySecurityManagersChangeTheWeComApp(t *testing.T) {
 }
 
 func TestAdminSavesTheWeComGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
@@ -210,6 +219,7 @@ func TestAdminSavesTheWeComGroup(t *testing.T) {
 }
 
 func TestTheWeComWebhookMustBeAWeComBot(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{
@@ -218,6 +228,7 @@ func TestTheWeComWebhookMustBeAWeComBot(t *testing.T) {
 }
 
 func TestEditorsCannotChangeTheWeComGroupOrSeeItsURL(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "settings.view")
@@ -230,6 +241,7 @@ func TestEditorsCannotChangeTheWeComGroupOrSeeItsURL(t *testing.T) {
 }
 
 func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := wecomAccepts(client)
 	acting := client.ActingAs(&admin)
@@ -254,6 +266,7 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
+	t.Parallel()
 	const opsHook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ops-1"
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")

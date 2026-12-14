@@ -95,6 +95,7 @@ func paidPayment(t *testing.T, ctx context.Context, provider string, amount int6
 }
 
 func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "ocean", 100000)
 	refundURL := fmt.Sprintf("/payments/%d/refund", p.ID)
@@ -135,6 +136,7 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 }
 
 func TestChannelWithoutRefundAPIRefusesNonManualRefund(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "ocean", 50000)
 
@@ -148,6 +150,7 @@ func TestChannelWithoutRefundAPIRefusesNonManualRefund(t *testing.T) {
 }
 
 func TestRefundGoesThroughTheChannelWhenItHasAnAPI(t *testing.T) {
+	t.Parallel()
 	registerFakeChannels()
 	client, _ := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "refundfake", 900)
@@ -167,6 +170,7 @@ func TestRefundGoesThroughTheChannelWhenItHasAnAPI(t *testing.T) {
 }
 
 func TestReconcilePendingAppliesTheChannelsAnswer(t *testing.T) {
+	t.Parallel()
 	registerFakeChannels()
 	client, admin := seeded(t, "admin@example.com")
 	pending := payments.Payment{
@@ -193,6 +197,7 @@ func TestReconcilePendingAppliesTheChannelsAnswer(t *testing.T) {
 }
 
 func TestRefundNotifySettlesAPendingRefund(t *testing.T) {
+	t.Parallel()
 	registerFakeChannels()
 	client, _ := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "asyncrefundfake", 1000)
@@ -233,6 +238,7 @@ func TestRefundNotifySettlesAPendingRefund(t *testing.T) {
 }
 
 func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
+	t.Parallel()
 	registerFakeChannels()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
@@ -263,6 +269,7 @@ func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
 }
 
 func TestRefundNotifyClosesAndReopensThePayment(t *testing.T) {
+	t.Parallel()
 	registerFakeChannels()
 	client, _ := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "asyncrefundfake", 1000)

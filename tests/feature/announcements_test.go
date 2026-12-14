@@ -27,6 +27,7 @@ func announcementPath(a announcements.Announcement) string {
 }
 
 func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -78,6 +79,7 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 }
 
 func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -128,6 +130,7 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 }
 
 func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	draft := client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) { a.PublishedAt = nil }))
 	as := client.ActingAs(&admin).From("/announcements")
@@ -171,6 +174,7 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 }
 
 func TestReadersCannotWriteAnnouncements(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -188,6 +192,7 @@ func TestReadersCannotWriteAnnouncements(t *testing.T) {
 }
 
 func TestAnnouncementNeedsTitleAndBody(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/announcements", url.Values{"body": {"No title"}}).AssertInvalid("title")
@@ -195,6 +200,7 @@ func TestAnnouncementNeedsTitleAndBody(t *testing.T) {
 }
 
 func TestAnnouncementsTrackMediaUsages(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -230,6 +236,7 @@ func TestAnnouncementsTrackMediaUsages(t *testing.T) {
 }
 
 func TestPlatformAnnouncementsReachEveryTenant(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	mailtest.New(client)
@@ -301,6 +308,7 @@ func TestPlatformAnnouncementsReachEveryTenant(t *testing.T) {
 }
 
 func TestATenantCanDeleteItsCopyOfAPlatformAnnouncement(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	mailtest.New(client)
@@ -337,6 +345,7 @@ func TestATenantCanDeleteItsCopyOfAPlatformAnnouncement(t *testing.T) {
 }
 
 func TestPlatformAnnouncementBodiesCannotUseMediaRefs(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).Post(platformURL+"/platform/announcements", url.Values{

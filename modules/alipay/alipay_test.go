@@ -99,6 +99,7 @@ func notification(keys alipaytest.Keys, payment payments.Payment, status, total 
 }
 
 func TestPublicCollectReturnsASignedPageURL(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "page")
@@ -131,6 +132,7 @@ func TestPublicCollectReturnsASignedPageURL(t *testing.T) {
 }
 
 func TestPublicCollectWithQRPrecreatesTheTrade(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -155,6 +157,7 @@ func TestPublicCollectWithQRPrecreatesTheTrade(t *testing.T) {
 }
 
 func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -182,6 +185,7 @@ func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
 }
 
 func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -213,6 +217,7 @@ func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {
 }
 
 func TestClosedTradeMarksThePaymentFailed(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -226,6 +231,7 @@ func TestClosedTradeMarksThePaymentFailed(t *testing.T) {
 }
 
 func TestWaitingBuyerKeepsThePaymentPending(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -239,6 +245,7 @@ func TestWaitingBuyerKeepsThePaymentPending(t *testing.T) {
 }
 
 func TestQueryReadsTheTradeWithTheProductCredential(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -261,6 +268,7 @@ func TestQueryReadsTheTradeWithTheProductCredential(t *testing.T) {
 }
 
 func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	in := payments.CreateInput{
@@ -297,6 +305,7 @@ func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
 }
 
 func TestOnlyCNYIsAccepted(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 
@@ -314,6 +323,7 @@ func TestOnlyCNYIsAccepted(t *testing.T) {
 }
 
 func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
+	t.Parallel()
 	p := module.PaymentProviderNamed("alipay")
 	if p == nil || p.Checkout == nil || p.Notify == nil || p.Query == nil || p.Refund == nil || p.Reconcile == nil || p.AmountScale != 100 {
 		t.Fatalf("provider = %+v", p)
@@ -337,6 +347,7 @@ func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
 }
 
 func TestRefundGoesThroughAlipayWithThePaymentCredential(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, "qr")
@@ -424,6 +435,7 @@ func refundNotification(keys alipaytest.Keys, payment payments.Payment, refund p
 }
 
 func TestRefundNotificationSettlesAPendingRefund(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 400)
@@ -439,6 +451,7 @@ func TestRefundNotificationSettlesAPendingRefund(t *testing.T) {
 }
 
 func TestFullRefundNotificationClosesTheTradeWithoutFailingThePayment(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 1000)
@@ -450,6 +463,7 @@ func TestFullRefundNotificationClosesTheTradeWithoutFailingThePayment(t *testing
 }
 
 func TestRefundNotificationNeedsAValidSignatureAndAKnownRefund(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 400)
@@ -469,6 +483,7 @@ func TestRefundNotificationNeedsAValidSignatureAndAKnownRefund(t *testing.T) {
 }
 
 func TestStatementReadsTheDownloadedBusinessBill(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	archive := alipaytest.BillArchive(
@@ -519,6 +534,7 @@ func TestStatementReadsTheDownloadedBusinessBill(t *testing.T) {
 }
 
 func TestStatementOfADayWithoutOneIsEmpty(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := alipaytest.NewKeys(t)
 	httpclienttest.New(client).Respond("openapi.alipay.com/*", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {

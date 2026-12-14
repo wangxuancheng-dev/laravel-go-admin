@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -20,22 +21,34 @@ import (
 // since changed.
 const refreshEvery = 30 * time.Second
 
-var (
-	quotaMu    sync.RWMutex
-	quotaCache map[string]Limits
-)
+// Cache is one application's plan limits as last read, kept on its services
+// like features.Cache.
+type Cache struct {
+	mu     sync.RWMutex
+	limits map[string]Limits
+}
+
+// Runtime is what quota needs from the application's services.
+type Runtime interface {
+	LimitCache() *Cache
+}
+
+func cacheOf(ctx context.Context) *Cache {
+	return laravel.ServicesOf[Runtime](ctx).LimitCache()
+}
 
 // ForPlan returns a plan's limits: what the platform saved, else what the
 // modules declare.
-func ForPlan(plan string) Limits {
-	plan = features.NormalizePlan(plan)
-	quotaMu.RLock()
-	limits, ok := quotaCache[plan]
-	quotaMu.RUnlock()
+func ForPlan(ctx context.Context, plan string) Limits {
+	plan = features.NormalizePlan(ctx, plan)
+	c := cacheOf(ctx)
+	c.mu.RLock()
+	limits, ok := c.limits[plan]
+	c.mu.RUnlock()
 	if !ok {
 		// A plan made since the cache was read has saved nothing yet but what
 		// it copied; its tier's defaults are the closest stand-in.
-		return tierDefaults(features.TierOf(plan))
+		return tierDefaults(features.TierOf(ctx, plan))
 	}
 	return maps.Clone(limits)
 }
@@ -54,7 +67,7 @@ func ForTenant(ctx context.Context, tenant *models.Tenant) Limits {
 		return Limits{}
 	}
 	EnsureLoaded(ctx)
-	return ForPlan(tenant.EffectivePlan(date.Now(ctx)))
+	return ForPlan(ctx, tenant.EffectivePlan(date.Now(ctx)))
 }
 
 // Reached reports whether the current tenant, using used of limit slug, has
@@ -83,7 +96,7 @@ func Matrix(ctx context.Context) map[string]Limits {
 	EnsureLoaded(ctx)
 	out := map[string]Limits{}
 	for _, plan := range features.Plans(ctx) {
-		out[plan] = ForPlan(plan)
+		out[plan] = ForPlan(ctx, plan)
 	}
 	return out
 }
@@ -120,7 +133,7 @@ func SaveMatrix(ctx context.Context, matrix map[string]Limits) error {
 // CopyPlan saves plan to's limits as plan from has them in the loaded cache;
 // ctx is on the platform database.
 func CopyPlan(ctx context.Context, from, to string) error {
-	have := ForPlan(from)
+	have := ForPlan(ctx, from)
 	for _, limit := range module.Limits() {
 		if err := model.Create(ctx, &models.PlanLimit{Plan: to, Slug: limit.Slug, Value: have[limit.Slug]}); err != nil {
 			return err
@@ -132,34 +145,28 @@ func CopyPlan(ctx context.Context, from, to string) error {
 // Invalidate clears the shared and in-process limits cache.
 func Invalidate(ctx context.Context) {
 	_ = tenancy.SharedCache(ctx).Forget(ctx, "plan-limits")
-	quotaMu.Lock()
-	quotaCache = nil
-	quotaMu.Unlock()
+	c := cacheOf(ctx)
+	c.mu.Lock()
+	c.limits = nil
+	c.mu.Unlock()
 }
 
 // EnsureLoaded hydrates the cache from plan_limits via SharedCache Remember.
 // A failed read keeps the limits it had.
 func EnsureLoaded(ctx context.Context) {
 	limits, err := tenancy.SharedCache(ctx).Remember(ctx, "plan-limits", refreshEvery, loadLimits)
-	if err != nil {
-		quotaMu.RLock()
-		has := quotaCache != nil
-		quotaMu.RUnlock()
-		if has {
-			return
-		}
-		out := map[string]Limits{}
+	c := cacheOf(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case err == nil:
+		c.limits = limits
+	case c.limits == nil:
+		c.limits = map[string]Limits{}
 		for _, plan := range features.Plans(ctx) {
-			out[plan] = tierDefaults(features.TierOf(plan))
+			c.limits[plan] = tierDefaults(features.TierOf(ctx, plan))
 		}
-		quotaMu.Lock()
-		quotaCache = out
-		quotaMu.Unlock()
-		return
 	}
-	quotaMu.Lock()
-	quotaCache = limits
-	quotaMu.Unlock()
 }
 
 func loadLimits(ctx context.Context) (map[string]Limits, error) {
@@ -170,7 +177,7 @@ func loadLimits(ctx context.Context) (map[string]Limits, error) {
 	}
 	out := map[string]Limits{}
 	for _, plan := range plans {
-		out[plan] = tierDefaults(features.TierOf(plan))
+		out[plan] = tierDefaults(features.TierOf(ctx, plan))
 	}
 	for _, row := range rows {
 		if limits, ok := out[row.Plan]; ok && declared(row.Slug) {

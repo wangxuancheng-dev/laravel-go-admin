@@ -20,6 +20,7 @@ import (
 )
 
 func TestOperationLogsCSVExport(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/roles", url.Values{
@@ -38,6 +39,7 @@ func TestOperationLogsCSVExport(t *testing.T) {
 }
 
 func TestQueuedOperationLogsExportRespectsDayFilter(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 
@@ -152,6 +154,7 @@ func TestQueuedExportsStopAtTheRowLimitAndSaySo(t *testing.T) {
 }
 
 func TestOperationLogsDateRangeAndFieldFilters(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	ipKeep := "203.0.113.10"
@@ -205,6 +208,7 @@ func TestOperationLogsDateRangeAndFieldFilters(t *testing.T) {
 }
 
 func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 
@@ -258,6 +262,7 @@ func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
 }
 
 func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	auditor := userWith(t, client, "auditor@example.com", "logs.view")
 
@@ -266,6 +271,7 @@ func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
 }
 
 func TestQueuedExportsKeepTheListFilter(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	queued := queuetest.New(client, queuetest.Only(jobs.ExportOperationLogs{}, jobs.ExportSecurityLogs{}))
 	as := client.ActingAs(&admin)
@@ -283,6 +289,7 @@ func TestQueuedExportsKeepTheListFilter(t *testing.T) {
 }
 
 func TestSecurityLogExportNeutralisesFormulas(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.WithHeader("User-Agent", `=HYPERLINK("http://evil.test")`).
 		Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"wrong"}})

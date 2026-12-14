@@ -43,6 +43,7 @@ func payment(t *testing.T, ctx context.Context, p payments.Payment) payments.Pay
 }
 
 func TestAPaidCollectCreditsTheWalletOnceAndTheFeeDebitsIt(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{
@@ -61,6 +62,7 @@ func TestAPaidCollectCreditsTheWalletOnceAndTheFeeDebitsIt(t *testing.T) {
 }
 
 func TestBillingPaymentsAreNotTheWorkspacesMoney(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "billing", SourceID: "pro", Amount: 50000, Currency: "vnd"})
@@ -71,6 +73,7 @@ func TestBillingPaymentsAreNotTheWorkspacesMoney(t *testing.T) {
 }
 
 func TestAFinishedPayoutAndARefundDebitTheWallet(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "2", Amount: 1000000, Currency: "vnd"})
@@ -91,6 +94,7 @@ func TestAFinishedPayoutAndARefundDebitTheWallet(t *testing.T) {
 }
 
 func TestAccountsKeepChannelUnitsApart(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 
@@ -106,6 +110,7 @@ func TestAccountsKeepChannelUnitsApart(t *testing.T) {
 }
 
 func TestDebitRefusesInsufficientBalance(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	if _, err := wallet.Credit(ctx, wallet.Posting{
@@ -130,6 +135,7 @@ func TestDebitRefusesInsufficientBalance(t *testing.T) {
 }
 
 func TestReverseUndoesADebitKey(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	if _, err := wallet.Credit(ctx, wallet.Posting{
@@ -155,6 +161,7 @@ func TestReverseUndoesADebitKey(t *testing.T) {
 }
 
 func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	tenantCtx, err := tenancy.Enter(client.Context(), acme)
@@ -203,6 +210,7 @@ func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
 }
 
 func TestPlatformPayoutEventDebitsMetadataTenant(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	tenantCtx, err := tenancy.Enter(client.Context(), acme)
@@ -231,6 +239,7 @@ func TestPlatformPayoutEventDebitsMetadataTenant(t *testing.T) {
 }
 
 func TestFailedWalletWithdrawalPayoutReturnsRequestToPending(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	payoutID := int64(72)
@@ -259,6 +268,7 @@ func TestFailedWalletWithdrawalPayoutReturnsRequestToPending(t *testing.T) {
 }
 
 func TestPlatformAdjustCreditsAndDebitsWithActorNote(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 
@@ -288,6 +298,7 @@ func TestPlatformAdjustCreditsAndDebitsWithActorNote(t *testing.T) {
 }
 
 func TestPlatformAdjustRequiresReason(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	_, err := wallet.Adjust(client.Context(), wallet.AdjustInput{
 		Kind: wallet.KindCredit, Currency: "CNY", Scale: 100, Amount: 1, Reason: "  ",
@@ -298,6 +309,7 @@ func TestPlatformAdjustRequiresReason(t *testing.T) {
 }
 
 func TestWalletPageShowsBalancesForPeopleWithAccess(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "3", Amount: 250000, Currency: "vnd"})

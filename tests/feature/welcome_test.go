@@ -7,6 +7,7 @@ import (
 )
 
 func TestTheHomePageRedirectsGuestsToLogin(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	client.Get("/").AssertRedirect("/login")
 }

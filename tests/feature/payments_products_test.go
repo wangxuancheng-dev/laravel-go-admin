@@ -14,6 +14,7 @@ import (
 )
 
 func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/payments/credentials").
@@ -82,6 +83,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 }
 
 func TestPaymentProductsFilter(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	cred, _ := seedLocalCollectProduct(t, client)
 	prefix := "FilterProbe-" + strconv.FormatInt(cred.ID, 10)
@@ -121,6 +123,7 @@ func TestPaymentProductsFilter(t *testing.T) {
 }
 
 func TestTenantCollectMethodsAndPublicMethods(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	_, product := seedLocalCollectProduct(t, client)
 
@@ -174,6 +177,7 @@ func TestTenantCollectMethodsAndPublicMethods(t *testing.T) {
 }
 
 func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -203,6 +207,7 @@ func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
 }
 
 func TestPlatformGrantsTenantProducts(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	_, product := seedLocalCollectProduct(t, client)
 	acme := provisionAcme(t, client)
@@ -222,6 +227,7 @@ func TestPlatformGrantsTenantProducts(t *testing.T) {
 }
 
 func TestBanksPage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.ActingAs(&admin).Get(platformURL + "/platform/payments/banks").
 		AssertOK().
@@ -230,6 +236,7 @@ func TestBanksPage(t *testing.T) {
 }
 
 func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{
 		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://ocean.test",

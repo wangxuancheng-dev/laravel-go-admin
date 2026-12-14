@@ -10,6 +10,7 @@ import (
 // A handler that fails with r.Validate's error, as most do, still answers in
 // the visitor's language.
 func TestValidationErrorsFollowTheVisitorsLanguage(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 	blank := url.Values{"title": {""}, "status": {"open"}}

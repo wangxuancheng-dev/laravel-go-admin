@@ -21,6 +21,7 @@ import (
 )
 
 func TestAdminCanCreateArticle(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/articles", url.Values{
@@ -34,6 +35,7 @@ func TestAdminCanCreateArticle(t *testing.T) {
 }
 
 func TestArticlesIndexFilters(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -45,6 +47,7 @@ func TestArticlesIndexFilters(t *testing.T) {
 }
 
 func TestArticleSlugMustBeUnique(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/articles", url.Values{
@@ -54,6 +57,7 @@ func TestArticleSlugMustBeUnique(t *testing.T) {
 }
 
 func TestArticleKeepsItsOwnSlugOnUpdate(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/articles/1", url.Values{
@@ -63,6 +67,7 @@ func TestArticleKeepsItsOwnSlugOnUpdate(t *testing.T) {
 }
 
 func TestArticleSlugMustBeLowercaseWords(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/articles", url.Values{"title": {"你好"}}).AssertInvalid("slug")
@@ -70,6 +75,7 @@ func TestArticleSlugMustBeLowercaseWords(t *testing.T) {
 }
 
 func TestEditorCannotDeleteArticles(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Get("/articles").AssertOK().AssertInertia("admin/articles/Index")
@@ -77,6 +83,7 @@ func TestEditorCannotDeleteArticles(t *testing.T) {
 }
 
 func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	as := client.ActingAs(&editor)
 
@@ -90,6 +97,7 @@ func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
 }
 
 func TestAdminChangesAnyonesArticle(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	theirs := client.Create(factories.Article)
 
@@ -100,6 +108,7 @@ func TestAdminChangesAnyonesArticle(t *testing.T) {
 }
 
 func TestSoftDeletedArticleSlugCanBeReused(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	article := client.Create(factories.Article.State(func(_ *factory.Faker, a *articles.Article) {
 		a.Slug = "reusable-slug"
@@ -114,6 +123,7 @@ func TestSoftDeletedArticleSlugCanBeReused(t *testing.T) {
 }
 
 func TestArticleTrashRestoreAndForceDelete(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	article := client.Create(factories.Article)
 	path := articlePath(article)
@@ -133,6 +143,7 @@ func articlePath(article articles.Article) string {
 }
 
 func TestArticleChangesPublishDomainEvents(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	article := client.Create(factories.Article)
 	dispatched := eventtest.New(client, eventtest.Only(articles.Created{}, articles.Updated{}, articles.Deleted{}))
@@ -148,6 +159,7 @@ func TestArticleChangesPublishDomainEvents(t *testing.T) {
 }
 
 func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	queued := queuetest.New(client)
 	if _, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "article.updated"); err != nil {
@@ -169,6 +181,7 @@ func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
 }
 
 func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	a := client.Create(factories.Article)
 	b := client.Create(factories.Article)
@@ -186,6 +199,7 @@ func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
 }
 
 func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	mine := client.Create(factories.Article.For("user", editor))
 	theirs := client.Create(factories.Article)

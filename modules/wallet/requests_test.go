@@ -17,6 +17,7 @@ import (
 )
 
 func TestWorkspaceLimitsApplyToReviewedRequestsInWholeUnits(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -56,6 +57,7 @@ func TestWorkspaceLimitsApplyToReviewedRequestsInWholeUnits(t *testing.T) {
 }
 
 func TestWalletViewDoesNotGrantAccountOrLimitManagement(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "wallet.view")
 	as := client.ActingAs(&viewer)
@@ -69,6 +71,7 @@ func TestWalletViewDoesNotGrantAccountOrLimitManagement(t *testing.T) {
 }
 
 func TestWithdrawalSnapshotsSavedReceivingAccount(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -110,6 +113,7 @@ func TestWithdrawalSnapshotsSavedReceivingAccount(t *testing.T) {
 }
 
 func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	ctx, err := tenancy.Enter(client.Context(), acme)
@@ -155,6 +159,7 @@ func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
 }
 
 func TestPlatformRequestQueuesFilterTenantPrefixAndStatus(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	for i, code := range []string{"acme", "acme-east", "beta"} {
 		status := "pending"
@@ -177,6 +182,7 @@ func TestPlatformRequestQueuesFilterTenantPrefixAndStatus(t *testing.T) {
 }
 
 func TestApprovedRequestsCannotBeCancelled(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
 	tenantCtx, err := tenancy.Enter(client.Context(), acme)

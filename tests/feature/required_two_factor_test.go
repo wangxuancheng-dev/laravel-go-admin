@@ -52,6 +52,7 @@ func totpNow(t *testing.T, client *laraveltest.Client, secret string) string {
 }
 
 func TestRequiredTwoFactorHoldsAUserOnSetupUntilTheyConfirm(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", twoFactorRequired)
 	client.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).
 		AssertRedirect("/dashboard")
@@ -71,6 +72,7 @@ func TestRequiredTwoFactorHoldsAUserOnSetupUntilTheyConfirm(t *testing.T) {
 }
 
 func TestRequiredTwoFactorSendsAnInertiaDeleteToSetupWithAGet(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", twoFactorRequired)
 
 	client.ActingAs(&admin).WithHeader("X-Inertia", "true").WithoutRedirects().Delete("/users/1").
@@ -79,6 +81,7 @@ func TestRequiredTwoFactorSendsAnInertiaDeleteToSetupWithAGet(t *testing.T) {
 }
 
 func TestTheSetupSecretSurvivesReloadsAndTheNotificationStream(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", twoFactorRequired)
 	as := client.ActingAs(&admin)
 
@@ -97,6 +100,7 @@ func TestTheSetupSecretSurvivesReloadsAndTheNotificationStream(t *testing.T) {
 }
 
 func TestAnOlderSetupCannotReplaceTwoFactorTurnedOnElsewhere(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
 	stale := client.NewBrowser()
@@ -123,6 +127,7 @@ func TestAnOlderSetupCannotReplaceTwoFactorTurnedOnElsewhere(t *testing.T) {
 }
 
 func TestConfirmingWithoutASetupSendsTheUserToStartOne(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/profile/two-factor", url.Values{
@@ -132,6 +137,7 @@ func TestConfirmingWithoutASetupSendsTheUserToStartOne(t *testing.T) {
 }
 
 func TestRequiredTwoFactorSendsEachConsoleToItsOwnSetupPage(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t), twoFactorRequired)
 	provisionAcme(t, client)
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
@@ -153,6 +159,7 @@ func TestRequiredTwoFactorSendsEachConsoleToItsOwnSetupPage(t *testing.T) {
 }
 
 func TestRequiredTwoFactorCannotBeTurnedOff(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", twoFactorRequired)
 	secret := enableTwoFactor(t, client, &admin)
 	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
@@ -176,6 +183,7 @@ func TestRequiredTwoFactorCannotBeTurnedOff(t *testing.T) {
 }
 
 func TestRequiredTwoFactorRefusesAPITokensToAccountsWithoutIt(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", twoFactorRequired)
 
 	client.PostJSON("/api/v1/tokens", map[string]string{"email": "admin@example.com", "password": "Admin123"}).
@@ -183,6 +191,7 @@ func TestRequiredTwoFactorRefusesAPITokensToAccountsWithoutIt(t *testing.T) {
 }
 
 func TestRequiredTwoFactorLetsAnImpersonatingOperatorThrough(t *testing.T) {
+	t.Parallel()
 	client, demo := seeded(t, "demo@example.com", twoFactorRequired)
 
 	client.WithSession(map[string]any{"impersonating": map[string]any{"operator": "ops@example.com"}}).
@@ -190,6 +199,7 @@ func TestRequiredTwoFactorLetsAnImpersonatingOperatorThrough(t *testing.T) {
 }
 
 func TestTwoFactorStaysOptionalByDefault(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/dashboard").AssertOK()

@@ -9,6 +9,7 @@ import (
 )
 
 func TestDisplayPreferencesFollowTheUserToAnotherBrowser(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -33,6 +34,7 @@ func TestDisplayPreferencesFollowTheUserToAnotherBrowser(t *testing.T) {
 }
 
 func TestAccentFollowsTheWorkspaceUntilTheUserPicksOne(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/settings", url.Values{
@@ -50,6 +52,7 @@ func TestAccentFollowsTheWorkspaceUntilTheUserPicksOne(t *testing.T) {
 }
 
 func TestDisplayPreferencesRejectUnknownValues(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).PutJSON("/profile/preferences", map[string]any{

@@ -13,6 +13,7 @@ import (
 )
 
 func TestPlatformAdjustsTenantWallet(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	path := "/platform/tenants/" + strconv.FormatInt(acme.ID, 10) + "/wallet"
@@ -51,6 +52,7 @@ func TestPlatformAdjustsTenantWallet(t *testing.T) {
 }
 
 func TestPlatformWalletForbiddenWithoutPermission(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	nobody := tests.UserWith(t, client, "no-wallet@example.com", "platform.tenants.view")

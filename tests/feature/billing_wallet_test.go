@@ -14,6 +14,7 @@ import (
 )
 
 func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.FreezeSecond()
 	tenant := provisionAcme(t, client)
@@ -108,6 +109,7 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 }
 
 func TestBillingWalletRenewRequiresEnoughBalance(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
@@ -144,6 +146,7 @@ func TestBillingWalletRenewRequiresEnoughBalance(t *testing.T) {
 }
 
 func TestBillingWalletRenewStartsNowWhenSwitchingPlans(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.FreezeSecond()
 	tenant := provisionAcme(t, client)
@@ -182,6 +185,7 @@ func TestBillingWalletRenewStartsNowWhenSwitchingPlans(t *testing.T) {
 }
 
 func TestBillingWalletCheckoutRejectsProductComboAndStripeSub(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)

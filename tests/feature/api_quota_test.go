@@ -16,6 +16,7 @@ import (
 )
 
 func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	_ = provisionAcme(t, client)
 
@@ -42,6 +43,7 @@ func TestAPIQuotaReturns429WhenATokenPassesItsPerMinuteLimit(t *testing.T) {
 }
 
 func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 
@@ -68,12 +70,13 @@ func TestPlanLimitsPersistOnPlatformAndKeepNewLimitsAtTheirDefaults(t *testing.T
 	}
 	quota.Invalidate(client.Context())
 	quota.EnsureLoaded(client.Context())
-	if got := quota.ForPlan("free")[quota.Users]; got != 3 {
+	if got := quota.ForPlan(client.Context(), "free")[quota.Users]; got != 3 {
 		t.Fatalf("free users %d, want the module default 3", got)
 	}
 }
 
 func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Put("/login-security", url.Values{
@@ -97,6 +100,7 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 }
 
 func TestSignInLockoutHoldsAcrossIPs(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
 	locked := i18n.T(context.Background(), "auth.login_throttled")

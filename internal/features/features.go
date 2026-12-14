@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -51,11 +52,23 @@ type snapshot struct {
 	Matrix  map[string][]string
 }
 
-var (
+// Cache is one application's plan catalog and feature matrix as last read.
+// It lives on the application's services, not in a package variable, so
+// applications in one process (parallel tests) never see each other's plans.
+type Cache struct {
 	mu      sync.RWMutex
-	cache   map[string][]string
+	matrix  map[string][]string
 	catalog []models.Plan
-)
+}
+
+// Runtime is what features needs from the application's services.
+type Runtime interface {
+	PlanCache() *Cache
+}
+
+func cacheOf(ctx context.Context) *Cache {
+	return laravel.ServicesOf[Runtime](ctx).PlanCache()
+}
 
 // Enabled reports whether the current tenant has flag. Outside any tenant
 // (tenancy off, the platform console, platform jobs) every flag is on; check a
@@ -74,20 +87,21 @@ func TenantHas(ctx context.Context, tenant *models.Tenant, flag string) bool {
 		return false
 	}
 	EnsureLoaded(ctx)
-	return PlanHas(tenant.EffectivePlan(date.Now(ctx)), flag)
+	return PlanHas(ctx, tenant.EffectivePlan(date.Now(ctx)), flag)
 }
 
 // PlanHas reports whether plan includes flag.
-func PlanHas(plan, flag string) bool {
-	return slices.Contains(FeaturesFor(plan), flag)
+func PlanHas(ctx context.Context, plan, flag string) bool {
+	return slices.Contains(FeaturesFor(ctx, plan), flag)
 }
 
 // FeaturesFor returns feature flags for a plan (cached DB overrides or defaults).
-func FeaturesFor(plan string) []string {
-	plan = NormalizePlan(plan)
-	mu.RLock()
-	defer mu.RUnlock()
-	src := cache
+func FeaturesFor(ctx context.Context, plan string) []string {
+	plan = NormalizePlan(ctx, plan)
+	c := cacheOf(ctx)
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	src := c.matrix
 	if src == nil {
 		src = defaults(builtins())
 	}
@@ -97,7 +111,7 @@ func FeaturesFor(plan string) []string {
 // ChangePlan updates only the plan name, leaving trial and expiry dates alone.
 // Stripe webhooks use this so operator-set deadlines survive subscription updates.
 func ChangePlan(ctx context.Context, tenant *models.Tenant, plan string) error {
-	plan = NormalizePlan(plan)
+	plan = NormalizePlan(ctx, plan)
 	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{"plan": plan}); err != nil {
 		return err
 	}
@@ -106,7 +120,7 @@ func ChangePlan(ctx context.Context, tenant *models.Tenant, plan string) error {
 
 // SetPlan updates a tenant's plan and optional lifecycle dates on the platform database.
 func SetPlan(ctx context.Context, tenant *models.Tenant, plan string, trialEnds, expires *time.Time) error {
-	plan = NormalizePlan(plan)
+	plan = NormalizePlan(ctx, plan)
 	if err := model.Update(tenancy.Platform(ctx), tenant, db.Values{
 		"plan":            plan,
 		"trial_ends_at":   trialEnds,
@@ -165,14 +179,10 @@ func defaults(plans []models.Plan) map[string][]string {
 // Matrix returns plan → features for the entitlements editor.
 func Matrix(ctx context.Context) map[string][]string {
 	EnsureLoaded(ctx)
-	return FeaturesSnapshot()
-}
-
-// FeaturesSnapshot returns a copy of the current plan matrix.
-func FeaturesSnapshot() map[string][]string {
-	mu.RLock()
-	defer mu.RUnlock()
-	src := cache
+	c := cacheOf(ctx)
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	src := c.matrix
 	if src == nil {
 		src = defaults(builtins())
 	}
@@ -209,7 +219,7 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 // CopyPlan saves plan to's features as plan from has them in the loaded
 // matrix; ctx is on the platform database.
 func CopyPlan(ctx context.Context, from, to string) error {
-	have := FeaturesFor(from)
+	have := FeaturesFor(ctx, from)
 	for _, feature := range module.Features() {
 		row := models.PlanEntitlement{Plan: to, Feature: feature.Slug, Enabled: slices.Contains(have, feature.Slug)}
 		if err := model.Create(ctx, &row); err != nil {
@@ -222,33 +232,26 @@ func CopyPlan(ctx context.Context, from, to string) error {
 // Invalidate clears the shared and in-process plans and entitlements cache.
 func Invalidate(ctx context.Context) {
 	_ = tenancy.SharedCache(ctx).Forget(ctx, "plan-features")
-	mu.Lock()
-	cache = nil
-	catalog = nil
-	mu.Unlock()
+	c := cacheOf(ctx)
+	c.mu.Lock()
+	c.matrix, c.catalog = nil, nil
+	c.mu.Unlock()
 }
 
 // EnsureLoaded hydrates the cache from plans and plan_entitlements via
 // SharedCache Remember. A failed read keeps what it had.
 func EnsureLoaded(ctx context.Context) {
 	snap, err := tenancy.SharedCache(ctx).Remember(ctx, "plan-features", refreshEvery, loadSnapshot)
-	if err != nil {
-		mu.RLock()
-		has := cache != nil
-		mu.RUnlock()
-		if has {
-			return
-		}
-		mu.Lock()
-		catalog = builtins()
-		cache = defaults(catalog)
-		mu.Unlock()
-		return
+	c := cacheOf(ctx)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case err == nil:
+		c.catalog, c.matrix = snap.Catalog, snap.Matrix
+	case c.matrix == nil:
+		c.catalog = builtins()
+		c.matrix = defaults(c.catalog)
 	}
-	mu.Lock()
-	catalog = snap.Catalog
-	cache = snap.Matrix
-	mu.Unlock()
 }
 
 func loadSnapshot(ctx context.Context) (snapshot, error) {

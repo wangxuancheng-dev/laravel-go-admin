@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheCOSDiskExistsOnceItsBucketIsConfigured(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"TENCENT_COS_SECRET_ID": "id", "TENCENT_COS_SECRET_KEY": "secret",
 		"TENCENT_COS_BUCKET": "acme-1250000000", "TENCENT_COS_REGION": "ap-guangzhou", "TENCENT_COS_URL": "https://cdn.example.com",

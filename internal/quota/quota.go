@@ -47,7 +47,7 @@ func (Middleware) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 	EnsureLoaded(r)
 	plan := tenant.EffectivePlan(date.Now(r))
-	limits := ForPlan(plan)
+	limits := ForPlan(r, plan)
 
 	// Each token or client key has its own per-minute limit, so one runaway
 	// integration doesn't stall the rest; the daily quota is the tenant's.

@@ -17,6 +17,7 @@ import (
 )
 
 func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
@@ -51,6 +52,7 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 }
 
 func TestMailToSomeoneWhoNeverSignedInUsesTheWorkspaceLanguage(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	newcomer := tests.UserWith(t, client, "new@example.com")
@@ -70,6 +72,7 @@ func TestMailToSomeoneWhoNeverSignedInUsesTheWorkspaceLanguage(t *testing.T) {
 }
 
 func TestAuthEmailIsWrittenInTheLanguageOfThePageThatAskedForIt(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 	if err := settings.Put(client.Context(), settings.KeySiteName, "Acme Console"); err != nil {
@@ -90,6 +93,7 @@ func TestAuthEmailIsWrittenInTheLanguageOfThePageThatAskedForIt(t *testing.T) {
 }
 
 func TestPagesNameTheirLanguage(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	client.WithCookie("locale", "zh").Get("/login").AssertOK().AssertSee(`<html lang="zh" data-locale="zh"`)
 	client.Get("/login").AssertOK().AssertSee(`<html lang="en" data-locale="en"`)

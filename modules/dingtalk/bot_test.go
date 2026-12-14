@@ -62,6 +62,7 @@ func defaultRoute(t *testing.T, client *laraveltest.Client) dingtalkplugin.BotRo
 }
 
 func TestAdminSavesTheDingTalkGroupWithAnEncryptedSecret(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{
@@ -85,6 +86,7 @@ func TestAdminSavesTheDingTalkGroupWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestAnEmptySecretKeepsTheSavedOneUntilCleared(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
@@ -101,6 +103,7 @@ func TestAnEmptySecretKeepsTheSavedOneUntilCleared(t *testing.T) {
 }
 
 func TestTheDingTalkWebhookMustBeADingTalkBot(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{
@@ -109,6 +112,7 @@ func TestTheDingTalkWebhookMustBeADingTalkBot(t *testing.T) {
 }
 
 func TestEditorCannotChangeTheDingTalkGroup(t *testing.T) {
+	t.Parallel()
 	client, editor := tests.Seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertForbidden()
@@ -116,6 +120,7 @@ func TestEditorCannotChangeTheDingTalkGroup(t *testing.T) {
 }
 
 func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := dingtalkAccepts(client)
 	acting := client.ActingAs(&admin)
@@ -133,6 +138,7 @@ func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
 }
 
 func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := dingtalkAccepts(client)
 
@@ -149,6 +155,7 @@ func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertRedirect("/settings")
 	api := dingtalkAccepts(client)
@@ -167,6 +174,7 @@ func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
 }
 
 func TestEditorsDontSeeTheWebhookURL(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertRedirect("/settings")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
@@ -181,6 +189,7 @@ func TestEditorsDontSeeTheWebhookURL(t *testing.T) {
 }
 
 func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := dingtalkAccepts(client)
 	const billingHook = "https://oapi.dingtalk.com/robot/send?access_token=billing-1"
@@ -205,6 +214,7 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
+	t.Parallel()
 	const opsHook = "https://oapi.dingtalk.com/robot/send?access_token=ops-1"
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/dingtalk-bot", url.Values{"webhook": {dingtalkHook}}).AssertRedirect("/settings")

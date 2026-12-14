@@ -41,6 +41,7 @@ func queuedTitled(emails *mailtest.Fake, subject string) []*mail.Email {
 }
 
 func TestWorkspaceEmailComesFromItsNameAndRepliesToItsSupportEmail(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 	if err := settings.PutMany(client.Context(), map[string]string{
@@ -71,6 +72,7 @@ func TestWorkspaceEmailComesFromItsNameAndRepliesToItsSupportEmail(t *testing.T)
 }
 
 func TestEmailKeepsTheDefaultSenderWithoutWorkspaceSettings(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 	if err := settings.PutMany(client.Context(), map[string]string{
@@ -89,6 +91,7 @@ func TestEmailKeepsTheDefaultSenderWithoutWorkspaceSettings(t *testing.T) {
 }
 
 func TestOnlyTenantEmailCarriesTheTenantsName(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn, tenantStorage(t))
 	emails := mailtest.New(client)
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()

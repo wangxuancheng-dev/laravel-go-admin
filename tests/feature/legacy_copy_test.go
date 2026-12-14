@@ -16,6 +16,7 @@ import (
 // Copy stored before it became i18n JSON was plain English; it still reads,
 // as a literal.
 func TestLegacyPlainCopyReadsAsLiteral(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	first := commands.Tasks()[0]

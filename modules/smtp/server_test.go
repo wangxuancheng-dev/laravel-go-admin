@@ -97,6 +97,7 @@ func renderTo(t *testing.T, ctx context.Context, to string, mailable mail.Mailab
 }
 
 func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
@@ -126,6 +127,7 @@ func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 }
 
 func TestTheMailServerFormRefusesUnsafeSettings(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
@@ -134,6 +136,7 @@ func TestTheMailServerFormRefusesUnsafeSettings(t *testing.T) {
 }
 
 func TestLocalInstallSavesAPlaintextMailpitServer(t *testing.T) {
+	t.Parallel()
 	local := laraveltest.Env(map[string]string{"APP_ENV": "local"})
 	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers, local)
 
@@ -152,6 +155,7 @@ func TestLocalInstallSavesAPlaintextMailpitServer(t *testing.T) {
 }
 
 func TestTenantOnCustomMailSavesAPlaintextServerLocally(t *testing.T) {
+	t.Parallel()
 	local := laraveltest.Env(map[string]string{"APP_ENV": "local"})
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers, local)
 	tenant := tests.ProvisionAcme(t, client)
@@ -169,6 +173,7 @@ func TestTenantOnCustomMailSavesAPlaintextServerLocally(t *testing.T) {
 }
 
 func TestOutsideLocalPlaintextMailIsRefused(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers)
 
 	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
@@ -177,6 +182,7 @@ func TestOutsideLocalPlaintextMailIsRefused(t *testing.T) {
 }
 
 func TestOnlyPlansWithCustomMailOfferTheMailServer(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -193,6 +199,7 @@ func TestOnlyPlansWithCustomMailOfferTheMailServer(t *testing.T) {
 }
 
 func TestWorkspaceEmailIsQueuedThroughTheWorkspaceMailer(t *testing.T) {
+	t.Parallel()
 	client, user := tests.Seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 
@@ -205,6 +212,7 @@ func TestWorkspaceEmailIsQueuedThroughTheWorkspaceMailer(t *testing.T) {
 }
 
 func TestTheWorkspaceServerDeliversItsEmail(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
 	server := smtptest.New(t)
 	useMailServer(t, client.Context(), server.Port())
@@ -221,6 +229,7 @@ func TestTheWorkspaceServerDeliversItsEmail(t *testing.T) {
 }
 
 func TestWorkspacePoolFailsOverToTheNextServer(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
 	bad := smtptest.New(t)
 	bad.RejectRecipients = true
@@ -237,6 +246,7 @@ func TestWorkspacePoolFailsOverToTheNextServer(t *testing.T) {
 }
 
 func TestWorkspacePoolDedupesMatchingServers(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	values := url.Values{
@@ -255,6 +265,7 @@ func TestWorkspacePoolDedupesMatchingServers(t *testing.T) {
 }
 
 func TestAWorkspaceServerOnAPrivateAddressIsRefusedByDefault(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com")
 	server := smtptest.New(t)
 	useMailServer(t, client.Context(), server.Port())
@@ -269,6 +280,7 @@ func TestAWorkspaceServerOnAPrivateAddressIsRefusedByDefault(t *testing.T) {
 }
 
 func TestPasswordResetFallsBackToThePlatformWhenTheServerFails(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
 	emails := mailtest.New(client)
 	useMailServer(t, client.Context(), closedPort(t))
@@ -294,6 +306,7 @@ func TestPasswordResetFallsBackToThePlatformWhenTheServerFails(t *testing.T) {
 }
 
 func TestWithoutAServerWorkspaceEmailGoesThroughThePlatform(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 
@@ -308,6 +321,7 @@ func TestWithoutAServerWorkspaceEmailGoesThroughThePlatform(t *testing.T) {
 }
 
 func TestLegacySingleServerSettingsStillLoad(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "demo@example.com", privateMailServers)
 	server := smtptest.New(t)
 	err := settings.PutMany(client.Context(), map[string]string{
@@ -332,6 +346,7 @@ func TestLegacySingleServerSettingsStillLoad(t *testing.T) {
 // A settings manager could otherwise read every password reset link through
 // a mail server of their own.
 func TestOnlySecurityManagersChangeTheMailServer(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 
@@ -341,18 +356,20 @@ func TestOnlySecurityManagersChangeTheMailServer(t *testing.T) {
 }
 
 func TestOnlyEnterprisePlansIncludeCustomMailByDefault(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	features.Invalidate(client.Context())
 	features.EnsureLoaded(client.Context())
 
 	for plan, want := range map[string]bool{"free": false, "pro": false, "enterprise": true} {
-		if got := slices.Contains(features.FeaturesFor(plan), smtp.CustomMail); got != want {
+		if got := slices.Contains(features.FeaturesFor(client.Context(), plan), smtp.CustomMail); got != want {
 			t.Errorf("plan %s includes custom_mail: %v, want %v", plan, got, want)
 		}
 	}
 }
 
 func TestPlatformSettingsOfferMailServersWithoutAPlanGate(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tests.ProvisionAcme(t, client)
 
@@ -368,6 +385,7 @@ func TestPlatformSettingsOfferMailServersWithoutAPlanGate(t *testing.T) {
 }
 
 func TestPlatformConfiguredSMTPIsUsedBeforeEnvMailer(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers)
 	tests.ProvisionAcme(t, client)
 	emails := mailtest.New(client)

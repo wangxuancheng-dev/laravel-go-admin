@@ -37,6 +37,7 @@ func thumbOf(t *testing.T, ctx context.Context, fileID int64) (media.MediaVarian
 }
 
 func TestImagesGetThumbnails(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -101,6 +102,7 @@ func TestImagesGetThumbnails(t *testing.T) {
 }
 
 func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{
@@ -128,6 +130,7 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 }
 
 func TestTenantsWithTheirOwnBucketHaveNoStorageLimit(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{

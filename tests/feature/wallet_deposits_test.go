@@ -13,6 +13,7 @@ import (
 )
 
 func TestTenantRequestsDepositAndPlatformApproves(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -76,6 +77,7 @@ func TestTenantRequestsDepositAndPlatformApproves(t *testing.T) {
 }
 
 func TestTenantCancelsPendingDeposit(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -103,6 +105,7 @@ func TestTenantCancelsPendingDeposit(t *testing.T) {
 }
 
 func TestPlatformRejectsDepositWithoutCrediting(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)

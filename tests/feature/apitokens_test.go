@@ -12,6 +12,7 @@ import (
 )
 
 func TestAPIIssuesAndAcceptsABearerToken(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 
 	client.GetJSON("/api/v1/me").AssertUnauthorized()
@@ -48,6 +49,7 @@ func TestAPIIssuesAndAcceptsABearerToken(t *testing.T) {
 }
 
 func TestAPITokenIssueRefusesDisabledUsers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -64,6 +66,7 @@ func TestAPITokenIssueRefusesDisabledUsers(t *testing.T) {
 }
 
 func TestAPIRevokesTheCurrentBearerToken(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{

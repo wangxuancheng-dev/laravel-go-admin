@@ -18,6 +18,7 @@ import (
 )
 
 func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
 		laraveltest.FakeDisk("s3"),
 		laraveltest.Env(map[string]string{"AWS_BUCKET": "backups", "TENANT_BACKUP_DISK": "s3"}),
@@ -54,6 +55,7 @@ func TestTenantBackupsGoToTheConfiguredDisk(t *testing.T) {
 }
 
 func TestPlatformOperatorCanDownloadATenantBackup(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	name, err := tenants.Backup(client.Context(), &tenant)
@@ -72,6 +74,7 @@ func TestPlatformOperatorCanDownloadATenantBackup(t *testing.T) {
 }
 
 func TestDailyBackupQueuesEveryReadyTenantWhateverItsPlan(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
 		laraveltest.Env(map[string]string{"TENANT_BACKUP_DAILY": "true"}),
 	)

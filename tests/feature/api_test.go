@@ -9,6 +9,7 @@ import (
 )
 
 func TestTheAPIReportsLaravelsVersion(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	client.GetJSON("/api/version").AssertOK().AssertJSON(map[string]string{"laravel": laravel.Version})

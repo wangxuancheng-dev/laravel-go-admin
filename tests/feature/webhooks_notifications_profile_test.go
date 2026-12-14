@@ -24,6 +24,7 @@ import (
 )
 
 func TestWebhookEndpointsCRUD(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Post("/webhooks", url.Values{
@@ -54,6 +55,7 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 }
 
 func TestWebhookRejectsPrivateURLs(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Post("/webhooks", url.Values{
 		"url":    {"http://127.0.0.1/hooks"},
@@ -62,6 +64,7 @@ func TestWebhookRejectsPrivateURLs(t *testing.T) {
 }
 
 func TestProductionWebhooksRequireHTTPS(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "https://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
@@ -77,6 +80,7 @@ func TestProductionWebhooksRequireHTTPS(t *testing.T) {
 }
 
 func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	queue := queuetest.New(client)
 
@@ -120,6 +124,7 @@ func TestWebhookDeliveryIsRecorded(t *testing.T) {
 }
 
 func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	endpoint, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "*")
 	if err != nil {
@@ -148,6 +153,7 @@ func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
 }
 
 func TestWebhookFormOffersEveryPublishedEvent(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/webhooks").AssertOK().AssertInertia("admin/webhooks/Index").
@@ -159,6 +165,7 @@ func TestWebhookFormOffersEveryPublishedEvent(t *testing.T) {
 }
 
 func TestProfileUpdateAndNotifications(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/profile").AssertOK().AssertInertia("admin/profile/Edit")
@@ -179,6 +186,7 @@ func TestProfileUpdateAndNotifications(t *testing.T) {
 }
 
 func TestServiceAccountClientAuthenticatesWithoutUser(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123",
@@ -214,6 +222,7 @@ func TestServiceAccountClientAuthenticatesWithoutUser(t *testing.T) {
 }
 
 func TestServiceAccountWriteScopesCannotCreateButCanUpdate(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123",
@@ -249,6 +258,7 @@ func TestServiceAccountWriteScopesCannotCreateButCanUpdate(t *testing.T) {
 }
 
 func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -268,6 +278,7 @@ func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
 }
 
 func TestProfilePasswordChangeKeepsTheCurrentSession(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	browser := client.NewBrowser()
 	browser.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).
@@ -280,6 +291,7 @@ func TestProfilePasswordChangeKeepsTheCurrentSession(t *testing.T) {
 }
 
 func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	if _, err := db.Table("users").Where("id", "=", admin.ID).Update(client.Context(), db.Values{"remember_token": "stolen"}); err != nil {
 		t.Fatal(err)
@@ -293,6 +305,7 @@ func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
 }
 
 func TestWebhookDeliveryForADeletedEndpointIsDropped(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	queuetest.Attempt(t, client.Context(), jobs.DeliverWebhook{
 		EndpointID: 999,
@@ -331,6 +344,7 @@ func TestWebhookDeliveryKeepsTheWholePayloadForRetries(t *testing.T) {
 }
 
 func TestBellPanelReadsAndMarksNotificationsAsJSON(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	for _, title := range []string{"First", "Second"} {
 		if err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{Type: models.NotifySecurity, Title: i18n.Literal(title), Body: i18n.Literal("Body")}); err != nil {

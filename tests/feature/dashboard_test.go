@@ -13,6 +13,7 @@ import (
 )
 
 func TestDashboardChartsSignupsAndAPIRequestsByDay(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	users, err := model.Query[models.User]().Count(ctx)
@@ -40,6 +41,7 @@ func TestDashboardChartsSignupsAndAPIRequestsByDay(t *testing.T) {
 }
 
 func TestDashboardLeavesAPIChartToUsageViewers(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Get("/dashboard").AssertOK().

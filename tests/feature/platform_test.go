@@ -23,6 +23,7 @@ import (
 )
 
 func TestEachConsoleListsItsDashboardFirst(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	owner := client.NewBrowser()
@@ -40,6 +41,7 @@ func TestEachConsoleListsItsDashboardFirst(t *testing.T) {
 }
 
 func TestCreateAdminCommandMakesAPlatformOperator(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn)
 
 	client.Command("admin:create --name Ops --email Ops@Example.com --password OpsSecret1").
@@ -54,6 +56,7 @@ func TestCreateAdminCommandMakesAPlatformOperator(t *testing.T) {
 }
 
 func TestOperatorsAreManagedInThePlatformConsole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).Post(platformURL+"/platform/users", url.Values{
@@ -66,6 +69,7 @@ func TestOperatorsAreManagedInThePlatformConsole(t *testing.T) {
 }
 
 func TestPlatformTenantsIndexFilters(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ready := models.Tenant{Code: "readyco", Name: "Ready Co", Status: models.TenantReady, Plan: "pro", DatabaseURL: crypt.NewEncrypted("unused")}
 	pending := models.Tenant{Code: "pendco", Name: "Pending Co", Status: models.TenantPending, Plan: "free", DatabaseURL: crypt.NewEncrypted("unused")}
@@ -92,6 +96,7 @@ func TestPlatformTenantsIndexFilters(t *testing.T) {
 }
 
 func TestPlatformTenantsIndexFiltersMigrationStatus(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	version := tenants.SchemaVersion()
 	current := models.Tenant{
@@ -145,6 +150,7 @@ func TestPlatformTenantsIndexFiltersMigrationStatus(t *testing.T) {
 }
 
 func TestPlatformTenantInvitesListAndRevoke(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
@@ -170,6 +176,7 @@ func TestPlatformTenantInvitesListAndRevoke(t *testing.T) {
 }
 
 func TestPlatformTenantProfileUpdate(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
@@ -183,6 +190,7 @@ func TestPlatformTenantProfileUpdate(t *testing.T) {
 }
 
 func TestPlatformDashboardListsOps(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	tenant := models.Tenant{Code: "opsco", Name: "Ops Co", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &tenant); err != nil {
@@ -214,6 +222,7 @@ func TestPlatformDashboardListsOps(t *testing.T) {
 }
 
 func TestPlatformDashboardCountsNeedsMigration(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	version := tenants.SchemaVersion()
 	current := models.Tenant{
@@ -236,6 +245,7 @@ func TestPlatformDashboardCountsNeedsMigration(t *testing.T) {
 }
 
 func TestPlatformViewerCanOnlyLook(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	viewer, err := model.Query[models.Role]().Where("slug", "=", "viewer").First(client.Context())
@@ -295,6 +305,7 @@ func TestInviteRegistersOneAccountOnTheTenantHost(t *testing.T) {
 }
 
 func TestFailedJobsStayInTheirConsole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	failJob(t, client, "platform-job", `{}`)
@@ -318,6 +329,7 @@ func TestFailedJobsStayInTheirConsole(t *testing.T) {
 }
 
 func TestFailedJobMutationsNeedManagePermission(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	viewer := userWith(t, client, "logs-viewer@example.com", "logs.view")
 	failJob(t, client, "viewer-job", `{}`)
@@ -342,6 +354,7 @@ func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
 }
 
 func TestCustomDomainsCannotShadowPlatformHosts(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
@@ -358,6 +371,7 @@ func TestCustomDomainsCannotShadowPlatformHosts(t *testing.T) {
 }
 
 func TestCustomDomainsCannotTakeAnotherTenantsDomain(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, Plan: "free", DatabaseURL: crypt.NewEncrypted("unused")}
@@ -374,6 +388,7 @@ func TestCustomDomainsCannotTakeAnotherTenantsDomain(t *testing.T) {
 }
 
 func TestPlatformAPIServesAccountRoutesButNotWebhooks(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 

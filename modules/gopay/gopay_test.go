@@ -8,6 +8,7 @@ import (
 )
 
 func TestProvidersRegistered(t *testing.T) {
+	t.Parallel()
 	tests.Seeded(t, "admin@example.com")
 	paypal := module.PaymentProviderNamed("paypal")
 	if paypal == nil || paypal.Checkout == nil || paypal.Notify == nil || paypal.Refund == nil {

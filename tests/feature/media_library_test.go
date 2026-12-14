@@ -67,6 +67,7 @@ func mediaPath(id int64, rest string) string {
 }
 
 func TestPublicImagesLoseTheirCameraMetadata(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -102,6 +103,7 @@ func TestPublicImagesLoseTheirCameraMetadata(t *testing.T) {
 }
 
 func TestLargeImagesGetAMediumCopy(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -137,6 +139,7 @@ func TestLargeImagesGetAMediumCopy(t *testing.T) {
 }
 
 func TestEditingAFile(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -169,6 +172,7 @@ func TestEditingAFile(t *testing.T) {
 }
 
 func TestFoldersOrganizeTheLibrary(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -206,6 +210,7 @@ func TestFoldersOrganizeTheLibrary(t *testing.T) {
 }
 
 func TestBulkActions(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -253,6 +258,7 @@ func TestBulkActions(t *testing.T) {
 }
 
 func TestShareLinksOpenAPrivateFileUntilTheyEndOrAreRevoked(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -311,6 +317,7 @@ func TestShareLinksOpenAPrivateFileUntilTheyEndOrAreRevoked(t *testing.T) {
 // A file's copies (thumbnail, medium, watermarked) and share links all point
 // back at it, go with it to trash, and come back (copies only) on restore.
 func TestTrashingAFileTakesEverythingMadeFromIt(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -376,6 +383,7 @@ func TestTrashingAFileTakesEverythingMadeFromIt(t *testing.T) {
 }
 
 func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -443,6 +451,7 @@ func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
 }
 
 func TestScaledCopiesAreMadeInTheBackground(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	queued := queuetest.New(client, queuetest.Only(media.MakeSizes{}))
@@ -471,6 +480,7 @@ func TestScaledCopiesAreMadeInTheBackground(t *testing.T) {
 }
 
 func TestStoredObjectsWithoutARowArePruned(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -516,6 +526,7 @@ func TestStoredObjectsWithoutARowArePruned(t *testing.T) {
 }
 
 func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -573,6 +584,7 @@ func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
 }
 
 func TestUploadsCanStartWithAltText(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -592,6 +604,7 @@ func TestUploadsCanStartWithAltText(t *testing.T) {
 }
 
 func TestTheArticleAPIGivesTheSizeOfEachImage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -638,6 +651,7 @@ func TestTheArticleAPIGivesTheSizeOfEachImage(t *testing.T) {
 }
 
 func TestArticlesShowTheLibrarysAltTextWhereTheyHaveNoneOfTheirOwn(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)

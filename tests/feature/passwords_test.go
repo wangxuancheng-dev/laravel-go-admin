@@ -15,6 +15,7 @@ import (
 )
 
 func TestUsersCanResetTheirPassword(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 
@@ -43,6 +44,7 @@ func TestUsersCanResetTheirPassword(t *testing.T) {
 }
 
 func TestAPICanResetPassword(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 
@@ -87,6 +89,7 @@ func resetToken(t *testing.T, emails *mailtest.Fake, host string) string {
 }
 
 func TestResetLinksOfTheSameUserIDInAnotherTenantDontCollide(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn, tenantStorage(t))
 	emails := mailtest.New(client)
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
@@ -117,6 +120,7 @@ func TestResetLinksOfTheSameUserIDInAnotherTenantDontCollide(t *testing.T) {
 }
 
 func TestAResetTokenWorksOnceAndEndsRememberedLogins(t *testing.T) {
+	t.Parallel()
 	client, user := seeded(t, "demo@example.com")
 	emails := mailtest.New(client)
 	if _, err := db.Table("users").Where("id", "=", user.ID).Update(client.Context(), db.Values{"remember_token": "stolen-cookie"}); err != nil {

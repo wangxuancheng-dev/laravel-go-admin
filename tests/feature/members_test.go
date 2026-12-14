@@ -13,6 +13,7 @@ import (
 )
 
 func TestAdminManagesMembers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -47,6 +48,7 @@ func TestAdminManagesMembers(t *testing.T) {
 }
 
 func TestEditorCanViewMembersButNotManage(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	as := client.ActingAs(&editor)
 	as.Get("/members").AssertOK()

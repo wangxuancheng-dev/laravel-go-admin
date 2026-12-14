@@ -16,6 +16,7 @@ import (
 )
 
 func TestTenantRequestsWithdrawalAndPlatformApproves(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -65,6 +66,7 @@ func TestTenantRequestsWithdrawalAndPlatformApproves(t *testing.T) {
 }
 
 func TestWithdrawalRejectsWhenBalanceTooLow(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -86,6 +88,7 @@ func TestWithdrawalRejectsWhenBalanceTooLow(t *testing.T) {
 }
 
 func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -163,6 +166,7 @@ func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
 }
 
 func TestPlatformRejectsWithdrawalWithoutDebiting(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)

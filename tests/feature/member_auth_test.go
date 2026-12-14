@@ -17,6 +17,7 @@ import (
 )
 
 func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -56,6 +57,7 @@ func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
 }
 
 func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 
@@ -101,6 +103,7 @@ func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
 }
 
 func TestMemberCanResetPasswordByEmail(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
@@ -146,6 +149,7 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 }
 
 func TestMemberAccountListsOwnOrders(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -182,6 +186,7 @@ func TestMemberAccountListsOwnOrders(t *testing.T) {
 }
 
 func TestMemberCannotSignInWhenDisabledOrWithoutPassword(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -211,6 +216,7 @@ func TestMemberCannotSignInWhenDisabledOrWithoutPassword(t *testing.T) {
 }
 
 func TestMemberUpdatesAccountNameAndPassword(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/members", url.Values{
@@ -250,6 +256,7 @@ func TestMemberUpdatesAccountNameAndPassword(t *testing.T) {
 }
 
 func TestAdminRequiresEmailWhenSettingMemberPassword(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/members", url.Values{
@@ -258,6 +265,7 @@ func TestAdminRequiresEmailWhenSettingMemberPassword(t *testing.T) {
 }
 
 func TestAdminPasswordChangeEndsOtherMemberSessions(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/members", url.Values{
@@ -287,6 +295,7 @@ func TestAdminPasswordChangeEndsOtherMemberSessions(t *testing.T) {
 }
 
 func TestClearingMemberEmailEndsVisitorSession(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/members", url.Values{
@@ -311,6 +320,7 @@ func TestClearingMemberEmailEndsVisitorSession(t *testing.T) {
 }
 
 func TestMemberAPIUpdateKeepsOwnEmail(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 

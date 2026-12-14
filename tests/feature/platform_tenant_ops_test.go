@@ -33,6 +33,7 @@ func tenantPath(tenant models.Tenant) string {
 }
 
 func TestFailedOperationsCanBeRetried(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	queued := queuetest.New(client)
@@ -71,6 +72,7 @@ func TestFailedOperationsCanBeRetried(t *testing.T) {
 }
 
 func TestOperationsHistoryFiltersAcrossTenants(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	for i, op := range []models.TenantOperation{
 		{TenantID: 1, TenantCode: "acme", Kind: models.OperationBackup, Status: models.OperationFailed},
@@ -95,6 +97,7 @@ func TestOperationsHistoryFiltersAcrossTenants(t *testing.T) {
 }
 
 func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	ctx := client.Context()
@@ -135,6 +138,7 @@ func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
 }
 
 func TestTenantDatabaseChangeRefusesAnotherTenantsDatabase(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	ctx := client.Context()
@@ -155,6 +159,7 @@ func TestTenantDatabaseChangeRefusesAnotherTenantsDatabase(t *testing.T) {
 }
 
 func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := tenantPath(tenant)
@@ -178,6 +183,7 @@ func TestPlanDatesLastThroughTheChosenDay(t *testing.T) {
 }
 
 func TestTenantNotesAndTagsAreSearchable(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	other := models.Tenant{Code: "globex", Name: "Globex", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
@@ -227,6 +233,7 @@ func copyFile(t *testing.T, from, to string) {
 }
 
 func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	ctx := client.Context()
 	acme := provisionAcme(t, client)
@@ -288,6 +295,7 @@ func TestDashboardRanksTenantsByAPICalls(t *testing.T) {
 }
 
 func TestTenantListExportsWithItsFilters(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	customer := "cus_123"
@@ -318,6 +326,7 @@ func TestTenantListExportsWithItsFilters(t *testing.T) {
 }
 
 func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := tenantPath(tenant)
@@ -337,6 +346,7 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 }
 
 func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := tenantPath(tenant)
@@ -354,6 +364,7 @@ func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
 }
 
 func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	ctx := client.Context()
 	tenant := provisionAcme(t, client)
@@ -380,6 +391,7 @@ func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
 }
 
 func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	as := client.ActingAs(&admin)
@@ -402,6 +414,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 }
 
 func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	now := date.Now(client.Context()).UTC()
 	soon, later, past := now.Add(3*24*time.Hour), now.Add(20*24*time.Hour), now.Add(-time.Hour)
@@ -439,6 +452,7 @@ func TestTenantsCanBeFilteredByWhenTheirPlanEnds(t *testing.T) {
 }
 
 func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	ctx := client.Context()
 	acme := provisionAcme(t, client)

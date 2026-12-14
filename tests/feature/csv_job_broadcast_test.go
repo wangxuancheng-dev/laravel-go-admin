@@ -19,6 +19,7 @@ import (
 )
 
 func TestExportOperationLogsBroadcastsProgress(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	fakes := broadcasttest.New(client)
@@ -44,6 +45,7 @@ func TestExportOperationLogsBroadcastsProgress(t *testing.T) {
 }
 
 func TestImportUsersBroadcastsProgress(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	fakes := broadcasttest.New(client)

@@ -29,6 +29,7 @@ import (
 )
 
 func TestUnknownHostReturnsNotFoundWhenTenancyEnabled(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn)
 
 	client.Get("http://unknown.tenants.test/login").AssertNotFound()
@@ -36,6 +37,7 @@ func TestUnknownHostReturnsNotFoundWhenTenancyEnabled(t *testing.T) {
 }
 
 func TestPlatformConsoleRequiresTenantPermission(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn)
 	user := client.Create(factories.User)
 
@@ -43,6 +45,7 @@ func TestPlatformConsoleRequiresTenantPermission(t *testing.T) {
 }
 
 func TestTenantRoutesAreHiddenOnPlatformHost(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	platform := client.ActingAs(&admin)
 
@@ -51,6 +54,7 @@ func TestTenantRoutesAreHiddenOnPlatformHost(t *testing.T) {
 }
 
 func TestTenantCodeMustBeASlug(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).
@@ -59,6 +63,7 @@ func TestTenantCodeMustBeASlug(t *testing.T) {
 }
 
 func TestTenantLifecycle(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	platform := client.ActingAs(&admin)
@@ -140,6 +145,7 @@ func TestTenantLifecycle(t *testing.T) {
 }
 
 func TestTenantRunsOneOperationAtATime(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	tenant := models.Tenant{Code: "acme", Name: "Acme", Status: models.TenantReady, DatabaseURL: crypt.NewEncrypted("unused")}
 	if err := model.Create(client.Context(), &tenant); err != nil {
@@ -159,6 +165,7 @@ func TestTenantRunsOneOperationAtATime(t *testing.T) {
 }
 
 func TestTenantResumeRefusesWhileBusy(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	tenant := provisionAcme(t, client)
@@ -176,6 +183,7 @@ func TestTenantResumeRefusesWhileBusy(t *testing.T) {
 }
 
 func TestCreateRefusesLeftoverSQLiteFile(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	dir := tenancy.StoragePath(client.Context(), "tenants")
@@ -197,6 +205,7 @@ func TestCreateRefusesLeftoverSQLiteFile(t *testing.T) {
 }
 
 func TestTenantJobsRunInTheirTenantsDatabase(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	tenant, err := tenants.Create(client.Context(), tenants.Input{
@@ -239,6 +248,7 @@ func oldLog(t *testing.T, ctx context.Context) {
 	}
 }
 func TestJobsMustBindATenantOrThePlatform(t *testing.T) {
+	t.Parallel()
 	all := append(slices.Clone(jobs.All), module.Jobs()...)
 	if err := tenancy.CheckJobs(all); err != nil {
 		t.Fatal(err)
@@ -265,6 +275,7 @@ func findTenant(t *testing.T, client *laraveltest.Client, code string) models.Te
 }
 
 func TestSessionFromAnotherTenantIsLoggedOut(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.WithSession(map[string]any{"tenancy.console": "tenant:99"}).ActingAs(&admin).
@@ -273,6 +284,7 @@ func TestSessionFromAnotherTenantIsLoggedOut(t *testing.T) {
 }
 
 func TestSessionWithoutConsoleBindingIsLoggedOut(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	// A session user id without tenancy.console (and without remember_web) must
@@ -284,6 +296,7 @@ func TestSessionWithoutConsoleBindingIsLoggedOut(t *testing.T) {
 }
 
 func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).PostJSON(platformURL+"/platform/tenants", map[string]any{
@@ -299,6 +312,7 @@ func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
 }
 
 func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn, tenantStorage(t), laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
 	provisionAcme(t, client)
@@ -321,6 +335,7 @@ func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
 }
 
 func TestThrottlesCountEachTenantsUsersSeparately(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn, tenantStorage(t))
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
 	provisionAcme(t, client)

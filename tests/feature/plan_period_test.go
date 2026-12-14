@@ -16,6 +16,7 @@ import (
 )
 
 func TestExtendPayPeriodUsesCalendarMonths(t *testing.T) {
+	t.Parallel()
 	if unit, count := (models.Plan{PayPeriodUnit: models.PayPeriodMonth, PayDays: 30}).PayPeriod(); unit != models.PayPeriodMonth || count != 1 {
 		t.Fatalf("month plan period = %s×%d, want month×1", unit, count)
 	}
@@ -40,6 +41,7 @@ func TestExtendPayPeriodUsesCalendarMonths(t *testing.T) {
 }
 
 func TestBillingRenewsWithCalendarMonthPeriod(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.FreezeSecond()
@@ -77,6 +79,7 @@ func TestBillingRenewsWithCalendarMonthPeriod(t *testing.T) {
 }
 
 func TestPlanFormForcesOneCalendarPeriod(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	as := client.ActingAs(&admin)
 	plan, err := model.Query[models.Plan]().Where("slug", "=", "pro").First(client.Context())

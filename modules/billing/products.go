@@ -177,7 +177,7 @@ func applyProductRenewal(ctx context.Context, payment payments.Payment) error {
 	if !payment.CreatedAt.IsZero() && tenant.CreatedAt.After(payment.CreatedAt) {
 		return nil
 	}
-	plan := features.NormalizePlan(meta["plan"])
+	plan := features.NormalizePlan(ctx, meta["plan"])
 	if plan == models.FreePlan {
 		return nil
 	}

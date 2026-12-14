@@ -51,6 +51,7 @@ func roleID(t *testing.T, client *laraveltest.Client, slug string) string {
 }
 
 func TestNonAdminCannotGrantTheAdminRole(t *testing.T) {
+	t.Parallel()
 	client, _, user := manager(t)
 	as := client.ActingAs(&user)
 
@@ -66,6 +67,7 @@ func TestNonAdminCannotGrantTheAdminRole(t *testing.T) {
 }
 
 func TestNonAdminCannotGrantARoleWithPermissionsTheyLack(t *testing.T) {
+	t.Parallel()
 	client, _, user := manager(t)
 
 	client.ActingAs(&user).Post("/users", url.Values{
@@ -75,6 +77,7 @@ func TestNonAdminCannotGrantARoleWithPermissionsTheyLack(t *testing.T) {
 }
 
 func TestNonAdminCannotTouchAnAdministrator(t *testing.T) {
+	t.Parallel()
 	client, admin, user := manager(t)
 	as := client.ActingAs(&user)
 	path := "/users/" + strconv.FormatInt(admin.ID, 10)
@@ -86,6 +89,7 @@ func TestNonAdminCannotTouchAnAdministrator(t *testing.T) {
 }
 
 func TestUsersManageCannotTakeOverAMorePrivilegedUser(t *testing.T) {
+	t.Parallel()
 	client, _, managerUser := manager(t)
 	ctx := client.Context()
 	security, err := model.Query[models.Permission]().Where("slug", "=", "security.manage").First(ctx)
@@ -114,6 +118,7 @@ func TestUsersManageCannotTakeOverAMorePrivilegedUser(t *testing.T) {
 }
 
 func TestNonAdminCanOnlyGrantPermissionsTheyHold(t *testing.T) {
+	t.Parallel()
 	client, _, user := manager(t)
 	as := client.ActingAs(&user)
 	articles, err := model.Query[models.Permission]().Where("slug", "=", "articles.delete").First(client.Context())
@@ -137,6 +142,7 @@ func TestNonAdminCanOnlyGrantPermissionsTheyHold(t *testing.T) {
 }
 
 func TestAdminCannotDropTheirOwnAdminRole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/users/"+strconv.FormatInt(admin.ID, 10), url.Values{

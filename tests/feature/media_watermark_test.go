@@ -81,6 +81,7 @@ func fileURL(id int64) string {
 }
 
 func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -124,6 +125,7 @@ type apiArticle struct {
 }
 
 func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -164,6 +166,7 @@ func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
 }
 
 func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -230,6 +233,7 @@ func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
 }
 
 func TestTrashingAFileDropsItsCopies(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -265,6 +269,7 @@ func TestTrashingAFileDropsItsCopies(t *testing.T) {
 }
 
 func TestPrivateFilesAreServedOnlyThroughTheApp(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
@@ -320,6 +325,7 @@ func TestPrivateFilesAreServedOnlyThroughTheApp(t *testing.T) {
 }
 
 func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
@@ -347,6 +353,7 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 // A share link's stamp names who shared it and when, so it's drawn on the
 // first view and the stored copy answers every later one.
 func TestShareLinksServeOneStampedCopy(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)

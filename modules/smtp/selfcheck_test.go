@@ -11,6 +11,7 @@ import (
 )
 
 func TestPlatformCheckLogsInToEachPlatformServerWithoutSending(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers)
 	tests.ProvisionAcme(t, client)
 	server := smtptest.New(t)
@@ -30,6 +31,7 @@ func TestPlatformCheckLogsInToEachPlatformServerWithoutSending(t *testing.T) {
 }
 
 func TestPlatformCheckReportsADownPlatformServer(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t), privateMailServers)
 	tests.ProvisionAcme(t, client)
 	platform := tenancy.Platform(client.Context())

@@ -11,6 +11,7 @@ import (
 )
 
 func TestDemoPingSleepsThenCompletes(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	run := workflowtest.Start(client, workflows.DemoPing{
@@ -30,6 +31,7 @@ func TestDemoPingSleepsThenCompletes(t *testing.T) {
 }
 
 func TestDemoPingDefaultsSleepWhenSecondsNonPositive(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	run := workflowtest.Start(client, workflows.DemoPing{

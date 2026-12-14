@@ -28,6 +28,7 @@ import (
 )
 
 func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	platform := client.ActingAs(&admin)
@@ -81,6 +82,7 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 }
 
 func TestImpersonationRequiresReadyTenant(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	tenant := provisionAcme(t, client)
@@ -96,6 +98,7 @@ func TestImpersonationRequiresReadyTenant(t *testing.T) {
 }
 
 func TestTenantPlanUpdateRecordsOperationLogChanges(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
@@ -134,6 +137,7 @@ func TestTenantPlanUpdateRecordsOperationLogChanges(t *testing.T) {
 }
 
 func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	platform := client.ActingAs(&admin)
@@ -156,6 +160,7 @@ func TestTenantPickersListPlansAndTenantUsers(t *testing.T) {
 }
 
 func TestTenantPlanSurvivesTheHostCache(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
@@ -167,6 +172,7 @@ func TestTenantPlanSurvivesTheHostCache(t *testing.T) {
 }
 
 func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -191,6 +197,7 @@ func TestStripeWebhookUpgradesTheTenantPlan(t *testing.T) {
 }
 
 func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -230,6 +237,7 @@ func TestStripeWebhookKeepsOperatorPlanDates(t *testing.T) {
 }
 
 func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -258,6 +266,7 @@ func TestStripeSubscriptionBeforeCheckoutUsesMetadata(t *testing.T) {
 }
 
 func TestStripeSubscriptionWithoutTenantAsksForRetry(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -297,6 +306,7 @@ func sendStripeEvent(t *testing.T, client *laraveltest.Client, kind string, obje
 }
 
 func TestStripeWebhookPassesTheIPAllowlist(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	provisionAcme(t, client)
@@ -312,6 +322,7 @@ func TestStripeWebhookPassesTheIPAllowlist(t *testing.T) {
 }
 
 func TestAPIRespectsTheIPAllowlistOnPlansThatIncludeIt(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
@@ -343,6 +354,7 @@ func TestAPIRespectsTheIPAllowlistOnPlansThatIncludeIt(t *testing.T) {
 }
 
 func TestTrustedProxiesHonourForwardedForOnAllowlist(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"TRUSTED_PROXIES": "10.0.0.0/8",
 	}))
@@ -364,6 +376,7 @@ func TestTrustedProxiesHonourForwardedForOnAllowlist(t *testing.T) {
 }
 
 func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
@@ -383,6 +396,7 @@ func TestAPIRequiresTheApiPlanFeature(t *testing.T) {
 }
 
 func TestArticlesFeatureGatesAccessAndUsageFollowsTheAPI(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := features.SaveMatrix(client.Context(), map[string][]string{
@@ -436,6 +450,7 @@ func TestArticlesFeatureGatesAccessAndUsageFollowsTheAPI(t *testing.T) {
 }
 
 func TestPasskeysUseTheTenantHost(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
@@ -448,6 +463,7 @@ func TestPasskeysUseTheTenantHost(t *testing.T) {
 }
 
 func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	unavailable := i18n.T(context.Background(), "passkeys.unavailable")
 
@@ -521,6 +537,7 @@ func fakeStripe(t *testing.T) (posted map[string]url.Values, apiBase string) {
 }
 
 func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
+	t.Parallel()
 	stripe, apiBase := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -552,6 +569,7 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 }
 
 func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
+	t.Parallel()
 	_, apiBase := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -570,6 +588,7 @@ func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
 }
 
 func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -590,6 +609,7 @@ func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
 }
 
 func TestLateStripeUpdatedAfterDeleteIsIgnored(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -621,6 +641,7 @@ func TestLateStripeUpdatedAfterDeleteIsIgnored(t *testing.T) {
 }
 
 func TestStripeInactiveStatusesDropToFree(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, "", nil)
 	stripePrices(t, client)
@@ -654,6 +675,7 @@ func TestStripeInactiveStatusesDropToFree(t *testing.T) {
 }
 
 func TestStripePortalReturnsToBilling(t *testing.T) {
+	t.Parallel()
 	stripe, apiBase := fakeStripe(t)
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)

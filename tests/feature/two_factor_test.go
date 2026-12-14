@@ -32,6 +32,7 @@ func enableTwoFactor(t *testing.T, client *laraveltest.Client, user *models.User
 }
 
 func TestTwoFactorChallengeAfterLogin(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &admin)
 
@@ -48,6 +49,7 @@ func TestTwoFactorChallengeAfterLogin(t *testing.T) {
 }
 
 func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &admin)
 	code, err := totp.Code(secret, date.Now(client.Context()).UTC())
@@ -62,6 +64,7 @@ func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
 }
 
 func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	login := url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}
@@ -89,6 +92,7 @@ func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
 }
 
 func TestGuestSeesBillingPage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/billing").AssertOK().AssertInertia("admin/billing/Index")
 	client.ActingAs(&admin).Get("/media").AssertOK().AssertInertia("admin/media/Index")
@@ -96,11 +100,13 @@ func TestGuestSeesBillingPage(t *testing.T) {
 }
 
 func TestProfileShowsTwoFactorSetup(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/profile/two-factor").AssertOK().AssertInertia("admin/profile/TwoFactorSetup")
 }
 
 func TestTwoFactorChangesRevokeOtherSessionsAndRequireRecoveryAck(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	secret, _ := twoFactorSetup(t, as.Get("/profile/two-factor").AssertOK())
@@ -121,6 +127,7 @@ func TestTwoFactorChangesRevokeOtherSessionsAndRequireRecoveryAck(t *testing.T) 
 }
 
 func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &admin)
 
@@ -140,6 +147,7 @@ func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {
 }
 
 func TestAPITokenOTPGuessesAreLimited(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	secret := enableTwoFactor(t, client, &admin)
 	login := map[string]string{"email": "admin@example.com", "password": "Admin123", "otp": "wrong"}
@@ -156,6 +164,7 @@ func TestAPITokenOTPGuessesAreLimited(t *testing.T) {
 }
 
 func TestSocialLoginAsksForTheTwoFactorCode(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	enableTwoFactor(t, client, &admin)
 

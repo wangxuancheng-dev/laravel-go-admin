@@ -49,6 +49,7 @@ func feishuLogin(t *testing.T, browser *laraveltest.Client, base string) (*webte
 }
 
 func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
+	t.Parallel()
 	without, _ := tests.Seeded(t, "admin@example.com")
 	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "feishu") {
 		t.Fatalf("offers %v without credentials", got)
@@ -62,6 +63,7 @@ func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
 }
 
 func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useFeishuApp(t, client.ActingAs(&admin), "")
 	api := fakeFeishu(client, "admin@example.com", "tk_acme")
@@ -81,6 +83,7 @@ func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 }
 
 func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useFeishuApp(t, client.ActingAs(&admin), "")
 	fakeFeishu(client, "admin@example.com", "tk_rival")
@@ -95,6 +98,7 @@ func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 }
 
 func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	browser := client.ActingAs(&admin)
 
@@ -119,6 +123,7 @@ func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useFeishuApp(t, client.ActingAs(&admin), "")
 	api := fakeFeishu(client, "admin@example.com", "tk_acme")
@@ -138,6 +143,7 @@ func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
 }
 
 func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useFeishuApp(t, client.ActingAs(&admin), "")
 	fakeFeishu(client, "admin@example.com", "tk_rival")
@@ -151,6 +157,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnFeishuApp(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	useFeishuApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
@@ -181,6 +188,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnFeishuApp(t *testing.T) {
 }
 
 func TestOnlyPlansWithSingleSignOnOfferTheFeishuApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -198,6 +206,7 @@ func TestOnlyPlansWithSingleSignOnOfferTheFeishuApp(t *testing.T) {
 // A settings manager could otherwise trust an organization of their own and
 // sign in as the owner.
 func TestOnlySecurityManagersChangeTheFeishuApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)

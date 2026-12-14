@@ -25,6 +25,7 @@ import (
 )
 
 func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	setLimit(t, client, "pro", quota.Users, 2)
@@ -50,6 +51,7 @@ func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
 }
 
 func TestPlatformBackupsDoNotDependOnThePlanButDownloadsDo(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
 		laraveltest.Env(map[string]string{"TENANT_BACKUP_DAILY": "true"}))
 	tenant := provisionAcme(t, client)
@@ -83,6 +85,7 @@ func TestPlatformBackupsDoNotDependOnThePlanButDownloadsDo(t *testing.T) {
 }
 
 func TestWebhooksNeedTheirPlanFeature(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	acmeCtx, err := tenancy.Enter(client.Context(), tenant)
@@ -108,6 +111,7 @@ func TestWebhooksNeedTheirPlanFeature(t *testing.T) {
 }
 
 func TestUsageIsRecordedOnEveryPlan(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
@@ -126,6 +130,7 @@ func TestUsageIsRecordedOnEveryPlan(t *testing.T) {
 }
 
 func TestMediaProtectionNeedsItsPlanFeature(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
@@ -167,6 +172,7 @@ func TestSingleSignOnIsOfferedOnlyOnPlansThatIncludeIt(t *testing.T) {
 }
 
 func TestPlansCapLogRetention(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "free")
@@ -201,6 +207,7 @@ func userExists(t *testing.T, ctx context.Context, email string) bool {
 }
 
 func TestBackupsAreOffOnEveryPlanWithoutDailyBackups(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
@@ -216,6 +223,7 @@ func TestBackupsAreOffOnEveryPlanWithoutDailyBackups(t *testing.T) {
 }
 
 func TestPublicRoutesStayOpenBehindTheIPAllowlist(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	onPlan(t, client, &tenant, "enterprise")

@@ -159,6 +159,7 @@ func TestTenantSelfServiceCustomDomainsAndCNAMEVerification(t *testing.T) {
 }
 
 func TestTLSAskEndpoint(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
 	platform := client.ActingAs(&admin)

@@ -17,11 +17,13 @@ import (
 )
 
 func TestGuestIsRedirectedFromDashboard(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	client.Get("/dashboard").AssertRedirect("/login")
 }
 
 func TestUserCanLogInAndOut(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	hashed, err := hash.Make(client.Context(), "Secret123")
 	if err != nil {
@@ -41,6 +43,7 @@ func TestUserCanLogInAndOut(t *testing.T) {
 }
 
 func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", turnstileOn)
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
 
@@ -52,6 +55,7 @@ func TestLoginSaysTheCaptchaCouldNotBeCheckedWhenTheProviderIsUnreachable(t *tes
 }
 
 func TestLoginRejectsACaptchaTheProviderTurnsDown(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", turnstileOn)
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": "token"}
 
@@ -62,6 +66,7 @@ func TestLoginRejectsACaptchaTheProviderTurnsDown(t *testing.T) {
 }
 
 func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.Post("/login", url.Values{
@@ -79,6 +84,7 @@ func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {
 }
 
 func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 
 	client.Post("/login", url.Values{
@@ -90,6 +96,7 @@ func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
 }
 
 func TestExpiringOneBrowserKeepsTheUsersOtherRememberedBrowsers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"}}
 
@@ -105,6 +112,7 @@ func TestExpiringOneBrowserKeepsTheUsersOtherRememberedBrowsers(t *testing.T) {
 }
 
 func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	policy := url.Values{
 		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"},
@@ -118,12 +126,14 @@ func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
 }
 
 func TestPermissionMiddlewareDeniesArticlesWithoutPermission(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client.ActingAs(&user).Get("/articles").AssertForbidden()
 }
 
 func TestMenusOnlyListPagesTheUserMayOpen(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Get("/dashboard").

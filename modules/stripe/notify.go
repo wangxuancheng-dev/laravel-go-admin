@@ -151,7 +151,7 @@ func applyCheckout(platform context.Context, ev stripeplugin.Event) ([]module.Pa
 	if err := model.Update(platform, &tenant, vals); err != nil {
 		return nil, err
 	}
-	if plan := features.NormalizePlan(sess.Metadata.Plan); plan != models.FreePlan {
+	if plan := features.NormalizePlan(platform, sess.Metadata.Plan); plan != models.FreePlan {
 		if err := features.ChangePlan(platform, &tenant, plan); err != nil {
 			return nil, err
 		}
@@ -241,7 +241,7 @@ func applySubscription(platform context.Context, ev stripeplugin.Event) error {
 			addons = append(addons, addon.ID)
 		}
 		syncAddons = true
-	} else if mapped := features.NormalizePlan(sub.Metadata.Plan); mapped != models.FreePlan {
+	} else if mapped := features.NormalizePlan(platform, sub.Metadata.Plan); mapped != models.FreePlan {
 		plan = mapped
 	}
 

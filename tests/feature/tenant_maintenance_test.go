@@ -22,6 +22,7 @@ import (
 )
 
 func TestMigrateTenantsRecordsAnOperationPerTenant(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
@@ -35,6 +36,7 @@ func TestMigrateTenantsRecordsAnOperationPerTenant(t *testing.T) {
 }
 
 func TestMigrateTenantsSkipsABusyTenant(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	if err := model.Create(client.Context(), &models.TenantOperation{
@@ -48,6 +50,7 @@ func TestMigrateTenantsSkipsABusyTenant(t *testing.T) {
 }
 
 func TestPlatformCanQueueMigrationsForEveryTenant(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	queue := queuetest.New(client)
 	provisionAcme(t, client)
@@ -63,6 +66,7 @@ func TestPlatformCanQueueMigrationsForEveryTenant(t *testing.T) {
 }
 
 func TestPlatformCanQueueMigrationsForSelectedTenants(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	queue := queuetest.New(client)
 	acme := provisionAcme(t, client)
@@ -89,6 +93,7 @@ func TestPlatformCanQueueMigrationsForSelectedTenants(t *testing.T) {
 }
 
 func TestPlatformTenantMigrationBatchRejectsTooManyIDs(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ids := make([]int64, 101)
 	for i := range ids {
@@ -100,6 +105,7 @@ func TestPlatformTenantMigrationBatchRejectsTooManyIDs(t *testing.T) {
 }
 
 func TestTenantsStatusListsMigrationState(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	version := tenants.SchemaVersion()
 	tenant := models.Tenant{
@@ -113,6 +119,7 @@ func TestTenantsStatusListsMigrationState(t *testing.T) {
 }
 
 func TestTenantCacheKeysDoNotCollide(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	globex, err := tenants.Create(client.Context(), tenants.Input{
@@ -148,6 +155,7 @@ func TestTenantCacheKeysDoNotCollide(t *testing.T) {
 }
 
 func TestOrphanTenantDatabasesArePruned(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	ctx := client.Context()
@@ -178,6 +186,7 @@ func TestOrphanTenantDatabasesArePruned(t *testing.T) {
 }
 
 func TestOrphanPruneIgnoresTenantsWithoutSQLitePaths(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	ctx := client.Context()
@@ -206,6 +215,7 @@ func TestOrphanPruneIgnoresTenantsWithoutSQLitePaths(t *testing.T) {
 }
 
 func TestPlatformSeedHasNoTenantData(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 
 	client.AssertDatabaseMissing("permissions", db.Values{"slug": "articles.view"})
@@ -214,6 +224,7 @@ func TestPlatformSeedHasNoTenantData(t *testing.T) {
 }
 
 func TestTenantLookupIsCachedAndClearedOnChange(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	platform := client.ActingAs(&admin)
@@ -249,6 +260,7 @@ func TestTenantLookupIsCachedAndClearedOnChange(t *testing.T) {
 }
 
 func TestQueuedTenantDeleteRefusesATenantResumedSinceItWasQueued(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	op := models.TenantOperation{

@@ -3,6 +3,7 @@ package payments
 import "testing"
 
 func TestBankByCode(t *testing.T) {
+	t.Parallel()
 	b, ok := BankByCode("VN_VCB")
 	if !ok || b.Name != "Vietcombank" || b.Currency != "VND" {
 		t.Fatalf("got %#v ok=%v", b, ok)
@@ -17,6 +18,7 @@ func TestBankByCode(t *testing.T) {
 }
 
 func TestBanksForCurrency(t *testing.T) {
+	t.Parallel()
 	vn := BanksForCurrency("vnd")
 	if len(vn) == 0 {
 		t.Fatal("expected VND banks")
@@ -33,6 +35,7 @@ func TestBanksForCurrency(t *testing.T) {
 }
 
 func TestProductNeedsBank(t *testing.T) {
+	t.Parallel()
 	if ProductNeedsBank(Product{Direction: DirectionPayout, RequiresBank: true}) != true {
 		t.Fatal("expected required")
 	}
@@ -45,6 +48,7 @@ func TestProductNeedsBank(t *testing.T) {
 }
 
 func TestResolveBankParams(t *testing.T) {
+	t.Parallel()
 	required := Product{Direction: DirectionCollect, RequiresBank: true}
 	if _, err := resolveBankParams(required, ""); err == nil {
 		t.Fatal("expected required error")
@@ -73,6 +77,7 @@ func TestResolveBankParams(t *testing.T) {
 }
 
 func TestScaleAmount(t *testing.T) {
+	t.Parallel()
 	if got := ScaleAmount(10, 10000); got != 100000 {
 		t.Fatalf("got %d", got)
 	}
@@ -82,6 +87,7 @@ func TestScaleAmount(t *testing.T) {
 }
 
 func TestProviderParamsCopiesWhenUnmapped(t *testing.T) {
+	t.Parallel()
 	// No PaymentProvider registered in this package's unit tests → copy as-is.
 	out := ProviderParams("custom", CredentialConfig{
 		"merchant_sn": "M1", "gateway": "https://gw.test",

@@ -30,6 +30,7 @@ func noticesFor(t *testing.T, client *laraveltest.Client, userID int64, typ stri
 }
 
 func TestANewUserIsAnnouncedToTheOtherUserManagers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "users.view", "users.manage")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "users.view")
@@ -55,6 +56,7 @@ func TestANewUserIsAnnouncedToTheOtherUserManagers(t *testing.T) {
 
 // An endpoint that keeps failing is reported once an hour, not per event.
 func TestAWebhookThatGivesUpIsReportedToItsManagers(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	endpoint, _, err := actions.CreateWebhook(client.Context(), "https://example.com/hooks", "*")
 	if err != nil {
@@ -78,6 +80,7 @@ func TestAWebhookThatGivesUpIsReportedToItsManagers(t *testing.T) {
 }
 
 func TestAccountOwnersHearOfSecurityChanges(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	demo, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
 	if err != nil {
@@ -101,6 +104,7 @@ func TestAccountOwnersHearOfSecurityChanges(t *testing.T) {
 }
 
 func TestOldNotificationsArePruned(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	if _, err := db.Table("notifications").Where("user_id", "=", admin.ID).Delete(ctx); err != nil {

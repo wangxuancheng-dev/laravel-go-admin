@@ -15,6 +15,7 @@ import (
 )
 
 func TestOperatorsAddPlansThatStartFromAnother(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	setLimit(t, client, "pro", quota.Users, 7)
@@ -34,11 +35,11 @@ func TestOperatorsAddPlansThatStartFromAnother(t *testing.T) {
 	if got := features.Plans(client.Context()); len(got) != 4 || got[2] != "pro-yearly" {
 		t.Fatalf("plans %v, want pro-yearly between pro and enterprise", got)
 	}
-	if !features.PlanHas("pro-yearly", features.Webhooks) || features.PlanHas("pro-yearly", features.SSO) {
+	if !features.PlanHas(client.Context(), "pro-yearly", features.Webhooks) || features.PlanHas(client.Context(), "pro-yearly", features.SSO) {
 		t.Fatal("pro-yearly should have pro's features")
 	}
 	quota.EnsureLoaded(client.Context())
-	if got := quota.ForPlan("pro-yearly")[quota.Users]; got != 7 {
+	if got := quota.ForPlan(client.Context(), "pro-yearly")[quota.Users]; got != 7 {
 		t.Fatalf("pro-yearly allows %d users, want pro's saved 7", got)
 	}
 
@@ -65,6 +66,7 @@ func TestOperatorsAddPlansThatStartFromAnother(t *testing.T) {
 }
 
 func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
+	t.Parallel()
 	stripe, apiBase := fakeStripe(t)
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -96,6 +98,7 @@ func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
 }
 
 func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
+	t.Parallel()
 	_, apiBase := fakeStripe(t)
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	seedStripeCred(t, client, apiBase, nil)
@@ -132,6 +135,7 @@ func TestPlanFormListsStripePricesAndMatchesCurrency(t *testing.T) {
 }
 
 func TestPlanFormAllowsStripePriceWhenStripeIsOff(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	as := client.ActingAs(&admin)
 

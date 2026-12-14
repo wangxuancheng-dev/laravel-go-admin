@@ -12,6 +12,7 @@ import (
 )
 
 func TestHealthzIsAnAliasForLiveness(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	body := client.Get("/healthz").AssertOK().JSON[map[string]string]()
@@ -23,6 +24,7 @@ func TestHealthzIsAnAliasForLiveness(t *testing.T) {
 }
 
 func TestReadyzReportsEveryDependency(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	report := client.Get("/readyz").AssertOK().JSON[health.Report]()
@@ -38,12 +40,14 @@ func TestReadyzReportsEveryDependency(t *testing.T) {
 }
 
 func TestReadyzAnswersWhenTenancyIsOn(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, tenancyOn, tenantStorage(t))
 
 	client.Get("/readyz").AssertOK()
 }
 
 func TestReadyzIsUnavailableWhenAnInstalledDependencyFails(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, laraveltest.Env(map[string]string{"QUEUE_CONNECTION": "database"}))
 	if _, err := db.Exec(client.Context(), "drop table jobs"); err != nil {
 		t.Fatal(err)
@@ -60,6 +64,7 @@ func TestReadyzIsUnavailableWhenAnInstalledDependencyFails(t *testing.T) {
 }
 
 func TestMetricsCountRequestsByRoutePattern(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	client.Get("/login").AssertOK()
 
@@ -70,6 +75,7 @@ func TestMetricsCountRequestsByRoutePattern(t *testing.T) {
 }
 
 func TestMetricsReportQueueBacklogAndTenantCounts(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
@@ -83,6 +89,7 @@ func TestMetricsReportQueueBacklogAndTenantCounts(t *testing.T) {
 }
 
 func TestMetricsRequireTheTokenWhenSet(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, laraveltest.Env(map[string]string{"METRICS_TOKEN": "scrape-me"}))
 
 	client.Get("/metrics").AssertUnauthorized()
@@ -101,6 +108,7 @@ func testRedisURL(t *testing.T) string {
 }
 
 func TestReadyzPingsRedisWhenTheCacheUsesIt(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, laraveltest.Env(map[string]string{"CACHE_STORE": "redis", "REDIS_URL": testRedisURL(t)}))
 
 	report := client.Get("/readyz").AssertOK().JSON[health.Report]()
@@ -111,6 +119,7 @@ func TestReadyzPingsRedisWhenTheCacheUsesIt(t *testing.T) {
 }
 
 func TestReadyzIsUnavailableWhenRedisIsDown(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, laraveltest.Env(map[string]string{"CACHE_STORE": "redis", "REDIS_URL": "redis://127.0.0.1:1"}))
 
 	report := client.Get("/readyz").AssertServiceUnavailable().JSON[health.Report]()
@@ -121,6 +130,7 @@ func TestReadyzIsUnavailableWhenRedisIsDown(t *testing.T) {
 }
 
 func TestMetricsReportRedisForConnectionsInUse(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t, laraveltest.Env(map[string]string{"CACHE_STORE": "redis", "REDIS_URL": testRedisURL(t)}))
 
 	if err := client.Tick("metrics-refresh"); err != nil {

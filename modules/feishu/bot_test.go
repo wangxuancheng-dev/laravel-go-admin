@@ -49,6 +49,7 @@ func defaultRoute(t *testing.T, client *laraveltest.Client) feishuplugin.BotRout
 }
 
 func TestAdminSavesTheFeishuGroupWithAnEncryptedSecret(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{
@@ -72,6 +73,7 @@ func TestAdminSavesTheFeishuGroupWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestAnEmptySecretKeepsTheSavedOneUntilCleared(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 	acting.Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}, "secret": {"demo-secret"}}).AssertRedirect("/settings")
@@ -88,6 +90,7 @@ func TestAnEmptySecretKeepsTheSavedOneUntilCleared(t *testing.T) {
 }
 
 func TestTheFeishuWebhookMustBeAFeishuBot(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{
@@ -96,6 +99,7 @@ func TestTheFeishuWebhookMustBeAFeishuBot(t *testing.T) {
 }
 
 func TestEditorCannotChangeTheFeishuGroup(t *testing.T) {
+	t.Parallel()
 	client, editor := tests.Seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertForbidden()
@@ -103,6 +107,7 @@ func TestEditorCannotChangeTheFeishuGroup(t *testing.T) {
 }
 
 func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := feishuAccepts(client)
 	acting := client.ActingAs(&admin)
@@ -120,6 +125,7 @@ func TestTheTestButtonPostsToTheSavedGroup(t *testing.T) {
 }
 
 func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := feishuAccepts(client)
 
@@ -136,6 +142,7 @@ func TestWorkspaceAlertsReachTheWorkspaceGroup(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
 	api := feishuAccepts(client)
@@ -154,6 +161,7 @@ func TestAFailedTenantOperationReachesTheOperatorsGroup(t *testing.T) {
 }
 
 func TestEditorsDontSeeTheWebhookURL(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")
 	editor, err := model.Query[models.User]().Where("email", "=", "demo@example.com").First(client.Context())
@@ -168,6 +176,7 @@ func TestEditorsDontSeeTheWebhookURL(t *testing.T) {
 }
 
 func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := feishuAccepts(client)
 	const billingHook = "https://open.feishu.cn/open-apis/bot/v2/hook/billing-1"
@@ -192,6 +201,7 @@ func TestAnAlertTypeCanPostToAGroupOfItsOwn(t *testing.T) {
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
+	t.Parallel()
 	const opsHook = "https://open.feishu.cn/open-apis/bot/v2/hook/ops-1"
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/feishu-bot", url.Values{"webhook": {feishuHook}}).AssertRedirect("/settings")

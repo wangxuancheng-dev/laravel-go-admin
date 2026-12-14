@@ -14,6 +14,7 @@ import (
 )
 
 func TestArticleCategories(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)

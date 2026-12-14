@@ -55,6 +55,7 @@ func defaultRoute(t *testing.T, client *laraveltest.Client) telegramplugin.Route
 }
 
 func TestAdminSavesTheTelegramChatWithAnEncryptedToken(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
@@ -75,6 +76,7 @@ func TestAdminSavesTheTelegramChatWithAnEncryptedToken(t *testing.T) {
 }
 
 func TestAnEmptyTokenKeepsTheSavedOneAndAnEmptyChatTurnsItOff(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 
@@ -91,6 +93,7 @@ func TestAnEmptyTokenKeepsTheSavedOneAndAnEmptyChatTurnsItOff(t *testing.T) {
 }
 
 func TestTheFormRefusesAMalformedTokenOrChat(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
@@ -99,6 +102,7 @@ func TestTheFormRefusesAMalformedTokenOrChat(t *testing.T) {
 }
 
 func TestEditorCannotChangeTheTelegramChat(t *testing.T) {
+	t.Parallel()
 	client, editor := tests.Seeded(t, "demo@example.com")
 
 	client.ActingAs(&editor).Put("/settings/telegram", chatForm).AssertForbidden()
@@ -106,6 +110,7 @@ func TestEditorCannotChangeTheTelegramChat(t *testing.T) {
 }
 
 func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
@@ -121,6 +126,7 @@ func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
 }
 
 func TestARefusalIsShownWithoutTheToken(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	httpclienttest.New(client).Respond("api.telegram.org/*", httpclienttest.FailedConnection())
 	acting := client.ActingAs(&admin)
@@ -135,6 +141,7 @@ func TestARefusalIsShownWithoutTheToken(t *testing.T) {
 }
 
 func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 
@@ -151,6 +158,7 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 }
 
 func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
 	if err := settings.PutMany(client.Context(), map[string]string{settings.KeyDefaultLocale: "zh"}); err != nil {
@@ -168,6 +176,7 @@ func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
 }
 
 func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
 		"chat_id": {"-100999"}, "token": {botToken},
@@ -189,6 +198,7 @@ func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
 }
 
 func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
@@ -210,6 +220,7 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 }
 
 func TestAnAlertChatAloneIsEnough(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 
@@ -224,6 +235,7 @@ func TestAnAlertChatAloneIsEnough(t *testing.T) {
 }
 
 func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
@@ -234,6 +246,7 @@ func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
 		"chat_id": {chatID}, "token": {botToken},
@@ -258,6 +271,7 @@ func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
 // The queue posts group alerts, so a slow or unreachable chat service never
 // holds up the request or task that raised one.
 func TestGroupAlertsAreQueued(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
 	sent := notificationtest.New(client)

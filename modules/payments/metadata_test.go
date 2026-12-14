@@ -3,6 +3,7 @@ package payments
 import "testing"
 
 func TestClientMetadataDropsReservedAndEmptyKeys(t *testing.T) {
+	t.Parallel()
 	got := ClientMetadata(map[string]string{
 		"campaign":     "spring",
 		"order_id":     "hijack",
@@ -23,6 +24,7 @@ func TestClientMetadataDropsReservedAndEmptyKeys(t *testing.T) {
 }
 
 func TestMergeMetadataKeepsExisting(t *testing.T) {
+	t.Parallel()
 	dst := map[string]string{"order_id": "1", "campaign": "a"}
 	got := MergeMetadata(dst, map[string]string{"campaign": "b", "ref": "c"})
 	if got["order_id"] != "1" || got["campaign"] != "a" || got["ref"] != "c" {

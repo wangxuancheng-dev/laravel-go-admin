@@ -49,6 +49,7 @@ func dingTalkLogin(t *testing.T, browser *laraveltest.Client, base string) (*web
 }
 
 func TestTheLoginPageOffersDingTalkOnceItsCredentialsAreSet(t *testing.T) {
+	t.Parallel()
 	without, _ := tests.Seeded(t, "admin@example.com")
 	if got := without.Get("/login").AssertOK().Prop[[]string]("social_providers"); slices.Contains(got, "dingtalk") {
 		t.Fatalf("offers %v without credentials", got)
@@ -62,12 +63,14 @@ func TestTheLoginPageOffersDingTalkOnceItsCredentialsAreSet(t *testing.T) {
 }
 
 func TestWithoutCredentialsThereIsNoDingTalkLogin(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 
 	client.NewBrowser().Get("/auth/dingtalk/redirect").AssertNotFound()
 }
 
 func TestTheSavedAppLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useDingTalkApp(t, client.ActingAs(&admin), "")
 	api := fakeDingTalk(client, "admin@example.com", "ding_acme")
@@ -85,6 +88,7 @@ func TestTheSavedAppLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 }
 
 func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useDingTalkApp(t, client.ActingAs(&admin), "")
 	fakeDingTalk(client, "admin@example.com", "ding_rival")
@@ -99,6 +103,7 @@ func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 }
 
 func TestAdminSavesTheWorkspaceDingTalkAppWithAnEncryptedSecret(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	browser := client.ActingAs(&admin)
 
@@ -132,6 +137,7 @@ func TestAdminSavesTheWorkspaceDingTalkAppWithAnEncryptedSecret(t *testing.T) {
 }
 
 func TestTheWorkspaceDingTalkAppSignsInItsOwnOrganization(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useDingTalkApp(t, client.ActingAs(&admin), "")
 	api := fakeDingTalk(client, "admin@example.com", "ding_acme")
@@ -149,6 +155,7 @@ func TestTheWorkspaceDingTalkAppSignsInItsOwnOrganization(t *testing.T) {
 }
 
 func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	useDingTalkApp(t, client.ActingAs(&admin), "")
 	fakeDingTalk(client, "admin@example.com", "ding_rival")
@@ -161,6 +168,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
 }
 
 func TestWorkspacesSignInOnlyThroughTheirOwnDingTalkApp(t *testing.T) {
+	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	useDingTalkApp(t, client.ActingAs(&admin), tests.PlatformURL+"/platform")
 	tenant := tests.ProvisionAcme(t, client)
@@ -194,6 +202,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnDingTalkApp(t *testing.T) {
 }
 
 func TestOnlyPlansWithSingleSignOnOfferTheDingTalkApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	tenant := tests.ProvisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
@@ -211,6 +220,7 @@ func TestOnlyPlansWithSingleSignOnOfferTheDingTalkApp(t *testing.T) {
 // A settings manager could otherwise trust an organization of their own and
 // sign in as the owner.
 func TestOnlySecurityManagersChangeTheDingTalkApp(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)

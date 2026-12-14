@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheOSSDiskExistsOnceItsBucketIsConfigured(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"ALIYUN_OSS_ACCESS_KEY_ID": "id", "ALIYUN_OSS_ACCESS_KEY_SECRET": "secret",
 		"ALIYUN_OSS_BUCKET": "acme", "ALIYUN_OSS_REGION": "cn-hangzhou", "ALIYUN_OSS_URL": "https://cdn.example.com",

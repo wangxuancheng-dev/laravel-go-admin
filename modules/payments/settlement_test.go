@@ -15,6 +15,7 @@ import (
 )
 
 func TestApplyUpdatePublishesPaidOnce(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	dispatched := eventtest.New(client, eventtest.Only(payments.Paid{}))
 	payment := payments.Payment{
@@ -43,6 +44,7 @@ func TestApplyUpdatePublishesPaidOnce(t *testing.T) {
 }
 
 func TestPaidNoticesMustCarryTheAmount(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	payment := payments.Payment{
 		Provider: "test", Status: payments.StatusPending, Source: "billing",
@@ -62,6 +64,7 @@ func TestPaidNoticesMustCarryTheAmount(t *testing.T) {
 }
 
 func TestConcurrentRefundReservationsCannotExceedPayment(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 	payment := payments.Payment{
 		Provider: "test", Status: payments.StatusPaid, Source: "billing",

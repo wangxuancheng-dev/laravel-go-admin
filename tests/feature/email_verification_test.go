@@ -15,6 +15,7 @@ import (
 )
 
 func TestUnverifiedUserIsSentToVerificationNotice(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	adminRole, err := model.Query[models.Role]().Where("slug", "=", "admin").First(client.Context())
 	if err != nil {
@@ -34,6 +35,7 @@ func TestUnverifiedUserIsSentToVerificationNotice(t *testing.T) {
 }
 
 func TestUnverifiedUserCannotIssueOrUseAPIToken(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	adminRole, err := model.Query[models.Role]().Where("slug", "=", "admin").First(client.Context())
 	if err != nil {
@@ -60,11 +62,13 @@ func TestUnverifiedUserCannotIssueOrUseAPIToken(t *testing.T) {
 }
 
 func TestVerifiedUserReachesDashboard(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertInertia("admin/Dashboard")
 }
 
 func TestUnverifiedUserCanCorrectTheirEmail(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	browser := client.NewBrowser()

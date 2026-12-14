@@ -13,6 +13,7 @@ import (
 )
 
 func TestUserEditPageShowsWhatWasDoneToTheUser(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	target := models.User{Name: "Bea", Email: "bea@example.com", Password: "unused"}
@@ -42,6 +43,7 @@ func TestUserEditPageShowsWhatWasDoneToTheUser(t *testing.T) {
 }
 
 func TestChangeHistoryNeedsTheLogsPermission(t *testing.T) {
+	t.Parallel()
 	// The manager may edit users but not read operation logs.
 	client, _, manager := manager(t)
 	target := models.User{Name: "Bea", Email: "bea@example.com", Password: "unused"}
@@ -55,6 +57,7 @@ func TestChangeHistoryNeedsTheLogsPermission(t *testing.T) {
 }
 
 func TestTenantHistoryKeepsToItsOwnTenant(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	ctx := client.Context()
 	var ids []string
@@ -88,6 +91,7 @@ func TestTenantHistoryKeepsToItsOwnTenant(t *testing.T) {
 }
 
 func TestUserEditRecordsWhatChanged(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	target := models.User{Name: "Bea", Email: "bea@example.com", Password: "unused"}
@@ -112,6 +116,7 @@ func TestUserEditRecordsWhatChanged(t *testing.T) {
 }
 
 func TestTenantProfileEditRecordsWhatChanged(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	as := client.ActingAs(&admin)

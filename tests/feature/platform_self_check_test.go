@@ -16,6 +16,7 @@ import (
 )
 
 func TestPlatformSystemCheckStoresTheReport(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 
 	client.ActingAs(&admin).Post(platformURL+"/platform/ops/self-check", url.Values{}).
@@ -30,6 +31,7 @@ func TestPlatformSystemCheckStoresTheReport(t *testing.T) {
 }
 
 func TestPlatformSystemCheckNeedsManage(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn)
 	viewer := userWith(t, client, "ops-viewer@example.com", "platform.tenants.view")
 
@@ -37,6 +39,7 @@ func TestPlatformSystemCheckNeedsManage(t *testing.T) {
 }
 
 func TestSystemCheckSkipsTheWorkerWithoutAQueueBackend(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	worker := systemCheck(t, selfcheck.Run(client.Context()), "Queue worker")
@@ -45,6 +48,7 @@ func TestSystemCheckSkipsTheWorkerWithoutAQueueBackend(t *testing.T) {
 	}
 }
 
+// Not parallel: it shortens selfcheck.WorkerWait, a package variable.
 func TestSystemCheckFailsTheWorkerWhenNothingRunsTheProbe(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"QUEUE_CONNECTION": "database"}))
 	restore := selfcheck.WorkerWait
@@ -63,6 +67,7 @@ func TestSystemCheckFailsTheWorkerWhenNothingRunsTheProbe(t *testing.T) {
 }
 
 func TestWorkerProbeJobWritesItsMarker(t *testing.T) {
+	t.Parallel()
 	client := tests.New(t)
 
 	client.Attempt(jobs.WorkerProbe{Token: "probe-1"}).AssertSucceeded()

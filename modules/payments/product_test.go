@@ -3,6 +3,7 @@ package payments
 import "testing"
 
 func TestAssertMajorInRange(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name            string
 		min, max, major int64

@@ -85,6 +85,7 @@ func deliver(t *testing.T, client *laraveltest.Client, keys wechatpaytest.Keys, 
 }
 
 func TestPublicCollectCreatesANativeOrderWithTheProductCredential(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -115,6 +116,7 @@ func TestPublicCollectCreatesANativeOrderWithTheProductCredential(t *testing.T) 
 }
 
 func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -144,6 +146,7 @@ func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
 }
 
 func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -165,6 +168,7 @@ func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {
 }
 
 func TestUnsignedOrTamperedNotificationsAreRefused(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -189,6 +193,7 @@ func TestUnsignedOrTamperedNotificationsAreRefused(t *testing.T) {
 }
 
 func TestClosedOrderMarksThePaymentFailed(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -204,6 +209,7 @@ func TestClosedOrderMarksThePaymentFailed(t *testing.T) {
 }
 
 func TestQueryReadsTheOrderWithTheProductCredential(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -227,6 +233,7 @@ func TestQueryReadsTheOrderWithTheProductCredential(t *testing.T) {
 }
 
 func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	fakeWeChat(client)
@@ -258,6 +265,7 @@ func TestCredentialParamsServeChecksOutsideProducts(t *testing.T) {
 }
 
 func TestOnlyCNYIsAccepted(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	seedProduct(t, client, keys, mchID)
@@ -274,6 +282,7 @@ func TestOnlyCNYIsAccepted(t *testing.T) {
 }
 
 func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
+	t.Parallel()
 	p := module.PaymentProviderNamed("wechatpay")
 	if p == nil || p.Checkout == nil || p.Notify == nil || p.Query == nil || p.Refund == nil || p.Reconcile == nil || p.AmountScale != 100 {
 		t.Fatalf("provider = %+v", p)
@@ -293,6 +302,7 @@ func TestProviderIsRegisteredForCollectOnly(t *testing.T) {
 }
 
 func TestRefundGoesThroughWeChatWithThePaymentCredential(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -334,6 +344,7 @@ func TestRefundGoesThroughWeChatWithThePaymentCredential(t *testing.T) {
 }
 
 func TestRefundWeChatRejectsIsKeptAsFailed(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
@@ -395,6 +406,7 @@ func refundNotice(payment payments.Payment, refund payments.Refund, state string
 }
 
 func TestRefundNotificationSettlesAPendingRefund(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 400)
@@ -409,6 +421,7 @@ func TestRefundNotificationSettlesAPendingRefund(t *testing.T) {
 }
 
 func TestAbnormalRefundNotificationFailsTheRefundAndReopensThePayment(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 1000)
@@ -421,6 +434,7 @@ func TestAbnormalRefundNotificationFailsTheRefundAndReopensThePayment(t *testing
 }
 
 func TestRefundNotificationsThatDontMatchAreRefusedOrIgnored(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	payment, refund := paidWithPendingRefund(t, client, keys, 400)
@@ -441,6 +455,7 @@ func TestRefundNotificationsThatDontMatchAreRefusedOrIgnored(t *testing.T) {
 }
 
 func TestStatementReadsTheDownloadedTradeBill(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	seedProduct(t, client, keys, mchID)
@@ -489,6 +504,7 @@ func TestStatementReadsTheDownloadedTradeBill(t *testing.T) {
 }
 
 func TestStatementRefusesATamperedBillAndForeignDownloadHost(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	file := wechatpaytest.Bill(map[string]string{"商户订单号": "P7T1", "交易状态": "SUCCESS", "订单金额": "10.00"})
@@ -516,6 +532,7 @@ func TestStatementRefusesATamperedBillAndForeignDownloadHost(t *testing.T) {
 }
 
 func TestStatementOfADayWithoutOneIsEmpty(t *testing.T) {
+	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	httpclienttest.New(client).Respond("api.mch.weixin.qq.com/v3/bill/tradebill*",

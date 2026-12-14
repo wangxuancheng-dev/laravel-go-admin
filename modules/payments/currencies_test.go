@@ -3,6 +3,7 @@ package payments
 import "testing"
 
 func TestKnownCurrency(t *testing.T) {
+	t.Parallel()
 	if !KnownCurrency("vnd") || !KnownCurrency("CNY") {
 		t.Fatal("expected common currencies")
 	}

@@ -51,6 +51,7 @@ func altchaToken(t *testing.T, c captcha.Challenge, number int) string {
 }
 
 func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", altchaOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
@@ -66,6 +67,7 @@ func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
 }
 
 func TestSignInAsksForALTCHASignedWithAPP_KEYWhenNothingIsConfigured(t *testing.T) {
+	t.Parallel()
 	appKey := "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"APP_KEY": appKey, "CAPTCHA_DRIVER": "", "CAPTCHA_SITE_KEY": "", "CAPTCHA_SECRET_KEY": "",
@@ -83,6 +85,7 @@ func TestSignInAsksForALTCHASignedWithAPP_KEYWhenNothingIsConfigured(t *testing.
 }
 
 func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", altchaOn)
 	token, _ := solveAltcha(t, captcha.NewChallenge(client.Context(), "altcha-secret"))
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": token}
@@ -93,6 +96,7 @@ func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
 }
 
 func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", altchaOn, tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 	token, _ := solveAltcha(t, captcha.NewChallenge(client.Context(), "altcha-secret"))
@@ -104,6 +108,7 @@ func TestASolvedALTCHASpentInOneTenantFailsInEveryOtherConsole(t *testing.T) {
 }
 
 func TestALTCHARejectsMissingWrongForgedAndExpiredSolutions(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", altchaOn)
 	challenge := captcha.NewChallenge(client.Context(), "altcha-secret")
 	good, number := solveAltcha(t, challenge)

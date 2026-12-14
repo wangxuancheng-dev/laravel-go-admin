@@ -3,6 +3,7 @@ package payments
 import "testing"
 
 func TestValidateCredentialFieldsRejectsUnknownKeys(t *testing.T) {
+	t.Parallel()
 	err := validateCredentialFields("not-a-provider", map[string]string{"merchant_sn": "M1"}, nil)
 	if err == nil {
 		t.Fatal("expected error when submitting fields for a provider with no declaration")
@@ -10,6 +11,7 @@ func TestValidateCredentialFieldsRejectsUnknownKeys(t *testing.T) {
 }
 
 func TestPublicCredentialFieldsMasksSecrets(t *testing.T) {
+	t.Parallel()
 	fields, secrets := publicCredentialFields("unknown-channel", CredentialConfig{
 		"merchant_sn": "M1",
 		"api_secret":  "sekrit",
@@ -27,6 +29,7 @@ func TestPublicCredentialFieldsMasksSecrets(t *testing.T) {
 }
 
 func TestValidateCredentialFieldsRequiredOnCreate(t *testing.T) {
+	t.Parallel()
 	declared := ProviderCredentialFields("ocean")
 	if len(declared) == 0 {
 		t.Skip("ocean provider not registered in this test binary")

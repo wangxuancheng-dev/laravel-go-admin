@@ -17,6 +17,7 @@ import (
 )
 
 func TestSecurityLogsAfterLogin(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.Post("/logout", nil)
 	client.Post("/login", url.Values{
@@ -38,6 +39,7 @@ func TestSecurityLogsAfterLogin(t *testing.T) {
 }
 
 func TestSecurityLogsDateRangeAndIPFilter(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	ipKeep := "203.0.113.44"
@@ -76,6 +78,7 @@ func TestSecurityLogsDateRangeAndIPFilter(t *testing.T) {
 }
 
 func TestOpenAPIDocument(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	body := client.GetJSON("/api/v1/openapi.json").AssertOK().JSON[map[string]any]()
 	if body["openapi"] == nil {
@@ -134,6 +137,7 @@ func TestOpenAPIDocument(t *testing.T) {
 }
 
 func TestAPIVersionIncludesApp(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	body := client.GetJSON("/api/version").AssertOK().JSON[map[string]string]()
 	if body["laravel"] == "" {

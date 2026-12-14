@@ -17,6 +17,7 @@ import (
 )
 
 func TestAdminCanUpdateSettings(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/settings").AssertOK().AssertInertia("admin/settings/Edit")
@@ -46,6 +47,7 @@ func TestAdminCanUpdateSettings(t *testing.T) {
 }
 
 func TestBrandColorTintsEveryPageFromTheFirstPaint(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	form := url.Values{
 		"site_name":        {"Acme"},
@@ -73,6 +75,7 @@ func TestBrandColorTintsEveryPageFromTheFirstPaint(t *testing.T) {
 }
 
 func TestSettingsSiteNameIsTrimmed(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Put("/settings", url.Values{
@@ -94,6 +97,7 @@ func TestSettingsSiteNameIsTrimmed(t *testing.T) {
 }
 
 func TestEditorCanViewButNotManageSettings(t *testing.T) {
+	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 	client.ActingAs(&editor).Get("/settings").AssertOK()
 	client.ActingAs(&editor).Put("/settings", url.Values{
@@ -105,6 +109,7 @@ func TestEditorCanViewButNotManageSettings(t *testing.T) {
 }
 
 func TestAPISettingsRoundTrip(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	issued := client.PostJSON("/api/v1/tokens", map[string]string{
 		"email": "admin@example.com", "password": "Admin123",
@@ -132,6 +137,7 @@ func TestAPISettingsRoundTrip(t *testing.T) {
 }
 
 func TestPlatformConsoleKeepsAppName(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
@@ -155,6 +161,7 @@ func TestPlatformConsoleKeepsAppName(t *testing.T) {
 }
 
 func TestEmptySiteNameFallsBackToAppName(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	if err := settings.Put(client.Context(), settings.KeySiteName, ""); err != nil {
 		t.Fatal(err)
@@ -166,6 +173,7 @@ func TestEmptySiteNameFallsBackToAppName(t *testing.T) {
 }
 
 func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -216,6 +224,7 @@ func TestAdminCanSetAndClearWorkspaceLogo(t *testing.T) {
 }
 
 func TestWorkspaceLogoMustBePublicImage(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 

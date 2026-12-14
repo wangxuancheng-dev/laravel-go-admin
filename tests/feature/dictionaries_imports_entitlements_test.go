@@ -23,6 +23,7 @@ import (
 )
 
 func TestDictionariesCRUD(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
@@ -71,6 +72,7 @@ func TestDictionariesCRUD(t *testing.T) {
 }
 
 func TestLoginSecurityAllowlist(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin).WithIP("127.0.0.1")
 	as.Get("/login-security").AssertOK().AssertInertia("admin/security/Login")
@@ -90,6 +92,7 @@ func TestLoginSecurityAllowlist(t *testing.T) {
 }
 
 func TestImportUsersJob(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	job := models.ImportJob{UserID: admin.ID, Kind: models.ImportKindUsers, Status: models.ImportQueued}
@@ -137,6 +140,7 @@ func TestImportUsersJobRejectsTooManyRows(t *testing.T) {
 }
 
 func TestEntitlementsDefaults(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	features.Invalidate(client.Context())
 	features.EnsureLoaded(client.Context())
@@ -150,7 +154,7 @@ func TestEntitlementsDefaults(t *testing.T) {
 	}
 	known := slices.Concat(want["free"], want["pro"], want["enterprise"])
 	for plan, slugs := range want {
-		got := slices.DeleteFunc(features.FeaturesFor(plan), func(slug string) bool { return !slices.Contains(known, slug) })
+		got := slices.DeleteFunc(features.FeaturesFor(client.Context(), plan), func(slug string) bool { return !slices.Contains(known, slug) })
 		slices.Sort(got)
 		slices.Sort(slugs)
 		if !slices.Equal(got, slugs) {
@@ -166,15 +170,16 @@ func TestEntitlementsDefaults(t *testing.T) {
 	if err := features.SaveMatrix(client.Context(), matrix); err != nil {
 		t.Fatal(err)
 	}
-	if features.PlanHas("free", "api") {
+	if features.PlanHas(client.Context(), "free", "api") {
 		t.Fatal("free should not include api after save")
 	}
-	if features.PlanHas("free", "nonsense") {
+	if features.PlanHas(client.Context(), "free", "nonsense") {
 		t.Fatal("a feature no module declares was saved")
 	}
 }
 
 func TestSecurityLogsQueueExport(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).Post("/security-logs/exports", url.Values{}).AssertRedirect("/exports")
 	client.AssertDatabaseHas("exports", db.Values{
@@ -183,6 +188,7 @@ func TestSecurityLogsQueueExport(t *testing.T) {
 }
 
 func TestAPIClientKeyRotation(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	plain, issued, err := actions.IssueAPIClient(client.Context(), &admin.ID, "Rotate me", "*", "")
 	if err != nil {
@@ -225,6 +231,7 @@ func TestSocialLoginCreatesUser(t *testing.T) {
 }
 
 func TestSocialLoginWontCreateAccountsWhenRegistrationIsClosed(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	client.FakeSocial(social.Google, &social.Profile{
 		Provider:      social.Google,
@@ -237,6 +244,7 @@ func TestSocialLoginWontCreateAccountsWhenRegistrationIsClosed(t *testing.T) {
 }
 
 func TestRestoringADictionaryLeavesEarlierDeletedItemsInTheTrash(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	as.Post("/dictionaries", url.Values{"code": {"priority"}, "name": {"Priority"}})
@@ -269,6 +277,7 @@ func TestRestoringADictionaryLeavesEarlierDeletedItemsInTheTrash(t *testing.T) {
 }
 
 func TestAllowlistRefusesBadEntriesAndSelfLockout(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin).WithIP("198.51.100.5")
 
@@ -287,6 +296,7 @@ func TestAllowlistRefusesBadEntriesAndSelfLockout(t *testing.T) {
 }
 
 func TestImportedUsersAreHeldToTheUserFormRules(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	job := models.ImportJob{UserID: admin.ID, Kind: models.ImportKindUsers, Status: models.ImportQueued}
@@ -358,6 +368,7 @@ func TestSocialLoginDoesNotTakeOverUnverifiedAccounts(t *testing.T) {
 }
 
 func TestPlanChangesMadeElsewhereReachEveryProcess(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	tenant := &models.Tenant{Plan: "pro"}

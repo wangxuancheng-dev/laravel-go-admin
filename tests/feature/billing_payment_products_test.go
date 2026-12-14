@@ -53,6 +53,7 @@ func payBilling(t *testing.T, acme *laraveltest.Client, client *laraveltest.Clie
 }
 
 func TestBillingRenewsThePlanThroughAPaymentProduct(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
@@ -107,6 +108,7 @@ func TestBillingRenewsThePlanThroughAPaymentProduct(t *testing.T) {
 }
 
 func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
+	t.Parallel()
 	registerFakePay()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
@@ -151,6 +153,7 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 }
 
 func TestBillingRenewUsesTenantIDAndAppliesOnce(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.FreezeSecond()
 	tenant := provisionAcme(t, client)
@@ -197,6 +200,7 @@ func TestBillingRenewUsesTenantIDAndAppliesOnce(t *testing.T) {
 }
 
 func TestBillingRenewRejectsMismatchedTenantMetadata(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	tenant := provisionAcme(t, client)
 	payment := payments.Payment{
@@ -219,6 +223,7 @@ func TestBillingRenewRejectsMismatchedTenantMetadata(t *testing.T) {
 }
 
 func TestBillingRenewRejectsPaymentFromBeforeTenantCreation(t *testing.T) {
+	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	client.FreezeSecond()
 	tenant := provisionAcme(t, client)
@@ -247,6 +252,7 @@ func TestBillingRenewRejectsPaymentFromBeforeTenantCreation(t *testing.T) {
 }
 
 func TestOperatorsPricePlansForPaymentProducts(t *testing.T) {
+	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	as := client.ActingAs(&admin)
 	plan, err := model.Query[models.Plan]().Where("slug", "=", "pro").First(client.Context())
