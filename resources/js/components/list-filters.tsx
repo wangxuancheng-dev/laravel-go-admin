@@ -15,8 +15,8 @@ type Field = { label: string; display?: (value: string) => string };
  * A list page's filter bar: a search box that applies as you type, the page's
  * own filter controls, and a chip per active filter that removes it.
  *
- * Extra filters stay collapsed until opened (or until one is active), so the
- * table sits closer to the search row on short screens.
+ * A short filter row (≤2 controls) stays open — collapsing it only costs a
+ * click. Longer rows collapse until opened (or until one filter is active).
  */
 export function ListFilters({
     list,
@@ -41,9 +41,11 @@ export function ListFilters({
     const t = useT();
     const chips = list.active.filter(([key]) => key in fields || key === search);
     const extraActive = chips.filter(([key]) => key !== search).length;
-    const hasExtras = Children.count(children) > 0;
-    // No search box → open filters by default so the bar isn't just an empty toggle.
-    const [filtersOpen, setFiltersOpen] = useState(extraActive > 0 || !search);
+    const extraCount = Children.count(children);
+    const hasExtras = extraCount > 0;
+    const collapsible = extraCount > 2;
+    // Few filters, no search, or an active filter → show the row immediately.
+    const [filtersOpen, setFiltersOpen] = useState(extraActive > 0 || !search || !collapsible);
 
     useEffect(() => {
         if (extraActive > 0) setFiltersOpen(true);
@@ -74,7 +76,7 @@ export function ListFilters({
                         />
                     </div>
                 ) : null}
-                {hasExtras ? (
+                {collapsible ? (
                     <Button
                         type="button"
                         variant="outline"
@@ -108,7 +110,7 @@ export function ListFilters({
                     </Button>
                 ) : null}
             </div>
-            {hasExtras && filtersOpen ? (
+            {hasExtras && (!collapsible || filtersOpen) ? (
                 <div className="flex flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
             ) : null}
             {chips.length > 0 ? (
