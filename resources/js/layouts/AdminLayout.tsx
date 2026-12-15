@@ -36,9 +36,12 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const { busy: leaving, run: leaveRun } = useVisitLock();
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);
     useAdoptPreferences(props);
+    // Focus the page title on real page changes only — not when list search/filters
+    // update the query string, or the typing caret is stolen from the search box.
+    const pathname = url.split(/[?#]/, 1)[0];
     useEffect(() => {
         document.getElementById('console-page-title')?.focus({ preventScroll: true });
-    }, [url]);
+    }, [pathname]);
     // Shell is h-dvh; keep the document from scrolling underneath (e.g. abspos
     // leftovers) so the only scroll surface is <main>.
     useEffect(() => {
