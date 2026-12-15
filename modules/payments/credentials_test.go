@@ -1,12 +1,29 @@
 package payments
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidateCredentialFieldsRejectsUnknownKeys(t *testing.T) {
 	t.Parallel()
 	err := validateCredentialFields("not-a-provider", map[string]string{"merchant_sn": "M1"}, nil)
 	if err == nil {
 		t.Fatal("expected error when submitting fields for a provider with no declaration")
+	}
+}
+
+func TestValidateCredentialFieldsRejectsPrivateGateways(t *testing.T) {
+	t.Parallel()
+	declared := ProviderCredentialFields("ocean")
+	if len(declared) == 0 {
+		t.Skip("ocean provider not registered in this test binary")
+	}
+	err := validateCredentialFields("ocean", map[string]string{
+		"merchant_sn": "M1", "api_secret": "s", "gateway": "http://169.254.169.254/",
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "Gateway") {
+		t.Fatalf("expected gateway SSRF rejection, got %v", err)
 	}
 }
 

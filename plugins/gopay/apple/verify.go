@@ -3,14 +3,34 @@ package apple
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 
 	sdk "github.com/go-pay/gopay/apple"
+	"github.com/go-pay/gopay/pkg/xhttp"
 )
 
+// RoundTripper, when set by the host app, wraps verifyReceipt so private and
+// metadata targets are refused at dial time.
+var RoundTripper http.RoundTripper
+
 // verifyReceipt calls Apple's verifyReceipt; tests may replace it.
-var verifyReceipt = sdk.VerifyReceipt
+var verifyReceipt = defaultVerifyReceipt
+
+func defaultVerifyReceipt(ctx context.Context, url, pwd, receipt string) (*sdk.VerifyResponse, error) {
+	client := xhttp.NewClient()
+	if RoundTripper != nil {
+		client.SetTransport(RoundTripper)
+	}
+	req := &sdk.VerifyRequest{Receipt: receipt, Password: pwd}
+	rsp := new(sdk.VerifyResponse)
+	_, err := client.Req(xhttp.TypeJSON).Post(url).SendStruct(req).EndStruct(ctx, rsp)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
 
 // SettleRequest is a client-posted receipt for a pending payment.
 type SettleRequest struct {

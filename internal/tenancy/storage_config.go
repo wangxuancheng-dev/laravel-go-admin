@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/storage"
 
+	"app/internal/safeurl"
 	"app/models"
 )
 
@@ -122,6 +123,11 @@ func BuildStorageDisk(ctx context.Context, cfg StorageConfig) (*storage.Disk, er
 	}
 	if cfg.Bucket == "" || cfg.AccessKey == "" || cfg.SecretKey == "" {
 		return nil, fmt.Errorf("tenancy: storage needs bucket, access key, and secret key")
+	}
+	if cfg.Endpoint != "" {
+		if err := safeurl.CheckObjectStore(cfg.Endpoint); err != nil {
+			return nil, fmt.Errorf("tenancy: storage endpoint: %w", err)
+		}
 	}
 	return storage.Build(ctx, config.S3Disk{
 		Bucket:    cfg.Bucket,

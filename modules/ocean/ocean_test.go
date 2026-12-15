@@ -140,7 +140,7 @@ func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments
 
 func TestOceanHTTPClientIsReplaceable(t *testing.T) {
 	oceanplugin.SetHTTPClient(&http.Client{Timeout: time.Second})
-	t.Cleanup(func() { oceanplugin.SetHTTPClient(nil) })
+	t.Cleanup(modocean.RestoreSafeHTTP)
 	if oceanplugin.HTTPClient.Timeout != time.Second {
 		t.Fatal("SetHTTPClient did not stick")
 	}

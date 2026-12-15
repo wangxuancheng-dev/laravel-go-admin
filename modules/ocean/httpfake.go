@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"app/internal/safeurl"
 	oceanplugin "plugins/ocean"
 )
 
@@ -18,8 +19,8 @@ type OceanHTTPFake interface {
 func UseOceanHTTPFake(t testing.TB, fake OceanHTTPFake) {
 	t.Helper()
 	oceanplugin.SetHTTPClient(&http.Client{
-		Transport: fake.Transport(http.DefaultTransport),
+		Transport: fake.Transport(safeurl.Transport()),
 		Timeout:   20 * time.Second,
 	})
-	t.Cleanup(func() { oceanplugin.SetHTTPClient(nil) })
+	t.Cleanup(RestoreSafeHTTP)
 }

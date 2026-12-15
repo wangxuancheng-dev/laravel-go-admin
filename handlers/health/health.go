@@ -4,6 +4,7 @@ package health
 
 import (
 	"crypto/subtle"
+	"net"
 	"net/http"
 	"strings"
 
@@ -35,8 +36,8 @@ func Ready(r *web.Request) *web.Response {
 	return res
 }
 
-// Metrics serves Prometheus metrics. With METRICS_TOKEN set, a scraper must
-// send it as a bearer token.
+// Metrics serves Prometheus metrics. A scraper must send METRICS_TOKEN as a
+// bearer token when the token is set (required in production by prodguard).
 func Metrics() http.Handler {
 	metrics := promhttp.Handler()
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -57,7 +58,12 @@ func bearer(req *http.Request, token string) bool {
 // TLSAsk answers reverse-proxy On-Demand TLS checks (such as Caddy's
 // on_demand_tls.ask): returns 200 only for the platform host, a ready tenant's
 // base subdomain, or a verified custom domain belonging to a ready tenant.
+// Only loopback or private *peers* may call it — keyed off the TCP RemoteAddr,
+// not r.IP(), so X-Forwarded-For cannot spoof past TRUSTED_PROXIES.
 func TLSAsk(r *web.Request) *web.Response {
+	if !internalClient(peerIP(r)) {
+		return web.Abort(http.StatusForbidden)
+	}
 	host := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain")))
 	if host == "" {
 		return web.Abort(http.StatusBadRequest)
@@ -96,4 +102,20 @@ func TLSAsk(r *web.Request) *web.Response {
 	}
 
 	return web.Abort(http.StatusNotFound)
+}
+
+func peerIP(r *web.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func internalClient(ipStr string) bool {
+	ip := net.ParseIP(strings.TrimSpace(ipStr))
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate()
 }

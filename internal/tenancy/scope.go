@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
@@ -47,7 +48,10 @@ func SharedCache(ctx context.Context) *cache.Cache {
 
 // FilePath scopes a path on a storage disk to the bound tenant, as
 // tenants/{id}/{name}, or platform/{name} in the platform console.
+// Parent-directory segments in name are dropped so ".." cannot escape the
+// tenant or platform prefix on a shared disk.
 func FilePath(ctx context.Context, name string) string {
+	name = sanitizeRelativePath(name)
 	state := From(ctx)
 	switch {
 	case state.Tenant != nil:
@@ -56,4 +60,17 @@ func FilePath(ctx context.Context, name string) string {
 		return path.Join("platform", name)
 	}
 	return name
+}
+
+func sanitizeRelativePath(name string) string {
+	name = strings.ReplaceAll(name, "\\", "/")
+	parts := strings.Split(name, "/")
+	clean := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			continue
+		}
+		clean = append(clean, part)
+	}
+	return path.Join(clean...)
 }

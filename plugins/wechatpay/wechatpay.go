@@ -25,6 +25,10 @@ import (
 	"go.laravel.com/httpclient"
 )
 
+// RoundTripper, when set by the host app, wraps outbound API calls so private
+// and metadata targets can be refused at dial time.
+var RoundTripper http.RoundTripper
+
 const (
 	MethodNative = "native"
 	MethodJSAPI  = "jsapi"
@@ -388,6 +392,9 @@ func send(ctx context.Context, cfg Config, method, endpoint, path string, raw []
 		Header("Accept", "application/json").
 		UserAgent("laravel-go-admin/wechatpay").
 		Timeout(20 * time.Second)
+	if RoundTripper != nil {
+		client = client.Transport(RoundTripper)
+	}
 	var res *httpclient.Response
 	if method == http.MethodGet {
 		res, err = client.Get(ctx, endpoint)

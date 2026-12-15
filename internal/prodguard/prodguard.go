@@ -53,6 +53,10 @@ func Check(env *config.Env) error {
 		}
 	}
 
+	if strings.TrimSpace(env.String("METRICS_TOKEN", "")) == "" {
+		problems = append(problems, "METRICS_TOKEN must be set in production so /metrics is not open")
+	}
+
 	if len(problems) == 0 {
 		return nil
 	}

@@ -49,3 +49,57 @@ func TestCheckHTTPRejectsSharedAddressSpace(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckHTTPHostAllowsUnresolvedPublicHostnames(t *testing.T) {
+	if err := safeurl.CheckHTTPHost("https://ocean.test/api"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckHTTPHostRejectsMetadataLiterals(t *testing.T) {
+	for _, raw := range []string{
+		"http://169.254.169.254/latest/meta-data",
+		"http://127.0.0.1/gateway",
+		"http://10.0.0.5/gateway",
+		"http://metadata.google.internal/",
+	} {
+		if err := safeurl.CheckHTTPHost(raw); err == nil {
+			t.Fatalf("expected rejection for %s", raw)
+		}
+	}
+}
+
+func TestCheckObjectStoreAllowsPrivateMinIO(t *testing.T) {
+	for _, raw := range []string{"http://10.0.0.5:9000", "http://127.0.0.1:9000"} {
+		if err := safeurl.CheckObjectStore(raw); err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+	}
+	if err := safeurl.CheckObjectStore("https://example.com"); err != nil {
+		t.Skipf("DNS unavailable for example.com: %v", err)
+	}
+	for _, raw := range []string{
+		"http://169.254.169.254/",
+		"http://metadata.google.internal/",
+		"http://[fd00:ec2::254]/",
+	} {
+		if err := safeurl.CheckObjectStore(raw); err == nil {
+			t.Fatalf("expected rejection for %s", raw)
+		}
+	}
+}
+
+func TestObjectStoreTransportRefusesMetadata(t *testing.T) {
+	client := &http.Client{Transport: safeurl.ObjectStoreTransport()}
+	if res, err := client.Get("http://169.254.169.254/"); err == nil {
+		res.Body.Close()
+		t.Fatal("expected dial to metadata to be refused")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	defer srv.Close()
+	if res, err := client.Get(srv.URL); err != nil {
+		t.Fatalf("loopback MinIO-style endpoint should be allowed: %v", err)
+	} else {
+		res.Body.Close()
+	}
+}

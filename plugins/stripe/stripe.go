@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,6 +16,17 @@ import (
 
 	"go.laravel.com/httpclient"
 )
+
+// RoundTripper, when set by the host app, wraps outbound API calls so private
+// and metadata targets can be refused at dial time.
+var RoundTripper http.RoundTripper
+
+func withSafeTransport(c *httpclient.Client) *httpclient.Client {
+	if RoundTripper == nil {
+		return c
+	}
+	return c.Transport(RoundTripper)
+}
 
 type Config struct {
 	SecretKey     string
@@ -251,9 +263,9 @@ func GetPrice(ctx context.Context, cfg Config, id string) (Price, error) {
 }
 
 func get(ctx context.Context, cfg Config, path string, query url.Values, out any) error {
-	res, err := httpclient.BasicAuth(cfg.SecretKey, "").
+	res, err := withSafeTransport(httpclient.BasicAuth(cfg.SecretKey, "").
 		Query(query).
-		Timeout(20*time.Second).
+		Timeout(20*time.Second)).
 		Get(ctx, cfg.APIBase+path)
 	if err != nil {
 		return err
@@ -265,9 +277,9 @@ func get(ctx context.Context, cfg Config, path string, query url.Values, out any
 }
 
 func postForm(ctx context.Context, cfg Config, path string, form url.Values, out any) error {
-	res, err := httpclient.BasicAuth(cfg.SecretKey, "").
+	res, err := withSafeTransport(httpclient.BasicAuth(cfg.SecretKey, "").
 		Form(form).
-		Timeout(20*time.Second).
+		Timeout(20*time.Second)).
 		Post(ctx, cfg.APIBase+path)
 	if err != nil {
 		return err

@@ -66,7 +66,7 @@ func DownloadBill(ctx context.Context, cfg Config, day time.Time) ([]BillRow, er
 	if err != nil || link.Scheme != "https" || link.Host == "" {
 		return nil, fmt.Errorf("alipay: bad bill download url %q", out.URL)
 	}
-	res, err := httpclient.Timeout(60*time.Second).Get(ctx, out.URL)
+	res, err := withSafeTransport(httpclient.Timeout(60*time.Second)).Get(ctx, out.URL)
 	if err != nil {
 		return nil, err
 	}

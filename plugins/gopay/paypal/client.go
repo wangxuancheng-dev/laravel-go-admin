@@ -12,7 +12,12 @@ import (
 
 	"github.com/go-pay/gopay"
 	pp "github.com/go-pay/gopay/paypal"
+	"github.com/go-pay/gopay/pkg/xhttp"
 )
+
+// RoundTripper, when set by the host app, wraps outbound PayPal API calls so
+// private and metadata targets are refused at dial time.
+var RoundTripper http.RoundTripper
 
 // CollectRequest starts a PayPal order (CAPTURE intent).
 type CollectRequest struct {
@@ -462,6 +467,11 @@ func newClient(cfg Config) (*pp.Client, error) {
 	opts := []pp.Option{pp.WithoutAutoRefreshToken()}
 	if cfg.APIBase != "" {
 		opts = append(opts, pp.WithProxyUrl(cfg.APIBase, cfg.APIBase))
+	}
+	if RoundTripper != nil {
+		xc := xhttp.NewClient()
+		xc.SetTransport(RoundTripper)
+		opts = append(opts, pp.WithHttpClient(xc))
 	}
 	return pp.NewClient(cfg.ClientID, cfg.Secret, !cfg.Sandbox, opts...)
 }

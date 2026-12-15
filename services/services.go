@@ -75,8 +75,8 @@ func (s *Services) Captcha() captcha.Config { return s.captcha }
 // authentication before it can use a console (AUTH_REQUIRE_TWO_FACTOR).
 func (s *Services) RequireTwoFactor() bool { return s.requireTwoFactor }
 
-// MetricsToken is the bearer token /metrics requires (METRICS_TOKEN); empty
-// leaves the endpoint open.
+// MetricsToken is the bearer token /metrics requires (METRICS_TOKEN). Empty is
+// allowed outside production; prodguard refuses an empty token in production.
 func (s *Services) MetricsToken() string { return s.metricsToken }
 
 // TenancyConfig and TenantPool implement tenancy.Runtime.

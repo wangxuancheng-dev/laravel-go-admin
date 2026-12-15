@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -21,6 +22,17 @@ import (
 
 	"go.laravel.com/httpclient"
 )
+
+// RoundTripper, when set by the host app, wraps outbound OpenAPI calls so
+// private and metadata targets can be refused at dial time.
+var RoundTripper http.RoundTripper
+
+func withSafeTransport(c *httpclient.Client) *httpclient.Client {
+	if RoundTripper == nil {
+		return c
+	}
+	return c.Transport(RoundTripper)
+}
 
 const (
 	MethodPage = "page"
@@ -421,7 +433,7 @@ func call(ctx context.Context, cfg Config, method string, biz map[string]any, no
 			form.Set(k, v)
 		}
 	}
-	res, err := httpclient.Form(form).Timeout(20*time.Second).Post(ctx, cmp.Or(cfg.Gateway, defaultGateway))
+	res, err := withSafeTransport(httpclient.Form(form).Timeout(20*time.Second)).Post(ctx, cmp.Or(cfg.Gateway, defaultGateway))
 	if err != nil {
 		return err
 	}

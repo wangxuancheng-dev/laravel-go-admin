@@ -20,7 +20,7 @@ func TestCheckAllowsLocalDefaults(t *testing.T) {
 func TestCheckRejectsDebugInProduction(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "true", "APP_KEY": "base64:test",
-		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database", "METRICS_TOKEN": "t",
 	})
 	if err := prodguard.Check(env); err == nil {
 		t.Fatal("expected APP_DEBUG error")
@@ -30,7 +30,7 @@ func TestCheckRejectsDebugInProduction(t *testing.T) {
 func TestCheckRejectsFileCacheInProduction(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",
-		"CACHE_STORE": "file", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "file", "SESSION_DRIVER": "database", "METRICS_TOKEN": "t",
 	})
 	if err := prodguard.Check(env); err == nil {
 		t.Fatal("expected CACHE_STORE error")
@@ -40,7 +40,7 @@ func TestCheckRejectsFileCacheInProduction(t *testing.T) {
 func TestCheckLeavesTheCaptchaOffOnlyWhenAskedTo(t *testing.T) {
 	base := map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",
-		"CACHE_STORE": "redis", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "redis", "SESSION_DRIVER": "database", "METRICS_TOKEN": "t",
 	}
 	for driver, wantErr := range map[string]bool{
 		"": false, "altcha": false, "off": false, "turnstile": true, "turnstle": true,
@@ -58,10 +58,20 @@ func TestCheckLeavesTheCaptchaOffOnlyWhenAskedTo(t *testing.T) {
 func TestCheckRejectsIncompleteTenancyHosts(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",
-		"CACHE_STORE": "redis", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "redis", "SESSION_DRIVER": "database", "METRICS_TOKEN": "t",
 		"TENANCY_ENABLED": "true",
 	})
 	if err := prodguard.Check(env); err == nil {
 		t.Fatal("expected TENANCY host error")
+	}
+}
+
+func TestCheckRejectsEmptyMetricsTokenInProduction(t *testing.T) {
+	env := config.NewEnv(map[string]string{
+		"APP_ENV": "production", "APP_DEBUG": "false", "APP_KEY": "base64:test",
+		"CACHE_STORE": "redis", "SESSION_DRIVER": "database",
+	})
+	if err := prodguard.Check(env); err == nil {
+		t.Fatal("expected METRICS_TOKEN error")
 	}
 }

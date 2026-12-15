@@ -43,7 +43,7 @@ func TestCustomDomainVerificationAndRouting(t *testing.T) {
 
 	// Unverified custom domain must be rejected by host routing and TLS ask.
 	client.Get("http://custom.acme.example/login").AssertNotFound()
-	client.Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertNotFound()
+	client.WithIP("127.0.0.1").Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertNotFound()
 
 	// Stub DNS TXT to return the domain's verification token.
 	restore := tenants.StubDNS(
@@ -65,13 +65,13 @@ func TestCustomDomainVerificationAndRouting(t *testing.T) {
 
 	// Verified domain now serves traffic and passes TLS ask.
 	client.Get("http://custom.acme.example/login").AssertOK()
-	client.Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertOK()
+	client.WithIP("127.0.0.1").Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertOK()
 
 	// Suspending the tenant causes TLS ask to deny the domain.
 	if err := tenants.SetStatus(client.Context(), &tenant, models.TenantSuspended); err != nil {
 		t.Fatalf("suspend tenant: %v", err)
 	}
-	client.Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertNotFound()
+	client.WithIP("127.0.0.1").Get(platformURL + "/internal/tls/ask?domain=custom.acme.example").AssertNotFound()
 }
 
 func TestTenantSelfServiceCustomDomainsAndCNAMEVerification(t *testing.T) {
@@ -172,9 +172,14 @@ func TestTLSAskEndpoint(t *testing.T) {
 		"admin_password": "GammaSecret1",
 	}).AssertRedirect(platformURL + "/platform/tenants/1")
 
-	client.Get(platformURL + "/internal/tls/ask").AssertStatus(400)
-	client.Get(platformURL + "/internal/tls/ask?domain=platform.test").AssertOK()
-	client.Get(platformURL + "/internal/tls/ask?domain=gamma.tenants.test").AssertOK()
-	client.Get(platformURL + "/internal/tls/ask?domain=unknown.tenants.test").AssertNotFound()
-	client.Get(platformURL + "/internal/tls/ask?domain=evil.example.com").AssertNotFound()
+	ask := client.WithIP("127.0.0.1")
+	ask.Get(platformURL + "/internal/tls/ask").AssertStatus(400)
+	ask.Get(platformURL + "/internal/tls/ask?domain=platform.test").AssertOK()
+	ask.Get(platformURL + "/internal/tls/ask?domain=gamma.tenants.test").AssertOK()
+	ask.Get(platformURL + "/internal/tls/ask?domain=unknown.tenants.test").AssertNotFound()
+	ask.Get(platformURL + "/internal/tls/ask?domain=evil.example.com").AssertNotFound()
+	client.WithIP("198.51.100.1").Get(platformURL + "/internal/tls/ask?domain=platform.test").AssertForbidden()
+	// X-Forwarded-For must not override the TCP peer for this gate.
+	client.WithIP("198.51.100.1").WithHeader("X-Forwarded-For", "127.0.0.1").
+		Get(platformURL + "/internal/tls/ask?domain=platform.test").AssertForbidden()
 }

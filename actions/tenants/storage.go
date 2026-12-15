@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/storage"
 
 	"app/internal/i18n"
+	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -78,6 +79,9 @@ func ClearStorage(ctx context.Context, tenant *models.Tenant) error {
 // ProbeStorage writes, reads, and deletes a probe object on the candidate disk.
 func ProbeStorage(ctx context.Context, tenantID int64, cfg tenancy.StorageConfig) error {
 	cfg = tenancy.NormalizeStorageConfig(cfg)
+	if err := validateStorageEndpoint(cfg.Endpoint); err != nil {
+		return err
+	}
 	disk, err := tenancy.BuildStorageDisk(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnusableStorage, err)
@@ -133,8 +137,8 @@ func validateStorageEndpoint(endpoint string) error {
 	if endpoint == "" || strings.HasPrefix(endpoint, "local:") {
 		return nil
 	}
-	if !strings.HasPrefix(endpoint, "http://") && !strings.HasPrefix(endpoint, "https://") {
-		return fmt.Errorf("%w: endpoint must be an HTTP or HTTPS URL", ErrUnusableStorage)
+	if err := safeurl.CheckObjectStore(endpoint); err != nil {
+		return fmt.Errorf("%w: %w", ErrUnusableStorage, err)
 	}
 	return nil
 }

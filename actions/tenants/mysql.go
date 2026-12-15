@@ -2,6 +2,7 @@ package tenants
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -50,8 +51,11 @@ func mysqlTool(ctx context.Context, tool, dsn, input string, args ...string) err
 	}
 	defer os.RemoveAll(dir)
 	password, _ := u.User.Password()
+	if strings.ContainsAny(password, "\n\r\x00") {
+		return fmt.Errorf("mysql: password contains unsupported control characters")
+	}
 	options := filepath.Join(dir, "client.cnf")
-	quoted := strings.NewReplacer(`\`, `\`, `"`, `\"`).Replace(password)
+	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(password)
 	if err := os.WriteFile(options, []byte("[client]\npassword=\""+quoted+"\"\n"), 0o600); err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 
 	"app/internal/i18n"
 	"app/internal/module"
+	"app/internal/safeurl"
 )
 
 func CredentialIndex(r *web.Request) *web.Response {
@@ -235,7 +236,27 @@ func validateCredentialFields(provider string, submitted map[string]string, exis
 		}
 		return fmt.Errorf("payments: %s is required", f.Label)
 	}
+	for _, f := range declared {
+		if !isOutboundURLField(f.Key) {
+			continue
+		}
+		raw := strings.TrimSpace(submitted[f.Key])
+		if raw == "" {
+			continue
+		}
+		if err := safeurl.CheckHTTPHost(raw); err != nil {
+			return fmt.Errorf("payments: %s: %w", f.Label, err)
+		}
+	}
 	return nil
+}
+
+func isOutboundURLField(key string) bool {
+	switch strings.ToLower(key) {
+	case "gateway", "api_base":
+		return true
+	}
+	return false
 }
 
 func sealForm(ctx context.Context, form credentialForm, existing CredentialConfig) (string, error) {
