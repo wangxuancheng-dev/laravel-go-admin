@@ -248,7 +248,11 @@ func TestAdminCannotDisableThemselves(t *testing.T) {
 func TestFailedJobsIndex(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index")
+	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("q", "").Equals("queue", "").Equals("connection", "").
+				Has("queues").Has("connections").Has("jobs").Etc()
+		})
 }
 
 func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {

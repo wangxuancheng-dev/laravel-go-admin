@@ -338,6 +338,36 @@ func TestFailedJobMutationsNeedManagePermission(t *testing.T) {
 	client.ActingAs(&viewer).Delete("/failed-jobs/viewer-job").AssertForbidden()
 }
 
+func TestFailedJobsIndexFilters(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	failJob(t, client, "mail-job", `{}`)
+	if err := db.Table("failed_jobs").Insert(client.Context(), db.Values{
+		"job_id": "export-job", "connection": "sync", "queue": "exports",
+		"payload": `{"id":"export-job","job":"app/jobs.ExportOperationLogs","data":{}}`,
+		"error":   "disk full", "failed_at": date.Now(client.Context()).UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&admin)
+
+	as.Get("/failed-jobs?q=disk").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("q", "disk").Count("jobs", 1).
+			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
+	})
+	as.Get("/failed-jobs?queue=exports").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("queue", "exports").Count("jobs", 1).
+			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
+	})
+	as.Get("/failed-jobs?connection=sync").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("connection", "sync").Count("jobs", 1).
+			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
+	})
+	as.Get("/failed-jobs?q=nobody-matches-this").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("jobs", 0).Etc()
+	})
+}
+
 func failJob(t *testing.T, client *laraveltest.Client, id, hidden string) {
 	t.Helper()
 	payload := `{"id":"` + id + `","job":"unknown","data":{}`

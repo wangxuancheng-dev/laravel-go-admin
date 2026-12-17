@@ -2,10 +2,13 @@ import { router } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 
+import { Combobox } from '@/components/combobox';
 import { DataTable } from '@/components/data-table';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -20,11 +23,28 @@ type FailedJob = {
 
 const column = createColumnHelper<FailedJob>();
 
-export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: FailedJob[]; enabled?: boolean }) {
+export default function FailedJobsIndex({
+    jobs,
+    enabled = true,
+    q = '',
+    queue = '',
+    connection = '',
+    queues = [],
+    connections = [],
+}: {
+    jobs: FailedJob[];
+    enabled?: boolean;
+    q?: string;
+    queue?: string;
+    connection?: string;
+    queues?: string[];
+    connections?: string[];
+}) {
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     const { busy, confirmThen } = useVisitLock();
+    const list = useListQuery(`${base}/failed-jobs`, { q, queue, connection });
 
     async function retry(job: FailedJob) {
         await confirmThen(
@@ -95,7 +115,47 @@ export default function FailedJobsIndex({ jobs, enabled = true }: { jobs: Failed
                     {t('Failed job storage is not enabled for this queue driver.')}
                 </p>
             ) : (
-                <DataTable columns={columns} data={jobs} />
+                <div className="space-y-2">
+                    <ListFilters
+                        list={list}
+                        search="q"
+                        searchPlaceholder={t('Job name or error…')}
+                        fields={{
+                            queue: { label: t('Queue') },
+                            connection: { label: t('Connection') },
+                        }}
+                    >
+                        <FilterField id="queue" label={t('Queue')}>
+                            <Combobox
+                                id="queue"
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('All queues')}
+                                options={queues.map((value) => ({ value, label: value }))}
+                                value={list.values.queue}
+                                onChange={(queue) => list.set({ queue })}
+                            />
+                        </FilterField>
+                        <FilterField id="connection" label={t('Connection')}>
+                            <Combobox
+                                id="connection"
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('All connections')}
+                                options={connections.map((value) => ({ value, label: value }))}
+                                value={list.values.connection}
+                                onChange={(connection) => list.set({ connection })}
+                            />
+                        </FilterField>
+                    </ListFilters>
+                    <DataTable
+                        columns={columns}
+                        data={jobs}
+                        onRefresh={list.refresh}
+                        loading={list.pending}
+                        empty={listEmptyMessage(t, list, { empty: t('No failed jobs.') })}
+                    />
+                </div>
             )}
         </Page>
     );
