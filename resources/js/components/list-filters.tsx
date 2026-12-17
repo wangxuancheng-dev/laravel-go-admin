@@ -1,13 +1,5 @@
-import { RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
-import {
-    Children,
-    createContext,
-    useContext,
-    useEffect,
-    useState,
-    type PropsWithChildren,
-    type ReactNode,
-} from 'react';
+import { RefreshCw, Search, X } from 'lucide-react';
+import { Children, type PropsWithChildren, type ReactNode } from 'react';
 
 import { SavedViews } from '@/components/saved-views';
 import { Button } from '@/components/ui/button';
@@ -19,15 +11,12 @@ import { cn } from '@/lib/utils';
 
 type Field = { label: string; display?: (value: string) => string };
 
-/** Short bars sit beside search; longer bars stack with visible labels. */
-const FilterLayoutContext = createContext<'inline' | 'stack'>('stack');
-
 /**
  * A list page's filter bar: a search box that applies as you type, the page's
  * own filter controls, and a chip per active filter that removes it.
  *
- * A short filter set (≤2 controls) stays on the search row — no second band of
- * height. Longer sets collapse until opened (or until one filter is active).
+ * Search and filters share one wrapping row — the browser flows them onto the
+ * next line when the width runs out, with no count-based fold or popover.
  */
 export function ListFilters({
     list,
@@ -51,27 +40,14 @@ export function ListFilters({
 }>) {
     const t = useT();
     const chips = list.active.filter(([key]) => key in fields || key === search);
-    const extraActive = chips.filter(([key]) => key !== search).length;
-    const extraCount = Children.count(children);
-    const hasExtras = extraCount > 0;
-    const collapsible = extraCount > 2;
-    const inline = hasExtras && !collapsible;
-    // Few filters, no search, or an active filter → show the row immediately.
-    const [filtersOpen, setFiltersOpen] = useState(extraActive > 0 || !search || !collapsible);
-
-    useEffect(() => {
-        if (extraActive > 0) setFiltersOpen(true);
-    }, [extraActive]);
-
-    const extras = hasExtras ? (
-        <FilterLayoutContext.Provider value={inline ? 'inline' : 'stack'}>{children}</FilterLayoutContext.Provider>
-    ) : null;
+    const childList = Children.toArray(children);
+    const hasFilters = childList.length > 0;
 
     return (
         <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
                 {search ? (
-                    <div className="relative min-w-0 flex-1 sm:max-w-xs sm:flex-none">
+                    <div className="relative min-w-0 w-full sm:w-auto sm:max-w-xs sm:flex-none sm:basis-64">
                         <Search
                             aria-hidden
                             className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
@@ -92,32 +68,14 @@ export function ListFilters({
                         />
                     </div>
                 ) : null}
-                {inline ? extras : null}
-                {collapsible ? (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 shrink-0"
-                        aria-expanded={filtersOpen}
-                        onClick={() => setFiltersOpen((open) => !open)}
-                    >
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                        {t('Filters')}
-                        {extraActive > 0 ? (
-                            <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none text-primary-foreground">
-                                {extraActive}
-                            </span>
-                        ) : null}
-                    </Button>
-                ) : null}
+                {hasFilters ? childList : null}
                 <SavedViews list={list} />
                 {showRefresh ? (
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('ml-auto h-8 w-8 shrink-0 p-0', !search && hasExtras && 'md:order-last')}
+                        className={cn('ml-auto h-8 w-8 shrink-0 p-0', !search && hasFilters && 'md:order-last')}
                         aria-label={t('Refresh')}
                         title={t('Refresh')}
                         disabled={list.pending}
@@ -127,9 +85,6 @@ export function ListFilters({
                     </Button>
                 ) : null}
             </div>
-            {collapsible && filtersOpen ? (
-                <div className="flex flex-wrap items-end gap-x-3 gap-y-2">{extras}</div>
-            ) : null}
             {chips.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                     {chips.map(([key, value]) => {
@@ -168,16 +123,9 @@ export function ListFilters({
 
 /** A labelled control inside ListFilters. */
 export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-    const layout = useContext(FilterLayoutContext);
-
     return (
-        <div className={cn(layout === 'inline' ? 'w-auto shrink-0' : 'flex w-full flex-col gap-1.5 sm:w-auto')}>
-            <Label
-                htmlFor={id}
-                className={
-                    layout === 'inline' ? 'sr-only' : 'text-[11px] leading-none text-zinc-500 dark:text-zinc-400'
-                }
-            >
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+            <Label htmlFor={id} className="text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
                 {label}
             </Label>
             {children}
