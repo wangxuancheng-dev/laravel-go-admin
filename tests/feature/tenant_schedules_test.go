@@ -67,7 +67,7 @@ func TestEachTenantShardPartitionsReadyTenants(t *testing.T) {
 }
 
 func TestEnqueueTenantScheduleFansOutShardsAndRuns(t *testing.T) {
-	t.Parallel()
+	// Not parallel: module.Register mutates the global module list.
 	name := "test.fanout." + t.Name()
 	var ran atomic.Int64
 	module.Register(module.Module{
@@ -128,7 +128,7 @@ func TestEnqueueTenantScheduleFansOutShardsAndRuns(t *testing.T) {
 }
 
 func TestTenantScheduleSkipsWhenBusy(t *testing.T) {
-	t.Parallel()
+	// Not parallel: module.Register mutates the global module list.
 	name := "test.busy." + t.Name()
 	started := make(chan struct{})
 	release := make(chan struct{})
