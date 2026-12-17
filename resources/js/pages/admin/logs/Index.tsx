@@ -4,8 +4,8 @@ import { useMemo } from 'react';
 
 import { CopyableSnippet } from '@/components/copy-button';
 import { DataTable } from '@/components/data-table';
-import { DateTimePicker } from '@/components/date-picker';
 import { Combobox } from '@/components/combobox';
+import { DateTimeRangePicker } from '@/components/date-picker';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -166,20 +166,13 @@ export default function LogsIndex({
                         status: { label: t('Status') },
                     }}
                 >
-                    <FilterField id="from" label={t('From')}>
-                        <DateTimePicker
-                            id="from"
-                            className="h-8 w-full min-w-0 sm:w-48"
-                            value={list.values.from}
-                            onChange={(from) => list.set({ from })}
-                        />
-                    </FilterField>
-                    <FilterField id="to" label={t('To')}>
-                        <DateTimePicker
-                            id="to"
-                            className="h-8 w-full min-w-0 sm:w-48"
-                            value={list.values.to}
-                            onChange={(to) => list.set({ to })}
+                    <FilterField id="date_range" label={t('Date range')}>
+                        <DateTimeRangePicker
+                            id="date_range"
+                            className="h-8 w-full min-w-0 sm:w-80"
+                            from={list.values.from}
+                            to={list.values.to}
+                            onChange={({ from, to }) => list.set({ from, to })}
                         />
                     </FilterField>
                     <FilterField id="method" label={t('Method')}>

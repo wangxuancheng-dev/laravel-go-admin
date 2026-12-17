@@ -52,7 +52,7 @@ export function Calendar({
             className={cn('group/calendar bg-white p-3 [--cell-size:2.25rem] dark:bg-zinc-900', className)}
             classNames={{
                 root: cn('w-fit', defaults.root),
-                months: cn('relative flex flex-col gap-4', defaults.months),
+                months: cn('relative flex flex-col gap-4 md:flex-row', defaults.months),
                 month: cn('flex w-full flex-col gap-4', defaults.month),
                 // Nav spans the full caption; ignore pointer events so month/year Selects stay clickable.
                 nav: cn(
@@ -82,6 +82,9 @@ export function Calendar({
                 ),
                 week: cn('mt-2 flex w-full', defaults.week),
                 day: cn('relative h-8 w-8 p-0 text-center text-sm', defaults.day),
+                range_start: cn('rounded-l-md bg-primary/15 dark:bg-primary/25', defaults.range_start),
+                range_middle: cn('rounded-none bg-primary/10 dark:bg-primary/20', defaults.range_middle),
+                range_end: cn('rounded-r-md bg-primary/15 dark:bg-primary/25', defaults.range_end),
                 today: cn('rounded-md bg-zinc-100 dark:bg-zinc-800', defaults.today),
                 outside: cn('text-zinc-400 dark:text-zinc-500', defaults.outside),
                 disabled: cn('text-zinc-300 opacity-50 dark:text-zinc-600', defaults.disabled),
@@ -111,6 +114,8 @@ function CalendarDayButton({ className, day: _day, modifiers, ...props }: React.
         if (modifiers.focused) ref.current?.focus();
     }, [modifiers.focused]);
 
+    const endpoint = modifiers.range_start || modifiers.range_end || (modifiers.selected && !modifiers.range_middle);
+
     return (
         <Button
             ref={ref}
@@ -120,8 +125,8 @@ function CalendarDayButton({ className, day: _day, modifiers, ...props }: React.
             data-selected={modifiers.selected || undefined}
             className={cn(
                 'h-8 w-8 p-0 font-normal',
-                modifiers.selected &&
-                    'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+                endpoint && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+                modifiers.range_middle && !endpoint && 'rounded-none bg-transparent text-zinc-900 dark:text-zinc-50',
                 !modifiers.selected && modifiers.today && 'bg-zinc-100 dark:bg-zinc-800',
                 defaults.day,
                 className,

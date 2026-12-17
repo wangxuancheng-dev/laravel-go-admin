@@ -124,7 +124,7 @@ export function ListFilters({
 /** A labelled control inside ListFilters. */
 export function FilterField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
     return (
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto">
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
             <Label htmlFor={id} className="text-[11px] leading-none text-zinc-500 dark:text-zinc-400">
                 {label}
             </Label>
