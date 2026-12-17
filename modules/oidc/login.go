@@ -270,7 +270,7 @@ func Discover(r *web.Request) *web.Response {
 }
 
 func checkEndpointURL(raw string) error {
-	if safeurl.TestingAllow != nil && safeurl.TestingAllow(raw) {
+	if safeurl.TestingAllowed(raw) {
 		return nil
 	}
 	u, err := url.Parse(raw)

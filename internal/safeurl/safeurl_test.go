@@ -42,6 +42,24 @@ func TestTransportRefusesToDialPrivateAddresses(t *testing.T) {
 	}
 }
 
+func TestAllowForTestPermitsHttptestDial(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(safeurl.AllowForTest(srv.URL))
+
+	if err := safeurl.CheckHTTPHost(srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: safeurl.Transport()}
+	res, err := client.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+}
+
 func TestCheckHTTPRejectsSharedAddressSpace(t *testing.T) {
 	for _, raw := range []string{"http://100.64.0.1/hook", "http://0.0.0.1/hook"} {
 		if err := safeurl.CheckHTTP(raw); err == nil {

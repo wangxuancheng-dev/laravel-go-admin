@@ -32,19 +32,7 @@ import (
 // safeurl.Transport (dial) and CheckHTTPHost (credential URL checks).
 func allowStripeFake(t *testing.T, srvURL string) {
 	t.Helper()
-	u, err := url.Parse(srvURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hostURL := u.Scheme + "://" + u.Host
-	prev := safeurl.TestingAllow
-	safeurl.TestingAllow = func(raw string) bool {
-		if prev != nil && prev(raw) {
-			return true
-		}
-		return raw == srvURL || raw == hostURL || raw == "http://"+u.Host || raw == "https://"+u.Host
-	}
-	t.Cleanup(func() { safeurl.TestingAllow = prev })
+	t.Cleanup(safeurl.AllowForTest(srvURL))
 }
 
 func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {

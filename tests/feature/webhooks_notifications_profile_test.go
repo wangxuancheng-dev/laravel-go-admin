@@ -103,8 +103,7 @@ func TestWebhookDeliveryIsRecorded(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	safeurl.TestingAllow = func(raw string) bool { return raw == srv.URL }
-	t.Cleanup(func() { safeurl.TestingAllow = nil })
+	t.Cleanup(safeurl.AllowForTest(srv.URL))
 
 	endpoint, _, err := actions.CreateWebhook(client.Context(), srv.URL, "*")
 	if err != nil {
@@ -321,8 +320,7 @@ func TestWebhookDeliveryKeepsTheWholePayloadForRetries(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(srv.Close)
-	safeurl.TestingAllow = func(raw string) bool { return raw == srv.URL }
-	t.Cleanup(func() { safeurl.TestingAllow = nil })
+	t.Cleanup(safeurl.AllowForTest(srv.URL))
 
 	endpoint, _, err := actions.CreateWebhook(client.Context(), srv.URL, "*")
 	if err != nil {

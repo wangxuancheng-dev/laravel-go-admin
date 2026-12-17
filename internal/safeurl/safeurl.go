@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -18,7 +19,64 @@ var blockedHosts = map[string]bool{
 }
 
 // TestingAllow, when non-nil, may short-circuit CheckHTTP for local httptest servers.
+// Prefer [AllowForTest] in parallel tests; assigning this races with other tests.
 var TestingAllow func(raw string) bool
+
+var (
+	testAllowMu sync.Mutex
+	testAllows  = map[string]int{}
+)
+
+// AllowForTest permits raw (and http(s)://host dial forms) until revoke runs.
+// Safe under t.Parallel(); multiple tests may allow overlapping URLs.
+func AllowForTest(raw string) (revoke func()) {
+	keys := testAllowKeys(raw)
+	testAllowMu.Lock()
+	for _, k := range keys {
+		testAllows[k]++
+	}
+	testAllowMu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			testAllowMu.Lock()
+			for _, k := range keys {
+				if testAllows[k] <= 1 {
+					delete(testAllows, k)
+					continue
+				}
+				testAllows[k]--
+			}
+			testAllowMu.Unlock()
+		})
+	}
+}
+
+func testAllowKeys(raw string) []string {
+	seen := map[string]bool{raw: true}
+	keys := []string{raw}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return keys
+	}
+	for _, k := range []string{"http://" + u.Host, "https://" + u.Host, u.Scheme + "://" + u.Host} {
+		if !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// TestingAllowed reports whether raw is allowed by [TestingAllow] or [AllowForTest].
+func TestingAllowed(raw string) bool {
+	if TestingAllow != nil && TestingAllow(raw) {
+		return true
+	}
+	testAllowMu.Lock()
+	defer testAllowMu.Unlock()
+	return testAllows[raw] > 0
+}
 
 // CheckHTTP reports whether raw is an http(s) URL whose host resolves only to
 // publicly routable addresses (no loopback, RFC1918, link-local, or metadata).
@@ -26,7 +84,7 @@ func CheckHTTP(raw string) error {
 	if err := CheckHTTPHost(raw); err != nil {
 		return err
 	}
-	if TestingAllow != nil && TestingAllow(raw) {
+	if TestingAllowed(raw) {
 		return nil
 	}
 	u, _ := url.Parse(raw)
@@ -54,7 +112,7 @@ func CheckHTTP(raw string) error {
 // payment gateways where the host may not resolve yet; pair with [Transport]
 // on the outbound client so DNS rebinding is still refused at dial time.
 func CheckHTTPHost(raw string) error {
-	if TestingAllow != nil && TestingAllow(raw) {
+	if TestingAllowed(raw) {
 		return nil
 	}
 	u, err := url.Parse(raw)
@@ -83,7 +141,7 @@ func CheckHTTPHost(raw string) error {
 // and other link-local targets are still refused. Hostnames are resolved so a
 // name that points at metadata is rejected before ProbeStorage dials.
 func CheckObjectStore(raw string) error {
-	if TestingAllow != nil && TestingAllow(raw) {
+	if TestingAllowed(raw) {
 		return nil
 	}
 	u, err := url.Parse(raw)
@@ -167,7 +225,7 @@ func ObjectStoreTransport() http.RoundTripper {
 }
 
 func checkObjectStoreDial(_, address string, _ syscall.RawConn) error {
-	if TestingAllow != nil && TestingAllow("http://"+address) {
+	if TestingAllowed("http://" + address) {
 		return nil
 	}
 	host, _, err := net.SplitHostPort(address)
@@ -218,7 +276,7 @@ func Transport() http.RoundTripper {
 }
 
 func checkDial(_, address string, _ syscall.RawConn) error {
-	if TestingAllow != nil && TestingAllow("http://"+address) {
+	if TestingAllowed("http://" + address) {
 		return nil
 	}
 	host, _, err := net.SplitHostPort(address)
