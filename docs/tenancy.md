@@ -129,6 +129,14 @@ TenantSchedules: []module.TenantSchedule{{
 - **Timeout / LockTTL**: default 1m on `fast`, 3m on `tenant`; lock TTL follows Timeout when skipping busy runs.
 - Scale out by raising `TENANT_SCHEDULE_SHARDS` and adding `queue:work` replicas (optionally one fleet for `fast`, one for `tenant`, one for `slow`). Toward tens of thousands of tenants, prefer larger shard counts and more workers before changing registration APIs.
 
+| Scale (ballpark) | `TENANT_SCHEDULE_SHARDS` | `queue:work` |
+|------------------|--------------------------|--------------|
+| Dozens of tenants, light schedules | `8` (default) | One process `--queue=fast,tenant,slow,default --concurrency=4`–`8` is enough |
+| Hundreds of tenants or denser beats | `16`–`32` | Split `fast` / `tenant` / `slow`; raise concurrency or replicas from backlog |
+| Thousands–tens of thousands | `32`–`64`+ | Prefer more shards and machines; `concurrency` is a global pool, not one slot per tenant |
+
+Change `TENANT_SCHEDULE_SHARDS` in `.env` only, then restart the scheduler and workers that listen on `fast`. Extra empty queue names in the listen list are nearly free. Deployments with bank collection (e.g. hook-saas) add `collect` / `payouts` and a cards×duration formula — see that repo’s tenancy docs.
+
 Do not put backup/migrate work on these schedules — keep using `RunTenantOperation` on `slow`.
 
 **Later (not built yet): platform-configured intervals per tenant.** Keep using this fan-out and the `fast` / `tenant` queues. When a business needs it, store interval/enabled on the platform (per tenant + task name), and have each run finish by dispatching the next attempt with `Delay` / `DelayUntil` read from that row so a change (10s → 30s) applies on the following beat for that tenant only. A coarse `TenantSchedules` or one-shot enqueue can re-seed in-flight chains after deploy. Do not expect changing `Every` in Go to hot-reload — that stays compile-time; dynamic cadence belongs in the job + platform config.

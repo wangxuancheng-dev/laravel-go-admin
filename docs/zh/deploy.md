@@ -49,7 +49,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 | 角色 | 命令 | 说明 |
 |------|---------|-------|
 | Web | `./laravel-go-admin` | 提供 HTTP（默认监听 `127.0.0.1:8000`；容器内用 `SERVER_HOST=0.0.0.0`） |
-| 队列 | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | `QUEUE_CONNECTION=sync` 时可省略。可加副本扩容；租户定时较重时建议拆进程只听 `fast` 或 `tenant`。 |
+| 队列 | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | `QUEUE_CONNECTION=sync` 时可省略。可加副本扩容；租户定时较重时建议拆进程只听 `fast` 或 `tenant`。规模与 `TENANT_SCHEDULE_SHARDS` 见 [tenancy.md](tenancy.md#租户级定时moduleschedules)。 |
 | 调度 | 见下 | 虚拟机上框架默认：**cron** 每分钟一次。无 cron 的容器：常驻 `schedule:work` |
 
 **调度（服务器上的官方写法）：**

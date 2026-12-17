@@ -129,6 +129,14 @@ TenantSchedules: []module.TenantSchedule{{
 - **Timeout / LockTTL**：`fast` 默认 1 分钟，`tenant` 默认 3 分钟；忙锁 TTL 默认跟 Timeout。
 - 扩容：加大 `TENANT_SCHEDULE_SHARDS`，并增加 `queue:work` 副本（可按 `fast` / `tenant` / `slow` 分舰队）。冲几万户时先加分片与机器，注册 API 不用改。
 
+| 规模（示意） | `TENANT_SCHEDULE_SHARDS` | `queue:work` |
+|--------------|--------------------------|--------------|
+| 几十租户、定时很轻 | `8`（默认） | 一进程 `--queue=fast,tenant,slow,default --concurrency=4`～`8` 即可 |
+| 几百租户或定时较密 | `16`～`32` | 拆 `fast` / `tenant` / `slow`；按积压加 concurrency 或副本 |
+| 上千～上万 | `32`～`64`+ | 先加分片与机器；`concurrency` 是全局槽，不是每租户一个 |
+
+改 `TENANT_SCHEDULE_SHARDS` 只动 `.env`，重启调度与听 `fast` 的 worker。名单里多写暂时空的队列名几乎无成本。带银行采集的部署（如 hook-saas）另有 `collect` / `payouts` 与卡数公式，见该仓库 tenancy 文档。
+
 备份/迁移不要挂在这些定时上，继续用 `slow` 上的 `RunTenantOperation`。
 
 **以后（尚未实现）：平台按租户配置间隔。** 继续用现在的分片入队与 `fast` / `tenant` 队列。业务需要时，在平台侧按「租户 + 任务名」存间隔/启停；每次 `Run` 结束用该配置 `Delay` / `DelayUntil` 派下一次，改 10s→30s 只影响该租户下一拍。部署后可用一条较粗的 `TenantSchedules` 或一次性入队给断档的租户补种。不要指望改 Go 里的 `Every` 热更新——那是编译期的；动态周期放在 job + 平台配置里。
