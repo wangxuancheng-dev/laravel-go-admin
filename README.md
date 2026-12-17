@@ -182,7 +182,7 @@ Add a module under `modules/` that exports `module.Module`, then register it in 
 docker compose up --build
 ```
 
-Runs `app` + `queue` (`slow,default`) + Postgres + Redis. Copy `.env.example` → `.env`, set `APP_KEY`, then migrate/seed against the Compose Postgres URL.
+Runs `app` + `queue` (`fast,tenant,slow,default`) + Postgres + Redis. Copy `.env.example` → `.env`, set `APP_KEY`, then migrate/seed against the Compose Postgres URL.
 
 ### Observability (Jaeger + Prometheus + Grafana)
 

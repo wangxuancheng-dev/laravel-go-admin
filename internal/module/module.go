@@ -162,6 +162,9 @@ type Module struct {
 	Jobs []any
 	// Schedule is cron work the platform console lists; commands.Tasks merges it.
 	Schedule []ScheduledTask
+	// TenantSchedules are per-tenant timed jobs. commands.Tasks expands each
+	// into a sharded enqueue on the cadence in Every (see docs/tenancy.md).
+	TenantSchedules []TenantSchedule
 	// CSRFExcept lists path patterns skipped by ValidateCSRFToken (signed
 	// provider callbacks registered on OpenWeb).
 	CSRFExcept []string
@@ -203,6 +206,9 @@ func Register(modules ...Module) {
 			panic(fmt.Sprintf("module: %q registered twice", m.Name))
 		}
 		checkHooks(m)
+		if err := CheckTenantSchedules(append(TenantSchedules(), m.TenantSchedules...)); err != nil {
+			panic(err)
+		}
 		registered = append(registered, m)
 	}
 }

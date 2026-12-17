@@ -26,6 +26,10 @@ type Config struct {
 	BackupDaily bool
 	// BackupEncrypt stores backup payloads with the app crypt key (.enc suffix).
 	BackupEncrypt bool
+
+	// ScheduleShards is how many pieces EnqueueTenantSchedule splits ready
+	// tenants into (id % shards). 1 disables sharding.
+	ScheduleShards int
 }
 
 // ConfigFromEnv reads TENANCY_* and PLATFORM_HOST. Tenancy stays off unless
@@ -40,6 +44,7 @@ func ConfigFromEnv(env *config.Env) Config {
 		BackupDisk:     env.String("TENANT_BACKUP_DISK", ""),
 		BackupDaily:    env.Bool("TENANT_BACKUP_DAILY", false),
 		BackupEncrypt:  env.Bool("TENANT_BACKUP_ENCRYPT", false),
+		ScheduleShards: env.Int("TENANT_SCHEDULE_SHARDS", 8),
 	}
 }
 

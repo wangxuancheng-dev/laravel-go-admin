@@ -23,7 +23,7 @@ import (
 
 // QueueNames are the queues the app dispatches to; the empty name is the
 // connection's default queue.
-var QueueNames = []string{"", "slow"}
+var QueueNames = []string{"", "fast", "tenant", "slow"}
 
 const timeout = 5 * time.Second
 

@@ -49,7 +49,7 @@ Same binary (or image), three roles — matches the framework [deployment](https
 | Role | Command | Notes |
 |------|---------|-------|
 | Web | `./laravel-go-admin` | Serves HTTP (default listen `127.0.0.1:8000`; use `SERVER_HOST=0.0.0.0` in containers) |
-| Queue | `./laravel-go-admin queue:work --queue=slow,default` | Skip if `QUEUE_CONNECTION=sync` |
+| Queue | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | Skip if `QUEUE_CONNECTION=sync`. Scale by adding replicas; for heavy tenant schedules prefer separate processes listening only on `fast` or `tenant`. |
 | Scheduler | See below | Framework default on a VM: **cron** every minute. Containers without cron: long-lived `schedule:work` |
 
 **Scheduler (official pattern on a server):**
@@ -127,7 +127,7 @@ EnvironmentFile=/opt/laravel-go-admin/.env
 ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
-# laravel-go-admin-queue.service — ExecStart=… queue:work --queue=slow,default
+# laravel-go-admin-queue.service — ExecStart=… queue:work --queue=fast,tenant,slow,default
 ```
 
 ```cron
@@ -145,7 +145,7 @@ Root [`Dockerfile`](../Dockerfile) builds a static Go binary and copies `public/
 | Service | Role |
 |---------|------|
 | `app` | Web (`CMD` of the image), `/readyz` healthcheck, `app_storage` volume |
-| `queue` | `queue:work --queue=slow,default` |
+| `queue` | `queue:work --queue=fast,tenant,slow,default` |
 | `scheduler` | `schedule:work` (container stand-in for cron `schedule:run`) |
 | `postgres` / `redis` | Local dependencies (override URLs for managed DB/Redis in real deploys) |
 
@@ -171,7 +171,7 @@ No Helm chart ships with the repo. Treat the app as **three Deployments** (or on
 | Workload | `command` |
 |----------|-----------|
 | web | `["/app/laravel-go-admin"]` |
-| queue | `["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]` |
+| queue | `["/app/laravel-go-admin", "queue:work", "--queue=fast,tenant,slow,default"]` |
 | scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1** (stand-in for cron `schedule:run`; tasks also use `OnOneRunner()`) |
 
 Shared requirements:

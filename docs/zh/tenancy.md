@@ -19,6 +19,7 @@ TENANCY_BASE_DOMAIN=example.com
 DATABASE_URL=postgres://...   # 平台库；或 mysql:// / mariadb://（见 README）
 TENANCY_STORAGE=              # 可选；租户 SQLite 文件与本地备份，默认 storage/
 TENANCY_DB_MAX_CONNECTIONS=5  # 每租户库连接上限
+TENANT_SCHEDULE_SHARDS=8      # EnqueueTenantSchedule 分片数（id % N）
 TENANT_BACKUP_DISK=s3         # 可选；备份存放处，默认 storage/backups
 TENANT_BACKUP_DAILY=true      # 每天 03:00 为每个 ready 租户排队备份
 TENANT_BACKUP_ENCRYPT=true    # 可选；用 APP_KEY 加密载荷（.enc）
@@ -106,9 +107,33 @@ type ImportUsers struct {
 | 租户已删 | 任务删除 | 任务删除 | — |
 | 租户 pending 或 suspended | 释放 5 分钟 | 释放 5 分钟 | — |
 
-计划任务与命令未绑定：用 `tenancy.EachTenant(ctx, fn)` 循环按租户派发（见 `commands/schedule.go`）。队列表在平台库，一个 `laravel queue:work` 服务所有租户。
+计划任务与命令未绑定：用 `tenancy.EachTenant(ctx, fn)`（或按片的 `EachTenantShard`）循环按租户派发（见 `commands/schedule.go`）。队列表在平台库，一个 `laravel queue:work` 服务所有租户。
 
-`bootstrap` 若 `jobs.All` 中任务未嵌入上述任一类，或覆盖 `Middleware()` 却未将 `BindTenant` / `BindPlatform` / `BindConsole` 列首位则拒绝启动；未绑定任务会静默 touching worker 启动时的库。
+### 租户级定时（`Module.TenantSchedules`）
+
+需要按自选周期（十几秒 / 每分钟 / 每几分钟等）在每个 ready 租户上跑的工作，注册 `Module.TenantSchedules`，不要自己再写一条全量 `EachTenant` 的 cron：
+
+```go
+TenantSchedules: []module.TenantSchedule{{
+    Name: "acme.sync", Expression: "Every thirty seconds", Description: "Pull remote state.",
+    Every: (*schedule.Task).EveryThirtySeconds,
+    Run:   syncOnce,           // ctx 已绑定该租户库
+    Queue: "fast",             // 跑一分多钟用 "tenant"
+    // SkipIfBusy: module.Bool(false), // 允许重叠（如 30s 触发 / 70s 跑完）
+}},
+```
+
+`commands.Tasks` 会把每条展开成平台计划任务，到点只调用 `jobs.EnqueueTenantSchedule`。按 `TENANT_SCHEDULE_SHARDS`（默认 8）推送轻量的 `DispatchTenantScheduleShard`（队列 `fast`）；每个分片再为该片内 ready 租户派一条 `RunTenantSchedule`，队列取自 `Queue`（默认 `fast`；长任务用 `tenant`，以免堵住短任务；备份/迁移仍走 `slow`）。
+
+- **SkipIfBusy**（默认 true）：同租户同任务名仍在跑则跳过本拍。设 `module.Bool(false)` 可后台重叠。
+- **Timeout / LockTTL**：`fast` 默认 1 分钟，`tenant` 默认 3 分钟；忙锁 TTL 默认跟 Timeout。
+- 扩容：加大 `TENANT_SCHEDULE_SHARDS`，并增加 `queue:work` 副本（可按 `fast` / `tenant` / `slow` 分舰队）。冲几万户时先加分片与机器，注册 API 不用改。
+
+备份/迁移不要挂在这些定时上，继续用 `slow` 上的 `RunTenantOperation`。
+
+**以后（尚未实现）：平台按租户配置间隔。** 继续用现在的分片入队与 `fast` / `tenant` 队列。业务需要时，在平台侧按「租户 + 任务名」存间隔/启停；每次 `Run` 结束用该配置 `Delay` / `DelayUntil` 派下一次，改 10s→30s 只影响该租户下一拍。部署后可用一条较粗的 `TenantSchedules` 或一次性入队给断档的租户补种。不要指望改 Go 里的 `Every` 热更新——那是编译期的；动态周期放在 job + 平台配置里。
+
+`bootstrap` 若 `jobs.All` 中任务未嵌入上述任一类，或覆盖 `Middleware()` 却未将 `BindTenant` / `BindPlatform` / `BindConsole` 列首位则拒绝启动；未绑定任务会静默 touching worker 启动时的库。`TenantSchedule` 重名也会拒绝启动。
 
 ## 生命周期（平台控制台）
 
@@ -169,7 +194,7 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
 
 - Laravel `middleware.TrustHosts` 只响应 `APP_URL` 及其子域。开启租户时 `bootstrap` 换成 `tenancy.TrustHosts`，因 `tenancy.Resolve` 已对非平台主机、非租户子域、非已注册租户域名返回 404。关闭租户时保留框架检查。
 - 将 HTTP 服务器、队列 worker 与调度器跑为**独立进程**（Compose 已分 `app` 与 `queue`）。`QUEUE_CONNECTION=sync` 时任务在请求内运行，无需 worker。
-- Web 与 worker 可跨机扩展：共享 `QUEUE_CONNECTION`（`redis` 或 `database`），用 `laravel queue:work --queue=slow,default` 监听（可选 `--concurrency=N`）。一队 worker 服务所有租户；部署后 `laravel queue:restart`。
+- Web 与 worker 可跨机扩展：共享 `QUEUE_CONNECTION`（`redis` 或 `database`），用 `laravel queue:work --queue=fast,tenant,slow,default` 监听（可选 `--concurrency=N`）。租户定时较重时建议 `fast` / `tenant` / `slow` 分舰队。一队 worker 仍可服务所有租户；部署后 `laravel queue:restart`。
 - 调度器可在每台主机跑：`commands/schedule.go` 每项标 `OnOneRunner()` 仍只跑一次（长跑加 `WithoutOverlapping`）。多数项只派发任务，重活仍在 worker。
 - 多机时所有共享须离机：
   - `CACHE_STORE=database` 或 `redis`，永不 `memory`：租户查找、密码重置 token、模拟链接、限流、API 配额与调度器 `OnOneRunner` 锁都在缓存。

@@ -18,7 +18,7 @@ spec:
         - name: queue
           image: ghcr.io/example/laravel-go-admin:latest
           imagePullPolicy: IfNotPresent
-          command: ["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]
+          command: ["/app/laravel-go-admin", "queue:work", "--queue=fast,tenant,slow,default"]
           envFrom:
             - secretRef:
                 name: laravel-go-admin

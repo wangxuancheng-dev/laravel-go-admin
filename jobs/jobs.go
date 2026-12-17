@@ -20,6 +20,8 @@ var All = []any{
 	PruneSecurityLogs{},
 	PruneNotifications{},
 	RunTenantOperation{},
+	DispatchTenantScheduleShard{},
+	RunTenantSchedule{},
 	DeliverWebhook{},
 	ExportOperationLogs{},
 	ExportSecurityLogs{},

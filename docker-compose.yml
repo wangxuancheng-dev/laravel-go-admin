@@ -36,7 +36,7 @@ services:
     queue:
         logging: *logging
         build: .
-        command: ['/app/laravel-go-admin', 'queue:work', '--queue=slow,default']
+            command: ['/app/laravel-go-admin', 'queue:work', '--queue=fast,tenant,slow,default']
         env_file:
             - .env
         environment:

@@ -129,7 +129,24 @@ func CheckJobs(jobs []any) error {
 // EachTenant runs fn once per serving tenant with ctx bound to it, or once on
 // the default database when tenancy is off. It keeps going past failures.
 func EachTenant(ctx context.Context, fn func(ctx context.Context) error) error {
+	return EachTenantShard(ctx, 0, 1, fn)
+}
+
+// EachTenantShard is EachTenant for one shard of ready tenants. shards <= 1
+// visits every ready tenant. With shards > 1, only tenants whose id satisfies
+// id % shards == shard run. When tenancy is off, only shard 0 runs fn once so
+// a multi-shard enqueue still does the work exactly once.
+func EachTenantShard(ctx context.Context, shard, shards int, fn func(ctx context.Context) error) error {
+	if shards <= 1 {
+		shard, shards = 0, 1
+	} else if shard < 0 || shard >= shards {
+		return fmt.Errorf("tenancy: shard %d out of range for %d shards", shard, shards)
+	}
+
 	if !Enabled(ctx) {
+		if shard != 0 {
+			return nil
+		}
 		return fn(withState(ctx, State{Scope: module.Tenant}))
 	}
 
@@ -143,6 +160,9 @@ func EachTenant(ctx context.Context, fn func(ctx context.Context) error) error {
 
 	var errs []error
 	for _, tenant := range tenants {
+		if shards > 1 && int(tenant.ID%int64(shards)) != shard {
+			continue
+		}
 		err := func() error {
 			tenantCtx, span := tracing.Start(ctx, "tenant "+tenant.Code,
 				"tenant.id", tenant.ID, "tenant.code", tenant.Code)

@@ -76,7 +76,8 @@ var Module = module.Module{
 | `Module.WebMiddleware` | 在员工认证加载之后、Inertia share 之前的 Web 中间件（访客会话、请求级加载器）。优先于为每个特性改 `bootstrap/app.go`。 |
 | `Module.Share` | 额外 Inertia 共享属性；bootstrap 在默认之上合并各模块的 map。只返回本模块拥有的键（如 `payments` → `currencies`，`settings` → `name` / `logo_url`，`members` → `member_auth`）。 |
 | `Module.Jobs` | 队列任务类型；bootstrap 合并进应用任务列表（含 `tenancy.CheckJobs`）。 |
-| `Module.Schedule` | 「平台 → 计划任务」上列出的 cron；`commands.Tasks` 在应用自有任务之后合并。 |
+| `Module.Schedule` | 「平台 → 计划任务」上列出的 cron；`commands.Tasks` 在应用自有任务之后合并。平台侧或手写 `EachTenant` 扇出继续用它。 |
+| `Module.TenantSchedules` | 按自选周期的租户级定时；`commands.Tasks` 展开为 `fast`/`tenant` 上的分片入队（见 [tenancy.md](tenancy.md)）。高频按租户任务优先用它，不要再写全量 `EachTenant` cron。 |
 | `Module.CSRFExcept` | CSRF 校验跳过的路径模式（签名的提供商回调）。 |
 | `Module.OpenWeb` | 在 IP 白名单之前注册的 Web 路由（仍需 `tenancy.Resolve` 的提供商 Webhook）。不同于 `routes.Bare`（无会话 / 无租户）。 |
 | `Sections` | 模块挂到控制台页面的片段（设置、登录安全），由 `modules/<module>/<page>.tsx` 渲染。 |
@@ -93,7 +94,7 @@ go run . make:module --name=notes
 
 会生成 `modules/<name>/`（含 Web/API 路由、在 `actions.go` 的 `create` 中强制租户记录数限制的示例套餐 limit、Web/API 处理器、迁移、模型）以及基于 DataTable 的 `resources/js/pages/admin/<name>/Index.tsx`（搜索/排序、确认删除、`form-fields`）。然后：
 
-1. 在 `bootstrap/app.go` 注册——通常只改这一行 `Register`（菜单顺序 = 列表顺序；命令会打印 import/register 行）。任务、cron、CSRF 例外、开放 Webhook、访客会话与共享属性放在 `Module.Jobs` / `Schedule` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share`——不要再改 `Middleware`、`share`、`jobs.All`、`commands/schedule.go` 或 `routes/web.go`。它声明的套餐特性与限制在所有套餐上从默认值开始，即使平台已保存权益矩阵；在那里修改。
+1. 在 `bootstrap/app.go` 注册——通常只改这一行 `Register`（菜单顺序 = 列表顺序；命令会打印 import/register 行）。任务、cron、CSRF 例外、开放 Webhook、访客会话与共享属性放在 `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share`——不要再改 `Middleware`、`share`、`jobs.All`、`commands/schedule.go` 或 `routes/web.go`。它声明的套餐特性与限制在所有套餐上从默认值开始，即使平台已保存权益矩阵；在那里修改。
 2. 运行 `laravel migrate`（或 `go run . migrate`）；既有租户在平台控制台用**运行迁移**拾取表与权限。
 3. JSON 路由已在 `apiRoutes`；客户端需按名申请时声明 `APIScopes`。
 4. 英文 UI 字符串用键（中文在 `resources/js/lib/locales/zh.json`）；在 `tests/feature` 覆盖成功路径与禁止情况。新语言在 `locales/catalog.ts` 注册一次。

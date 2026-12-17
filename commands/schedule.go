@@ -49,7 +49,8 @@ type TaskDef struct {
 }
 
 // Tasks lists the scheduled tasks in the order they are registered: app-owned
-// first, then each module's Module.Schedule entries.
+// first, then each module's Module.Schedule entries, then Module.TenantSchedules
+// (each expanded to a sharded enqueue).
 func Tasks() []TaskDef {
 	tasks := []TaskDef{
 		{Name: "prune-orphan-tenant-databases", Expression: "Daily", Scope: TaskScopePlatform, Description: "Removes SQLite tenant database files that no tenant record uses anymore.", Run: pruneOrphanTenantDatabases, every: (*schedule.Task).Daily},
@@ -66,6 +67,16 @@ func Tasks() []TaskDef {
 		tasks = append(tasks, TaskDef{
 			Name: t.Name, Expression: t.Expression, Description: t.Description,
 			Scope: t.Scope, Run: t.Run, every: t.Every,
+		})
+	}
+	for _, t := range module.TenantSchedules() {
+		name := t.Name
+		tasks = append(tasks, TaskDef{
+			Name: name, Expression: t.Expression, Description: t.Description,
+			Scope: TaskScopeTenants, every: t.Every,
+			Run: func(ctx context.Context) error {
+				return jobs.EnqueueTenantSchedule(ctx, name)
+			},
 		})
 	}
 	return tasks

@@ -233,6 +233,9 @@ func scopedJobs() []any {
 	if err := tenancy.CheckJobs(all); err != nil {
 		panic(err)
 	}
+	if err := module.CheckTenantSchedules(module.TenantSchedules()); err != nil {
+		panic(err)
+	}
 	return all
 }
 

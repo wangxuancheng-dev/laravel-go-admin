@@ -19,6 +19,7 @@ TENANCY_BASE_DOMAIN=example.com
 DATABASE_URL=postgres://...   # platform database; or mysql:// / mariadb:// (see README)
 TENANCY_STORAGE=              # optional; tenant SQLite files and local backups, default storage/
 TENANCY_DB_MAX_CONNECTIONS=5  # connection cap per tenant database
+TENANT_SCHEDULE_SHARDS=8      # EnqueueTenantSchedule fan-out pieces (id % N)
 TENANT_BACKUP_DISK=s3         # optional; where backups go, default storage/backups
 TENANT_BACKUP_DAILY=true      # queue a backup of every ready tenant at 03:00
 TENANT_BACKUP_ENCRYPT=true    # optional; encrypt payloads with APP_KEY (.enc)
@@ -106,9 +107,33 @@ type ImportUsers struct {
 | Tenant deleted | Job deleted | Job deleted | — |
 | Tenant pending or suspended | Released 5 minutes | Released 5 minutes | — |
 
-Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)` to dispatch per tenant (see `commands/schedule.go`). The queue tables live in the platform database, so one `laravel queue:work` serves every tenant.
+Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)` (or `EachTenantShard` for a slice of ready tenants) to dispatch per tenant (see `commands/schedule.go`). The queue tables live in the platform database, so one `laravel queue:work` serves every tenant.
 
-`bootstrap` refuses to start if a job in `jobs.All` embeds none of those types, or overrides `Middleware()` without listing `BindTenant` / `BindPlatform` / `BindConsole` first; an unbound job would silently touch whichever database the worker started with.
+### Per-tenant timed work (`Module.TenantSchedules`)
+
+For work that must run on every ready tenant on a cadence you choose (tens of seconds, every minute, every few minutes, …), register `Module.TenantSchedules` instead of writing your own full `EachTenant` cron:
+
+```go
+TenantSchedules: []module.TenantSchedule{{
+    Name: "acme.sync", Expression: "Every thirty seconds", Description: "Pull remote state.",
+    Every: (*schedule.Task).EveryThirtySeconds,
+    Run:   syncOnce,           // ctx is already bound to that tenant
+    Queue: "fast",             // or "tenant" for minute-plus runs
+    // SkipIfBusy: module.Bool(false), // allow overlap (e.g. 30s trigger / 70s run)
+}},
+```
+
+`commands.Tasks` expands each entry into a platform schedule item that only calls `jobs.EnqueueTenantSchedule`. That pushes `TENANT_SCHEDULE_SHARDS` (default 8) lightweight `DispatchTenantScheduleShard` jobs on `fast`; each shard dispatches one `RunTenantSchedule` per ready tenant onto the queue from `Queue` (`fast` by default, use `tenant` for long work so short jobs are not blocked; backups stay on `slow`).
+
+- **SkipIfBusy** (default true): if the same tenant+name is still running, the beat is skipped. Set `module.Bool(false)` to overlap in the background.
+- **Timeout / LockTTL**: default 1m on `fast`, 3m on `tenant`; lock TTL follows Timeout when skipping busy runs.
+- Scale out by raising `TENANT_SCHEDULE_SHARDS` and adding `queue:work` replicas (optionally one fleet for `fast`, one for `tenant`, one for `slow`). Toward tens of thousands of tenants, prefer larger shard counts and more workers before changing registration APIs.
+
+Do not put backup/migrate work on these schedules — keep using `RunTenantOperation` on `slow`.
+
+**Later (not built yet): platform-configured intervals per tenant.** Keep using this fan-out and the `fast` / `tenant` queues. When a business needs it, store interval/enabled on the platform (per tenant + task name), and have each run finish by dispatching the next attempt with `Delay` / `DelayUntil` read from that row so a change (10s → 30s) applies on the following beat for that tenant only. A coarse `TenantSchedules` or one-shot enqueue can re-seed in-flight chains after deploy. Do not expect changing `Every` in Go to hot-reload — that stays compile-time; dynamic cadence belongs in the job + platform config.
+
+`bootstrap` refuses to start if a job in `jobs.All` embeds none of those types, or overrides `Middleware()` without listing `BindTenant` / `BindPlatform` / `BindConsole` first; an unbound job would silently touch whichever database the worker started with. Duplicate `TenantSchedule` names also refuse to boot.
 
 ## Lifecycle (platform console)
 
@@ -169,7 +194,7 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 
 - Laravel's `middleware.TrustHosts` only answers `APP_URL` and its subdomains. With tenancy on, `bootstrap` swaps it for `tenancy.TrustHosts`, because `tenancy.Resolve` already answers 404 for any host that isn't the platform host, a tenant subdomain or a registered tenant domain. With tenancy off, the framework's check stays.
 - Run the HTTP server, queue workers, and scheduler as **separate processes** (Compose already splits `app` and `queue`). With `QUEUE_CONNECTION=sync`, jobs run inside the request and you don't need a worker.
-- Scale web and workers across machines freely: share `QUEUE_CONNECTION` (`redis` or `database`) and listen with `laravel queue:work --queue=slow,default` (optional `--concurrency=N`). One worker fleet serves every tenant; after deploy run `laravel queue:restart`.
+- Scale web and workers across machines freely: share `QUEUE_CONNECTION` (`redis` or `database`) and listen with `laravel queue:work --queue=fast,tenant,slow,default` (optional `--concurrency=N`). Prefer separate fleets for `fast` / `tenant` / `slow` when tenant schedules are heavy. One worker fleet can still serve every tenant; after deploy run `laravel queue:restart`.
 - The scheduler may run on every host: each task in `commands/schedule.go` is marked `OnOneRunner()`, so it still runs once (add `WithoutOverlapping` for long runs). Most entries only dispatch jobs, so heavy work still lands on the workers.
 - On more than one machine, everything shared must live off the machine:
   - `CACHE_STORE=database` or `redis`, never `memory`: tenant lookups, password reset tokens, impersonation links, rate limits, API quotas and the scheduler's `OnOneRunner` locks all live in the cache.

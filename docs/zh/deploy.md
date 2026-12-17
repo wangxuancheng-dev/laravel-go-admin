@@ -49,7 +49,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 | 角色 | 命令 | 说明 |
 |------|---------|-------|
 | Web | `./laravel-go-admin` | 提供 HTTP（默认监听 `127.0.0.1:8000`；容器内用 `SERVER_HOST=0.0.0.0`） |
-| 队列 | `./laravel-go-admin queue:work --queue=slow,default` | `QUEUE_CONNECTION=sync` 时可省略 |
+| 队列 | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | `QUEUE_CONNECTION=sync` 时可省略。可加副本扩容；租户定时较重时建议拆进程只听 `fast` 或 `tenant`。 |
 | 调度 | 见下 | 虚拟机上框架默认：**cron** 每分钟一次。无 cron 的容器：常驻 `schedule:work` |
 
 **调度（服务器上的官方写法）：**
@@ -127,7 +127,7 @@ EnvironmentFile=/opt/laravel-go-admin/.env
 ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
-# laravel-go-admin-queue.service — ExecStart=… queue:work --queue=slow,default
+# laravel-go-admin-queue.service — ExecStart=… queue:work --queue=fast,tenant,slow,default
 ```
 
 ```cron
@@ -145,7 +145,7 @@ Restart=always
 | 服务 | 角色 |
 |---------|------|
 | `app` | Web（镜像默认 `CMD`），`/readyz` 健康检查，`app_storage` 卷 |
-| `queue` | `queue:work --queue=slow,default` |
+| `queue` | `queue:work --queue=fast,tenant,slow,default` |
 | `scheduler` | `schedule:work`（容器里代替 cron `schedule:run`） |
 | `postgres` / `redis` | 本地依赖（真实部署可改用托管 DB/Redis） |
 
@@ -171,7 +171,7 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 | 工作负载 | `command` |
 |----------|-----------|
 | web | `["/app/laravel-go-admin"]` |
-| queue | `["/app/laravel-go-admin", "queue:work", "--queue=slow,default"]` |
+| queue | `["/app/laravel-go-admin", "queue:work", "--queue=fast,tenant,slow,default"]` |
 | scheduler | `["/app/laravel-go-admin", "schedule:work"]` — **replicas: 1**（代替 cron `schedule:run`；任务另有 `OnOneRunner()`） |
 
 共同要求：
