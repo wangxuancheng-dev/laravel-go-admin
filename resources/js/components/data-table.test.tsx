@@ -89,6 +89,20 @@ describe('DataTable sorting', () => {
     });
 });
 
+describe('DataTable fullscreen', () => {
+    afterEach(cleanup);
+
+    it('opens and closes over the page, and Esc exits', () => {
+        render(<DataTable columns={columns} data={rows} onRefresh={() => {}} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+        expect(screen.getByRole('button', { name: 'Exit fullscreen' }).getAttribute('aria-pressed')).toBe('true');
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.getByRole('button', { name: 'Fullscreen' }).getAttribute('aria-pressed')).toBe('false');
+    });
+});
+
 describe('DataTable column settings', () => {
     afterEach(() => {
         cleanup();

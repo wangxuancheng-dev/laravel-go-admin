@@ -1325,6 +1325,8 @@
     "Primary": "主域名",
     "DNS verification required (TXT or CNAME):": "需要完成 DNS 归属验证（TXT 或 CNAME 任选其一）：",
     "Display": "显示",
+    "Fullscreen": "全屏",
+    "Exit fullscreen": "退出全屏",
     "Row density": "行密度",
     "Comfortable": "标准",
     "Compact": "紧凑",

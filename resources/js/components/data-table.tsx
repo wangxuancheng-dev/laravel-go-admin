@@ -11,7 +11,7 @@ import {
     type Table as TanstackTable,
     type VisibilityState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw, Settings2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Maximize2, Minimize2, RefreshCw, Settings2 } from 'lucide-react';
 import {
     Fragment,
     isValidElement,
@@ -22,6 +22,7 @@ import {
     type CSSProperties,
     type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -98,11 +99,26 @@ export function DataTable<T>({
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(() =>
         settingsKey ? readStoredVisibility(settingsKey) : {},
     );
+    const [fullscreen, setFullscreen] = useState(false);
     const widths = useColumnWidths(settingsKey);
 
     useEffect(() => {
         setColumnVisibility(settingsKey ? readStoredVisibility(settingsKey) : {});
     }, [settingsKey]);
+
+    useEffect(() => {
+        if (!fullscreen) return;
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setFullscreen(false);
+        };
+        const { overflow } = document.body.style;
+        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.body.style.overflow = overflow;
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [fullscreen]);
 
     const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
         setColumnVisibility((prev) => {
@@ -144,22 +160,35 @@ export function DataTable<T>({
     );
 
     const selectedCount = rowSelection ? Object.values(rowSelection).filter(Boolean).length : 0;
-    const toolbarElevated = Boolean(toolbarStart) && selectedCount > 0;
+    const toolbarElevated = Boolean(toolbarStart) && selectedCount > 0 && !fullscreen;
+    const showTools = Boolean(settingsKey || onRefresh);
 
-    return (
-        <div className="space-y-1.5">
+    const tableUi = (
+        <div className={cn(fullscreen ? 'flex h-dvh flex-col gap-1.5 bg-white p-4 dark:bg-zinc-950' : 'space-y-1.5')}>
             {showToolbar ? (
                 <div
                     className={cn(
-                        'flex flex-wrap items-center gap-2',
+                        'flex shrink-0 flex-wrap items-center gap-2',
                         toolbarElevated
                             ? 'sticky top-14 z-30 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 shadow-sm md:top-2 dark:border-zinc-800 dark:bg-zinc-900'
                             : 'justify-end gap-1.5',
                     )}
                 >
                     {toolbarStart ? <div className="min-w-0 flex-1">{toolbarStart}</div> : null}
-                    {settingsKey || onRefresh ? (
+                    {showTools ? (
                         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-8 w-8 shrink-0 p-0"
+                                aria-label={fullscreen ? t('Exit fullscreen') : t('Fullscreen')}
+                                aria-pressed={fullscreen}
+                                title={fullscreen ? t('Exit fullscreen') : t('Fullscreen')}
+                                onClick={() => setFullscreen((open) => !open)}
+                            >
+                                {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                            </Button>
                             {settingsKey ? (
                                 <DisplayMenu
                                     table={table}
@@ -190,6 +219,7 @@ export function DataTable<T>({
                 aria-busy={loading || undefined}
                 className={cn(
                     'overflow-hidden rounded-xl border border-zinc-200 bg-white transition-opacity dark:border-zinc-800 dark:bg-zinc-900',
+                    fullscreen && 'flex min-h-0 flex-1 flex-col',
                     loading && 'pointer-events-none opacity-60',
                 )}
             >
@@ -197,7 +227,7 @@ export function DataTable<T>({
                     emptyState
                 ) : (
                     <>
-                        <div className="md:hidden">
+                        <div className={cn('md:hidden', fullscreen && 'min-h-0 flex-1 overflow-y-auto')}>
                             {selectable ? (
                                 <label className="flex cursor-pointer items-center gap-2 border-b border-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
                                     <SelectAllCheckbox table={table} />
@@ -212,7 +242,12 @@ export function DataTable<T>({
                         </div>
 
                         {/* One scroll box for both axes, so the header and the pinned columns stay put. */}
-                        <Table containerClassName="hidden max-h-[calc(100vh-14rem)] min-h-0 md:block">
+                        <Table
+                            containerClassName={cn(
+                                'hidden min-h-0 md:block',
+                                fullscreen ? 'h-full max-h-none' : 'max-h-[calc(100vh-14rem)]',
+                            )}
+                        >
                             <TableHeader>
                                 {table.getHeaderGroups().map((headerGroup) => (
                                     <TableRow key={headerGroup.id}>
@@ -299,6 +334,11 @@ export function DataTable<T>({
             </div>
         </div>
     );
+
+    if (fullscreen && typeof document !== 'undefined') {
+        return createPortal(<div className="fixed inset-0 z-50">{tableUi}</div>, document.body);
+    }
+    return tableUi;
 }
 
 const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'endpoint', 'code', 'path'];
