@@ -60,14 +60,48 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 
 **调度（Compose / Kubernetes）：** 单独进程跑 `./laravel-go-admin schedule:work`（无需装 cron）。若使用亚分钟任务，部署后还可跑 `schedule:interrupt`，避免正在跑的 `schedule:run` 在本分钟内继续用旧二进制。
 
-切换流量时：
+切换流量时（开发或可接受短暂停时的简易写法）：
 
 ```shell
 ./laravel-go-admin migrate --force   # 生产环境不加 --force 会交互确认
 ./laravel-go-admin queue:restart     # worker 跑完当前任务后退出，由监督进程拉起新二进制
 ```
 
-仅在有意时再 seed。多机共享缓存 / 会话 / 磁盘：[tenancy.md § 生产说明](tenancy.md#生产说明)（关闭多租户时同样适用）。
+生产上线后优先按[平滑升级](#平滑升级)做。仅在有意时再 seed。多机共享缓存 / 会话 / 磁盘：[tenancy.md § 生产说明](tenancy.md#生产说明)（关闭多租户时同样适用）。
+
+### 平滑升级
+
+Web、队列、调度共用同一二进制和同一套库时，可以接近无感发布。前提是**迁移尽量只增量**（加表/加列、给默认值）；删列、改名、改队列任务载荷要拆成两步发，或等旧进程都停掉再做。
+
+推荐顺序（蓝绿或滚动均可）：
+
+1. **起新版**（绿）：Web / 队列 / 调度用新二进制；旧版（蓝）可暂时并存。增量迁移下，新旧代码应都能跑在「尚未删列」的 schema 上。
+2. **切流量**到新版，停旧版 Web；对队列发 `queue:restart`（或停旧 worker），等在跑任务结束再拉起新 worker。
+3. **再迁库**  
+   - 平台：`./laravel-go-admin migrate --force`  
+   - 多租户：见下「只更新部分租户」或全量 `tenants:migrate`  
+4. 若有亚分钟调度，可再跑 `schedule:interrupt`，避免旧 `schedule:run` 占住本分钟。
+
+`SIGTERM` 会排空 HTTP 请求（默认约 20s，见 `SERVER_SHUTDOWN_TIMEOUT`）。队列任务存在平台库，优雅重启不会丢队；不兼容的任务类型或载荷仍会失败，发布前要保证任务格式向前兼容。
+
+蓝绿时两边共享 Postgres / Redis / 队列表与 `APP_KEY`：切流量很干净，但**不能**让旧进程在「已删列 / 已改任务格式」的库上继续跑。
+
+#### 只更新部分租户
+
+多租户下，平台库一次迁移即可；**每个租户库**可单独排队迁移（运维 kind=`migrate`，与备份/恢复互斥）。适合灰度：先迁几个租户，确认无误再迁其余。
+
+- **平台控制台**：租户列表勾选后排队迁移（一次最多 100 个）；不选则与全量排队相同。完成后在「运维」里按 `migrate` 查看。
+- **命令行全量**（部署后常用）：
+
+```shell
+./laravel-go-admin tenants:migrate          # 当前进程逐个跑
+./laravel-go-admin tenants:migrate --queue  # 交给 worker 并行；需已监听 tenant/slow 等队列
+./laravel-go-admin tenants:status           # 看各租户 schema 是否跟上
+```
+
+未迁移的租户仍跑**同一套新二进制**。因此灰度租户迁移只安全于：**新代码能容忍旧租户 schema**（典型就是增量迁移）。若某版本硬依赖新表/新列，应尽快迁完所有租户，或先发一版只加结构、不依赖新列的代码。
+
+关闭多租户时没有租户库，`migrate` 一次即全部。
 
 ### 反向代理
 
@@ -181,7 +215,7 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 - **文件**：仅单 Web 副本时可用 PVC；否则用对象存储作 `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`。
 - Web Pod **探针**：存活 `GET /healthz`，就绪 `GET /readyz`。
 - **Service + Ingress**（或 Gateway）终止 TLS；设置 `APP_URL` 与指向 Ingress/网段的 `TRUSTED_PROXIES`。
-- 发布：切流量前用 Job 或 init 跑 `migrate --force`；再 `queue:restart` 让 worker 换上新二进制。
+- 发布：优先[平滑升级](#平滑升级)（新版接流量并停旧 worker 后再迁破坏性变更）。增量迁移时可在切流量前后跑平台 `migrate --force`；再 `queue:restart`。多租户用控制台勾选或 `tenants:migrate`（可选 `--queue`）。
 
 最小起步清单（改镜像、密钥、主机）：[`docs/deploy/k8s/`](../deploy/k8s/)。仅为示例，不是受支持的生产 Chart。
 
@@ -224,6 +258,6 @@ Cloud 产品文档见 [laravel.com/cloud/docs](https://laravel.com/cloud/docs)�
 
 - 框架：[Deployment](https://laravel.com/go/docs/deployment)（已安装的 `go.laravel.com` 模块内亦有 `docs/deployment.md`）— 构建、`/up`、优雅停止、cron `schedule:run`、Laravel Cloud
 - [security.md](security.md) — 响应头、白名单、二进制布局
-- [tenancy.md](tenancy.md) — 多主机与多机
+- [tenancy.md](tenancy.md) — 多主机与多机；租户运维里的 `migrate` 与 `tenants:migrate`
 - [observability.md](observability.md) — 生产追踪与指标
 - [getting-started.md](getting-started.md) — 本地安装

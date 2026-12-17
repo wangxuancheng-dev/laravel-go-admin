@@ -60,14 +60,48 @@ Same binary (or image), three roles — matches the framework [deployment](https
 
 **Scheduler (Compose / Kubernetes):** run `./laravel-go-admin schedule:work` as its own process (same effect without installing cron). After a deploy that uses sub-minute tasks, also run `schedule:interrupt` so an in-flight `schedule:run` does not keep the old binary for the rest of the minute.
 
-On cutover:
+On cutover (simple path for development or when a short pause is fine):
 
 ```shell
 ./laravel-go-admin migrate --force   # production prompts without --force
 ./laravel-go-admin queue:restart     # workers finish current jobs, then exit for the supervisor
 ```
 
-Seed only when intentional. Multi-machine shared cache / sessions / disks: [tenancy.md § Production notes](tenancy.md#production-notes) (applies with tenancy off too).
+For production after go-live, prefer [Smooth upgrades](#smooth-upgrades). Seed only when intentional. Multi-machine shared cache / sessions / disks: [tenancy.md § Production notes](tenancy.md#production-notes) (applies with tenancy off too).
+
+### Smooth upgrades
+
+Web, queue, and scheduler share one binary and one set of databases. Releases can be nearly seamless when migrations stay **additive** (new tables/columns with defaults). Dropping columns, renames, or changing job payloads need a two-step release, or wait until every old process has stopped.
+
+Recommended order (blue/green or rolling):
+
+1. **Start the new binary** (green). The old one (blue) may keep running briefly. With additive migrations, both versions should work on a schema that has not dropped columns yet.
+2. **Shift traffic** to green and stop blue’s web. Run `queue:restart` (or stop old workers) so in-flight jobs finish, then bring workers up on the new binary.
+3. **Migrate**  
+   - Platform: `./laravel-go-admin migrate --force`  
+   - Tenancy: see “Upgrade some tenants only” below, or migrate all with `tenants:migrate`
+4. If you use sub-minute schedules, run `schedule:interrupt` so an old `schedule:run` does not hold the rest of the minute.
+
+`SIGTERM` drains HTTP (about 20s by default; see `SERVER_SHUTDOWN_TIMEOUT`). Queue jobs live in the platform database, so a graceful restart does not lose the queue; incompatible job types or payloads still fail — keep job shapes forward-compatible.
+
+Blue/green still shares Postgres / Redis / the queue and `APP_KEY`: traffic cutover is clean, but old processes must not keep running against a schema that already dropped columns or changed job formats.
+
+#### Upgrade some tenants only
+
+With tenancy on, the platform database migrates once; **each tenant database** can be migrated on its own (operation kind `migrate`, never alongside backup/restore of the same tenant). Use that to canary a few workspaces before the rest.
+
+- **Platform console:** select tenants and queue migrations (up to 100 at a time); with none selected, behaviour matches queuing every migratable tenant. Watch progress under Operations filtered by `migrate`.
+- **CLI for everyone** (usual after deploy):
+
+```shell
+./laravel-go-admin tenants:migrate          # run here, one tenant after another
+./laravel-go-admin tenants:migrate --queue  # workers run them in parallel; listen to tenant/slow queues
+./laravel-go-admin tenants:status           # see who is still behind on schema
+```
+
+Tenants you have not migrated yet still run the **same new binary**. Partial tenant migration is safe only when **new code tolerates the old tenant schema** (typically additive migrations). If a release hard-requires new tables or columns, finish every tenant soon, or ship a first release that only adds schema and does not depend on it yet.
+
+With tenancy off there is no per-tenant database — one `migrate` covers everything.
 
 ### Reverse proxy
 
@@ -181,7 +215,7 @@ Shared requirements:
 - **Files**: PVC only if a single web replica; otherwise object storage for `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`.
 - **Probes** on the web pod: liveness `GET /healthz`, readiness `GET /readyz`.
 - **Service + Ingress** (or Gateway) terminating TLS; set `APP_URL` and `TRUSTED_PROXIES` to the Ingress CIDR / mesh.
-- Rollout: run `migrate --force` as a Job or init step before switching traffic; then `queue:restart` so workers pick up the new binary.
+- Rollout: prefer [Smooth upgrades](#smooth-upgrades) (cut traffic and stop old workers before destructive schema changes). With additive migrations you may run platform `migrate --force` around cutover; then `queue:restart`. With tenancy, use the console selection or `tenants:migrate` (optional `--queue`).
 
 Minimal starter manifests (edit image, secrets, host): [`docs/deploy/k8s/`](./deploy/k8s/). They are examples, not a supported production chart.
 
@@ -224,6 +258,6 @@ Full Cloud product docs: [laravel.com/cloud/docs](https://laravel.com/cloud/docs
 
 - Framework: [Deployment](https://laravel.com/go/docs/deployment) (also `docs/deployment.md` on the installed `go.laravel.com` module) — build, `/up`, graceful stop, cron `schedule:run`, Laravel Cloud
 - [security.md](security.md) — headers, allowlists, binary layout
-- [tenancy.md](tenancy.md) — multi-host and multi-machine
+- [tenancy.md](tenancy.md) — multi-host and multi-machine; tenant `migrate` operations and `tenants:migrate`
 - [observability.md](observability.md) — traces and metrics in production
 - [getting-started.md](getting-started.md) — local install
