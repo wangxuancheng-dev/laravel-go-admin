@@ -23,9 +23,29 @@ import (
 	"app/actions/tenants"
 	"app/internal/features"
 	"app/internal/i18n"
+	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
 )
+
+// allowStripeFake lets Stripe API calls reach a local httptest server through
+// safeurl.Transport (dial) and CheckHTTPHost (credential URL checks).
+func allowStripeFake(t *testing.T, srvURL string) {
+	t.Helper()
+	u, err := url.Parse(srvURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostURL := u.Scheme + "://" + u.Host
+	prev := safeurl.TestingAllow
+	safeurl.TestingAllow = func(raw string) bool {
+		if prev != nil && prev(raw) {
+			return true
+		}
+		return raw == srvURL || raw == hostURL || raw == "http://"+u.Host || raw == "https://"+u.Host
+	}
+	t.Cleanup(func() { safeurl.TestingAllow = prev })
+}
 
 func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	t.Parallel()
@@ -533,6 +553,7 @@ func fakeStripe(t *testing.T) (posted map[string]url.Values, apiBase string) {
 		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))
 	}))
 	t.Cleanup(srv.Close)
+	allowStripeFake(t, srv.URL)
 	return got, srv.URL
 }
 

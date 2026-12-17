@@ -39,6 +39,7 @@ func fakeStripeCatalog(t *testing.T) (posted map[string]url.Values, invoiceCusto
 		_, _ = w.Write([]byte(`{"id":"cs_test","url":"https://stripe.test/session"}`))
 	}))
 	t.Cleanup(srv.Close)
+	allowStripeFake(t, srv.URL)
 	return posted, invoiceCustomers, srv.URL
 }
 

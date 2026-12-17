@@ -67,7 +67,7 @@ func TestProductionWebhooksRequireHTTPS(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "https://example.com",
-		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database", "METRICS_TOKEN": "test-metrics",
 	}))
 	client.ActingAs(&admin).Post("/webhooks", url.Values{
 		"url":    {"http://example.com/hooks"},

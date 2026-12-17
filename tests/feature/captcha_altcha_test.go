@@ -54,7 +54,7 @@ func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
 	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", altchaOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
-		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database", "METRICS_TOKEN": "test-metrics",
 	}))
 
 	res := client.Get("/login").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {

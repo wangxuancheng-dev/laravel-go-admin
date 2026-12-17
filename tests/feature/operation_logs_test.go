@@ -172,7 +172,7 @@ func TestProductionCSPAllowsTheFontsAndCaptchaThePagesLoad(t *testing.T) {
 	t.Parallel()
 	client, _ := seeded(t, "admin@example.com", turnstileOn, laraveltest.Env(map[string]string{
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "http://example.com",
-		"CACHE_STORE": "database", "SESSION_DRIVER": "database",
+		"CACHE_STORE": "database", "SESSION_DRIVER": "database", "METRICS_TOKEN": "test-metrics",
 	}))
 
 	csp := client.Get("/login").AssertOK().Header.Get("Content-Security-Policy")
