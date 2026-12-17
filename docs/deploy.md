@@ -71,7 +71,7 @@ For production after go-live, prefer [Smooth upgrades](#smooth-upgrades). Seed o
 
 ### Smooth upgrades
 
-Web, queue, and scheduler share one binary and one set of databases. Releases can be nearly seamless when migrations stay **additive** (new tables/columns with defaults). Dropping columns, renames, or changing job payloads need a two-step release, or wait until every old process has stopped.
+Applies to [Binary](#binary), [Docker Compose](#docker-compose), and [Kubernetes](#kubernetes) (and blue/green or rolling cutovers): web, queue, and scheduler share one binary (or image) and one set of databases. Releases can be nearly seamless when migrations stay **additive** (new tables/columns with defaults). Dropping columns, renames, or changing job payloads need a two-step release, or wait until every old process has stopped.
 
 Recommended order (blue/green or rolling):
 
@@ -170,6 +170,8 @@ Restart=always
 
 Or replace cron with a third unit running `schedule:work`. Put nginx/Caddy in front; do not expose the Go port publicly if the proxy terminates TLS.
 
+**Upgrades:** when replacing the binary and restarting web / queue / scheduler (`systemctl restart` or equivalent), follow [Smooth upgrades](#smooth-upgrades): cut traffic to the new binary and stop old workers before destructive migrations; with additive migrations you may run platform `migrate --force` around the restart, then `queue:restart`. With tenancy, use the console selection or `tenants:migrate`.
+
 ---
 
 ## Docker Compose
@@ -187,6 +189,8 @@ Root [`Dockerfile`](../Dockerfile) builds a static Go binary and copies `public/
 docker compose up --build -d
 docker compose exec app /app/laravel-go-admin migrate --force
 ```
+
+Fine for first install or when a short pause is acceptable. **Production upgrades** still follow [Smooth upgrades](#smooth-upgrades): bring up `app` / `queue` / `scheduler` on the new image, then stop the old containers; run destructive schema changes only after old workers have drained. A single-host `compose up --build -d` replaces all three services together — still wait for old workers to exit before dropping columns, and run `tenants:migrate` when needed.
 
 Compose injects `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis` and points `DATABASE_URL` at the `postgres` service. Merge your secrets via `.env` / `env_file`; set production `APP_URL`, `APP_KEY`, and `TRUSTED_PROXIES` when a host proxy sits in front.
 

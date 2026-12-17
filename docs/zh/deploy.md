@@ -71,7 +71,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 
 ### 平滑升级
 
-Web、队列、调度共用同一二进制和同一套库时，可以接近无感发布。前提是**迁移尽量只增量**（加表/加列、给默认值）；删列、改名、改队列任务载荷要拆成两步发，或等旧进程都停掉再做。
+适用于[二进制](#二进制)、[Docker Compose](#docker-compose)、[Kubernetes](#kubernetes)（以及蓝绿/滚动）：Web、队列、调度共用同一二进制（或镜像）和同一套库时，可以接近无感发布。前提是**迁移尽量只增量**（加表/加列、给默认值）；删列、改名、改队列任务载荷要拆成两步发，或等旧进程都停掉再做。
 
 推荐顺序（蓝绿或滚动均可）：
 
@@ -170,6 +170,8 @@ Restart=always
 
 也可用第三个 unit 跑 `schedule:work` 代替 cron。前面用 nginx/Caddy；若代理终止 TLS，勿把 Go 端口直接暴露公网。
 
+**升级：** 换二进制并 `systemctl restart`（或等价）Web / 队列 / 调度时，按[平滑升级](#平滑升级)：先让新版接流量并停旧 worker，再跑破坏性迁移；增量迁移可在重启前后执行平台 `migrate --force`，然后 `queue:restart`。多租户用控制台勾选或 `tenants:migrate`。
+
 ---
 
 ## Docker Compose
@@ -187,6 +189,8 @@ Restart=always
 docker compose up --build -d
 docker compose exec app /app/laravel-go-admin migrate --force
 ```
+
+上面适合首次安装或可短暂停机的环境。**生产升级**同样走[平滑升级](#平滑升级)：先起用新镜像的 `app` / `queue` / `scheduler`，再停旧容器；破坏性 schema 变更等旧队列停干净后再 `migrate`。单机 `compose up --build -d` 会一起换掉三个服务，仍须在旧 worker 退出后再做删列一类迁移，并按需 `tenants:migrate`。
 
 Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，并把 `DATABASE_URL` 指到 `postgres` 服务。用 `.env` / `env_file` 合并密钥；前面有主机反代时设置生产用的 `APP_URL`、`APP_KEY`、`TRUSTED_PROXIES`。
 
