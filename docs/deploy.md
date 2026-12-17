@@ -49,7 +49,7 @@ Same binary (or image), three roles — matches the framework [deployment](https
 | Role | Command | Notes |
 |------|---------|-------|
 | Web | `./laravel-go-admin` | Serves HTTP (default listen `127.0.0.1:8000`; use `SERVER_HOST=0.0.0.0` in containers) |
-| Queue | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | Skip if `QUEUE_CONNECTION=sync`. Scale by adding replicas; for heavy tenant schedules prefer separate processes listening only on `fast` or `tenant`. |
+| Queue | `./laravel-go-admin queue:work --queue=fast,tenant,slow,default` | Skip if `QUEUE_CONNECTION=sync`. Scale by adding replicas; for heavy tenant schedules prefer separate processes listening only on `fast` or `tenant`. For scale and `TENANT_SCHEDULE_SHARDS`, see [tenancy.md](tenancy.md#per-tenant-timed-work-moduletenantschedules). |
 | Scheduler | See below | Framework default on a VM: **cron** every minute. Containers without cron: long-lived `schedule:work` |
 
 **Scheduler (official pattern on a server):**
