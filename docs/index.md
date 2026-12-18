@@ -80,6 +80,7 @@ features:
 | Modules | [modules](/modules) |
 | Plugins | [plugins](/plugins) · [catalog](/plugins-catalog) |
 | Tenancy | [tenancy](/tenancy) |
+| Time and timezone | [timezone](/timezone) |
 | HTTP API | [api](/api) · [changelog](/api-changelog) |
 | Deploy | [deploy](/deploy) |
 | Security | [security](/security) |

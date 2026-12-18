@@ -27,7 +27,7 @@ Laravel Go 将包放在仓库根目录（不在 `app/` 下）；Go 模块名为 
 | `database/migrations/` | 核心迁移；`Tenant()` / `All()` 追加模块迁移 |
 | `database/seeders/` | `database` Seeder：权限、演示账号、模块演示数据 |
 | `database/factories/` | 测试工厂（`User`、`Article`） |
-| `resources/js/lib/` | `i18n.ts` + `locales/catalog.ts`（语言注册表）+ `locales/*.json`（UI 字符串以英文为键，按语言拉取）、`timezone.ts`（支持的显示时区 — 须与 `clocktz.Supported` 一致 — 以及筛选边界）、`utils.ts`（`useCan`、`useBase`） |
+| `resources/js/lib/` | `i18n.ts` + `locales/catalog.ts`（语言注册表）+ `locales/*.json`（UI 字符串以英文为键，按语言拉取）、`timezone.ts`（支持的显示时区 — 须与 `clocktz.Supported` 一致 — 以及筛选边界；见 [时间与时区](./timezone.md)）、`utils.ts`（`useCan`、`useBase`） |
 | `commands/` | `admin:create`、`tenants:migrate`、`workflow:demo`，以及调度（每租户每日日志裁剪） |
 | `jobs/` | 队列任务，各嵌入 `tenancy.Job` 或 `tenancy.PlatformJob`；`RunTenantOperation` 在租户上执行平台操作 |
 | `workflows/` | 持久化工作流（`demo.ping` 示例）；在 `bootstrap.Options().Workflows` 注册 |

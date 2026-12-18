@@ -18,6 +18,7 @@ function nav(prefix: '' | '/zh'): DefaultTheme.NavItem[] {
                     { text: '插件目录', link: `${p}/plugins-catalog` },
                     { text: '多租户', link: `${p}/tenancy` },
                     { text: '目录结构', link: `${p}/directory-layout` },
+                    { text: '时间与时区', link: `${p}/timezone` },
                 ],
             },
             {
@@ -63,6 +64,7 @@ function nav(prefix: '' | '/zh'): DefaultTheme.NavItem[] {
                 { text: 'Plugin catalog', link: '/plugins-catalog' },
                 { text: 'Tenancy', link: '/tenancy' },
                 { text: 'Directory layout', link: '/directory-layout' },
+                { text: 'Time and timezone', link: '/timezone' },
             ],
         },
         {
@@ -119,6 +121,7 @@ function sidebar(prefix: '' | '/zh'): DefaultTheme.Sidebar {
                     { text: '插件', link: `${p}/plugins` },
                     { text: '插件目录', link: `${p}/plugins-catalog` },
                     { text: '多租户', link: `${p}/tenancy` },
+                    { text: '时间与时区', link: `${p}/timezone` },
                 ],
             },
             {
@@ -164,6 +167,7 @@ function sidebar(prefix: '' | '/zh'): DefaultTheme.Sidebar {
                 { text: 'Plugins', link: '/plugins' },
                 { text: 'Plugin catalog', link: '/plugins-catalog' },
                 { text: 'Tenancy', link: '/tenancy' },
+                { text: 'Time and timezone', link: '/timezone' },
             ],
         },
         {

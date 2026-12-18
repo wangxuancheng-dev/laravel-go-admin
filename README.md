@@ -162,6 +162,7 @@ Browse as a site (VitePress, English / 简体中文): first time `cd docs; npm i
 | Modules | [docs/modules.md](docs/modules.md) |
 | Plugins | [docs/plugins.md](docs/plugins.md) · [catalog](docs/plugins-catalog.md) |
 | Tenancy | [docs/tenancy.md](docs/tenancy.md) |
+| Time and timezone | [docs/timezone.md](docs/timezone.md) |
 | HTTP API | [docs/api.md](docs/api.md) · [OpenAPI](handlers/openapi/openapi.yaml) |
 | Deploy | [docs/deploy.md](docs/deploy.md) |
 | Security | [docs/security.md](docs/security.md) |

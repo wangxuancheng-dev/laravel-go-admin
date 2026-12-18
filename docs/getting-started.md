@@ -52,8 +52,9 @@ npm run docs:dev
 
 1. [Modules](./modules) — how features plug into the consoles
 2. [Tenancy](./tenancy) — dual consoles and scoped resources
-3. [HTTP API](./api) — tokens, clients, public vs staff APIs
-4. [Deploy](./deploy) — production build, processes, checklist
-5. [Security](./security) / [Observability](./observability) — harden and monitor
+3. [Time and timezone](./timezone) — instants vs fixed wall-clock values, list range filters
+4. [HTTP API](./api) — tokens, clients, public vs staff APIs
+5. [Deploy](./deploy) — production build, processes, checklist
+6. [Security](./security) / [Observability](./observability) — harden and monitor
 
 App README (Docker, MySQL, CI badges): [GitHub README](https://github.com/wangxuancheng-dev/laravel-go-admin#quick-start).

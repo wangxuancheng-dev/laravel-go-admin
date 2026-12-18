@@ -80,6 +80,7 @@ features:
 | 模块 | [modules](/zh/modules) |
 | 插件 | [plugins](/zh/plugins) · [目录](/zh/plugins-catalog) |
 | 多租户 | [tenancy](/zh/tenancy) |
+| 时间与时区 | [timezone](/zh/timezone) |
 | HTTP API | [api](/zh/api) · [变更记录](/zh/api-changelog) |
 | 部署 | [deploy](/zh/deploy) |
 | 安全 | [security](/zh/security) |
