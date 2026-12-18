@@ -170,6 +170,15 @@ export default function TenantsIndex({
                 header: t('Created'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
+            column.display({
+                id: 'actions',
+                header: t('Actions'),
+                cell: ({ row }) => (
+                    <Button asChild size="sm" variant="outline">
+                        <Link href={`/platform/tenants/${row.original.id}`}>{t('View')}</Link>
+                    </Button>
+                ),
+            }),
         ],
         [t, formatDateTime, plans],
     );
