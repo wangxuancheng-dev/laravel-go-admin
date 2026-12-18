@@ -97,6 +97,60 @@ func TestMetricsRequireTheTokenWhenSet(t *testing.T) {
 	client.WithHeader("Authorization", "Bearer scrape-me").Get("/metrics").AssertOK()
 }
 
+func TestClientIPIsDisabledWithoutToken(t *testing.T) {
+	t.Parallel()
+	client := tests.New(t)
+
+	client.Get("/client-ip").AssertNotFound()
+}
+
+func TestClientIPRequiresTheTokenWhenSet(t *testing.T) {
+	t.Parallel()
+	client := tests.New(t, laraveltest.Env(map[string]string{"CLIENT_IP_TOKEN": "see-my-ip"}))
+
+	client.Get("/client-ip").AssertUnauthorized()
+	client.Get("/client-ip?token=wrong").AssertUnauthorized()
+	client.WithHeader("Authorization", "Bearer wrong").Get("/client-ip").AssertUnauthorized()
+
+	body := client.WithIP("203.0.113.9").Get("/client-ip?token=see-my-ip").AssertOK().
+		JSON[map[string]string]()
+	if body["ip"] != "203.0.113.9" {
+		t.Fatalf("ip = %q", body["ip"])
+	}
+
+	body = client.WithIP("198.51.100.4").
+		WithHeader("Authorization", "Bearer see-my-ip").
+		Get("/client-ip").AssertOK().
+		JSON[map[string]string]()
+	if body["ip"] != "198.51.100.4" {
+		t.Fatalf("ip = %q", body["ip"])
+	}
+}
+
+func TestClientIPHonoursTrustedProxies(t *testing.T) {
+	t.Parallel()
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"CLIENT_IP_TOKEN": "see-my-ip",
+		"TRUSTED_PROXIES": "10.0.0.0/8",
+	}))
+
+	body := client.WithIP("10.0.0.5").
+		WithHeader("X-Forwarded-For", "203.0.113.77").
+		Get("/client-ip?token=see-my-ip").AssertOK().
+		JSON[map[string]string]()
+	if body["ip"] != "203.0.113.77" {
+		t.Fatalf("ip = %q", body["ip"])
+	}
+
+	body = client.WithIP("198.51.100.1").
+		WithHeader("X-Forwarded-For", "203.0.113.77").
+		Get("/client-ip?token=see-my-ip").AssertOK().
+		JSON[map[string]string]()
+	if body["ip"] != "198.51.100.1" {
+		t.Fatalf("untrusted peer ip = %q", body["ip"])
+	}
+}
+
 // testRedisURL is a Redis server the tests may use, set with TEST_REDIS_URL.
 func testRedisURL(t *testing.T) string {
 	t.Helper()

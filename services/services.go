@@ -29,6 +29,7 @@ type Services struct {
 	privateMailServers bool
 	requireTwoFactor   bool
 	metricsToken       string
+	clientIPToken      string
 }
 
 // socialLoginPackage is an installed package that adds social login
@@ -52,6 +53,7 @@ func New(packages []laravel.Package) func(env *config.Env, app *laravel.App) Ser
 			privateMailServers: env.Bool("WORKSPACE_MAIL_PRIVATE_SERVERS", false),
 			requireTwoFactor:   env.Bool("AUTH_REQUIRE_TWO_FACTOR", false),
 			metricsToken:       env.String("METRICS_TOKEN", ""),
+			clientIPToken:      env.String("CLIENT_IP_TOKEN", ""),
 		}
 		for _, p := range packages {
 			if offers, ok := p.(socialLoginPackage); ok {
@@ -78,6 +80,9 @@ func (s *Services) RequireTwoFactor() bool { return s.requireTwoFactor }
 // MetricsToken is the bearer token /metrics requires (METRICS_TOKEN). Empty is
 // allowed outside production; prodguard refuses an empty token in production.
 func (s *Services) MetricsToken() string { return s.metricsToken }
+
+// ClientIPToken gates GET /client-ip (CLIENT_IP_TOKEN). Empty disables the route.
+func (s *Services) ClientIPToken() string { return s.clientIPToken }
 
 // TenancyConfig and TenantPool implement tenancy.Runtime.
 func (s *Services) TenancyConfig() tenancy.Config { return s.tenancy }

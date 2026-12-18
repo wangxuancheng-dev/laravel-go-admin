@@ -50,9 +50,33 @@ func Metrics() http.Handler {
 	})
 }
 
+// ClientIP returns the address r.IP() sees (after TRUSTED_PROXIES). Disabled
+// when CLIENT_IP_TOKEN is empty; otherwise requires ?token= or Bearer.
+func ClientIP(r *web.Request) *web.Response {
+	token := services.From(r).ClientIPToken()
+	if token == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+	if !clientIPAuthorized(r, token) {
+		return web.Abort(http.StatusUnauthorized).WithHeader("WWW-Authenticate", "Bearer")
+	}
+	return web.JSON(map[string]string{"ip": r.IP()}).WithHeader("Cache-Control", "no-store")
+}
+
+func clientIPAuthorized(r *web.Request, token string) bool {
+	if got := r.URL.Query().Get("token"); tokenMatch(got, token) {
+		return true
+	}
+	return tokenMatch(r.BearerToken(), token)
+}
+
 func bearer(req *http.Request, token string) bool {
 	got, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-	return ok && subtle.ConstantTimeCompare([]byte(got), []byte(token)) == 1
+	return ok && tokenMatch(got, token)
+}
+
+func tokenMatch(got, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
 // TLSAsk answers reverse-proxy On-Demand TLS checks (such as Caddy's
