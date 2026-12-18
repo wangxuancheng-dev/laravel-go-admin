@@ -198,7 +198,7 @@ func SaveMatrix(ctx context.Context, matrix map[string][]string) error {
 		}
 		// Every plan gets a row for every feature, off ones too, so a feature
 		// added later is told apart from one the platform turned off.
-		for _, plan := range Plans(ctx) {
+		for _, plan := range Plans(tx) {
 			for _, feature := range module.Features() {
 				row := models.PlanEntitlement{Plan: plan, Feature: feature.Slug, Enabled: slices.Contains(matrix[plan], feature.Slug)}
 				if err := model.Create(tx, &row); err != nil {

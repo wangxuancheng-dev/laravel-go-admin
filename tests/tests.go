@@ -29,6 +29,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			"FILES_DISK":        "",
 			"INERTIA_SSR":       "false",
 			"MAIL_MAILER":       "log",
+			"CLIENT_IP_TOKEN":   "",
 			"METRICS_TOKEN":     "",
 			"OTEL_SDK_DISABLED": "true",
 			"PUBLIC_FILES_DISK": "",

@@ -20,6 +20,7 @@ import (
 	"app/models"
 	"app/modules/dictionaries"
 	"app/oplog"
+	"app/tests"
 )
 
 func TestDictionariesCRUD(t *testing.T) {
@@ -137,6 +138,26 @@ func TestImportUsersJobRejectsTooManyRows(t *testing.T) {
 	queuetest.Attempt(t, ctx, jobs.ImportUsers{ImportID: job.ID}).AssertFailed()
 	client.AssertDatabaseHas("import_jobs", db.Values{"id": job.ID, "status": models.ImportFailed})
 	client.AssertDatabaseMissing("users", db.Values{"email": "c@example.com"})
+}
+
+func TestSaveMatrixReadsPlansInsideItsTransaction(t *testing.T) {
+	t.Parallel()
+	client := tests.New(t)
+	ctx := client.Context()
+	now := time.Now().UTC()
+	if err := db.Table("plans").Insert(ctx, db.Values{
+		"slug": "team", "name": "Team", "tier": "pro",
+		"self_serve": true, "sort": 25, "created_at": now, "updated_at": now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	features.Invalidate(ctx)
+	if err := features.SaveMatrix(ctx, map[string][]string{
+		"free": {"articles"}, "pro": {"articles"}, "enterprise": {"articles"}, "team": {"articles"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("plan_entitlements", db.Values{"plan": "team", "feature": "articles", "enabled": true})
 }
 
 func TestEntitlementsDefaults(t *testing.T) {
