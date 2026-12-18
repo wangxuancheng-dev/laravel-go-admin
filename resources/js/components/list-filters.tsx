@@ -1,10 +1,11 @@
-import { RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, RefreshCw, Search, X } from 'lucide-react';
 import { Children, type PropsWithChildren, type ReactNode } from 'react';
 
 import { SavedViews } from '@/components/saved-views';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useFiltersOpen } from '@/lib/filters-open';
 import { useT } from '@/lib/i18n';
 import type { ListQuery } from '@/lib/list-query';
 import { cn } from '@/lib/utils';
@@ -13,10 +14,11 @@ type Field = { label: string; display?: (value: string) => string };
 
 /**
  * A list page's filter bar: a search box that applies as you type, the page's
- * own filter controls, and a chip per active filter that removes it.
+ * own filter controls, and a chip per active filter (not the search) that removes it.
  *
  * Search and filters share one wrapping row — the browser flows them onto the
- * next line when the width runs out, with no count-based fold or popover.
+ * next line when the width runs out, with no count-based fold or popover. A
+ * list with many filters can fold the less used ones itself: see `FoldedFilters`.
  */
 export function ListFilters({
     list,
@@ -39,7 +41,8 @@ export function ListFilters({
     showRefresh?: boolean;
 }>) {
     const t = useT();
-    const chips = list.active.filter(([key]) => key in fields || key === search);
+    // The search box already shows its own value; a chip would repeat it and push the list down while typing.
+    const chips = list.active.filter(([key]) => key in fields && key !== search);
     const childList = Children.toArray(children);
     const hasFilters = childList.length > 0;
 
@@ -88,7 +91,7 @@ export function ListFilters({
             {chips.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                     {chips.map(([key, value]) => {
-                        const field = key === search ? { label: t('Search') } : fields[key];
+                        const field = fields[key];
                         return (
                             <span
                                 key={key}
@@ -118,6 +121,31 @@ export function ListFilters({
                 </div>
             ) : null}
         </div>
+    );
+}
+
+/**
+ * Filters of a ListFilters that stay folded until asked for, with the button
+ * that shows them. A folded filter that is in use still has its chip.
+ */
+export function FoldedFilters({ list, children }: PropsWithChildren<{ list: string }>) {
+    const t = useT();
+    const [open, setOpen] = useFiltersOpen(list);
+    return (
+        <>
+            {open ? children : null}
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 shrink-0"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                {open ? t('Show less') : t('Show more')}
+                <ChevronDown aria-hidden className={cn('h-3.5 w-3.5', open && 'rotate-180')} />
+            </Button>
+        </>
     );
 }
 
