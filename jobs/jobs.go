@@ -7,6 +7,8 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/queue"
+
 	"app/actions"
 	"app/internal/tenancy"
 	"app/oplog"
@@ -35,6 +37,14 @@ type PruneOperationLogs struct {
 	Days int `json:"days"`
 }
 
+func (PruneOperationLogs) JobOptions() queue.Options {
+	return queue.Options{UniqueFor: 15 * time.Minute}
+}
+
+func (j PruneOperationLogs) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant)
+}
+
 func (j PruneOperationLogs) Handle(ctx context.Context) error {
 	_, err := oplog.Prune(ctx, time.Duration(j.Days)*24*time.Hour)
 	return err
@@ -43,6 +53,14 @@ func (j PruneOperationLogs) Handle(ctx context.Context) error {
 // PruneNotifications deletes a tenant's old notices.
 type PruneNotifications struct {
 	tenancy.Job
+}
+
+func (PruneNotifications) JobOptions() queue.Options {
+	return queue.Options{UniqueFor: 15 * time.Minute}
+}
+
+func (j PruneNotifications) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant)
 }
 
 func (PruneNotifications) Handle(ctx context.Context) error {
@@ -54,6 +72,14 @@ func (PruneNotifications) Handle(ctx context.Context) error {
 type PruneSecurityLogs struct {
 	tenancy.Job
 	Days int `json:"days"`
+}
+
+func (PruneSecurityLogs) JobOptions() queue.Options {
+	return queue.Options{UniqueFor: 15 * time.Minute}
+}
+
+func (j PruneSecurityLogs) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant)
 }
 
 func (j PruneSecurityLogs) Handle(ctx context.Context) error {

@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -17,13 +18,18 @@ import (
 // large photo doesn't wait for them; lists show the file itself until then.
 type MakeSizes struct {
 	tenancy.Job
-	FileID int64 `json:"file_id"`
+	FileID   int64  `json:"file_id"`
+	Checksum string `json:"checksum,omitempty"`
 }
 
 func (MakeSizes) JobName() string { return "media.make-sizes" }
 
 func (MakeSizes) JobOptions() queue.Options {
-	return queue.Options{Tries: 3, Backoff: []time.Duration{10 * time.Second, time.Minute}, Timeout: 2 * time.Minute}
+	return queue.Options{Tries: 3, Backoff: []time.Duration{10 * time.Second, time.Minute}, Timeout: 2 * time.Minute, UniqueFor: 15 * time.Minute}
+}
+
+func (j MakeSizes) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant, strconv.FormatInt(j.FileID, 10), j.Checksum)
 }
 
 // Handle skips a file that is gone or trashed by now, and copies that exist
@@ -50,7 +56,7 @@ func queueSizes(ctx context.Context, file MediaFile) {
 	if !isImage(file.Mime) {
 		return
 	}
-	if _, err := queue.Dispatch(ctx, MakeSizes{FileID: file.ID}); err != nil {
+	if _, err := tenancy.Dispatch(ctx, MakeSizes{FileID: file.ID, Checksum: file.Checksum}); err != nil {
 		slog.WarnContext(ctx, "Queueing scaled media copies failed.", "media_file_id", file.ID, "error", err)
 	}
 }

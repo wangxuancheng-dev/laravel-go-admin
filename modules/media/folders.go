@@ -17,7 +17,7 @@ import (
 // listFolders is every folder by name, with how many live files it holds.
 func listFolders(ctx context.Context) ([]MediaFolder, error) {
 	return model.Query[MediaFolder]().
-		WithCountQuery("files", func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
+		WithCountWhere("files", func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
 			return q.WhereNull("deleted_at")
 		}).
 		OrderBy("name").

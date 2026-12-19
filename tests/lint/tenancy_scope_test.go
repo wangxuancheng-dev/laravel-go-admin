@@ -126,6 +126,16 @@ func TestScopeCheckCatchesUnscopedUse(t *testing.T) {
 	if len(issues) != 1 {
 		t.Fatalf("middleware.Throttle outside internal/tenancy gave %v, want one issue", issues)
 	}
+
+	issues, _ = scan(token.NewFileSet(), "jobs/demo.go", []byte("package demo\n\nimport \"go.laravel.com/queue\"\n\nfunc f(ctx any) { _, _ = queue.Dispatch(ctx, nil) }\n"))
+	if len(issues) != 1 {
+		t.Fatalf("queue.Dispatch outside internal/tenancy gave %v, want one issue", issues)
+	}
+
+	issues, _ = scan(token.NewFileSet(), "internal/tenancy/demo.go", []byte("package demo\n\nimport \"go.laravel.com/queue\"\n\nfunc f(ctx any) { _, _ = queue.Dispatch(ctx, nil) }\n"))
+	if len(issues) != 0 {
+		t.Fatalf("queue.Dispatch inside internal/tenancy gave %v, want none", issues)
+	}
 }
 
 // scan reports the unscoped uses of shared stores in one source file.
@@ -146,6 +156,24 @@ func scan(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 	}
 	if name, ok := f.importName("go.laravel.com/storage"); ok && !storageAllowed[dir] {
 		issues = append(issues, f.unscopedArgs(name, storagePathFuncs, "FilePath", true)...)
+	}
+	// Unique locks are process-wide; tenancy.Dispatch stamps the tenant code
+	// onto the job so UniqueID can include it.
+	if name, ok := f.importName("go.laravel.com/queue"); ok && dir != "internal/tenancy" {
+		ast.Inspect(file, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "Dispatch" {
+				return true
+			}
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == name {
+				issues = append(issues, fmt.Sprintf("%s: queue.Dispatch; use tenancy.Dispatch", fset.Position(sel.Pos())))
+			}
+			return true
+		})
 	}
 	// middleware.Throttle keys signed-in users by bare user ID.
 	if name, ok := f.importName("go.laravel.com/middleware"); ok && dir != "internal/tenancy" {

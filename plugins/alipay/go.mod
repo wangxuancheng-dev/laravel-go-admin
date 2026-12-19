@@ -3,7 +3,7 @@ module plugins/alipay
 go 1.27.5
 
 require (
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 	golang.org/x/text v0.44.0
 )
 

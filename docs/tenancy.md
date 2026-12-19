@@ -70,7 +70,8 @@ API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then 
 - imports `go.laravel.com/cache` (allowed only in `internal/tenancy` and cache migrations);
 - passes `rate.Check` / `Hit` / `Clear` / `Attempt` a key that isn't `tenancy.Key(…)` or a variable assigned from it in the same function;
 - passes a `storage` function or disk method a path that isn't `tenancy.FilePath(…)` or a variable assigned from it (`actions/tenants` stores backups under `tenants/{code}` itself; mark a path every tenant shares with `// tenancy:shared`);
-- registers a queued job that does not embed `tenancy.Job`, `tenancy.PlatformJob`, or `tenancy.ConsoleJob`.
+- registers a queued job that does not embed `tenancy.Job`, `tenancy.PlatformJob`, or `tenancy.ConsoleJob`;
+- calls `queue.Dispatch` outside `internal/tenancy` (use `tenancy.Dispatch` so unique jobs can stamp the tenant code).
 
 The check reads syntax, not types: it can't follow a key built in another function, so build scoped keys next to the call.
 
@@ -108,6 +109,8 @@ type ImportUsers struct {
 | Tenant pending or suspended | Released 5 minutes | Released 5 minutes | — |
 
 Scheduled tasks and commands are unbound: loop with `tenancy.EachTenant(ctx, fn)` (or `EachTenantShard` for a slice of ready tenants) to dispatch per tenant (see `commands/schedule.go`). The queue tables live in the platform database, so one `laravel queue:work` serves every tenant.
+
+Dispatch jobs with `tenancy.Dispatch`, not `queue.Dispatch`. Unique locks live on the shared default cache and are not tenant-scoped by the framework, so `tenancy.Dispatch` stamps the bound tenant code (or `platform` / `default`) onto `Job` / `ConsoleJob`, and a unique job's `UniqueID` includes that code with `tenancy.UniqueKey`. Set `UniqueFor` rather than unbounded `Unique`, so a lost or cleared job cannot hold the lock indefinitely.
 
 ### Per-tenant timed work (`Module.TenantSchedules`)
 
@@ -205,7 +208,7 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 - Scale web and workers across machines freely: share `QUEUE_CONNECTION` (`redis` or `database`) and listen with `laravel queue:work --queue=fast,tenant,slow,default` (optional `--concurrency=N`). Prefer separate fleets for `fast` / `tenant` / `slow` when tenant schedules are heavy. One worker fleet can still serve every tenant; after deploy run `laravel queue:restart`.
 - The scheduler may run on every host: each task in `commands/schedule.go` is marked `OnOneRunner()`, so it still runs once (add `WithoutOverlapping` for long runs). Most entries only dispatch jobs, so heavy work still lands on the workers.
 - On more than one machine, everything shared must live off the machine:
-  - `CACHE_STORE=database` or `redis`, never `memory`: tenant lookups, password reset tokens, impersonation links, rate limits, API quotas and the scheduler's `OnOneRunner` locks all live in the cache.
+  - `CACHE_STORE=database` or `redis`, never `memory`: tenant lookups, password reset tokens, impersonation links, rate limits, API quotas, unique job locks and the scheduler's `OnOneRunner` locks all live in the cache.
   - `SESSION_DRIVER=database` or `redis`.
   - `FILES_DISK` (imports, exports, upload chunks) and `PUBLIC_FILES_DISK` (avatars, media) name a shared disk such as `s3`. They default to the framework's `local` and `public` disks, which are directories on one machine: a worker couldn't read an import a web server received, and other web servers would 404 on uploaded media. Tenants with their own `storage_config` use that S3 bucket instead; tenants without one still need the shared disks.
   - `TENANT_BACKUP_DISK` names a shared disk too, or each machine keeps its own backups.

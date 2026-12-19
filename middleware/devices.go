@@ -3,6 +3,7 @@ package middleware
 import (
 	"strconv"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
@@ -30,7 +31,9 @@ func (EndSignedOutDevices) Handle(r *web.Request, next web.Next) *web.Response {
 	if !signedOut {
 		return next(r)
 	}
-	r.Session().Invalidate()
+	if err := auth.LogoutCurrentDevice(r); err != nil {
+		return web.Fail(err)
+	}
 	i18n.Flash(r, "status", "auth.device_signed_out")
 	return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
 }

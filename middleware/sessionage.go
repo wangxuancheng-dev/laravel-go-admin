@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/cookie"
 	"go.laravel.com/date"
 	"go.laravel.com/session"
@@ -26,8 +27,8 @@ const (
 
 // EndAgedSessions signs out a session once its sign-in is older than the
 // console's maximum session age, however active it has been. It signs out
-// this browser only: auth.Logout would also end the user's remember-me
-// cookies on their other devices.
+// this browser only, so remember-me cookies on the user's other devices keep
+// working.
 type EndAgedSessions struct{}
 
 func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
@@ -42,7 +43,9 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 		}
 		if !ok || !date.Now(r).Before(at.Add(maxAge)) {
 			actions.EndCurrentDevice(r)
-			r.Session().Invalidate()
+			if err := auth.LogoutCurrentDevice(r); err != nil {
+				return web.Fail(err)
+			}
 			i18n.Flash(r, "status", "auth.session_expired")
 			return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
 		}

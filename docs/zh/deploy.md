@@ -33,6 +33,7 @@ CACHE_STORE=database      # 或 redis — 生产勿用 memory/file/array
 SESSION_DRIVER=database   # 或 redis
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8000
+SERVER_BODY_TIMEOUT=120   # 请求体到达的空闲秒数；大文件上传可加大
 TRUSTED_PROXIES=10.0.0.0/8   # 代理网段；见 .env.example
 PASSWORD_BREACH_CHECK=hibp
 DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
@@ -119,6 +120,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 - [ ] `PASSWORD_BREACH_CHECK=hibp`
 - [ ] 前端资源就位（`public/build/` 或已包含它们的镜像）
 - [ ] 反代后设 `TRUSTED_PROXIES`；进程需绑全部网卡时设 `SERVER_HOST=0.0.0.0`
+- [ ] `SERVER_BODY_TIMEOUT` 足够大文件上传（本应用用 120）
 - [ ] 分开跑 Web、队列 worker、调度器
 - [ ] 生产数据用 Postgres 或 MySQL/MariaDB
 - [ ] 可选：`SENTRY_DSN`；带采样的 `OTEL_*` + `METRICS_TOKEN` — [observability.md](observability.md)

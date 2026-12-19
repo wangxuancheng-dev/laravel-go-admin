@@ -22,6 +22,7 @@ COPY --from=backend /src/.env.example /app/.env.example
 ENV APP_ENV=production
 ENV SERVER_HOST=0.0.0.0
 ENV SERVER_PORT=8000
+ENV SERVER_BODY_TIMEOUT=120
 # Image watermarks need a CJK font; the built-in Go font only covers Latin.
 ENV WATERMARK_FONT=/usr/share/fonts/truetype/wqy/wqy-microhei.ttc
 EXPOSE 8000

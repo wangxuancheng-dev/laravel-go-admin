@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"go.laravel.com/queue"
@@ -23,7 +24,11 @@ type DispatchTenantScheduleShard struct {
 }
 
 func (DispatchTenantScheduleShard) JobOptions() queue.Options {
-	return queue.Options{Queue: "fast", Timeout: 2 * time.Minute, Tries: 1}
+	return queue.Options{Queue: "fast", Timeout: 2 * time.Minute, Tries: 1, UniqueFor: 10 * time.Minute}
+}
+
+func (j DispatchTenantScheduleShard) UniqueID() string {
+	return tenancy.UniqueKey("platform", j.TaskName, strconv.Itoa(j.Shard))
 }
 
 func (j DispatchTenantScheduleShard) Handle(ctx context.Context) error {
@@ -33,7 +38,7 @@ func (j DispatchTenantScheduleShard) Handle(ctx context.Context) error {
 	}
 	opts := runOptions(def)
 	return tenancy.EachTenantShard(ctx, j.Shard, j.Shards, func(ctx context.Context) error {
-		_, err := queue.Dispatch(ctx, RunTenantSchedule{
+		_, err := tenancy.Dispatch(ctx, RunTenantSchedule{
 			TaskName: j.TaskName,
 			Queue:    opts.Queue,
 			Timeout:  opts.Timeout.Nanoseconds(),
@@ -59,7 +64,15 @@ func (j RunTenantSchedule) JobOptions() queue.Options {
 	if queueName == "" {
 		queueName = "fast"
 	}
-	return queue.Options{Queue: queueName, Timeout: timeout, Tries: 1}
+	opts := queue.Options{Queue: queueName, Timeout: timeout, Tries: 1}
+	if def, ok := module.TenantScheduleByName(j.TaskName); ok && def.ShouldSkipIfBusy() {
+		opts.UniqueFor = timeout + 5*time.Minute
+	}
+	return opts
+}
+
+func (j RunTenantSchedule) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant, j.TaskName)
 }
 
 func (j RunTenantSchedule) Handle(ctx context.Context) error {
@@ -110,7 +123,7 @@ func EnqueueTenantSchedule(ctx context.Context, taskName string) error {
 	}
 	var errs []error
 	for shard := 0; shard < shards; shard++ {
-		_, err := queue.Dispatch(ctx, DispatchTenantScheduleShard{
+		_, err := tenancy.Dispatch(ctx, DispatchTenantScheduleShard{
 			TaskName: taskName,
 			Shard:    shard,
 			Shards:   shards,

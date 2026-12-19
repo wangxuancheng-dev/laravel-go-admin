@@ -13,4 +13,4 @@ var Article = factory.New(func(fake *factory.Faker) articles.Article {
 		Body:      new(fake.Paragraph()),
 		Published: fake.Boolean(50),
 	}
-}).For("user", User)
+}).For(User)

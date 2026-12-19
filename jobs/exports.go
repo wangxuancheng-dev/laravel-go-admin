@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"strconv"
 	"time"
 
 	"go.laravel.com/db"
@@ -38,7 +39,7 @@ func SetExportLimitForTest(limit int64, batch int) (restore func()) {
 	return func() { exportLimit, exportBatch = oldLimit, oldBatch }
 }
 
-var exportOptions = queue.Options{Timeout: 10 * time.Minute, Tries: 2}
+var exportOptions = queue.Options{Timeout: 10 * time.Minute, Tries: 2, UniqueFor: 30 * time.Minute}
 
 // ExportOperationLogs writes a CSV of the operation logs Filter matches.
 type ExportOperationLogs struct {
@@ -48,6 +49,10 @@ type ExportOperationLogs struct {
 }
 
 func (ExportOperationLogs) JobOptions() queue.Options { return exportOptions }
+
+func (j ExportOperationLogs) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant, strconv.FormatInt(j.ExportID, 10))
+}
 
 func (j ExportOperationLogs) Failed(ctx context.Context, err error) error {
 	return exportFailed(ctx, j.ExportID, err)
@@ -68,6 +73,10 @@ type ExportSecurityLogs struct {
 }
 
 func (ExportSecurityLogs) JobOptions() queue.Options { return exportOptions }
+
+func (j ExportSecurityLogs) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant, strconv.FormatInt(j.ExportID, 10))
+}
 
 func (j ExportSecurityLogs) Failed(ctx context.Context, err error) error {
 	return exportFailed(ctx, j.ExportID, err)

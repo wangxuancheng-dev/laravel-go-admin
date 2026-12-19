@@ -70,7 +70,8 @@ API 路由也跑 `tenancy.Resolve`。Bearer 保护的 `/api/v1/*` 随后跑 `aut
 - 导入 `go.laravel.com/cache`（仅允许在 `internal/tenancy` 与缓存迁移）；
 - 给 `rate.Check` / `Hit` / `Clear` / `Attempt` 的键不是 `tenancy.Key(…)` 或同函数内由其赋值的变量；
 - 给 `storage` 函数或盘方法的路径不是 `tenancy.FilePath(…)` 或同函数内由其赋值的变量（`actions/tenants` 自己在 `tenants/{code}` 下存备份；所有租户共享的路径标 `// tenancy:shared`）；
-- 注册未嵌入 `tenancy.Job`、`tenancy.PlatformJob` 或 `tenancy.ConsoleJob` 的队列任务。
+- 注册未嵌入 `tenancy.Job`、`tenancy.PlatformJob` 或 `tenancy.ConsoleJob` 的队列任务；
+- 在 `internal/tenancy` 外调用 `queue.Dispatch`（用 `tenancy.Dispatch`，唯一任务才能盖上租户 code）。
 
 检查读语法非类型：无法跟随另一函数建的键，故在调用旁构建作用域键。
 
@@ -108,6 +109,8 @@ type ImportUsers struct {
 | 租户 pending 或 suspended | 释放 5 分钟 | 释放 5 分钟 | — |
 
 计划任务与命令未绑定：用 `tenancy.EachTenant(ctx, fn)`（或按片的 `EachTenantShard`）循环按租户派发（见 `commands/schedule.go`）。队列表在平台库，一个 `laravel queue:work` 服务所有租户。
+
+派发任务用 `tenancy.Dispatch`，不要用 `queue.Dispatch`。唯一任务锁在共享的默认缓存上，框架不会按租户隔离，所以 `tenancy.Dispatch` 会把当前租户 code（或 `platform` / `default`）写进 `Job` / `ConsoleJob`，唯一任务的 `UniqueID` 再用 `tenancy.UniqueKey` 带上该 code。用 `UniqueFor` 而不是不限期的 `Unique`，丢失或被清掉的任务就不会一直占着锁。
 
 ### 租户级定时（`Module.TenantSchedules`）
 
@@ -205,7 +208,7 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
 - Web 与 worker 可跨机扩展：共享 `QUEUE_CONNECTION`（`redis` 或 `database`），用 `laravel queue:work --queue=fast,tenant,slow,default` 监听（可选 `--concurrency=N`）。租户定时较重时建议 `fast` / `tenant` / `slow` 分舰队。一队 worker 仍可服务所有租户；部署后 `laravel queue:restart`。
 - 调度器可在每台主机跑：`commands/schedule.go` 每项标 `OnOneRunner()` 仍只跑一次（长跑加 `WithoutOverlapping`）。多数项只派发任务，重活仍在 worker。
 - 多机时所有共享须离机：
-  - `CACHE_STORE=database` 或 `redis`，永不 `memory`：租户查找、密码重置 token、模拟链接、限流、API 配额与调度器 `OnOneRunner` 锁都在缓存。
+  - `CACHE_STORE=database` 或 `redis`，永不 `memory`：租户查找、密码重置 token、模拟链接、限流、API 配额、唯一任务锁与调度器 `OnOneRunner` 锁都在缓存。
   - `SESSION_DRIVER=database` 或 `redis`。
   - `FILES_DISK`（导入、导出、上传分块）与 `PUBLIC_FILES_DISK`（头像、媒体）命名共享盘如 `s3`。默认框架 `local` 与 `public` 盘是单机目录：worker 读不到 web 收的导入，其他 web 对已上传媒体 404。有 `storage_config` 的租户用该 S3 bucket；没有的仍要共享盘。
   - `TENANT_BACKUP_DISK` 也须共享盘，否则每机各自备份。

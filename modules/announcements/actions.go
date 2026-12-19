@@ -10,11 +10,11 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/queue"
 
 	"app/actions"
 	"app/internal/i18n"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 	"app/models"
 	"app/notifications"
 )
@@ -175,7 +175,7 @@ func stamped(current *time.Time, on bool, now time.Time) *time.Time {
 
 func broadcastAfterCommit(tx context.Context, id int64) error {
 	return db.AfterCommit(tx, func(ctx context.Context) error {
-		if _, err := queue.Dispatch(ctx, Broadcast{AnnouncementID: id}); err != nil {
+		if _, err := tenancy.Dispatch(ctx, Broadcast{AnnouncementID: id}); err != nil {
 			laravel.Report(ctx, err)
 		}
 		return nil

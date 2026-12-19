@@ -152,7 +152,7 @@ func DispatchWebhooks(ctx context.Context, event string, payload map[string]any)
 		if !webhookMatches(endpoint.Events, event) {
 			continue
 		}
-		if _, err := queue.Dispatch(ctx, DeliverWebhook{
+		if _, err := tenancy.Dispatch(ctx, DeliverWebhook{
 			EndpointID: endpoint.ID,
 			Event:      event,
 			Payload:    payload,
@@ -175,7 +175,7 @@ func SendTestWebhook(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	_, err = queue.Dispatch(ctx, DeliverWebhook{
+	_, err = tenancy.Dispatch(ctx, DeliverWebhook{
 		EndpointID: endpoint.ID,
 		Event:      WebhookTestEvent,
 		Payload:    map[string]any{"webhook_id": endpoint.ID, "test": true},
@@ -193,7 +193,7 @@ func RetryDelivery(ctx context.Context, delivery models.WebhookDelivery) error {
 	if payload == nil {
 		payload = map[string]any{}
 	}
-	_, err := queue.Dispatch(ctx, DeliverWebhook{
+	_, err := tenancy.Dispatch(ctx, DeliverWebhook{
 		EndpointID: delivery.WebhookEndpointID,
 		Event:      delivery.Event,
 		Payload:    payload,

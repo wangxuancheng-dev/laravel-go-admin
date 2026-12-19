@@ -17,7 +17,7 @@ import (
 // listCategories is every category in order, with how many live articles it holds.
 func listCategories(ctx context.Context) ([]ArticleCategory, error) {
 	return model.Query[ArticleCategory]().
-		WithCountQuery("articles", func(q *model.Builder[Article]) *model.Builder[Article] {
+		WithCountWhere("articles", func(q *model.Builder[Article]) *model.Builder[Article] {
 			return q.WhereNull("deleted_at")
 		}).
 		OrderBy("position").

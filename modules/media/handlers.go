@@ -240,7 +240,7 @@ func listMedia(r *web.Request, q IndexQuery) (*model.Builder[MediaFile], error) 
 	return query.
 		With("user").
 		WithCount("usages").
-		WithQuery("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+		WithWhere("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
 			return u.OrderByDesc("id").Limit(usagePreviewLimit)
 		}).
 		With("variants").
@@ -349,7 +349,7 @@ func searchMedia(ctx context.Context, query *model.Builder[MediaFile], term stri
 	return query.WhereGroup(func(q *model.Builder[MediaFile]) *model.Builder[MediaFile] {
 		return q.WhereLike("name", prefix, false).
 			OrWhereLike("alt", prefix, false).
-			OrWhereHas("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
+			OrHasWhere("usages", func(u *model.Builder[MediaUsage]) *model.Builder[MediaUsage] {
 				return u.WhereLike("label", prefix, false)
 			})
 	}), nil

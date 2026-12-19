@@ -140,7 +140,7 @@ func (q IndexQuery) filtered(now time.Time) *model.Builder[models.Tenant] {
 		query = query.WhereGroup(func(g *model.Builder[models.Tenant]) *model.Builder[models.Tenant] {
 			return g.WhereLike("code", pattern, false).
 				OrWhereLike("name", pattern, false).
-				OrWhereHas("domains", func(d *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
+				OrHasWhere("domains", func(d *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
 					return d.WhereLike("host", pattern, false)
 				})
 		})
@@ -152,7 +152,7 @@ func (q IndexQuery) filtered(now time.Time) *model.Builder[models.Tenant] {
 		query = query.Where("plan", "=", plan)
 	}
 	if tag := strings.TrimSpace(q.Tag); tag != "" {
-		query = query.WhereHas("tags", func(t *model.Builder[models.TenantTag]) *model.Builder[models.TenantTag] {
+		query = query.HasWhere("tags", func(t *model.Builder[models.TenantTag]) *model.Builder[models.TenantTag] {
 			return t.Where("tag", "=", tag)
 		})
 	}

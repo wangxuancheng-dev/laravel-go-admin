@@ -15,7 +15,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/queue"
 
 	"app/actions"
 	"app/actions/tenants"
@@ -227,7 +226,7 @@ func TestTenantJobsRunInTheirTenantsDatabase(t *testing.T) {
 	oldLog(t, acme)
 	oldLog(t, client.Context())
 
-	if _, err := queue.Dispatch(acme, job); err != nil {
+	if _, err := tenancy.Dispatch(acme, job); err != nil {
 		t.Fatal(err)
 	}
 	if n, _ := model.Query[models.OperationLog]().Count(acme); n != 0 {

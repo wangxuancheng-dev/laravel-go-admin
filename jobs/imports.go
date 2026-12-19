@@ -54,7 +54,11 @@ type ImportUsers struct {
 }
 
 func (ImportUsers) JobOptions() queue.Options {
-	return queue.Options{Timeout: 10 * time.Minute, Tries: 2}
+	return queue.Options{Timeout: 10 * time.Minute, Tries: 2, UniqueFor: 30 * time.Minute}
+}
+
+func (j ImportUsers) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant, strconv.FormatInt(j.ImportID, 10))
 }
 
 func (j ImportUsers) Failed(ctx context.Context, err error) error {

@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
 	"app/events"
@@ -66,7 +65,7 @@ func queueExport(r *web.Request, kind string, job func(exportID int64) any) *web
 	if err := model.Create(r, &exp); err != nil {
 		return web.Fail(err)
 	}
-	if _, err := queue.Dispatch(r, job(exp.ID)); err != nil {
+	if _, err := tenancy.Dispatch(r, job(exp.ID)); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "exports.queued")

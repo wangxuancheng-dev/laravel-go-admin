@@ -91,7 +91,7 @@ func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
 	as.Get("/articles/1/edit").AssertForbidden()
 	as.Put("/articles/1", url.Values{"title": {"Taken over"}}).AssertForbidden()
 
-	mine := client.Create(factories.Article.For("user", editor))
+	mine := client.Create(factories.Article.For(editor))
 	as.Put(articlePath(mine), url.Values{"title": {"My post"}, "slug": {"my-post"}}).AssertRedirect("/articles")
 	client.AssertDatabaseHas("articles", db.Values{"id": mine.ID, "title": "My post"})
 }
@@ -201,7 +201,7 @@ func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
 func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
-	mine := client.Create(factories.Article.For("user", editor))
+	mine := client.Create(factories.Article.For(editor))
 	theirs := client.Create(factories.Article)
 	as := client.ActingAs(&editor).From("/articles")
 

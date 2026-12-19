@@ -88,7 +88,7 @@ func Store(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil && user.HasTwoFactor() {
 		id := user.ID
 		remember := form.Remember
-		_ = auth.Logout(r)
+		_ = auth.LogoutCurrentDevice(r)
 		twofactor.StartChallenge(r, id, remember)
 		seclog.FromRequest(r, models.SecTwoFactorChallenge, &id, form.Email, nil)
 		return web.RedirectRoute("two-factor.challenge")
@@ -107,11 +107,11 @@ func Destroy(r *web.Request) *web.Response {
 		seclog.FromRequest(r, models.SecLogout, &user.ID, user.Email, nil)
 	}
 	actions.EndCurrentDevice(r)
-	if err := auth.Logout(r); err != nil {
+	if err := auth.LogoutCurrentDevice(r); err != nil {
 		return web.Fail(err)
 	}
 
 	inertia.ClearHistory(r)
 
-	return web.RedirectRoute("login")
+	return web.RedirectRoute("login").WithoutCookie("remember_web")
 }

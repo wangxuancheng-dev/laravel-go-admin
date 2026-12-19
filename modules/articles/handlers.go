@@ -113,7 +113,7 @@ func listArticles(r *web.Request, q IndexQuery) *model.Builder[Article] {
 	}
 	switch {
 	case q.categorySlug != "":
-		query = query.WhereHas("category", func(c *model.Builder[ArticleCategory]) *model.Builder[ArticleCategory] {
+		query = query.HasWhere("category", func(c *model.Builder[ArticleCategory]) *model.Builder[ArticleCategory] {
 			return c.Where("slug", "=", q.categorySlug)
 		})
 	case q.Category == "none":

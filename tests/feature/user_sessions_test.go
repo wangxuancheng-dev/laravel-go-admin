@@ -137,6 +137,23 @@ func TestSigningOutAndSigningOutOthersDropTheirRows(t *testing.T) {
 	laptop.Get("/profile").AssertOK()
 }
 
+func TestSigningOutOneRememberedBrowserKeepsTheOthersRememberCookie(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"}}
+
+	laptop := client.NewBrowser()
+	laptop.Post("/login", login).AssertRedirect("/dashboard")
+	phone := client.NewBrowser()
+	phone.Post("/login", login).AssertRedirect("/dashboard")
+
+	laptop.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+
+	client.Travel(3 * 24 * time.Hour)
+	phone.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+	laptop.Get("/dashboard").AssertRedirect("/login").AssertGuest()
+}
+
 func TestARememberedBrowserKeepsItsRowAndCanStillBeSignedOut(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")

@@ -82,6 +82,10 @@ func (Users) FindForLogin(ctx context.Context, email string) (*User, error) {
 	return auth.Found(&user, err)
 }
 
+func (u Users) FindByEmail(ctx context.Context, email string) (*User, error) {
+	return u.FindForLogin(ctx, email)
+}
+
 // IsDisabled reports whether an admin has disabled this account.
 func (u *User) IsDisabled() bool {
 	return u != nil && u.DisabledAt != nil

@@ -33,6 +33,7 @@ CACHE_STORE=database      # or redis — never memory/file/array in production
 SESSION_DRIVER=database   # or redis
 SERVER_HOST=0.0.0.0
 SERVER_PORT=8000
+SERVER_BODY_TIMEOUT=120   # idle seconds while a request body arrives; raise for large uploads
 TRUSTED_PROXIES=10.0.0.0/8   # proxy CIDR; see .env.example
 PASSWORD_BREACH_CHECK=hibp
 DATABASE_URL=postgres://… # or mysql:// / mariadb://
@@ -119,6 +120,7 @@ Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTP
 - [ ] `PASSWORD_BREACH_CHECK=hibp`
 - [ ] Assets present (`public/build/` or image that includes them)
 - [ ] `TRUSTED_PROXIES` behind a proxy; `SERVER_HOST=0.0.0.0` when the process must bind all interfaces
+- [ ] `SERVER_BODY_TIMEOUT` long enough for large media uploads (this app uses 120)
 - [ ] Separate web, queue worker, and scheduler
 - [ ] Postgres or MySQL/MariaDB for production data
 - [ ] Optional: `SENTRY_DSN`; sampled `OTEL_*` + `METRICS_TOKEN` — [observability.md](observability.md)

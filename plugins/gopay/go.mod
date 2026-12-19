@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/go-pay/gopay v1.5.123
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 )
 
 require (

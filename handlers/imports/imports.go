@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -82,7 +81,7 @@ func StoreUsers(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if _, err := queue.Dispatch(r, jobs.ImportUsers{ImportID: job.ID}); err != nil {
+	if _, err := tenancy.Dispatch(r, jobs.ImportUsers{ImportID: job.ID}); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "imports.queued")

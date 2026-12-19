@@ -145,7 +145,7 @@ func checkWorker(ctx context.Context) (i18n.Text, error) {
 
 	token := uuid.NewString()
 	queuedAt := time.Now()
-	if _, err := queue.Dispatch(ctx, jobs.WorkerProbe{Token: token}); err != nil {
+	if _, err := tenancy.Dispatch(ctx, jobs.WorkerProbe{Token: token}); err != nil {
 		return none, fmt.Errorf("dispatch probe: %w", err)
 	}
 

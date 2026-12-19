@@ -95,7 +95,7 @@ func NotifyUsersWith(ctx context.Context, permission string, n notifications.Not
 func NotifyOthersWith(ctx context.Context, actorID int64, permission string, n notifications.Notice) error {
 	users, err := model.Query[models.User]().
 		Scope(softdelete.Alive[models.User]).
-		WhereHas("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
+		HasWhere("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
 			return r.Where("slug", "=", models.AdminRole).
 				OrWhereRelationEq("permissions", "slug", permission)
 		}).

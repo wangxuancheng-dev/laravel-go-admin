@@ -10,7 +10,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
-	"go.laravel.com/queue"
 	"go.laravel.com/schedule"
 
 	"app/actions"
@@ -160,7 +159,7 @@ func pruneOperationLogs(ctx context.Context) error {
 		started := date.Now(ctx)
 		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).OperationDays
-		_, err := queue.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
+		_, err := tenancy.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
 		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
@@ -189,7 +188,7 @@ func pruneSecurityLogs(ctx context.Context) error {
 		started := date.Now(ctx)
 		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).SecurityDays
-		_, err := queue.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
+		_, err := tenancy.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
 		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
@@ -217,7 +216,7 @@ func pruneNotifications(ctx context.Context) error {
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
-		_, err := queue.Dispatch(ctx, jobs.PruneNotifications{})
+		_, err := tenancy.Dispatch(ctx, jobs.PruneNotifications{})
 		actions.NoteTenantTaskResult(ctx, *tenancy.From(ctx).Tenant, started, date.Now(ctx), err, i18n.Key("taskrun.prune_queued_plain"))
 		if err != nil {
 			return err

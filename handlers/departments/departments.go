@@ -49,7 +49,7 @@ func Index(r *web.Request) *web.Response {
 func List(r *web.Request) ([]models.Department, error) {
 	return model.Query[models.Department]().
 		Scope(authz.Departments(r)).
-		WithCountQuery("users", softdelete.Alive[models.User]).
+		WithCountWhere("users", softdelete.Alive[models.User]).
 		OrderBy("position").
 		OrderBy("id").
 		Get(r)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"go.laravel.com/date"
@@ -35,7 +36,7 @@ const (
 // and deleting require a suspended tenant, and a tenant runs one operation at a time.
 func StartTenantOperation(ctx context.Context, tenant models.Tenant, kind, backup string, operator *models.User) (models.TenantOperation, error) {
 	return claim(ctx, tenant, kind, backup, operator, func(ctx context.Context, op models.TenantOperation) error {
-		_, err := queue.Dispatch(ctx, RunTenantOperation{OperationID: op.ID})
+		_, err := tenancy.Dispatch(ctx, RunTenantOperation{OperationID: op.ID})
 		return err
 	})
 }
@@ -118,7 +119,11 @@ type RunTenantOperation struct {
 }
 
 func (RunTenantOperation) JobOptions() queue.Options {
-	return queue.Options{Queue: "slow", Timeout: 30 * time.Minute, Tries: 2}
+	return queue.Options{Queue: "slow", Timeout: 30 * time.Minute, Tries: 2, UniqueFor: 2 * time.Hour}
+}
+
+func (j RunTenantOperation) UniqueID() string {
+	return strconv.FormatInt(j.OperationID, 10)
 }
 
 func (j RunTenantOperation) Handle(ctx context.Context) error {

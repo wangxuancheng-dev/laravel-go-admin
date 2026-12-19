@@ -60,7 +60,7 @@ func SyncPermissions(ctx context.Context, scopes ...module.Scope) error {
 				if !ok {
 					return fmt.Errorf("actions: permission %s granted to unknown role %s", def.Slug, slug)
 				}
-				if err := model.Attach(ctx, &role, "permissions", permission.ID); err != nil {
+				if err := model.AttachTo(ctx, &role, "permissions", permission.ID); err != nil {
 					return err
 				}
 			}

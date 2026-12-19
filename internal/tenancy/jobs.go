@@ -23,7 +23,10 @@ var ErrNoTenant = errors.New("tenancy: tenant job dispatched without a tenant")
 // Job is embedded by every job that works on tenant data. Its middleware binds
 // the attempt to the tenant whose request, job or EachTenant call dispatched it.
 // A job that defines its own Middleware must list BindTenant first.
-type Job struct{}
+// Tenant is the tenant code stamped at dispatch so UniqueID can scope locks.
+type Job struct {
+	Tenant string `json:"tenant,omitempty"`
+}
 
 func (Job) Middleware() []queue.Middleware { return []queue.Middleware{BindTenant} }
 func (Job) jobScope() module.Scope         { return module.Tenant }
@@ -40,7 +43,10 @@ const consoleJobScope module.Scope = "console"
 
 // ConsoleJob is for work that belongs to whichever console dispatched it,
 // such as imports and exports available on both platform and tenant menus.
-type ConsoleJob struct{}
+// Tenant is the tenant code, or "platform", stamped at dispatch for UniqueID.
+type ConsoleJob struct {
+	Tenant string `json:"tenant,omitempty"`
+}
 
 func (ConsoleJob) Middleware() []queue.Middleware { return []queue.Middleware{BindConsole} }
 func (ConsoleJob) jobScope() module.Scope         { return consoleJobScope }
