@@ -14,8 +14,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/authz"
@@ -36,7 +34,6 @@ type actionDef struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
-	HasStore    bool   `json:"has_store"`
 }
 
 type migrationRow struct {
@@ -64,16 +61,6 @@ type runMeta struct {
 	Error   string    `json:"error"`
 }
 
-type RunForm struct {
-	Store string `json:"store"`
-}
-
-func (f *RunForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Store, rule.Max(50), rule.In("", "memory", "database", "redis", "failover", "discard")),
-	)
-}
-
 func Index(r *web.Request) *web.Response {
 	cfg := config.From(r).Cache
 	rows, err := migrationRows(r)
@@ -90,7 +77,6 @@ func Index(r *web.Request) *web.Response {
 				ID:          actionCacheClear,
 				Title:       "Clear cache",
 				Description: "Clears the cache store shared by all tenants and the platform (same as cache:clear). Password reset and impersonation links stop working, rate-limit and today's API counters reset to zero, and requests are slower for a few minutes.",
-				HasStore:    true,
 			},
 			{
 				ID:          actionQueueRestart,
@@ -174,11 +160,7 @@ func Run(r *web.Request) *web.Response {
 	)
 	switch action {
 	case actionCacheClear:
-		form, err := r.Validate[RunForm]()
-		if err != nil {
-			return web.Fail(err)
-		}
-		name, err := tenancy.FlushCache(r, form.Store)
+		name, err := tenancy.FlushCache(r)
 		if name != "" {
 			meta["store"] = name
 		}

@@ -3,7 +3,6 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { Combobox } from '@/components/combobox';
 import { Page } from '@/components/page';
 import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +16,6 @@ type OpsAction = {
     id: string;
     title: string;
     description: string;
-    has_store?: boolean;
 };
 
 type OpsRun = {
@@ -81,7 +79,6 @@ export default function PlatformOpsIndex({
     const { busy, confirmThen, run: runLocked } = useVisitLock();
     const { url } = usePage();
     const [tab, setTab] = useState(() => new URL(url, 'http://localhost').searchParams.get('tab') ?? 'actions');
-    const [store, setStore] = useState('');
     const [pendingOnly, setPendingOnly] = useState(false);
 
     const pendingCount = useMemo(() => migrations.filter((row) => row.pending).length, [migrations]);
@@ -218,14 +215,13 @@ export default function PlatformOpsIndex({
     }
 
     async function run(action: OpsAction) {
-        const body = action.has_store ? { store } : {};
         await confirmThen(
             {
                 title: t('Run {action}?', { action: t(action.title) }),
                 description: t(action.description),
                 confirmLabel: t('Run'),
             },
-            (opts) => router.post(`/platform/ops/${action.id}`, body, opts),
+            (opts) => router.post(`/platform/ops/${action.id}`, {}, opts),
         );
     }
 
@@ -263,7 +259,7 @@ export default function PlatformOpsIndex({
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-medium">{t(action.title)}</span>
-                                        {action.has_store ? (
+                                        {action.id === 'cache_clear' ? (
                                             <Badge variant="secondary" className="font-mono text-[11px]">
                                                 {t('Current: {store}', { store: cacheStore })}
                                             </Badge>
@@ -272,23 +268,6 @@ export default function PlatformOpsIndex({
                                     <p className="max-w-xl text-sm text-zinc-600 dark:text-zinc-300">
                                         {t(action.description)}
                                     </p>
-                                    {action.has_store && manage ? (
-                                        <label className="mt-2 flex flex-col gap-1.5 text-sm sm:flex-row sm:items-center sm:gap-2">
-                                            <span className="shrink-0 text-zinc-500">{t('Cache store')}</span>
-                                            <Combobox
-                                                className="h-8 min-h-8 w-full sm:w-56"
-                                                clearable
-                                                placeholder={t('Default ({store})', { store: cacheStore })}
-                                                options={[
-                                                    { value: 'database', label: 'database' },
-                                                    { value: 'redis', label: 'redis' },
-                                                    { value: 'memory', label: 'memory' },
-                                                ]}
-                                                value={store}
-                                                onChange={setStore}
-                                            />
-                                        </label>
-                                    ) : null}
                                 </div>
                                 {manage ? (
                                     <Button type="button" variant="outline" disabled={busy} onClick={() => run(action)}>

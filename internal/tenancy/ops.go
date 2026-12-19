@@ -2,8 +2,6 @@ package tenancy
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	"go.laravel.com/cache"
@@ -16,27 +14,10 @@ const (
 	queueSignalTTL  = 10 * 365 * 24 * time.Hour
 )
 
-// builtInCacheStores are the only named stores platform ops may flush besides
-// the configured default. Arbitrary names are refused so a typo can't panic.
-var builtInCacheStores = map[string]bool{
-	"memory": true, "database": true, "redis": true, "failover": true, "discard": true,
-}
-
-// FlushCache clears a cache store the way `cache:clear` does. An empty store
-// name clears CACHE_STORE. Returns the store that was cleared.
-func FlushCache(ctx context.Context, store string) (string, error) {
-	cfg := config.From(ctx).Cache
-	name := strings.TrimSpace(store)
-	if name == "" || name == cfg.Store {
-		if err := cache.Flush(ctx); err != nil {
-			return cfg.Store, err
-		}
-		return cfg.Store, nil
-	}
-	if !builtInCacheStores[name] {
-		return "", fmt.Errorf("cache store %q isn't allowed", name)
-	}
-	if err := cache.Use(name).Flush(ctx); err != nil {
+// FlushCache clears CACHE_STORE, the same as `cache:clear` with no store name.
+func FlushCache(ctx context.Context) (string, error) {
+	name := config.From(ctx).Cache.Store
+	if err := cache.Flush(ctx); err != nil {
 		return name, err
 	}
 	return name, nil

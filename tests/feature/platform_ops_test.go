@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"testing"
+	"time"
 
 	"go.laravel.com/cache"
 	"go.laravel.com/model"
@@ -21,15 +22,22 @@ func TestPlatformOpsIndexAndAllowlist(t *testing.T) {
 			props.Count("actions", 2).Has("migrations").Has("cache_store").Etc()
 		})
 
+	if err := cache.Put(client.Context(), "ops-cache-probe", "1", time.Minute); err != nil {
+		t.Fatal(err)
+	}
 	client.ActingAs(&admin).Post(platformURL+"/platform/ops/cache_clear", url.Values{}).
 		AssertRedirect("/platform/ops")
+	cleared, err := cache.Has(client.Context(), "ops-cache-probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared {
+		t.Fatal("cache:clear left a value in the current store")
+	}
 	client.ActingAs(&admin).Post(platformURL+"/platform/ops/queue_restart", url.Values{}).
 		AssertRedirect("/platform/ops")
 	client.ActingAs(&admin).Post(platformURL+"/platform/ops/migrate_fresh", url.Values{}).
 		AssertNotFound()
-	client.ActingAs(&admin).PostJSON(platformURL+"/platform/ops/cache_clear", map[string]any{
-		"store": "nowhere",
-	}).AssertInvalid("store")
 
 	ok, err := cache.Has(client.Context(), "laravel:queue-restart")
 	if err != nil {
