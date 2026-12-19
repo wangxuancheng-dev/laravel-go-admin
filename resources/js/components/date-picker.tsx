@@ -579,7 +579,7 @@ export function DateTimeRangePicker({
                 />
                 <div className="space-y-2 border-t border-zinc-100 px-3 py-2 dark:border-zinc-800">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="w-10 shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        <span className="min-w-[4.5rem] shrink-0 whitespace-nowrap text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             {t('From')}
                         </span>
                         <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200">
@@ -609,7 +609,7 @@ export function DateTimeRangePicker({
                         </label>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="w-10 shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        <span className="min-w-[4.5rem] shrink-0 whitespace-nowrap text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             {t('To')}
                         </span>
                         <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200">
