@@ -68,7 +68,7 @@ jobs:
               run: go vet ./...
 
             # v1.1.4 panics on Go 1.27 SSA ("generic functions unsupported"); pin a current release.
-            - uses: actions/cache@v4
+            - uses: actions/cache@v6
               id: govulncheck-bin
               with:
                   path: ~/go/bin/govulncheck
