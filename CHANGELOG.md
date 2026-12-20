@@ -35,6 +35,7 @@ First release in preparation; everything below is new.
 - Notices for new users (admin-added or signed up, to the other user managers), webhook deliveries that give up (to webhook managers), and account security changes (passkey added, two-factor cleared, signed out everywhere, disabled / enabled, to the account owner)
 - Operation-log change diffs for role and settings updates
 - Dashboard first-run onboarding checklist
+- Console tabs left open across a release offer **Refresh now / Later** when a refresh or background poll meets the new version, instead of silently showing stale data
 - Dedicated `slow` queue for tenant backup/migrate/restore/delete jobs
 - Docker Compose full stack (`app`, `queue`, Postgres, Redis)
 - `docs/security.md`, `CONTRIBUTING.md`, `UPGRADING.md`

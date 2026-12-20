@@ -8,8 +8,10 @@ import ErrorLayout from '@/layouts/ErrorLayout';
 import { focusFirstError } from '@/lib/form-guards';
 import '@/lib/theme';
 import { toast } from '@/lib/toast';
+import { promptForUpdates } from '@/lib/update-prompt';
 
 router.on('error', focusFirstError);
+promptForUpdates();
 
 // Registered before the app boots so the first page's flash is shown too.
 router.on('flash', (event) => {

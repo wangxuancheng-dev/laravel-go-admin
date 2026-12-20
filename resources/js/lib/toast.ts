@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-export type ToastKind = 'success' | 'error';
+export type ToastKind = 'success' | 'error' | 'update';
 export type Toast = { id: number; kind: ToastKind; message: string };
 
-/** How long a success toast stays; errors stay until dismissed. */
+/** How long a success toast stays; the others stay until dismissed. */
 export const TOAST_MS = 4000;
 
 let toasts: Toast[] = [];
@@ -32,6 +32,8 @@ function push(kind: ToastKind, message: string) {
 export const toast = {
     success: (message: string) => push('success', message),
     error: (message: string) => push('error', message),
+    /** Comes with buttons to reload the page now or later. */
+    update: (message: string) => push('update', message),
 };
 
 export function useToasts(): Toast[] {
