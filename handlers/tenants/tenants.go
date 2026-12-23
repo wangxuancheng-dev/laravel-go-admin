@@ -75,7 +75,7 @@ func (f *TenantForm) Rules() validation.Rules {
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
 			notPlatformHost,
 			model.Unique[models.TenantDomain]("host"),
-		)),
+		).Label("domain #:position")),
 		rule.Field(&f.DatabaseURL, rule.Max(500), rule.Regex(`^(sqlite:|postgres://|mysql://|mariadb://)`)),
 		rule.Field(&f.AdminName, rule.Required, rule.Max(100)),
 		rule.Field(&f.AdminEmail, rule.Required, rule.Email, rule.Max(150)),
@@ -322,7 +322,7 @@ func (f *ProfileForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Notes, rule.Max(5000)),
-		rule.Field(&f.Tags, rule.Max(10), rule.Each(rule.Required, rule.Max(30))),
+		rule.Field(&f.Tags, rule.Max(10), rule.Each(rule.Required, rule.Max(30)).Label("tag #:position")),
 		rule.Field(&f.Domains, rule.Max(10), rule.Each(
 			rule.Max(253),
 			rule.Regex(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`),
@@ -332,7 +332,7 @@ func (f *ProfileForm) Rules() validation.Rules {
 					return q.Where("tenant_id", "<>", f.tenantID)
 				}).
 				Message("That domain is already assigned to another tenant."),
-		)),
+		).Label("domain #:position")),
 	)
 }
 

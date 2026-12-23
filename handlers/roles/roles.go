@@ -42,7 +42,7 @@ func (f *RoleForm) Rules() validation.Rules {
 		),
 		rule.Field(&f.Description, rule.Max(255)),
 		rule.Field(&f.DataScope, rule.In(append([]string{""}, models.DataScopes...)...)),
-		rule.Field(&f.PermissionIDs, rule.Max(200), rule.Each(model.Exists[models.Permission]())),
+		rule.Field(&f.PermissionIDs, rule.Max(200), rule.Each(model.Exists[models.Permission]()).Label("permission #:position")),
 	)
 }
 

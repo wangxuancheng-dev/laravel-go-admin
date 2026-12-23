@@ -35,7 +35,7 @@ func TestFieldLabelsAreTranslated(t *testing.T) {
 
 // fieldLabels maps each label a validated field shows to a place it comes
 // from. Fields are found by rule.Field(&x.Field, …), and their JSON names in
-// the structs of the same package.
+// the structs of the same package; list items by rule.Each(…).Label(…).
 func fieldLabels(t *testing.T, root string) map[string]string {
 	t.Helper()
 	packages := map[string][]scannedFile{}
@@ -58,22 +58,29 @@ func fieldLabels(t *testing.T, root string) map[string]string {
 			if !ok {
 				continue
 			}
+			labeled := map[*ast.CallExpr]bool{}
 			ast.Inspect(f.file, func(n ast.Node) bool {
 				call, ok := n.(*ast.CallExpr)
 				if !ok {
 					return true
 				}
 				where := f.rel + ":" + strconv.Itoa(f.fset.Position(call.Pos()).Line)
-				// rule.Field(&x.F, …).Label("…") names the field itself.
+				// rule.Field(&x.F, …).Label("…") and rule.Each(…).Label("…") name the field or its items.
 				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Label" && len(call.Args) == 1 {
-					if inner, ok := sel.X.(*ast.CallExpr); ok && isRuleField(inner, ruleName) {
+					if inner, ok := sel.X.(*ast.CallExpr); ok && (isRule(inner, ruleName, "Field") || isRule(inner, ruleName, "Each")) {
 						if label, ok := stringLit(call.Args[0]); ok {
 							labels[label] = where
 						}
-						return false
+						labeled[inner] = true
 					}
+					return true
 				}
-				if !isRuleField(call, ruleName) || len(call.Args) == 0 {
+				// An item without a label reads as its path, such as "tags.0".
+				if isRule(call, ruleName, "Each") && !labeled[call] {
+					t.Errorf("%s: rule.Each needs .Label(\"… #:position\")", where)
+					return true
+				}
+				if !isRule(call, ruleName, "Field") || labeled[call] || len(call.Args) == 0 {
 					return true
 				}
 				ref, ok := call.Args[0].(*ast.UnaryExpr)
@@ -94,9 +101,9 @@ func fieldLabels(t *testing.T, root string) map[string]string {
 	return labels
 }
 
-func isRuleField(call *ast.CallExpr, ruleName string) bool {
+func isRule(call *ast.CallExpr, ruleName, name string) bool {
 	pkg, fn := selector(call)
-	return pkg == ruleName && fn == "Field"
+	return pkg == ruleName && fn == name
 }
 
 // jsonNames maps each struct field name in files to the JSON names it has.

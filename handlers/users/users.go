@@ -48,7 +48,7 @@ func (f *UserForm) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(150), actions.EmailUnique(f.userID)),
 		rule.Field(&f.Password, rule.When(f.userID == 0, rule.Required), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
-		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(softdelete.Exists[models.Role]())),
+		rule.Field(&f.RoleIDs, rule.Max(20), rule.Each(softdelete.Exists[models.Role]()).Label("role #:position")),
 		rule.Field(&f.DepartmentID, model.Exists[models.Department]()),
 	)
 }

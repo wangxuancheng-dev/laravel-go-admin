@@ -45,7 +45,7 @@ func (f *CheckoutForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Plan, rule.Required, rule.Func(f.checkoutOK)),
 		rule.Field(&f.ProductID, rule.Min(0), rule.Func(f.productOK)),
-		rule.Field(&f.Addons, rule.Max(20), rule.Each(rule.Max(50), rule.Func(f.addonOK))),
+		rule.Field(&f.Addons, rule.Max(20), rule.Each(rule.Max(50), rule.Func(f.addonOK)).Label("add-on #:position")),
 	)
 }
 
