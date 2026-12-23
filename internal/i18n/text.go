@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/lang"
 )
@@ -172,4 +174,21 @@ func TextOf(err error) Text {
 		return e.Text
 	}
 	return Literal(err.Error())
+}
+
+// Duration is d as the frontend's formatDuration shows it: ms under a second,
+// then whole seconds, minutes and hours.
+func Duration(d time.Duration) Text {
+	if d < time.Second {
+		return Key(":ms ms", "ms", strconv.FormatInt(d.Milliseconds(), 10))
+	}
+	s := int64(d.Round(time.Second) / time.Second)
+	sec, mins := strconv.FormatInt(s%60, 10), strconv.FormatInt(s/60%60, 10)
+	switch {
+	case s < 60:
+		return Key(":seconds s", "seconds", sec)
+	case s < 3600:
+		return Key(":minutes min :seconds s", "minutes", mins, "seconds", sec)
+	}
+	return Key(":hours h :minutes min :seconds s", "hours", strconv.FormatInt(s/3600, 10), "minutes", mins, "seconds", sec)
 }

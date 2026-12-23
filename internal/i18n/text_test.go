@@ -1,6 +1,9 @@
 package i18n
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestTextRoundTripsThroughTheDatabase(t *testing.T) {
 	t.Parallel()
@@ -34,5 +37,20 @@ func TestPlainTextFromBeforeJSONScansAsLiteral(t *testing.T) {
 	stored, _ := Lines(nil).Value()
 	if err := empty.Scan(stored); err != nil || empty != nil {
 		t.Fatalf("empty lines = %+v, %v", empty, err)
+	}
+}
+
+func TestDurationSplitsIntoHoursMinutesAndSeconds(t *testing.T) {
+	t.Parallel()
+
+	for d, want := range map[time.Duration]string{
+		350 * time.Millisecond:                    "350 ms",
+		1499 * time.Millisecond:                   "1 s",
+		65 * time.Second:                          "1 min 5 s",
+		time.Hour + 2*time.Minute + 3*time.Second: "1 h 2 min 3 s",
+	} {
+		if got := Duration(d).String(); got != want {
+			t.Errorf("Duration(%v) = %q, want %q", d, got, want)
+		}
 	}
 }

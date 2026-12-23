@@ -3,8 +3,8 @@ package tenantprobes
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
+	"time"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -30,6 +30,6 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "The database answered in :ms ms.", "ms", fmt.Sprintf("%d", max(took.Milliseconds(), 1)))
+	i18n.FlashText(r, "status", i18n.Key("The database answered in :took.").With("took", i18n.Duration(max(took, time.Millisecond))))
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
