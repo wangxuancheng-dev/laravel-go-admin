@@ -1,4 +1,9 @@
-import { OperationStatusBadge, operationKindLabels, RetryOperationButton } from '@/components/tenant-operation';
+import {
+    OperationStatusBadge,
+    operationDuration,
+    operationKindLabels,
+    RetryOperationButton,
+} from '@/components/tenant-operation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -130,6 +135,7 @@ export function OperationsCard({
                                     <TableHead>{t('By')}</TableHead>
                                     <TableHead>{t('Queued')}</TableHead>
                                     <TableHead>{t('Finished')}</TableHead>
+                                    <TableHead>{t('Duration')}</TableHead>
                                     <TableHead>{t('Result')}</TableHead>
                                     {manage && <TableHead />}
                                 </TableRow>
@@ -144,6 +150,7 @@ export function OperationsCard({
                                         <TableCell>{op.operator_name || t('System')}</TableCell>
                                         <TableCell>{formatDateTime(op.created_at)}</TableCell>
                                         <TableCell>{formatDateTime(op.finished_at)}</TableCell>
+                                        <TableCell>{operationDuration(op)}</TableCell>
                                         <TableCell className="max-w-md text-xs break-words">
                                             {op.message || '-'}
                                         </TableCell>

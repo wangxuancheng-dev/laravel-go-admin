@@ -10,6 +10,7 @@ import { Pagination } from '@/components/pagination';
 import {
     canRetryOperation,
     OperationStatusBadge,
+    operationDuration,
     operationKindLabels,
     RetryOperationButton,
 } from '@/components/tenant-operation';
@@ -89,6 +90,11 @@ export default function OperationsIndex({
             column.accessor('finished_at', {
                 header: t('Finished'),
                 cell: (info) => formatDateTime(info.getValue()),
+            }),
+            column.display({
+                id: 'duration',
+                header: t('Duration'),
+                cell: ({ row }) => operationDuration(row.original),
             }),
             column.accessor('message', {
                 header: t('Result'),

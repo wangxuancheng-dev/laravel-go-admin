@@ -27,6 +27,13 @@ export function OperationStatusBadge({ status }: { status: TenantOperation['stat
     );
 }
 
+/** Whole seconds: the timestamps are stored to the second. */
+export function operationDuration(operation: TenantOperation) {
+    if (!operation.started_at || !operation.finished_at) return '-';
+    const seconds = Math.round((Date.parse(operation.finished_at) - Date.parse(operation.started_at)) / 1000);
+    return `${seconds} s`;
+}
+
 export function canRetryOperation(operation: TenantOperation) {
     return operation.status === 'failed';
 }
