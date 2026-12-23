@@ -32,7 +32,13 @@ export function operationDuration(operation: TenantOperation, t: Translate) {
     if (!operation.started_at || !operation.finished_at) return '-';
     const seconds = Math.round((Date.parse(operation.finished_at) - Date.parse(operation.started_at)) / 1000);
     if (seconds < 60) return t('{seconds} s', { seconds });
-    return t('{minutes} min {seconds} s', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
+    const minutes = Math.floor(seconds / 60) % 60;
+    if (seconds < 3600) return t('{minutes} min {seconds} s', { minutes, seconds: seconds % 60 });
+    return t('{hours} h {minutes} min {seconds} s', {
+        hours: Math.floor(seconds / 3600),
+        minutes,
+        seconds: seconds % 60,
+    });
 }
 
 export function canRetryOperation(operation: TenantOperation) {
