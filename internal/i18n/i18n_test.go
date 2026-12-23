@@ -25,7 +25,10 @@ func TestParse(t *testing.T) {
 }
 
 // Every translation must keep its English text's :placeholders: a dropped
-// placeholder loses the value.
+// placeholder loses the value. A colon after a letter, digit or colon
+// (user:password, HH:MM, https://) isn't one.
+var placeholder = regexp.MustCompile(`(?:^|[^A-Za-z0-9:]):([a-z_]+)`)
+
 func TestLangFilesKeepPlaceholders(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +37,10 @@ func TestLangFilesKeepPlaceholders(t *testing.T) {
 		t.Fatal(err)
 	}
 	placeholders := func(s string) string {
-		found := regexp.MustCompile(`:[a-z_]+`).FindAllString(s, -1)
+		var found []string
+		for _, m := range placeholder.FindAllStringSubmatch(s, -1) {
+			found = append(found, m[1])
+		}
 		slices.Sort(found)
 		return strings.Join(slices.Compact(found), " ")
 	}

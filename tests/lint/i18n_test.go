@@ -40,12 +40,14 @@ func TestServerCopyGoesThroughLang(t *testing.T) {
 	}
 }
 
-// Every literal handed to translation must be translated in each lang file,
-// and every fill name must be a :placeholder in it: untranslated text shows
-// English to people, and an unknown fill name is dropped without a word.
+// Every literal handed to translation must be translated in lang/zh.json,
+// the complete translation (other languages may be partial and fall back to
+// English), and every fill name must be a :placeholder in it: untranslated
+// text shows English to people, and an unknown fill name is dropped without a
+// word.
 func TestCopyIsTranslated(t *testing.T) {
 	root := moduleRoot(t)
-	catalogs := readCatalogs(t, filepath.Join(root, "lang"))
+	catalogs := readCatalogs(t, filepath.Join(root, "lang"), "zh.json")
 	var issues []string
 	walkGo(t, root, true, func(rel string, src []byte) error {
 		if strings.HasPrefix(rel, "internal/i18n/") {
@@ -63,7 +65,7 @@ func TestCopyIsTranslated(t *testing.T) {
 // Operation messages name their kind through models.OperationLabels, looked
 // up at run time, so the check above can't see it.
 func TestEveryOperationKindHasALabel(t *testing.T) {
-	catalogs := readCatalogs(t, filepath.Join(moduleRoot(t), "lang"))
+	catalogs := readCatalogs(t, filepath.Join(moduleRoot(t), "lang"), "zh.json")
 	for _, kind := range models.OperationKinds {
 		label, ok := models.OperationLabels[kind]
 		if !ok {
@@ -316,16 +318,13 @@ func scanTexts(fset *token.FileSet, rel string, src []byte, catalogs map[string]
 	return issues, nil
 }
 
-// readCatalogs reads every lang/*.json: file name -> English text ->
+// readCatalogs reads the named lang files: file name -> English text ->
 // translation. Plural entries count as translated.
-func readCatalogs(t *testing.T, dir string) map[string]map[string]string {
+func readCatalogs(t *testing.T, dir string, names ...string) map[string]map[string]string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("no lang files in %s: %v", dir, err)
-	}
 	catalogs := map[string]map[string]string{}
-	for _, path := range paths {
+	for _, name := range names {
+		path := filepath.Join(dir, name)
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
