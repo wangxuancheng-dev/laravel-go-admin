@@ -8,7 +8,7 @@ import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { formatDuration, useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -188,7 +188,7 @@ export default function PlatformOpsIndex({
             }),
             checkColumn.accessor('duration_ms', {
                 header: t('Duration'),
-                cell: (info) => `${info.getValue()} ms`,
+                cell: (info) => formatDuration(info.getValue(), t),
             }),
             checkColumn.display({
                 id: 'details',
