@@ -8,7 +8,7 @@ import { Page } from '@/components/page';
 import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { formatDuration, useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { ScheduledTask } from '@/types';
@@ -80,7 +80,7 @@ function TaskTable({ tasks, manage }: { tasks: ScheduledTask[]; manage: boolean 
                 header: t('Duration'),
                 cell: ({ row }) => {
                     const run = row.original.last_run;
-                    return run ? `${run.duration_ms} ms` : '-';
+                    return run ? formatDuration(run.duration_ms, t) : '-';
                 },
             }),
             column.display({

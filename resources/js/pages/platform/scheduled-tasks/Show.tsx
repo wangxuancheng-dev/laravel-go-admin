@@ -9,7 +9,7 @@ import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RunOutput } from '@/components/run-output';
 import { Badge } from '@/components/ui/badge';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { formatDuration, useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import type { CursorPaginator, ScheduledTask, ScheduledTaskRun, ScheduledTaskTenantRun } from '@/types';
 
@@ -55,7 +55,7 @@ export default function ScheduledTasksShow({
             }),
             runColumn.accessor('duration_ms', {
                 header: t('Duration'),
-                cell: (info) => `${info.getValue()} ms`,
+                cell: (info) => formatDuration(info.getValue(), t),
             }),
             runColumn.accessor('success', {
                 header: t('Result'),
@@ -102,7 +102,7 @@ export default function ScheduledTasksShow({
             }),
             tenantColumn.accessor('duration_ms', {
                 header: t('Duration'),
-                cell: (info) => `${info.getValue()} ms`,
+                cell: (info) => formatDuration(info.getValue(), t),
             }),
             tenantColumn.accessor('success', {
                 header: t('Result'),

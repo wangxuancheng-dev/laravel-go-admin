@@ -165,6 +165,19 @@ export function formatRelative(locale: Locale, value: string, now: number): stri
     return format.format(0, 'second');
 }
 
+export function formatDuration(ms: number, t: Translate): string {
+    if (ms < 1000) return t('{ms} ms', { ms });
+    const seconds = Math.round(ms / 1000);
+    if (seconds < 60) return t('{seconds} s', { seconds });
+    const minutes = Math.floor(seconds / 60) % 60;
+    if (seconds < 3600) return t('{minutes} min {seconds} s', { minutes, seconds: seconds % 60 });
+    return t('{hours} h {minutes} min {seconds} s', {
+        hours: Math.floor(seconds / 3600),
+        minutes,
+        seconds: seconds % 60,
+    });
+}
+
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
