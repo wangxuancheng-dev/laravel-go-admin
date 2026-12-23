@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"errors"
 	"maps"
 	"slices"
 
@@ -121,7 +120,7 @@ func Options() laravel.Options {
 		Password:             rule.Password.Min(8).Letters().MixedCase().Numbers(),
 		Users:                []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		NotificationChannels: []notification.Channel{inappnotify.Channel},
-		Errors:               web.Errors{Render: translateInvalidInput},
+		Errors:               web.Errors{Render: translateErrors},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -322,12 +321,9 @@ func deref(value *string) string {
 	return *value
 }
 
-// translateInvalidInput translates the English of hand-built input
-// errors (validation already answers in the request's language) and leaves
-// rendering to Laravel.
-func translateInvalidInput(r *web.Request, err error) *web.Response {
-	if invalid, ok := errors.AsType[*web.InputError](err); ok {
-		i18n.TranslateInput(r, invalid)
-	}
+// translateErrors puts hand-built field errors and auth.Deny messages into the
+// request's language and leaves rendering to Laravel.
+func translateErrors(r *web.Request, err error) *web.Response {
+	i18n.TranslateError(r, err)
 	return nil
 }

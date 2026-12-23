@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"strconv"
 	"testing"
 
 	"app/tests"
@@ -26,4 +27,16 @@ func TestValidationErrorsFollowTheVisitorsLanguage(t *testing.T) {
 	// Signed out, the cookie is all there is.
 	client.NewBrowser().WithCookie("locale", "zh").Post("/login", url.Values{"email": {""}, "password": {""}}).
 		AssertInvalidMessage("email", "邮箱不能为空。")
+}
+
+// auth.Deny copy is English in code and reaches people in their language.
+func TestDenialsFollowTheVisitorsLanguage(t *testing.T) {
+	t.Parallel()
+	client, admin := tests.Seeded(t, "admin@example.com")
+	acting := client.ActingAs(&admin)
+	path := "/users/" + strconv.FormatInt(admin.ID, 10) + "/disable"
+
+	acting.PostJSON(path, nil).AssertForbidden().AssertJSONPath("message", "You can't disable your own account.")
+	acting.PutJSON("/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
+	acting.PostJSON(path, nil).AssertForbidden().AssertJSONPath("message", "不能禁用自己的账号。")
 }

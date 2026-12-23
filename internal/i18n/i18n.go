@@ -6,7 +6,9 @@ package i18n
 
 import (
 	"context"
+	"errors"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/lang"
 	"go.laravel.com/web"
@@ -57,14 +59,20 @@ func InvalidText(r *web.Request, field string, text Text) *web.Response {
 	return web.Invalid(field, text.In(r))
 }
 
-// TranslateInput translates invalid's messages into ctx's language in place.
-// The app's error Render hook calls it for input errors built by hand;
-// messages from validation are already translated and pass through unchanged.
-func TranslateInput(ctx context.Context, invalid *web.InputError) {
-	for i := range invalid.Fields {
-		for j, msg := range invalid.Fields[i].Messages {
-			invalid.Fields[i].Messages[j] = lang.Get(ctx, msg)
+// TranslateError puts the English in err that reaches the visitor into ctx's
+// language in place: messages of field errors built by hand (validation's own
+// are already translated and pass through unchanged) and of auth.Deny. The
+// app's error Render hook calls it.
+func TranslateError(ctx context.Context, err error) {
+	if invalid, ok := errors.AsType[*web.InputError](err); ok {
+		for i := range invalid.Fields {
+			for j, msg := range invalid.Fields[i].Messages {
+				invalid.Fields[i].Messages[j] = lang.Get(ctx, msg)
+			}
 		}
+	}
+	if denial, ok := errors.AsType[*auth.Denial](err); ok && denial.Message != "" {
+		denial.Message = lang.Get(ctx, denial.Message)
 	}
 }
 

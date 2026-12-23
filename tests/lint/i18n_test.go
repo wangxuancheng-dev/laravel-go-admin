@@ -240,6 +240,7 @@ func hasLiteral(e ast.Expr, translators map[string]bool) bool {
 // follow it.
 var textArg = map[string]map[string]int{
 	"go.laravel.com/lang": {"Get": 1},
+	"go.laravel.com/auth": {"Deny": 0},
 	"app/internal/i18n":   {"En": 0, "Key": 0, "NewError": 0, "Flash": 2, "Invalid": 2},
 }
 
