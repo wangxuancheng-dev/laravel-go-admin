@@ -39,7 +39,7 @@ func Resend(r *web.Request) *web.Response {
 	if err := mails.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.verify_sent")
+	i18n.Flash(r, "status", "A new verification link has been sent.")
 	return web.Back()
 }
 
@@ -69,7 +69,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !hash.Check(form.CurrentPassword, user.Password) {
-		return i18n.Invalid(r, "current_password", "auth.current_password_incorrect")
+		return i18n.Invalid(r, "current_password", "The current password is incorrect.")
 	}
 	if err := model.Update(r, user, db.Values{"email": form.Email, "email_verified_at": nil}); err != nil {
 		return web.Fail(err)
@@ -78,7 +78,7 @@ func Update(r *web.Request) *web.Response {
 	if err := mails.SendVerificationLink(r, user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "users.email_updated_verify")
+	i18n.Flash(r, "status", "Email updated. A new verification link has been sent.")
 	return web.Back()
 }
 
@@ -86,6 +86,6 @@ func Verify(r *web.Request) *web.Response {
 	if _, err := auth.VerifyEmail[models.User](r); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.email_verified")
+	i18n.Flash(r, "status", "Your email address has been verified.")
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
 }

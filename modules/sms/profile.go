@@ -58,7 +58,7 @@ func StoreBindCode(r *web.Request) *web.Response {
 	if res := textCode(r, purposeBind, bindSubject(user.ID, phone), phone); res != nil {
 		return res
 	}
-	i18n.Flash(r, "status", "sms.code_texted")
+	i18n.Flash(r, "status", "We've texted a code to that number.")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
@@ -83,7 +83,7 @@ func UpdatePhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		return i18n.Invalid(r, "code", "sms.code_invalid")
+		return i18n.Invalid(r, "code", "The code is invalid or has expired.")
 	}
 	before, err := phoneOf(r, user.ID)
 	if err != nil {
@@ -94,10 +94,10 @@ func UpdatePhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !free {
-		return i18n.Invalid(r, "phone", "sms.phone_taken")
+		return i18n.Invalid(r, "phone", "That number belongs to another account.")
 	}
 	oplog.SetChanges(r, map[string]any{"phone": mask(before)}, map[string]any{"phone": mask(phone)})
-	i18n.Flash(r, "status", "sms.phone_saved")
+	i18n.Flash(r, "status", "Phone number saved.")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
@@ -115,7 +115,7 @@ func DestroyPhone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, map[string]any{"phone": mask(before)}, map[string]any{"phone": ""})
-	i18n.Flash(r, "status", "sms.phone_removed")
+	i18n.Flash(r, "status", "Phone number removed.")
 
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }

@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
-	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -37,7 +36,9 @@ func IsCryptoCurrency(code string) bool {
 func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind string, proof *int64) error {
 	platform := tenancy.Platform(ctx)
 	if proof == nil {
-		return model.Create(platform, row)
+		// In a transaction, so a dropped connection isn't retried into a
+		// second request that a reviewer could approve twice.
+		return db.Transaction(platform, func(tx context.Context) error { return model.Create(tx, row) })
 	}
 	var usageSaved bool
 	err := db.Transaction(platform, func(tx context.Context) error {
@@ -47,7 +48,7 @@ func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind stri
 		err := db.Transaction(ctx, func(tenantTx context.Context) error {
 			_, err := model.Query[media.MediaFile]().Scope(softdelete.Alive[media.MediaFile]).LockForUpdate().Find(tenantTx, *proof)
 			if db.IsNotFound(err) {
-				return inputError("proof_media_id", i18n.Msg("wallet.proof_missing"))
+				return inputError("proof_media_id", "Choose an existing proof file.")
 			}
 			if err != nil {
 				return err
@@ -74,7 +75,7 @@ func createWithProof[T any](ctx context.Context, row *T, rowID *int64, kind stri
 func DepositProof(r *web.Request) *web.Response {
 	row, err := model.FromRoute[DepositRequest](r, "deposit")
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	return showProof(r, row.TenantID, row.ProofMediaID)
 }
@@ -82,7 +83,7 @@ func DepositProof(r *web.Request) *web.Response {
 func WithdrawalProof(r *web.Request) *web.Response {
 	row, err := model.FromRoute[WithdrawalRequest](r, "withdrawal")
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	return showProof(r, row.TenantID, row.ProofMediaID)
 }
@@ -94,14 +95,14 @@ func showProof(r *web.Request, tenantID int64, proof *int64) *web.Response {
 	}
 	tenant, err := model.Find[models.Tenant](r, tenantID)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
 		return web.Abort(404)
 	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	return media.ShowFile(r.WithContext(ctx))
 }

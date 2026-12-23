@@ -3,6 +3,7 @@ package mails
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	laravel "go.laravel.com"
@@ -39,8 +40,9 @@ type Workspace struct{}
 
 // critical are the emails a person needs to get back in. When the
 // workspace's server fails, they go out through the platform's mailer, so a
-// broken server can't lock anyone out.
-var critical = []string{"auth.ResetPasswordEmail", "auth.VerificationEmail"}
+// broken server can't lock anyone out. An email is named by its mailable's
+// type.
+var critical = []string{fmt.Sprintf("%T", ResetPasswordEmail{}), fmt.Sprintf("%T", VerificationEmail{})}
 
 func (Workspace) Send(ctx context.Context, email *mail.Email) error {
 	return tenancy.BindConsole(ctx, func(ctx context.Context) error {

@@ -26,7 +26,7 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "locale": "zh"})
 
 	err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{
-		Type: "welcome", Title: i18n.Key("notify.welcome_title"), Body: i18n.Key("notify.welcome_body"), Href: "/profile",
+		Type: "welcome", Title: i18n.Key("Welcome"), Body: i18n.Key("Your account is ready."), Href: "/profile",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestMailToSomeoneWhoNeverSignedInUsesTheWorkspaceLanguage(t *testing.T) {
 	}
 
 	err := actions.NotifyUser(client.Context(), newcomer.ID, notifications.Notice{
-		Type: "welcome", Title: i18n.Key("notify.welcome_title"), Body: i18n.Key("notify.welcome_body"),
+		Type: "welcome", Title: i18n.Key("Welcome"), Body: i18n.Key("Your account is ready."),
 	})
 	if err != nil {
 		t.Fatal(err)

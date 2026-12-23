@@ -39,19 +39,19 @@ func scheduledTasks() []module.ScheduledTask {
 }
 
 func schedulePruneAbandonedChunks(ctx context.Context) error {
-	return eachLibrary(ctx, i18n.Key("taskrun.media_chunks"), PruneAbandonedChunks)
+	return eachLibrary(ctx, i18n.Key("abandoned media chunks"), PruneAbandonedChunks)
 }
 
 func schedulePurgeTrash(ctx context.Context) error {
-	return eachLibrary(ctx, i18n.Key("taskrun.media_trash"), PurgeTrash)
+	return eachLibrary(ctx, i18n.Key("trashed media"), PurgeTrash)
 }
 
 func schedulePruneOrphanObjects(ctx context.Context) error {
-	return eachLibrary(ctx, i18n.Key("taskrun.media_orphans"), PruneOrphanObjects)
+	return eachLibrary(ctx, i18n.Key("orphan media objects"), PruneOrphanObjects)
 }
 
 func schedulePruneSharedCopies(ctx context.Context) error {
-	return eachLibrary(ctx, i18n.Key("taskrun.media_share_copies"), PruneSharedCopies)
+	return eachLibrary(ctx, i18n.Key("media share copies"), PruneSharedCopies)
 }
 
 func eachLibrary(ctx context.Context, label i18n.Text, task func(context.Context) (int, error)) error {
@@ -60,7 +60,7 @@ func eachLibrary(ctx context.Context, label i18n.Text, task func(context.Context
 		if err != nil {
 			return err
 		}
-		taskrun.Write(ctx, i18n.Key("taskrun.removed", "n", strconv.Itoa(n)).With("what", label))
+		taskrun.Write(ctx, i18n.Key("Removed :n :what.", "n", strconv.Itoa(n)).With("what", label))
 		return nil
 	}
 	total, count := 0, 0
@@ -68,7 +68,7 @@ func eachLibrary(ctx context.Context, label i18n.Text, task func(context.Context
 		started := date.Now(ctx)
 		tenant := *tenancy.From(ctx).Tenant
 		n, err := task(ctx)
-		taskrun.NoteTenant(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.removed", "n", strconv.Itoa(n)).With("what", label))
+		taskrun.NoteTenant(ctx, tenant, started, date.Now(ctx), err, i18n.Key("Removed :n :what.", "n", strconv.Itoa(n)).With("what", label))
 		if err != nil {
 			return err
 		}
@@ -79,6 +79,6 @@ func eachLibrary(ctx context.Context, label i18n.Text, task func(context.Context
 	if err != nil {
 		return err
 	}
-	taskrun.Write(ctx, i18n.Key("taskrun.removed_across", "n", strconv.Itoa(total), "tenants", strconv.Itoa(count)).With("what", label))
+	taskrun.Write(ctx, i18n.Key("Removed :n :what across :tenants tenants.", "n", strconv.Itoa(total), "tenants", strconv.Itoa(count)).With("what", label))
 	return nil
 }

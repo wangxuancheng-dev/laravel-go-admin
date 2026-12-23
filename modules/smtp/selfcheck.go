@@ -18,7 +18,7 @@ const serverCheckTimeout = 10 * time.Second
 func platformCheck(ctx context.Context) (i18n.Text, error) {
 	var none i18n.Text
 	if !tenancy.Enabled(ctx) {
-		return i18n.Key("selfcheck.mail_mailer"), nil
+		return i18n.Key("platform mail uses MAIL_MAILER"), nil
 	}
 	platform := tenancy.Platform(ctx)
 	servers, err := loadServers(platform)
@@ -27,7 +27,7 @@ func platformCheck(ctx context.Context) (i18n.Text, error) {
 	}
 	pool := enabledServers(dedupeServers(servers))
 	if len(pool) == 0 {
-		return i18n.Key("selfcheck.mail_fallback"), nil
+		return i18n.Key("no platform mail server saved; MAIL_MAILER is used"), nil
 	}
 
 	var errs []error
@@ -42,5 +42,5 @@ func platformCheck(ctx context.Context) (i18n.Text, error) {
 		return none, err
 	}
 
-	return i18n.Key("selfcheck.mail_logged_in", "count", fmt.Sprintf("%d", len(pool)), "hosts", strings.Join(addresses, ", ")), nil
+	return i18n.Key(":count logged in: :hosts", "count", fmt.Sprintf("%d", len(pool)), "hosts", strings.Join(addresses, ", ")), nil
 }

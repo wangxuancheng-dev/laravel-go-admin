@@ -24,12 +24,12 @@ func Store(r *web.Request) *web.Response {
 	took, err := tenants.Probe(r, tenant)
 	if errors.Is(err, tenants.ErrUnusableDatabase) {
 		slog.WarnContext(r, "Tenant database probe failed.", "tenant", tenant.Code, "error", err)
-		i18n.Flash(r, "error", "tenants.db_unusable")
+		i18n.Flash(r, "error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "ops.db_answered", "ms", fmt.Sprintf("%d", max(took.Milliseconds(), 1)))
+	i18n.Flash(r, "status", "The database answered in :ms ms.", "ms", fmt.Sprintf("%d", max(took.Milliseconds(), 1)))
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

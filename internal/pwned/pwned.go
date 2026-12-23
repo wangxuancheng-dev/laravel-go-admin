@@ -18,8 +18,6 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
-
-	"app/internal/i18n"
 )
 
 const (
@@ -93,7 +91,7 @@ var NotBreached = rule.Func(func(ctx context.Context, field validation.Field) er
 		return nil
 	}
 	if breached {
-		return field.Fail(i18n.T(ctx, "validation.password_breached"))
+		return field.Fail("This password has appeared in a data breach. Please choose another.")
 	}
 	return nil
 })

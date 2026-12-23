@@ -19,7 +19,6 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/mails"
 )
@@ -125,5 +124,5 @@ func memberResetHash(token, email string) string {
 }
 
 func invalidMemberReset() error {
-	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{i18n.Msg("members.reset_invalid")}}}}
+	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{"This password reset token is invalid."}}}}
 }

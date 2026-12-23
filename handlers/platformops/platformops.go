@@ -99,7 +99,7 @@ func SelfCheck(r *web.Request) *web.Response {
 	if err := tenancy.Cache(r).Put(r, selfCheckKey(r), report, selfCheckTTL); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "ops.system_check_done")
+	i18n.Flash(r, "status", "System check finished.")
 	return web.Redirect("/platform/ops?tab=checks")
 }
 
@@ -138,12 +138,11 @@ func lastSelfCheck(r *web.Request) *selfCheckView {
 	if !ok {
 		return nil
 	}
-	loc := i18n.LocaleOf(r)
 	view := selfCheckView{RanAt: report.RanAt, Results: make([]checkRow, len(report.Results))}
 	for i, res := range report.Results {
 		view.Results[i] = checkRow{
 			Group: res.Group, Name: res.Name, Status: res.Status,
-			Note: res.Note.In(loc), Error: res.Error.In(loc), DurationMs: res.DurationMs,
+			Note: res.Note.In(r), Error: res.Error.In(r), DurationMs: res.DurationMs,
 		}
 	}
 	return &view
@@ -154,7 +153,7 @@ func Run(r *web.Request) *web.Response {
 	action := r.PathValue("action")
 	operator := authz.User(r)
 	var (
-		done   []string // catalog key, then fill pairs
+		done   []string // English to translate, then fill pairs
 		runErr error
 		meta   = map[string]any{"action": action}
 	)
@@ -167,13 +166,13 @@ func Run(r *web.Request) *web.Response {
 		if err != nil {
 			runErr = err
 		} else {
-			done = []string{"ops.cache_cleared", "store", name}
+			done = []string{"Cache store `:store` cleared.", "store", name}
 		}
 	case actionQueueRestart:
 		if err := tenancy.SignalQueueRestart(r); err != nil {
 			runErr = err
 		} else {
-			done = []string{"ops.restart_sent"}
+			done = []string{"Restart signal sent."}
 		}
 	default:
 		return web.Abort(404)
@@ -183,7 +182,7 @@ func Run(r *web.Request) *web.Response {
 		meta["success"] = false
 		meta["error"] = runErr.Error()
 		seclog.FromRequest(r, models.SecPlatformOpsRun, &operator.ID, operator.Email, meta)
-		i18n.Flash(r, "error", "ops.action_failed", "detail", runErr.Error())
+		i18n.Flash(r, "error", "Operation failed: :detail", "detail", runErr.Error())
 		return web.Redirect("/platform/ops")
 	}
 
@@ -221,7 +220,7 @@ func recentRuns(r *web.Request) ([]runRow, error) {
 			if json.Unmarshal([]byte(*entry.Meta), &m) == nil {
 				row.Action = m.Action
 				row.Store = m.Store
-				row.Output = m.Output.In(i18n.LocaleOf(r))
+				row.Output = m.Output.In(r)
 				row.Error = m.Error
 				if m.Success != nil {
 					row.Success = *m.Success

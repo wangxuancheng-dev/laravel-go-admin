@@ -1,7 +1,6 @@
 package wecom_test
 
 import (
-	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -261,7 +260,7 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 		t.Fatalf("posted to %s, want the billing group", sent.URL)
 	}
 
-	acting.Post("/settings/wecom-bot/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
+	acting.Post("/settings/wecom-bot/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(3)
 }
 

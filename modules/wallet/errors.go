@@ -9,8 +9,8 @@ import (
 	"app/internal/i18n"
 )
 
-// inputError carries catalog English (pass i18n.Msg), so i18n.Fail can
-// translate it on the way out.
+// inputError carries English, which the error Render hook
+// translates on the way out.
 func inputError(field, message string) error {
 	return &web.InputError{Fields: validation.Errors{{Field: field, Messages: []string{message}}}}
 }

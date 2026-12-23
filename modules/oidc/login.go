@@ -190,7 +190,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 	if form.ClientID != "" {
 		var errs validation.Errors
 		if form.ClientSecret == "" && (!before.HasSecret || before.ClientID != form.ClientID) {
-			errs = append(errs, validation.FieldError{Field: "client_secret", Messages: []string{i18n.Msg("integrations.client_secret_required")}})
+			errs = append(errs, validation.FieldError{Field: "client_secret", Messages: []string{"Enter the client secret."}})
 		}
 		// Fill missing endpoints from discovery when an issuer URL is provided.
 		if form.Issuer != "" && (form.AuthorizeURL == "" || form.TokenURL == "" || form.UserInfoURL == "") {
@@ -219,13 +219,13 @@ func UpdateLogin(r *web.Request) *web.Response {
 			{"userinfo_url", form.UserInfoURL},
 		} {
 			if field.val == "" {
-				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{i18n.Msg("integrations.field_required")}})
+				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{"This field is required."}})
 			} else if err := checkEndpointURL(field.val); err != nil {
 				errs = append(errs, validation.FieldError{Field: field.name, Messages: []string{err.Error()}})
 			}
 		}
 		if len(errs) > 0 {
-			return i18n.Fail(r, &web.InputError{Fields: errs})
+			return web.Fail(&web.InputError{Fields: errs})
 		}
 	}
 
@@ -237,7 +237,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	i18n.Flash(r, "status", "oidc.login_saved")
+	i18n.Flash(r, "status", "OIDC login saved.")
 	return redirectLoginSecurity(r)
 }
 

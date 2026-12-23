@@ -1,7 +1,6 @@
 package dingtalk_test
 
 import (
-	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -97,7 +96,7 @@ func TestTheSavedAppRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := dingTalkLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", i18n.T(context.Background(), "dingtalk.org_untrusted", "org", "ding_rival"))
+		AssertFlash("error", i18n.En("Your DingTalk organization (:org) isn't trusted here. Ask an administrator to add it.", "org", "ding_rival"))
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
@@ -163,7 +162,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsID(t *testing.T) {
 	res, _ := dingTalkLogin(t, client.NewBrowser(), "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", i18n.T(context.Background(), "dingtalk.org_untrusted", "org", "ding_rival"))
+		AssertFlash("error", i18n.En("Your DingTalk organization (:org) isn't trusted here. Ask an administrator to add it.", "org", "ding_rival"))
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "dingtalk"})
 }
 

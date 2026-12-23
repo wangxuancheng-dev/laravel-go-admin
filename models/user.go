@@ -44,6 +44,15 @@ func (User) Active(q *model.Builder[User]) *model.Builder[User] {
 	return q.WhereNull("deleted_at")
 }
 
+// PreferredLocale is the language the user last read the console in, which
+// the mailer writes their email in; "" before they have.
+func (u User) PreferredLocale() string {
+	if u.Locale == nil {
+		return ""
+	}
+	return *u.Locale
+}
+
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
 }

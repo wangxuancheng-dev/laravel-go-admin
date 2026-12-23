@@ -334,11 +334,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, err := create(r, &form); errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "title", "members.plan_limit_upgrade")
+		return i18n.Invalid(r, "title", "Your plan's limit is reached. Upgrade to add more.")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "scaffold.created", "name", "{{.Title}}")
+	i18n.Flash(r, "status", ":name created.", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
@@ -354,7 +354,7 @@ func Update(r *web.Request) *web.Response {
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "scaffold.updated", "name", "{{.Title}}")
+	i18n.Flash(r, "status", ":name updated.", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 
@@ -366,7 +366,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "scaffold.deleted", "name", "{{.Title}}")
+	i18n.Flash(r, "status", ":name deleted.", "name", "{{.Title}}")
 	return web.RedirectRoute("{{.Package}}.index")
 }
 `
@@ -405,7 +405,7 @@ func APIStore(r *web.Request) *web.Response {
 	}
 	row, err := create(r, &form)
 	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "title", "members.plan_limit_upgrade")
+		return i18n.Invalid(r, "title", "Your plan's limit is reached. Upgrade to add more.")
 	}
 	if err != nil {
 		return web.Fail(err)

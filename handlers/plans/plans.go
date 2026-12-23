@@ -143,7 +143,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := actions.CreatePlan(r, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "plans.created")
+	i18n.Flash(r, "status", "Plan created.")
 	return web.RedirectRoute("platform.plans.index")
 }
 
@@ -167,7 +167,7 @@ func Update(r *web.Request) *web.Response {
 	if err := actions.UpdatePlan(r, &plan, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "plans.saved")
+	i18n.Flash(r, "status", "Plan saved.")
 	return web.RedirectRoute("platform.plans.index")
 }
 
@@ -178,13 +178,13 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	switch err := actions.DeletePlan(r, plan); {
 	case errors.Is(err, actions.ErrPlanInUse):
-		i18n.Flash(r, "error", "plans.in_use")
+		i18n.Flash(r, "error", "Move this plan's tenants to another plan first.")
 	case errors.Is(err, actions.ErrPlanRequired):
-		i18n.Flash(r, "error", "plans.free_locked")
+		i18n.Flash(r, "error", "The free plan can't be removed.")
 	case err != nil:
 		return web.Fail(err)
 	default:
-		i18n.Flash(r, "status", "plans.deleted")
+		i18n.Flash(r, "status", "Plan deleted.")
 	}
 	return web.RedirectRoute("platform.plans.index")
 }

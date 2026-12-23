@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,7 +8,6 @@ import (
 
 	"go.laravel.com/model"
 
-	"app/internal/i18n"
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
@@ -89,8 +87,8 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	}).AssertRedirect("/login-security")
 
 	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
-	locked := i18n.T(context.Background(), "auth.login_throttled")
-	credentials := i18n.T(context.Background(), "auth.credentials")
+	locked := "Too many login attempts. Please try again later."
+	credentials := "These credentials do not match our records."
 	client.PostJSON("/api/v1/tokens", guess).AssertInvalidMessage("email", credentials)
 	// The sign-in page adds to the same counter.
 	client.PostJSON("/login", guess).AssertInvalid("email")
@@ -103,8 +101,8 @@ func TestSignInLockoutHoldsAcrossIPs(t *testing.T) {
 	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
-	locked := i18n.T(context.Background(), "auth.login_throttled")
-	credentials := i18n.T(context.Background(), "auth.credentials")
+	locked := "Too many login attempts. Please try again later."
+	credentials := "These credentials do not match our records."
 
 	// Four guesses from each address stay under the per-IP lockout of five.
 	for i := range 5 {

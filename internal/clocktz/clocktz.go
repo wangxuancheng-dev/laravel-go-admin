@@ -7,10 +7,10 @@ import (
 	"time"
 	_ "time/tzdata" // hosts without a zoneinfo database (Windows, slim images)
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
-
-	"app/internal/i18n"
 )
 
 // Zone is a supported display/filter timezone, named by its IANA name.
@@ -71,7 +71,7 @@ func Parse(name string) Zone {
 // Valid rejects zone names outside Supported; empty passes and means UTC.
 var Valid = rule.Func(func(ctx context.Context, field validation.Field) error {
 	if _, ok := Lookup(field.String()); !ok {
-		return field.Fail(i18n.T(ctx, "timezone.unsupported"))
+		return field.Fail(lang.Get(ctx, "Choose a supported timezone."))
 	}
 	return nil
 })

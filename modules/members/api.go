@@ -28,11 +28,11 @@ func APIShow(r *web.Request) *web.Response {
 func APIStore(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	row, err := create(r, &form)
 	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "name", "members.plan_limit_upgrade")
+		return i18n.Invalid(r, "name", "Your plan's limit is reached. Upgrade to add more.")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -47,7 +47,7 @@ func APIUpdate(r *web.Request) *web.Response {
 	}
 	form := Form{memberID: row.ID}
 	if err := r.ValidateInto(&form); err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)

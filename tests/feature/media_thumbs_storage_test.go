@@ -15,7 +15,6 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
-	"app/internal/i18n"
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/modules/media"
@@ -122,7 +121,7 @@ func TestUploadsStopAtThePlansStorageLimit(t *testing.T) {
 		AssertOK().AssertJSONPath("existing", true)
 	refused := api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "second.csv", Content: second}).
 		AssertStatus(http.StatusUnprocessableEntity)
-	if !strings.Contains(refused.Body, i18n.T(context.Background(), "media.storage_full")) {
+	if !strings.Contains(refused.Body, "Your plan's storage is full. Delete files or upgrade the plan.") {
 		t.Fatalf("want the storage message, got %s", refused.Body)
 	}
 	api.Upload(acmeURL+"/api/v1/media", nil, webtest.File{Field: "file", Name: "small.txt", Content: []byte("fits")}).

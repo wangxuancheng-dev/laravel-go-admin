@@ -41,7 +41,7 @@ func BulkPublish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		i18n.Flash(r, "error", "articles.bulk_none_update")
+		i18n.Flash(r, "error", "No matching articles to update.")
 		return web.Back()
 	}
 
@@ -53,7 +53,7 @@ func BulkPublish(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Article: article})
 	}
 
-	i18n.Flash(r, "status", "articles.updated")
+	i18n.Flash(r, "status", "Articles updated.")
 	return web.Back()
 }
 
@@ -81,7 +81,7 @@ func BulkCategorize(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		i18n.Flash(r, "error", "articles.bulk_none_update")
+		i18n.Flash(r, "error", "No matching articles to update.")
 		return web.Back()
 	}
 
@@ -93,7 +93,7 @@ func BulkCategorize(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Article: article})
 	}
 
-	i18n.Flash(r, "status", "articles.updated")
+	i18n.Flash(r, "status", "Articles updated.")
 	return web.Back()
 }
 
@@ -108,7 +108,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(articles) == 0 {
-		i18n.Flash(r, "error", "articles.bulk_none_delete")
+		i18n.Flash(r, "error", "No matching articles to delete.")
 		return web.Back()
 	}
 
@@ -118,7 +118,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		}
 	}
 
-	i18n.Flash(r, "status", "articles.trashed_bulk")
+	i18n.Flash(r, "status", "Articles moved to trash.")
 	return web.Back()
 }
 

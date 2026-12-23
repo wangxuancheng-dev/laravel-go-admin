@@ -306,7 +306,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("database_url", err.Error())
 	}
 
-	i18n.Flash(r, "status", "tenants.provisioned")
+	i18n.Flash(r, "status", "Tenant provisioned.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -331,7 +331,7 @@ func (f *ProfileForm) Rules() validation.Rules {
 				WhereGroup(func(q *model.Builder[models.TenantDomain]) *model.Builder[models.TenantDomain] {
 					return q.Where("tenant_id", "<>", f.tenantID)
 				}).
-				Message(i18n.Msg("tenants.domain_taken")),
+				Message("That domain is already assigned to another tenant."),
 		)),
 	)
 }
@@ -363,7 +363,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, before, after)
-	i18n.Flash(r, "status", "tenants.profile_updated")
+	i18n.Flash(r, "status", "Tenant profile updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

@@ -18,7 +18,6 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/mails"
 )
@@ -117,5 +116,5 @@ func memberVerifyHash(token, email string) string {
 }
 
 func invalidMemberVerify() error {
-	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{i18n.Msg("members.verify_invalid")}}}}
+	return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{"This verification link is invalid."}}}}
 }

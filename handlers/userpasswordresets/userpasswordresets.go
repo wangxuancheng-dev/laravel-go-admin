@@ -27,6 +27,6 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.SendPasswordResetLink(r, user.Email); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "users.password_reset_sent")
+	i18n.Flash(r, "status", "Password reset link sent.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

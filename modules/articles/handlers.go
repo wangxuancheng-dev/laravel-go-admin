@@ -162,7 +162,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "articles.created")
+	i18n.Flash(r, "status", "Article created.")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -205,7 +205,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "articles.updated_one")
+	i18n.Flash(r, "status", "Article updated.")
 	return web.RedirectRoute("articles.index")
 }
 
@@ -218,7 +218,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "articles.trashed")
+	i18n.Flash(r, "status", "Article moved to trash.")
 	return web.RedirectRoute("articles.index")
 }
 

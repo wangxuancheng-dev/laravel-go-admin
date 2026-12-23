@@ -45,7 +45,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		i18n.Flash(r, "error", "tasks.bulk_none_update")
+		i18n.Flash(r, "error", "No matching tasks to update.")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -58,7 +58,7 @@ func BulkStatus(r *web.Request) *web.Response {
 		events.Publish(r, Updated{Task: task})
 	}
 
-	i18n.Flash(r, "status", "tasks.bulk_updated")
+	i18n.Flash(r, "status", "Tasks updated.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -73,7 +73,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(tasks) == 0 {
-		i18n.Flash(r, "error", "tasks.bulk_none_delete")
+		i18n.Flash(r, "error", "No matching tasks to delete.")
 		return web.RedirectRoute("tasks.index")
 	}
 
@@ -85,7 +85,7 @@ func BulkDestroy(r *web.Request) *web.Response {
 		events.Publish(r, Deleted{Task: task})
 	}
 
-	i18n.Flash(r, "status", "tasks.bulk_deleted")
+	i18n.Flash(r, "status", "Tasks deleted.")
 	return web.RedirectRoute("tasks.index")
 }
 

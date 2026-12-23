@@ -96,7 +96,7 @@ func Update(r *web.Request) *web.Response {
 	oplog.SetChanges(r, before, map[string]any{
 		"plan": form.Plan, "trial_ends_at": rfc3339(trialEnds), "plan_expires_at": rfc3339(expires),
 	})
-	i18n.Flash(r, "status", "tenants.plan_updated")
+	i18n.Flash(r, "status", "Tenant plan updated.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

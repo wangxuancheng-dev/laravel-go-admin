@@ -29,7 +29,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user.IsDisabled() {
-		i18n.Flash(r, "status", "users.already_disabled")
+		i18n.Flash(r, "status", "User is already disabled.")
 		return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 	}
 	if err := actions.SetUserDisabled(r, &user, true); err != nil {
@@ -42,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecUserDisabled, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	i18n.Flash(r, "status", "users.disabled")
+	i18n.Flash(r, "status", "User disabled. They can no longer sign in.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }
 
@@ -59,13 +59,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !user.IsDisabled() {
-		i18n.Flash(r, "status", "users.already_enabled")
+		i18n.Flash(r, "status", "User is already enabled.")
 		return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 	}
 	if err := actions.SetUserDisabled(r, &user, false); err != nil {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecUserEnabled, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	i18n.Flash(r, "status", "users.enabled")
+	i18n.Flash(r, "status", "User enabled.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

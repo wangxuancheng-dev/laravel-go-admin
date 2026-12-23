@@ -119,7 +119,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := create(r, authorID, &form); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tasks.created")
+	i18n.Flash(r, "status", "Task created.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -143,7 +143,7 @@ func Update(r *web.Request) *web.Response {
 	if err := update(r, &task, &form); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tasks.updated")
+	i18n.Flash(r, "status", "Task updated.")
 	return web.RedirectRoute("tasks.index")
 }
 
@@ -155,7 +155,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &task); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tasks.deleted")
+	i18n.Flash(r, "status", "Task deleted.")
 	return web.RedirectRoute("tasks.index")
 }
 

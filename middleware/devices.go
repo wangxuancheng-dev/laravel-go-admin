@@ -34,7 +34,7 @@ func (EndSignedOutDevices) Handle(r *web.Request, next web.Next) *web.Response {
 	if err := auth.LogoutCurrentDevice(r); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "auth.device_signed_out")
+	i18n.Flash(r, "status", "This browser was signed out. Please sign in again.")
 	return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
 }
 

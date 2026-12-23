@@ -19,9 +19,9 @@ import (
 func NotifyOperatorsOfFailedOperation(ctx context.Context, e events.TenantOperationFailed) error {
 	n := notifications.Notice{
 		Type:  models.NotifyOperationFailed,
-		Title: i18n.Key("notify.operation_failed_title"),
-		Body: i18n.Key("ops.tenant_task_failed", "tenant", e.TenantCode).
-			With("kind", i18n.Key("operation."+e.Kind)).
+		Title: i18n.Key("Tenant operation failed"),
+		Body: i18n.Key(":kind on :tenant failed: :detail", "tenant", e.TenantCode).
+			With("kind", i18n.Key(models.OperationLabels[e.Kind])).
 			With("detail", e.Message),
 	}
 	err := actions.NotifyUsersWith(tenancy.Platform(ctx), "platform.tenants.manage", n)

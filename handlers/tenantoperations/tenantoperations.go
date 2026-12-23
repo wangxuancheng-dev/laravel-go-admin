@@ -102,14 +102,14 @@ func Start(r *web.Request, tenant models.Tenant, kind, backup string) (bool, err
 	_, err := jobs.StartTenantOperation(r, tenant, kind, backup, authz.User(r))
 	switch {
 	case errors.Is(err, jobs.ErrTenantBusy):
-		i18n.Flash(r, "error", "tenants.operation_busy")
+		i18n.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
 		return false, nil
 	case errors.Is(err, jobs.ErrTenantNotSuspended):
-		i18n.Flash(r, "error", "tenants.suspend_first")
+		i18n.Flash(r, "error", "Suspend the tenant first.")
 		return false, nil
 	case err != nil:
 		return false, err
 	}
-	i18n.Flash(r, "status", "tenants.operation_queued")
+	i18n.Flash(r, "status", "Operation queued.")
 	return true, nil
 }

@@ -1,7 +1,6 @@
 package feishu_test
 
 import (
-	"context"
 	"net/url"
 	"slices"
 	"strings"
@@ -92,7 +91,7 @@ func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", i18n.T(context.Background(), "feishu.org_untrusted", "org", "tk_rival"))
+		AssertFlash("error", i18n.En("Your Feishu organization (:org) isn't trusted here. Ask an administrator to add it.", "org", "tk_rival"))
 	browser.Get("/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
@@ -152,7 +151,7 @@ func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 	res, _ := feishuLogin(t, browser, "")
 
 	res.AssertRedirect("/login").
-		AssertFlash("error", i18n.T(context.Background(), "feishu.org_untrusted", "org", "tk_rival"))
+		AssertFlash("error", i18n.En("Your Feishu organization (:org) isn't trusted here. Ask an administrator to add it.", "org", "tk_rival"))
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
 

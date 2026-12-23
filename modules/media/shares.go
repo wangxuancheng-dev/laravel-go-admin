@@ -69,7 +69,7 @@ func ShareStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !file.Private() {
-		return i18n.Invalid(r, "hours", "media.share_public")
+		return i18n.Invalid(r, "hours", "Public files can be shared with their own link.")
 	}
 	user := models.CurrentUser(r)
 	if user == nil {

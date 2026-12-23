@@ -23,6 +23,6 @@ func Destroy(r *web.Request) *web.Response {
 	if _, err := actions.EndDevice(r, user.ID, id); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "profile.session_signed_out")
+	i18n.Flash(r, "status", "That browser has been signed out.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }

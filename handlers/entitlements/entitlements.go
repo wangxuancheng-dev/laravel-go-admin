@@ -48,7 +48,7 @@ func Update(r *web.Request) *web.Response {
 	if err := quota.SaveMatrix(r, form.Quotas); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "entitlements.saved")
+	i18n.Flash(r, "status", "Plan entitlements saved.")
 	return web.RedirectRoute("platform.entitlements.edit")
 }
 

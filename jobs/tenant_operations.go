@@ -138,7 +138,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 	switch op.Status {
 	case models.OperationQueued:
 		if op.UpdatedAt.Before(now.Add(-staleQueued)) {
-			return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("ops.queued_too_long"))
+			return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("Queued too long without a worker."))
 		}
 		n, err := db.Table("tenant_operations").
 			Where("id", "=", op.ID).
@@ -153,7 +153,7 @@ func (j RunTenantOperation) Handle(ctx context.Context) error {
 		op.Status = models.OperationRunning
 	case models.OperationRunning:
 		// A prior attempt claimed the row then died; don't run restore/delete twice.
-		return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("ops.worker_interrupted"))
+		return finishOperation(ctx, &op, models.OperationFailed, i18n.Key("Worker interrupted before the operation finished."))
 	default:
 		return nil
 	}
@@ -196,18 +196,18 @@ func run(ctx context.Context, op *models.TenantOperation) (i18n.Text, error) {
 
 	switch op.Kind {
 	case models.OperationMigrate:
-		return i18n.Key("ops.migrations_current"), tenants.Migrate(ctx, &tenant)
+		return i18n.Key("Migrations are up to date."), tenants.Migrate(ctx, &tenant)
 
 	case models.OperationBackup:
 		name, err := tenants.Backup(ctx, &tenant)
 		op.Backup = &name
-		return i18n.Key("ops.backup_written", "name", name), err
+		return i18n.Key("Backup :name written.", "name", name), err
 
 	case models.OperationRestore:
 		if op.Backup == nil {
-			return none, i18n.NewError("ops.no_backup")
+			return none, i18n.NewError("No backup to restore.")
 		}
-		return i18n.Key("ops.restored", "name", *op.Backup), tenants.Restore(ctx, &tenant, *op.Backup)
+		return i18n.Key("Restored :name.", "name", *op.Backup), tenants.Restore(ctx, &tenant, *op.Backup)
 
 	case models.OperationDelete:
 		name, err := tenants.Backup(ctx, &tenant)
@@ -218,7 +218,7 @@ func run(ctx context.Context, op *models.TenantOperation) (i18n.Text, error) {
 		if _, err := tenants.Delete(ctx, &tenant); err != nil {
 			return none, err
 		}
-		return i18n.Key("ops.deleted_with_backup", "name", name), nil
+		return i18n.Key("Registration and database file removed. Final backup: :name.", "name", name), nil
 
 	case models.OperationMigrateStorage:
 		return tenants.MigrateStorage(ctx, &tenant)

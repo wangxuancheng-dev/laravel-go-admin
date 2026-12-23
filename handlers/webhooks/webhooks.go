@@ -103,7 +103,7 @@ func Store(r *web.Request) *web.Response {
 		})
 	}
 	r.Session().Flash("webhook_secret", secret)
-	i18n.Flash(r, "status", "webhooks.created")
+	i18n.Flash(r, "status", "Webhook created. Copy the signing secret now.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -118,7 +118,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	i18n.Flash(r, "status", "webhooks.deleted")
+	i18n.Flash(r, "status", "Webhook deleted.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -135,7 +135,7 @@ func RotateSecret(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"id": id, "secret": secret})
 	}
 	r.Session().Flash("webhook_secret", secret)
-	i18n.Flash(r, "status", "webhooks.rotated")
+	i18n.Flash(r, "status", "Webhook signing secret rotated. Copy it now.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -150,7 +150,7 @@ func SendTest(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	i18n.Flash(r, "status", "webhooks.test_queued")
+	i18n.Flash(r, "status", "Test event queued. Its result appears under recent deliveries.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }
 
@@ -169,6 +169,6 @@ func RetryDelivery(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	i18n.Flash(r, "status", "webhooks.retry_queued")
+	i18n.Flash(r, "status", "Webhook delivery queued for retry.")
 	return web.Redirect(tenancy.Path(r, "/webhooks"))
 }

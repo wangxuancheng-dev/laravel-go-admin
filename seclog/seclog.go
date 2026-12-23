@@ -44,7 +44,7 @@ func Record(ctx context.Context, event string, userID *int64, email, ip, ua stri
 	}
 	if alert, ok := ownerAlerts[event]; ok && userID != nil {
 		err := actions.NotifyUser(ctx, *userID, notifications.Notice{
-			Type: models.NotifySecurity, Title: i18n.Key("notify.security_title"), Body: alert.body(ip, ua), Href: alert.href,
+			Type: models.NotifySecurity, Title: i18n.Key("Account security"), Body: alert.body(ip, ua), Href: alert.href,
 		})
 		if err != nil {
 			slog.ErrorContext(ctx, "Security notice couldn't be sent.", "error", err, "event", event)
@@ -59,12 +59,12 @@ var ownerAlerts = map[string]struct {
 	href string
 }{
 	models.SecNewDevice:        {newDevice, "/profile"},
-	models.SecPasskeyRegister:  {fixed("notify.security_passkey_added"), "/profile"},
-	models.SecTwoFactorCleared: {fixed("notify.security_two_factor_cleared"), "/profile"},
-	models.SecSessionsRevoked:  {fixed("notify.security_sessions_revoked"), ""},
-	models.SecSessionRevoked:   {fixed("notify.security_session_revoked"), "/profile"},
-	models.SecUserDisabled:     {fixed("notify.security_account_disabled"), ""},
-	models.SecUserEnabled:      {fixed("notify.security_account_enabled"), ""},
+	models.SecPasskeyRegister:  {fixed("A passkey was added to your account. If it wasn't you, remove it and change your password."), "/profile"},
+	models.SecTwoFactorCleared: {fixed("An administrator turned off two-factor authentication on your account. Set it up again from your profile."), "/profile"},
+	models.SecSessionsRevoked:  {fixed("An administrator signed your account out of every device."), ""},
+	models.SecSessionRevoked:   {fixed("An administrator signed your account out of one browser."), "/profile"},
+	models.SecUserDisabled:     {fixed("An administrator disabled your account."), ""},
+	models.SecUserEnabled:      {fixed("An administrator enabled your account again."), ""},
 }
 
 func fixed(key string) func(ip, ua string) i18n.Text {
@@ -75,14 +75,14 @@ func fixed(key string) func(ip, ua string) i18n.Text {
 // recognise, or else sign out.
 func newDevice(ip, ua string) i18n.Text {
 	d := useragent.Parse(ua)
-	device := i18n.Key("device.unknown")
+	device := i18n.Key("an unknown browser")
 	switch {
 	case d.Browser != "" && d.OS != "":
-		device = i18n.Key("device.on", "browser", d.Browser, "os", d.OS)
+		device = i18n.Key(":browser on :os", "browser", d.Browser, "os", d.OS)
 	case d.Browser != "" || d.OS != "":
 		device = i18n.Literal(d.Browser + d.OS)
 	}
-	return i18n.Key("notify.security_new_device", "ip", ip).With("device", device)
+	return i18n.Key("Your account was signed in on a browser it hasn't used before: :device, from :ip. If this wasn't you, change your password and sign that browser out on your profile.", "ip", ip).With("device", device)
 }
 
 // FromRequest records using common request fields.

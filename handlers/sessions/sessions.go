@@ -69,10 +69,10 @@ func Store(r *web.Request) *web.Response {
 		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 
-	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IP()}
+	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IPNetwork()}
 	if err := throttle.Check(r); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -80,7 +80,7 @@ func Store(r *web.Request) *web.Response {
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials"})
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 
 	throttle.Succeeded(r)

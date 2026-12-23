@@ -41,7 +41,7 @@ func (m CollectCheckout) Currency() string {
 // and return URLs default to this tenant's host and may be overridden by
 // in.Params.
 func (m CollectCheckout) Collect(r *web.Request, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
-	if err := AssertMajorInRange(m.Product, in.Amount); err != nil {
+	if err := AssertMajorInRange(r, m.Product, in.Amount); err != nil {
 		return Payment{}, module.PaymentCheckoutResult{}, err
 	}
 	in.Params = MergeParams(map[string]string{

@@ -31,7 +31,7 @@ func OrderStore(r *web.Request) *web.Response {
 	m := Current(r)
 	form, err := r.Validate[memberOrderForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	id := m.ID
 	order, result, err := orders.Place(r, orders.PlaceInput{
@@ -41,7 +41,7 @@ func OrderStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.order_placed")
+	i18n.Flash(r, "status", "Order placed.")
 	return web.JSON(map[string]any{
 		"order": map[string]any{
 			"number": order.Number, "status": order.Status,

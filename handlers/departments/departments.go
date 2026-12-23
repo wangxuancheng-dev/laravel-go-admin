@@ -66,7 +66,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := actions.CreateDepartment(r, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "departments.created")
+	i18n.Flash(r, "status", "Department created.")
 	return web.Back()
 }
 
@@ -87,12 +87,12 @@ func Update(r *web.Request) *web.Response {
 
 	err = actions.UpdateDepartment(r, &department, form.input())
 	if errors.Is(err, actions.ErrDepartmentCycle) {
-		return i18n.Invalid(r, "parent_id", "departments.cycle")
+		return i18n.Invalid(r, "parent_id", "A department can't move under itself or one of its own.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "departments.updated")
+	i18n.Flash(r, "status", "Department updated.")
 	return web.Back()
 }
 
@@ -103,13 +103,13 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	err = actions.DeleteDepartment(r, &department)
 	if errors.Is(err, actions.ErrDepartmentInUse) {
-		i18n.Flash(r, "error", "departments.delete_blocked")
+		i18n.Flash(r, "error", "Move its sub-departments and users elsewhere before deleting it.")
 		return web.Back()
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "departments.deleted")
+	i18n.Flash(r, "status", "Department deleted.")
 	return web.Back()
 }
 
@@ -120,19 +120,19 @@ func checkParent(r *web.Request, parentID *int64) *web.Response {
 	scope := authz.User(r).DataScope()
 	if parentID == nil {
 		if scope != models.DataScopeAll {
-			return i18n.Invalid(r, "parent_id", "departments.parent_required")
+			return i18n.Invalid(r, "parent_id", "Choose a parent department.")
 		}
 		return nil
 	}
 	if scope != models.DataScopeAll && scope != models.DataScopeDepartmentTree {
-		return i18n.Invalid(r, "parent_id", "departments.parent_scope")
+		return i18n.Invalid(r, "parent_id", "You can only add departments inside your own.")
 	}
 	parent, err := model.Find[models.Department](r, *parentID)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !authz.CanAssignDepartment(r, parent) {
-		return i18n.Invalid(r, "parent_id", "departments.parent_scope")
+		return i18n.Invalid(r, "parent_id", "You can only add departments inside your own.")
 	}
 	return nil
 }

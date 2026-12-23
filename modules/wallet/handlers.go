@@ -6,7 +6,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
-	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/media"
@@ -31,15 +30,15 @@ type entryRow struct {
 func Index(r *web.Request) *web.Response {
 	accounts, rows, err := loadLedger(r)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	deposits, err := depositRowsForTenant(r, 50)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	withdrawals, err := withdrawalRowsForTenant(r, 50)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	canManage := tenancy.From(r).Tenant != nil && authz.Can(r, "wallet.manage")
 	props := inertia.Props{
@@ -54,11 +53,11 @@ func Index(r *web.Request) *web.Response {
 	if canManage {
 		payouts, err := model.Query[PayoutAccount]().OrderBy("currency").OrderByDesc("is_default").OrderBy("label").OrderBy("id").Get(r)
 		if err != nil {
-			return i18n.Fail(r, err)
+			return web.Fail(err)
 		}
 		limits, err := model.Query[AmountLimit]().OrderBy("currency").OrderBy("scale").Get(r)
 		if err != nil {
-			return i18n.Fail(r, err)
+			return web.Fail(err)
 		}
 		props["payout_accounts"], props["limits"], props["banks"] = payouts, limits, payments.Banks()
 		props["private_proof"] = media.Protected(r)

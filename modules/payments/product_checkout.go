@@ -45,7 +45,7 @@ func CollectWithProduct(ctx context.Context, productID int64, in CreateInput) (P
 		return Payment{}, module.PaymentCheckoutResult{}, fmt.Errorf("payments: product is payout-only")
 	}
 	if in.Amount > 0 {
-		if err := AssertMajorInRange(product, in.Amount); err != nil {
+		if err := AssertMajorInRange(ctx, product, in.Amount); err != nil {
 			return Payment{}, module.PaymentCheckoutResult{}, err
 		}
 	}
@@ -126,7 +126,7 @@ func PayoutWithProduct(ctx context.Context, productID int64, in PayoutInput) (Pa
 	if product.Direction == DirectionCollect {
 		return Payout{}, module.PaymentPayoutResult{}, fmt.Errorf("payments: product is collect-only")
 	}
-	if err := AssertMajorInRange(product, in.Amount); err != nil {
+	if err := AssertMajorInRange(ctx, product, in.Amount); err != nil {
 		return Payout{}, module.PaymentPayoutResult{}, err
 	}
 	in.Provider = product.Provider

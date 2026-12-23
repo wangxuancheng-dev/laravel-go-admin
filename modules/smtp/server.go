@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/lang"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
@@ -15,6 +17,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	smtpplugin "plugins/smtp"
 
 	"app/authz"
 	"app/internal/features"
@@ -24,7 +28,6 @@ import (
 	"app/modules/settings"
 	"app/oplog"
 	"app/services"
-	smtpplugin "plugins/smtp"
 )
 
 const (
@@ -449,7 +452,7 @@ func UpdateServer(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, map[string]any{"servers": serverListChanges(before)}, map[string]any{"servers": serverListChanges(after)})
-	i18n.Flash(r, "status", "smtp.servers_saved")
+	i18n.Flash(r, "status", "Mail servers saved.")
 	return redirectSettings(r)
 }
 
@@ -472,15 +475,15 @@ func StoreServerTest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.Index < 0 || form.Index >= len(servers) || servers[form.Index].Host == "" {
-		i18n.Flash(r, "error", "smtp.server_required")
+		i18n.Flash(r, "error", "Save a mail server first.")
 		return redirectSettings(r)
 	}
 	server := servers[form.Index]
 	user := authz.User(r)
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	email, err := mail.To(user).Render(r, mail.Message{
-		Subject: i18n.T(r, "smtp.test_subject"),
-		Text:    i18n.T(r, "smtp.test_body", "host", server.Host),
+		Subject: lang.Get(r, "Test email"),
+		Text:    lang.Get(r, "Your workspace can send email through :host.", "host", server.Host),
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -492,10 +495,10 @@ func StoreServerTest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if sendErr != nil {
-		i18n.Flash(r, "error", "smtp.test_refused", "detail", sendErr.Error())
+		i18n.Flash(r, "error", "The mail server refused the test email: :detail", "detail", sendErr.Error())
 		return redirectSettings(r)
 	}
-	i18n.Flash(r, "status", "smtp.test_sent", "email", user.Email)
+	i18n.Flash(r, "status", "Test email sent to :email.", "email", user.Email)
 	return redirectSettings(r)
 }
 

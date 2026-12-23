@@ -34,20 +34,20 @@ func DeliverWebhooks(ctx context.Context, e events.Webhook) error {
 
 func WelcomeNewUser(ctx context.Context, e events.UserCreated) error {
 	return actions.NotifyUser(ctx, e.UserID, notifications.Notice{
-		Type: "welcome", Title: i18n.Key("notify.welcome_title"), Body: i18n.Key("notify.welcome_body"),
+		Type: "welcome", Title: i18n.Key("Welcome"), Body: i18n.Key("Your account is ready."),
 	})
 }
 
 // NotifyUserManagersOfNewUser tells everyone else who manages users, so a
 // self sign-up or a colleague's addition doesn't go unnoticed.
 func NotifyUserManagersOfNewUser(ctx context.Context, e events.UserCreated) error {
-	key := "notify.user_created_body"
+	key := ":name (:email) was added to the console."
 	if e.By == 0 {
-		key = "notify.user_signed_up_body"
+		key = ":name (:email) signed up."
 	}
 	err := actions.NotifyOthersWith(ctx, e.By, "users.manage", notifications.Notice{
 		Type:  models.NotifyUserCreated,
-		Title: i18n.Key("notify.user_created_title"),
+		Title: i18n.Key("New user"),
 		Body:  i18n.Key(key, "name", e.Name, "email", e.Email),
 		Href:  "/users?q=" + url.QueryEscape(e.Email),
 	})

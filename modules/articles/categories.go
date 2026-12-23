@@ -67,7 +67,7 @@ func CategoryStore(r *web.Request) *web.Response {
 	if failed := categoryFailure(r, saveCategory(r, &category, nil)); failed != nil {
 		return failed
 	}
-	i18n.Flash(r, "status", "articles.category_created")
+	i18n.Flash(r, "status", "Category created.")
 	return web.Back()
 }
 
@@ -84,7 +84,7 @@ func CategoryUpdate(r *web.Request) *web.Response {
 	if failed := categoryFailure(r, saveCategory(r, &category, values)); failed != nil {
 		return failed
 	}
-	i18n.Flash(r, "status", "articles.category_updated")
+	i18n.Flash(r, "status", "Category updated.")
 	return web.Back()
 }
 
@@ -103,7 +103,7 @@ func CategoryDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "articles.category_deleted")
+	i18n.Flash(r, "status", "Category deleted. Its articles are now uncategorized.")
 	return web.Back()
 }
 
@@ -171,9 +171,9 @@ func categoryFailure(r *web.Request, err error) *web.Response {
 	case err == nil:
 		return nil
 	case errors.Is(err, errCategoryNameTaken):
-		return i18n.Invalid(r, "name", "articles.category_name_taken")
+		return i18n.Invalid(r, "name", "A category with this name already exists.")
 	case errors.Is(err, errCategorySlugTaken):
-		return i18n.Invalid(r, "slug", "articles.category_slug_taken")
+		return i18n.Invalid(r, "slug", "A category with this slug already exists.")
 	default:
 		return web.Fail(err)
 	}

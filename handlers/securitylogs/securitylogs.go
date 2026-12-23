@@ -21,7 +21,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return i18n.Invalid(r, "from", "logs.datetime_range")
+		return i18n.Invalid(r, "from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return inertia.Render("admin/security/Index", inertia.Props{
 		"logs":   logs,
@@ -42,7 +42,7 @@ func APIIndex(r *web.Request) *web.Response {
 	}
 	logs, err := filtered(r, q)
 	if err != nil {
-		return i18n.Invalid(r, "from", "logs.datetime_range")
+		return i18n.Invalid(r, "from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	return web.JSON(logs)
 }
@@ -54,7 +54,7 @@ func Export(r *web.Request) *web.Response {
 	}
 	query, err := q.Query()
 	if err != nil {
-		return i18n.Invalid(r, "from", "logs.datetime_range")
+		return i18n.Invalid(r, "from", "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM datetimes, with From on or before To.")
 	}
 	rows, err := query.Limit(5000).Get(r)
 	if err != nil {

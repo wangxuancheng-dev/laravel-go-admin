@@ -29,6 +29,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecSessionsRevoked, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	i18n.Flash(r, "status", "users.sessions_revoked")
+	i18n.Flash(r, "status", "All sessions for this user will be signed out.")
 	return web.Back()
 }

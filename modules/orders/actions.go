@@ -47,7 +47,7 @@ func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, 
 	if err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
-	if err := payments.AssertMajorInRange(method.Product, in.Amount); err != nil {
+	if err := payments.AssertMajorInRange(r, method.Product, in.Amount); err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
 	// Snapshot comes from the collect method, not the client: a visitor picks

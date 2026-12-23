@@ -34,6 +34,7 @@ import (
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/jobs"
+	"app/lang"
 	"app/listeners"
 	"app/mails"
 	appmw "app/middleware"
@@ -207,7 +208,8 @@ func Options() laravel.Options {
 				appmw.LogContext{},
 			)
 		},
-		Views: resources.Views,
+		Views:        resources.Views,
+		Translations: lang.Files,
 
 		Drivers:    tenancy.Drivers,
 		Migrations: migrations.All(),
@@ -320,9 +322,9 @@ func deref(value *string) string {
 	return *value
 }
 
-// translateInvalidInput localizes field errors in place and leaves rendering to
-// Laravel, so every web.Fail(err) from r.Validate answers in the visitor's
-// language without each handler calling i18n.Fail.
+// translateInvalidInput translates the English of hand-built input
+// errors (validation already answers in the request's language) and leaves
+// rendering to Laravel.
 func translateInvalidInput(r *web.Request, err error) *web.Response {
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		i18n.TranslateInput(r, invalid)

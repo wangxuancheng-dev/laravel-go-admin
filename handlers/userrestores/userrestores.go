@@ -32,11 +32,11 @@ func Store(r *web.Request) *web.Response {
 		return softdelete.Restore(ctx, &user)
 	}); err != nil {
 		if errors.Is(err, actions.ErrUserLimit) {
-			i18n.Flash(r, "error", "users.plan_limit")
+			i18n.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
 			return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 		}
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "users.restored")
+	i18n.Flash(r, "status", "User restored.")
 	return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 }

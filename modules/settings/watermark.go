@@ -127,7 +127,7 @@ func UpdateWatermark(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, watermarkChanges(before), watermarkChanges(after))
-	i18n.Flash(r, "status", "settings.watermark_saved")
+	i18n.Flash(r, "status", "Watermark saved.")
 	return web.RedirectRoute("settings.edit")
 }
 

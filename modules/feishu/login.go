@@ -12,13 +12,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	feishuplugin "plugins/feishu"
+
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	feishuplugin "plugins/feishu"
 )
 
 const (
@@ -142,7 +143,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.AppID != "" && form.AppSecret == "" && (!before.HasSecret || before.AppID != form.AppID) {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "app_secret", Messages: []string{i18n.Msg("integrations.app_secret_required")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "app_secret", Messages: []string{"Enter the app secret."}}}})
 	}
 	if err := saveLogin(r, &form); err != nil {
 		return web.Fail(err)
@@ -152,7 +153,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	i18n.Flash(r, "status", "feishu.login_saved")
+	i18n.Flash(r, "status", "Feishu login saved.")
 	return redirectLoginSecurity(r)
 }
 
@@ -216,7 +217,7 @@ var workspaceLogin = module.LoginProvider{
 		if profile.Email == "" || tenantKey == "" {
 			return i18n.Text{}
 		}
-		return i18n.Key("feishu.org_untrusted", "org", tenantKey)
+		return i18n.Key("Your Feishu organization (:org) isn't trusted here. Ask an administrator to add it.", "org", tenantKey)
 	},
 }
 

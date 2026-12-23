@@ -26,7 +26,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(auth.Deny("You can't manage a user who holds permissions you don't."))
 	}
 	if user.ID == authz.User(r).ID {
-		return i18n.Invalid(r, "user", "twofactor.clear_own")
+		return i18n.Invalid(r, "user", "Disable two-factor from your profile instead.")
 	}
 	if err := actions.ClearTwoFactor(r, &user); err != nil {
 		return web.Fail(err)
@@ -35,6 +35,6 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecTwoFactorCleared, &user.ID, user.Email, map[string]any{"by": authz.User(r).ID})
-	i18n.Flash(r, "status", "twofactor.cleared")
+	i18n.Flash(r, "status", "Two-factor authentication cleared.")
 	return web.Redirect(tenancy.Path(r, "/users/"+strconv.FormatInt(user.ID, 10)+"/edit"))
 }

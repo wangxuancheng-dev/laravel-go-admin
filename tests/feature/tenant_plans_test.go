@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -22,7 +21,6 @@ import (
 
 	"app/actions/tenants"
 	"app/internal/features"
-	"app/internal/i18n"
 	"app/internal/safeurl"
 	"app/internal/tenancy"
 	"app/models"
@@ -102,7 +100,7 @@ func TestImpersonationRequiresReadyTenant(t *testing.T) {
 	client.ActingAs(&admin).
 		PostJSON(path+"/impersonation", map[string]string{"email": "owner@acme.test"}).
 		AssertRedirect(path).
-		AssertFlash("error", i18n.T(context.Background(), "impersonation.not_ready"))
+		AssertFlash("error", "Tenant must be ready for impersonation.")
 }
 
 func TestTenantPlanUpdateRecordsOperationLogChanges(t *testing.T) {
@@ -473,7 +471,7 @@ func TestPasskeysUseTheTenantHost(t *testing.T) {
 func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
 	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
-	unavailable := i18n.T(context.Background(), "passkeys.unavailable")
+	unavailable := "Passkey sign-in isn't available for this email."
 
 	client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"}).
 		AssertInvalidMessage("email", unavailable)
@@ -483,7 +481,7 @@ func TestPasskeyLoginOptionsDoNotRevealAccountsAndAreRateLimited(t *testing.T) {
 		client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"})
 	}
 	client.PostJSON("/passkeys/login/options", map[string]any{"email": "nobody@example.com"}).
-		AssertInvalidMessage("email", i18n.T(context.Background(), "auth.login_throttled"))
+		AssertInvalidMessage("email", "Too many login attempts. Please try again later.")
 }
 
 var stripeCatalogPrices = map[string]string{

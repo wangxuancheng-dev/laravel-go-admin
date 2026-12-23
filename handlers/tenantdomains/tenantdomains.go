@@ -28,9 +28,9 @@ func Verify(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if ok {
-		i18n.Flash(r, "status", "domains.verified")
+		i18n.Flash(r, "status", "Domain verified.")
 	} else {
-		i18n.Flash(r, "error", "tenants.domain_verify_failed")
+		i18n.Flash(r, "error", "DNS verification failed. Check the domain's TXT or CNAME record.")
 	}
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

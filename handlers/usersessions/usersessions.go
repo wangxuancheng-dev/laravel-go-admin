@@ -35,6 +35,6 @@ func Destroy(r *web.Request) *web.Response {
 		meta["ip"] = *row.IPAddress
 	}
 	seclog.FromRequest(r, models.SecSessionRevoked, &user.ID, user.Email, meta)
-	i18n.Flash(r, "status", "users.session_revoked")
+	i18n.Flash(r, "status", "That browser will be signed out.")
 	return web.Back()
 }

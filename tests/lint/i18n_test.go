@@ -17,12 +17,13 @@ import (
 	"app/models"
 )
 
-// Server copy reaches people through internal/i18n, so a flash or field error
-// must name a catalog key rather than carry English, and a raw err.Error() goes
-// into a key's {detail} rather than standing as the whole flash. Plugins have their own
-// go.mod and can't import the app; the make:module scaffold keeps its copy in a
-// template string, which this syntax check doesn't see.
-func TestServerCopyGoesThroughI18n(t *testing.T) {
+// Server copy is English that go.laravel.com/lang translates, so a flash or
+// field error must go through lang.Get (or the i18n helpers that call it)
+// rather than carry English as it is, and a raw err.Error() goes into a
+// text's :detail rather than standing as the whole flash. Plugins have their
+// own go.mod and can't import the app; the make:module scaffold keeps its copy
+// in a template string, which this syntax check doesn't see.
+func TestServerCopyGoesThroughLang(t *testing.T) {
 	root := moduleRoot(t)
 	var issues []string
 	walkGo(t, root, false, func(rel string, src []byte) error {
@@ -34,67 +35,75 @@ func TestServerCopyGoesThroughI18n(t *testing.T) {
 		return err
 	})
 	if len(issues) > 0 {
-		t.Fatalf("English passed straight to a response (%d); use i18n.Flash / i18n.Invalid / i18n.Msg with a key:\n  %s",
+		t.Fatalf("English passed straight to a response (%d); use i18n.Flash / i18n.Invalid / lang.Get:\n  %s",
 			len(issues), strings.Join(issues, "\n  "))
 	}
 }
 
-// Every literal key handed to i18n must be in the catalog, and every fill name
-// must be a {placeholder} in its English text: a missing key shows the key
-// itself to people, and an unknown fill name is dropped without a word.
-func TestI18nKeysAreInTheCatalog(t *testing.T) {
+// Every literal handed to translation must be translated in each lang file,
+// and every fill name must be a :placeholder in it: untranslated text shows
+// English to people, and an unknown fill name is dropped without a word.
+func TestCopyIsTranslated(t *testing.T) {
 	root := moduleRoot(t)
-	catalog := readCatalog(t, filepath.Join(root, "lang", "en.json"))
+	catalogs := readCatalogs(t, filepath.Join(root, "lang"))
 	var issues []string
 	walkGo(t, root, true, func(rel string, src []byte) error {
 		if strings.HasPrefix(rel, "internal/i18n/") {
 			return nil
 		}
-		found, err := scanKeys(token.NewFileSet(), rel, src, catalog)
+		found, err := scanTexts(token.NewFileSet(), rel, src, catalogs)
 		issues = append(issues, found...)
 		return err
 	})
 	if len(issues) > 0 {
-		t.Fatalf("i18n keys not matching the catalog (%d):\n  %s", len(issues), strings.Join(issues, "\n  "))
+		t.Fatalf("copy not matching the lang files (%d):\n  %s", len(issues), strings.Join(issues, "\n  "))
 	}
 }
 
-// Operation messages name their kind by operation.<kind>, which is built at
-// run time, so the key check above can't see it.
+// Operation messages name their kind through models.OperationLabels, looked
+// up at run time, so the check above can't see it.
 func TestEveryOperationKindHasALabel(t *testing.T) {
-	catalog := readCatalog(t, filepath.Join(moduleRoot(t), "lang", "en.json"))
+	catalogs := readCatalogs(t, filepath.Join(moduleRoot(t), "lang"))
 	for _, kind := range models.OperationKinds {
-		if _, ok := catalog["operation."+kind]; !ok {
-			t.Errorf("operation.%s is not in lang/en.json", kind)
+		label, ok := models.OperationLabels[kind]
+		if !ok {
+			t.Errorf("operation kind %q has no models.OperationLabels entry", kind)
+			continue
+		}
+		for name, catalog := range catalogs {
+			if _, ok := catalog[label]; !ok {
+				t.Errorf("%s: %q is not translated", name, label)
+			}
 		}
 	}
 }
 
 func TestI18nChecksCatchStrayCopy(t *testing.T) {
-	const header = "package demo\n\nimport (\n\t\"fmt\"\n\t\"go.laravel.com/inertia\"\n\t\"go.laravel.com/validation\"\n\t\"go.laravel.com/web\"\n\t\"app/internal/i18n\"\n)\n\n"
-	catalog := map[string]string{"demo.saved": "Saved.", "demo.failed": "Failed: {detail}"}
+	const header = "package demo\n\nimport (\n\t\"fmt\"\n\t\"go.laravel.com/inertia\"\n\t\"go.laravel.com/lang\"\n\t\"go.laravel.com/validation\"\n\t\"go.laravel.com/validation/rule\"\n\t\"go.laravel.com/web\"\n\t\"app/internal/i18n\"\n)\n\n"
+	catalogs := map[string]map[string]string{"zh.json": {"Saved.": "已保存。", "Failed: :detail": "失败：:detail"}}
 	cases := []struct {
-		name, body string
-		copy, keys int
+		name, body  string
+		copy, texts int
 	}{
 		{"English flash", `func f(r *web.Request) { inertia.Flash(r, "status", "Saved.") }`, 1, 0},
 		{"built flash", `func f(r *web.Request, n int) { inertia.Flash(r, "status", fmt.Sprintf("%d saved.", n)) }`, 1, 0},
 		{"joined flash", `func f(r *web.Request, err error) { inertia.Flash(r, "error", "Failed: "+err.Error()) }`, 1, 0},
 		{"English invalid", `func f() *web.Response { return web.Invalid("name", "Taken.") }`, 1, 0},
 		{"error as flash", `func f(r *web.Request, err error) { inertia.Flash(r, "error", err.Error()) }`, 1, 0},
-		{"English field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{"Taken."}}}} }`, 1, 0},
-		{"keyed field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{i18n.Msg("demo.saved")}}}} }`, 0, 0},
-		{"relayed field error", `func f(err error) error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{err.Error()}}}} }`, 0, 0},
-		{"translated flash", `func f(r *web.Request) { inertia.Flash(r, "status", i18n.T(r, "demo.saved")) }`, 0, 0},
+		{"translated flash", `func f(r *web.Request) { inertia.Flash(r, "status", lang.Get(r, "Saved.")) }`, 0, 0},
 		{"raw value", `func f(r *web.Request, link string) { inertia.Flash(r, "invite_link", link) }`, 0, 0},
-		{"keyed flash", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.saved") }`, 0, 0},
-		{"unknown key", `func f(r *web.Request) { i18n.Flash(r, "status", "demo.gone") }`, 0, 1},
-		{"unknown key in T", `func f(r *web.Request) string { return i18n.T(r, "demo.gone") }`, 0, 1},
-		{"unknown key in stored text", `func f() i18n.Text { return i18n.Key("demo.gone") }`, 0, 1},
-		{"unknown fill name in stored text", `func f() i18n.Text { return i18n.Key("demo.failed", "reason", "x") }`, 0, 1},
-		{"filled key", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "detail", err.Error()) }`, 0, 0},
-		{"unknown fill name", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "demo.failed", "reason", err.Error()) }`, 0, 1},
-		{"odd fill", `func f(r *web.Request) { i18n.Flash(r, "error", "demo.failed", "detail") }`, 0, 1},
+		{"helper flash", `func f(r *web.Request) { i18n.Flash(r, "status", "Saved.") }`, 0, 0},
+		{"field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{"Saved."}}}} }`, 0, 0},
+		{"untranslated field error", `func f() error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{"Taken."}}}} }`, 0, 1},
+		{"relayed field error", `func f(err error) error { return &web.InputError{Fields: validation.Errors{{Field: "name", Messages: []string{err.Error()}}}} }`, 0, 0},
+		{"untranslated rule message", `func f() rule.Rule { return rule.Required.Message("Taken.") }`, 0, 1},
+		{"untranslated flash", `func f(r *web.Request) { i18n.Flash(r, "status", "Gone.") }`, 0, 1},
+		{"untranslated lang.Get", `func f(r *web.Request) string { return lang.Get(r, "Gone.") }`, 0, 1},
+		{"untranslated stored text", `func f() i18n.Text { return i18n.Key("Gone.") }`, 0, 1},
+		{"unknown fill name in stored text", `func f() i18n.Text { return i18n.Key("Failed: :detail", "reason", "x") }`, 0, 1},
+		{"filled text", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "Failed: :detail", "detail", err.Error()) }`, 0, 0},
+		{"unknown fill name", `func f(r *web.Request, err error) { i18n.Flash(r, "error", "Failed: :detail", "reason", err.Error()) }`, 0, 1},
+		{"odd fill", `func f(r *web.Request) { i18n.Flash(r, "error", "Failed: :detail", "detail") }`, 0, 1},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -103,12 +112,12 @@ func TestI18nChecksCatchStrayCopy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			keyIssues, err := scanKeys(token.NewFileSet(), "handlers/demo/demo.go", src, catalog)
+			textIssues, err := scanTexts(token.NewFileSet(), "handlers/demo/demo.go", src, catalogs)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(copyIssues) != c.copy || len(keyIssues) != c.keys {
-				t.Fatalf("got copy %v and keys %v, want %d and %d", copyIssues, keyIssues, c.copy, c.keys)
+			if len(copyIssues) != c.copy || len(textIssues) != c.texts {
+				t.Fatalf("got copy %v and texts %v, want %d and %d", copyIssues, textIssues, c.copy, c.texts)
 			}
 		})
 	}
@@ -149,10 +158,9 @@ func walkGo(t *testing.T, root string, withTests bool, visit func(rel string, sr
 }
 
 // scanCopy reports inertia.Flash messages and web.Invalid errors built from
-// string literals, flashes that are a bare err.Error(), and field-error
-// Messages written as literals. Literals inside i18n calls are keys, so they
-// don't count. A field error may relay err.Error() from a plugin, which has no
-// catalog of its own.
+// string literals that skip translation, and flashes that are a bare
+// err.Error(). Literals inside lang and i18n calls are translated, so they
+// don't count.
 func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 	file, err := parser.ParseFile(fset, rel, src, 0)
 	if err != nil {
@@ -161,14 +169,10 @@ func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 	f := scannedFile{fset: fset, file: file, rel: rel}
 	inertiaName, hasInertia := f.importName("go.laravel.com/inertia")
 	webName, hasWeb := f.importName("go.laravel.com/web")
-	i18nName, _ := f.importName("app/internal/i18n")
+	translators := translatorNames(f)
 
 	var issues []string
 	ast.Inspect(file, func(n ast.Node) bool {
-		if kv, ok := n.(*ast.KeyValueExpr); ok && exprName(kv.Key) == "Messages" && hasLiteral(kv.Value, i18nName) {
-			issues = append(issues, fmt.Sprintf("%s:%d: field error Messages", rel, fset.Position(kv.Pos()).Line))
-			return true
-		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
@@ -187,12 +191,22 @@ func scanCopy(fset *token.FileSet, rel string, src []byte) ([]string, error) {
 		default:
 			return true
 		}
-		if hasLiteral(msg, i18nName) {
+		if hasLiteral(msg, translators) {
 			issues = append(issues, fmt.Sprintf("%s:%d: %s.%s", rel, fset.Position(call.Pos()).Line, pkg, fn))
 		}
 		return true
 	})
 	return issues, nil
+}
+
+func translatorNames(f scannedFile) map[string]bool {
+	names := map[string]bool{}
+	for _, path := range []string{"go.laravel.com/lang", "app/internal/i18n"} {
+		if name, ok := f.importName(path); ok {
+			names[name] = true
+		}
+	}
+	return names
 }
 
 func isErrorCall(e ast.Expr) bool {
@@ -204,11 +218,11 @@ func isErrorCall(e ast.Expr) bool {
 	return ok && sel.Sel.Name == "Error"
 }
 
-func hasLiteral(e ast.Expr, i18nName string) bool {
+func hasLiteral(e ast.Expr, translators map[string]bool) bool {
 	found := false
 	ast.Inspect(e, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok {
-			if pkg, _ := selector(call); pkg == i18nName {
+			if pkg, _ := selector(call); translators[pkg] {
 				return false
 			}
 		}
@@ -220,76 +234,115 @@ func hasLiteral(e ast.Expr, i18nName string) bool {
 	return found
 }
 
-// keyArg is where each i18n function takes its key; fill pairs follow it.
-var keyArg = map[string]int{"Msg": 0, "En": 0, "Key": 0, "NewError": 0, "T": 1, "Flash": 2, "Invalid": 2}
+// textArg is where each translating function takes its text; fill pairs
+// follow it.
+var textArg = map[string]map[string]int{
+	"go.laravel.com/lang": {"Get": 1},
+	"app/internal/i18n":   {"En": 0, "Key": 0, "NewError": 0, "Flash": 2, "Invalid": 2},
+}
 
-var placeholder = regexp.MustCompile(`\{(\w+)\}`)
+var placeholder = regexp.MustCompile(`:([a-z_]+)`)
 
-func scanKeys(fset *token.FileSet, rel string, src []byte, catalog map[string]string) ([]string, error) {
+// scanTexts checks the text of each translating call, each rule's
+// .Message("...") and each literal field-error message (which the error
+// Render hook translates) against catalogs.
+func scanTexts(fset *token.FileSet, rel string, src []byte, catalogs map[string]map[string]string) ([]string, error) {
 	file, err := parser.ParseFile(fset, rel, src, 0)
 	if err != nil {
 		return nil, err
 	}
-	i18nName, ok := scannedFile{file: file}.importName("app/internal/i18n")
-	if !ok {
-		return nil, nil
+	f := scannedFile{fset: fset, file: file, rel: rel}
+	funcs := map[string]map[string]int{}
+	for path, fns := range textArg {
+		if name, ok := f.importName(path); ok {
+			funcs[name] = fns
+		}
 	}
+	_, hasValidation := f.importName("go.laravel.com/validation/rule")
 
 	var issues []string
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
+	check := func(pos token.Pos, text string, fills []ast.Expr) {
+		where := fmt.Sprintf("%s:%d: ", rel, fset.Position(pos).Line)
+		for name, catalog := range catalogs {
+			if _, ok := catalog[text]; !ok {
+				issues = append(issues, where+strconv.Quote(text)+" is not translated in lang/"+name)
+			}
 		}
-		pkg, fn := selector(call)
-		at, known := keyArg[fn]
-		if pkg != i18nName || !known || len(call.Args) <= at || call.Ellipsis.IsValid() {
-			return true
-		}
-		key, ok := stringLit(call.Args[at])
-		if !ok {
-			return true
-		}
-		where := fmt.Sprintf("%s:%d: ", rel, fset.Position(call.Pos()).Line)
-		english, ok := catalog[key]
-		if !ok {
-			issues = append(issues, where+strconv.Quote(key)+" is not in lang/en.json")
-			return true
-		}
-		fills := call.Args[at+1:]
 		if len(fills)%2 != 0 {
-			issues = append(issues, where+strconv.Quote(key)+" has a fill name without a value")
-			return true
+			issues = append(issues, where+strconv.Quote(text)+" has a fill name without a value")
+			return
 		}
 		names := map[string]bool{}
-		for _, m := range placeholder.FindAllStringSubmatch(english, -1) {
+		for _, m := range placeholder.FindAllStringSubmatch(text, -1) {
 			names[m[1]] = true
 		}
 		for i := 0; i < len(fills); i += 2 {
 			if name, ok := stringLit(fills[i]); ok && !names[name] {
-				issues = append(issues, where+strconv.Quote(key)+" has no {"+name+"} placeholder")
+				issues = append(issues, where+strconv.Quote(text)+" has no :"+name+" placeholder")
 			}
+		}
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if kv, ok := n.(*ast.KeyValueExpr); ok && exprName(kv.Key) == "Messages" {
+			if list, ok := kv.Value.(*ast.CompositeLit); ok {
+				for _, el := range list.Elts {
+					if text, ok := stringLit(el); ok {
+						check(el.Pos(), text, nil)
+					}
+				}
+			}
+			return true
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok || call.Ellipsis.IsValid() {
+			return true
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok && hasValidation && sel.Sel.Name == "Message" && len(call.Args) == 1 {
+			if text, ok := stringLit(call.Args[0]); ok {
+				check(call.Pos(), text, nil)
+			}
+			return true
+		}
+		pkg, fn := selector(call)
+		at, known := funcs[pkg][fn]
+		if !known || len(call.Args) <= at {
+			return true
+		}
+		if text, ok := stringLit(call.Args[at]); ok {
+			check(call.Pos(), text, call.Args[at+1:])
 		}
 		return true
 	})
 	return issues, nil
 }
 
-// readCatalog reads lang/en.json: key -> English text.
-func readCatalog(t *testing.T, path string) map[string]string {
+// readCatalogs reads every lang/*.json: file name -> English text ->
+// translation. Plural entries count as translated.
+func readCatalogs(t *testing.T, dir string) map[string]map[string]string {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no lang files in %s: %v", dir, err)
 	}
-	var catalog map[string]string
-	if err := json.Unmarshal(raw, &catalog); err != nil {
-		t.Fatalf("%s: %v", path, err)
+	catalogs := map[string]map[string]string{}
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var entries map[string]any
+		if err := json.Unmarshal(raw, &entries); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		catalog := map[string]string{}
+		for text, entry := range entries {
+			if s, ok := entry.(string); !ok || s != "" {
+				catalog[text], _ = entry.(string)
+			}
+		}
+		catalogs[filepath.Base(path)] = catalog
 	}
-	if len(catalog) == 0 {
-		t.Fatalf("no messages in %s", path)
-	}
-	return catalog
+	return catalogs
 }
 
 func selector(call *ast.CallExpr) (pkg, fn string) {

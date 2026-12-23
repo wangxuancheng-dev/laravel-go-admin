@@ -1,6 +1,7 @@
 package wecom_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -17,7 +18,7 @@ const webhook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc-123"
 
 type alert struct{ title, text string }
 
-func (a alert) Messages(notification.Routes) (notification.Messages, error) {
+func (a alert) Messages(context.Context, notification.Routes) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{wecom.BotMessage{Title: a.title, Text: a.text}}}, nil
 }
 

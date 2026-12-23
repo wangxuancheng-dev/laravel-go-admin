@@ -27,11 +27,11 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &role); err != nil {
 		if db.IsUniqueViolation(err) {
-			i18n.Flash(r, "error", "articles.restore_slug_taken")
+			i18n.Flash(r, "error", "Can't restore: that slug is already in use.")
 			return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 		}
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "roles.restored")
+	i18n.Flash(r, "status", "Role restored.")
 	return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 }

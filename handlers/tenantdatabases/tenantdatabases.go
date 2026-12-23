@@ -46,20 +46,20 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		return i18n.Invalid(r, "database_url", "tenants.operation_busy")
+		return i18n.Invalid(r, "database_url", "Another operation on this tenant hasn't finished yet.")
 	}
 
 	err = tenants.ChangeDatabase(r, &tenant, form.DatabaseURL)
 	if errors.Is(err, tenants.ErrUnusableDatabase) {
 		slog.WarnContext(r, "Tenant database change refused.", "tenant", tenant.Code, "error", err)
-		return i18n.Invalid(r, "database_url", "tenants.db_unusable_target")
+		return i18n.Invalid(r, "database_url", "That database can't be reached or holds no tenant schema. The details are in the server log.")
 	}
 	if errors.Is(err, tenants.ErrDatabaseInUse) {
-		return i18n.Invalid(r, "database_url", "tenants.database_taken")
+		return i18n.Invalid(r, "database_url", "That database is already used by another tenant or the platform.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tenants.database_changed")
+	i18n.Flash(r, "status", "Tenant database changed.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

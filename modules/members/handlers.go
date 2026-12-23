@@ -41,19 +41,19 @@ type Form struct {
 
 func (f *Form) Rules() validation.Rules {
 	fields := []validation.FieldRules{
-		rule.Field(&f.Name, rule.Required.Message(i18n.Msg("validation.name_required")), rule.Max(120).Message(i18n.Msg("validation.name_max"))),
+		rule.Field(&f.Name, rule.Required.Message("Name is required."), rule.Max(120).Message("Name must not be greater than 120 characters.")),
 		rule.Field(&f.Phone, rule.Max(32)),
-		rule.Field(&f.Email, rule.Max(255).Message(i18n.Msg("validation.email_max")), rule.Email.Message(i18n.Msg("validation.email_invalid"))),
+		rule.Field(&f.Email, rule.Max(255).Message("Email must not be greater than 255 characters."), rule.Email.Message("Enter a valid email.")),
 		rule.Field(&f.Note, rule.Max(500)),
 		rule.Field(&f.Status, rule.Required, rule.In(StatusActive, StatusDisabled)),
-		rule.Field(&f.Password, rule.Max(255).Message(i18n.Msg("validation.password_max"))),
+		rule.Field(&f.Password, rule.Max(255).Message("Password must not be greater than 255 characters.")),
 	}
 	if strings.TrimSpace(f.Email) != "" {
 		fields = append(fields, rule.Field(&f.Email, emailUnique(f.memberID)))
 	}
 	if f.Password != "" {
 		fields = append(fields,
-			rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required"))),
+			rule.Field(&f.Email, rule.Required.Message("Email is required.")),
 			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password),
 		)
 	}
@@ -95,14 +95,14 @@ func Index(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Form]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if _, err := create(r, &form); errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "name", "members.plan_limit_upgrade")
+		return i18n.Invalid(r, "name", "Your plan's limit is reached. Upgrade to add more.")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.created")
+	i18n.Flash(r, "status", "Member created.")
 	return web.RedirectRoute("members.index")
 }
 
@@ -113,12 +113,12 @@ func Update(r *web.Request) *web.Response {
 	}
 	form := Form{memberID: row.ID}
 	if err := r.ValidateInto(&form); err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.updated")
+	i18n.Flash(r, "status", "Member updated.")
 	return web.RedirectRoute("members.index")
 }
 
@@ -130,6 +130,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := destroy(r, &row); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.deleted")
+	i18n.Flash(r, "status", "Member deleted.")
 	return web.RedirectRoute("members.index")
 }

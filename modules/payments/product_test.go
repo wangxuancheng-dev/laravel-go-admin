@@ -1,9 +1,14 @@
-package payments
+package payments_test
 
-import "testing"
+import (
+	"testing"
+
+	"app/modules/payments"
+	"app/tests"
+)
 
 func TestAssertMajorInRange(t *testing.T) {
-	t.Parallel()
+	ctx := tests.New(t).Context()
 	for _, tc := range []struct {
 		name            string
 		min, max, major int64
@@ -25,8 +30,8 @@ func TestAssertMajorInRange(t *testing.T) {
 		{"overflow with a minimum", 5, 0, 92233720368547759, 100, "Amount must be between 5 and 92233720368547758."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			product := Product{MinAmount: tc.min, MaxAmount: tc.max, AmountScale: tc.scale}
-			err := AssertMajorInRange(product, tc.major)
+			product := payments.Product{MinAmount: tc.min, MaxAmount: tc.max, AmountScale: tc.scale}
+			err := payments.AssertMajorInRange(ctx, product, tc.major)
 			if (err == nil) != (tc.wantErr == "") || (err != nil && err.Error() != tc.wantErr) {
 				t.Fatalf("AssertMajorInRange(%d) = %v, want %q", tc.major, err, tc.wantErr)
 			}

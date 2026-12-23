@@ -423,7 +423,7 @@ func (o oncall) SMSRoute() sms.Route { return sms.Route{Phone: o.phone} }
 
 type alert struct{ title, body string }
 
-func (a alert) Messages(notification.Routes) (notification.Messages, error) {
+func (a alert) Messages(context.Context, notification.Routes) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{sms.Alert(a.title, a.body)}}, nil
 }
 
@@ -449,7 +449,7 @@ func TestAlertsGoThroughTheNotificationChannelWithTheAlertTemplate(t *testing.T)
 
 type oncallAlert struct{}
 
-func (oncallAlert) Messages(oncall) (notification.Messages, error) {
+func (oncallAlert) Messages(context.Context, oncall) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{sms.Alert("Hi", "there")}}, nil
 }
 

@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/url"
 	"strconv"
 	"testing"
@@ -18,7 +17,6 @@ import (
 	"app/actions"
 	"app/database/factories"
 	"app/events"
-	"app/internal/i18n"
 	"app/internal/totp"
 	"app/listeners"
 	"app/mails"
@@ -350,7 +348,7 @@ func TestATrashedUsersEmailStaysTheirsUntilRestored(t *testing.T) {
 		"name": {"Taken"}, "email": {"demo@example.com"}, "password": {"Secret123"},
 	}).AssertInvalid("email")
 	as.Post(path+"/restore", url.Values{}).AssertRedirect("/users?trash=1").
-		AssertFlash("status", i18n.T(context.Background(), "users.restored")).
+		AssertFlash("status", "User restored.").
 		AssertFlashMissing("error")
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "email": "demo@example.com", "deleted_at": nil})
 	client.AssertDatabaseMissing("users", db.Values{"name": "Taken"})

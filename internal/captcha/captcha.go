@@ -150,7 +150,7 @@ func Verify(ctx context.Context, cfg Config, token, remoteIP string) error {
 
 var (
 	// ErrFailed is returned when the provider rejects the token.
-	ErrFailed = i18n.NewError("auth.captcha_failed")
+	ErrFailed = i18n.NewError("Captcha verification failed.")
 	// ErrUnavailable is returned when the provider can't be asked; the cause is logged.
-	ErrUnavailable = i18n.NewError("auth.captcha_unavailable")
+	ErrUnavailable = i18n.NewError("The captcha couldn't be checked right now. Please try again.")
 )

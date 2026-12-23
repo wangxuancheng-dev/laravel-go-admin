@@ -69,18 +69,18 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		return i18n.Invalid(r, "bucket", "tenants.operation_busy")
+		return i18n.Invalid(r, "bucket", "Another operation on this tenant hasn't finished yet.")
 	}
 
 	err = tenants.ChangeStorage(r, &tenant, form.config())
 	if errors.Is(err, tenants.ErrUnusableStorage) {
 		slog.WarnContext(r, "Tenant storage change refused.", "tenant", tenant.Code, "error", err)
-		return i18n.Invalid(r, "bucket", "tenants.storage_unreachable")
+		return i18n.Invalid(r, "bucket", "That storage can't be reached. The details are in the server log.")
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tenants.storage_saved")
+	i18n.Flash(r, "status", "Tenant storage saved. Run migrate storage to copy existing files.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -98,13 +98,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		i18n.Flash(r, "error", "tenants.operation_busy")
+		i18n.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err := tenants.ClearStorage(r, &tenant); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tenants.storage_cleared")
+	i18n.Flash(r, "status", "Tenant storage cleared; shared platform disks are used again.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -121,12 +121,12 @@ func Probe(r *web.Request) *web.Response {
 	err = tenants.ProbeStorage(r, tenant.ID, form.config())
 	if errors.Is(err, tenants.ErrUnusableStorage) {
 		slog.WarnContext(r, "Tenant storage probe failed.", "tenant", tenant.Code, "error", err)
-		i18n.Flash(r, "error", "tenants.storage_unreachable")
+		i18n.Flash(r, "error", "That storage can't be reached. The details are in the server log.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tenants.storage_ok")
+	i18n.Flash(r, "status", "Storage answered; read and write succeeded.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }

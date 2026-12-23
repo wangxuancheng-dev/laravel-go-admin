@@ -21,20 +21,20 @@ import (
 func TenantShow(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	accounts := []Account{}
 	rows := []entryRow{}
 	if tenant.IsServing() {
 		ctx, enterErr := tenancy.Enter(r, tenant)
 		if enterErr != nil {
-			i18n.Flash(r, "error", "wallet.tenant_db_unavailable")
+			i18n.Flash(r, "error", "Could not open the tenant database.")
 			return web.Redirect(tenancy.Path(r, "/tenants/"+strconv.FormatInt(tenant.ID, 10)))
 		}
 		var listErr error
 		accounts, rows, listErr = loadLedger(ctx)
 		if listErr != nil {
-			return i18n.Fail(r, listErr)
+			return web.Fail(listErr)
 		}
 	}
 	deposits, err := model.Query[DepositRequest]().
@@ -43,7 +43,7 @@ func TenantShow(r *web.Request) *web.Response {
 		Limit(50).
 		Get(r)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	withdrawals, err := model.Query[WithdrawalRequest]().
 		Where("tenant_id", "=", tenant.ID).
@@ -51,7 +51,7 @@ func TenantShow(r *web.Request) *web.Response {
 		Limit(50).
 		Get(r)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	return inertia.Render("platform/tenants/Wallet", inertia.Props{
 		"tenant":      map[string]any{"id": tenant.ID, "code": tenant.Code, "name": tenant.Name, "status": tenant.Status},
@@ -85,20 +85,20 @@ func (f *adjustForm) Rules() validation.Rules {
 func TenantAdjustStore(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	path := tenancy.Path(r, "/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/wallet")
 	if !tenant.IsServing() {
-		i18n.Flash(r, "error", "wallet.tenant_not_ready")
+		i18n.Flash(r, "error", "Tenant wallet is only available while the tenant is ready.")
 		return web.Redirect(path)
 	}
 	form, err := r.Validate[adjustForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
-		i18n.Flash(r, "error", "wallet.tenant_db_unavailable")
+		i18n.Flash(r, "error", "Could not open the tenant database.")
 		return web.Redirect(path)
 	}
 	actor := ""
@@ -112,9 +112,9 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 		Kind: form.Kind, Currency: form.Currency, Scale: form.Scale,
 		Amount: form.Amount, Reason: form.Reason, Actor: actor,
 	}); err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "wallet.adjusted")
+	i18n.Flash(r, "status", "Wallet adjusted.")
 	return web.Redirect(path)
 }
 

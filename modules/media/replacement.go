@@ -34,7 +34,7 @@ func ReplacementStore(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.JSON(present(r, file))
 	}
-	i18n.Flash(r, "status", "media.replaced")
+	i18n.Flash(r, "status", "File replaced.")
 	return web.Back()
 }
 
@@ -69,13 +69,13 @@ func replaceFailed(r *web.Request, field string, err error) *web.Response {
 	case err == nil:
 		return nil
 	case errors.Is(err, errKindChanged):
-		return i18n.Invalid(r, field, "media.replace_kind")
+		return i18n.Invalid(r, field, "An image can only be replaced by an image, and other files by files that aren't images.")
 	case errors.Is(err, errDisallowedType):
-		return i18n.Invalid(r, field, "media.type_not_allowed")
+		return i18n.Invalid(r, field, "This file type is not allowed.")
 	case errors.Is(err, errTooLarge):
-		return i18n.Invalid(r, field, "media.too_large")
+		return i18n.Invalid(r, field, "The file is too large.")
 	case errors.Is(err, errStorageFull):
-		return i18n.Invalid(r, field, "media.storage_full")
+		return i18n.Invalid(r, field, "Your plan's storage is full. Delete files or upgrade the plan.")
 	}
 	return web.Fail(err)
 }

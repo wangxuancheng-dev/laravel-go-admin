@@ -29,7 +29,7 @@ func (t Throttle) Handle(r *web.Request, next web.Next) *web.Response {
 		case auth.ID(r) != "":
 			who = "user:" + auth.ID(r)
 		default:
-			who = "ip:" + r.IP()
+			who = "ip:" + r.IPNetwork()
 		}
 		m.By = Key(r, who)
 	}

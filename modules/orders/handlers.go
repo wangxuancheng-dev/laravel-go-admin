@@ -62,12 +62,12 @@ func Cancel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if order.Status != StatusPending {
-		i18n.Flash(r, "error", "orders.cancel_pending_only")
+		i18n.Flash(r, "error", "Only a pending order can be cancelled.")
 		return web.RedirectRoute("orders.index")
 	}
 	if err := cancel(r, &order); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "orders.cancelled")
+	i18n.Flash(r, "status", "Order cancelled.")
 	return web.RedirectRoute("orders.index")
 }

@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	wecomplugin "plugins/wecom"
+
 	"app/authz"
 	"app/internal/groupbot"
 	"app/internal/i18n"
@@ -17,7 +19,6 @@ import (
 	"app/modules/settings"
 	"app/notifications"
 	"app/oplog"
-	wecomplugin "plugins/wecom"
 )
 
 const (
@@ -117,7 +118,7 @@ func UpdateBot(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, botChanges(before), botChanges(after))
-	i18n.Flash(r, "status", "wecom.group_saved")
+	i18n.Flash(r, "status", "WeCom group saved.")
 	return redirectSettings(r)
 }
 
@@ -130,18 +131,18 @@ func StoreBotTest(r *web.Request) *web.Response {
 	}
 	groups := routes.All()
 	if len(groups) == 0 {
-		i18n.Flash(r, "error", "wecom.webhook_required")
+		i18n.Flash(r, "error", "Save a WeCom group webhook first.")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: botMessage("Test message", strings.TrimSpace(site+" can post to this group."))}
 	for _, route := range groups {
 		if err := notification.Send(r, notice, notification.Routes{wecomplugin.BotChannelName: route}); err != nil {
-			i18n.Flash(r, "error", "wecom.message_refused", "detail", err.Error())
+			i18n.Flash(r, "error", "WeCom refused the message: :detail", "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	i18n.Flash(r, "status", "integrations.test_message_sent")
+	i18n.Flash(r, "status", "Test message sent.")
 	return redirectSettings(r)
 }
 

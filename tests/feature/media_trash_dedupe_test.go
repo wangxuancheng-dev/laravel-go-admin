@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,7 +12,6 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/webtest"
 
-	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/modules/media"
 )
@@ -74,7 +72,7 @@ func TestUploadingTheSameBytesReusesTheFile(t *testing.T) {
 	first := newestMedia(t, ctx)
 	as.Upload("/media", nil, webtest.File{Field: "file", Name: "copy.txt", Content: content}).
 		AssertRedirect("/media").
-		AssertFlash("status", i18n.T(context.Background(), "media.already_in_library"))
+		AssertFlash("status", "This file is already in the library.")
 	if alive() != 1 {
 		t.Fatal("the same bytes again are not stored twice")
 	}

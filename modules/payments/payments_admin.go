@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -116,12 +118,12 @@ func RefundStore(r *web.Request) *web.Response {
 	}
 	if _, err := RefundPayment(r, in); err != nil {
 		if errors.Is(err, ErrRefundAmount) {
-			return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{i18n.T(r, "payments.refund_amount")}}}})
+			return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{lang.Get(r, "Enter an amount up to what is left to refund.")}}}})
 		}
-		i18n.Flash(r, "error", "payments.refund_failed", "detail", err.Error())
+		i18n.Flash(r, "error", "Refund failed: :detail", "detail", err.Error())
 		return web.Redirect(tenancyPath(r, "/payments"))
 	}
-	i18n.Flash(r, "status", "payments.refund_recorded")
+	i18n.Flash(r, "status", "Refund recorded.")
 	return web.Redirect(tenancyPath(r, "/payments"))
 }
 
@@ -141,12 +143,12 @@ func ReconcileStore(r *web.Request) *web.Response {
 	}
 	switch {
 	case result.Checked == 0:
-		i18n.Flash(r, "status", "payments.none_pending")
+		i18n.Flash(r, "status", "No pending payments to check.")
 	case result.Failed > 0:
-		i18n.Flash(r, "error", "payments.reconcile_partial",
+		i18n.Flash(r, "error", "Updated :updated of :checked pending payments; :failed could not be checked.",
 			"updated", formatInt64(int64(result.Updated)), "checked", formatInt64(int64(result.Checked)), "failed", formatInt64(int64(result.Failed)))
 	default:
-		i18n.Flash(r, "status", "payments.reconcile_done", "updated", formatInt64(int64(result.Updated)), "checked", formatInt64(int64(result.Checked)))
+		i18n.Flash(r, "status", "Updated :updated of :checked pending payments.", "updated", formatInt64(int64(result.Updated)), "checked", formatInt64(int64(result.Checked)))
 	}
 	return web.Redirect(tenancyPath(r, "/payments"))
 }
@@ -177,11 +179,11 @@ func StatementShow(r *web.Request) *web.Response {
 	}
 	from, err := parseStatementDay(r, day)
 	if err != nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{i18n.Msg("payments.day_format")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
 	}
 	result, err := MatchStatement(r, provider, module.PaymentReconcile{From: from, To: from})
 	if err != nil {
-		i18n.Flash(r, "error", "payments.statement_failed", "detail", err.Error())
+		i18n.Flash(r, "error", "Couldn't match the statement: :detail", "detail", err.Error())
 		return inertia.Render("admin/payments/Statement", props)
 	}
 	scale := DefaultAmountScale(provider)
@@ -197,10 +199,10 @@ func StatementStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if module.PaymentProviderNamed(form.Provider) == nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{i18n.Msg("payments.unknown_provider")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{"Unknown payment provider."}}}})
 	}
 	if _, err := parseStatementDay(r, form.Day); err != nil {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{i18n.Msg("payments.day_format")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
 	}
 	return web.Redirect(tenancyPath(r, "/payments/statements?provider="+form.Provider+"&day="+form.Day))
 }

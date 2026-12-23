@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/url"
 	"strconv"
 	"strings"
@@ -156,7 +155,7 @@ func TestPlatformTenantInvitesListAndRevoke(t *testing.T) {
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 	as := client.ActingAs(&admin)
 
-	shown := as.Post(path+"/invites", url.Values{}).AssertRedirect(path).AssertFlash("status", i18n.T(context.Background(), "invites.created"))
+	shown := as.Post(path+"/invites", url.Values{}).AssertRedirect(path).AssertFlash("status", "Invite link created.")
 	client.AssertDatabaseCount("tenant_invites", 1)
 	if link := shown.Flash[string]("invite_link"); !strings.Contains(link, "/register?invite=") {
 		t.Fatalf("invite link %q should point at registration", link)

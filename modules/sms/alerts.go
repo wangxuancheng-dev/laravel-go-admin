@@ -9,13 +9,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	smsplugin "plugins/sms"
+
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/notifications"
 	"app/oplog"
-	smsplugin "plugins/sms"
 )
 
 // KeyAlertPhone is the default number alerts are texted to; KeyAlertPhone +
@@ -152,7 +153,7 @@ func UpdateAlerts(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, alertChanges(before), alertChanges(after))
-	i18n.Flash(r, "status", "sms.alert_saved")
+	i18n.Flash(r, "status", "SMS alert number saved.")
 	return redirectSettings(r)
 }
 
@@ -165,18 +166,18 @@ func StoreAlertTest(r *web.Request) *web.Response {
 	}
 	phones := routes.All()
 	if len(phones) == 0 {
-		i18n.Flash(r, "error", "sms.alert_required")
+		i18n.Flash(r, "error", "Save an SMS alert number first.")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
 	notice := notifications.GroupNotice{Message: smsplugin.Alert("Test message", site)}
 	for _, route := range phones {
 		if err := notification.Send(r, notice, notification.Routes{smsplugin.ChannelName: route}); err != nil {
-			i18n.Flash(r, "error", "sms.gateway_refused", "detail", err.Error())
+			i18n.Flash(r, "error", "The gateway refused the text message: :detail", "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	i18n.Flash(r, "status", "integrations.test_message_sent")
+	i18n.Flash(r, "status", "Test message sent.")
 	return redirectSettings(r)
 }
 

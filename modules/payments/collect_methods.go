@@ -135,7 +135,7 @@ func CollectMethodUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	i18n.Flash(r, "status", "payments.collect_updated")
+	i18n.Flash(r, "status", "Collect methods updated.")
 	return web.Redirect(tenancyPath(r, "/payments/collect-methods"))
 }
 

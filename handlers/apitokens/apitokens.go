@@ -55,10 +55,10 @@ func Store(r *web.Request) *web.Response {
 
 	// The console's sign-in lockout and counter: tries here and on the login
 	// page add up.
-	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IP()}
+	throttle := loginsec.Throttle{Prefix: "login", Email: form.Email, IP: r.IPNetwork()}
 	if err := throttle.Check(r); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -69,19 +69,19 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		if actions.IsBadCredentials(err) {
 			throttle.Failed(r)
-			return i18n.Invalid(r, "email", "auth.credentials")
+			return i18n.Invalid(r, "email", "These credentials do not match our records.")
 		}
 		if actions.IsUnverifiedEmail(err) {
-			return i18n.Invalid(r, "email", "apitokens.verify_email")
+			return i18n.Invalid(r, "email", "Verify your email address before issuing an API token.")
 		}
 		if actions.IsInvalidOTP(err) {
-			return i18n.Invalid(r, "otp", "auth.code_invalid")
+			return i18n.Invalid(r, "otp", "The authentication code is invalid.")
 		}
 		if errors.Is(err, actions.ErrTwoFactorRequired) {
-			return i18n.Invalid(r, "otp", "apitokens.twofactor_required")
+			return i18n.Invalid(r, "otp", "Set up two-factor authentication in the console before issuing an API token.")
 		}
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("otp", i18n.Msg("auth.too_many_attempts")))
+			return web.Fail(tooMany.On("otp", "Too many attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -128,7 +128,7 @@ func StoreForSession(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Flash("api_token_plain", plain)
-	i18n.Flash(r, "status", "apitokens.created")
+	i18n.Flash(r, "status", "Personal access token created. Copy it now; it is shown once.")
 	_ = token
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
@@ -157,7 +157,7 @@ func DestroyOne(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	i18n.Flash(r, "status", "apitokens.revoked")
+	i18n.Flash(r, "status", "Token revoked.")
 	return web.Redirect(tenancy.Path(r, "/api-tokens"))
 }
 

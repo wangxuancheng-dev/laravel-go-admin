@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/db"
 	"go.laravel.com/middleware"
 	"go.laravel.com/web"
@@ -55,11 +57,14 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
 	// Resolve runs before the locale middleware, so the page reads it here.
 	loc := i18n.Detect(r)
-	page := "tenant.unavailable"
+	ctx := i18n.WithLocale(r, loc)
+	eyebrow, title, message := "Unavailable", "This workspace is temporarily unavailable",
+		"Access is paused right now. If you need it restored, contact the site administrator."
 	if tenant.Status == models.TenantPending {
-		page = "tenant.pending"
+		eyebrow, title, message = "Not ready yet", "This workspace is being prepared",
+			"Provisioning is still in progress. Please check back in a few minutes."
 	}
-	title, message := i18n.Key(page+".title").In(loc), i18n.Key(page+".message").In(loc)
+	title, message = lang.Get(ctx, title), lang.Get(ctx, message)
 	if r.ExpectsJSON() {
 		return web.JSON(map[string]any{
 			"message": message,
@@ -70,7 +75,7 @@ func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
 	return web.View("tenant_unavailable", map[string]any{
 		"Title":      title,
 		"Message":    message,
-		"Eyebrow":    i18n.Key(page + ".eyebrow").In(loc),
+		"Eyebrow":    lang.Get(ctx, eyebrow),
 		"Lang":       string(loc),
 		"TenantName": tenant.Name,
 		"TenantCode": tenant.Code,

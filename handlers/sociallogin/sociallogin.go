@@ -67,19 +67,19 @@ func Callback(r *web.Request) *web.Response {
 
 	user, err := findOrCreateUser(r, profile)
 	if errors.Is(err, errSignUpClosed) {
-		i18n.Flash(r, "error", "auth.social_no_account")
+		i18n.Flash(r, "error", "No account matches that sign-in, and registration is closed.")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, errUnverifiedLocal) {
-		i18n.Flash(r, "error", "auth.social_verify_email")
+		i18n.Flash(r, "error", "Verify that email (or sign in with your password) before linking a social account.")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, actions.ErrUserLimit) {
-		i18n.Flash(r, "error", "users.workspace_limit")
+		i18n.Flash(r, "error", "This workspace has reached its plan's user limit.")
 		return web.RedirectRoute("login")
 	}
 	if errors.Is(err, errProviderConflict) {
-		i18n.Flash(r, "error", "auth.social_email_linked")
+		i18n.Flash(r, "error", "That email is already linked to a different sign-in provider.")
 		return web.RedirectRoute("login")
 	}
 	if err != nil {
@@ -146,7 +146,7 @@ func unconfirmedEmail(profile *social.Profile) i18n.Text {
 			return message
 		}
 	}
-	return i18n.Key("auth.social_email_unconfirmed")
+	return i18n.Key("We couldn't confirm your email address.")
 }
 
 var (

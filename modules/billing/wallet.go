@@ -144,7 +144,7 @@ func checkoutWithWallet(r *web.Request, form CheckoutForm) *web.Response {
 		Key: key, Ref: "billing", Note: "Plan " + plan.Slug,
 	})
 	if errors.Is(err, wallet.ErrInsufficientBalance) {
-		return i18n.Invalid(r, "plan", "billing.wallet_insufficient")
+		return i18n.Invalid(r, "plan", "Wallet balance can't cover this plan.")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -165,7 +165,7 @@ func checkoutWithWallet(r *web.Request, form CheckoutForm) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "billing.wallet_renewed")
+	i18n.Flash(r, "status", "Plan renewed with wallet balance.")
 	return web.Redirect(tenancy.Path(r, "/billing"))
 }
 

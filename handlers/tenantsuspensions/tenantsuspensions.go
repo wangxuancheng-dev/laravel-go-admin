@@ -15,7 +15,7 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	return transition(r, models.TenantReady, models.TenantSuspended, "tenants.suspended")
+	return transition(r, models.TenantReady, models.TenantSuspended, "Tenant suspended.")
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -31,13 +31,13 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if busy {
-		i18n.Flash(r, "error", "tenants.operation_busy")
+		i18n.Flash(r, "error", "Another operation on this tenant hasn't finished yet.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
 	if _, err := tenants.Probe(r, tenant); errors.Is(err, tenants.ErrUnusableDatabase) {
 		slog.WarnContext(r, "Tenant resume refused; database probe failed.", "tenant", tenant.Code, "error", err)
-		i18n.Flash(r, "error", "tenants.db_unusable_resume")
+		i18n.Flash(r, "error", "The database can't be reached or holds no tenant schema. Fix it or probe again before resuming.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	if err != nil {
@@ -47,7 +47,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := tenants.SetStatus(r, &tenant, models.TenantReady); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "tenants.resumed")
+	i18n.Flash(r, "status", "Tenant resumed.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

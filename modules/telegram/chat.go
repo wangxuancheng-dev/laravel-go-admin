@@ -11,13 +11,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	telegramplugin "plugins/telegram"
+
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/notifications"
 	"app/oplog"
-	telegramplugin "plugins/telegram"
 )
 
 const (
@@ -197,7 +198,7 @@ func UpdateChat(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(form.chat().chats()) > 0 && form.Token == "" && !before.HasToken {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "token", Messages: []string{i18n.Msg("integrations.bot_token_required")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "token", Messages: []string{"Enter the bot token."}}}})
 	}
 	if err := saveChat(r, &form, scope); err != nil {
 		return web.Fail(err)
@@ -207,7 +208,7 @@ func UpdateChat(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, chatChanges(before), chatChanges(after))
-	i18n.Flash(r, "status", "telegram.chat_saved")
+	i18n.Flash(r, "status", "Telegram chat saved.")
 	return redirectSettings(r)
 }
 
@@ -220,7 +221,7 @@ func StoreChatTest(r *web.Request) *web.Response {
 	}
 	chats := routes.All()
 	if len(chats) == 0 {
-		i18n.Flash(r, "error", "telegram.chat_required")
+		i18n.Flash(r, "error", "Save a Telegram chat first.")
 		return redirectSettings(r)
 	}
 	site, _ := settings.Get(r, settings.KeySiteName, "")
@@ -228,11 +229,11 @@ func StoreChatTest(r *web.Request) *web.Response {
 	for _, route := range chats {
 		if err := notification.Send(r, notice, notification.Routes{telegramplugin.ChannelName: route}); err != nil {
 			id := route.(telegramplugin.Route).ChatID
-			i18n.Flash(r, "error", "telegram.message_refused", "chat", id, "detail", err.Error())
+			i18n.Flash(r, "error", "Telegram refused the message to :chat: :detail", "chat", id, "detail", err.Error())
 			return redirectSettings(r)
 		}
 	}
-	i18n.Flash(r, "status", "integrations.test_message_sent")
+	i18n.Flash(r, "status", "Test message sent.")
 	return redirectSettings(r)
 }
 

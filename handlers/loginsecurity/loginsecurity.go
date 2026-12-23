@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -48,7 +50,7 @@ func (f *PolicyForm) Rules() validation.Rules {
 func withinPlan(ctx context.Context, field validation.Field) error {
 	limit := logretention.MaxDays(ctx)
 	if n, ok := field.Number(); ok && n > float64(limit) {
-		return field.Fail(i18n.T(ctx, "auth.log_retention_max", "days", strconv.Itoa(limit)))
+		return field.Fail(lang.Get(ctx, "Your plan keeps logs for at most :days days.", "days", strconv.Itoa(limit)))
 	}
 	return nil
 }
@@ -115,7 +117,7 @@ func UpdatePolicy(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "login_security.saved")
+	i18n.Flash(r, "status", "Login security policy saved.")
 	return web.Redirect(tenancy.Path(r, "/login-security"))
 }
 
@@ -150,7 +152,7 @@ func StoreAllow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !loginsec.Covers(append(existing, form.CIDR), r.IP()) {
-		return i18n.Invalid(r, "cidr", "login_security.lockout_add", "ip", r.IP())
+		return i18n.Invalid(r, "cidr", "This would lock you out: allow your own address (:ip) first.", "ip", r.IP())
 	}
 	entry := models.IPAllowlistEntry{CIDR: strings.TrimSpace(form.CIDR)}
 	if form.Note != "" {
@@ -172,7 +174,7 @@ func DestroyAllow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(remaining) > 0 && !loginsec.Covers(remaining, r.IP()) {
-		return i18n.Invalid(r, "cidr", "login_security.lockout_remove", "ip", r.IP())
+		return i18n.Invalid(r, "cidr", "Removing this entry would lock you out (:ip).", "ip", r.IP())
 	}
 	if err := model.Delete(r, &entry); err != nil {
 		return web.Fail(err)

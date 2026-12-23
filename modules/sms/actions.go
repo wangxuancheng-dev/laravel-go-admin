@@ -6,14 +6,16 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/lang"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"app/internal/i18n"
-	"app/internal/tenancy"
 	smsplugin "plugins/sms"
+
+	"app/internal/tenancy"
 )
 
 const (
@@ -85,7 +87,7 @@ func sendCode(ctx context.Context, purpose, subject, phone string) error {
 func textCode(ctx context.Context, purpose, subject, phone string) *web.Response {
 	if err := sendCode(ctx, purpose, subject, phone); err != nil {
 		laravel.Report(ctx, err)
-		return web.Invalid("phone", i18n.T(ctx, "sms.send_failed"))
+		return web.Invalid("phone", lang.Get(ctx, "We couldn't send the text message. Try again in a few minutes."))
 	}
 
 	return nil
@@ -96,7 +98,7 @@ func textCode(ctx context.Context, purpose, subject, phone string) *web.Response
 // number is limited exactly like a registered one.
 func throttleSend(r *web.Request, phone string) *web.Response {
 	perPhone := tenancy.Key(r, "sms-send:"+phone)
-	perIP := tenancy.Key(r, "sms-send-ip:"+r.IP())
+	perIP := tenancy.Key(r, "sms-send-ip:"+r.IPNetwork())
 
 	if _, err := rate.Attempt(r, perPhone, rate.PerMinute(1), rate.PerHour(5)); err != nil {
 		return tooMany(r, err)
@@ -111,7 +113,7 @@ func throttleSend(r *web.Request, phone string) *web.Response {
 // throttleCheck limits wrong codes from one address, on top of the limit on
 // each code.
 func throttleCheck(r *web.Request, phone string) *web.Response {
-	key := tenancy.Key(r, "sms-check:"+phone+"|"+r.IP())
+	key := tenancy.Key(r, "sms-check:"+phone+"|"+r.IPNetwork())
 	if _, err := rate.Attempt(r, key, rate.PerMinute(10)); err != nil {
 		return tooMany(r, err)
 	}
@@ -121,7 +123,7 @@ func throttleCheck(r *web.Request, phone string) *web.Response {
 
 func tooMany(r *web.Request, err error) *web.Response {
 	if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return web.Fail(over.On("phone", i18n.T(r, "sms.too_many")))
+		return web.Fail(over.On("phone", lang.Get(r, "Too many text messages requested. Please try again later.")))
 	}
 
 	return web.Fail(err)

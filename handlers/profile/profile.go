@@ -118,7 +118,7 @@ func Update(r *web.Request) *web.Response {
 	// Email and password are how the account is recovered, so changing either
 	// takes the current password, not just a live session.
 	if (emailChanged || form.Password != "") && !hash.Check(form.CurrentPassword, user.Password) {
-		return i18n.Invalid(r, "current_password", "profile.current_password")
+		return i18n.Invalid(r, "current_password", "Enter your current password to change your email or password.")
 	}
 	values := db.Values{"name": form.Name, "email": form.Email}
 	if emailChanged {
@@ -159,7 +159,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	i18n.Flash(r, "status", "profile.updated")
+	i18n.Flash(r, "status", "Profile updated.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -171,7 +171,7 @@ func DestroyOtherSessions(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "profile.sessions_signed_out")
+	i18n.Flash(r, "status", "Other sessions have been signed out.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 

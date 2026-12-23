@@ -45,7 +45,7 @@ func scheduleReconcilePending(ctx context.Context) error {
 		if tenant := tenancy.From(ctx).Tenant; tenant != nil {
 			taskrun.NoteTenant(ctx, *tenant, started, date.Now(ctx), err, out)
 		} else {
-			taskrun.Write(ctx, i18n.Key("taskrun.platform").With("line", out))
+			taskrun.Write(ctx, i18n.Key("Platform: :line").With("line", out))
 		}
 		if err != nil {
 			return err
@@ -63,11 +63,11 @@ func scheduleReconcilePending(ctx context.Context) error {
 	if err := tenancy.EachTenant(ctx, note); err != nil {
 		return err
 	}
-	taskrun.Write(ctx, i18n.Key("taskrun.reconciled_across", "databases", strconv.Itoa(scopes)).With("line", reconciled(total)))
+	taskrun.Write(ctx, i18n.Key("Across :databases databases: :line", "databases", strconv.Itoa(scopes)).With("line", reconciled(total)))
 	return nil
 }
 
 func reconciled(res ReconcileResult) i18n.Text {
-	return i18n.Key("taskrun.reconciled",
+	return i18n.Key("Checked :checked, updated :updated, failed :failed.",
 		"checked", strconv.Itoa(res.Checked), "updated", strconv.Itoa(res.Updated), "failed", strconv.Itoa(res.Failed))
 }

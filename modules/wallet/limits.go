@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/internal/i18n"
 	"app/internal/tenancy"
 )
 
@@ -45,7 +44,7 @@ func createAmountLimits(ctx context.Context) error {
 // AssertRequestAmount compares whole currency units, before conversion to ledger units.
 func AssertRequestAmount(ctx context.Context, kind, currency string, scale, amount int64) error {
 	if scale < 1 || amount <= 0 || amount > math.MaxInt64/scale {
-		return inputError("amount", i18n.Msg("wallet.amount_invalid"))
+		return inputError("amount", "Enter a positive amount that fits the wallet balance.")
 	}
 	limit, err := model.Query[AmountLimit]().Where("currency", "=", strings.ToUpper(strings.TrimSpace(currency))).Where("scale", "=", scale).First(ctx)
 	if db.IsNotFound(err) {
@@ -64,7 +63,7 @@ func AssertRequestAmount(ctx context.Context, kind, currency string, scale, amou
 		return fmt.Errorf("wallet: unknown request kind %q", kind)
 	}
 	if amount < min || max > 0 && amount > max {
-		return inputError("amount", i18n.Msg("wallet.amount_out_of_limits"))
+		return inputError("amount", "Amount is outside the workspace limits.")
 	}
 	return nil
 }
@@ -95,20 +94,20 @@ func LimitStore(r *web.Request) *web.Response {
 	}
 	f, err := r.Validate[limitForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if f.DepositMax > 0 && f.DepositMax < f.DepositMin {
-		return i18n.Fail(r, inputError("deposit_max", i18n.Msg("wallet.max_below_min")))
+		return web.Fail(inputError("deposit_max", "Maximum cannot be less than minimum."))
 	}
 	if f.WithdrawalMax > 0 && f.WithdrawalMax < f.WithdrawalMin {
-		return i18n.Fail(r, inputError("withdrawal_max", i18n.Msg("wallet.max_below_min")))
+		return web.Fail(inputError("withdrawal_max", "Maximum cannot be less than minimum."))
 	}
 	_, err = model.Upsert(r, []AmountLimit{{
 		Currency: strings.ToUpper(strings.TrimSpace(f.Currency)), Scale: f.Scale,
 		DepositMin: f.DepositMin, DepositMax: f.DepositMax, WithdrawalMin: f.WithdrawalMin, WithdrawalMax: f.WithdrawalMax,
 	}}, []string{"currency", "scale"}, "deposit_min", "deposit_max", "withdrawal_min", "withdrawal_max")
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	return web.Redirect(tenancy.Path(r, "/wallet"))
 }

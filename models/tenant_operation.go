@@ -19,14 +19,22 @@ const (
 	OperationFailed    = "failed"
 )
 
-// OperationKinds lists every kind; each is labelled by operation.<kind> in
-// lang/en.json.
+// OperationKinds lists every kind, each labelled in OperationLabels.
 var OperationKinds = []string{
 	OperationMigrate,
 	OperationBackup,
 	OperationRestore,
 	OperationDelete,
 	OperationMigrateStorage,
+}
+
+// OperationLabels names each kind in messages, as English catalog text.
+var OperationLabels = map[string]string{
+	OperationMigrate:        "Migration",
+	OperationBackup:         "Backup",
+	OperationRestore:        "Restore",
+	OperationDelete:         "Deletion",
+	OperationMigrateStorage: "Storage migration",
 }
 
 // TenantOperation records one queued maintenance task on a tenant (platform

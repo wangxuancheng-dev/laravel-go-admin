@@ -27,6 +27,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := softdelete.ForceDelete(r, &role); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "roles.force_deleted")
+	i18n.Flash(r, "status", "Role permanently deleted.")
 	return web.Redirect(tenancy.Path(r, "/roles?trash=1"))
 }

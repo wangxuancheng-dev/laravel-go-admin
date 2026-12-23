@@ -71,14 +71,14 @@ func Store(r *web.Request) *web.Response {
 	}
 	needInvite := InviteRequired(r)
 	if needInvite && form.Invite == "" {
-		return i18n.Invalid(r, "invite", "registrations.invite_required")
+		return i18n.Invalid(r, "invite", "A valid invite is required.")
 	}
 
 	user, err := actions.CreateUser(r, actions.UserInput{
 		Name: form.Name, Email: form.Email, Password: form.Password, SkipVerify: true,
 	})
 	if errors.Is(err, actions.ErrUserLimit) {
-		return i18n.Invalid(r, "email", "users.workspace_limit")
+		return i18n.Invalid(r, "email", "This workspace has reached its plan's user limit.")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -91,7 +91,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		if !ok && needInvite {
 			_ = actions.ForceDeleteUser(r, &user)
-			return i18n.Invalid(r, "invite", "registrations.invite_required")
+			return i18n.Invalid(r, "invite", "A valid invite is required.")
 		}
 	}
 	events.Publish(r, events.UserCreated{UserID: user.ID, Email: user.Email, Name: user.Name})
@@ -101,7 +101,7 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	actions.StampSession(r)
 	_ = mails.SendVerificationLink(r, &user)
-	i18n.Flash(r, "status", "members.register_created")
+	i18n.Flash(r, "status", "Account created. Please verify your email.")
 	return web.RedirectRoute("verification.notice")
 }
 

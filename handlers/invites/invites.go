@@ -43,7 +43,7 @@ func Store(r *web.Request) *web.Response {
 			"id": invite.ID, "invite": code, "url": link, "tenant": tenant.Code, "expires_at": invite.ExpiresAt,
 		})
 	}
-	i18n.Flash(r, "status", "invites.created")
+	i18n.Flash(r, "status", "Invite link created.")
 	inertia.Flash(r, "invite_link", link)
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
@@ -64,7 +64,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &invite); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "invites.revoked")
+	i18n.Flash(r, "status", "Invite revoked.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 

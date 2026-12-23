@@ -34,18 +34,18 @@ type registerForm struct {
 
 func (f *registerForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Required.Message(i18n.Msg("validation.name_required")), rule.Max(120).Message(i18n.Msg("validation.name_max"))),
-		rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required")), rule.Email.Message(i18n.Msg("validation.email_invalid")), rule.Max(255).Message(i18n.Msg("validation.email_max")), emailUnique(0)),
-		rule.Field(&f.Password, rule.Required.Message(i18n.Msg("validation.password_required")), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message(i18n.Msg("validation.password_confirmed"))),
-		rule.Field(&f.Website, rule.Max(0).Message(i18n.Msg("validation.honeypot"))),
-		rule.Field(&f.CaptchaToken, rule.Max(2048).Message(i18n.Msg("validation.captcha_max"))),
+		rule.Field(&f.Name, rule.Required.Message("Name is required."), rule.Max(120).Message("Name must not be greater than 120 characters.")),
+		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email."), rule.Max(255).Message("Email must not be greater than 255 characters."), emailUnique(0)),
+		rule.Field(&f.Password, rule.Required.Message("Password is required."), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message("Password confirmation does not match.")),
+		rule.Field(&f.Website, rule.Max(0).Message("This field must be empty.")),
+		rule.Field(&f.CaptchaToken, rule.Max(2048).Message("Captcha token is too long.")),
 	)
 }
 
 func RegisterStore(r *web.Request) *web.Response {
 	form, err := r.Validate[registerForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if form.Website != "" {
 		return web.RedirectRoute("public.members.login")
@@ -59,7 +59,7 @@ func RegisterStore(r *web.Request) *web.Response {
 
 	member, err := register(r, form.Name, form.Email, form.Password)
 	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "email", "members.plan_limit")
+		return i18n.Invalid(r, "email", "This workspace has reached its plan's members limit.")
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -67,7 +67,7 @@ func RegisterStore(r *web.Request) *web.Response {
 	_ = SendVerificationLink(r, &member)
 	Login(r, &member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_register", "member_id": member.ID})
-	i18n.Flash(r, "status", "members.register_created")
+	i18n.Flash(r, "status", "Account created. Please verify your email.")
 	return web.RedirectRoute("public.members.verification.notice")
 }
 
@@ -90,7 +90,7 @@ func VerifyResend(r *web.Request) *web.Response {
 	if err := SendVerificationLink(r, m); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.verify_sent")
+	i18n.Flash(r, "status", "A new verification link has been sent.")
 	return web.RedirectRoute("public.members.verification.notice")
 }
 
@@ -99,9 +99,9 @@ func VerifyEmail(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	member, err := MarkEmailVerified(r, email, token)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	Login(r, member)
-	i18n.Flash(r, "status", "members.email_verified")
+	i18n.Flash(r, "status", "Your email address has been verified.")
 	return web.RedirectRoute("public.members.account")
 }

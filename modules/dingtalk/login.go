@@ -12,13 +12,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	dingtalkplugin "plugins/dingtalk"
+
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	dingtalkplugin "plugins/dingtalk"
 )
 
 const (
@@ -131,7 +132,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if form.ClientID != "" && form.ClientSecret == "" && (!before.HasSecret || before.ClientID != form.ClientID) {
-		return i18n.Fail(r, &web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{i18n.Msg("integrations.app_secret_required")}}}})
+		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "client_secret", Messages: []string{"Enter the app secret."}}}})
 	}
 	if err := saveLogin(r, &form); err != nil {
 		return web.Fail(err)
@@ -141,7 +142,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	i18n.Flash(r, "status", "dingtalk.login_saved")
+	i18n.Flash(r, "status", "DingTalk login saved.")
 	return redirectLoginSecurity(r)
 }
 
@@ -193,7 +194,7 @@ var workspaceLogin = module.LoginProvider{
 		if profile.Email == "" || corpID == "" {
 			return i18n.Text{}
 		}
-		return i18n.Key("dingtalk.org_untrusted", "org", corpID)
+		return i18n.Key("Your DingTalk organization (:org) isn't trusted here. Ask an administrator to add it.", "org", corpID)
 	},
 }
 

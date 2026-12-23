@@ -131,8 +131,8 @@ func (j DeliverWebhook) Failed(ctx context.Context, err error) error {
 		}
 		return actions.NotifyUsersWith(ctx, "webhooks.manage", notifications.Notice{
 			Type:  models.NotifyWebhookFailed,
-			Title: i18n.Key("notify.webhook_failed_title"),
-			Body:  i18n.Key("notify.webhook_failed_body", "event", j.Event, "url", endpoint.URL, "detail", err.Error()),
+			Title: i18n.Key("Webhook delivery failed"),
+			Body:  i18n.Key("The :event webhook to :url failed: :detail", "event", j.Event, "url", endpoint.URL, "detail", err.Error()),
 			Href:  "/webhooks",
 		})
 	})

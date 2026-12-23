@@ -9,7 +9,7 @@ import (
 	"app/internal/i18n"
 )
 
-// Locale stores the visitor's language on the request context for i18n.T.
+// Locale stores the visitor's language on the request context for lang.Get.
 type Locale struct{}
 
 func (Locale) Handle(r *web.Request, next web.Next) *web.Response {

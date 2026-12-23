@@ -147,7 +147,7 @@ func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
 	guest := client.NewBrowser()
 
 	guest.From("/login").Post("/sms/login/code", url.Values{"phone": {"138-0013-8000"}}).AssertRedirectBack().
-		AssertFlash("status", i18n.T(context.Background(), "sms.code_sent"))
+		AssertFlash("status", "If that number is registered, we've texted it a code.")
 	api.AssertSentCount(1)
 	code := lastCode(t, api)
 
@@ -164,7 +164,7 @@ func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
 	api := gateway(client)
 
 	client.NewBrowser().From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack().
-		AssertFlash("status", i18n.T(context.Background(), "sms.code_sent"))
+		AssertFlash("status", "If that number is registered, we've texted it a code.")
 	api.AssertNothingSent()
 
 	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {"123456"}}).AssertInvalid("code")
@@ -285,7 +285,7 @@ func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
 
 	guest.Put("/sms/password", url.Values{
 		"phone": {number}, "code": {code}, "password": {newSecret}, "password_confirmation": {newSecret},
-	}).AssertRedirect("/login").AssertFlash("status", i18n.T(context.Background(), "members.password_reset"))
+	}).AssertRedirect("/login").AssertFlash("status", "Your password has been reset.")
 
 	client.NewBrowser().Post("/login", url.Values{"email": {"admin@example.com"}, "password": {newSecret}}).AssertRedirect("/dashboard")
 	client.NewBrowser().Put("/sms/password", url.Values{
@@ -339,7 +339,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
-	acting.Post("/settings/sms/test", nil).AssertFlash("error", i18n.T(context.Background(), "sms.alert_required"))
+	acting.Post("/settings/sms/test", nil).AssertFlash("error", "Save an SMS alert number first.")
 
 	acting.Put("/settings/sms", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/settings")
 	client.AssertDatabaseHas("settings", db.Values{"key": sms.KeyAlertPhone, "value": e164Number})
@@ -359,7 +359,7 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 		t.Fatalf("sent %v", sent)
 	}
 
-	acting.Post("/settings/sms/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
+	acting.Post("/settings/sms/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(2)
 
 	acting.Put("/settings/sms", url.Values{"phone": {""}}).AssertRedirect("/settings")

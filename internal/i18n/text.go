@@ -1,16 +1,20 @@
 package i18n
 
 import (
+	"context"
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
+
+	"go.laravel.com/lang"
 )
 
 // Text is server copy kept to be read later, such as a notification. It holds
-// a catalog key and its fills rather than one language's sentence, so each
-// reader sees it in their own language. Literal is text a person wrote (an
+// its English text (Key, translated by lang/<code>.json) and fills rather than
+// one language's sentence, so each reader sees it in their own language. Literal is text a person wrote (an
 // announcement's title), shown as written in every language.
 type Text struct {
 	Key     string          `json:"key,omitempty"`
@@ -18,8 +22,8 @@ type Text struct {
 	Literal string          `json:"text,omitempty"`
 }
 
-// Key is the catalog text for key, with each kv pair filling a {placeholder}
-// with a value shown as given.
+// Key is English text to translate when shown, with each kv pair filling a
+// :placeholder with a value shown as given.
 func Key(key string, kv ...string) Text {
 	t := Text{Key: key}
 	for i := 0; i+1 < len(kv); i += 2 {
@@ -43,21 +47,17 @@ func (t Text) With(name string, fill Text) Text {
 	return t
 }
 
-// In renders t in loc, falling back to English where loc has no translation.
-func (t Text) In(loc Locale) string {
+// In renders t in ctx's language, falling back to English where it has no
+// translation.
+func (t Text) In(ctx context.Context) string {
 	if t.Key == "" {
 		return t.Literal
 	}
-	text := lookup(loc, t.Key)
-	if len(t.Fill) == 0 {
-		return text
-	}
-	// One pass, so a filled value that contains "{name}" stays as written.
-	pairs := make([]string, 0, len(t.Fill)*2)
+	kv := make([]any, 0, len(t.Fill)*2)
 	for name, fill := range t.Fill {
-		pairs = append(pairs, "{"+name+"}", fill.In(loc))
+		kv = append(kv, name, fill.In(ctx))
 	}
-	return strings.NewReplacer(pairs...).Replace(text)
+	return lang.Get(ctx, t.Key, kv...)
 }
 
 // IsZero reports whether t holds nothing.
@@ -65,9 +65,18 @@ func (t Text) IsZero() bool {
 	return t.Key == "" && t.Literal == ""
 }
 
-// String is t in English.
+// String is t in English, for logs and errors that have no context.
 func (t Text) String() string {
-	return t.In(English)
+	if t.Key == "" {
+		return t.Literal
+	}
+	// Longest name first, so :name is not read as :n followed by "ame".
+	names := slices.SortedFunc(maps.Keys(t.Fill), func(a, b string) int { return len(b) - len(a) })
+	pairs := make([]string, 0, len(names)*2)
+	for _, name := range names {
+		pairs = append(pairs, ":"+name, t.Fill[name].String())
+	}
+	return strings.NewReplacer(pairs...).Replace(t.Key)
 }
 
 // Value stores Text as JSON.
@@ -95,11 +104,11 @@ func (t *Text) Scan(src any) error {
 // scheduled task's output. It is stored as a JSON array.
 type Lines []Text
 
-// In renders l in loc, one line per entry.
-func (l Lines) In(loc Locale) string {
+// In renders l in ctx's language, one line per entry.
+func (l Lines) In(ctx context.Context) string {
 	out := make([]string, len(l))
 	for i, line := range l {
-		out[i] = line.In(loc)
+		out[i] = line.In(ctx)
 	}
 	return strings.Join(out, "\n")
 }
@@ -146,7 +155,7 @@ type Error struct {
 	Text Text
 }
 
-// NewError is an Error with the catalog text for key and its fills.
+// NewError is an Error with English text to translate and its fills.
 func NewError(key string, kv ...string) error {
 	return &Error{Text: Key(key, kv...)}
 }

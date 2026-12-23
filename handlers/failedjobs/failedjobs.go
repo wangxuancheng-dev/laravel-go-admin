@@ -133,7 +133,7 @@ func Retry(r *web.Request) *web.Response {
 	if err := queue.Retry(r, job); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "failedjobs.retry_queued")
+	i18n.Flash(r, "status", "Failed job queued for retry.")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }
 
@@ -153,6 +153,6 @@ func Destroy(r *web.Request) *web.Response {
 	if _, err := store.Forget(r, job.ID); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "failedjobs.discarded")
+	i18n.Flash(r, "status", "Failed job discarded.")
 	return web.Redirect(tenancy.Path(r, "/failed-jobs"))
 }

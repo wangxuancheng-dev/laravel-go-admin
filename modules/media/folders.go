@@ -41,11 +41,11 @@ func FolderStore(r *web.Request) *web.Response {
 	}
 	folder := MediaFolder{Name: strings.TrimSpace(form.Name)}
 	if err := saveFolder(r, &folder, nil); errors.Is(err, errFolderTaken) {
-		return i18n.Invalid(r, "name", "media.folder_taken")
+		return i18n.Invalid(r, "name", "A folder with this name already exists.")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "media.folder_created")
+	i18n.Flash(r, "status", "Folder created.")
 	return web.Back()
 }
 
@@ -59,11 +59,11 @@ func FolderUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := saveFolder(r, &folder, db.Values{"name": strings.TrimSpace(form.Name)}); errors.Is(err, errFolderTaken) {
-		return i18n.Invalid(r, "name", "media.folder_taken")
+		return i18n.Invalid(r, "name", "A folder with this name already exists.")
 	} else if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "media.folder_renamed")
+	i18n.Flash(r, "status", "Folder renamed.")
 	return web.Back()
 }
 
@@ -82,7 +82,7 @@ func FolderDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "media.folder_deleted")
+	i18n.Flash(r, "status", "Folder deleted. Its files are now in no folder.")
 	return web.RedirectRoute("media.index")
 }
 

@@ -68,7 +68,7 @@ func queueExport(r *web.Request, kind string, job func(exportID int64) any) *web
 	if _, err := tenancy.Dispatch(r, job(exp.ID)); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "exports.queued")
+	i18n.Flash(r, "status", "Export queued. You will be notified when it is ready.")
 	return web.Redirect(tenancy.Path(r, "/exports"))
 }
 

@@ -10,13 +10,14 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	wecomplugin "plugins/wecom"
+
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	wecomplugin "plugins/wecom"
 )
 
 const (
@@ -114,13 +115,13 @@ func UpdateLogin(r *web.Request) *web.Response {
 	if form.CorpID != "" {
 		missing := validation.Errors{}
 		if form.AgentID == "" {
-			missing = append(missing, validation.FieldError{Field: "agent_id", Messages: []string{i18n.Msg("integrations.agent_id_required")}})
+			missing = append(missing, validation.FieldError{Field: "agent_id", Messages: []string{"Enter the agent ID."}})
 		}
 		if form.Secret == "" && (!before.HasSecret || before.CorpID != form.CorpID) {
-			missing = append(missing, validation.FieldError{Field: "secret", Messages: []string{i18n.Msg("integrations.app_secret_required")}})
+			missing = append(missing, validation.FieldError{Field: "secret", Messages: []string{"Enter the app secret."}})
 		}
 		if len(missing) > 0 {
-			return i18n.Fail(r, &web.InputError{Fields: missing})
+			return web.Fail(&web.InputError{Fields: missing})
 		}
 	}
 	if err := saveLogin(r, &form); err != nil {
@@ -131,7 +132,7 @@ func UpdateLogin(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, loginChanges(before), loginChanges(after))
-	i18n.Flash(r, "status", "wecom.login_saved")
+	i18n.Flash(r, "status", "WeCom login saved.")
 	return redirectLoginSecurity(r)
 }
 

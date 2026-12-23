@@ -10,11 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
+
+	"plugins/smtp/smtptest"
 
 	"app/internal/features"
 	"app/internal/tenancy"
@@ -22,7 +23,6 @@ import (
 	"app/modules/settings"
 	"app/modules/smtp"
 	"app/tests"
-	"plugins/smtp/smtptest"
 )
 
 var privateMailServers = laraveltest.Env(map[string]string{"WORKSPACE_MAIL_PRIVATE_SERVERS": "true"})
@@ -285,7 +285,7 @@ func TestPasswordResetFallsBackToThePlatformWhenTheServerFails(t *testing.T) {
 	emails := mailtest.New(client)
 	useMailServer(t, client.Context(), closedPort(t))
 
-	reset := renderTo(t, client.Context(), "ada@example.com", auth.ResetPasswordEmail{URL: "https://example.com/reset"})
+	reset := renderTo(t, client.Context(), "ada@example.com", mails.ResetPassword(client.Context(), "https://example.com/reset", 60))
 	if err := (mails.Workspace{}).Send(client.Context(), reset); err != nil {
 		t.Fatalf("the reset email failed: %v", err)
 	}

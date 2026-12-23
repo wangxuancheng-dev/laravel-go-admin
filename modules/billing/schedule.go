@@ -41,7 +41,7 @@ func dailyAt(at string) func(*schedule.Task) *schedule.Task {
 // tenant; each ready tenant's billing managers hear about their own.
 func RemindEndingPlans(ctx context.Context) error {
 	if !tenancy.Enabled(ctx) {
-		actions.WriteRunOutput(ctx, i18n.Key("taskrun.tenancy_off"))
+		actions.WriteRunOutput(ctx, i18n.Key("Tenancy is off; nothing to do."))
 		return nil
 	}
 	platform := tenancy.Platform(ctx)
@@ -58,15 +58,15 @@ func RemindEndingPlans(ctx context.Context) error {
 			started := date.Now(ctx)
 			err := remindEndingPlan(ctx, tenant)
 			if err != nil {
-				actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("taskrun.reminder_window", "days", strconv.Itoa(days)))
+				actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key(":days-day window.", "days", strconv.Itoa(days)))
 				errs = append(errs, fmt.Errorf("%s: %w", tenant.Code, err))
 				continue
 			}
-			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("taskrun.reminded", "days", strconv.Itoa(days)))
+			actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), nil, i18n.Key("Reminded (:days-day window).", "days", strconv.Itoa(days)))
 			reminded++
 		}
 	}
-	actions.WriteRunOutput(ctx, i18n.Key("taskrun.reminders_sent", "n", strconv.Itoa(reminded)))
+	actions.WriteRunOutput(ctx, i18n.Key("Sent plan-ending reminders for :n tenants.", "n", strconv.Itoa(reminded)))
 	return errors.Join(errs...)
 }
 
@@ -76,12 +76,12 @@ func remindEndingPlan(ctx context.Context, tenant models.Tenant) error {
 		what = "trial"
 	}
 	at := tenant.Deadline().UTC().Format("2006-01-02 15:04") + " UTC"
-	title := i18n.Key("notify.plan_ending_title")
-	platformKey := "notify.plan_ending_platform_plan"
-	tenantKey := "notify.plan_ending_tenant_plan"
+	title := i18n.Key("Plan ending soon")
+	platformKey := "The :plan plan of :name (:code) ends on :date."
+	tenantKey := "Your :plan plan ends on :date. Renew to keep its features."
 	if what == "trial" {
-		platformKey = "notify.plan_ending_platform_trial"
-		tenantKey = "notify.plan_ending_tenant_trial"
+		platformKey = "The :plan trial of :name (:code) ends on :date."
+		tenantKey = "Your :plan trial ends on :date. Renew to keep its features."
 	}
 
 	body := i18n.Key(platformKey, "plan", tenant.Plan, "name", tenant.Name, "code", tenant.Code, "date", at)

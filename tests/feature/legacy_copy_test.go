@@ -27,7 +27,7 @@ func TestLegacyPlainCopyReadsAsLiteral(t *testing.T) {
 	if err := model.Create(ctx, &run); err != nil {
 		t.Fatal(err)
 	}
-	notice := models.Notification{UserID: admin.ID, Type: "system", Title: i18n.Key("notify.export_ready_title"), Body: i18n.Literal("x")}
+	notice := models.Notification{UserID: admin.ID, Type: "system", Title: i18n.Key("Export ready"), Body: i18n.Literal("x")}
 	if err := model.Create(ctx, &notice); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestLegacyPlainCopyReadsAsLiteral(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Body.String() != "Backup finished." || got.Title.Key != "notify.export_ready_title" {
+	if got.Body.String() != "Backup finished." || got.Title.Key != "Export ready" {
 		t.Fatalf("notification = %+v, want plain body read as a literal and title kept", got)
 	}
 }

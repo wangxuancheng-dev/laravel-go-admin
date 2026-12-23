@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -56,18 +55,18 @@ func TestFailedOperationsCanBeRetried(t *testing.T) {
 	}
 
 	as.Post(retry(failed), url.Values{}).AssertRedirect(platformURL+"/platform/operations?status=failed").
-		AssertFlash("error", i18n.T(context.Background(), "tenants.suspend_first"))
+		AssertFlash("error", "Suspend the tenant first.")
 
 	if err := tenants.SetStatus(client.Context(), &tenant, models.TenantSuspended); err != nil {
 		t.Fatal(err)
 	}
-	as.Post(retry(failed), url.Values{}).AssertFlash("status", i18n.T(context.Background(), "tenants.operation_queued"))
+	as.Post(retry(failed), url.Values{}).AssertFlash("status", "Operation queued.")
 	client.AssertDatabaseHas("tenant_operations", db.Values{
 		"kind": models.OperationRestore, "status": models.OperationQueued, "backup": backup,
 	})
 	queued.AssertPushedTimes[jobs.RunTenantOperation](1)
 
-	as.Post(retry(failed), url.Values{}).AssertFlash("error", i18n.T(context.Background(), "tenants.operation_busy"))
+	as.Post(retry(failed), url.Values{}).AssertFlash("error", "Another operation on this tenant hasn't finished yet.")
 	as.Post(retry(succeeded), url.Values{}).AssertStatus(409)
 }
 
@@ -123,7 +122,7 @@ func TestSuspendedTenantCanMoveToAnotherDatabase(t *testing.T) {
 	}
 
 	as.Put(path+"/database", url.Values{"database_url": {target}}).AssertRedirect(path).
-		AssertFlash("status", i18n.T(context.Background(), "tenants.database_changed"))
+		AssertFlash("status", "Tenant database changed.")
 	moved := findTenant(t, client, "acme")
 	if moved.DatabaseURL.Value != target {
 		t.Fatalf("database url = %q, want %q", moved.DatabaseURL.Value, target)
@@ -341,7 +340,7 @@ func TestOperatorsCanProbeATenantDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	as.Post(path+"/probe", url.Values{}).AssertRedirect(path).
-		AssertFlash("error", i18n.T(context.Background(), "tenants.db_unusable"))
+		AssertFlash("error", "The database can't be reached or holds no tenant schema. The details are in the server log.")
 	as.Get(path).AssertProp("stripe_url", "https://dashboard.stripe.com/customers/cus_9")
 }
 
@@ -359,7 +358,7 @@ func TestResumeRefusesWhenTheTenantDatabaseIsUnusable(t *testing.T) {
 	}
 
 	as.Delete(path+"/suspension").AssertRedirect(path).
-		AssertFlash("error", i18n.T(context.Background(), "tenants.db_unusable_resume"))
+		AssertFlash("error", "The database can't be reached or holds no tenant schema. Fix it or probe again before resuming.")
 	client.AssertDatabaseHas("tenants", db.Values{"id": tenant.ID, "status": models.TenantSuspended})
 }
 
@@ -385,7 +384,7 @@ func TestFailedOperationsNotifyTenantManagers(t *testing.T) {
 
 	client.AssertDatabaseHas("tenant_operations", db.Values{"id": op.ID, "status": models.OperationFailed})
 	client.AssertDatabaseHas("notifications", db.Values{
-		"user_id": admin.ID, "type": models.NotifyOperationFailed, "title": i18n.Key("notify.operation_failed_title"),
+		"user_id": admin.ID, "type": models.NotifyOperationFailed, "title": i18n.Key("Tenant operation failed"),
 	})
 	client.AssertDatabaseMissing("notifications", db.Values{"user_id": viewer.ID})
 }
@@ -478,10 +477,10 @@ func TestOperatorsAndTenantBillingManagersHearBeforeAPlanEnds(t *testing.T) {
 	at := func(deadline time.Time) string { return deadline.Format("2006-01-02 15:04") + " UTC" }
 	client.AssertDatabaseHas("notifications", db.Values{
 		"user_id": admin.ID, "type": models.NotifyPlanEnding,
-		"body": i18n.Key("notify.plan_ending_platform_trial", "plan", "pro", "name", "Acme", "code", "acme", "date", at(inAWeek)),
+		"body": i18n.Key("The :plan trial of :name (:code) ends on :date.", "plan", "pro", "name", "Acme", "code", "acme", "date", at(inAWeek)),
 	})
 	client.AssertDatabaseHas("notifications", db.Values{
-		"user_id": admin.ID, "body": i18n.Key("notify.plan_ending_platform_plan", "plan", "pro", "name", "globex", "code", "globex", "date", at(tomorrow)),
+		"user_id": admin.ID, "body": i18n.Key("The :plan plan of :name (:code) ends on :date.", "plan", "pro", "name", "globex", "code", "globex", "date", at(tomorrow)),
 	})
 	client.AssertDatabaseCount("notifications", 2)
 

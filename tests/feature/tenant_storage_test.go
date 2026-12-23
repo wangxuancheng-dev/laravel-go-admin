@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/url"
 	"os"
 	"path"
@@ -15,7 +14,6 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/actions/tenants"
-	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/jobs"
 	"app/models"
@@ -56,7 +54,7 @@ func TestTenantStorageSaveClearAndMigrate(t *testing.T) {
 		"access_key": {"key"},
 		"secret_key": {"secret"},
 		"path_style": {"1"},
-	}).AssertRedirect(tenantPath).AssertFlash("status", i18n.T(context.Background(), "tenants.storage_saved"))
+	}).AssertRedirect(tenantPath).AssertFlash("status", "Tenant storage saved. Run migrate storage to copy existing files.")
 
 	fresh := findTenant(t, client, "acme")
 	if !tenancy.StorageConfigured(fresh) {
@@ -116,7 +114,7 @@ func TestTenantStorageProbeWithoutSaving(t *testing.T) {
 
 	platform.Post(tenantPath+"/storage/probe", url.Values{
 		"endpoint": {"local:" + root}, "bucket": {"x"}, "access_key": {"a"}, "secret_key": {"b"}, "path_style": {"1"},
-	}).AssertRedirect(tenantPath).AssertFlash("status", i18n.T(context.Background(), "tenants.storage_ok"))
+	}).AssertRedirect(tenantPath).AssertFlash("status", "Storage answered; read and write succeeded.")
 
 	if tenancy.StorageConfigured(findTenant(t, client, "acme")) {
 		t.Fatal("probe must not persist storage_config")

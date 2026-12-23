@@ -69,7 +69,7 @@ func PlatformStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.created")
+	i18n.Flash(r, "status", "Announcement created.")
 	return web.RedirectRoute("platform.announcements.index")
 }
 
@@ -94,7 +94,7 @@ func PlatformUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.updated")
+	i18n.Flash(r, "status", "Announcement updated.")
 	return web.RedirectRoute("platform.announcements.index")
 }
 
@@ -107,7 +107,7 @@ func PlatformDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.deleted")
+	i18n.Flash(r, "status", "Announcement deleted.")
 	return web.RedirectRoute("platform.announcements.index")
 }
 
@@ -129,9 +129,9 @@ func pinPlatform(r *web.Request, pinned bool) *web.Response {
 	}
 
 	if pinned {
-		i18n.Flash(r, "status", "announcements.pinned")
+		i18n.Flash(r, "status", "Announcement pinned.")
 	} else {
-		i18n.Flash(r, "status", "announcements.unpinned")
+		i18n.Flash(r, "status", "Announcement unpinned.")
 	}
 	return web.Back()
 }

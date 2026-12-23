@@ -68,6 +68,6 @@ func UpdatePreferences(r *web.Request) *web.Response {
 	if err := actions.UpsertPreference(r, user.ID, form.Event, form.Mail, form.InApp); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "notifications.preferences_saved")
+	i18n.Flash(r, "status", "Notification preferences saved.")
 	return web.Redirect(tenancy.Path(r, "/notifications/preferences"))
 }

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
@@ -61,7 +63,7 @@ func SendResetLink(r *web.Request) *web.Response {
 	if err := actions.SendPasswordResetLink(r, form.Email); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.reset_sent")
+	i18n.Flash(r, "status", "If that email has an account, we've sent it a reset link.")
 	return web.Back()
 }
 
@@ -87,7 +89,7 @@ func ResetPassword(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.password_reset")
+	i18n.Flash(r, "status", "Your password has been reset.")
 	return web.RedirectRoute("login")
 }
 
@@ -104,7 +106,7 @@ func APISendResetLink(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]string{
-		"status": i18n.T(r, "members.reset_sent"),
+		"status": lang.Get(r, "If that email has an account, we've sent it a reset link."),
 	})
 }
 
@@ -126,15 +128,15 @@ func APIResetPassword(r *web.Request) *web.Response {
 	if err := actions.RevokeSessions(r, user); err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]string{"status": i18n.T(r, "members.password_reset")})
+	return web.JSON(map[string]string{"status": lang.Get(r, "Your password has been reset.")})
 }
 
 func throttleReset(r *web.Request, email string) *web.Response {
 	limit := rate.PerMinute(5)
-	key := tenancy.Key(r, "password-reset:"+strings.ToLower(email)+"|"+r.IP())
+	key := tenancy.Key(r, "password-reset:"+strings.ToLower(email)+"|"+r.IPNetwork())
 	if _, err := rate.Attempt(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("email", i18n.Msg("members.reset_throttled")))
+			return web.Fail(tooMany.On("email", "Too many reset attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}

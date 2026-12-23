@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -49,7 +51,7 @@ func (f *IPs) Rules() validation.Rules {
 func validIPs(ctx context.Context, field validation.Field) error {
 	for _, entry := range (models.APIClient{AllowedIPs: field.String()}).IPList() {
 		if !loginsec.ValidEntry(entry) {
-			return field.Fail(i18n.T(ctx, "apiclients.invalid_ip", "entry", entry))
+			return field.Fail(lang.Get(ctx, "\":entry\" is not an IP address or a CIDR range such as 203.0.113.0/24.", "entry", entry))
 		}
 	}
 	return nil
@@ -112,7 +114,7 @@ func Store(r *web.Request) *web.Response {
 	var userID *int64
 	if form.Service {
 		if !mayGrant(actor, form.Scopes) {
-			return i18n.Invalid(r, "scopes", "apiclients.scopes")
+			return i18n.Invalid(r, "scopes", "A service key can only carry permissions you hold; an unrestricted one needs an administrator.")
 		}
 	} else {
 		userID = &actor.ID
@@ -133,7 +135,7 @@ func Store(r *web.Request) *web.Response {
 		})
 	}
 	r.Session().Flash("api_client_key", plain)
-	i18n.Flash(r, "status", "apiclients.created")
+	i18n.Flash(r, "status", "API client key created. Copy it now; it is shown once.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -163,7 +165,7 @@ func Update(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.JSON(map[string]any{"id": client.ID, "allowed_ips": client.AllowedIPs})
 	}
-	i18n.Flash(r, "status", "apiclients.updated")
+	i18n.Flash(r, "status", "Allowed IPs saved.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -181,7 +183,7 @@ func Destroy(r *web.Request) *web.Response {
 	if r.ExpectsJSON() {
 		return web.NoContent()
 	}
-	i18n.Flash(r, "status", "apiclients.revoked")
+	i18n.Flash(r, "status", "API client revoked.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 
@@ -208,7 +210,7 @@ func Rotate(r *web.Request) *web.Response {
 		return web.JSON(map[string]any{"id": client.ID, "key": plain})
 	}
 	r.Session().Flash("api_client_key", plain)
-	i18n.Flash(r, "status", "apiclients.rotated")
+	i18n.Flash(r, "status", "API client key rotated. Copy it now; it is shown once.")
 	return web.Redirect(tenancy.Path(r, "/api-clients"))
 }
 

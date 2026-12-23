@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"context"
 	"net/url"
 	"strconv"
 	"testing"
@@ -13,7 +12,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
-	"app/internal/i18n"
 	"app/models"
 	"app/tests"
 )
@@ -155,7 +153,7 @@ func TestDisablingAUserEndsTheirSessionAndBlocksLogin(t *testing.T) {
 			browser.Get("/profile").AssertRedirect("/login")
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).
 				AssertGuest().
-				AssertInvalidMessage("email", i18n.T(context.Background(), "auth.credentials"))
+				AssertInvalidMessage("email", "These credentials do not match our records.")
 
 			client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10) + "/disable").
 				AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")

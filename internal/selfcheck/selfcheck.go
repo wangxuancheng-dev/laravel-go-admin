@@ -140,7 +140,7 @@ func checkWorker(ctx context.Context) (i18n.Text, error) {
 		return none, err
 	}
 	if !ok {
-		return none, skipped{i18n.Key("selfcheck.no_worker_driver", "driver", connection)}
+		return none, skipped{i18n.Key(":driver driver runs no separate worker", "driver", connection)}
 	}
 
 	token := uuid.NewString()
@@ -158,12 +158,12 @@ func checkWorker(ctx context.Context) (i18n.Text, error) {
 			return none, err
 		}
 		if ran {
-			return i18n.Key("selfcheck.probe_ran", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
+			return i18n.Key("ran the probe :ms ms after it was queued", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
 		}
 
 		select {
 		case <-waitCtx.Done():
-			return none, i18n.NewError("selfcheck.probe_timeout", "wait", WorkerWait.String())
+			return none, i18n.NewError("no worker ran the probe within :wait: start queue:work for the default queue, and make sure workers share CACHE_STORE with the app", "wait", WorkerWait.String())
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -210,7 +210,7 @@ func checkAppURL(ctx context.Context) (i18n.Text, error) {
 		return i18n.Literal(cfg.App.URL), err
 	}
 	if cfg.App.Env == config.Local || cfg.App.Env == config.Testing {
-		return i18n.Key("selfcheck.app_url_local", "url", cfg.App.URL, "env", string(cfg.App.Env)), nil
+		return i18n.Key(":url (:env: https not required)", "url", cfg.App.URL, "env", string(cfg.App.Env)), nil
 	}
 
 	return i18n.Literal(cfg.App.URL), nil
@@ -225,11 +225,11 @@ func appURLError(raw string, env config.Environment) error {
 		return nil
 	}
 	if u.Scheme != "https" {
-		return i18n.NewError("selfcheck.app_url_https", "host", u.Scheme+"://"+u.Host)
+		return i18n.NewError("APP_URL is :host: payment and login callbacks need https", "host", u.Scheme+"://"+u.Host)
 	}
 	host := u.Hostname()
 	if ip := net.ParseIP(host); host == "localhost" || (ip != nil && (ip.IsLoopback() || ip.IsPrivate())) {
-		return i18n.NewError("selfcheck.app_url_private", "host", host)
+		return i18n.NewError("APP_URL host :host can't be reached from outside, so callbacks will fail", "host", host)
 	}
 
 	return nil
@@ -252,7 +252,7 @@ func checkPaymentCallbacks(ctx context.Context) (i18n.Text, error) {
 		}
 	}
 	if len(urls) == 0 {
-		return i18n.Text{}, skipped{i18n.Key("selfcheck.no_payment")}
+		return i18n.Text{}, skipped{i18n.Key("no payment channel is enabled")}
 	}
 
 	return i18n.Literal(strings.Join(urls, "\n")), nil

@@ -25,7 +25,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	tenant, err := model.Query[models.Tenant]().Find(r, op.TenantID)
 	if db.IsNotFound(err) {
-		i18n.Flash(r, "error", "tenants.gone")
+		i18n.Flash(r, "error", "The tenant no longer exists.")
 		return web.Back()
 	}
 	if err != nil {

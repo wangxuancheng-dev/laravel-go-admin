@@ -46,7 +46,7 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 			if err := auth.LogoutCurrentDevice(r); err != nil {
 				return web.Fail(err)
 			}
-			i18n.Flash(r, "status", "auth.session_expired")
+			i18n.Flash(r, "status", "Your sign-in has expired. Please sign in again.")
 			return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
 		}
 	}

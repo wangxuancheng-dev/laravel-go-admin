@@ -170,7 +170,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.created")
+	i18n.Flash(r, "status", "Announcement created.")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -202,7 +202,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.updated")
+	i18n.Flash(r, "status", "Announcement updated.")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -217,7 +217,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "announcements.deleted")
+	i18n.Flash(r, "status", "Announcement deleted.")
 	return web.RedirectRoute("announcements.index")
 }
 
@@ -267,9 +267,9 @@ func pin(r *web.Request, pinned bool) *web.Response {
 	}
 
 	if pinned {
-		i18n.Flash(r, "status", "announcements.pinned")
+		i18n.Flash(r, "status", "Announcement pinned.")
 	} else {
-		i18n.Flash(r, "status", "announcements.unpinned")
+		i18n.Flash(r, "status", "Announcement unpinned.")
 	}
 	return web.Back()
 }

@@ -115,7 +115,7 @@ func Store(r *web.Request) *web.Response {
 	if _, err := actions.CreateAddon(r, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "addons.created")
+	i18n.Flash(r, "status", "Add-on created.")
 	return web.RedirectRoute("platform.addons.index")
 }
 
@@ -139,7 +139,7 @@ func Update(r *web.Request) *web.Response {
 	if err := actions.UpdateAddon(r, &addon, form.input()); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "addons.saved")
+	i18n.Flash(r, "status", "Add-on saved.")
 	return web.RedirectRoute("platform.addons.index")
 }
 
@@ -150,11 +150,11 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	switch err := actions.DeleteAddon(r, addon); {
 	case errors.Is(err, actions.ErrAddonInUse):
-		i18n.Flash(r, "error", "addons.in_use")
+		i18n.Flash(r, "error", "Tenants still have this add-on. Turn it off instead.")
 	case err != nil:
 		return web.Fail(err)
 	default:
-		i18n.Flash(r, "status", "addons.deleted")
+		i18n.Flash(r, "status", "Add-on deleted.")
 	}
 	return web.RedirectRoute("platform.addons.index")
 }

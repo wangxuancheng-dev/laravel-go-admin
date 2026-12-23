@@ -112,7 +112,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "roles.created")
+	i18n.Flash(r, "status", "Role created.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -154,7 +154,7 @@ func Update(r *web.Request) *web.Response {
 	oplog.SetChanges(r, before, map[string]any{
 		"name": form.Name, "slug": form.Slug, "data_scope": form.DataScope, "permission_ids": form.PermissionIDs,
 	})
-	i18n.Flash(r, "status", "roles.updated")
+	i18n.Flash(r, "status", "Role updated.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -171,7 +171,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "roles.trashed")
+	i18n.Flash(r, "status", "Role moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/roles"))
 }
 
@@ -212,7 +212,7 @@ func checkPermissions(r *web.Request, role *models.Role, ids []int64) *web.Respo
 	}
 	for _, permission := range permissions {
 		if !held[permission.ID] && !actor.HasPermission(permission.Slug) {
-			return i18n.Invalid(r, "permission_ids", "auth.grant_permission", "permission", permission.Name)
+			return i18n.Invalid(r, "permission_ids", "You can't grant a permission you don't have: :permission.", "permission", permission.Name)
 		}
 	}
 	return nil
@@ -225,7 +225,7 @@ func checkDataScope(r *web.Request, role *models.Role, scope string) *web.Respon
 		return nil
 	}
 	if !authz.User(r).CanGrantScope(scope) {
-		return i18n.Invalid(r, "data_scope", "roles.data_scope")
+		return i18n.Invalid(r, "data_scope", "You can't give a role a data scope broader than your own.")
 	}
 	return nil
 }

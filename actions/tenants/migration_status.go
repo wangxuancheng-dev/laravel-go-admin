@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/model"
 
 	"app/database/migrations"
-	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -185,7 +184,7 @@ func ViewOperations(ctx context.Context, ops []models.TenantOperation) []Operati
 func ViewOperation(ctx context.Context, op models.TenantOperation) OperationView {
 	view := OperationView{TenantOperation: op}
 	if op.Message != nil {
-		text := op.Message.In(i18n.LocaleOf(ctx))
+		text := op.Message.In(ctx)
 		view.Message = &text
 	}
 	return view

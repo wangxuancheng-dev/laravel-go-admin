@@ -193,20 +193,20 @@ func Run(r *web.Request) *web.Response {
 	case err != nil:
 		return web.Fail(err)
 	case !ran:
-		i18n.Flash(r, "error", "scheduledtasks.already_running")
+		i18n.Flash(r, "error", "The task is already running.")
 	case runErr != nil:
-		i18n.Flash(r, "error", "scheduledtasks.failed")
+		i18n.Flash(r, "error", "The task failed. Its result is in the list.")
 	default:
-		i18n.Flash(r, "status", "scheduledtasks.finished")
+		i18n.Flash(r, "status", "Task finished.")
 	}
 	return web.Back()
 }
 
 // render is stored copy in the reader's language, or nil when there is none.
-func render[T interface{ In(i18n.Locale) string }](ctx context.Context, stored *T) *string {
+func render[T interface{ In(context.Context) string }](ctx context.Context, stored *T) *string {
 	if stored == nil {
 		return nil
 	}
-	text := (*stored).In(i18n.LocaleOf(ctx))
+	text := (*stored).In(ctx)
 	return &text
 }

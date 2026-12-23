@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/getsentry/sentry-go v0.50.0
 	github.com/getsentry/sentry-go/slog v0.50.0
-	go.laravel.com v0.4.0
+	go.laravel.com v0.5.0
 )
 
 require (

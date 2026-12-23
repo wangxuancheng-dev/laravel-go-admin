@@ -72,7 +72,7 @@ func StoreUsers(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(data) > jobs.MaxUsersCSVBytes {
-		return i18n.Invalid(r, "file", "imports.file_too_large")
+		return i18n.Invalid(r, "file", "The file must not be greater than 10240 kilobytes.")
 	}
 	if err := tenancy.PrivateDisk(r).Put(r, scoped, data); err != nil {
 		return web.Fail(err)
@@ -84,7 +84,7 @@ func StoreUsers(r *web.Request) *web.Response {
 	if _, err := tenancy.Dispatch(r, jobs.ImportUsers{ImportID: job.ID}); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "imports.queued")
+	i18n.Flash(r, "status", "Import queued. You will be notified when it finishes.")
 	return web.Redirect(tenancy.Path(r, "/imports"))
 }
 

@@ -28,6 +28,6 @@ func Destroy(r *web.Request) *web.Response {
 	if err := actions.ForceDeleteUser(r, &user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "users.force_deleted")
+	i18n.Flash(r, "status", "User permanently deleted.")
 	return web.Redirect(tenancy.Path(r, "/users?trash=1"))
 }

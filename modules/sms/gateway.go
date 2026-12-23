@@ -9,12 +9,13 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	smsplugin "plugins/sms"
+
 	"app/authz"
 	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
-	smsplugin "plugins/sms"
 )
 
 const (
@@ -279,7 +280,7 @@ func UpdateGateway(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	oplog.SetChanges(r, gatewayChanges(before), gatewayChanges(after))
-	i18n.Flash(r, "status", "sms.gateway_saved")
+	i18n.Flash(r, "status", "SMS gateway saved.")
 	return redirectSettings(r)
 }
 

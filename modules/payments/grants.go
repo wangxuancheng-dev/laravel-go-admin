@@ -99,6 +99,6 @@ func TenantGrantUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	i18n.Flash(r, "status", "payments.grants_updated")
+	i18n.Flash(r, "status", "Tenant payment products updated.")
 	return web.Redirect(tenancy.Path(r, "/payments/tenants/"+strconv.FormatInt(tenant.ID, 10)+"/products"))
 }

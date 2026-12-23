@@ -13,8 +13,8 @@ Laravel Go 将包放在仓库根目录（不在 `app/` 下）；Go 模块名为 
 | `apitoken/` | 个人访问令牌的 Bearer 请求守卫 |
 | `docs/api.md` | API 版本、Bearer 认证、面向客户端的多租户 |
 | `internal/module/` | 模块注册表：`Module`、`Console`、`Permission`、`MenuItem`，以及插件钩子（`hooks.go`） |
-| `internal/i18n/` | 服务端语言门面（`T` / `Msg` / `Fail` / `Flash`），cookie `locale` |
-| `lang/` | 服务端翻译，每种语言一个扁平 JSON（`en.json` 为源与键列表；缺键回退英文） |
+| `internal/i18n/` | 在 `go.laravel.com/lang` 之上补充的部分：存储文案（`Text`）、`Flash` / `Invalid`、cookie `locale` |
+| `lang/` | `go.laravel.com/lang` 的服务端翻译，每种语言一个 JSON，以英文原文为键（没有 `en.json`；缺失时回退英文） |
 | `internal/tenancy/` | 主机解析、租户连接池、会话守卫、平台库连接 |
 | `modules/<name>/` | 功能模块（`core`、`platform` 注册核心处理器；示例含 `articles`、`tasks`、`media`、`dictionaries`、`settings`、`billing`） |
 | `handlers/<resource>/` | 核心资源处理器，仅 CRUD 动词；额外操作拆成子资源（`tenantoperations`、`tenantsuspensions`） |

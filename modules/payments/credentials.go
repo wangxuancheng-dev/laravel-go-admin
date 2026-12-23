@@ -123,7 +123,7 @@ func CredentialStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.credential_created")
+	i18n.Flash(r, "status", "Credential created.")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 
@@ -156,7 +156,7 @@ func CredentialUpdate(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.credential_updated")
+	i18n.Flash(r, "status", "Credential updated.")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 
@@ -168,7 +168,7 @@ func CredentialDestroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.credential_deleted")
+	i18n.Flash(r, "status", "Credential deleted.")
 	return web.Redirect(tenancyPath(r, "/payments/credentials"))
 }
 

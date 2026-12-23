@@ -188,8 +188,8 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 	publishImport(ctx, job, int64(dataRows))
 	_ = actions.NotifyUser(ctx, job.UserID, notifications.Notice{
 		Type:  models.NotifyExportReady,
-		Title: i18n.Key("notify.import_finished_title"),
-		Body:  i18n.Key("notify.import_finished_body", "ok", strconv.FormatInt(okCount, 10), "failed", strconv.FormatInt(failCount, 10)),
+		Title: i18n.Key("Import finished"),
+		Body:  i18n.Key("Imported :ok users (:failed failed).", "ok", strconv.FormatInt(okCount, 10), "failed", strconv.FormatInt(failCount, 10)),
 	})
 	return nil
 }

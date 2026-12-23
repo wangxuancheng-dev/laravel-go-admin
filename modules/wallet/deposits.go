@@ -67,7 +67,7 @@ func RequestDeposit(ctx context.Context, in DepositInput) (DepositRequest, error
 	}
 	currency := strings.ToUpper(strings.TrimSpace(in.Currency))
 	if currency == "" {
-		return DepositRequest{}, inputError("currency", i18n.Msg("wallet.currency_required"))
+		return DepositRequest{}, inputError("currency", "Choose a currency.")
 	}
 	scale := in.Scale
 	if scale < 1 {
@@ -78,7 +78,7 @@ func RequestDeposit(ctx context.Context, in DepositInput) (DepositRequest, error
 	}
 	txHash := strings.TrimSpace(in.TxHash)
 	if IsCryptoCurrency(currency) && txHash == "" {
-		return DepositRequest{}, inputError("tx_hash", i18n.Msg("wallet.tx_hash_required"))
+		return DepositRequest{}, inputError("tx_hash", "Enter the transaction hash.")
 	}
 	now := date.Now(ctx)
 	row := DepositRequest{
@@ -113,7 +113,7 @@ func CancelDeposit(ctx context.Context, id int64) error {
 		return err
 	}
 	if n == 0 {
-		return i18n.NewError("wallet.deposit_not_pending")
+		return i18n.NewError("This deposit request has already been handled.")
 	}
 	return nil
 }
@@ -126,14 +126,14 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return err
 	}
 	if row.Status != DepositPending {
-		return i18n.NewError("wallet.deposit_not_pending")
+		return i18n.NewError("This deposit request has already been handled.")
 	}
 	tenant, err := model.Find[models.Tenant](platform, row.TenantID)
 	if err != nil {
 		return err
 	}
 	if !tenant.IsServing() {
-		return i18n.NewError("wallet.tenant_not_ready")
+		return i18n.NewError("Tenant wallet is only available while the tenant is ready.")
 	}
 	tenantCtx, err := tenancy.Enter(ctx, tenant)
 	if err != nil {
@@ -151,7 +151,7 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return err
 	}
 	if n == 0 {
-		return i18n.NewError("wallet.deposit_not_pending")
+		return i18n.NewError("This deposit request has already been handled.")
 	}
 
 	reason := strings.TrimSpace(reviewNote)
@@ -188,7 +188,7 @@ func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) e
 		return err
 	}
 	if row.Status != DepositPending {
-		return i18n.NewError("wallet.deposit_not_pending")
+		return i18n.NewError("This deposit request has already been handled.")
 	}
 	now := date.Now(ctx)
 	n, err := db.Table("wallet_deposit_requests").
@@ -202,7 +202,7 @@ func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) e
 		return err
 	}
 	if n == 0 {
-		return i18n.NewError("wallet.deposit_not_pending")
+		return i18n.NewError("This deposit request has already been handled.")
 	}
 	return nil
 }

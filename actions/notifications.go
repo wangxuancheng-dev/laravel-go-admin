@@ -9,7 +9,6 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/notification"
 
@@ -44,11 +43,10 @@ func ListNotifications(ctx context.Context, userID int64) ([]NotificationItem, e
 	if err != nil {
 		return nil, err
 	}
-	loc := i18n.LocaleOf(ctx)
 	items := make([]NotificationItem, len(rows))
 	for i, n := range rows {
 		items[i] = NotificationItem{
-			ID: n.ID, Type: n.Type, Title: n.Title.In(loc), Body: n.Body.In(loc),
+			ID: n.ID, Type: n.Type, Title: n.Title.In(ctx), Body: n.Body.In(ctx),
 			Href: n.Href, ReadAt: n.ReadAt, CreatedAt: n.CreatedAt,
 		}
 	}
@@ -121,8 +119,10 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 	}
 	var errs []error
 	if mailOn {
-		loc := userLocale(ctx, user)
-		errs = append(errs, mails.SenderFor(ctx).Queue(ctx, &user, noticeMail(ctx, n, loc)))
+		// The mailer writes in the user's saved language, or else in ctx's:
+		// the workspace's, not that of whoever caused the notice.
+		inWorkspace := i18n.WithLocale(ctx, settings.DefaultLocale(ctx))
+		errs = append(errs, mails.SenderFor(ctx).Queue(inWorkspace, &user, noticeMail(ctx, n)))
 	}
 	if inApp {
 		errs = append(errs, notification.Send(ctx, n, &user))
@@ -130,24 +130,15 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 	return errors.Join(errs...)
 }
 
-// noticeMail is n as an email in loc, linking to n.Href in the console when
-// it has one.
-func noticeMail(ctx context.Context, n notifications.Notice, loc i18n.Locale) mail.Message {
+// noticeMail is n as an email, linking to n.Href in the console when it has
+// one.
+func noticeMail(ctx context.Context, n notifications.Notice) mails.Letter {
 	letter := mails.Letter{Subject: n.Title, Lines: []i18n.Text{n.Body}, Preferences: true}
 	if n.Href != "" {
-		letter.Action = i18n.Key("notify.mail_action")
+		letter.Action = i18n.Key("View details")
 		letter.URL = tenancy.ConsoleURL(ctx, n.Href)
 	}
-	return letter.In(ctx, loc)
-}
-
-// userLocale is the language mail to user is written in: the one they last
-// used the console in, or the workspace's before they have.
-func userLocale(ctx context.Context, user models.User) i18n.Locale {
-	if user.Locale == nil {
-		return settings.DefaultLocale(ctx)
-	}
-	return i18n.Parse(*user.Locale)
+	return letter
 }
 
 // RememberLocale records loc as the language the user reads the console in,
@@ -183,7 +174,7 @@ func NotifyWorkspaceGroup(ctx context.Context, alert string, title, body i18n.Te
 	if len(channels) == 0 {
 		return
 	}
-	loc := settings.DefaultLocale(ctx)
+	in := i18n.WithLocale(ctx, settings.DefaultLocale(ctx))
 	for _, channel := range channels {
 		if channel.Workspace == nil {
 			continue
@@ -193,7 +184,7 @@ func NotifyWorkspaceGroup(ctx context.Context, alert string, title, body i18n.Te
 			laravel.Report(ctx, err)
 			continue
 		}
-		notifyGroup(ctx, channel, routes.For(alert), title.In(loc), body.In(loc))
+		notifyGroup(ctx, channel, routes.For(alert), title.In(in), body.In(in))
 	}
 }
 
@@ -205,7 +196,7 @@ func NotifyOperatorsGroup(ctx context.Context, alert string, title, body i18n.Te
 		return
 	}
 	platform := tenancy.Platform(ctx)
-	loc := settings.DefaultLocale(platform)
+	in := i18n.WithLocale(ctx, settings.DefaultLocale(platform))
 	for _, channel := range channels {
 		if channel.Operators == nil {
 			continue
@@ -215,7 +206,7 @@ func NotifyOperatorsGroup(ctx context.Context, alert string, title, body i18n.Te
 			laravel.Report(ctx, err)
 			continue
 		}
-		notifyGroup(ctx, channel, routes.For(alert), title.In(loc), body.In(loc))
+		notifyGroup(ctx, channel, routes.For(alert), title.In(in), body.In(in))
 	}
 }
 

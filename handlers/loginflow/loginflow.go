@@ -24,7 +24,7 @@ func AfterCredential(r *web.Request, user *models.User, remember bool, via strin
 			meta["via"] = via
 		}
 		seclog.FromRequest(r, models.SecLoginFailed, &user.ID, user.Email, meta)
-		return i18n.Invalid(r, "email", "auth.account_disabled")
+		return i18n.Invalid(r, "email", "This account has been disabled.")
 	}
 	if user.HasTwoFactor() {
 		twofactor.StartChallenge(r, user.ID, remember)

@@ -46,21 +46,21 @@ func RegisterOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !hash.Check(form.CurrentPassword, user.Password) {
-		return i18n.Invalid(r, "current_password", "auth.current_password_incorrect")
+		return i18n.Invalid(r, "current_password", "The current password is incorrect.")
 	}
 	if user.HasTwoFactor() {
 		if form.Code == "" {
-			return i18n.Invalid(r, "code", "auth.code_required")
+			return i18n.Invalid(r, "code", "Enter your authentication code.")
 		}
 		ok, err := actions.VerifyTwoFactor(r, user, form.Code)
 		if tooMany, limited := errors.AsType[*rate.TooManyAttemptsError](err); limited {
-			return i18n.Fail(r, tooMany.On("code", i18n.Msg("auth.too_many_attempts")))
+			return web.Fail(tooMany.On("code", "Too many attempts. Please try again later."))
 		}
 		if err != nil {
 			return web.Fail(err)
 		}
 		if !ok {
-			return i18n.Invalid(r, "code", "auth.code_invalid")
+			return i18n.Invalid(r, "code", "The authentication code is invalid.")
 		}
 	}
 	wa, err := passkeys.New(r)
@@ -109,7 +109,7 @@ func RegisterFinish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	seclog.FromRequest(r, models.SecPasskeyRegister, &user.ID, user.Email, nil)
-	i18n.Flash(r, "status", "passkeys.registered")
+	i18n.Flash(r, "status", "Passkey registered.")
 	if r.ExpectsJSON() {
 		return web.Created(map[string]string{"status": "ok"})
 	}
@@ -131,7 +131,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "passkeys.removed")
+	i18n.Flash(r, "status", "Passkey removed.")
 	return web.Redirect(tenancy.Path(r, "/profile"))
 }
 
@@ -148,9 +148,9 @@ func LoginOptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-options:"+r.IP()), rate.PerMinute(10)); err != nil {
+	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-options:"+r.IPNetwork()), rate.PerMinute(10)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -159,7 +159,7 @@ func LoginOptions(r *web.Request) *web.Response {
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Where("email", "=", form.Email).First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
-			return i18n.Invalid(r, "email", "passkeys.unavailable")
+			return i18n.Invalid(r, "email", "Passkey sign-in isn't available for this email.")
 		}
 		return web.Fail(err)
 	}
@@ -168,7 +168,7 @@ func LoginOptions(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if len(wu.WebAuthnCredentials()) == 0 {
-		return i18n.Invalid(r, "email", "passkeys.unavailable")
+		return i18n.Invalid(r, "email", "Passkey sign-in isn't available for this email.")
 	}
 	wa, err := passkeys.New(r)
 	if err != nil {
@@ -189,9 +189,9 @@ func LoginOptions(r *web.Request) *web.Response {
 // ConditionalLoginOptions starts a discoverable login for the browser's
 // autofill prompt, so it needs no email.
 func ConditionalLoginOptions(r *web.Request) *web.Response {
-	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-conditional:"+r.IP()), rate.PerMinute(20)); err != nil {
+	if _, err := rate.Attempt(r, tenancy.Key(r, "passkey-conditional:"+r.IPNetwork()), rate.PerMinute(20)); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, tooMany.On("email", i18n.Msg("auth.login_throttled")))
+			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -225,7 +225,7 @@ func LoginFinish(r *web.Request) *web.Response {
 		if email != "" {
 			seclog.FromRequest(r, models.SecPasskeyFailed, nil, email, map[string]any{"phase": "login", "reason": "session_expired"})
 		}
-		return i18n.Invalid(r, "email", "passkeys.session_expired")
+		return i18n.Invalid(r, "email", "Passkey login session expired.")
 	}
 	user, err := model.Query[models.User]().Scope(softdelete.Alive[models.User]).Find(r, userID)
 	if err != nil {

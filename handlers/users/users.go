@@ -172,7 +172,7 @@ func Create(r *web.Request) *web.Response {
 func refuseOverLimit(r *web.Request) *web.Response {
 	err := actions.CheckUserLimit(r)
 	if errors.Is(err, actions.ErrUserLimit) {
-		i18n.Flash(r, "error", "users.plan_limit")
+		i18n.Flash(r, "error", "Your plan's user limit is reached. Upgrade or remove a user first.")
 		return web.Redirect(tenancy.Path(r, "/users"))
 	}
 	if err != nil {
@@ -202,7 +202,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	events.Publish(r, events.UserCreated{UserID: created.ID, Email: created.Email, Name: created.Name, By: authz.User(r).ID})
 
-	i18n.Flash(r, "status", "users.created")
+	i18n.Flash(r, "status", "User created.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -250,7 +250,7 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	i18n.Flash(r, "status", "users.updated")
+	i18n.Flash(r, "status", "User updated.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -270,7 +270,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	i18n.Flash(r, "status", "users.trashed")
+	i18n.Flash(r, "status", "User moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/users"))
 }
 
@@ -341,7 +341,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 		}
 		for _, role := range roles {
 			if !actor.CanGrantRole(role) {
-				return i18n.Invalid(r, "role_ids", "auth.grant_role", "role", role.Name)
+				return i18n.Invalid(r, "role_ids", "You can't grant the :role role.", "role", role.Name)
 			}
 		}
 	}
@@ -349,7 +349,7 @@ func checkRoles(r *web.Request, target *models.User, roleIDs []int64) *web.Respo
 	if target != nil && target.ID == actor.ID {
 		for _, role := range target.Roles {
 			if role.IsAdmin() && !slices.Contains(roleIDs, role.ID) {
-				return i18n.Invalid(r, "role_ids", "users.own_admin_role")
+				return i18n.Invalid(r, "role_ids", "You can't remove your own administrator role.")
 			}
 		}
 	}
@@ -364,7 +364,7 @@ func checkDepartment(r *web.Request, target *models.User, id *int64) *web.Respon
 		if departmentOptional(r) || (target != nil && target.DepartmentID == nil) {
 			return nil
 		}
-		return i18n.Invalid(r, "department_id", "users.department_required")
+		return i18n.Invalid(r, "department_id", "Choose a department.")
 	}
 	if target != nil && target.DepartmentID != nil && *target.DepartmentID == *id {
 		return nil
@@ -374,7 +374,7 @@ func checkDepartment(r *web.Request, target *models.User, id *int64) *web.Respon
 		return web.Fail(err)
 	}
 	if !authz.CanAssignDepartment(r, department) {
-		return i18n.Invalid(r, "department_id", "users.department_scope")
+		return i18n.Invalid(r, "department_id", "You can only put users in departments you can see.")
 	}
 	return nil
 }

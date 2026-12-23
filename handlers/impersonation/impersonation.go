@@ -42,7 +42,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !tenant.IsServing() {
-		i18n.Flash(r, "error", "impersonation.not_ready")
+		i18n.Flash(r, "error", "Tenant must be ready for impersonation.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 	form, err := r.Validate[Form]()
@@ -102,7 +102,7 @@ func Store(r *web.Request) *web.Response {
 			return web.Created(out)
 		}
 		r.Session().Flash("impersonation", out)
-		i18n.Flash(r, "status", "impersonation.link_created")
+		i18n.Flash(r, "status", "Impersonation link created. Open it within 5 minutes.")
 		return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 	}
 
@@ -127,7 +127,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Created(out)
 	}
 	r.Session().Flash("impersonation", out)
-	i18n.Flash(r, "status", "impersonation.token_issued")
+	i18n.Flash(r, "status", "Impersonation token issued. Copy it now; it is shown once.")
 	return web.RedirectRoute("platform.tenants.show", "tenant", tenant.ID)
 }
 
@@ -189,7 +189,7 @@ func Consume(r *web.Request) *web.Response {
 	seclog.FromRequest(r, models.SecImpersonation, &user.ID, user.Email, map[string]any{
 		"via": "session_link", "operator_id": payload.OperatorID, "operator_email": payload.OperatorEmail, "phase": "consume",
 	})
-	i18n.Flash(r, "status", "impersonation.signed_in")
+	i18n.Flash(r, "status", "You are signed in via platform impersonation.")
 	return web.RedirectRoute("dashboard")
 }
 

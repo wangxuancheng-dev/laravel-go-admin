@@ -8,13 +8,14 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
 	"app/internal/features"
-	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/settings"
@@ -84,7 +85,7 @@ var MinLength = rule.Func(func(ctx context.Context, field validation.Field) erro
 		return nil
 	}
 	if n := Load(ctx).MinPasswordLength; utf8.RuneCountInString(value) < n {
-		return field.Fail(i18n.T(ctx, "validation.password_min", "min", strconv.Itoa(n)))
+		return field.Fail(lang.Get(ctx, "The password must be at least :min characters.", "min", strconv.Itoa(n)))
 	}
 	return nil
 })
@@ -105,7 +106,7 @@ var AccountLimit = rate.Per(20, time.Hour)
 type Throttle struct {
 	Prefix string
 	Email  string
-	IP     string
+	IP     string // r.IPNetwork(), so an IPv6 /64 counts as one client
 }
 
 func (t Throttle) email() string { return strings.ToLower(strings.TrimSpace(t.Email)) }

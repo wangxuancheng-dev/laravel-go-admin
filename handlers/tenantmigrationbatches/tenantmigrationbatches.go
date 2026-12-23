@@ -37,16 +37,16 @@ func Store(r *web.Request) *web.Response {
 	switch {
 	case queued == 0 && busy == 0:
 		if selected {
-			i18n.Flash(r, "status", "tenants.migrations_none_selected")
+			i18n.Flash(r, "status", "No selected ready or suspended tenants to migrate.")
 		} else {
-			i18n.Flash(r, "status", "tenants.migrations_none")
+			i18n.Flash(r, "status", "No ready or suspended tenants to migrate.")
 		}
 	case queued == 0:
-		i18n.Flash(r, "error", "tenants.migrations_all_busy")
+		i18n.Flash(r, "error", "Every selected tenant already has an operation running.")
 	case busy == 0:
-		i18n.Flash(r, "status", "tenants.migrations_queued", "count", strconv.Itoa(queued))
+		i18n.Flash(r, "status", "Queued migrations for :count tenants.", "count", strconv.Itoa(queued))
 	default:
-		i18n.Flash(r, "status", "tenants.migrations_queued_busy", "queued", strconv.Itoa(queued), "busy", strconv.Itoa(busy))
+		i18n.Flash(r, "status", "Queued migrations for :queued tenants. :busy skipped (busy).", "queued", strconv.Itoa(queued), "busy", strconv.Itoa(busy))
 	}
 	return web.Redirect("/platform/operations?kind=migrate")
 }

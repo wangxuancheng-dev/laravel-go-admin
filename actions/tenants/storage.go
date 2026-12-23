@@ -130,7 +130,7 @@ func MigrateStorage(ctx context.Context, tenant *models.Tenant) (i18n.Text, erro
 		}
 		copied += n
 	}
-	return i18n.Key("ops.storage_copied", "n", strconv.Itoa(copied), "prefix", prefix), nil
+	return i18n.Key("Copied :n object(s) under :prefix.", "n", strconv.Itoa(copied), "prefix", prefix), nil
 }
 
 func validateStorageEndpoint(endpoint string) error {

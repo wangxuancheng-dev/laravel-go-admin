@@ -1,6 +1,8 @@
 package notifications
 
 import (
+	"context"
+
 	"go.laravel.com/notification"
 
 	"app/internal/i18n"
@@ -18,7 +20,7 @@ type Notice struct {
 	Href string
 }
 
-func (n Notice) Messages(user *models.User) (notification.Messages, error) {
+func (n Notice) Messages(_ context.Context, user *models.User) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{inappnotify.Message{
 		Type:  n.Type,
 		Title: n.Title,

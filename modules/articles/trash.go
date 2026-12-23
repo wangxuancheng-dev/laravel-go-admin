@@ -21,12 +21,12 @@ func Restore(r *web.Request) *web.Response {
 	}
 	if err := softdelete.Restore(r, &article); err != nil {
 		if db.IsUniqueViolation(err) {
-			i18n.Flash(r, "error", "articles.restore_slug_taken")
+			i18n.Flash(r, "error", "Can't restore: that slug is already in use.")
 			return web.Redirect("/articles?trash=1")
 		}
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "articles.restored")
+	i18n.Flash(r, "status", "Article restored.")
 	return web.Redirect("/articles?trash=1")
 }
 
@@ -39,7 +39,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err := forceDelete(r, &article); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "articles.force_deleted")
+	i18n.Flash(r, "status", "Article permanently deleted.")
 	return web.Redirect("/articles?trash=1")
 }
 

@@ -60,7 +60,7 @@ func (j ExportOperationLogs) Failed(ctx context.Context, err error) error {
 
 func (j ExportOperationLogs) Handle(ctx context.Context) error {
 	return runExport(ctx, j.ExportID, csvExport[models.OperationLog]{
-		file: "operation-logs", what: i18n.Key("notify.export_operation_logs"),
+		file: "operation-logs", what: i18n.Key("operation logs"),
 		query: j.Filter.Query, header: oplog.CSVHeader, row: oplog.CSVRow,
 	})
 }
@@ -84,7 +84,7 @@ func (j ExportSecurityLogs) Failed(ctx context.Context, err error) error {
 
 func (j ExportSecurityLogs) Handle(ctx context.Context) error {
 	return runExport(ctx, j.ExportID, csvExport[models.SecurityLog]{
-		file: "security-logs", what: i18n.Key("notify.export_security_logs"),
+		file: "security-logs", what: i18n.Key("security logs"),
 		query: j.Filter.Query, header: seclog.CSVHeader, row: seclog.CSVRow,
 	})
 }
@@ -152,8 +152,8 @@ func runExport[T any](ctx context.Context, exportID int64, spec csvExport[T]) er
 	publishExport(ctx, exp)
 	_ = actions.NotifyUser(ctx, exp.UserID, notifications.Notice{
 		Type:  models.NotifyExportReady,
-		Title: i18n.Key("notify.export_ready_title"),
-		Body:  i18n.Key("notify.export_ready_body").With("what", spec.what),
+		Title: i18n.Key("Export ready"),
+		Body:  i18n.Key("Your :what export is ready to download.").With("what", spec.what),
 	})
 	return nil
 }

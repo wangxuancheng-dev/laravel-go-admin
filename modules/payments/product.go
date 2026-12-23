@@ -1,14 +1,15 @@
 package payments
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"time"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
-
-	"app/internal/i18n"
 )
 
 const (
@@ -68,7 +69,7 @@ func (p Product) maxMajor() int64 {
 }
 
 // AssertMajorInRange checks major units against product min/max (0 = no bound).
-func AssertMajorInRange(product Product, major int64) error {
+func AssertMajorInRange(ctx context.Context, product Product, major int64) error {
 	if product.AmountRangeOK(major) {
 		return nil
 	}
@@ -76,11 +77,11 @@ func AssertMajorInRange(product Product, major int64) error {
 	var message string
 	switch {
 	case product.MinAmount > 0 && (product.MaxAmount > 0 || major > product.maxMajor()):
-		message = i18n.En("payments.amount_between", "min", minMajor, "max", maxMajor)
+		message = lang.Get(ctx, "Amount must be between :min and :max.", "min", minMajor, "max", maxMajor)
 	case product.MinAmount > 0:
-		message = i18n.En("payments.amount_at_least", "min", minMajor)
+		message = lang.Get(ctx, "Amount must be at least :min.", "min", minMajor)
 	default:
-		message = i18n.En("payments.amount_at_most", "max", maxMajor)
+		message = lang.Get(ctx, "Amount must be at most :max.", "max", maxMajor)
 	}
 	return &web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{message}}}}
 }

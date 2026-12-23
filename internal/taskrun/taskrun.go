@@ -61,7 +61,7 @@ func Write(ctx context.Context, line i18n.Text) {
 	case len(buf.lines) < LinesMax:
 		buf.lines = append(buf.lines, line)
 	case len(buf.lines) == LinesMax:
-		buf.lines = append(buf.lines, i18n.Key("taskrun.truncated"))
+		buf.lines = append(buf.lines, i18n.Key("… (output truncated)"))
 	}
 }
 

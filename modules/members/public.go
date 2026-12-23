@@ -34,17 +34,17 @@ type loginForm struct {
 
 func (f *loginForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required")), rule.Email.Message(i18n.Msg("validation.email_invalid"))),
-		rule.Field(&f.Password, rule.Required.Message(i18n.Msg("validation.password_required"))),
-		rule.Field(&f.Website, rule.Max(0).Message(i18n.Msg("validation.honeypot"))),
-		rule.Field(&f.CaptchaToken, rule.Max(2048).Message(i18n.Msg("validation.captcha_max"))),
+		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email.")),
+		rule.Field(&f.Password, rule.Required.Message("Password is required.")),
+		rule.Field(&f.Website, rule.Max(0).Message("This field must be empty.")),
+		rule.Field(&f.CaptchaToken, rule.Max(2048).Message("Captcha token is too long.")),
 	)
 }
 
 func LoginStore(r *web.Request) *web.Response {
 	form, err := r.Validate[loginForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if form.Website != "" {
 		return web.RedirectRoute("public.members.login")
@@ -54,10 +54,10 @@ func LoginStore(r *web.Request) *web.Response {
 		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 
-	throttle := loginsec.Throttle{Prefix: "member-login", Email: form.Email, IP: r.IP()}
+	throttle := loginsec.Throttle{Prefix: "member-login", Email: form.Email, IP: r.IPNetwork()}
 	if err := throttle.Check(r); err != nil {
 		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return i18n.Fail(r, over.On("email", i18n.Msg("members.login_throttled")))
+			return web.Fail(over.On("email", "Too many login attempts. Please try again later."))
 		}
 		return web.Fail(err)
 	}
@@ -69,19 +69,19 @@ func LoginStore(r *web.Request) *web.Response {
 	if member == nil || !hash.Check(form.Password, member.Password) {
 		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials", "via": "member"})
-		return i18n.Invalid(r, "email", "members.credentials")
+		return i18n.Invalid(r, "email", "These credentials do not match our records.")
 	}
 	throttle.Succeeded(r)
 
 	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})
-	i18n.Flash(r, "status", "members.signed_in")
+	i18n.Flash(r, "status", "Signed in.")
 	return web.RedirectRoute(memberHome(member))
 }
 
 func LogoutStore(r *web.Request) *web.Response {
 	Logout(r)
-	i18n.Flash(r, "status", "members.signed_out")
+	i18n.Flash(r, "status", "Signed out.")
 	return web.RedirectRoute("public.members.login")
 }
 
@@ -112,16 +112,16 @@ type forgotForm struct {
 
 func (f *forgotForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required")), rule.Email.Message(i18n.Msg("validation.email_invalid"))),
-		rule.Field(&f.Website, rule.Max(0).Message(i18n.Msg("validation.honeypot"))),
-		rule.Field(&f.CaptchaToken, rule.Max(2048).Message(i18n.Msg("validation.captcha_max"))),
+		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email.")),
+		rule.Field(&f.Website, rule.Max(0).Message("This field must be empty.")),
+		rule.Field(&f.CaptchaToken, rule.Max(2048).Message("Captcha token is too long.")),
 	)
 }
 
 func ForgotStore(r *web.Request) *web.Response {
 	form, err := r.Validate[forgotForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if form.Website != "" {
 		return web.RedirectRoute("public.members.login")
@@ -135,7 +135,7 @@ func ForgotStore(r *web.Request) *web.Response {
 	if err := SendPasswordResetLink(r, form.Email); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.reset_sent")
+	i18n.Flash(r, "status", "If that email has an account, we've sent it a reset link.")
 	return web.RedirectRoute("public.members.login")
 }
 
@@ -155,27 +155,27 @@ type resetForm struct {
 
 func (f *resetForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Token, rule.Required.Message(i18n.Msg("validation.token_required"))),
-		rule.Field(&f.Email, rule.Required.Message(i18n.Msg("validation.email_required")), rule.Email.Message(i18n.Msg("validation.email_invalid"))),
-		rule.Field(&f.Password, rule.Required.Message(i18n.Msg("validation.password_required")), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message(i18n.Msg("validation.password_confirmed"))),
+		rule.Field(&f.Token, rule.Required.Message("Token is required.")),
+		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email.")),
+		rule.Field(&f.Password, rule.Required.Message("Password is required."), rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message("Password confirmation does not match.")),
 	)
 }
 
 func ResetStore(r *web.Request) *web.Response {
 	form, err := r.Validate[resetForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if res := throttleMemberReset(r, form.Email); res != nil {
 		return res
 	}
 	member, err := ResetPassword(r, form.Email, form.Token, form.Password)
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_reset", "member_id": member.ID})
-	i18n.Flash(r, "status", "members.password_reset")
+	i18n.Flash(r, "status", "Your password has been reset.")
 	return web.RedirectRoute(memberHome(member))
 }
 
@@ -188,14 +188,14 @@ type accountForm struct {
 
 func (f *accountForm) Rules() validation.Rules {
 	fields := []validation.FieldRules{
-		rule.Field(&f.Name, rule.Required.Message(i18n.Msg("validation.name_required")), rule.Max(120).Message(i18n.Msg("validation.name_max"))),
-		rule.Field(&f.CurrentPassword, rule.Max(255).Message(i18n.Msg("validation.password_max"))),
-		rule.Field(&f.Password, rule.Max(255).Message(i18n.Msg("validation.password_max"))),
+		rule.Field(&f.Name, rule.Required.Message("Name is required."), rule.Max(120).Message("Name must not be greater than 120 characters.")),
+		rule.Field(&f.CurrentPassword, rule.Max(255).Message("Password must not be greater than 255 characters.")),
+		rule.Field(&f.Password, rule.Max(255).Message("Password must not be greater than 255 characters.")),
 	}
 	if f.Password != "" {
 		fields = append(fields,
-			rule.Field(&f.CurrentPassword, rule.Required.Message(i18n.Msg("validation.current_password_required"))),
-			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message(i18n.Msg("validation.password_confirmed"))),
+			rule.Field(&f.CurrentPassword, rule.Required.Message("Current password is required.")),
+			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message("Password confirmation does not match.")),
 		)
 	}
 	return validation.For(f, fields...)
@@ -205,10 +205,10 @@ func AccountUpdate(r *web.Request) *web.Response {
 	m := Current(r)
 	form, err := r.Validate[accountForm]()
 	if err != nil {
-		return i18n.Fail(r, err)
+		return web.Fail(err)
 	}
 	if form.Password != "" && !hash.Check(form.CurrentPassword, m.Password) {
-		return i18n.Invalid(r, "current_password", "members.current_password")
+		return i18n.Invalid(r, "current_password", "Enter your current password to change your password.")
 	}
 	if err := updateAccount(r, m, form.Name, form.Password); err != nil {
 		return web.Fail(err)
@@ -216,6 +216,6 @@ func AccountUpdate(r *web.Request) *web.Response {
 	if form.Password != "" {
 		Login(r, m)
 	}
-	i18n.Flash(r, "status", "members.account_updated")
+	i18n.Flash(r, "status", "Account updated.")
 	return web.RedirectRoute("public.members.account")
 }

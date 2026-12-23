@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/config"
 	"go.laravel.com/mail"
 
@@ -13,8 +15,9 @@ import (
 	"app/modules/settings"
 )
 
-// Letter is an email the app writes itself, in the reader's language, under
-// the workspace's name and logo. Action and URL add a button; Preferences
+// Letter is an email the app writes itself, under the workspace's name and
+// logo. It is a mailable: the mailer builds it in the recipient's language
+// (models.User.PreferredLocale), or else in the sender's. Action and URL add a button; Preferences
 // links the reader to where they can turn such email off.
 type Letter struct {
 	Subject     i18n.Text
@@ -36,23 +39,23 @@ type letterView struct {
 	Footer                  string
 }
 
-// In renders l in loc for ctx's workspace.
-func (l Letter) In(ctx context.Context, loc i18n.Locale) mail.Message {
+// Build renders l in ctx's language for ctx's workspace.
+func (l Letter) Build(ctx context.Context) mail.Message {
 	brand := Brand(ctx)
 	v := letterView{
 		Brand:        brand,
 		HomeURL:      tenancy.ConsoleURL(ctx, "/"),
 		LogoURL:      logoURL(ctx),
-		Heading:      l.Subject.In(loc),
-		Lines:        render(l.Lines, loc),
-		After:        render(l.After, loc),
-		Action:       l.Action.In(loc),
+		Heading:      l.Subject.In(ctx),
+		Lines:        render(ctx, l.Lines),
+		After:        render(ctx, l.After),
+		Action:       l.Action.In(ctx),
 		URL:          l.URL,
-		LinkFallback: i18n.Key("mail.link_fallback").In(loc),
-		Footer:       i18n.Key("mail.footer", "brand", brand).In(loc),
+		LinkFallback: lang.Get(ctx, "If the button doesn't work, paste this link into your browser:"),
+		Footer:       lang.Get(ctx, "Sent by :brand.", "brand", brand),
 	}
 	if l.Preferences {
-		v.Preferences = i18n.Key("mail.preferences").In(loc)
+		v.Preferences = lang.Get(ctx, "Choose which notifications you get by email")
 		v.PreferencesURL = tenancy.ConsoleURL(ctx, "/notifications/preferences")
 	}
 	return mail.Message{Subject: v.Heading, View: "mails.letter", Data: v}
@@ -82,10 +85,10 @@ func logoURL(ctx context.Context) string {
 	return link
 }
 
-func render(texts []i18n.Text, loc i18n.Locale) []string {
+func render(ctx context.Context, texts []i18n.Text) []string {
 	out := make([]string, len(texts))
 	for i, t := range texts {
-		out[i] = t.In(loc)
+		out[i] = t.In(ctx)
 	}
 	return out
 }
@@ -93,35 +96,35 @@ func render(texts []i18n.Text, loc i18n.Locale) []string {
 // verifyMinutes is how long auth's verification links work.
 const verifyMinutes = 60
 
-// ResetPasswordEmail and VerificationEmail are the auth emails, rendered in
-// the language of the request that asked for them (the reader is on the page
-// right now). They keep URL beside the message so a test can follow it.
+// ResetPasswordEmail and VerificationEmail are the auth emails, in the
+// recipient's saved language or else that of the request that asked for them.
+// They keep URL beside the letter so a test can follow it.
 type ResetPasswordEmail struct {
 	URL string
-	mail.Message
+	Letter
 }
 
 type VerificationEmail struct {
 	URL string
-	mail.Message
+	Letter
 }
 
 func ResetPassword(ctx context.Context, link string, minutes int) ResetPasswordEmail {
-	return ResetPasswordEmail{URL: link, Message: Letter{
-		Subject: i18n.Key("mail.reset.subject"),
-		Lines:   []i18n.Text{i18n.Key("mail.reset.intro", "brand", Brand(ctx))},
-		Action:  i18n.Key("mail.reset.action"),
+	return ResetPasswordEmail{URL: link, Letter: Letter{
+		Subject: i18n.Key("Reset your password"),
+		Lines:   []i18n.Text{i18n.Key("We received a request to reset the password for your :brand account. Use the button below to choose a new password.", "brand", Brand(ctx))},
+		Action:  i18n.Key("Reset password"),
 		URL:     link,
-		After:   []i18n.Text{i18n.Key("mail.reset.outro", "minutes", strconv.Itoa(minutes))},
-	}.In(ctx, i18n.LocaleOf(ctx))}
+		After:   []i18n.Text{i18n.Key("This link expires in :minutes minutes. If you didn't ask to reset your password, you can ignore this email.", "minutes", strconv.Itoa(minutes))},
+	}}
 }
 
 func Verification(ctx context.Context, link string, minutes int) VerificationEmail {
-	return VerificationEmail{URL: link, Message: Letter{
-		Subject: i18n.Key("mail.verify.subject"),
-		Lines:   []i18n.Text{i18n.Key("mail.verify.intro", "brand", Brand(ctx))},
-		Action:  i18n.Key("mail.verify.action"),
+	return VerificationEmail{URL: link, Letter: Letter{
+		Subject: i18n.Key("Verify your email address"),
+		Lines:   []i18n.Text{i18n.Key("Use the button below to verify the email address for your :brand account.", "brand", Brand(ctx))},
+		Action:  i18n.Key("Verify email address"),
 		URL:     link,
-		After:   []i18n.Text{i18n.Key("mail.verify.outro", "minutes", strconv.Itoa(minutes))},
-	}.In(ctx, i18n.LocaleOf(ctx))}
+		After:   []i18n.Text{i18n.Key("This link expires in :minutes minutes. If you didn't create an account, you can ignore this email.", "minutes", strconv.Itoa(minutes))},
+	}}
 }

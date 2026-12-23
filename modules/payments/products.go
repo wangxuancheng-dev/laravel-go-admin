@@ -184,7 +184,7 @@ func ProductStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &p); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.product_created")
+	i18n.Flash(r, "status", "Product created.")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 
@@ -219,7 +219,7 @@ func ProductUpdate(r *web.Request) *web.Response {
 	}); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.product_updated")
+	i18n.Flash(r, "status", "Product updated.")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 
@@ -262,7 +262,7 @@ func ProductDestroy(r *web.Request) *web.Response {
 	if err := model.Delete(r, &product); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "payments.product_deleted")
+	i18n.Flash(r, "status", "Product deleted.")
 	return web.Redirect(tenancyPath(r, "/payments/products"))
 }
 

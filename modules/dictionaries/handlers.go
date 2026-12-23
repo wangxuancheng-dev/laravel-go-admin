@@ -166,7 +166,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := trashDictionary(r, &dict); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.trashed")
+	i18n.Flash(r, "status", "Dictionary moved to trash.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries"))
 }
 
@@ -178,13 +178,13 @@ func Restore(r *web.Request) *web.Response {
 	}
 	err = restoreDictionary(r, &dict)
 	if db.IsUniqueViolation(err) {
-		i18n.Flash(r, "error", "dictionaries.restore_code_taken")
+		i18n.Flash(r, "error", "Can't restore: that code is already in use.")
 		return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.restored")
+	i18n.Flash(r, "status", "Dictionary restored.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
 
@@ -197,7 +197,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 	if err := forceDeleteDictionary(r, &dict); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.force_deleted")
+	i18n.Flash(r, "status", "Dictionary permanently deleted.")
 	return web.Redirect(tenancy.Path(r, "/dictionaries?trash=1"))
 }
 
@@ -239,7 +239,7 @@ func DestroyItem(r *web.Request) *web.Response {
 	if err := trashItem(r, dict, &item); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.item_trashed")
+	i18n.Flash(r, "status", "Item moved to trash.")
 	return web.Redirect(dictionaryPath(r, dict, false))
 }
 
@@ -251,13 +251,13 @@ func RestoreItem(r *web.Request) *web.Response {
 	}
 	err = restoreItem(r, dict, &item)
 	if db.IsUniqueViolation(err) {
-		i18n.Flash(r, "error", "dictionaries.restore_value_taken")
+		i18n.Flash(r, "error", "Can't restore: that value is already in use.")
 		return web.Redirect(dictionaryPath(r, dict, true))
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.item_restored")
+	i18n.Flash(r, "status", "Item restored.")
 	return web.Redirect(dictionaryPath(r, dict, true))
 }
 
@@ -270,7 +270,7 @@ func ForceDestroyItem(r *web.Request) *web.Response {
 	if err := forceDeleteItem(r, dict, &item); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "dictionaries.item_force_deleted")
+	i18n.Flash(r, "status", "Item permanently deleted.")
 	return web.Redirect(dictionaryPath(r, dict, true))
 }
 

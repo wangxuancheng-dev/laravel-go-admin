@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/lang"
+
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
@@ -67,7 +69,7 @@ func storeCode(r *web.Request, purpose string, enabled func() bool) *web.Respons
 			return res
 		}
 	}
-	i18n.Flash(r, "status", "sms.code_sent")
+	i18n.Flash(r, "status", "If that number is registered, we've texted it a code.")
 
 	return web.Back()
 }
@@ -107,10 +109,10 @@ func StoreLogin(r *web.Request) *web.Response {
 	phone := normalized(r, form.Phone)
 
 	limit := loginsec.LoginLimit(r)
-	key := tenancy.Key(r, "sms-login:"+phone+"|"+r.IP())
+	key := tenancy.Key(r, "sms-login:"+phone+"|"+r.IPNetwork())
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(over.On("code", i18n.T(r, "auth.login_throttled")))
+			return web.Fail(over.On("code", lang.Get(r, "Too many login attempts. Please try again later.")))
 		}
 		return web.Fail(err)
 	}
@@ -122,7 +124,7 @@ func StoreLogin(r *web.Request) *web.Response {
 	if user == nil {
 		_ = rate.Hit(r, key, limit)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, phone, map[string]any{"reason": "sms_code", "via": "sms"})
-		return i18n.Invalid(r, "code", "sms.code_invalid")
+		return i18n.Invalid(r, "code", "The code is invalid or has expired.")
 	}
 	_ = rate.Clear(r, key)
 
@@ -180,7 +182,7 @@ func UpdateReset(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		return i18n.Invalid(r, "code", "sms.code_invalid")
+		return i18n.Invalid(r, "code", "The code is invalid or has expired.")
 	}
 
 	hashed, err := hash.Make(r, form.Password)
@@ -193,7 +195,7 @@ func UpdateReset(r *web.Request) *web.Response {
 	if err := actions.SignOutEverywhere(r, user); err != nil {
 		return web.Fail(err)
 	}
-	i18n.Flash(r, "status", "members.password_reset")
+	i18n.Flash(r, "status", "Your password has been reset.")
 
 	return web.RedirectRoute("login")
 }

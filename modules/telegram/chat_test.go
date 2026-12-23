@@ -1,7 +1,6 @@
 package telegram_test
 
 import (
-	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -10,6 +9,8 @@ import (
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/notificationtest"
+
+	telegramplugin "plugins/telegram"
 
 	"app/actions"
 	"app/events"
@@ -20,7 +21,6 @@ import (
 	"app/modules/telegram"
 	"app/notifications"
 	"app/tests"
-	telegramplugin "plugins/telegram"
 )
 
 const (
@@ -115,9 +115,9 @@ func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("error", i18n.T(context.Background(), "telegram.chat_required"))
+	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("error", "Save a Telegram chat first.")
 	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
+	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
 
 	sent := api.Sent()
 	if len(sent) != 1 || sent[0].URL != "https://api.telegram.org/bot"+botToken+"/sendMessage" || !strings.HasPrefix(postedText(t, sent[0]), "<b>Test message</b>") {
@@ -135,7 +135,7 @@ func TestARefusalIsShownWithoutTheToken(t *testing.T) {
 	res := acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings")
 
 	flash := res.Flash[string]("error")
-	if !strings.HasPrefix(flash, i18n.T(context.Background(), "telegram.message_refused", "chat", chatID, "detail", "")) || strings.Contains(flash, "AAH-demo") {
+	if !strings.HasPrefix(flash, i18n.En("Telegram refused the message to :chat: :detail", "chat", chatID, "detail", "")) || strings.Contains(flash, "AAH-demo") {
 		t.Fatalf("flash = %q", flash)
 	}
 }
@@ -166,8 +166,8 @@ func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
 	}
 	api := telegramAccepts(client)
 
-	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Key("notify.plan_ending_title"),
-		i18n.Key("notify.plan_ending_tenant_plan", "plan", "pro", "date", "2026-12-20 00:00 UTC"))
+	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Key("Plan ending soon"),
+		i18n.Key("Your :plan plan ends on :date. Renew to keep its features.", "plan", "pro", "date", "2026-12-20 00:00 UTC"))
 
 	api.AssertSentCount(1)
 	if got := postedText(t, api.Sent()[0]); got != "<b>套餐即将到期</b>\n你的 pro 套餐将于 2026-12-20 00:00 UTC 到期，请续费以保留相关功能。" {
@@ -215,7 +215,7 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 		t.Fatalf("posted to %v, want the alert's own chat", body["chat_id"])
 	}
 
-	acting.Post("/settings/telegram/test", nil).AssertFlash("status", i18n.T(context.Background(), "integrations.test_message_sent"))
+	acting.Post("/settings/telegram/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(3)
 }
 
