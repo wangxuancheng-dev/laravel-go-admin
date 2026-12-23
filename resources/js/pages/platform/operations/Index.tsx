@@ -94,7 +94,7 @@ export default function OperationsIndex({
             column.display({
                 id: 'duration',
                 header: t('Duration'),
-                cell: ({ row }) => operationDuration(row.original),
+                cell: ({ row }) => operationDuration(row.original, t),
             }),
             column.accessor('message', {
                 header: t('Result'),

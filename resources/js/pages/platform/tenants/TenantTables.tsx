@@ -150,7 +150,7 @@ export function OperationsCard({
                                         <TableCell>{op.operator_name || t('System')}</TableCell>
                                         <TableCell>{formatDateTime(op.created_at)}</TableCell>
                                         <TableCell>{formatDateTime(op.finished_at)}</TableCell>
-                                        <TableCell>{operationDuration(op)}</TableCell>
+                                        <TableCell>{operationDuration(op, t)}</TableCell>
                                         <TableCell className="max-w-md text-xs break-words">
                                             {op.message || '-'}
                                         </TableCell>

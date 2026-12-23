@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useT } from '@/lib/i18n';
+import { type Translate, useT } from '@/lib/i18n';
 import { useVisitLock } from '@/lib/visit-lock';
 import type { TenantOperation, TenantOperationKind } from '@/types';
 
@@ -28,10 +28,11 @@ export function OperationStatusBadge({ status }: { status: TenantOperation['stat
 }
 
 /** Whole seconds: the timestamps are stored to the second. */
-export function operationDuration(operation: TenantOperation) {
+export function operationDuration(operation: TenantOperation, t: Translate) {
     if (!operation.started_at || !operation.finished_at) return '-';
     const seconds = Math.round((Date.parse(operation.finished_at) - Date.parse(operation.started_at)) / 1000);
-    return `${seconds} s`;
+    if (seconds < 60) return t('{seconds} s', { seconds });
+    return t('{minutes} min {seconds} s', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 });
 }
 
 export function canRetryOperation(operation: TenantOperation) {

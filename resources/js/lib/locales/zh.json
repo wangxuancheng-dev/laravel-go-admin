@@ -458,6 +458,8 @@
     "Last run": "最近运行",
     "Never run": "从未运行",
     "Duration": "耗时",
+    "{seconds} s": "{seconds} 秒",
+    "{minutes} min {seconds} s": "{minutes} 分 {seconds} 秒",
     "Manual": "手动",
     "Scheduler": "调度器",
     "Daily": "每天",
