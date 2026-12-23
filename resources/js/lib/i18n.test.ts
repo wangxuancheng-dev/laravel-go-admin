@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { formatRelative, setLocale, translate } from '@/lib/i18n';
+import { formatDuration, formatRelative, setLocale, translate, type Vars } from '@/lib/i18n';
 
 // The test browser starts in English; fetch the Chinese dictionary once.
 beforeAll(() => setLocale('zh'));
@@ -31,5 +31,21 @@ describe('formatRelative', () => {
         expect(formatRelative('en', '2026-12-06T11:55:00Z', now)).toBe('5 minutes ago');
         expect(formatRelative('en', '2026-12-06T10:30:00Z', now)).toBe('1 hour ago');
         expect(formatRelative('zh', '2026-12-03T12:00:00Z', now)).toBe('3天前');
+    });
+});
+
+describe('formatDuration', () => {
+    const en = (text: string, vars?: Vars) => translate('en', text, vars);
+    const zh = (text: string, vars?: Vars) => translate('zh', text, vars);
+
+    it('splits like the server: ms under a second, then whole seconds, minutes and hours', () => {
+        expect(formatDuration(350, en)).toBe('350 ms');
+        expect(formatDuration(1499, en)).toBe('1 s');
+        expect(formatDuration(65_000, en)).toBe('1 min 5 s');
+        expect(formatDuration(3_723_000, en)).toBe('1 h 2 min 3 s');
+    });
+
+    it('translates the units', () => {
+        expect(formatDuration(3_723_000, zh)).toBe('1 时 2 分 3 秒');
     });
 });
