@@ -158,12 +158,12 @@ func checkWorker(ctx context.Context) (i18n.Text, error) {
 			return none, err
 		}
 		if ran {
-			return i18n.Key("ran the probe :ms ms after it was queued", "ms", fmt.Sprintf("%d", time.Since(queuedAt).Milliseconds())), nil
+			return i18n.Key("ran the probe :took after it was queued").With("took", i18n.Duration(time.Since(queuedAt))), nil
 		}
 
 		select {
 		case <-waitCtx.Done():
-			return none, i18n.NewError("no worker ran the probe within :wait: start queue:work for the default queue, and make sure workers share CACHE_STORE with the app", "wait", WorkerWait.String())
+			return none, &i18n.Error{Text: i18n.Key("no worker ran the probe within :wait: start queue:work for the default queue, and make sure workers share CACHE_STORE with the app").With("wait", i18n.Duration(WorkerWait))}
 		case <-time.After(100 * time.Millisecond):
 		}
 	}

@@ -741,7 +741,7 @@
     "quantity": "数量",
     "queue": "队列",
     "quotas": "配额",
-    "ran the probe :ms ms after it was queued": "探测任务在入队 :ms 毫秒后已被 worker 执行。",
+    "ran the probe :took after it was queued": "探测任务在入队 :took后已被 worker 执行。",
     "reason": "原因",
     "recovery ack": "恢复码确认",
     "reference": "关联单号",
