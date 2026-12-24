@@ -17,18 +17,21 @@ import (
 	"app/internal/tenancy"
 )
 
+// lateToChange reports whether m is past the time Settings gives its writer
+// to recall or edit it, and that time in minutes ("0" turning both off).
+func lateToChange(ctx context.Context, m Message) (late bool, minutes string, err error) {
+	s, err := loadSettings(ctx)
+	if err != nil {
+		return false, "", err
+	}
+	return date.Now(ctx).Sub(m.CreatedAt) > time.Duration(s.RecallMinutes)*time.Minute, strconv.Itoa(s.RecallMinutes), nil
+}
+
 // recall takes back message id of c, found among senders (and userID's
 // when given), within Settings' recall time: its words, translations and
 // file go; the message stays as a line saying it was recalled. Too late
 // returns an *i18n.Error.
 func recall(ctx context.Context, c Conversation, id int64, senders []string, userID *int64) error {
-	s, err := loadSettings(ctx)
-	if err != nil {
-		return err
-	}
-	if s.RecallMinutes == 0 {
-		return i18n.NewError("Messages can't be recalled.")
-	}
 	q := model.Query[Message]().WhereEq("conversation_id", c.ID).WhereIn("sender", senders).WhereNull("recalled_at")
 	if userID != nil {
 		q = q.WhereEq("user_id", *userID)
@@ -37,8 +40,14 @@ func recall(ctx context.Context, c Conversation, id int64, senders []string, use
 	if err != nil {
 		return err
 	}
-	if date.Now(ctx).Sub(m.CreatedAt) > time.Duration(s.RecallMinutes)*time.Minute {
-		return i18n.NewError("Messages can only be recalled within :minutes minutes.", "minutes", strconv.Itoa(s.RecallMinutes))
+	late, minutes, err := lateToChange(ctx, m)
+	switch {
+	case err != nil:
+		return err
+	case minutes == "0":
+		return i18n.NewError("Messages can't be recalled.")
+	case late:
+		return i18n.NewError("Messages can only be recalled within :minutes minutes.", "minutes", minutes)
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
@@ -56,9 +65,9 @@ func recall(ctx context.Context, c Conversation, id int64, senders []string, use
 	return tenancy.PrivateDisk(ctx).Delete(ctx, *m.AttachmentPath)
 }
 
-// recalled answers a recall: back to the chat, with the reason when it was
-// too late.
-func recalled(r *web.Request, err error, back *web.Response) *web.Response {
+// changed answers a recall or an edit: back to the chat, with the reason
+// when it was refused.
+func changed(r *web.Request, err error, back *web.Response) *web.Response {
 	var refused *i18n.Error
 	if errors.As(err, &refused) {
 		i18n.FlashText(r, "error", i18n.TextOf(err))
@@ -81,7 +90,7 @@ func MessageDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	me := authz.User(r).ID
-	return recalled(r, recall(r, c, id, []string{FromAgent, FromNote}, &me), backTo(r, c))
+	return changed(r, recall(r, c, id, []string{FromAgent, FromNote}, &me), backTo(r, c))
 }
 
 // VisitorMessageDestroy recalls a message of the visitor's open chat.
@@ -98,7 +107,7 @@ func VisitorMessageDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return recalled(r, recall(r, *c, id, []string{FromVisitor}, nil), back)
+	return changed(r, recall(r, *c, id, []string{FromVisitor}, nil), back)
 }
 
 // HelpMessageDestroy recalls a message of the tenant user's open chat with
@@ -121,7 +130,7 @@ func HelpMessageDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return recalled(r, recall(platform, *open, id, []string{FromVisitor}, nil), back)
+	return changed(r, recall(platform, *open, id, []string{FromVisitor}, nil), back)
 }
 
 // throttleFiles caps the files one visitor or tenant user (who) sends, on

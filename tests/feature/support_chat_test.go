@@ -296,4 +296,9 @@ func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 		AssertJSONPath("messages.0.body", "Your order shipped on Monday").
 		AssertJSONPath("messages.0.edited", true).
 		AssertJSONPath("messages.0.translation", "")
+
+	// Edits get the same time as recalls.
+	client.Travel(3 * time.Minute)
+	as.Put(edit, url.Values{"body": {"Too late"}}).AssertRedirect(desk(chat)).
+		AssertFlash("error", "Messages can only be edited within 2 minutes.")
 }

@@ -83,7 +83,7 @@ export function ChatThread({
     onQuote?: (quoting: Quoting) => void;
     /** Where the reader recalls a message of theirs, null for others' messages. */
     recallUrl?: (message: ChatMessage) => string | null;
-    /** How long after sending a message may be recalled; 0 never. */
+    /** How long after sending a message may be recalled or edited; 0 never. */
     recallMinutes?: number;
     /** Where the reader edits a message of theirs, null for those they can't. */
     editUrl?: (message: ChatMessage) => string | null;
@@ -133,10 +133,13 @@ export function ChatThread({
         }
     }, [all[0]?.id]);
 
-    // Recalling is offered for the reader's own messages within the time the server allows.
+    // Recalling and editing are offered for the reader's own messages within the time the server allows.
+    const changeable = (message: ChatMessage) =>
+        Date.now() - new Date(message.created_at).getTime() <= recallMinutes * 60_000;
+
     function recallFor(message: ChatMessage) {
         const url = recallUrl?.(message);
-        if (!url || Date.now() - new Date(message.created_at).getTime() > recallMinutes * 60_000) return undefined;
+        if (!url || !changeable(message)) return undefined;
         return () => router.delete(url, { preserveScroll: true, preserveState: true });
     }
 
@@ -244,7 +247,10 @@ export function ChatThread({
                                                 : undefined
                                         }
                                         onRecall={recallFor(message)}
-                                        editUrl={(message.body !== '' && editUrl?.(message)) || undefined}
+                                        editUrl={
+                                            (message.body !== '' && changeable(message) && editUrl?.(message)) ||
+                                            undefined
+                                        }
                                         receipt={
                                             message.id === lastOwn?.id && readAt !== undefined
                                                 ? readAt !== null && readAt >= message.created_at

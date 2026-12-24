@@ -448,11 +448,13 @@ export function MessagesSection({ form, editable }: Props) {
                     error={form.errors.greeting}
                 />
             </Panel>
-            <Panel title={t('Recalling messages')}>
+            <Panel title={t('Recalling and editing')}>
                 <ToggleNumber
                     id="support_recall_minutes"
-                    label={t('Allow recalling messages')}
-                    description={t('Visitors and agents can take back a message they sent, for this long.')}
+                    label={t('Allow recalling and editing messages')}
+                    description={t(
+                        'Visitors and agents can recall, and agents edit, a message they sent, for this long.',
+                    )}
                     unit={t('minutes')}
                     value={form.data.recall_minutes}
                     start={2}
