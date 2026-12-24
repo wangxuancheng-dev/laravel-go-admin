@@ -204,7 +204,8 @@ func TestSupportRepliesQuoteAMessageOfTheirChat(t *testing.T) {
 	}
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Got the invoice"}, "reply_to": {strconv.FormatInt(file.ID, 10)}}).AssertRedirect(desk(chat))
 	visitor.GetJSON("/support/messages?q=invoice").AssertOK().
-		AssertJSONPath("messages.0.reply_to.attachment_name", "invoice.pdf")
+		AssertJSONPath("messages.0.reply_to.attachment_name", "invoice.pdf").
+		AssertJSONPath("messages.0.reply_to.attachment_type", "application/pdf")
 
 	// A note may quote a note, but nothing the visitor sees may.
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP customer"}, "note": {"1"}}).AssertRedirect(desk(chat))

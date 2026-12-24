@@ -40,6 +40,7 @@ type Quote struct {
 	Sender         string  `json:"sender"`
 	Body           string  `json:"body"`
 	AttachmentName *string `json:"attachment_name"`
+	AttachmentType *string `json:"attachment_type"`
 }
 
 // ThreadView is a conversation with its messages.
@@ -155,7 +156,7 @@ func quotes(ctx context.Context, messages []Message, language string, notes bool
 		if translated[m.ID] != "" {
 			body = translated[m.ID]
 		}
-		out[m.ID] = Quote{ID: m.ID, Sender: m.Sender, Body: str.Limit(body, 140), AttachmentName: m.AttachmentName}
+		out[m.ID] = Quote{ID: m.ID, Sender: m.Sender, Body: str.Limit(body, 140), AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType}
 	}
 	return out, nil
 }

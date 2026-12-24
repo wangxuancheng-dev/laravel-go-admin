@@ -145,7 +145,10 @@ export function ChatReply({
                     </div>
                 ) : null}
                 {quote ? (
-                    <div className="mx-3 mt-2 flex items-start gap-2 rounded-md border-l-2 border-zinc-400 bg-zinc-100 px-2.5 py-1.5 text-xs dark:border-zinc-500 dark:bg-zinc-800">
+                    <div className="mx-3 mt-2 flex items-center gap-2 rounded-md border-l-2 border-zinc-400 bg-zinc-100 px-2.5 py-1.5 text-xs dark:border-zinc-500 dark:bg-zinc-800">
+                        {quote.image ? (
+                            <img src={quote.image} alt="" className="size-9 shrink-0 rounded object-cover" />
+                        ) : null}
                         <span className="min-w-0 flex-1">
                             <span className="block font-medium text-zinc-700 dark:text-zinc-200">
                                 {t('Replying to {name}', { name: quote.label })}

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useChatDays, useChatHistory } from '@/lib/chat-history';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { ImageLightbox } from '@/components/image-lightbox';
 import { cn } from '@/lib/utils';
 
 export type ChatMessage = {
@@ -17,12 +18,18 @@ export type ChatMessage = {
     attachment_name: string | null;
     attachment_type: string | null;
     /** The earlier message this one quotes, cut short. */
-    reply_to?: { id: number; sender: string; body: string; attachment_name: string | null };
+    reply_to?: {
+        id: number;
+        sender: string;
+        body: string;
+        attachment_name: string | null;
+        attachment_type: string | null;
+    };
     created_at: string;
 };
 
 /** A message picked to quote in the next reply: who wrote it, and what it said. */
-export type Quoting = { id: number; label: string; text: string };
+export type Quoting = { id: number; label: string; text: string; image?: string };
 
 /** Who wrote a quoted message, as either side reads it. */
 function useSenderLabel() {
@@ -200,6 +207,9 @@ export function ChatThread({
                                                               message.translation ||
                                                               message.body ||
                                                               (message.attachment_name ?? ''),
+                                                          image: message.attachment_type?.startsWith('image/')
+                                                              ? fileUrl(message.id)
+                                                              : undefined,
                                                       });
                                                   }
                                                 : undefined
@@ -273,6 +283,7 @@ function Bubble({
     const formatDateTime = useFormatDateTime();
     const senderLabel = useSenderLabel();
     const [original, setOriginal] = useState(false);
+    const [zoom, setZoom] = useState(false);
     const translated = !own && message.translation !== '';
     const quoted = message.reply_to;
     const note = message.sender === 'note';
@@ -300,19 +311,26 @@ function Bubble({
                     className="max-w-full rounded-lg border-l-2 border-zinc-400 bg-zinc-200/60 px-2.5 py-1 text-left text-xs text-zinc-600 hover:bg-zinc-200 dark:border-zinc-500 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                 >
                     <span className="font-medium">{senderLabel(quoted.sender)}</span>
+                    {quoted.attachment_type?.startsWith('image/') ? (
+                        <img
+                            src={fileUrl(quoted.id)}
+                            alt={quoted.attachment_name ?? ''}
+                            className="my-0.5 block size-12 rounded object-cover"
+                        />
+                    ) : null}
                     <span className="line-clamp-2">{quoted.body || quoted.attachment_name}</span>
                 </button>
             ) : null}
             <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
                 <div className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}>
                     {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
-                        <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
+                        <button type="button" aria-label={t('Preview')} onClick={() => setZoom(true)}>
                             <img
                                 src={fileUrl(message.id)}
                                 alt={message.attachment_name}
-                                className="max-h-60 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+                                className="max-h-60 max-w-60 cursor-zoom-in rounded-xl border border-zinc-200 dark:border-zinc-800"
                             />
-                        </a>
+                        </button>
                     ) : message.attachment_name ? (
                         <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
                     ) : null}
@@ -344,6 +362,12 @@ function Bubble({
                     </button>
                 ) : null}
             </div>
+            {zoom ? (
+                <ImageLightbox
+                    image={{ url: fileUrl(message.id), name: message.attachment_name ?? undefined }}
+                    onClose={() => setZoom(false)}
+                />
+            ) : null}
             {translated || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
