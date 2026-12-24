@@ -1,7 +1,11 @@
 import { Head } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-import { ChatEnded, ChatReply, ChatThread, type ChatMessage } from '@/components/chat-thread';
+import { Search } from 'lucide-react';
+
+import { ChatSearch } from '@/components/chat-search';
+import { ChatEnded, ChatReply, ChatThread, type ChatJump, type ChatMessage } from '@/components/chat-thread';
+import { Button } from '@/components/ui/button';
 import { TypingListener, useChime, useSendTyping, useUnseen } from '@/lib/chat-alerts';
 import { useT } from '@/lib/i18n';
 import { pushed } from '@/lib/poll';
@@ -36,6 +40,8 @@ export function VisitorChat({
     const t = useT();
     const open = c.status === 'open';
     const [typing, setTyping] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const [jump, setJump] = useState<ChatJump>();
     const sendTyping = useSendTyping(`${path}/typing`);
     const unseen = useUnseen(c.messages.findLast((m) => m.sender !== 'visitor')?.id);
     useChime(unseen);
@@ -48,6 +54,17 @@ export function VisitorChat({
     return (
         <div className="flex flex-col gap-4">
             {unseen > 0 ? <Head title={`(${unseen}) ${title}`} /> : null}
+            <div className="flex justify-end">
+                <Button
+                    variant={searching ? 'outline' : 'ghost'}
+                    size="icon"
+                    aria-label={t('Search this chat')}
+                    onClick={() => setSearching(!searching)}
+                >
+                    <Search className="size-4" />
+                </Button>
+            </div>
+            {searching ? <ChatSearch url={`${path}/messages`} onPick={(id) => setJump({ id })} /> : null}
             <ChatThread
                 key={c.id}
                 className="h-[60vh] min-h-80"
@@ -57,6 +74,7 @@ export function VisitorChat({
                 mine="visitor"
                 fileUrl={(id) => `${path}/files/${id}`}
                 readAt={c.agent_read_at}
+                jump={jump}
                 typing={open && typing}
             />
             {pushed && c.channel ? (

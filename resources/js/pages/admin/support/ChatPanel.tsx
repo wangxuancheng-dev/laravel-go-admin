@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Search } from 'lucide-react';
 
+import { ChatSearch } from '@/components/chat-search';
 import { ChatReply, ChatThread, type ChatJump, type QuickReply } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +16,6 @@ import { pushed } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
-import { ChatSearch } from './ChatSearch';
 import { statusLabels, type Agent, type Thread } from './desk';
 
 /** The open chat: its messages, the reply box, and handing it over or ending it. */
