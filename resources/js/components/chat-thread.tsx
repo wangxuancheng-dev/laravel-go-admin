@@ -115,6 +115,12 @@ function Bubble({
                         className="max-h-60 rounded-lg border border-zinc-200 dark:border-zinc-800"
                     />
                 </a>
+            ) : message.attachment_name && !message.attachment_type ? (
+                <span className="flex items-center gap-2 rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                    <Paperclip className="size-4 shrink-0" />
+                    <span className="truncate line-through">{message.attachment_name}</span>
+                    {t('Deleted')}
+                </span>
             ) : message.attachment_name ? (
                 <a
                     href={fileUrl(message.id)}

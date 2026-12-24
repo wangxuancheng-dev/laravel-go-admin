@@ -1554,5 +1554,16 @@
     "Sent as soon as a chat starts. Leave empty to send none.": "会话开始时自动发送，留空则不发送。",
     "Agent greeting": "客服接入语",
     "Sent when an agent joins; :name is the agent's name.": "客服接入时自动发送，:name 会替换成客服名字。",
-    "Hi, I'm :name. How can I help?": "您好，我是 :name，很高兴为您服务。"
+    "Hi, I'm :name. How can I help?": "您好，我是 :name，很高兴为您服务。",
+    "Block": "拉黑",
+    "Block {name}?": "拉黑 {name}？",
+    "They can no longer start chats or write from this address. Settings can lift it.": "对方将无法从该地址发起会话或发送消息，可在设置中解除。",
+    "Blocked visitors": "已拉黑的访客",
+    "Blocked by": "操作人",
+    "Blocked at": "拉黑时间",
+    "Unblock": "解除拉黑",
+    "Unblock {name}?": "解除拉黑 {name}？",
+    "Deleted": "已删除",
+    "Delete chat files after (days)": "会话文件保留天数",
+    "Counted from when the chat ended. 0 to keep them.": "从会话结束起计算，0 表示一直保留。"
 }

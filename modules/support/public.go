@@ -81,6 +81,9 @@ func VisitorStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if stop := refuseBlocked(r); stop != nil {
+		return stop
+	}
 	in := startInput{Name: form.Name, Email: form.Email, Language: form.Language, Body: form.Body}.from(r, form.Page)
 	if m := members.Current(r); m != nil {
 		open, err := memberConversation(r, m.ID, true)
@@ -118,6 +121,9 @@ func VisitorMessageStore(r *web.Request) *web.Response {
 	}
 	if c.Status != StatusOpen {
 		return i18n.Invalid(r, "body", "This chat has ended.")
+	}
+	if stop := refuseBlocked(r); stop != nil {
+		return stop
 	}
 	m, err := form.draft(r, *c, FromVisitor, nil)
 	if err != nil {

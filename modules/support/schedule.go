@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/schedule"
 
@@ -20,26 +21,73 @@ func scheduledTasks() []module.ScheduledTask {
 		Name: "close-idle-support-chats", Expression: "Every five minutes", Scope: module.TaskScopeTenants,
 		Description: "Ends support chats nobody has written in for the idle time Settings set, on the platform and in each tenant.",
 		Run:         scheduleCloseIdle, Every: (*schedule.Task).EveryFiveMinutes,
+	}, {
+		Name: "purge-support-files", Expression: "Daily", Scope: module.TaskScopeTenants,
+		Description: "Deletes the files of support chats that ended longer ago than Settings keep them, on the platform and in each tenant.",
+		Run:         schedulePurgeFiles, Every: (*schedule.Task).Daily,
 	}}
 }
 
-func scheduleCloseIdle(ctx context.Context) error {
+// eachConsole runs task on the platform and in each tenant, totalling what
+// it counts.
+func eachConsole(ctx context.Context, task func(context.Context) (int, error)) (int, error) {
 	total := 0
 	count := func(ctx context.Context) error {
-		n, err := closeIdle(ctx)
+		n, err := task(ctx)
 		total += n
 		return err
 	}
 	if tenancy.Enabled(ctx) {
 		if err := count(tenancy.AsPlatform(ctx)); err != nil {
-			return err
+			return total, err
 		}
 	}
-	if err := tenancy.EachTenant(ctx, count); err != nil {
+	err := tenancy.EachTenant(ctx, count)
+	return total, err
+}
+
+func scheduleCloseIdle(ctx context.Context) error {
+	total, err := eachConsole(ctx, closeIdle)
+	if err != nil {
 		return err
 	}
 	taskrun.Write(ctx, i18n.Key("Ended :n idle support chats.", "n", strconv.Itoa(total)))
 	return nil
+}
+
+func schedulePurgeFiles(ctx context.Context) error {
+	total, err := eachConsole(ctx, purgeFiles)
+	if err != nil {
+		return err
+	}
+	taskrun.Write(ctx, i18n.Key("Deleted :n support chat files.", "n", strconv.Itoa(total)))
+	return nil
+}
+
+// purgeFiles deletes the files of chats that ended more than Settings'
+// FileDays ago, keeping each message's file name so the chat still shows
+// one was sent.
+func purgeFiles(ctx context.Context) (int, error) {
+	s, err := storedSettings(ctx)
+	if err != nil || s.FileDays == 0 {
+		return 0, err
+	}
+	ended := db.Table("support_conversations").Select("id").WhereEq("status", StatusClosed).
+		WhereLt("closed_at", date.Now(ctx).AddDate(0, 0, -s.FileDays))
+	files, err := model.Query[Message]().WhereNotNull("attachment_path").WhereIn("conversation_id", ended).Limit(1000).Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+	disk := tenancy.PrivateDisk(ctx)
+	for i := range files {
+		if err := disk.Delete(ctx, *files[i].AttachmentPath); err != nil {
+			return i, err
+		}
+		if err := model.Update(ctx, &files[i], db.Values{"attachment_path": nil, "attachment_type": nil}); err != nil {
+			return i, err
+		}
+	}
+	return len(files), nil
 }
 
 // closeIdle ends the open chats with no message for Settings' idle time.

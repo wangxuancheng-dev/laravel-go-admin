@@ -76,6 +76,7 @@ var Module = module.Module{
 			{Name: "2026_12_25_100000_add_awaiting_since_to_support_conversations_table", Run: addAwaitingSinceColumn},
 			{Name: "2026_12_25_110000_add_assigned_at_to_support_conversations_table", Run: addAssignedAtColumn},
 			{Name: "2026_12_25_120000_add_read_at_to_support_conversations_table", Run: addReadColumns},
+			{Name: "2026_12_25_130000_create_support_blocks_table", Run: createBlocksTable},
 		},
 		Routes:        tenantRoutes,
 		Sections:      []module.Section{settingsSection},
@@ -125,6 +126,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
+		route.Post(path+"/support/chats/{conversation}/block", BlockStore).Name(name + "support.chats.block.store")
 		route.Get(path+"/support/chats/{conversation}/files/{message}", FileShow).Name(name + "support.chats.files.show")
 		route.Post(path+"/support/replies", QuickReplyStore).Name(name + "support.replies.store")
 		route.Put(path+"/support/replies/{reply}", QuickReplyUpdate).Name(name + "support.replies.update")
@@ -132,8 +134,10 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 	})
 	route.Middleware(authz.Permission{Slug: manage}).
 		Get(path+"/support/stats", StatsIndex).Name(name + "support.stats.index")
-	route.Middleware(authz.Permission{Slug: "settings.manage"}).
-		Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
+		route.Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
+		route.Delete(path+"/support/blocks/{block}", BlockDestroy).Name(name + "support.blocks.destroy")
+	})
 }
 
 func publicRoutes(route *routing.Router) {

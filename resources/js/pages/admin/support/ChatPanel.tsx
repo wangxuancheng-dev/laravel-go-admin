@@ -45,6 +45,18 @@ export function ChatPanel({
         );
     }
 
+    async function block() {
+        await confirmThen(
+            {
+                title: t('Block {name}?', { name: c.visitor_name }),
+                description: t('They can no longer start chats or write from this address. Settings can lift it.'),
+                confirmLabel: t('Block'),
+                destructive: true,
+            },
+            (opts) => router.post(`${base}/support/chats/${c.id}/block`, {}, opts),
+        );
+    }
+
     async function end() {
         await confirmThen({ title: t('End this chat?'), confirmLabel: t('End chat'), destructive: true }, (opts) =>
             router.delete(`${base}/support/chats/${c.id}`, opts),
@@ -68,6 +80,11 @@ export function ChatPanel({
                         <Button variant="outline" disabled={busy} onClick={end}>
                             {t('End chat')}
                         </Button>
+                        {!c.tenant ? (
+                            <Button variant="outline" disabled={busy} onClick={block}>
+                                {t('Block')}
+                            </Button>
+                        ) : null}
                     </div>
                 ) : (
                     <Badge variant="secondary">{t('Ended')}</Badge>

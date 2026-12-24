@@ -46,6 +46,9 @@ const (
 	// who joins one, :name standing for theirs.
 	keyWelcome  = "support_welcome"
 	keyGreeting = "support_greeting"
+	// keyFileDays deletes a chat's files that many days after it ends; 0
+	// keeps them.
+	keyFileDays = "support_file_days"
 	// keyHours holds the business hours, as JSON.
 	keyHours = "support_hours"
 )
@@ -107,6 +110,7 @@ type Settings struct {
 	ReassignMinutes int    `json:"reassign_minutes"`
 	Welcome         string `json:"welcome"`
 	Greeting        string `json:"greeting"`
+	FileDays        int    `json:"file_days"`
 }
 
 // loadSettings is the Settings in force: a tenant whose plan lacks support
@@ -169,6 +173,7 @@ func storedSettings(ctx context.Context) (Settings, error) {
 	s.Capacity, _ = strconv.Atoi(values[keyCapacity])
 	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
 	s.ReassignMinutes, _ = strconv.Atoi(values[keyReassignMinutes])
+	s.FileDays, _ = strconv.Atoi(values[keyFileDays])
 	s.Welcome, s.Greeting = values[keyWelcome], values[keyGreeting]
 	return s, nil
 }
@@ -178,7 +183,7 @@ func (s Settings) changes() map[string]any {
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
-		keyWelcome: s.Welcome, keyGreeting: s.Greeting,
+		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays,
 	}
 }
 
@@ -230,6 +235,7 @@ type SettingsForm struct {
 	ReassignMinutes int     `json:"reassign_minutes"`
 	Welcome         string  `json:"welcome"`
 	Greeting        string  `json:"greeting"`
+	FileDays        int     `json:"file_days"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -247,6 +253,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.ReassignMinutes, rule.Min(0), rule.Max(24*60)),
 		rule.Field(&f.Welcome, rule.Max(500)),
 		rule.Field(&f.Greeting, rule.Max(500)),
+		rule.Field(&f.FileDays, rule.Min(0), rule.Max(3650)),
 		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
 		rule.Field(&f.Hours.Start, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
 		rule.Field(&f.Hours.End, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
@@ -302,6 +309,7 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyCapacity:        strconv.Itoa(f.Capacity),
 		keyIdleMinutes:     strconv.Itoa(f.IdleMinutes),
 		keyReassignMinutes: strconv.Itoa(f.ReassignMinutes),
+		keyFileDays:        strconv.Itoa(f.FileDays),
 		keyWelcome:         f.Welcome,
 		keyGreeting:        f.Greeting,
 		keyHours:           string(hours),
@@ -377,6 +385,10 @@ var settingsSection = module.Section{
 		if err != nil {
 			return nil, err
 		}
+		blocks, err := recentBlocks(r)
+		if err != nil {
+			return nil, err
+		}
 		accounts := make([]map[string]any, len(users))
 		for i, u := range users {
 			accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
@@ -384,6 +396,7 @@ var settingsSection = module.Section{
 		return map[string]any{
 			"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
 			"translation": features.Enabled(r, FeatureAI), "max_agents": quota.Current(r)[LimitAgents],
+			"blocks": blocks,
 		}, nil
 	},
 }
