@@ -41,11 +41,17 @@ export default function SupportSettingsForm({
     providers,
     widget_url,
     accounts,
+    translation,
+    max_agents,
 }: {
     support: SupportSettings;
     providers: string[];
     widget_url: string;
     accounts: Account[];
+    /** Whether the plan includes AI translation. */
+    translation: boolean;
+    /** How many agents the plan allows; 0 for no limit. */
+    max_agents: number;
 }) {
     const t = useT();
     const base = useBase();
@@ -210,7 +216,14 @@ export default function SupportSettingsForm({
                         <MultiComboboxField
                             id="support_agents"
                             label={t('Agent accounts')}
-                            hint={t('Only these accounts are given chats, while their desk is open.')}
+                            hint={
+                                max_agents > 0
+                                    ? t(
+                                          'Only these accounts are given chats, while their desk is open. Your plan allows {count}.',
+                                          { count: max_agents },
+                                      )
+                                    : t('Only these accounts are given chats, while their desk is open.')
+                            }
                             disabled={!editable}
                             options={accounts.map((a) => ({ value: String(a.id), label: a.name, hint: a.email }))}
                             value={form.data.agents.map(String)}
@@ -322,7 +335,7 @@ export default function SupportSettingsForm({
                     </CardContent>
                 </Card>
             ) : null}
-            {form.data.mode === 'own' ? (
+            {form.data.mode === 'own' && translation ? (
                 <Card>
                     <CardHeader>
                         <CardTitle>{t('Translation')}</CardTitle>

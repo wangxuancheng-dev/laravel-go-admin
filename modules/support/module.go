@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/authz"
+	"app/internal/features"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -31,14 +32,28 @@ const (
 	PermReply       = "platform.support.reply"
 	PermTenantReply = "support.reply"
 	PermContact     = "support.contact"
+	// Feature is the plan entitlement for a tenant's own support chat; the
+	// platform's Help is open to every tenant.
+	Feature = "support"
+	// FeatureAI lets a tenant's support chat translate through AI.
+	FeatureAI = "support_ai"
+	// LimitAgents caps how many accounts a tenant names to answer chats.
+	LimitAgents = "support_agents"
 	// NotifyAssigned tells an agent a chat was handed to them.
 	NotifyAssigned = "support.assigned"
 )
 
 var Module = module.Module{
-	Name:         "support",
-	Jobs:         []any{Translate{}},
-	Schedule:     scheduledTasks(),
+	Name:     "support",
+	Jobs:     []any{Translate{}},
+	Schedule: scheduledTasks(),
+	Features: []module.Feature{
+		{Slug: Feature, Name: "Support chat", Tiers: []string{"pro", "enterprise"}},
+		{Slug: FeatureAI, Name: "Support chat translation", Tiers: []string{"enterprise"}},
+	},
+	Limits: []module.Limit{
+		{Slug: LimitAgents, Name: "Support agents", Tiers: map[string]int{"pro": 3}, Used: countAgents},
+	},
 	SharedPublic: publicRoutes,
 	Channels:     channels,
 	Tenant: module.Console{
@@ -47,7 +62,7 @@ var Module = module.Module{
 			{Slug: PermContact, Name: "Contact platform support", Group: "Support", Roles: []string{"editor"}},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Section: "Billing", Order: 724},
+			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Feature: Feature, Section: "Billing", Order: 724},
 			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Order: 930, When: tenancy.Enabled},
 		},
 		// The platform database gets these tables too: it carries both schemas.
@@ -98,6 +113,7 @@ func tenantRoutes(route *routing.Router) {
 // deskRoutes registers a console's agents' desk, and the stats and support
 // settings for those who run it, under its path and route name prefixes.
 func deskRoutes(route *routing.Router, path, name, manage string) {
+	route = route.Middleware(features.Require{Flag: Feature})
 	route.Middleware(deskAccess{}).Group(func(route *routing.Router) {
 		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
 		route.Put(path+"/support/status", StatusUpdate).Name(name + "support.status.update")

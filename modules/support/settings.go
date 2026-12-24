@@ -16,8 +16,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/clocktz"
+	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/module"
+	"app/internal/quota"
 	"app/modules/settings"
 	"app/oplog"
 )
@@ -101,7 +103,28 @@ type Settings struct {
 	ReassignMinutes int `json:"reassign_minutes"`
 }
 
+// loadSettings is the Settings in force: a tenant whose plan lacks support
+// chat has it off, one without AI translation translates nothing, and only
+// as many agents as the plan allows take chats.
 func loadSettings(ctx context.Context) (Settings, error) {
+	s, err := storedSettings(ctx)
+	if err != nil {
+		return s, err
+	}
+	if !features.Enabled(ctx, Feature) {
+		s.Mode = ModeOff
+	}
+	if !features.Enabled(ctx, FeatureAI) {
+		s.AIProvider = ""
+	}
+	if most := quota.Current(ctx)[LimitAgents]; most > 0 && len(s.Agents) > most {
+		s.Agents = s.Agents[:most]
+	}
+	return s, nil
+}
+
+// storedSettings is the Settings as saved, whatever the plan allows now.
+func storedSettings(ctx context.Context) (Settings, error) {
 	values, err := settings.Map(ctx)
 	if err != nil {
 		return Settings{}, err
@@ -208,7 +231,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.AIModel, rule.Max(100)),
 		rule.Field(&f.AIBaseURL, rule.When(f.AIProvider == ProviderCompatible, rule.Required), rule.Max(500), rule.URL),
 		rule.Field(&f.AIKey, rule.Max(500)),
-		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff)),
+		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff), rule.Func(f.withinPlan)),
 		rule.Field(&f.Capacity, rule.Min(0), rule.Max(100)),
 		rule.Field(&f.IdleMinutes, rule.Min(0), rule.Max(7*24*60)),
 		rule.Field(&f.ReassignMinutes, rule.Min(0), rule.Max(24*60)),
@@ -227,6 +250,15 @@ func (f *SettingsForm) agentsAreStaff(ctx context.Context, field validation.Fiel
 	}
 	if len(found) != len(slices.Compact(slices.Sorted(slices.Values(f.Agents)))) {
 		return field.Fail("Choose accounts of this console.")
+	}
+	return nil
+}
+
+// withinPlan refuses more agents than the tenant's plan allows.
+func (f *SettingsForm) withinPlan(ctx context.Context, _ validation.Field) error {
+	most := quota.Current(ctx)[LimitAgents]
+	if most > 0 && len(f.Agents) > most {
+		return &validation.Failure{Message: "Your plan allows up to :max agents.", Replace: map[string]string{"max": strconv.Itoa(most)}}
 	}
 	return nil
 }
@@ -290,7 +322,7 @@ func SettingsUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	before, err := loadSettings(r)
+	before, err := storedSettings(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -302,7 +334,7 @@ func SettingsUpdate(r *web.Request) *web.Response {
 	if err := saveSettings(r, &form, before); err != nil {
 		return web.Fail(err)
 	}
-	after, err := loadSettings(r)
+	after, err := storedSettings(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -315,7 +347,10 @@ var settingsSection = module.Section{
 	Page:  "settings",
 	Label: "Support",
 	Props: func(r *web.Request) (any, error) {
-		s, err := loadSettings(r)
+		if !features.Enabled(r, Feature) {
+			return nil, nil
+		}
+		s, err := storedSettings(r)
 		if err != nil {
 			return nil, err
 		}
@@ -332,7 +367,10 @@ var settingsSection = module.Section{
 		for i, u := range users {
 			accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
 		}
-		return map[string]any{"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts}, nil
+		return map[string]any{
+			"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
+			"translation": features.Enabled(r, FeatureAI), "max_agents": quota.Current(r)[LimitAgents],
+		}, nil
 	},
 }
 
@@ -373,4 +411,10 @@ func isoWeekday(t time.Time) int {
 func openNow(ctx context.Context, s Settings) bool {
 	tz, _ := settings.Get(ctx, settings.KeyDefaultTz, "UTC")
 	return s.Hours.Open(date.Now(ctx), clocktz.Parse(tz).Location())
+}
+
+// countAgents is how many accounts the tenant has named to answer chats.
+func countAgents(ctx context.Context) (int64, error) {
+	s, err := storedSettings(ctx)
+	return int64(len(s.Agents)), err
 }

@@ -1540,5 +1540,8 @@
     "Only answer during business hours": "只在营业时间接待",
     "Outside them chats queue for the next agent and visitors are told you're away.": "非营业时间的会话进入排队，营业后自动分配；访客会看到不在线提示。",
     "Hand unanswered chats on after (minutes)": "无人回复多久后转给其他客服（分钟）",
-    "To another agent taking chats. 0 to keep them with their agent.": "转给其他接待中的客服。0 表示不转接。"
+    "To another agent taking chats. 0 to keep them with their agent.": "转给其他接待中的客服。0 表示不转接。",
+    "Support chat translation": "在线客服 AI 翻译",
+    "Support agents": "客服账号数",
+    "Only these accounts are given chats, while their desk is open. Your plan allows {count}.": "只有这些账号会被分配会话（需打开客服台）。当前套餐最多 {count} 个。"
 }

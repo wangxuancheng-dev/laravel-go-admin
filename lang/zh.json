@@ -633,6 +633,7 @@
     "Your account was signed in on a browser it hasn't used before: :device, from :ip. If this wasn't you, change your password and sign that browser out on your profile.": "你的账户在一个之前未使用过的浏览器上登录：:device，IP :ip。如果不是你本人操作，请修改密码，并在个人资料页将该浏览器退出登录。",
     "Your email address has been verified.": "邮箱已验证。",
     "Your password has been reset.": "密码已重置。",
+    "Your plan allows up to :max agents.": "当前套餐最多可设置 :max 个客服。",
     "Your plan keeps logs for at most :days days.": "当前套餐的日志最长保留 :days 天。",
     "Your plan's limit is reached. Upgrade to add more.": "已达到套餐上限，升级套餐后可继续添加。",
     "Your plan's storage is full. Delete files or upgrade the plan.": "套餐存储空间已满，请删除文件或升级套餐。",

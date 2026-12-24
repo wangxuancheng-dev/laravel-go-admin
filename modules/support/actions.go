@@ -182,8 +182,8 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 
 // translating reports whether Settings name a provider to translate with.
 func translating(ctx context.Context) bool {
-	provider, err := settings.Get(ctx, keyAIProvider, "")
-	return err == nil && provider != ""
+	s, err := loadSettings(ctx)
+	return err == nil && s.AIProvider != ""
 }
 
 // closeConversation ends c, telling both sides why.
