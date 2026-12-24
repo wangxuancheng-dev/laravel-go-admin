@@ -46,6 +46,9 @@ func editMessage(ctx context.Context, c Conversation, id int64, w writer, body s
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
 			return err
 		}
+		if err := model.Create(tx, &MessageEdit{MessageID: m.ID, Body: m.Body}); err != nil {
+			return err
+		}
 		if err := model.Update(tx, &m, db.Values{"body": body, "edited_at": date.Now(tx)}); err != nil {
 			return err
 		}
@@ -55,6 +58,28 @@ func editMessage(ctx context.Context, c Conversation, id int64, w writer, body s
 		}
 		return translateLater(tx, c, m)
 	})
+}
+
+// MessageEditIndex is the words a message of the chat had before each edit,
+// oldest first, for agents to see what was first said.
+func MessageEditIndex(r *web.Request) *web.Response {
+	c, err := model.Query[Conversation]().FromRoute(r, "conversation")
+	if err != nil {
+		return web.Fail(err)
+	}
+	id, err := r.PathInt("message")
+	if err != nil {
+		return web.Fail(err)
+	}
+	m, err := model.Query[Message]().WhereEq("conversation_id", c.ID).Find(r, id)
+	if err != nil {
+		return web.Fail(err)
+	}
+	edits, err := model.Query[MessageEdit]().WhereEq("message_id", m.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"edits": edits})
 }
 
 // MessageUpdate changes the words of the agent's own message or note.

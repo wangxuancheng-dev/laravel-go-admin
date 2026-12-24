@@ -81,6 +81,7 @@ var Module = module.Module{
 			{Name: "2026_12_25_140000_add_reply_to_to_support_messages_table", Run: addReplyToColumn},
 			{Name: "2026_12_25_150000_add_recalled_at_to_support_messages_table", Run: addRecalledAtColumn},
 			{Name: "2026_12_25_160000_add_edited_at_to_support_messages_table", Run: addEditedAtColumn},
+			{Name: "2026_12_25_170000_create_support_message_edits_table", Run: createMessageEditsTable},
 		},
 		Routes:        tenantRoutes,
 		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
@@ -129,6 +130,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
 		route.Get(path+"/support/chats/{conversation}/messages", MessageIndex).Name(name + "support.chats.messages.index")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
+		route.Get(path+"/support/chats/{conversation}/messages/{message}/edits", MessageEditIndex).Name(name + "support.chats.messages.edits.index")
 		route.Put(path+"/support/chats/{conversation}/messages/{message}", MessageUpdate).Name(name + "support.chats.messages.update")
 		route.Delete(path+"/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")

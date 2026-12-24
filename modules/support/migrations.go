@@ -94,6 +94,15 @@ func addEditedAtColumn(ctx context.Context) error {
 	})
 }
 
+func createMessageEditsTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_message_edits", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("message_id").References("support_messages").CascadeOnDelete()
+		table.Text("body")
+		table.Timestamps()
+	})
+}
+
 func createBlocksTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_blocks", func(table *schema.Blueprint) {
 		table.ID()

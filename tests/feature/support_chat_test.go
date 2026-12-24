@@ -297,6 +297,24 @@ func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 		AssertJSONPath("messages.0.edited", true).
 		AssertJSONPath("messages.0.translation", "")
 
+	// Agents still see what was first said; visitors don't.
+	as.GetJSON(edit+"/edits").AssertOK().AssertJSONCount("edits", 1).
+		AssertJSONPath("edits.0.body", "Your order shipped on Mondya")
+	visitor.GetJSON("/support/messages/" + strconv.FormatInt(m.ID, 10) + "/edits").AssertNotFound()
+
+	// A recall takes the earlier versions with it.
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Card 4111"}}).AssertRedirect(desk(chat))
+	slip, err := model.Query[support.Message]().WhereEq("body", "Card 4111").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slipURL := desk(chat) + "/messages/" + strconv.FormatInt(slip.ID, 10)
+	as.Put(slipURL, url.Values{"body": {"Card ****"}}).AssertRedirect(desk(chat))
+	as.Delete(slipURL).AssertRedirect(desk(chat))
+	if n, err := model.Query[support.MessageEdit]().WhereEq("message_id", slip.ID).Count(client.Context()); err != nil || n != 0 {
+		t.Fatalf("recalled message kept %d earlier versions (err %v)", n, err)
+	}
+
 	// Visitors fix their own words, never the agent's.
 	visitor.Post("/support/messages", url.Values{"body": {"Order 12345"}}).AssertRedirect("/support")
 	mine, err := model.Query[support.Message]().WhereEq("body", "Order 12345").First(client.Context())

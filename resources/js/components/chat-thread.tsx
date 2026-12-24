@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useChatDays, useChatHistory } from '@/lib/chat-history';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { ImageLightbox } from '@/components/image-lightbox';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { requestJSON } from '@/lib/http';
 import { cn } from '@/lib/utils';
 
 export type ChatMessage = {
@@ -70,6 +72,7 @@ export function ChatThread({
     recallMinutes = 0,
     editUrl,
     editMinutes = 0,
+    editsUrl,
     className,
 }: {
     messages: ChatMessage[];
@@ -90,6 +93,8 @@ export function ChatThread({
     editUrl?: (message: ChatMessage) => string | null;
     /** How long after sending a message's words may be changed; 0 never. */
     editMinutes?: number;
+    /** Where an edited message's earlier words are listed, for readers who may see them. */
+    editsUrl?: (message: ChatMessage) => string;
     className?: string;
 }) {
     const t = useT();
@@ -250,6 +255,7 @@ export function ChatThread({
                                                 : undefined
                                         }
                                         onRecall={recallFor(message)}
+                                        editsUrl={message.edited ? editsUrl?.(message) : undefined}
                                         editUrl={
                                             (message.body !== '' &&
                                                 within(message, editMinutes) &&
@@ -310,6 +316,7 @@ function Bubble({
     onQuote,
     onRecall,
     editUrl,
+    editsUrl,
     receipt,
 }: {
     message: ChatMessage;
@@ -318,6 +325,7 @@ function Bubble({
     onQuote?: () => void;
     onRecall?: () => void;
     editUrl?: string;
+    editsUrl?: string;
     withPrevious: boolean;
     withNext: boolean;
     time: string;
@@ -444,7 +452,7 @@ function Bubble({
             {translated || message.edited || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
-                    {message.edited ? <span>{t('(edited)')}</span> : null}
+                    {message.edited ? <EditedMark url={editsUrl} /> : null}
                     {receipt ? <span>· {receipt}</span> : null}
                     {translated ? (
                         <button
@@ -458,6 +466,51 @@ function Bubble({
                 </div>
             ) : null}
         </div>
+    );
+}
+
+type MessageEdit = { id: number; body: string; created_at: string };
+
+/** "(edited)", opening the message's earlier words, oldest first, when `url` lists them. */
+function EditedMark({ url }: { url?: string }) {
+    const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const [edits, setEdits] = useState<MessageEdit[] | null>(null);
+    if (!url) return <span>{t('(edited)')}</span>;
+
+    return (
+        <Popover
+            onOpenChange={(open) => {
+                if (open) void requestJSON<{ edits: MessageEdit[] }>(url).then((res) => setEdits(res?.edits ?? []));
+            }}
+        >
+            <PopoverTrigger asChild>
+                <button
+                    type="button"
+                    className="underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300"
+                >
+                    {t('(edited)')}
+                </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 p-3 text-sm">
+                <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">{t('Earlier versions')}</p>
+                {edits === null ? (
+                    <p className="text-xs text-zinc-500">{t('Loading…')}</p>
+                ) : (
+                    <ol className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+                        {edits.map((edit, i) => (
+                            <li key={edit.id} className="rounded-md bg-zinc-100 px-2.5 py-1.5 dark:bg-zinc-800">
+                                <span className="block break-words whitespace-pre-wrap">{edit.body}</span>
+                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                    {i === 0 ? `${t('Original')} · ` : ''}
+                                    {t('Changed {time}', { time: formatDateTime(edit.created_at) })}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </PopoverContent>
+        </Popover>
     );
 }
 

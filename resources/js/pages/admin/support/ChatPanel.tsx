@@ -145,6 +145,7 @@ export function ChatPanel({
                 recallMinutes={c.recall_minutes}
                 recallUrl={ownMessageUrl}
                 editMinutes={c.edit_minutes}
+                editsUrl={(m) => `${messagesUrl}/${m.id}/edits`}
                 editUrl={ownMessageUrl}
                 readAt={c.visitor_read_at}
                 typing={open && typing}

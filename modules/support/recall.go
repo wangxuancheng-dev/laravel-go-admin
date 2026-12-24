@@ -64,6 +64,10 @@ func recall(ctx context.Context, c Conversation, id int64, w writer) error {
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
 			return err
 		}
+		// A recall takes the words away for good, earlier versions too.
+		if _, err := model.Query[MessageEdit]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
+			return err
+		}
 		values := db.Values{"body": "", "attachment_path": nil, "attachment_name": nil, "attachment_type": nil, "recalled_at": date.Now(tx)}
 		if err := model.Update(tx, &m, values); err != nil {
 			return err

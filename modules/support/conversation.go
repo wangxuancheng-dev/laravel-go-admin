@@ -111,3 +111,14 @@ type Translation struct {
 }
 
 func (Translation) TableName() string { return "support_translations" }
+
+// MessageEdit is the words a message had until an edit at CreatedAt.
+type MessageEdit struct {
+	ID        int64     `json:"id"`
+	MessageID int64     `json:"message_id"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (MessageEdit) TableName() string { return "support_message_edits" }
