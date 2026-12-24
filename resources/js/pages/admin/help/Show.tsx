@@ -1,16 +1,15 @@
 import { useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ChatEnded, ChatReply, ChatThread, OfflineNotice, type ChatMessage } from '@/components/chat-thread';
+import { OfflineNotice } from '@/components/chat-thread';
 import { EmptyState } from '@/components/empty-state';
 import { TextareaField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
-
-type Conversation = { id: number; status: string; rating: number | null; messages: ChatMessage[] };
 
 export default function HelpShow({
     available,
@@ -19,7 +18,7 @@ export default function HelpShow({
 }: {
     available: boolean;
     open: boolean;
-    conversation: Conversation | null;
+    conversation: VisitorConversation | null;
 }) {
     const t = useT();
     const [fresh, setFresh] = useState(false);
@@ -33,24 +32,12 @@ export default function HelpShow({
                     {!available ? (
                         <EmptyState title={t('Support is not available right now.')} />
                     ) : conversation && !fresh ? (
-                        <>
-                            <div className="max-h-[32rem] overflow-y-auto">
-                                <ChatThread
-                                    messages={conversation.messages}
-                                    mine="visitor"
-                                    fileUrl={(id) => `/help/files/${id}`}
-                                />
-                            </div>
-                            {open ? (
-                                <ChatReply url="/help/messages" />
-                            ) : (
-                                <ChatEnded
-                                    rateUrl="/help/rating"
-                                    rating={conversation.rating}
-                                    onNew={() => setFresh(true)}
-                                />
-                            )}
-                        </>
+                        <VisitorChat
+                            conversation={conversation}
+                            path="/help"
+                            title={t('Help')}
+                            onNew={() => setFresh(true)}
+                        />
                     ) : (
                         <>
                             {online ? null : <OfflineNotice />}

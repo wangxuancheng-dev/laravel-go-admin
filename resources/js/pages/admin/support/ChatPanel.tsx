@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
+import { TypingListener, useSendTyping } from '@/lib/chat-alerts';
+import { pushed } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
@@ -19,14 +21,19 @@ export function ChatPanel({
     agents,
     me,
     quickReplies,
+    deskChannel,
 }: {
     conversation: Thread;
     agents: Agent[];
     me: number;
     quickReplies: QuickReply[];
+    /** The private channel the visitor's typing arrives on. */
+    deskChannel: string;
 }) {
     const t = useT();
     const base = useBase();
+    const [typing, setTyping] = useState(false);
+    const sendTyping = useSendTyping(`${base}/support/chats/${c.id}/typing`);
     const { busy, run, confirmThen } = useVisitLock();
     const [handing, setHanding] = useState(false);
     const open = c.status === 'open';
@@ -72,7 +79,18 @@ export function ChatPanel({
                         messages={c.messages}
                         mine="agent"
                         fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
+                        readAt={c.visitor_read_at}
+                        typing={open && typing}
                     />
+                    {pushed ? (
+                        <TypingListener
+                            channel={deskChannel}
+                            visibility="private"
+                            id={c.id}
+                            from="visitor"
+                            onTyping={setTyping}
+                        />
+                    ) : null}
                 </div>
                 {open ? (
                     c.agent_id === null || mine ? (
@@ -80,6 +98,7 @@ export function ChatPanel({
                             url={`${base}/support/chats/${c.id}/messages`}
                             quickReplies={quickReplies}
                             notes="toggle"
+                            onTyping={sendTyping}
                         />
                     ) : (
                         <div className="space-y-2">

@@ -728,6 +728,7 @@
     "folder id": "文件夹",
     "from address": "发件地址",
     "from name": "发件人名称",
+    "greeting": "接入语",
     "host": "主机",
     "hours": "小时",
     "idle minutes": "闲置分钟数",
@@ -853,6 +854,7 @@
     "visibility": "可见性",
     "webhook": "Webhook",
     "website": "网站",
+    "welcome": "欢迎语",
     "withdrawal max": "最大提现金额",
     "withdrawal min": "最小提现金额",
     "… (output truncated)": "……（输出已截断）"

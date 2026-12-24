@@ -75,6 +75,7 @@ var Module = module.Module{
 			{Name: "2026_12_24_150000_add_insights_to_support_conversations_table", Run: addInsightColumns},
 			{Name: "2026_12_25_100000_add_awaiting_since_to_support_conversations_table", Run: addAwaitingSinceColumn},
 			{Name: "2026_12_25_110000_add_assigned_at_to_support_conversations_table", Run: addAssignedAtColumn},
+			{Name: "2026_12_25_120000_add_read_at_to_support_conversations_table", Run: addReadColumns},
 		},
 		Routes:        tenantRoutes,
 		Sections:      []module.Section{settingsSection},
@@ -102,6 +103,8 @@ func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
 		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
+		route.Middleware(tenancy.ThrottlePerMinute(60, "support-typing")).
+			Post("/help/typing", HelpTypingStore).Name("support.help.typing.store")
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
 			route.Post("/help", HelpStore).Name("support.help.store")
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
@@ -119,6 +122,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Put(path+"/support/status", StatusUpdate).Name(name + "support.status.update")
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
+		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
 		route.Get(path+"/support/chats/{conversation}/files/{message}", FileShow).Name(name + "support.chats.files.show")
@@ -136,6 +140,8 @@ func publicRoutes(route *routing.Router) {
 	route.Get("/support", VisitorShow).Name("public.support.show")
 	route.Get("/support/files/{message}", VisitorFileShow).Name("public.support.files.show")
 	route.Get("/support/widget.js", WidgetScript).Name("public.support.widget")
+	route.Middleware(tenancy.ThrottlePerMinute(60, "support-typing")).
+		Post("/support/typing", VisitorTypingStore).Name("public.support.typing.store")
 	route.Middleware(tenancy.ThrottlePerMinute(20, "support-visitor")).Group(func(route *routing.Router) {
 		route.Post("/support", VisitorStore).Name("public.support.store")
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")

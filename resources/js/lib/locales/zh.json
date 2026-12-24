@@ -1543,5 +1543,16 @@
     "To another agent taking chats. 0 to keep them with their agent.": "转给其他接待中的客服。0 表示不转接。",
     "Support chat translation": "在线客服 AI 翻译",
     "Support agents": "客服账号数",
-    "Only these accounts are given chats, while their desk is open. Your plan allows {count}.": "只有这些账号会被分配会话（需打开客服台）。当前套餐最多 {count} 个。"
+    "Only these accounts are given chats, while their desk is open. Your plan allows {count}.": "只有这些账号会被分配会话（需打开客服台）。当前套餐最多 {count} 个。",
+    "Sent": "已发送",
+    "Typing…": "对方正在输入…",
+    "Attach a file": "添加附件",
+    "Remove file": "移除附件",
+    "You're next. An agent will be with you shortly.": "下一位就是您，客服马上为您服务。",
+    "{count} people are ahead of you.": "您前面还有 {count} 人，请稍候。",
+    "Welcome message": "欢迎语",
+    "Sent as soon as a chat starts. Leave empty to send none.": "会话开始时自动发送，留空则不发送。",
+    "Agent greeting": "客服接入语",
+    "Sent when an agent joins; :name is the agent's name.": "客服接入时自动发送，:name 会替换成客服名字。",
+    "Hi, I'm :name. How can I help?": "您好，我是 :name，很高兴为您服务。"
 }

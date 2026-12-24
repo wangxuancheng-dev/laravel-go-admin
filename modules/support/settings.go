@@ -42,6 +42,10 @@ const (
 	// keyReassignMinutes hands an unanswered chat to another agent after
 	// that long; 0 never does.
 	keyReassignMinutes = "support_reassign_minutes"
+	// keyWelcome greets every new chat; keyGreeting is said for each agent
+	// who joins one, :name standing for theirs.
+	keyWelcome  = "support_welcome"
+	keyGreeting = "support_greeting"
 	// keyHours holds the business hours, as JSON.
 	keyHours = "support_hours"
 )
@@ -100,7 +104,9 @@ type Settings struct {
 	Hours       Hours   `json:"hours"`
 	// ReassignMinutes is how long a visitor waits on an agent before the
 	// chat goes to another.
-	ReassignMinutes int `json:"reassign_minutes"`
+	ReassignMinutes int    `json:"reassign_minutes"`
+	Welcome         string `json:"welcome"`
+	Greeting        string `json:"greeting"`
 }
 
 // loadSettings is the Settings in force: a tenant whose plan lacks support
@@ -163,6 +169,7 @@ func storedSettings(ctx context.Context) (Settings, error) {
 	s.Capacity, _ = strconv.Atoi(values[keyCapacity])
 	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
 	s.ReassignMinutes, _ = strconv.Atoi(values[keyReassignMinutes])
+	s.Welcome, s.Greeting = values[keyWelcome], values[keyGreeting]
 	return s, nil
 }
 
@@ -171,6 +178,7 @@ func (s Settings) changes() map[string]any {
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
+		keyWelcome: s.Welcome, keyGreeting: s.Greeting,
 	}
 }
 
@@ -220,6 +228,8 @@ type SettingsForm struct {
 	IdleMinutes     int     `json:"idle_minutes"`
 	Hours           Hours   `json:"hours"`
 	ReassignMinutes int     `json:"reassign_minutes"`
+	Welcome         string  `json:"welcome"`
+	Greeting        string  `json:"greeting"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -235,6 +245,8 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.Capacity, rule.Min(0), rule.Max(100)),
 		rule.Field(&f.IdleMinutes, rule.Min(0), rule.Max(7*24*60)),
 		rule.Field(&f.ReassignMinutes, rule.Min(0), rule.Max(24*60)),
+		rule.Field(&f.Welcome, rule.Max(500)),
+		rule.Field(&f.Greeting, rule.Max(500)),
 		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
 		rule.Field(&f.Hours.Start, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
 		rule.Field(&f.Hours.End, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
@@ -290,6 +302,8 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyCapacity:        strconv.Itoa(f.Capacity),
 		keyIdleMinutes:     strconv.Itoa(f.IdleMinutes),
 		keyReassignMinutes: strconv.Itoa(f.ReassignMinutes),
+		keyWelcome:         f.Welcome,
+		keyGreeting:        f.Greeting,
 		keyHours:           string(hours),
 		keyMode:            f.Mode,
 		keyStrategy:        f.Strategy,

@@ -75,6 +75,13 @@ func createQuickRepliesTable(ctx context.Context) error {
 // addInsightColumns keeps what the desk shows about a chat and what stats
 // count: the visitor's rating, when an agent first answered and when it
 // ended, and where the visitor wrote from.
+func addReadColumns(ctx context.Context) error {
+	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
+		table.Timestamp("visitor_read_at").Nullable()
+		table.Timestamp("agent_read_at").Nullable()
+	})
+}
+
 func addAssignedAtColumn(ctx context.Context) error {
 	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
 		table.Timestamp("assigned_at").Nullable()

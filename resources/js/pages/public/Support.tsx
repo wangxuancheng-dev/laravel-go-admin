@@ -1,15 +1,14 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ChatEnded, ChatReply, ChatThread, OfflineNotice, type ChatMessage } from '@/components/chat-thread';
+import { OfflineNotice } from '@/components/chat-thread';
 import { SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { Button } from '@/components/ui/button';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
-
-type Conversation = { id: number; status: string; rating: number | null; messages: ChatMessage[] };
 
 type Member = { name: string; email: string };
 
@@ -44,7 +43,7 @@ function browserLanguage() {
     return (exact ?? base)?.value ?? 'en';
 }
 
-export default function Support({ open, conversation }: { open: boolean; conversation: Conversation | null }) {
+export default function Support({ open, conversation }: { open: boolean; conversation: VisitorConversation | null }) {
     const { props } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
     const t = useT();
     const [fresh, setFresh] = useState(false);
@@ -63,7 +62,12 @@ export default function Support({ open, conversation }: { open: boolean; convers
                         {props.name ? `${props.name} · ${t('Support')}` : t('Support')}
                     </h1>
                     {conversation && !fresh ? (
-                        <Chat conversation={conversation} onNew={() => setFresh(true)} />
+                        <VisitorChat
+                            conversation={conversation}
+                            path="/support"
+                            title={t('Support')}
+                            onNew={() => setFresh(true)}
+                        />
                     ) : (
                         <>
                             {open ? null : <OfflineNotice />}
@@ -139,20 +143,5 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
             />
             <Button disabled={form.processing}>{t('Start chat')}</Button>
         </form>
-    );
-}
-
-function Chat({ conversation, onNew }: { conversation: Conversation; onNew: () => void }) {
-    const open = conversation.status === 'open';
-
-    return (
-        <div className="flex flex-col gap-4">
-            <ChatThread messages={conversation.messages} mine="visitor" fileUrl={(id) => `/support/files/${id}`} />
-            {open ? (
-                <ChatReply url="/support/messages" />
-            ) : (
-                <ChatEnded rateUrl="/support/rating" rating={conversation.rating} onNew={onNew} />
-            )}
-        </div>
     );
 }

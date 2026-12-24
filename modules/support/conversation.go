@@ -17,6 +17,10 @@ const (
 	// FromSystem is a line about the chat itself (who joined, that it
 	// ended), its Body an i18n.Text rendered in each reader's language.
 	FromSystem = "system"
+	// FromBot is a canned line Settings write for the agents: the welcome
+	// and an agent's greeting. It neither answers the visitor nor counts as
+	// a reply.
+	FromBot = "bot"
 )
 
 // Conversation is one visitor's chat. AgentID is empty while it waits for
@@ -43,7 +47,11 @@ type Conversation struct {
 	AwaitingSince *time.Time `json:"awaiting_since"`
 	// AssignedAt is when the current agent got the chat.
 	AssignedAt *time.Time `json:"assigned_at"`
-	ClosedAt   *time.Time `json:"closed_at"`
+	// VisitorReadAt and AgentReadAt are when each side last saw the chat
+	// with the other's latest message in it.
+	VisitorReadAt *time.Time `json:"visitor_read_at"`
+	AgentReadAt   *time.Time `json:"agent_read_at"`
+	ClosedAt      *time.Time `json:"closed_at"`
 	// VisitorIP, VisitorAgent (the User-Agent) and VisitorPage (the page
 	// they came from) are for agents only.
 	VisitorIP    *string        `json:"visitor_ip"`

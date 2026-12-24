@@ -73,10 +73,15 @@ func start(ctx context.Context, in startInput, s Settings) (Conversation, error)
 		if _, err := post(tx, c, Message{Sender: FromVisitor, Body: in.Body}); err != nil {
 			return err
 		}
+		if s.Welcome != "" {
+			if _, err := post(tx, c, Message{Sender: FromBot, Body: s.Welcome}); err != nil {
+				return err
+			}
+		}
 		if agentID == nil {
 			return nil
 		}
-		if err := say(tx, c, i18n.Key(":name joined the chat.", "name", userName(tx, *agentID))); err != nil {
+		if err := joined(tx, c, *agentID, s); err != nil {
 			return err
 		}
 		return notifyAfterCommit(tx, c, *agentID)
@@ -95,7 +100,7 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 	if err := announce(ctx, c.ID); err != nil {
 		return m, err
 	}
-	if m.Sender == FromNote || m.Sender == FromSystem {
+	if m.Sender == FromNote || m.Sender == FromSystem || m.Sender == FromBot {
 		return m, nil
 	}
 	chat := db.Table("support_conversations").WhereEq("id", c.ID)
@@ -150,12 +155,17 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 		if changed == 0 {
 			return errTaken
 		}
-		line := i18n.Key("The chat was handed over to :name.", "name", userName(tx, agentID))
-		if c.AgentID == nil {
-			line = i18n.Key(":name joined the chat.", "name", userName(tx, agentID))
-		}
+		first := c.AgentID == nil
 		c.AgentID = &agentID
-		if err := say(tx, *c, line); err != nil {
+		if first {
+			s, err := loadSettings(tx)
+			if err != nil {
+				return err
+			}
+			if err := joined(tx, *c, agentID, s); err != nil {
+				return err
+			}
+		} else if err := say(tx, *c, i18n.Key("The chat was handed over to :name.", "name", userName(tx, agentID))); err != nil {
 			return err
 		}
 		if err := announce(tx, c.ID); err != nil {
@@ -202,6 +212,20 @@ func assignedAt(agentID *int64, now time.Time) *time.Time {
 		return nil
 	}
 	return &now
+}
+
+// joined tells c the first agent, agentID, came in, with Settings' greeting
+// in their name.
+func joined(ctx context.Context, c Conversation, agentID int64, s Settings) error {
+	name := userName(ctx, agentID)
+	if err := say(ctx, c, i18n.Key(":name joined the chat.", "name", name)); err != nil {
+		return err
+	}
+	if s.Greeting == "" {
+		return nil
+	}
+	_, err := post(ctx, c, Message{Sender: FromBot, UserID: &agentID, Body: strings.ReplaceAll(s.Greeting, ":name", name)})
+	return err
 }
 
 // say writes a system line into c.

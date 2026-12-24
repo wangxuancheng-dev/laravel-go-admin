@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ChartColumn, MessageSquareText } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { type QuickReply } from '@/components/chat-thread';
 import { Combobox } from '@/components/combobox';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
+import { useChime } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase } from '@/lib/utils';
@@ -32,6 +33,7 @@ type Props = {
     about: About | null;
     agents: Agent[];
     me: number;
+    desk_channel: string;
     is_agent: boolean;
     my_status: Status;
     filter: { tab: Tab; q: string; agent: number };
@@ -46,6 +48,7 @@ export default function SupportIndex({
     about,
     agents,
     me,
+    desk_channel,
     is_agent,
     my_status,
     filter,
@@ -158,7 +161,13 @@ export default function SupportIndex({
                     </CardContent>
                 </Card>
                 {conversation ? (
-                    <ChatPanel conversation={conversation} agents={agents} me={me} quickReplies={quick_replies} />
+                    <ChatPanel
+                        conversation={conversation}
+                        agents={agents}
+                        me={me}
+                        quickReplies={quick_replies}
+                        deskChannel={desk_channel}
+                    />
                 ) : (
                     <Card>
                         <CardContent>
@@ -211,32 +220,6 @@ function StatusBanner({ status }: { status: Status }) {
                 : t('You are not taking new chats. Set your status to Taking chats to get them.')}
         </p>
     );
-}
-
-/** Chimes when count goes up: a new chat waits, or a visitor wrote to one of the agent's. */
-function useChime(count: number) {
-    const last = useRef(count);
-    useEffect(() => {
-        if (count > last.current) chime();
-        last.current = count;
-    }, [count]);
-}
-
-function chime() {
-    try {
-        const audio = new AudioContext();
-        const tone = audio.createOscillator();
-        const gain = audio.createGain();
-        tone.frequency.value = 880;
-        gain.gain.setValueAtTime(0.15, audio.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.4);
-        tone.connect(gain).connect(audio.destination);
-        tone.start();
-        tone.stop(audio.currentTime + 0.4);
-        tone.onended = () => void audio.close();
-    } catch {
-        // Browsers refuse sound before the page has been clicked; the title count still shows.
-    }
 }
 
 function ConversationRow({

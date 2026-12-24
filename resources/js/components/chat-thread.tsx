@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { ImagePlus, MessageSquareText, Smile, Star, X } from 'lucide-react';
+import { MessageSquareText, Paperclip, Smile, Star, X } from 'lucide-react';
 import {
     useEffect,
     useRef,
@@ -24,30 +24,40 @@ export type ChatMessage = {
     body: string;
     translation: string;
     attachment_name: string | null;
+    attachment_type: string | null;
     created_at: string;
 };
 
 export type QuickReply = { id: number; title: string; body: string };
 
 /**
- * Messages oldest first; `mine` is the sender shown on the right. A translation, when there is one, is shown with
- * the original a click away. `fileUrl` is where the reader's page serves a message's image.
+ * Messages oldest first; `mine` is the sender shown on the right, with the canned lines agents send (`bot`) on
+ * their side. A translation, when there is one, is shown with the original a click away. `fileUrl` is where the
+ * reader's page serves a message's file. `readAt` is when the other side last read the chat, marking the
+ * reader's latest message read; `typing` shows the other side typing.
  */
 export function ChatThread({
     messages,
     mine,
     fileUrl,
+    readAt,
+    typing,
 }: {
     messages: ChatMessage[];
     mine: string;
     fileUrl: (messageId: number) => string;
+    readAt?: string | null;
+    typing?: boolean;
 }) {
+    const t = useT();
     const end = useRef<HTMLDivElement>(null);
     const last = messages.at(-1)?.id;
+    const ownSide = (sender: string) => sender === mine || sender === 'note' || (mine === 'agent' && sender === 'bot');
+    const lastOwn = messages.findLast((m) => m.sender === mine);
 
     useEffect(() => {
         end.current?.scrollIntoView({ block: 'end' });
-    }, [last]);
+    }, [last, typing]);
 
     return (
         <div className="flex flex-col gap-3">
@@ -60,11 +70,19 @@ export function ChatThread({
                     <Bubble
                         key={message.id}
                         message={message}
-                        own={message.sender === mine || message.sender === 'note'}
+                        own={ownSide(message.sender)}
                         fileUrl={fileUrl}
+                        receipt={
+                            message.id === lastOwn?.id && readAt !== undefined
+                                ? readAt !== null && readAt >= message.created_at
+                                    ? t('Read')
+                                    : t('Sent')
+                                : undefined
+                        }
                     />
                 ),
             )}
+            {typing ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Typing…')}</p> : null}
             <div ref={end} />
         </div>
     );
@@ -74,10 +92,12 @@ function Bubble({
     message,
     own,
     fileUrl,
+    receipt,
 }: {
     message: ChatMessage;
     own: boolean;
     fileUrl: (messageId: number) => string;
+    receipt?: string;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -87,13 +107,21 @@ function Bubble({
 
     return (
         <div className={cn('flex max-w-[80%] flex-col gap-1', own ? 'items-end self-end' : 'items-start self-start')}>
-            {message.attachment_name ? (
+            {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
                 <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
                     <img
                         src={fileUrl(message.id)}
                         alt={message.attachment_name}
                         className="max-h-60 rounded-lg border border-zinc-200 dark:border-zinc-800"
                     />
+                </a>
+            ) : message.attachment_name ? (
+                <a
+                    href={fileUrl(message.id)}
+                    className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                >
+                    <Paperclip className="size-4 shrink-0" />
+                    <span className="truncate">{message.attachment_name}</span>
                 </a>
             ) : null}
             {message.body !== '' ? (
@@ -113,6 +141,7 @@ function Bubble({
             <div className="flex gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                 {note ? <span>{t('Internal note')}</span> : null}
                 <span>{formatDateTime(message.created_at)}</span>
+                {receipt ? <span>{receipt}</span> : null}
                 {translated ? (
                     <button type="button" className="underline" onClick={() => setOriginal(!original)}>
                         {original ? t('Show translation') : t('Show original')}
@@ -131,9 +160,10 @@ const emojis = [
 ]; // prettier-ignore
 
 const imageTypes = 'image/png,image/jpeg,image/gif,image/webp';
+const fileTypes = `${imageTypes},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip`;
 
 /**
- * A message box that posts `body` and an optional image `file` to url. Enter sends, Shift+Enter starts a new line,
+ * A message box that posts `body` and an optional `file` to url. Enter sends, Shift+Enter starts a new line,
  * a pasted image is attached, and with `quickReplies` a leading "/" looks one up by title. `notes` offers to send
  * an internal note agents alone see ("only" when the reader may not reply).
  */
@@ -142,11 +172,14 @@ export function ChatReply({
     disabled,
     quickReplies,
     notes,
+    onTyping,
 }: {
     url: string;
     disabled?: boolean;
     quickReplies?: QuickReply[];
     notes?: 'toggle' | 'only';
+    /** Called as the reader types a message (not a note). */
+    onTyping?: () => void;
 }) {
     const t = useT();
     const form = useForm<{ body: string; file: File | null; note: boolean }>({
@@ -227,7 +260,10 @@ export function ChatReply({
                     maxLength={2000}
                     disabled={disabled}
                     value={form.data.body}
-                    onChange={(e) => form.setData('body', e.target.value)}
+                    onChange={(e) => {
+                        form.setData('body', e.target.value);
+                        if (!form.data.note) onTyping?.();
+                    }}
                     onKeyDown={onKeyDown}
                     onPaste={onPaste}
                 />
@@ -235,11 +271,11 @@ export function ChatReply({
             <FieldError message={form.errors.body ?? form.errors.file} />
             {form.data.file ? (
                 <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-                    <ImagePlus className="size-4" />
+                    <Paperclip className="size-4" />
                     <span className="truncate">{form.data.file.name}</span>
                     <button
                         type="button"
-                        aria-label={t('Remove image')}
+                        aria-label={t('Remove file')}
                         onClick={() => {
                             form.setData('file', null);
                             if (picker.current) picker.current.value = '';
@@ -269,16 +305,16 @@ export function ChatReply({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label={t('Attach an image')}
+                        aria-label={t('Attach a file')}
                         disabled={disabled}
                         onClick={() => picker.current?.click()}
                     >
-                        <ImagePlus className="size-4" />
+                        <Paperclip className="size-4" />
                     </Button>
                     <input
                         ref={picker}
                         type="file"
-                        accept={imageTypes}
+                        accept={fileTypes}
                         className="hidden"
                         onChange={(e) => form.setData('file', e.target.files?.[0] ?? null)}
                     />

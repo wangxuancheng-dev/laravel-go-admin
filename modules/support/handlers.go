@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -35,6 +36,11 @@ type MessageView struct {
 type ThreadView struct {
 	Conversation
 	Messages []MessageView `json:"messages"`
+	// QueuePosition is the visitor's place among chats waiting for an
+	// agent, 1 being next; 0 once an agent has it.
+	QueuePosition int `json:"queue_position"`
+	// Channel is the public channel the visitor hears the agent typing on.
+	Channel string `json:"channel,omitempty"`
 }
 
 // thread is c's messages in language; internal notes only for agents.
@@ -78,12 +84,43 @@ func visitorThread(ctx context.Context, c *Conversation) (*ThreadView, error) {
 	if err := markVisitorOnline(ctx, c.ID); err != nil {
 		return nil, err
 	}
+	if err := markRead(ctx, *c, "visitor_read_at", FromAgent, FromBot); err != nil {
+		return nil, err
+	}
 	v, err := thread(ctx, *c, c.VisitorLanguage, false)
 	if err != nil {
 		return nil, err
 	}
 	v.Agent = nil
+	v.Channel = chatChannel(ctx, c.ID).Name()
+	if c.Status == StatusOpen && c.AgentID == nil {
+		ahead, err := model.Query[Conversation]().WhereEq("status", StatusOpen).WhereNull("agent_id").
+			WhereLe("id", c.ID).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		v.QueuePosition = int(ahead)
+	}
 	return &v, nil
+}
+
+// markRead records in column that a side has seen c up to the latest
+// message the other side wrote with senders, telling the other side when
+// that is news.
+func markRead(ctx context.Context, c Conversation, column string, senders ...string) error {
+	latest, err := model.Query[Message]().WhereEq("conversation_id", c.ID).WhereIn("sender", senders).
+		OrderByDesc("id").Limit(1).Get(ctx)
+	if err != nil || len(latest) == 0 {
+		return err
+	}
+	seen := latest[0].CreatedAt
+	changed, err := db.Table("support_conversations").WhereEq("id", c.ID).
+		WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull(column).OrWhere(column, "<", seen) }).
+		Update(ctx, db.Values{column: date.Now(ctx)})
+	if err != nil || changed == 0 {
+		return err
+	}
+	return announce(ctx, c.ID)
 }
 
 // Index is the agents' desk: every open chat. Each load marks the agent
@@ -97,6 +134,11 @@ func Show(r *web.Request) *web.Response {
 	c, err := withPeople(r).FromRoute(r, "conversation")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if c.AgentID != nil && *c.AgentID == authz.User(r).ID {
+		if err := markRead(r, c, "agent_read_at", FromVisitor); err != nil {
+			return web.Fail(err)
+		}
 	}
 	view, err := thread(r, c, agentLanguage(r, authz.User(r).ID), true)
 	if err != nil {
@@ -230,6 +272,7 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"about":         about,
 		"agents":        everyone,
 		"me":            me.ID,
+		"desk_channel":  desk.Name(),
 		"is_agent":      slices.Contains(s.Agents, me.ID),
 		"my_status":     status,
 		"filter":        filter,
@@ -248,7 +291,7 @@ type ReplyForm struct {
 func (f *ReplyForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Body, rule.When(f.File == nil, rule.Required), rule.Max(2000)),
-		rule.Field(&f.File, rule.File, rule.Max(maxImageKB), rule.Mimes(imageTypes...)),
+		rule.Field(&f.File, rule.File, rule.Max(maxFileKB), rule.Mimes(fileTypes...)),
 	)
 }
 

@@ -10,6 +10,7 @@ import {
     PasswordField,
     SelectField,
     SwitchField,
+    TextareaField,
     TextField,
 } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,8 @@ type SupportSettings = {
     capacity: number;
     idle_minutes: number;
     reassign_minutes: number;
+    welcome: string;
+    greeting: string;
     hours: { enabled: boolean; days: number[] | null; start: string; end: string };
 };
 
@@ -69,6 +72,8 @@ export default function SupportSettingsForm({
         capacity: support.capacity,
         idle_minutes: support.idle_minutes,
         reassign_minutes: support.reassign_minutes,
+        welcome: support.welcome,
+        greeting: support.greeting,
         hours: { ...support.hours, days: support.hours.days ?? [] },
     });
     const hours = form.data.hours;
@@ -280,6 +285,29 @@ export default function SupportSettingsForm({
                                 error={form.errors.reassign_minutes}
                             />
                         </div>
+                        <TextareaField
+                            id="support_welcome"
+                            label={t('Welcome message')}
+                            hint={t('Sent as soon as a chat starts. Leave empty to send none.')}
+                            rows={2}
+                            maxLength={500}
+                            disabled={!editable}
+                            value={form.data.welcome}
+                            onChange={(e) => form.setData('welcome', e.target.value)}
+                            error={form.errors.welcome}
+                        />
+                        <TextareaField
+                            id="support_greeting"
+                            label={t('Agent greeting')}
+                            hint={t("Sent when an agent joins; :name is the agent's name.")}
+                            placeholder={t("Hi, I'm :name. How can I help?")}
+                            rows={2}
+                            maxLength={500}
+                            disabled={!editable}
+                            value={form.data.greeting}
+                            onChange={(e) => form.setData('greeting', e.target.value)}
+                            error={form.errors.greeting}
+                        />
                     </CardContent>
                 </Card>
             ) : null}
