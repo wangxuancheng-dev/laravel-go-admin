@@ -46,6 +46,9 @@ func HelpShow(r *web.Request) *web.Response {
 	}
 	var view *ThreadView
 	if c != nil {
+		if err := markVisitorOnline(platform, c.ID); err != nil {
+			return web.Fail(err)
+		}
 		v, err := thread(platform, *c, c.VisitorLanguage)
 		if err != nil {
 			return web.Fail(err)
@@ -53,7 +56,7 @@ func HelpShow(r *web.Request) *web.Response {
 		v.Agent = nil
 		view = &v
 	}
-	return inertia.Render("admin/help/Show", inertia.Props{"available": true, "conversation": view})
+	return inertia.Render("admin/help/Show", inertia.Props{"available": true, "conversation": liveChat(platform, view)})
 }
 
 type HelpForm struct {
@@ -88,7 +91,7 @@ func HelpStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if open != nil {
-		_, err = post(platform, *open, FromVisitor, nil, form.Body)
+		_, err = post(platform, *open, Message{Sender: FromVisitor, Body: form.Body})
 	} else {
 		_, err = start(platform, startInput{
 			Name: who.name, Email: who.email, Language: who.language, Body: form.Body,
@@ -103,7 +106,7 @@ func HelpStore(r *web.Request) *web.Response {
 
 // HelpMessageStore adds the user's message to their open chat.
 func HelpMessageStore(r *web.Request) *web.Response {
-	form, err := r.Validate[HelpForm]()
+	form, err := r.Validate[ReplyForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -119,7 +122,11 @@ func HelpMessageStore(r *web.Request) *web.Response {
 	if open == nil {
 		return i18n.Invalid(r, "body", "This chat has ended.")
 	}
-	if _, err := post(platform, *open, FromVisitor, nil, form.Body); err != nil {
+	m, err := form.draft(platform, *open, FromVisitor, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := post(platform, *open, m); err != nil {
 		return web.Fail(err)
 	}
 	return web.RedirectRoute("support.help.show")

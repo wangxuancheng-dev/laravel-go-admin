@@ -35,6 +35,7 @@ var Module = module.Module{
 	Name:         "support",
 	Jobs:         []any{Translate{}},
 	SharedPublic: publicRoutes,
+	Channels:     channels,
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: PermTenantReply, Name: "Reply to support chats", Group: "Support"},
@@ -49,10 +50,12 @@ var Module = module.Module{
 			{Name: "2026_12_24_120000_create_support_conversations_table", Run: createConversationsTable},
 			{Name: "2026_12_24_120100_create_support_messages_table", Run: createMessagesTable},
 			{Name: "2026_12_24_120200_create_support_translations_table", Run: createTranslationsTable},
+			{Name: "2026_12_24_140000_add_attachment_to_support_messages_table", Run: addAttachmentColumns},
+			{Name: "2026_12_24_140100_create_support_quick_replies_table", Run: createQuickRepliesTable},
 		},
 		Routes:        tenantRoutes,
 		Sections:      []module.Section{settingsSection},
-		Notifications: []string{NotifyAssigned},
+		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
 	},
 	Platform: module.Console{
 		Permissions: []module.Permission{
@@ -63,7 +66,7 @@ var Module = module.Module{
 		},
 		Routes:        platformRoutes,
 		Sections:      []module.Section{settingsSection},
-		Notifications: []string{NotifyAssigned},
+		Notifications: []string{NotifyAssigned, NotifyMessage},
 	},
 }
 
@@ -75,6 +78,7 @@ func tenantRoutes(route *routing.Router) {
 	deskRoutes(route, "", "", PermTenantReply)
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
+		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
 			route.Post("/help", HelpStore).Name("support.help.store")
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
@@ -91,6 +95,10 @@ func deskRoutes(route *routing.Router, path, name, perm string) {
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
+		route.Get(path+"/support/chats/{conversation}/files/{message}", FileShow).Name(name + "support.chats.files.show")
+		route.Post(path+"/support/replies", QuickReplyStore).Name(name + "support.replies.store")
+		route.Put(path+"/support/replies/{reply}", QuickReplyUpdate).Name(name + "support.replies.update")
+		route.Delete(path+"/support/replies/{reply}", QuickReplyDestroy).Name(name + "support.replies.destroy")
 	})
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).
 		Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
@@ -98,6 +106,8 @@ func deskRoutes(route *routing.Router, path, name, perm string) {
 
 func publicRoutes(route *routing.Router) {
 	route.Get("/support", VisitorShow).Name("public.support.show")
+	route.Get("/support/files/{message}", VisitorFileShow).Name("public.support.files.show")
+	route.Get("/support/widget.js", WidgetScript).Name("public.support.widget")
 	route.Middleware(tenancy.ThrottlePerMinute(20, "support-visitor")).Group(func(route *routing.Router) {
 		route.Post("/support", VisitorStore).Name("public.support.store")
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")

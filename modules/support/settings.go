@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/ai"
 	"go.laravel.com/crypt"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -240,6 +241,10 @@ var settingsSection = module.Section{
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"support": s, "providers": providers(r)}, nil
+		widget, err := urls.Route(r, "public.support.widget")
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"support": s, "providers": providers(r), "widget_url": widget}, nil
 	},
 }

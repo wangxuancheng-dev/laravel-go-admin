@@ -5,7 +5,7 @@ import { ChatReply, ChatThread, type ChatMessage } from '@/components/chat-threa
 import { SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
-import { usePollWhile } from '@/lib/poll';
+import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
@@ -43,7 +43,7 @@ export default function Support({ conversation }: { conversation: Conversation |
     const t = useT();
     const [fresh, setFresh] = useState(false);
     const member = props.member_auth?.member ?? null;
-    usePollWhile(conversation?.status === 'open', ['conversation']);
+    usePollWhile(conversation?.status === 'open', ['conversation'], chatPollInterval);
 
     return (
         <>
@@ -138,7 +138,7 @@ function Chat({ conversation, onNew }: { conversation: Conversation; onNew: () =
 
     return (
         <div className="flex flex-col gap-4">
-            <ChatThread messages={conversation.messages} mine="visitor" />
+            <ChatThread messages={conversation.messages} mine="visitor" fileUrl={(id) => `/support/files/${id}`} />
             {open ? (
                 <ChatReply url="/support/messages" />
             ) : (

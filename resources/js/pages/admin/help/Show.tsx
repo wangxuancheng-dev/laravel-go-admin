@@ -7,7 +7,7 @@ import { TextareaField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { usePollWhile } from '@/lib/poll';
+import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 
 type Conversation = { id: number; status: string; messages: ChatMessage[] };
@@ -22,7 +22,7 @@ export default function HelpShow({
     const t = useT();
     const [fresh, setFresh] = useState(false);
     const open = conversation?.status === 'open';
-    usePollWhile(open, ['conversation']);
+    usePollWhile(open, ['conversation'], chatPollInterval);
 
     return (
         <Page title={t('Help')}>
@@ -33,7 +33,11 @@ export default function HelpShow({
                     ) : conversation && !fresh ? (
                         <>
                             <div className="max-h-[32rem] overflow-y-auto">
-                                <ChatThread messages={conversation.messages} mine="visitor" />
+                                <ChatThread
+                                    messages={conversation.messages}
+                                    mine="visitor"
+                                    fileUrl={(id) => `/help/files/${id}`}
+                                />
                             </div>
                             {open ? (
                                 <ChatReply url="/help/messages" />

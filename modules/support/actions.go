@@ -47,7 +47,7 @@ func start(ctx context.Context, in startInput, strategy string) (Conversation, e
 		if err := model.Create(tx, &c); err != nil {
 			return err
 		}
-		if _, err := post(tx, c, FromVisitor, nil, in.Body); err != nil {
+		if _, err := post(tx, c, Message{Sender: FromVisitor, Body: in.Body}); err != nil {
 			return err
 		}
 		if agentID != nil {
@@ -58,10 +58,11 @@ func start(ctx context.Context, in startInput, strategy string) (Conversation, e
 	return c, err
 }
 
-// post adds a message and queues its translation into the other side's
-// language.
-func post(ctx context.Context, c Conversation, sender string, userID *int64, body string) (Message, error) {
-	m := Message{ConversationID: c.ID, Sender: sender, UserID: userID, Body: body}
+// post adds m to c, queues its translation into the other side's
+// language, and lets the other side know: live on their open page, or by a
+// reminder while they are away.
+func post(ctx context.Context, c Conversation, m Message) (Message, error) {
+	m.ConversationID = c.ID
 	if err := model.Create(ctx, &m); err != nil {
 		return m, err
 	}
@@ -69,14 +70,20 @@ func post(ctx context.Context, c Conversation, sender string, userID *int64, bod
 		Update(ctx, db.Values{"last_message_at": m.CreatedAt}); err != nil {
 		return m, err
 	}
+	if err := announce(ctx, c.ID); err != nil {
+		return m, err
+	}
+	if err := remindAfterCommit(ctx, c, m); err != nil {
+		return m, err
+	}
 	from, to := c.VisitorLanguage, ""
 	switch {
-	case sender == FromAgent:
-		from, to = agentLanguage(ctx, *userID), c.VisitorLanguage
+	case m.Sender == FromAgent:
+		from, to = agentLanguage(ctx, *m.UserID), c.VisitorLanguage
 	case c.AgentID != nil:
 		to = agentLanguage(ctx, *c.AgentID)
 	}
-	if to == "" || sameLanguage(from, to) || !translating(ctx) {
+	if m.Body == "" || to == "" || sameLanguage(from, to) || !translating(ctx) {
 		return m, nil
 	}
 	return m, translateAfterCommit(ctx, Translate{MessageID: m.ID, Language: to})
@@ -101,6 +108,9 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 			return errTaken
 		}
 		c.AgentID = &agentID
+		if err := announce(tx, c.ID); err != nil {
+			return err
+		}
 		if lang := agentLanguage(tx, agentID); !sameLanguage(c.VisitorLanguage, lang) && translating(tx) {
 			ids, err := model.Query[Message]().Where("conversation_id", "=", c.ID).Where("sender", "=", FromVisitor).
 				OrderByDesc("id").Limit(backfill).Pluck[int64](tx, "id")
@@ -127,7 +137,10 @@ func translating(ctx context.Context) bool {
 }
 
 func closeConversation(ctx context.Context, c *Conversation) error {
-	return model.Update(ctx, c, db.Values{"status": StatusClosed})
+	if err := model.Update(ctx, c, db.Values{"status": StatusClosed}); err != nil {
+		return err
+	}
+	return announce(ctx, c.ID)
 }
 
 // agentLanguage is the language an agent reads the console in, else the
@@ -165,11 +178,16 @@ func notifyAfterCommit(tx context.Context, c Conversation, agentID int64) error 
 			Type:  NotifyAssigned,
 			Title: i18n.Key("New support chat"),
 			Body:  i18n.Key(":name is waiting for your reply.", "name", c.VisitorName),
-			Href:  "/support/chats/" + strconv.FormatInt(c.ID, 10),
+			Href:  deskHref(c),
 		})
 		if err != nil {
 			laravel.Report(ctx, err)
 		}
 		return nil
 	})
+}
+
+// deskHref is c on its console's desk, as a notice links to it.
+func deskHref(c Conversation) string {
+	return "/support/chats/" + strconv.FormatInt(c.ID, 10)
 }

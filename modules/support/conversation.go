@@ -38,16 +38,32 @@ func (Conversation) TableName() string { return "support_conversations" }
 
 // Message is written by the visitor, or by the agent in UserID.
 type Message struct {
-	ID             int64     `json:"id"`
-	ConversationID int64     `json:"conversation_id"`
-	Sender         string    `json:"sender"`
-	UserID         *int64    `json:"user_id"`
-	Body           string    `json:"body"`
+	ID             int64  `json:"id"`
+	ConversationID int64  `json:"conversation_id"`
+	Sender         string `json:"sender"`
+	UserID         *int64 `json:"user_id"`
+	Body           string `json:"body"`
+	// AttachmentPath is an image on the private disk; Name is the sender's
+	// file name and Type its MIME type, detected from its bytes.
+	AttachmentPath *string   `json:"-"`
+	AttachmentName *string   `json:"attachment_name"`
+	AttachmentType *string   `json:"attachment_type"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 func (Message) TableName() string { return "support_messages" }
+
+// QuickReply is a canned answer the console's agents share.
+type QuickReply struct {
+	ID        int64     `json:"id"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (QuickReply) TableName() string { return "support_quick_replies" }
 
 // Translation is a message's Body in Language, a BCP 47 tag.
 type Translation struct {

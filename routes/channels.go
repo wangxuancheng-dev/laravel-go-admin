@@ -17,6 +17,7 @@ func Channels(channel *routing.Channels) {
 	channel.Private("users.{user}.csv-jobs", csvJobsUser)
 	channel.Private("platform.users.{user}.csv-jobs", csvJobsPlatform)
 	channel.Private("tenants.{tenant}.users.{user}.csv-jobs", csvJobsTenant)
+	module.MountChannels(channel)
 }
 
 func csvJobsUser(r *web.Request, user *models.User) (bool, error) {

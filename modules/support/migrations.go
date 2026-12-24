@@ -52,3 +52,22 @@ func createTranslationsTable(ctx context.Context) error {
 		table.Unique("message_id", "language")
 	})
 }
+
+// addAttachmentColumns lets a message carry an image, on the private disk;
+// its body may then be empty.
+func addAttachmentColumns(ctx context.Context) error {
+	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
+		table.String("attachment_path").Nullable()
+		table.String("attachment_name").Nullable()
+		table.String("attachment_type").Nullable()
+	})
+}
+
+func createQuickRepliesTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_quick_replies", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("title")
+		table.Text("body")
+		table.Timestamps()
+	})
+}

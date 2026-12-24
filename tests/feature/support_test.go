@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
+	"app/internal/tenancy"
+	"app/models"
 	"app/modules/members"
 	"app/modules/settings"
 	"app/modules/support"
@@ -240,6 +242,21 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 	owner.Get(acmeURL + "/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("conversation.messages", 3).Etc()
 	})
+
+	// The user left Help: the next reply reminds them in their own console.
+	platform := tenancy.AsPlatform(client.Context())
+	if err := tenancy.Cache(platform).Forget(platform, "support:visitor-online:"+strconv.FormatInt(chat.ID, 10)); err != nil {
+		t.Fatal(err)
+	}
+	as.Post(chatPath(chat)+"/messages", url.Values{"body": {"Fixed it"}}).AssertRedirect(deskPath(chat))
+	inAcme, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reminded, err := model.Query[models.Notification]().Where("type", "=", support.NotifyReplied).Count(inAcme)
+	if err != nil || reminded != 1 {
+		t.Fatalf("tenant user reminders=%d err=%v", reminded, err)
+	}
 
 	as.Delete(chatPath(chat)).AssertRedirect("/platform/support/chats")
 	owner.Post(acmeURL+"/help/messages", url.Values{"body": {"Thanks"}}).AssertInvalid("body")

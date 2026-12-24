@@ -61,7 +61,10 @@ func (j Translate) Handle(ctx context.Context) error {
 	if text == "" {
 		return nil
 	}
-	return model.Create(ctx, &Translation{MessageID: m.ID, Language: j.Language, Body: text})
+	if err := model.Create(ctx, &Translation{MessageID: m.ID, Language: j.Language, Body: text}); err != nil {
+		return err
+	}
+	return announce(ctx, m.ConversationID)
 }
 
 // translations maps each of messages to its Body in language, where one is

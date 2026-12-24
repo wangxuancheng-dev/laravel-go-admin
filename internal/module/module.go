@@ -139,6 +139,9 @@ type Module struct {
 	// the terms of Console.Public: the host picks the console, so a page both
 	// consoles offer is registered once, here.
 	SharedPublic func(route *routing.Router)
+	// Channels authorizes the module's private and presence broadcast
+	// channels, beside the app's own in routes/channels.go.
+	Channels func(channel *routing.Channels)
 	// GuestRoutes registers pages and posts for people who are signed out, on
 	// either console's host: another way to sign in, such as an SMS code. They
 	// sit beside /login, so signed-in users are sent home and the IP
@@ -390,6 +393,15 @@ func MountPublic(route *routing.Router) {
 	for _, m := range registered {
 		if m.Tenant.Public != nil {
 			m.Tenant.Public(route)
+		}
+	}
+}
+
+// MountChannels registers every module's broadcast channel authorizations.
+func MountChannels(channel *routing.Channels) {
+	for _, m := range registered {
+		if m.Channels != nil {
+			m.Channels(channel)
 		}
 	}
 }

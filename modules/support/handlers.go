@@ -18,11 +18,15 @@ import (
 // MessageView is a message as a page shows it: Translation is its Body in
 // the reader's language, empty until translated or when none is needed.
 type MessageView struct {
-	ID          int64     `json:"id"`
-	Sender      string    `json:"sender"`
-	Body        string    `json:"body"`
-	Translation string    `json:"translation"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          int64  `json:"id"`
+	Sender      string `json:"sender"`
+	Body        string `json:"body"`
+	Translation string `json:"translation"`
+	// AttachmentName is set when the message carries an image, which the
+	// page loads from its own files route.
+	AttachmentName *string   `json:"attachment_name"`
+	AttachmentType *string   `json:"attachment_type"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // ThreadView is a conversation with its messages.
@@ -42,7 +46,10 @@ func thread(ctx context.Context, c Conversation, language string) (ThreadView, e
 	}
 	views := make([]MessageView, len(messages))
 	for i, m := range messages {
-		views[i] = MessageView{ID: m.ID, Sender: m.Sender, Body: m.Body, Translation: translated[m.ID], CreatedAt: m.CreatedAt}
+		views[i] = MessageView{
+			ID: m.ID, Sender: m.Sender, Body: m.Body, Translation: translated[m.ID],
+			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, CreatedAt: m.CreatedAt,
+		}
 	}
 	return ThreadView{Conversation: c, Messages: views}, nil
 }
@@ -80,20 +87,38 @@ func desk(r *web.Request, selected *ThreadView) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	replies, err := model.Query[QuickReply]().OrderBy("title").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
-		"conversations": open,
-		"conversation":  selected,
+		"quick_replies": replies,
+		"conversations": liveOn(open, desk),
+		"conversation":  liveOn(selected, desk),
 		"agents":        everyone,
 		"me":            me.ID,
 	})
 }
 
+// ReplyForm is a message in an open chat: text, an image, or both.
 type ReplyForm struct {
-	Body string `json:"body"`
+	Body string      `json:"body"`
+	File *web.Upload `json:"file"`
 }
 
 func (f *ReplyForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(2000)))
+	return validation.For(f,
+		rule.Field(&f.Body, rule.When(f.File == nil, rule.Required), rule.Max(2000)),
+		rule.Field(&f.File, rule.File, rule.Max(maxImageKB), rule.Mimes(imageTypes...)),
+	)
+}
+
+// draft is form as a message from sender (and agent userID) in c, its
+// image stored.
+func (f *ReplyForm) draft(ctx context.Context, c Conversation, sender string, userID *int64) (Message, error) {
+	m := Message{Sender: sender, UserID: userID, Body: f.Body}
+	return m, attach(ctx, c, &m, f.File)
 }
 
 // MessageStore sends an agent's reply. A waiting chat becomes theirs; one
@@ -120,7 +145,11 @@ func MessageStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := post(r, c, FromAgent, &me, form.Body); err != nil {
+	m, err := form.draft(r, c, FromAgent, &me)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := post(r, c, m); err != nil {
 		return web.Fail(err)
 	}
 	return backTo(r, c)

@@ -44,6 +44,9 @@ func VisitorShow(r *web.Request) *web.Response {
 	}
 	var view *ThreadView
 	if c != nil {
+		if err := markVisitorOnline(r, c.ID); err != nil {
+			return web.Fail(err)
+		}
 		v, err := thread(r, *c, c.VisitorLanguage)
 		if err != nil {
 			return web.Fail(err)
@@ -51,7 +54,7 @@ func VisitorShow(r *web.Request) *web.Response {
 		v.Agent = nil
 		view = &v
 	}
-	return inertia.Render("public/Support", inertia.Props{"conversation": view})
+	return inertia.Render("public/Support", inertia.Props{"conversation": liveChat(r, view)})
 }
 
 type StartForm struct {
@@ -90,7 +93,7 @@ func VisitorStore(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if open != nil {
-			if _, err := post(r, *open, FromVisitor, nil, form.Body); err != nil {
+			if _, err := post(r, *open, Message{Sender: FromVisitor, Body: form.Body}); err != nil {
 				return web.Fail(err)
 			}
 			return web.RedirectRoute("public.support.show")
@@ -121,7 +124,11 @@ func VisitorMessageStore(r *web.Request) *web.Response {
 	if c.Status != StatusOpen {
 		return i18n.Invalid(r, "body", "This chat has ended.")
 	}
-	if _, err := post(r, *c, FromVisitor, nil, form.Body); err != nil {
+	m, err := form.draft(r, *c, FromVisitor, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := post(r, *c, m); err != nil {
 		return web.Fail(err)
 	}
 	return web.RedirectRoute("public.support.show")

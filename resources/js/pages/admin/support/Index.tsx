@@ -1,16 +1,20 @@
 import { Link, router } from '@inertiajs/react';
+import { MessageSquareText } from 'lucide-react';
+import { useState } from 'react';
 
-import { ChatReply, ChatThread, type ChatMessage } from '@/components/chat-thread';
+import { ChatReply, ChatThread, type ChatMessage, type QuickReply } from '@/components/chat-thread';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { usePollWhile } from '@/lib/poll';
+import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { cn, useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
+
+import { QuickRepliesDialog } from './QuickRepliesDialog';
 
 type Conversation = {
     id: number;
@@ -32,14 +36,25 @@ type Props = {
     conversation: (Conversation & { messages: ChatMessage[] }) | null;
     agents: Agent[];
     me: number;
+    quick_replies: QuickReply[];
 };
 
-export default function SupportIndex({ conversations, conversation, agents, me }: Props) {
+export default function SupportIndex({ conversations, conversation, agents, me, quick_replies }: Props) {
     const t = useT();
-    usePollWhile(true, ['conversations', 'conversation', 'agents']);
+    const [managing, setManaging] = useState(false);
+    usePollWhile(true, ['conversations', 'conversation', 'agents'], chatPollInterval);
 
     return (
-        <Page title={t('Support')}>
+        <Page
+            title={t('Support')}
+            actions={
+                <Button variant="outline" onClick={() => setManaging(true)}>
+                    <MessageSquareText className="size-4" />
+                    {t('Quick replies')}
+                </Button>
+            }
+        >
+            <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
             <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
                 <Card>
                     <CardContent className="p-0">
@@ -60,7 +75,7 @@ export default function SupportIndex({ conversations, conversation, agents, me }
                     </CardContent>
                 </Card>
                 {conversation ? (
-                    <ChatPanel conversation={conversation} agents={agents} me={me} />
+                    <ChatPanel conversation={conversation} agents={agents} me={me} quickReplies={quick_replies} />
                 ) : (
                     <Card>
                         <CardContent>
@@ -116,10 +131,12 @@ function ChatPanel({
     conversation: c,
     agents,
     me,
+    quickReplies,
 }: {
     conversation: Props['conversation'] & {};
     agents: Agent[];
     me: number;
+    quickReplies: QuickReply[];
 }) {
     const t = useT();
     const base = useBase();
@@ -184,11 +201,15 @@ function ChatPanel({
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
                 <div className="max-h-[28rem] flex-1 overflow-y-auto">
-                    <ChatThread messages={c.messages} mine="agent" />
+                    <ChatThread
+                        messages={c.messages}
+                        mine="agent"
+                        fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
+                    />
                 </div>
                 {open ? (
                     c.agent_id === null || mine ? (
-                        <ChatReply url={`${base}/support/chats/${c.id}/messages`} />
+                        <ChatReply url={`${base}/support/chats/${c.id}/messages`} quickReplies={quickReplies} />
                     ) : (
                         <Button variant="outline" disabled={busy} onClick={() => handOver(String(me))}>
                             {t('Take over this chat')}

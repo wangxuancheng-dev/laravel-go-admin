@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { CopyableSnippet } from '@/components/copy-button';
 import { FieldError, PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,7 +21,15 @@ type SupportSettings = {
     has_ai_key: boolean;
 };
 
-export default function SupportSettingsForm({ support, providers }: { support: SupportSettings; providers: string[] }) {
+export default function SupportSettingsForm({
+    support,
+    providers,
+    widget_url,
+}: {
+    support: SupportSettings;
+    providers: string[];
+    widget_url: string;
+}) {
     const t = useT();
     const base = useBase();
     const editable = useCan()('settings.manage');
@@ -150,6 +159,15 @@ export default function SupportSettingsForm({ support, providers }: { support: S
                                     {t('Add link')}
                                 </Button>
                             ) : null}
+                        </div>
+                    ) : null}
+                    {support.mode !== 'off' ? (
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">{t('Chat button for your website')}</p>
+                            <CopyableSnippet
+                                className="max-w-xl"
+                                value={`<script src="${widget_url}" async></script>`}
+                            />
                         </div>
                     ) : null}
                 </CardContent>
