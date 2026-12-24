@@ -1,0 +1,213 @@
+package support
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/i18n"
+)
+
+// MessageView is a message as a page shows it: Translation is its Body in
+// the reader's language, empty until translated or when none is needed.
+type MessageView struct {
+	ID          int64     `json:"id"`
+	Sender      string    `json:"sender"`
+	Body        string    `json:"body"`
+	Translation string    `json:"translation"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// ThreadView is a conversation with its messages.
+type ThreadView struct {
+	Conversation
+	Messages []MessageView `json:"messages"`
+}
+
+func thread(ctx context.Context, c Conversation, language string) (ThreadView, error) {
+	messages, err := model.Query[Message]().Where("conversation_id", "=", c.ID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return ThreadView{}, err
+	}
+	translated, err := translations(ctx, messages, language)
+	if err != nil {
+		return ThreadView{}, err
+	}
+	views := make([]MessageView, len(messages))
+	for i, m := range messages {
+		views[i] = MessageView{ID: m.ID, Sender: m.Sender, Body: m.Body, Translation: translated[m.ID], CreatedAt: m.CreatedAt}
+	}
+	return ThreadView{Conversation: c, Messages: views}, nil
+}
+
+// Index is the agents' desk: every open chat. Each load marks the agent
+// online, and the page reloads every few seconds while open.
+func Index(r *web.Request) *web.Response {
+	return desk(r, nil)
+}
+
+// Show is the desk with one chat open, its messages in the agent's language.
+func Show(r *web.Request) *web.Response {
+	c, err := withPeople(r).FromRoute(r, "conversation")
+	if err != nil {
+		return web.Fail(err)
+	}
+	view, err := thread(r, c, agentLanguage(r, authz.User(r).ID))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return desk(r, &view)
+}
+
+func desk(r *web.Request, selected *ThreadView) *web.Response {
+	me := authz.User(r)
+	if err := markOnline(r, me.ID); err != nil {
+		return web.Fail(err)
+	}
+	open, err := withPeople(r).Where("status", "=", StatusOpen).
+		OrderByDesc("last_message_at").Limit(200).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	everyone, err := agents(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/support/Index", inertia.Props{
+		"conversations": open,
+		"conversation":  selected,
+		"agents":        everyone,
+		"me":            me.ID,
+	})
+}
+
+type ReplyForm struct {
+	Body string `json:"body"`
+}
+
+func (f *ReplyForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(2000)))
+}
+
+// MessageStore sends an agent's reply. A waiting chat becomes theirs; one
+// another agent holds must be handed over first.
+func MessageStore(r *web.Request) *web.Response {
+	form, err := r.Validate[ReplyForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	c, stop := findOpen(r)
+	if stop != nil {
+		return stop
+	}
+	me := authz.User(r).ID
+	switch {
+	case c.AgentID == nil:
+		err = assign(r, &c, me, me)
+	case *c.AgentID != me:
+		err = errTaken
+	}
+	if errors.Is(err, errTaken) {
+		return i18n.InvalidText(r, "body", i18n.TextOf(err))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := post(r, c, FromAgent, &me, form.Body); err != nil {
+		return web.Fail(err)
+	}
+	return backTo(r, c)
+}
+
+type HandoverForm struct {
+	AgentID int64 `json:"agent_id"`
+}
+
+func (f *HandoverForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.AgentID, rule.Required, rule.Func(f.isAgent)))
+}
+
+func (f *HandoverForm) isAgent(ctx context.Context, field validation.Field) error {
+	all, err := agents(ctx)
+	if err != nil {
+		return err
+	}
+	for _, a := range all {
+		if a.ID == f.AgentID {
+			return nil
+		}
+	}
+	return field.Fail("Choose someone who answers support chats.")
+}
+
+// AgentUpdate hands a chat to another agent, or to the one asking.
+func AgentUpdate(r *web.Request) *web.Response {
+	form, err := r.Validate[HandoverForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	c, stop := findOpen(r)
+	if stop != nil {
+		return stop
+	}
+	if c.AgentID == nil || *c.AgentID != form.AgentID {
+		err := assign(r, &c, form.AgentID, authz.User(r).ID)
+		if errors.Is(err, errTaken) {
+			i18n.FlashText(r, "error", i18n.TextOf(err))
+			return backTo(r, c)
+		}
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+	i18n.Flash(r, "status", "Chat handed over.")
+	return backTo(r, c)
+}
+
+// Destroy ends a chat; the visitor can then start a new one.
+func Destroy(r *web.Request) *web.Response {
+	c, stop := findOpen(r)
+	if stop != nil {
+		return stop
+	}
+	if err := closeConversation(r, &c); err != nil {
+		return web.Fail(err)
+	}
+	i18n.Flash(r, "status", "Chat ended.")
+	return web.RedirectRoute(routeName(r, "support.chats.index"))
+}
+
+// findOpen loads the route's chat, or the response refusing it: a chat that
+// ended takes no more replies or changes.
+func findOpen(r *web.Request) (Conversation, *web.Response) {
+	c, err := model.Query[Conversation]().FromRoute(r, "conversation")
+	if err != nil {
+		return c, web.Fail(err)
+	}
+	if c.Status != StatusOpen {
+		i18n.Flash(r, "error", "This chat has ended.")
+		return c, backTo(r, c)
+	}
+	return c, nil
+}
+
+func backTo(ctx context.Context, c Conversation) *web.Response {
+	return web.RedirectRoute(routeName(ctx, "support.chats.show"), c.ID)
+}
+
+// withPeople loads each chat's agent and, on the platform, the tenant whose
+// user started it: a tenant's database has no tenants.
+func withPeople(ctx context.Context) *model.Builder[Conversation] {
+	q := model.Query[Conversation]().With("agent")
+	if onPlatform(ctx) {
+		q = q.With("tenant")
+	}
+	return q
+}

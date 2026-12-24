@@ -1,0 +1,126 @@
+// Package support is customer support chat, in both consoles. Visitors open
+// /support on the platform host, or on a tenant's host to reach that tenant,
+// and, as that console's Settings choose, either chat with its agents, each
+// new chat going to one who is online at random or in turn, or are sent to
+// one of the outside support links picked the same way. An agent can hand a
+// chat to another agent. Messages are translated between the visitor's and
+// the agent's languages by the AI provider set in Settings.
+//
+// A signed-in member of a tenant keeps their chats with it across devices,
+// so support depends on the members module. Tenants' users reach the
+// platform's agents from their own console (Help), where the chat is kept in
+// the platform database and names the tenant and user.
+package support
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/module"
+	"app/internal/tenancy"
+)
+
+const (
+	PermReply       = "platform.support.reply"
+	PermTenantReply = "support.reply"
+	PermContact     = "support.contact"
+	// NotifyAssigned tells an agent a chat was handed to them.
+	NotifyAssigned = "support.assigned"
+)
+
+var Module = module.Module{
+	Name:         "support",
+	Jobs:         []any{Translate{}},
+	SharedPublic: publicRoutes,
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: PermTenantReply, Name: "Reply to support chats", Group: "Support"},
+			{Slug: PermContact, Name: "Contact platform support", Group: "Support", Roles: []string{"editor"}},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Support", Href: "/support/chats", Icon: "Headset", Permission: PermTenantReply, Section: "Billing", Order: 724},
+			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Account: true, Order: 930, When: tenancy.Enabled},
+		},
+		// The platform database gets these tables too: it carries both schemas.
+		Migrations: []db.Migration{
+			{Name: "2026_12_24_120000_create_support_conversations_table", Run: createConversationsTable},
+			{Name: "2026_12_24_120100_create_support_messages_table", Run: createMessagesTable},
+			{Name: "2026_12_24_120200_create_support_translations_table", Run: createTranslationsTable},
+		},
+		Routes:        tenantRoutes,
+		Sections:      []module.Section{settingsSection},
+		Notifications: []string{NotifyAssigned},
+	},
+	Platform: module.Console{
+		Permissions: []module.Permission{
+			{Slug: PermReply, Name: "Reply to support chats", Group: "Support"},
+		},
+		Menus: []module.MenuItem{
+			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", Permission: PermReply, Section: "Tenants", Order: 214},
+		},
+		Routes:        platformRoutes,
+		Sections:      []module.Section{settingsSection},
+		Notifications: []string{NotifyAssigned},
+	},
+}
+
+func platformRoutes(route *routing.Router) {
+	deskRoutes(route, "/platform", "platform.", PermReply)
+}
+
+func tenantRoutes(route *routing.Router) {
+	deskRoutes(route, "", "", PermTenantReply)
+	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
+		route.Get("/help", HelpShow).Name("support.help.show")
+		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
+			route.Post("/help", HelpStore).Name("support.help.store")
+			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
+		})
+	})
+}
+
+// deskRoutes registers a console's agents' desk and support settings under
+// its path and route name prefixes.
+func deskRoutes(route *routing.Router, path, name, perm string) {
+	route.Middleware(authz.Permission{Slug: perm}).Group(func(route *routing.Router) {
+		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
+		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
+		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
+		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
+		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
+	})
+	route.Middleware(authz.Permission{Slug: "settings.manage"}).
+		Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
+}
+
+func publicRoutes(route *routing.Router) {
+	route.Get("/support", VisitorShow).Name("public.support.show")
+	route.Middleware(tenancy.ThrottlePerMinute(20, "support-visitor")).Group(func(route *routing.Router) {
+		route.Post("/support", VisitorStore).Name("public.support.store")
+		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")
+	})
+}
+
+// onPlatform reports whether ctx is the platform console, whose agents hold
+// PermReply and whose routes are named "platform.…".
+func onPlatform(ctx context.Context) bool {
+	return tenancy.ScopeOf(ctx) == module.Platform
+}
+
+func replyPermission(ctx context.Context) string {
+	if onPlatform(ctx) {
+		return PermReply
+	}
+	return PermTenantReply
+}
+
+// routeName is a desk or settings route's name in ctx's console.
+func routeName(ctx context.Context, name string) string {
+	if onPlatform(ctx) {
+		return "platform." + name
+	}
+	return name
+}

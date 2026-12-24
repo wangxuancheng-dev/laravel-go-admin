@@ -29,6 +29,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	module.MountOpenWeb(route)
 	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
 		Group(module.MountPublic)
+	route.Middleware(tenancy.ThrottlePerMinute(PublicPerMinute, "public")).Group(module.MountSharedPublic)
 
 	route.Middleware(appmw.IPAllowlist{}).Group(func(route *routing.Router) {
 		route.Get("/", welcome.Show).Name("home")

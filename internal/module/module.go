@@ -73,6 +73,9 @@ type MenuItem struct {
 	Permission string `json:"permission,omitempty"`
 	// Feature hides the item when the current tenant's plan lacks this flag.
 	Feature string `json:"-"`
+	// When, if set, hides the item unless it reports true, for a page this
+	// install may not offer (contacting the platform with tenancy off).
+	When func(ctx context.Context) bool `json:"-"`
 	// Section is a non-clickable sidebar heading (Content, Access, …).
 	Section string `json:"section,omitempty"`
 	// Group nests the item under a collapsible parent with this title (API, System).
@@ -132,6 +135,10 @@ type Module struct {
 	// carry no console prefix, so a route both consoles need is registered
 	// once here rather than in each Console.API.
 	SharedAPI func(route *routing.Router)
+	// SharedPublic registers public pages served on every console's host, on
+	// the terms of Console.Public: the host picks the console, so a page both
+	// consoles offer is registered once, here.
+	SharedPublic func(route *routing.Router)
 	// GuestRoutes registers pages and posts for people who are signed out, on
 	// either console's host: another way to sign in, such as an SMS code. They
 	// sit beside /login, so signed-in users are sent home and the IP
@@ -383,6 +390,16 @@ func MountPublic(route *routing.Router) {
 	for _, m := range registered {
 		if m.Tenant.Public != nil {
 			m.Tenant.Public(route)
+		}
+	}
+}
+
+// MountSharedPublic registers every module's public pages served in every
+// console.
+func MountSharedPublic(route *routing.Router) {
+	for _, m := range registered {
+		if m.SharedPublic != nil {
+			m.SharedPublic(route)
 		}
 	}
 }

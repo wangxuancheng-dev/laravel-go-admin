@@ -61,6 +61,7 @@ import (
 	"app/modules/sms"
 	"app/modules/smtp"
 	"app/modules/stripe"
+	"app/modules/support"
 	"app/modules/tasks"
 	"app/modules/telegram"
 	"app/modules/wallet"
@@ -88,6 +89,7 @@ func init() {
 		dictionaries.Module,
 		settings.Module,
 		billing.Module,
+		support.Module,
 		// Plugins (docs/plugins.md): remove a line, and the plugin's
 		// directories, to uninstall one.
 		smtp.Module,
@@ -288,7 +290,7 @@ func share(r *web.Request) (inertia.Props, error) {
 
 	var menus []module.MenuItem
 	for _, item := range module.Menus(scope) {
-		if item.Feature != "" && !features.Enabled(r, item.Feature) {
+		if item.Feature != "" && !features.Enabled(r, item.Feature) || item.When != nil && !item.When(r) {
 			continue
 		}
 		if item.Permission == "" || user.HasPermission(item.Permission) {

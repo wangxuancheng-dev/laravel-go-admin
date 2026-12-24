@@ -82,7 +82,7 @@ func BindTenant(ctx context.Context, next func(ctx context.Context) error) error
 }
 
 func BindPlatform(ctx context.Context, next func(ctx context.Context) error) error {
-	ctx = enterPlatform(ctx)
+	ctx = AsPlatform(ctx)
 	stampConsole(ctx, module.Platform)
 	return next(ctx)
 }

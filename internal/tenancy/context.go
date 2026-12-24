@@ -69,7 +69,9 @@ func Enter(ctx context.Context, tenant models.Tenant) (context.Context, error) {
 	return ctx, nil
 }
 
-func enterPlatform(ctx context.Context) context.Context {
+// AsPlatform binds ctx to the platform console: its database, cache keys,
+// queued jobs and links. Tenant code uses it to work on platform data.
+func AsPlatform(ctx context.Context) context.Context {
 	ctx = log.WithoutHidden(Platform(ctx), tenantKey)
 	return withState(ctx, State{Scope: module.Platform})
 }

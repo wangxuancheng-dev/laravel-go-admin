@@ -1,0 +1,54 @@
+package support
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createConversationsTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_conversations", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("visitor_name")
+		table.String("visitor_email")
+		table.String("visitor_language")
+		table.ForeignID("agent_id").Nullable().References("users").NullOnDelete()
+		// On the platform, a chat a tenant's user started from their console:
+		// the tenant, and the user's id in its database. In a tenant's database,
+		// requester_id is the signed-in member who started it.
+		table.BigInteger("tenant_id").Nullable()
+		table.BigInteger("requester_id").Nullable()
+		table.String("status")
+		table.Timestamp("last_message_at").Nullable()
+		table.Timestamps()
+
+		table.Index("status", "last_message_at")
+		table.Index("agent_id")
+		table.Index("tenant_id", "requester_id")
+	})
+}
+
+func createMessagesTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_messages", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("conversation_id").References("support_conversations").CascadeOnDelete()
+		table.String("sender")
+		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
+		table.Text("body")
+		table.Timestamps()
+
+		table.Index("conversation_id", "id")
+	})
+}
+
+func createTranslationsTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_translations", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("message_id").References("support_messages").CascadeOnDelete()
+		table.String("language")
+		table.Text("body")
+		table.Timestamps()
+
+		table.Unique("message_id", "language")
+	})
+}

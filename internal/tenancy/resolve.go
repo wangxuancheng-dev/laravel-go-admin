@@ -27,7 +27,7 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 
 	host := strings.ToLower(r.Hostname())
 	if host == cfg.PlatformHost {
-		ctx := enterPlatform(r.Context())
+		ctx := AsPlatform(r.Context())
 		stampConsole(ctx, module.Platform)
 		return next(r.WithContext(ctx))
 	}

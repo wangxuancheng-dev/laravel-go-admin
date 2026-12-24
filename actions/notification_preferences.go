@@ -93,13 +93,7 @@ func NotifyUsersWith(ctx context.Context, permission string, n notifications.Not
 // NotifyOthersWith is NotifyUsersWith leaving out actorID, the person who did
 // what the notice reports.
 func NotifyOthersWith(ctx context.Context, actorID int64, permission string, n notifications.Notice) error {
-	users, err := model.Query[models.User]().
-		Scope(softdelete.Alive[models.User]).
-		HasWhere("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
-			return r.Where("slug", "=", models.AdminRole).
-				OrWhereRelationEq("permissions", "slug", permission)
-		}).
-		Get(ctx)
+	users, err := UsersWith(ctx, permission)
 	if err != nil {
 		return err
 	}
@@ -110,4 +104,17 @@ func NotifyOthersWith(ctx context.Context, actorID int64, permission string, n n
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// UsersWith lists the live users in ctx's database who hold permission
+// (admins hold them all), oldest first.
+func UsersWith(ctx context.Context, permission string) ([]models.User, error) {
+	return model.Query[models.User]().
+		Scope(softdelete.Alive[models.User]).
+		HasWhere("roles", func(r *model.Builder[models.Role]) *model.Builder[models.Role] {
+			return r.Where("slug", "=", models.AdminRole).
+				OrWhereRelationEq("permissions", "slug", permission)
+		}).
+		OrderBy("id").
+		Get(ctx)
 }
