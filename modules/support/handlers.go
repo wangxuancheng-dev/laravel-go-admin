@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"go.laravel.com/inertia"
@@ -163,15 +164,18 @@ func (f *HandoverForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.AgentID, rule.Required, rule.Func(f.isAgent)))
 }
 
+// isAgent takes an agent Settings name, or the one asking: someone
+// overseeing the desk may take a chat over themselves.
 func (f *HandoverForm) isAgent(ctx context.Context, field validation.Field) error {
+	if me := authz.User(ctx); me != nil && me.ID == f.AgentID {
+		return nil
+	}
 	all, err := agents(ctx)
 	if err != nil {
 		return err
 	}
-	for _, a := range all {
-		if a.ID == f.AgentID {
-			return nil
-		}
+	if slices.ContainsFunc(all, func(a Agent) bool { return a.ID == f.AgentID }) {
+		return nil
 	}
 	return field.Fail("Choose someone who answers support chats.")
 }

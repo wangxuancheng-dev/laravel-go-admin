@@ -23,6 +23,9 @@ import (
 	"app/internal/tenancy"
 )
 
+// PermReply and PermTenantReply let someone oversee every chat on the desk,
+// taking over and handing out chats; the agents new chats go to are the
+// accounts Settings name.
 const (
 	PermReply       = "platform.support.reply"
 	PermTenantReply = "support.reply"
@@ -38,11 +41,11 @@ var Module = module.Module{
 	Channels:     channels,
 	Tenant: module.Console{
 		Permissions: []module.Permission{
-			{Slug: PermTenantReply, Name: "Reply to support chats", Group: "Support"},
+			{Slug: PermTenantReply, Name: "Manage support chats", Group: "Support"},
 			{Slug: PermContact, Name: "Contact platform support", Group: "Support", Roles: []string{"editor"}},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Support", Href: "/support/chats", Icon: "Headset", Permission: PermTenantReply, Section: "Billing", Order: 724},
+			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Section: "Billing", Order: 724},
 			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Account: true, Order: 930, When: tenancy.Enabled},
 		},
 		// The platform database gets these tables too: it carries both schemas.
@@ -59,10 +62,10 @@ var Module = module.Module{
 	},
 	Platform: module.Console{
 		Permissions: []module.Permission{
-			{Slug: PermReply, Name: "Reply to support chats", Group: "Support"},
+			{Slug: PermReply, Name: "Manage support chats", Group: "Support"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", Permission: PermReply, Section: "Tenants", Order: 214},
+			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", When: canUseDesk, Section: "Tenants", Order: 214},
 		},
 		Routes:        platformRoutes,
 		Sections:      []module.Section{settingsSection},
@@ -71,11 +74,11 @@ var Module = module.Module{
 }
 
 func platformRoutes(route *routing.Router) {
-	deskRoutes(route, "/platform", "platform.", PermReply)
+	deskRoutes(route, "/platform", "platform.")
 }
 
 func tenantRoutes(route *routing.Router) {
-	deskRoutes(route, "", "", PermTenantReply)
+	deskRoutes(route, "", "")
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
 		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
@@ -88,8 +91,8 @@ func tenantRoutes(route *routing.Router) {
 
 // deskRoutes registers a console's agents' desk and support settings under
 // its path and route name prefixes.
-func deskRoutes(route *routing.Router, path, name, perm string) {
-	route.Middleware(authz.Permission{Slug: perm}).Group(func(route *routing.Router) {
+func deskRoutes(route *routing.Router, path, name string) {
+	route.Middleware(deskAccess{}).Group(func(route *routing.Router) {
 		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")

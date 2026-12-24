@@ -27,6 +27,8 @@ const (
 	// keyAIKey holds the provider's API key encrypted with APP_KEY.
 	keyAIKey      = "support_ai_key"
 	keyAIProvider = "support_ai_provider"
+	// keyAgents lists, as JSON user ids, the accounts new chats go to.
+	keyAgents = "support_agents"
 )
 
 const (
@@ -67,13 +69,14 @@ func (l *Link) Rules() validation.Rules {
 // a new chat, or the link a visitor is sent to. With no AIProvider, nothing
 // is translated.
 type Settings struct {
-	Mode       string `json:"mode"`
-	Strategy   string `json:"strategy"`
-	Links      []Link `json:"links"`
-	AIProvider string `json:"ai_provider"`
-	AIModel    string `json:"ai_model"`
-	AIBaseURL  string `json:"ai_base_url"`
-	HasAIKey   bool   `json:"has_ai_key"`
+	Mode       string  `json:"mode"`
+	Strategy   string  `json:"strategy"`
+	Links      []Link  `json:"links"`
+	AIProvider string  `json:"ai_provider"`
+	AIModel    string  `json:"ai_model"`
+	AIBaseURL  string  `json:"ai_base_url"`
+	HasAIKey   bool    `json:"has_ai_key"`
+	Agents     []int64 `json:"agents"`
 }
 
 func loadSettings(ctx context.Context) (Settings, error) {
@@ -89,6 +92,7 @@ func loadSettings(ctx context.Context) (Settings, error) {
 		AIModel:    values[keyAIModel],
 		AIBaseURL:  values[keyAIBaseURL],
 		HasAIKey:   values[keyAIKey] != "",
+		Agents:     []int64{},
 	}
 	if s.Mode == "" {
 		s.Mode = ModeOff
@@ -101,13 +105,18 @@ func loadSettings(ctx context.Context) (Settings, error) {
 			return Settings{}, err
 		}
 	}
+	if raw := values[keyAgents]; raw != "" {
+		if err := json.Unmarshal([]byte(raw), &s.Agents); err != nil {
+			return Settings{}, err
+		}
+	}
 	return s, nil
 }
 
 func (s Settings) changes() map[string]any {
 	return map[string]any{
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
-		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey,
+		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 	}
 }
 
@@ -145,13 +154,14 @@ func translator(ctx context.Context) (target ai.ProviderTarget, ok bool, err err
 // SettingsForm leaves the saved API key alone when AIKey is empty, so the
 // page never has to send it back.
 type SettingsForm struct {
-	Mode       string `json:"mode"`
-	Strategy   string `json:"strategy"`
-	Links      []Link `json:"links"`
-	AIProvider string `json:"ai_provider"`
-	AIModel    string `json:"ai_model"`
-	AIBaseURL  string `json:"ai_base_url"`
-	AIKey      string `json:"ai_key"`
+	Mode       string  `json:"mode"`
+	Strategy   string  `json:"strategy"`
+	Links      []Link  `json:"links"`
+	AIProvider string  `json:"ai_provider"`
+	AIModel    string  `json:"ai_model"`
+	AIBaseURL  string  `json:"ai_base_url"`
+	AIKey      string  `json:"ai_key"`
+	Agents     []int64 `json:"agents"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -163,7 +173,21 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.AIModel, rule.Max(100)),
 		rule.Field(&f.AIBaseURL, rule.When(f.AIProvider == ProviderCompatible, rule.Required), rule.Max(500), rule.URL),
 		rule.Field(&f.AIKey, rule.Max(500)),
+		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff)),
 	)
+}
+
+// agentsAreStaff refuses agent ids that aren't the console's live, enabled
+// accounts.
+func (f *SettingsForm) agentsAreStaff(ctx context.Context, field validation.Field) error {
+	found, err := staff(ctx, f.Agents)
+	if err != nil {
+		return err
+	}
+	if len(found) != len(slices.Compact(slices.Sorted(slices.Values(f.Agents)))) {
+		return field.Fail("Choose accounts of this console.")
+	}
+	return nil
 }
 
 func providerOffered(ctx context.Context, field validation.Field) error {
@@ -181,10 +205,15 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 	if err != nil {
 		return err
 	}
+	agents, err := json.Marshal(f.Agents)
+	if err != nil {
+		return err
+	}
 	values := map[string]string{
 		keyMode:       f.Mode,
 		keyStrategy:   f.Strategy,
 		keyLinks:      string(links),
+		keyAgents:     string(agents),
 		keyAIProvider: f.AIProvider,
 		keyAIModel:    f.AIModel,
 		keyAIBaseURL:  f.AIBaseURL,
@@ -245,6 +274,15 @@ var settingsSection = module.Section{
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"support": s, "providers": providers(r), "widget_url": widget}, nil
+		// shortcut: every account is offered at once; page it if consoles grow past a few thousand.
+		users, err := staff(r, nil)
+		if err != nil {
+			return nil, err
+		}
+		accounts := make([]map[string]any, len(users))
+		for i, u := range users {
+			accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
+		}
+		return map[string]any{"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts}, nil
 	},
 }

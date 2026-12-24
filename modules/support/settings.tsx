@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { CopyableSnippet } from '@/components/copy-button';
-import { FieldError, PasswordField, SelectField, TextField } from '@/components/form-fields';
+import { FieldError, MultiComboboxField, PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -19,16 +19,21 @@ type SupportSettings = {
     ai_model: string;
     ai_base_url: string;
     has_ai_key: boolean;
+    agents: number[];
 };
+
+type Account = { id: number; name: string; email: string };
 
 export default function SupportSettingsForm({
     support,
     providers,
     widget_url,
+    accounts,
 }: {
     support: SupportSettings;
     providers: string[];
     widget_url: string;
+    accounts: Account[];
 }) {
     const t = useT();
     const base = useBase();
@@ -42,6 +47,7 @@ export default function SupportSettingsForm({
         ai_model: support.ai_model,
         ai_base_url: support.ai_base_url,
         ai_key: '',
+        agents: support.agents,
     });
     const errors = form.errors as Record<string, string | undefined>;
     // The server forgets the key when the provider or its base URL changes.
@@ -107,6 +113,18 @@ export default function SupportSettingsForm({
                         ]}
                         error={form.errors.strategy}
                     />
+                    {form.data.mode === 'own' ? (
+                        <MultiComboboxField
+                            id="support_agents"
+                            label={t('Agent accounts')}
+                            hint={t('New chats go to these accounts while their desk is open.')}
+                            disabled={!editable}
+                            options={accounts.map((a) => ({ value: String(a.id), label: a.name, hint: a.email }))}
+                            value={form.data.agents.map(String)}
+                            onChange={(values) => form.setData('agents', values.map(Number))}
+                            error={form.errors.agents}
+                        />
+                    ) : null}
                     {form.data.mode === 'links' ? (
                         <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
                             <p className="text-sm font-medium">{t('Support links')}</p>

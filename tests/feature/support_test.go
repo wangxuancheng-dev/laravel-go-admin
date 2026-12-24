@@ -91,10 +91,14 @@ func TestSupportChatGoesToOnlineAgentsInTurnAndIsTranslated(t *testing.T) {
 		t.Fatalf("key stored as %q, err=%v", sealed, err)
 	}
 
-	agent := userWith(t, client, "agent@example.com", support.PermReply)
+	agent := userWith(t, client, "agent@example.com")
 	if _, err := db.Table("users").WhereEq("id", agent.ID).Update(client.Context(), db.Values{"locale": "zh"}); err != nil {
 		t.Fatal(err)
 	}
+	saveSupport(t, as, url.Values{
+		"mode": {"own"}, "strategy": {"sequence"}, "ai_provider": {"anthropic"},
+		"agents[0]": {strconv.FormatInt(admin.ID, 10)}, "agents[1]": {strconv.FormatInt(agent.ID, 10)},
+	})
 	helper := client.ActingAs(&agent)
 	as.Get(platformURL + "/platform/support/chats").AssertOK().AssertInertia("admin/support/Index")
 	helper.Get(platformURL + "/platform/support/chats").AssertOK()
@@ -143,9 +147,11 @@ func TestSupportChatWaitsWhenNoAgentIsOnlineAndCanBeHandedOver(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	queuetest.New(client, queuetest.Only(support.Translate{}))
 	as := client.ActingAs(&admin)
-	saveSupport(t, as, url.Values{"mode": {"own"}, "strategy": {"random"}})
-	agent := userWith(t, client, "agent@example.com", support.PermReply)
+	agent := userWith(t, client, "agent@example.com")
+	saveSupport(t, as, url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(agent.ID, 10)}})
 	helper := client.ActingAs(&agent)
+	// The admin oversees the desk without being an agent, so isn't given chats.
+	as.Get(platformURL + "/platform/support/chats").AssertOK()
 
 	visitor := client.NewBrowser()
 	startChat(visitor, "Ann", "en", "Anyone there?")
@@ -168,6 +174,7 @@ func TestSupportChatWaitsWhenNoAgentIsOnlineAndCanBeHandedOver(t *testing.T) {
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": agent.ID, "type": support.NotifyAssigned})
 	stranger := userWith(t, client, "viewer@example.com", "settings.view")
 	as.Put(chatPath(chat)+"/agent", url.Values{"agent_id": {strconv.FormatInt(stranger.ID, 10)}}).AssertInvalid("agent_id")
+	client.ActingAs(&stranger).Get(chatPath(chat)).AssertForbidden()
 	helper.Post(chatPath(chat)+"/messages", url.Values{"body": {"Taking over"}}).AssertRedirect(deskPath(chat))
 
 	visitor.Get(supportURL).AssertOK().AssertInertia("public/Support").AssertInertiaMatches(func(props *webtest.JSON) {
@@ -220,7 +227,7 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	as := client.ActingAs(&admin)
-	saveSupport(t, as, url.Values{"mode": {"own"}, "strategy": {"random"}})
+	saveSupport(t, as, url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}})
 	as.Get(platformURL + "/platform/support/chats").AssertOK()
 
 	owner := acmeOwner(t, client)
@@ -277,7 +284,10 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 	as.Put("/settings/support", url.Values{
 		"mode": {"own"}, "strategy": {"random"}, "ai_provider": {"openai_compatible"}, "ai_base_url": {"http://10.0.0.1"},
 	}).AssertInvalid("ai_provider")
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/settings")
+	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {"999"}}).
+		AssertInvalid("agents")
+	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/settings")
 	as.Get("/support/chats").AssertOK().AssertInertia("admin/support/Index")
 	as.Get("/help").AssertNotFound()
 

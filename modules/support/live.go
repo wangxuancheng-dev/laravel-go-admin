@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"app/authz"
 	"app/events"
 	"app/internal/tenancy"
 	"app/models"
@@ -69,11 +68,11 @@ func channels(channel *routing.Channels) {
 	})
 }
 
-// deskAuth lets the console's agents, and only on their own console's host,
-// listen on the desk channel named with prefix.
+// deskAuth lets whoever may open the desk, and only on their own console's
+// host, listen on the desk channel named with prefix.
 func deskAuth(prefix string) func(*web.Request, *models.User) (bool, error) {
 	return func(r *web.Request, _ *models.User) (bool, error) {
-		return prefix == channelPrefix(r) && authz.Can(r, replyPermission(r)), nil
+		return prefix == channelPrefix(r) && canUseDesk(r), nil
 	}
 }
 

@@ -21,7 +21,8 @@ func TestSupportRemindsWhoeverIsAway(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/settings")
+	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/settings")
 	as.Get("/support/chats").AssertOK()
 
 	visitor := client.NewBrowser()

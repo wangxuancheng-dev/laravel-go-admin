@@ -185,10 +185,16 @@ function ChatPanel({
                                 placeholder={t('Waiting')}
                                 disabled={busy}
                                 onChange={handOver}
-                                options={agents.map((a) => ({
-                                    value: String(a.id),
-                                    label: a.online ? a.name : t('{name} (offline)', { name: a.name }),
-                                }))}
+                                options={[
+                                    ...agents.map((a) => ({
+                                        value: String(a.id),
+                                        label: a.online ? a.name : t('{name} (offline)', { name: a.name }),
+                                    })),
+                                    // Someone overseeing the desk may hold a chat without being an agent.
+                                    ...(c.agent && !agents.some((a) => a.id === c.agent_id)
+                                        ? [{ value: String(c.agent.id), label: c.agent.name }]
+                                        : []),
+                                ]}
                             />
                         </div>
                         <Button variant="outline" disabled={busy} onClick={end}>

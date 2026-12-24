@@ -3,11 +3,18 @@ package support
 import (
 	"context"
 	"math/rand/v2"
+	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
-	"app/actions"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/authz"
+	"app/internal/softdelete"
 	"app/internal/tenancy"
+	"app/models"
 )
 
 // An agent counts as online while the support page is open: it polls every
@@ -20,15 +27,30 @@ func markOnline(ctx context.Context, userID int64) error {
 	return tenancy.Cache(ctx).Put(ctx, onlineKey(userID), true, onlineFor)
 }
 
-// Agent is someone who may answer chats.
+// Agent is an account Settings name to answer chats.
 type Agent struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Online bool   `json:"online"`
 }
 
+// staff is the console's live, enabled accounts, or only those in ids.
+func staff(ctx context.Context, ids []int64) ([]models.User, error) {
+	q := model.Query[models.User]().Scope(softdelete.Alive[models.User]).WhereNull("disabled_at")
+	if ids != nil {
+		q = q.WhereIn("id", ids)
+	}
+	return q.OrderBy("name").Get(ctx)
+}
+
+// agents are the accounts Settings name to answer chats: new chats go to
+// those online, and chats are handed among them.
 func agents(ctx context.Context) ([]Agent, error) {
-	users, err := actions.UsersWith(ctx, replyPermission(ctx))
+	s, err := loadSettings(ctx)
+	if err != nil || len(s.Agents) == 0 {
+		return nil, err
+	}
+	users, err := staff(ctx, s.Agents)
 	if err != nil {
 		return nil, err
 	}
@@ -41,6 +63,35 @@ func agents(ctx context.Context) ([]Agent, error) {
 		out[i] = Agent{ID: u.ID, Name: u.Name, Online: online}
 	}
 	return out, nil
+}
+
+func isAgent(ctx context.Context, userID int64) (bool, error) {
+	s, err := loadSettings(ctx)
+	return err == nil && slices.Contains(s.Agents, userID), err
+}
+
+// canUseDesk reports whether the signed-in user may open the desk: as an
+// agent Settings name, or holding the permission to oversee every chat.
+func canUseDesk(ctx context.Context) bool {
+	user := authz.User(ctx)
+	if user == nil {
+		return false
+	}
+	if authz.Can(ctx, replyPermission(ctx)) {
+		return true
+	}
+	agent, _ := isAgent(ctx, user.ID)
+	return agent
+}
+
+// deskAccess guards the desk with canUseDesk.
+type deskAccess struct{}
+
+func (deskAccess) Handle(r *web.Request, next web.Next) *web.Response {
+	if !canUseDesk(r) {
+		return web.Abort(http.StatusForbidden)
+	}
+	return next(r)
 }
 
 // pickAgent chooses who answers a new chat among the online agents, or nil
