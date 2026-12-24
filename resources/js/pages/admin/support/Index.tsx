@@ -1,8 +1,8 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ChartColumn, MessageSquareText } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { ChatReply, ChatThread, type ChatMessage, type QuickReply } from '@/components/chat-thread';
+import { type QuickReply } from '@/components/chat-thread';
 import { Combobox } from '@/components/combobox';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form-fields';
@@ -10,55 +10,43 @@ import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { chatPollInterval, usePollWhile } from '@/lib/poll';
-import { useFormatDateTime, useT, type Translate } from '@/lib/i18n';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
 import { useListQuery } from '@/lib/list-query';
+import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+import { ChatPanel } from './ChatPanel';
+import { isMember, statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
 import { QuickRepliesDialog } from './QuickRepliesDialog';
-import { VisitorAbout, type About, type ChatFacts } from './VisitorAbout';
+import { VisitorAbout, type About } from './VisitorAbout';
 
-type Conversation = ChatFacts & {
-    id: number;
-    visitor_name: string;
-    visitor_email: string;
-    visitor_language: string;
-    agent_id: number | null;
-    status: string;
-    last_message_at: string | null;
-    agent?: { id: number; name: string };
-    tenant?: { id: number; name: string };
-    requester_id: number | null;
-};
-
-type Status = 'available' | 'busy' | 'away';
-
-type Agent = { id: number; name: string; online: boolean; status: Status; open: number };
+type Tab = 'mine' | 'queue' | 'open' | 'history';
 
 type Props = {
     conversations: Conversation[];
-    conversation: (Conversation & { messages: ChatMessage[] }) | null;
+    conversation: Thread | null;
+    counts: Record<'mine' | 'queue' | 'open' | 'awaiting', number>;
     about: About | null;
     agents: Agent[];
     me: number;
+    is_agent: boolean;
     my_status: Status;
-    filter: { status: string; q: string; agent: number };
+    filter: { tab: Tab; q: string; agent: number };
     can_manage: boolean;
     quick_replies: QuickReply[];
 };
 
-function statusLabels(t: Translate): Record<Status, string> {
-    return { available: t('Available'), busy: t('Busy'), away: t('Away') };
-}
-
 export default function SupportIndex({
     conversations,
     conversation,
+    counts,
     about,
     agents,
     me,
+    is_agent,
     my_status,
     filter,
     can_manage,
@@ -66,37 +54,32 @@ export default function SupportIndex({
 }: Props) {
     const t = useT();
     const base = useBase();
-    const { busy, run } = useVisitLock();
     const [managing, setManaging] = useState(false);
-    usePollWhile(true, ['conversations', 'conversation', 'agents'], chatPollInterval);
+    usePollWhile(true, ['conversations', 'conversation', 'counts', 'agents'], chatPollInterval);
     const list = useListQuery(`${base}/support/chats`, {
-        status: filter.status,
+        tab: filter.tab,
         q: filter.q,
         agent: filter.agent ? String(filter.agent) : '',
     });
     const query = new URLSearchParams(Object.entries(list.values).filter(([, v]) => v) as [string, string][]);
     const suffix = query.size > 0 ? `?${query}` : '';
-    const labels = statusLabels(t);
+    // Agents hear about their own unanswered chats and the queue; overseers about the queue.
+    const alerts = (is_agent ? counts.awaiting : 0) + counts.queue;
+    useChime(alerts);
+
+    const tabs: [Tab, string, number | null][] = [
+        ['mine', t('Mine'), counts.mine],
+        ['queue', t('Queue'), counts.queue],
+        ['open', t('All open'), counts.open],
+        ['history', t('History'), null],
+    ];
 
     return (
         <Page
             title={t('Support')}
             actions={
                 <div className="flex items-end gap-2">
-                    <div className="w-36">
-                        <SelectField
-                            id="support_status"
-                            label={t('My status')}
-                            value={my_status}
-                            disabled={busy}
-                            onChange={(status) =>
-                                run((opts) =>
-                                    router.put(`${base}/support/status`, { status }, { ...opts, preserveScroll: true }),
-                                )
-                            }
-                            options={Object.entries(labels).map(([value, label]) => ({ value, label }))}
-                        />
-                    </div>
+                    {is_agent ? <StatusPicker status={my_status} /> : null}
                     {can_manage ? (
                         <Button variant="outline" asChild>
                             <Link href={`${base}/support/stats`}>
@@ -112,54 +95,53 @@ export default function SupportIndex({
                 </div>
             }
         >
+            {alerts > 0 ? <Head title={`(${alerts}) ${t('Support')}`} /> : null}
             <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
-            <ListFilters
-                list={list}
-                search="q"
-                searchPlaceholder={t('Name, email or message')}
-                fields={{
-                    status: { label: t('Status'), display: (v) => (v === 'closed' ? t('Ended') : t('All')) },
-                    agent: {
-                        label: t('Agent'),
-                        display: (v) => agents.find((a) => String(a.id) === v)?.name ?? v,
-                    },
-                }}
-            >
-                <FilterField id="status" label={t('Status')}>
-                    <Combobox
-                        id="status"
-                        className="h-8 min-h-8 w-full sm:w-36"
-                        clearable
-                        placeholder={t('Open')}
-                        options={[
-                            { value: 'closed', label: t('Ended') },
-                            { value: 'all', label: t('All') },
-                        ]}
-                        value={list.values.status}
-                        onChange={(status) => list.set({ status })}
-                    />
-                </FilterField>
-                <FilterField id="agent" label={t('Agent')}>
-                    <Combobox
-                        id="agent"
-                        className="h-8 min-h-8 w-full sm:w-40"
-                        clearable
-                        placeholder={t('Everyone')}
-                        options={agents.map((a) => ({ value: String(a.id), label: a.name }))}
-                        value={list.values.agent}
-                        onChange={(agent) => list.set({ agent })}
-                    />
-                </FilterField>
-            </ListFilters>
+            {is_agent ? <StatusBanner status={my_status} /> : null}
+            <div className="space-y-3">
+                <Tabs value={list.values.tab} onValueChange={(tab) => list.set({ tab })}>
+                    <TabsList>
+                        {tabs.map(([tab, label, count]) => (
+                            <TabsTrigger key={tab} value={tab}>
+                                {label}
+                                {count ? <span className="ml-1.5 text-xs opacity-70">{count}</span> : null}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </Tabs>
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Name, email or message')}
+                    fields={{
+                        agent: {
+                            label: t('Agent'),
+                            display: (v) => agents.find((a) => String(a.id) === v)?.name ?? v,
+                        },
+                    }}
+                >
+                    {list.values.tab === 'open' || list.values.tab === 'history' ? (
+                        <FilterField id="agent" label={t('Agent')}>
+                            <Combobox
+                                id="agent"
+                                className="h-8 min-h-8 w-full sm:w-40"
+                                clearable
+                                placeholder={t('Everyone')}
+                                options={agents.map((a) => ({ value: String(a.id), label: a.name }))}
+                                value={list.values.agent}
+                                onChange={(agent) => list.set({ agent })}
+                            />
+                        </FilterField>
+                    ) : null}
+                </ListFilters>
+            </div>
             <div
                 className={cn('mt-4 grid gap-4', about ? 'xl:grid-cols-[20rem_1fr_18rem]' : 'lg:grid-cols-[20rem_1fr]')}
             >
                 <Card>
                     <CardContent className="p-0">
                         {conversations.length === 0 ? (
-                            <EmptyState
-                                title={list.active.length > 0 ? t('No matching chats.') : t('No open chats.')}
-                            />
+                            <EmptyState title={list.values.q ? t('No matching chats.') : t('No chats here.')} />
                         ) : (
                             <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
                                 {conversations.map((c) => (
@@ -190,6 +172,73 @@ export default function SupportIndex({
     );
 }
 
+function StatusPicker({ status }: { status: Status }) {
+    const t = useT();
+    const base = useBase();
+    const { busy, run } = useVisitLock();
+    return (
+        <div className="w-36">
+            <SelectField
+                id="support_status"
+                label={t('My status')}
+                value={status}
+                disabled={busy}
+                onChange={(next) =>
+                    run((opts) =>
+                        router.put(`${base}/support/status`, { status: next }, { ...opts, preserveScroll: true }),
+                    )
+                }
+                options={Object.entries(statusLabels(t)).map(([value, label]) => ({ value, label }))}
+            />
+        </div>
+    );
+}
+
+function StatusBanner({ status }: { status: Status }) {
+    const t = useT();
+    const taking = status === 'available';
+    return (
+        <p
+            className={cn(
+                'mb-4 rounded-md border px-3 py-2 text-sm',
+                taking
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300',
+            )}
+        >
+            {taking
+                ? t('You are taking new chats while this page is open.')
+                : t('You are not taking new chats. Set your status to Taking chats to get them.')}
+        </p>
+    );
+}
+
+/** Chimes when count goes up: a new chat waits, or a visitor wrote to one of the agent's. */
+function useChime(count: number) {
+    const last = useRef(count);
+    useEffect(() => {
+        if (count > last.current) chime();
+        last.current = count;
+    }, [count]);
+}
+
+function chime() {
+    try {
+        const audio = new AudioContext();
+        const tone = audio.createOscillator();
+        const gain = audio.createGain();
+        tone.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.4);
+        tone.connect(gain).connect(audio.destination);
+        tone.start();
+        tone.stop(audio.currentTime + 0.4);
+        tone.onended = () => void audio.close();
+    } catch {
+        // Browsers refuse sound before the page has been clicked; the title count still shows.
+    }
+}
+
 function ConversationRow({
     conversation: c,
     me,
@@ -203,7 +252,9 @@ function ConversationRow({
 }) {
     const t = useT();
     const base = useBase();
+    const locale = useLocale();
     const formatDateTime = useFormatDateTime();
+    const awaiting = c.status === 'open' && c.awaiting_since !== null;
     return (
         <li>
             <Link
@@ -215,7 +266,10 @@ function ConversationRow({
                 )}
             >
                 <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{c.visitor_name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                        {awaiting ? <span aria-hidden className="size-2 shrink-0 rounded-full bg-red-500" /> : null}
+                        <span className="truncate font-medium">{c.visitor_name}</span>
+                    </span>
                     {c.status !== 'open' ? (
                         <Badge variant="secondary">{t('Ended')}</Badge>
                     ) : c.agent_id === null ? (
@@ -227,131 +281,24 @@ function ConversationRow({
                     )}
                 </div>
                 <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    {[
-                        c.tenant?.name,
-                        member(c) ? t('Member') : '',
-                        c.visitor_language,
-                        c.last_message_at ? formatDateTime(c.last_message_at) : '',
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    {awaiting ? (
+                        <span className="text-red-600 dark:text-red-400">
+                            {t('Awaiting reply {since}', {
+                                since: formatRelative(locale, c.awaiting_since!, Date.now()),
+                            })}
+                        </span>
+                    ) : (
+                        [
+                            c.tenant?.name,
+                            isMember(c) ? t('Member') : '',
+                            c.visitor_language,
+                            c.last_message_at ? formatDateTime(c.last_message_at) : '',
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')
+                    )}
                 </div>
             </Link>
         </li>
     );
-}
-
-function ChatPanel({
-    conversation: c,
-    agents,
-    me,
-    quickReplies,
-}: {
-    conversation: Props['conversation'] & {};
-    agents: Agent[];
-    me: number;
-    quickReplies: QuickReply[];
-}) {
-    const t = useT();
-    const base = useBase();
-    const labels = statusLabels(t);
-    const { busy, run, confirmThen } = useVisitLock();
-    const open = c.status === 'open';
-    const mine = c.agent_id === me;
-
-    function handOver(agentId: string) {
-        run((opts) =>
-            router.put(
-                `${base}/support/chats/${c.id}/agent`,
-                { agent_id: Number(agentId) },
-                { ...opts, preserveScroll: true },
-            ),
-        );
-    }
-
-    async function end() {
-        await confirmThen({ title: t('End this chat?'), confirmLabel: t('End chat'), destructive: true }, (opts) =>
-            router.delete(`${base}/support/chats/${c.id}`, opts),
-        );
-    }
-
-    return (
-        <Card className="flex min-h-[32rem] flex-col">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <div>
-                    <CardTitle>{c.visitor_name}</CardTitle>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        {[
-                            c.tenant ? t('Tenant: {name}', { name: c.tenant.name }) : '',
-                            c.visitor_email,
-                            c.visitor_language,
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </p>
-                </div>
-                {open ? (
-                    <div className="flex items-end gap-2">
-                        <div className="w-48">
-                            <SelectField
-                                id="support_agent"
-                                label={t('Agent')}
-                                value={c.agent_id ? String(c.agent_id) : ''}
-                                placeholder={t('Waiting')}
-                                disabled={busy}
-                                onChange={handOver}
-                                options={[
-                                    ...agents.map((a) => ({
-                                        value: String(a.id),
-                                        label: a.online
-                                            ? `${a.name} · ${labels[a.status]} · ${t('{count} open', { count: a.open })}`
-                                            : t('{name} (offline)', { name: a.name }),
-                                    })),
-                                    // Someone overseeing the desk may hold a chat without being an agent.
-                                    ...(c.agent && !agents.some((a) => a.id === c.agent_id)
-                                        ? [{ value: String(c.agent.id), label: c.agent.name }]
-                                        : []),
-                                ]}
-                            />
-                        </div>
-                        <Button variant="outline" disabled={busy} onClick={end}>
-                            {t('End chat')}
-                        </Button>
-                    </div>
-                ) : (
-                    <Badge variant="secondary">{t('Ended')}</Badge>
-                )}
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-4">
-                <div className="max-h-[28rem] flex-1 overflow-y-auto">
-                    <ChatThread
-                        messages={c.messages}
-                        mine="agent"
-                        fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
-                    />
-                </div>
-                {open ? (
-                    c.agent_id === null || mine ? (
-                        <ChatReply
-                            url={`${base}/support/chats/${c.id}/messages`}
-                            quickReplies={quickReplies}
-                            notes="toggle"
-                        />
-                    ) : (
-                        <div className="space-y-2">
-                            <Button variant="outline" disabled={busy} onClick={() => handOver(String(me))}>
-                                {t('Take over this chat')}
-                            </Button>
-                            <ChatReply url={`${base}/support/chats/${c.id}/messages`} notes="only" />
-                        </div>
-                    )
-                ) : null}
-            </CardContent>
-        </Card>
-    );
-}
-
-/** A chat a signed-in member started; on the platform the requester is a tenant's user instead. */
-function member(c: Conversation) {
-    return c.requester_id !== null && !c.tenant;
 }

@@ -53,8 +53,16 @@ func thread(ctx context.Context, c Conversation, language string, notes bool) (T
 	}
 	views := make([]MessageView, len(messages))
 	for i, m := range messages {
+		body := m.Body
+		if m.Sender == FromSystem {
+			var line i18n.Text
+			if err := line.Scan(body); err != nil {
+				return ThreadView{}, err
+			}
+			body = line.In(ctx)
+		}
 		views[i] = MessageView{
-			ID: m.ID, Sender: m.Sender, Body: m.Body, Translation: translated[m.ID],
+			ID: m.ID, Sender: m.Sender, Body: body, Translation: translated[m.ID],
 			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, CreatedAt: m.CreatedAt,
 		}
 	}
@@ -101,27 +109,29 @@ func Show(r *web.Request) *web.Response {
 	return desk(r, &view, about)
 }
 
-// DeskFilter narrows the desk's list: open chats unless Status says
-// closed or all, Q matching the visitor's name, email or any message.
+// The desk's tabs: the agent's own open chats, those waiting for anyone,
+// every open chat, and those that ended.
+const (
+	TabMine    = "mine"
+	TabQueue   = "queue"
+	TabOpen    = "open"
+	TabHistory = "history"
+)
+
+// DeskFilter is the desk's tab, narrowed by Q (the visitor's name, email or
+// anything said) and the agent holding the chat.
 type DeskFilter struct {
-	Status string `json:"status"`
-	Q      string `json:"q"`
-	Agent  int64  `json:"agent"`
+	Tab   string `json:"tab"`
+	Q     string `json:"q"`
+	Agent int64  `json:"agent"`
 }
 
 func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
-	q := withPeople(ctx).WhereEqIf(f.Agent > 0, "agent_id", f.Agent)
-	switch f.Status {
-	case StatusClosed:
-		q = q.WhereEq("status", StatusClosed)
-	case "all":
-	default:
-		q = q.WhereEq("status", StatusOpen)
-	}
+	q := tabQuery(ctx, f.Tab).WhereEqIf(f.Agent > 0, "agent_id", f.Agent)
 	if f.Q != "" {
 		said := db.Table("support_messages").
 			WhereColumn("support_messages.conversation_id", "=", "support_conversations.id").
-			WhereNe("sender", FromNote).WhereContains("body", f.Q)
+			WhereIn("sender", []string{FromVisitor, FromAgent}).WhereContains("body", f.Q)
 		q = q.WhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
 			return b.WhereContains("visitor_name", f.Q).
 				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
@@ -130,7 +140,42 @@ func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
 				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] { return b.WhereExists(said) })
 		})
 	}
-	return q.OrderByDesc("last_message_at")
+	if f.Tab == TabHistory {
+		return q.OrderByDesc("last_message_at")
+	}
+	// Chats awaiting a reply come first, the longest waiting at the top.
+	return q.OrderByRaw("case when awaiting_since is null then 1 else 0 end").
+		OrderBy("awaiting_since").OrderByDesc("last_message_at")
+}
+
+func tabQuery(ctx context.Context, tab string) *model.Builder[Conversation] {
+	q := withPeople(ctx)
+	switch tab {
+	case TabHistory:
+		return q.WhereEq("status", StatusClosed)
+	case TabOpen:
+		return q.WhereEq("status", StatusOpen)
+	case TabQueue:
+		return q.WhereEq("status", StatusOpen).WhereNull("agent_id")
+	default:
+		return q.WhereEq("status", StatusOpen).WhereEq("agent_id", authz.User(ctx).ID)
+	}
+}
+
+// tabCounts is how many chats each open tab holds, and how many of the
+// agent's own await their reply.
+func tabCounts(ctx context.Context) (map[string]int, error) {
+	counts := map[string]int{}
+	for _, tab := range []string{TabMine, TabQueue, TabOpen} {
+		n, err := tabQuery(ctx, tab).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		counts[tab] = n
+	}
+	n, err := tabQuery(ctx, TabMine).WhereNotNull("awaiting_since").Count(ctx)
+	counts["awaiting"] = n
+	return counts, err
 }
 
 func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
@@ -138,12 +183,29 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	if err := markOnline(r, me.ID); err != nil {
 		return web.Fail(err)
 	}
+	s, err := loadSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := drain(r, s); err != nil {
+		return web.Fail(err)
+	}
 	filter, err := r.Query[DeskFilter]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	// shortcut: the newest 200 matches, no paging; page it once a desk keeps more.
+	if filter.Tab == "" {
+		filter.Tab = TabOpen
+		if slices.Contains(s.Agents, me.ID) {
+			filter.Tab = TabMine
+		}
+	}
+	// shortcut: the first 200 matches, no paging; page it once a desk keeps more.
 	list, err := filter.Query(r).Limit(200).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	counts, err := tabCounts(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -164,9 +226,11 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"quick_replies": replies,
 		"conversations": liveOn(list, desk),
 		"conversation":  liveOn(selected, desk),
+		"counts":        counts,
 		"about":         about,
 		"agents":        everyone,
 		"me":            me.ID,
+		"is_agent":      slices.Contains(s.Agents, me.ID),
 		"my_status":     status,
 		"filter":        filter,
 		"can_manage":    authz.Can(r, replyPermission(r)),
@@ -244,12 +308,17 @@ func note(r *web.Request, c Conversation, form ReplyForm, me int64) *web.Respons
 	return backTo(r, c)
 }
 
+// HandoverForm passes a chat to AgentID, with an optional Note to them.
 type HandoverForm struct {
-	AgentID int64 `json:"agent_id"`
+	AgentID int64  `json:"agent_id"`
+	Note    string `json:"note"`
 }
 
 func (f *HandoverForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.AgentID, rule.Required, rule.Func(f.isAgent)))
+	return validation.For(f,
+		rule.Field(&f.AgentID, rule.Required, rule.Func(f.isAgent)),
+		rule.Field(&f.Note, rule.Max(2000)),
+	)
 }
 
 // isAgent takes an agent Settings name, or the one asking: someone
@@ -288,6 +357,12 @@ func AgentUpdate(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	if form.Note != "" {
+		me := authz.User(r).ID
+		if _, err := post(r, c, Message{Sender: FromNote, UserID: &me, Body: form.Note}); err != nil {
+			return web.Fail(err)
+		}
+	}
 	i18n.Flash(r, "status", "Chat handed over.")
 	return backTo(r, c)
 }
@@ -298,7 +373,7 @@ func Destroy(r *web.Request) *web.Response {
 	if stop != nil {
 		return stop
 	}
-	if err := closeConversation(r, &c); err != nil {
+	if err := closeConversation(r, &c, i18n.Key(":name ended the chat.", "name", authz.User(r).Name)); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Chat ended.")

@@ -14,6 +14,9 @@ const (
 	FromAgent   = "agent"
 	// FromNote is an agent's internal note, which the visitor never sees.
 	FromNote = "note"
+	// FromSystem is a line about the chat itself (who joined, that it
+	// ended), its Body an i18n.Text rendered in each reader's language.
+	FromSystem = "system"
 )
 
 // Conversation is one visitor's chat. AgentID is empty while it waits for
@@ -35,7 +38,10 @@ type Conversation struct {
 	RatingComment   *string    `json:"rating_comment"`
 	RatedAt         *time.Time `json:"rated_at"`
 	FirstResponseAt *time.Time `json:"first_response_at"`
-	ClosedAt        *time.Time `json:"closed_at"`
+	// AwaitingSince is when the visitor's unanswered messages began; nil
+	// once an agent replied.
+	AwaitingSince *time.Time `json:"awaiting_since"`
+	ClosedAt      *time.Time `json:"closed_at"`
 	// VisitorIP, VisitorAgent (the User-Agent) and VisitorPage (the page
 	// they came from) are for agents only.
 	VisitorIP    *string        `json:"visitor_ip"`

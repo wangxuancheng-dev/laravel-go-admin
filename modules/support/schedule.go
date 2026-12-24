@@ -55,7 +55,8 @@ func closeIdle(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for i := range idle {
-		if err := closeConversation(ctx, &idle[i]); err != nil {
+		why := i18n.Key("The chat ended after :minutes minutes without a message.", "minutes", strconv.Itoa(s.IdleMinutes))
+		if err := closeConversation(ctx, &idle[i], why); err != nil {
 			return i, err
 		}
 	}

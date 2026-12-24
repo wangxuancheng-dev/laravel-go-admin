@@ -2,6 +2,7 @@ package support
 
 import (
 	"context"
+	"errors"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -28,11 +29,12 @@ func markOnline(ctx context.Context, userID int64) error {
 }
 
 // An agent's status says whether they take new chats: an available agent
-// does while their desk is open; a busy or away one doesn't.
+// does while their desk is open; a busy one keeps answering theirs only. An
+// agent whose desk is closed counts as offline whatever they chose.
 const (
 	StatusAvailable = "available"
 	StatusBusy      = "busy"
-	StatusAway      = "away"
+	StatusOffline   = "offline"
 )
 
 func statusKey(userID int64) string { return "support:status:" + strconv.FormatInt(userID, 10) }
@@ -101,6 +103,9 @@ func agents(ctx context.Context) ([]Agent, error) {
 				open++
 			}
 		}
+		if !online {
+			status = StatusOffline
+		}
 		out[i] = Agent{ID: u.ID, Name: u.Name, Online: online, Status: status, Open: open}
 	}
 	return out, nil
@@ -148,15 +153,42 @@ func pickAgent(ctx context.Context, s Settings) (*int64, error) {
 	}
 	var free []Agent
 	for _, a := range all {
-		if a.Online && a.Status == StatusAvailable && (s.Capacity == 0 || a.Open < s.Capacity) {
+		if a.Status == StatusAvailable && (s.Capacity == 0 || a.Open < s.Capacity) {
 			free = append(free, a)
 		}
 	}
 	if len(free) == 0 {
 		return nil, nil
 	}
+	if s.Strategy == StrategyLeast {
+		fewest := slices.MinFunc(free, func(a, b Agent) int { return a.Open - b.Open }).Open
+		free = slices.DeleteFunc(free, func(a Agent) bool { return a.Open > fewest })
+	}
 	chosen, err := pick(ctx, s.Strategy, "support:next-agent", free)
 	return &chosen.ID, err
+}
+
+// drain hands the chats waiting for an agent, oldest first, to those free to
+// take them: run as agents come back, free up or open for the day.
+func drain(ctx context.Context, s Settings) error {
+	if s.Mode != ModeOwn {
+		return nil
+	}
+	waiting, err := model.Query[Conversation]().WhereEq("status", StatusOpen).WhereNull("agent_id").
+		OrderBy("id").Limit(20).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range waiting {
+		agentID, err := pickAgent(ctx, s)
+		if err != nil || agentID == nil {
+			return err
+		}
+		if err := assign(ctx, &waiting[i], *agentID, 0); err != nil && !errors.Is(err, errTaken) {
+			return err
+		}
+	}
+	return nil
 }
 
 // pick takes one of from at random, or each in turn with counter keeping the

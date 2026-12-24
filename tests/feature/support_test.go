@@ -177,8 +177,9 @@ func TestSupportChatWaitsWhenNoAgentIsOnlineAndCanBeHandedOver(t *testing.T) {
 	client.ActingAs(&stranger).Get(chatPath(chat)).AssertForbidden()
 	helper.Post(chatPath(chat)+"/messages", url.Values{"body": {"Taking over"}}).AssertRedirect(deskPath(chat))
 
+	// Three messages, and lines saying who joined and who it was handed to.
 	visitor.Get(supportURL).AssertOK().AssertInertia("public/Support").AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Count("conversation.messages", 3).Etc()
+		props.Count("conversation.messages", 5).Etc()
 	})
 	visitor.Post(supportURL+"/messages", url.Values{"body": {"Thanks"}}).AssertRedirect("/support")
 
@@ -186,7 +187,7 @@ func TestSupportChatWaitsWhenNoAgentIsOnlineAndCanBeHandedOver(t *testing.T) {
 	visitor.Post(supportURL+"/messages", url.Values{"body": {"Hello?"}}).AssertInvalid("body")
 	startChat(visitor, "Ann", "en", "One more thing")
 	visitor.Get(supportURL).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Equals("conversation.status", support.StatusOpen).Count("conversation.messages", 1).Etc()
+		props.Equals("conversation.status", support.StatusOpen).Count("conversation.messages", 2).Etc()
 	})
 }
 
@@ -242,12 +243,12 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 		t.Fatalf("chat=%+v", chat)
 	}
 	as.Get(platformURL + deskPath(chat)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Equals("conversation.tenant.name", "Acme").Count("conversation.messages", 2).Etc()
+		props.Equals("conversation.tenant.name", "Acme").Count("conversation.messages", 3).Etc()
 	})
 
 	as.Post(chatPath(chat)+"/messages", url.Values{"body": {"Looking into it"}}).AssertRedirect(deskPath(chat))
 	owner.Get(acmeURL + "/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Count("conversation.messages", 3).Etc()
+		props.Count("conversation.messages", 4).Etc()
 	})
 
 	// The user left Help: the next reply reminds them in their own console.
@@ -320,7 +321,7 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 	// Alice sees the same chat on another device.
 	laptop := signIn()
 	laptop.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Equals("conversation.id", chat.ID).Count("conversation.messages", 2).Etc()
+		props.Equals("conversation.id", chat.ID).Count("conversation.messages", 3).Etc()
 	})
 
 	as.Delete(desk).AssertRedirect("/support/chats")

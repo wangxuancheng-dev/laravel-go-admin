@@ -71,10 +71,13 @@ func start(ctx context.Context, in startInput, s Settings) (Conversation, error)
 		if _, err := post(tx, c, Message{Sender: FromVisitor, Body: in.Body}); err != nil {
 			return err
 		}
-		if agentID != nil {
-			return notifyAfterCommit(tx, c, *agentID)
+		if agentID == nil {
+			return nil
 		}
-		return nil
+		if err := say(tx, c, i18n.Key(":name joined the chat.", "name", userName(tx, *agentID))); err != nil {
+			return err
+		}
+		return notifyAfterCommit(tx, c, *agentID)
 	})
 	return c, err
 }
@@ -90,12 +93,21 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 	if err := announce(ctx, c.ID); err != nil {
 		return m, err
 	}
-	if m.Sender == FromNote {
+	if m.Sender == FromNote || m.Sender == FromSystem {
 		return m, nil
 	}
 	chat := db.Table("support_conversations").WhereEq("id", c.ID)
-	if _, err := chat.Update(ctx, db.Values{"last_message_at": m.CreatedAt}); err != nil {
+	values := db.Values{"last_message_at": m.CreatedAt}
+	if m.Sender == FromAgent {
+		values["awaiting_since"] = nil
+	}
+	if _, err := chat.Update(ctx, values); err != nil {
 		return m, err
+	}
+	if m.Sender == FromVisitor {
+		if _, err := chat.WhereNull("awaiting_since").Update(ctx, db.Values{"awaiting_since": m.CreatedAt}); err != nil {
+			return m, err
+		}
 	}
 	if m.Sender == FromAgent {
 		if _, err := chat.WhereNull("first_response_at").Update(ctx, db.Values{"first_response_at": m.CreatedAt}); err != nil {
@@ -136,7 +148,14 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 		if changed == 0 {
 			return errTaken
 		}
+		line := i18n.Key("The chat was handed over to :name.", "name", userName(tx, agentID))
+		if c.AgentID == nil {
+			line = i18n.Key(":name joined the chat.", "name", userName(tx, agentID))
+		}
 		c.AgentID = &agentID
+		if err := say(tx, *c, line); err != nil {
+			return err
+		}
 		if err := announce(tx, c.ID); err != nil {
 			return err
 		}
@@ -165,11 +184,33 @@ func translating(ctx context.Context) bool {
 	return err == nil && provider != ""
 }
 
-func closeConversation(ctx context.Context, c *Conversation) error {
+// closeConversation ends c, telling both sides why.
+func closeConversation(ctx context.Context, c *Conversation, why i18n.Text) error {
+	if err := say(ctx, *c, why); err != nil {
+		return err
+	}
 	if err := model.Update(ctx, c, db.Values{"status": StatusClosed, "closed_at": date.Now(ctx)}); err != nil {
 		return err
 	}
 	return announce(ctx, c.ID)
+}
+
+// say writes a system line into c.
+func say(ctx context.Context, c Conversation, line i18n.Text) error {
+	body, err := line.Value()
+	if err != nil {
+		return err
+	}
+	_, err = post(ctx, c, Message{Sender: FromSystem, Body: body.(string)})
+	return err
+}
+
+func userName(ctx context.Context, id int64) string {
+	user, err := model.Query[models.User]().Find(ctx, id)
+	if err != nil {
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	return user.Name
 }
 
 // agentLanguage is the language an agent reads the console in, else the

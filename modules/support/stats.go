@@ -137,7 +137,7 @@ type StatusForm struct {
 }
 
 func (f *StatusForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Status, rule.Required, rule.In(StatusAvailable, StatusBusy, StatusAway)))
+	return validation.For(f, rule.Field(&f.Status, rule.Required, rule.In(StatusAvailable, StatusBusy, StatusOffline)))
 }
 
 // StatusUpdate sets the agent's own status; only available agents get new

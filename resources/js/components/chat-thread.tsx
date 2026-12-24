@@ -51,14 +51,20 @@ export function ChatThread({
 
     return (
         <div className="flex flex-col gap-3">
-            {messages.map((message) => (
-                <Bubble
-                    key={message.id}
-                    message={message}
-                    own={message.sender === mine || message.sender === 'note'}
-                    fileUrl={fileUrl}
-                />
-            ))}
+            {messages.map((message) =>
+                message.sender === 'system' ? (
+                    <p key={message.id} className="self-center text-center text-xs text-zinc-500 dark:text-zinc-400">
+                        {message.body}
+                    </p>
+                ) : (
+                    <Bubble
+                        key={message.id}
+                        message={message}
+                        own={message.sender === mine || message.sender === 'note'}
+                        fileUrl={fileUrl}
+                    />
+                ),
+            )}
             <div ref={end} />
         </div>
     );

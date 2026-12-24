@@ -48,6 +48,9 @@ const (
 
 	StrategyRandom   = "random"
 	StrategySequence = "sequence"
+	// StrategyLeast gives a chat to the agent holding the fewest; links,
+	// which hold nothing, are then taken at random.
+	StrategyLeast = "least"
 
 	ProviderCompatible = "openai_compatible"
 )
@@ -111,7 +114,7 @@ func loadSettings(ctx context.Context) (Settings, error) {
 		s.Mode = ModeOff
 	}
 	if s.Strategy == "" {
-		s.Strategy = StrategyRandom
+		s.Strategy = StrategyLeast
 	}
 	if raw := values[keyLinks]; raw != "" {
 		if err := json.Unmarshal([]byte(raw), &s.Links); err != nil {
@@ -191,7 +194,7 @@ type SettingsForm struct {
 func (f *SettingsForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Mode, rule.Required, rule.In(ModeOff, ModeOwn, ModeLinks)),
-		rule.Field(&f.Strategy, rule.Required, rule.In(StrategyRandom, StrategySequence)),
+		rule.Field(&f.Strategy, rule.Required, rule.In(StrategyRandom, StrategySequence, StrategyLeast)),
 		rule.Field(&f.Links, rule.When(f.Mode == ModeLinks, rule.Required), rule.Max(20)),
 		rule.Field(&f.AIProvider, rule.Func(providerOffered)),
 		rule.Field(&f.AIModel, rule.Max(100)),
