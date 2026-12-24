@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/internal/i18n"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
 	"app/models"
@@ -144,6 +146,11 @@ func (deskAccess) Handle(r *web.Request, next web.Next) *web.Response {
 // with room under the console's cap, during business hours. It is nil when
 // there is none, and the chat waits for someone to take it.
 func pickAgent(ctx context.Context, s Settings) (*int64, error) {
+	return pickAgentBut(ctx, s, 0)
+}
+
+// pickAgentBut is pickAgent passing over the agent with id except.
+func pickAgentBut(ctx context.Context, s Settings, except int64) (*int64, error) {
 	if !openNow(ctx, s) {
 		return nil, nil
 	}
@@ -153,7 +160,7 @@ func pickAgent(ctx context.Context, s Settings) (*int64, error) {
 	}
 	var free []Agent
 	for _, a := range all {
-		if a.Status == StatusAvailable && (s.Capacity == 0 || a.Open < s.Capacity) {
+		if a.ID != except && a.Status == StatusAvailable && (s.Capacity == 0 || a.Open < s.Capacity) {
 			free = append(free, a)
 		}
 	}
@@ -185,6 +192,36 @@ func drain(ctx context.Context, s Settings) error {
 			return err
 		}
 		if err := assign(ctx, &waiting[i], *agentID, 0); err != nil && !errors.Is(err, errTaken) {
+			return err
+		}
+	}
+	return reassignUnanswered(ctx, s)
+}
+
+// reassignUnanswered hands each chat whose visitor has waited on its agent
+// past Settings' limit to another agent free to take it. One with nobody
+// else free stays put: the queue would only give it back.
+func reassignUnanswered(ctx context.Context, s Settings) error {
+	if s.ReassignMinutes == 0 {
+		return nil
+	}
+	cutoff := date.Now(ctx).Add(-time.Duration(s.ReassignMinutes) * time.Minute)
+	stale, err := model.Query[Conversation]().WhereEq("status", StatusOpen).WhereNotNull("agent_id").
+		WhereLt("awaiting_since", cutoff).WhereLt("assigned_at", cutoff).OrderBy("awaiting_since").Limit(20).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range stale {
+		c := &stale[i]
+		agentID, err := pickAgentBut(ctx, s, *c.AgentID)
+		if err != nil || agentID == nil {
+			return err
+		}
+		why := i18n.Key("Nobody had replied for :minutes minutes.", "minutes", strconv.Itoa(s.ReassignMinutes))
+		if err := say(ctx, *c, why); err != nil {
+			return err
+		}
+		if err := assign(ctx, c, *agentID, 0); err != nil && !errors.Is(err, errTaken) {
 			return err
 		}
 	}

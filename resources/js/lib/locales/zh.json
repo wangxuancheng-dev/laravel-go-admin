@@ -1538,5 +1538,7 @@
     "The agent with the fewest open chats": "进行中会话最少的客服",
     "Each agent in turn": "客服轮流接待",
     "Only answer during business hours": "只在营业时间接待",
-    "Outside them chats queue for the next agent and visitors are told you're away.": "非营业时间的会话进入排队，营业后自动分配；访客会看到不在线提示。"
+    "Outside them chats queue for the next agent and visitors are told you're away.": "非营业时间的会话进入排队，营业后自动分配；访客会看到不在线提示。",
+    "Hand unanswered chats on after (minutes)": "无人回复多久后转给其他客服（分钟）",
+    "To another agent taking chats. 0 to keep them with their agent.": "转给其他接待中的客服。0 表示不转接。"
 }

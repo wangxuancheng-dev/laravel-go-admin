@@ -309,3 +309,31 @@ func TestSupportDeskShowsWhatAwaitsAReply(t *testing.T) {
 	client.AssertDatabaseHas("support_messages", db.Values{"conversation_id": chat.ID, "sender": support.FromNote, "body": "Wants a refund"})
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": chat.ID, "agent_id": agent.ID})
 }
+
+func TestSupportHandsUnansweredChatsToAnotherAgent(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	slow, quick := userWith(t, client, "slow@example.com"), userWith(t, client, "quick@example.com")
+	ownSupport(t, as, []models.User{slow, quick}, url.Values{"reassign_minutes": {"5"}})
+	client.ActingAs(&slow).Get("/support/chats").AssertOK()
+	_, ann := visit(t, client, "Ann", "Hello?")
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": slow.ID})
+
+	// Within the limit the chat stays; past it, it goes to the other agent.
+	other := client.ActingAs(&quick)
+	other.Get("/support/chats").AssertOK()
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": slow.ID})
+	long := time.Now().Add(-10 * time.Minute)
+	if _, err := db.Table("support_conversations").WhereEq("id", ann.ID).
+		Update(client.Context(), db.Values{"awaiting_since": long, "assigned_at": long}); err != nil {
+		t.Fatal(err)
+	}
+	other.Get("/support/chats").AssertOK()
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": quick.ID})
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": quick.ID, "type": support.NotifyAssigned})
+
+	// The new agent's clock starts afresh: the chat doesn't bounce back.
+	client.ActingAs(&slow).Get("/support/chats").AssertOK()
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": quick.ID})
+}

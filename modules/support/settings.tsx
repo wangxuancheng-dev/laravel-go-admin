@@ -30,6 +30,7 @@ type SupportSettings = {
     agents: number[];
     capacity: number;
     idle_minutes: number;
+    reassign_minutes: number;
     hours: { enabled: boolean; days: number[] | null; start: string; end: string };
 };
 
@@ -61,6 +62,7 @@ export default function SupportSettingsForm({
         agents: support.agents,
         capacity: support.capacity,
         idle_minutes: support.idle_minutes,
+        reassign_minutes: support.reassign_minutes,
         hours: { ...support.hours, days: support.hours.days ?? [] },
     });
     const hours = form.data.hours;
@@ -251,6 +253,18 @@ export default function SupportSettingsForm({
                                 value={String(form.data.idle_minutes)}
                                 onChange={(e) => form.setData('idle_minutes', Number(e.target.value))}
                                 error={form.errors.idle_minutes}
+                            />
+                            <TextField
+                                id="support_reassign_minutes"
+                                type="number"
+                                min={0}
+                                max={1440}
+                                label={t('Hand unanswered chats on after (minutes)')}
+                                hint={t('To another agent taking chats. 0 to keep them with their agent.')}
+                                disabled={!editable}
+                                value={String(form.data.reassign_minutes)}
+                                onChange={(e) => form.setData('reassign_minutes', Number(e.target.value))}
+                                error={form.errors.reassign_minutes}
                             />
                         </div>
                     </CardContent>

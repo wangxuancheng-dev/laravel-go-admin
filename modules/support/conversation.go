@@ -41,7 +41,9 @@ type Conversation struct {
 	// AwaitingSince is when the visitor's unanswered messages began; nil
 	// once an agent replied.
 	AwaitingSince *time.Time `json:"awaiting_since"`
-	ClosedAt      *time.Time `json:"closed_at"`
+	// AssignedAt is when the current agent got the chat.
+	AssignedAt *time.Time `json:"assigned_at"`
+	ClosedAt   *time.Time `json:"closed_at"`
 	// VisitorIP, VisitorAgent (the User-Agent) and VisitorPage (the page
 	// they came from) are for agents only.
 	VisitorIP    *string        `json:"visitor_ip"`

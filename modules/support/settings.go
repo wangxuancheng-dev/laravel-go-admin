@@ -37,6 +37,9 @@ const (
 	keyCapacity = "support_capacity"
 	// keyIdleMinutes ends chats quiet that long; 0 never does.
 	keyIdleMinutes = "support_idle_minutes"
+	// keyReassignMinutes hands an unanswered chat to another agent after
+	// that long; 0 never does.
+	keyReassignMinutes = "support_reassign_minutes"
 	// keyHours holds the business hours, as JSON.
 	keyHours = "support_hours"
 )
@@ -93,6 +96,9 @@ type Settings struct {
 	Capacity    int     `json:"capacity"`
 	IdleMinutes int     `json:"idle_minutes"`
 	Hours       Hours   `json:"hours"`
+	// ReassignMinutes is how long a visitor waits on an agent before the
+	// chat goes to another.
+	ReassignMinutes int `json:"reassign_minutes"`
 }
 
 func loadSettings(ctx context.Context) (Settings, error) {
@@ -133,6 +139,7 @@ func loadSettings(ctx context.Context) (Settings, error) {
 	}
 	s.Capacity, _ = strconv.Atoi(values[keyCapacity])
 	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
+	s.ReassignMinutes, _ = strconv.Atoi(values[keyReassignMinutes])
 	return s, nil
 }
 
@@ -140,7 +147,7 @@ func (s Settings) changes() map[string]any {
 	return map[string]any{
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
-		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours,
+		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
 	}
 }
 
@@ -178,17 +185,18 @@ func translator(ctx context.Context) (target ai.ProviderTarget, ok bool, err err
 // SettingsForm leaves the saved API key alone when AIKey is empty, so the
 // page never has to send it back.
 type SettingsForm struct {
-	Mode        string  `json:"mode"`
-	Strategy    string  `json:"strategy"`
-	Links       []Link  `json:"links"`
-	AIProvider  string  `json:"ai_provider"`
-	AIModel     string  `json:"ai_model"`
-	AIBaseURL   string  `json:"ai_base_url"`
-	AIKey       string  `json:"ai_key"`
-	Agents      []int64 `json:"agents"`
-	Capacity    int     `json:"capacity"`
-	IdleMinutes int     `json:"idle_minutes"`
-	Hours       Hours   `json:"hours"`
+	Mode            string  `json:"mode"`
+	Strategy        string  `json:"strategy"`
+	Links           []Link  `json:"links"`
+	AIProvider      string  `json:"ai_provider"`
+	AIModel         string  `json:"ai_model"`
+	AIBaseURL       string  `json:"ai_base_url"`
+	AIKey           string  `json:"ai_key"`
+	Agents          []int64 `json:"agents"`
+	Capacity        int     `json:"capacity"`
+	IdleMinutes     int     `json:"idle_minutes"`
+	Hours           Hours   `json:"hours"`
+	ReassignMinutes int     `json:"reassign_minutes"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -203,6 +211,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff)),
 		rule.Field(&f.Capacity, rule.Min(0), rule.Max(100)),
 		rule.Field(&f.IdleMinutes, rule.Min(0), rule.Max(7*24*60)),
+		rule.Field(&f.ReassignMinutes, rule.Min(0), rule.Max(24*60)),
 		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
 		rule.Field(&f.Hours.Start, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
 		rule.Field(&f.Hours.End, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
@@ -246,16 +255,17 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		return err
 	}
 	values := map[string]string{
-		keyCapacity:    strconv.Itoa(f.Capacity),
-		keyIdleMinutes: strconv.Itoa(f.IdleMinutes),
-		keyHours:       string(hours),
-		keyMode:        f.Mode,
-		keyStrategy:    f.Strategy,
-		keyLinks:       string(links),
-		keyAgents:      string(agents),
-		keyAIProvider:  f.AIProvider,
-		keyAIModel:     f.AIModel,
-		keyAIBaseURL:   f.AIBaseURL,
+		keyCapacity:        strconv.Itoa(f.Capacity),
+		keyIdleMinutes:     strconv.Itoa(f.IdleMinutes),
+		keyReassignMinutes: strconv.Itoa(f.ReassignMinutes),
+		keyHours:           string(hours),
+		keyMode:            f.Mode,
+		keyStrategy:        f.Strategy,
+		keyLinks:           string(links),
+		keyAgents:          string(agents),
+		keyAIProvider:      f.AIProvider,
+		keyAIModel:         f.AIModel,
+		keyAIBaseURL:       f.AIBaseURL,
 	}
 	moved := f.AIProvider != before.AIProvider || (f.AIProvider == ProviderCompatible && f.AIBaseURL != before.AIBaseURL)
 	switch {

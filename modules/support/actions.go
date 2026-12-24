@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
@@ -62,7 +63,8 @@ func start(ctx context.Context, in startInput, s Settings) (Conversation, error)
 	c := Conversation{
 		VisitorName: in.Name, VisitorEmail: in.Email, VisitorLanguage: in.Language,
 		TenantID: in.TenantID, RequesterID: in.RequesterID, AgentID: agentID, Status: StatusOpen, LastMessageAt: &now,
-		VisitorIP: optional(in.IP), VisitorAgent: optional(in.Agent), VisitorPage: optional(in.Page),
+		AssignedAt: assignedAt(agentID, now),
+		VisitorIP:  optional(in.IP), VisitorAgent: optional(in.Agent), VisitorPage: optional(in.Page),
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		if err := model.Create(tx, &c); err != nil {
@@ -141,7 +143,7 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 		current = current.WhereEq("agent_id", *c.AgentID)
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
-		changed, err := current.Update(tx, db.Values{"agent_id": agentID, "updated_at": date.Now(tx)})
+		changed, err := current.Update(tx, db.Values{"agent_id": agentID, "assigned_at": date.Now(tx), "updated_at": date.Now(tx)})
 		if err != nil {
 			return err
 		}
@@ -193,6 +195,13 @@ func closeConversation(ctx context.Context, c *Conversation, why i18n.Text) erro
 		return err
 	}
 	return announce(ctx, c.ID)
+}
+
+func assignedAt(agentID *int64, now time.Time) *time.Time {
+	if agentID == nil {
+		return nil
+	}
+	return &now
 }
 
 // say writes a system line into c.

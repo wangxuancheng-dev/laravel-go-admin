@@ -59,6 +59,7 @@ var Module = module.Module{
 			{Name: "2026_12_24_140100_create_support_quick_replies_table", Run: createQuickRepliesTable},
 			{Name: "2026_12_24_150000_add_insights_to_support_conversations_table", Run: addInsightColumns},
 			{Name: "2026_12_25_100000_add_awaiting_since_to_support_conversations_table", Run: addAwaitingSinceColumn},
+			{Name: "2026_12_25_110000_add_assigned_at_to_support_conversations_table", Run: addAssignedAtColumn},
 		},
 		Routes:        tenantRoutes,
 		Sections:      []module.Section{settingsSection},
