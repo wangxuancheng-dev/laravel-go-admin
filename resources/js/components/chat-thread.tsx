@@ -303,45 +303,47 @@ function Bubble({
                     <span className="line-clamp-2">{quoted.body || quoted.attachment_name}</span>
                 </button>
             ) : null}
-            {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
-                <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
-                    <img
-                        src={fileUrl(message.id)}
-                        alt={message.attachment_name}
-                        className="max-h-60 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
-                    />
-                </a>
-            ) : message.attachment_name ? (
-                <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
-            ) : null}
-            {message.body !== '' ? (
-                <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
-                    <div
-                        className={cn(
-                            'min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
-                            corners,
-                            note
-                                ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
-                                : own
-                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                                  : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
-                        )}
-                    >
-                        {translated && !original ? message.translation : message.body}
-                    </div>
-                    {onQuote ? (
-                        <button
-                            type="button"
-                            aria-label={t('Quote')}
-                            title={t('Quote')}
-                            onClick={onQuote}
-                            className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
+                <div className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}>
+                    {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
+                        <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
+                            <img
+                                src={fileUrl(message.id)}
+                                alt={message.attachment_name}
+                                className="max-h-60 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+                            />
+                        </a>
+                    ) : message.attachment_name ? (
+                        <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
+                    ) : null}
+                    {message.body !== '' ? (
+                        <div
+                            className={cn(
+                                'min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
+                                corners,
+                                note
+                                    ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
+                                    : own
+                                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                      : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
+                            )}
                         >
-                            <Reply className="size-3.5" />
-                        </button>
+                            {translated && !original ? message.translation : message.body}
+                        </div>
                     ) : null}
                 </div>
-            ) : null}
+                {onQuote ? (
+                    <button
+                        type="button"
+                        aria-label={t('Quote')}
+                        title={t('Quote')}
+                        onClick={onQuote}
+                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                        <Reply className="size-3.5" />
+                    </button>
+                ) : null}
+            </div>
             {translated || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}

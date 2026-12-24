@@ -196,6 +196,16 @@ func TestSupportRepliesQuoteAMessageOfTheirChat(t *testing.T) {
 		AssertJSONPath("messages.0.reply_to.body", "Where is my order?").
 		AssertJSONPath("messages.0.reply_to.sender", support.FromVisitor)
 
+	// A file quotes by its name.
+	name, kind := "invoice.pdf", "application/pdf"
+	file := support.Message{ConversationID: chat.ID, Sender: support.FromVisitor, AttachmentName: &name, AttachmentType: &kind}
+	if err := model.Create(client.Context(), &file); err != nil {
+		t.Fatal(err)
+	}
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Got the invoice"}, "reply_to": {strconv.FormatInt(file.ID, 10)}}).AssertRedirect(desk(chat))
+	visitor.GetJSON("/support/messages?q=invoice").AssertOK().
+		AssertJSONPath("messages.0.reply_to.attachment_name", "invoice.pdf")
+
 	// A note may quote a note, but nothing the visitor sees may.
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP customer"}, "note": {"1"}}).AssertRedirect(desk(chat))
 	note, err := model.Query[support.Message]().WhereEq("sender", support.FromNote).First(client.Context())
