@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { ArrowDown, FileText, Pencil, Reply, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -98,6 +99,7 @@ export function ChatThread({
     className?: string;
 }) {
     const t = useT();
+    const confirm = useConfirm();
     const days = useChatDays();
     const senderLabel = useSenderLabel();
     const { all, more, loading, loadOlder, loadUntil } = useChatHistory(messages, hasOlder, historyUrl);
@@ -148,7 +150,15 @@ export function ChatThread({
     function recallFor(message: ChatMessage) {
         const url = recallUrl?.(message);
         if (!url || !within(message, recallMinutes)) return undefined;
-        return () => router.delete(url, { preserveScroll: true, preserveState: true });
+        const recall = () => router.delete(url, { preserveScroll: true, preserveState: true });
+        if (mine !== 'visitor') return recall;
+        // The title tooltip never shows on phones, so visitors hear it before they recall.
+        return () =>
+            void confirm({
+                title: t('Recall this message?'),
+                description: t('It is hidden from the chat, but agents can still see what it said.'),
+                confirmLabel: t('Recall'),
+            }).then((yes) => yes && recall());
     }
 
     function show(id: number) {
