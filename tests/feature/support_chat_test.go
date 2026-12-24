@@ -162,6 +162,11 @@ func TestSupportChatsPageBackThroughHistoryAndSearchIt(t *testing.T) {
 	visitor.GetJSON("/support/messages?before="+strconv.FormatInt(first, 10)).AssertOK().
 		AssertJSONCount("messages", int(total)-50).AssertJSONPath("has_older", false)
 
+	// The desk's list previews the last thing said, never a note.
+	as.Get("/support/chats?tab=open").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("previews."+strconv.FormatInt(chat.ID, 10), "line 59").Etc()
+	})
+
 	// Agents find notes too; the visitor never does.
 	as.GetJSON(desk(chat)+"/messages?q=needle").AssertOK().AssertJSONCount("messages", 2)
 	visitor.GetJSON("/support/messages?q=needle").AssertOK().AssertJSONCount("messages", 1).

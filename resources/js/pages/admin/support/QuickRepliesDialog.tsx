@@ -2,7 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
-import { type QuickReply } from '@/components/chat-thread';
+import { type QuickReply } from '@/components/chat-reply';
 import { useConfirm } from '@/components/confirm-dialog';
 import { TextareaField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';

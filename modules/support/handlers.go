@@ -294,8 +294,13 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	said, err := previews(r, list, agentLanguage(r, me.ID))
+	if err != nil {
+		return web.Fail(err)
+	}
 	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
+		"previews":      liveOn(said, desk),
 		"quick_replies": replies,
 		"conversations": liveOn(list, desk),
 		"conversation":  liveOn(selected, desk),
@@ -309,6 +314,40 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"filter":        filter,
 		"can_manage":    authz.Can(r, replyPermission(r)),
 	})
+}
+
+// previews is the last thing the visitor or an agent said in each chat of
+// list, by chat id, in language when it was translated.
+func previews(ctx context.Context, list []Conversation, language string) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	ids := make([]int64, len(list))
+	for i, c := range list {
+		ids[i] = c.ID
+	}
+	latest := db.Table("support_messages").SelectRaw("MAX(id)").WhereIn("conversation_id", ids).
+		WhereIn("sender", []string{FromVisitor, FromAgent}).GroupBy("conversation_id")
+	messages, err := model.Query[Message]().WhereIn("id", latest).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	translated, err := translations(ctx, messages, language)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range messages {
+		switch {
+		case translated[m.ID] != "":
+			out[m.ConversationID] = translated[m.ID]
+		case m.Body != "":
+			out[m.ConversationID] = m.Body
+		case m.AttachmentName != nil:
+			out[m.ConversationID] = "📎 " + *m.AttachmentName
+		}
+	}
+	return out, nil
 }
 
 // ReplyForm is a message in an open chat: text, an image, or both.

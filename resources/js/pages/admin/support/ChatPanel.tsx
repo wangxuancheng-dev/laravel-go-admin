@@ -1,14 +1,19 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { Search } from 'lucide-react';
+import { ArrowRightLeft, Ban, CircleStop, EllipsisVertical, Search } from 'lucide-react';
 
 import { ChatSearch } from '@/components/chat-search';
-import { ChatReply, ChatThread, type ChatJump, type QuickReply } from '@/components/chat-thread';
+import { ChatReply, type QuickReply } from '@/components/chat-reply';
+import { ChatThread, type ChatJump } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
 import { TypingListener, useSendTyping } from '@/lib/chat-alerts';
@@ -70,85 +75,110 @@ export function ChatPanel({
     }
 
     return (
-        <Card className="flex min-h-[32rem] flex-col">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <div>
-                    <CardTitle>{c.visitor_name}</CardTitle>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                        {c.agent ? t('Answered by {name}', { name: c.agent.name }) : t('Waiting for an agent')}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <header className="flex items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+                <Initials name={c.visitor_name} />
+                <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-semibold">{c.visitor_name}</h2>
+                    <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                        {open
+                            ? c.agent
+                                ? t('Answered by {name}', { name: c.agent.name })
+                                : t('Waiting for an agent')
+                            : t('Ended')}
                     </p>
                 </div>
-                <div className="flex gap-2">
-                    <Button
-                        variant={searching ? 'outline' : 'ghost'}
-                        size="icon"
-                        aria-label={t('Search this chat')}
-                        onClick={() => setSearching(!searching)}
-                    >
-                        <Search className="size-4" />
-                    </Button>
-                    {open ? (
-                        <>
-                            <Button variant="outline" disabled={busy} onClick={() => setHanding(true)}>
-                                {t('Hand over')}
-                            </Button>
-                            <Button variant="outline" disabled={busy} onClick={end}>
-                                {t('End chat')}
-                            </Button>
-                            {!c.tenant ? (
-                                <Button variant="outline" disabled={busy} onClick={block}>
-                                    {t('Block')}
-                                </Button>
-                            ) : null}
-                        </>
-                    ) : (
-                        <Badge variant="secondary">{t('Ended')}</Badge>
-                    )}
-                </div>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-4">
-                {searching ? <ChatSearch url={messagesUrl} onPick={(id) => setJump({ id })} /> : null}
-                <ChatThread
-                    key={c.id}
-                    className="h-[60vh] min-h-80"
-                    messages={c.messages}
-                    hasOlder={c.has_older}
-                    historyUrl={messagesUrl}
-                    mine="agent"
-                    fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
-                    readAt={c.visitor_read_at}
-                    typing={open && typing}
-                    jump={jump}
-                />
-                {pushed ? (
-                    <TypingListener
-                        channel={deskChannel}
-                        visibility="private"
-                        id={c.id}
-                        from="visitor"
-                        onTyping={setTyping}
-                    />
-                ) : null}
+                <Button
+                    variant={searching ? 'outline' : 'ghost'}
+                    size="icon"
+                    className="size-8"
+                    aria-label={t('Search this chat')}
+                    onClick={() => setSearching(!searching)}
+                >
+                    <Search className="size-4" />
+                </Button>
                 {open ? (
-                    c.agent_id === null || mine ? (
-                        <ChatReply
-                            url={`${base}/support/chats/${c.id}/messages`}
-                            quickReplies={quickReplies}
-                            notes="toggle"
-                            onTyping={sendTyping}
-                        />
-                    ) : (
-                        <div className="space-y-2">
-                            <Button variant="outline" disabled={busy} onClick={takeOver}>
-                                {t('Take over this chat')}
-                            </Button>
-                            <ChatReply url={`${base}/support/chats/${c.id}/messages`} notes="only" />
-                        </div>
-                    )
+                    <>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setHanding(true)}>
+                            <ArrowRightLeft className="size-3.5" />
+                            {t('Hand over')}
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="size-8" aria-label={t('More')}>
+                                    <EllipsisVertical className="size-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem disabled={busy} onSelect={end}>
+                                    <CircleStop className="size-4" />
+                                    {t('End chat')}
+                                </DropdownMenuItem>
+                                {!c.tenant ? (
+                                    <DropdownMenuItem disabled={busy} onSelect={block} className="text-red-600">
+                                        <Ban className="size-4" />
+                                        {t('Block')}
+                                    </DropdownMenuItem>
+                                ) : null}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </>
                 ) : null}
-            </CardContent>
+            </header>
+            {searching ? (
+                <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+                    <ChatSearch url={messagesUrl} onPick={(id) => setJump({ id })} />
+                </div>
+            ) : null}
+            <ChatThread
+                key={c.id}
+                className="flex-1 bg-zinc-50/70 dark:bg-zinc-900/40"
+                messages={c.messages}
+                hasOlder={c.has_older}
+                historyUrl={messagesUrl}
+                mine="agent"
+                fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
+                readAt={c.visitor_read_at}
+                typing={open && typing}
+                jump={jump}
+            />
+            {pushed ? (
+                <TypingListener
+                    channel={deskChannel}
+                    visibility="private"
+                    id={c.id}
+                    from="visitor"
+                    onTyping={setTyping}
+                />
+            ) : null}
+            {open ? (
+                <footer className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
+                    {c.agent_id === null || mine ? (
+                        <ChatReply url={messagesUrl} quickReplies={quickReplies} notes="toggle" onTyping={sendTyping} />
+                    ) : (
+                        <>
+                            <div className="flex items-center justify-between gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                                <span>{t('Answered by {name}', { name: c.agent?.name ?? '' })}</span>
+                                <Button size="sm" variant="outline" disabled={busy} onClick={takeOver}>
+                                    {t('Take over this chat')}
+                                </Button>
+                            </div>
+                            <ChatReply url={messagesUrl} notes="only" />
+                        </>
+                    )}
+                </footer>
+            ) : null}
             {open ? <HandoverDialog conversation={c} agents={agents} open={handing} onOpenChange={setHanding} /> : null}
-        </Card>
+        </section>
+    );
+}
+
+/** A person's initials in a circle, standing in for a photo. */
+export function Initials({ name }: { name: string }) {
+    return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-sm font-medium text-zinc-700 uppercase dark:bg-zinc-800 dark:text-zinc-200">
+            {Array.from(name.trim())[0] ?? '?'}
+        </span>
     );
 }
 

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { OfflineNotice } from '@/components/chat-thread';
 import { SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
-import { VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
+import { ChatWindow, VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { Button } from '@/components/ui/button';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
@@ -49,32 +49,40 @@ export default function Support({ open, conversation }: { open: boolean; convers
     const [fresh, setFresh] = useState(false);
     const member = props.member_auth?.member ?? null;
     usePollWhile(conversation?.status === 'open', ['conversation'], chatPollInterval);
+    const title = props.name ? `${props.name} · ${t('Support')}` : t('Support');
+    // Full screen in the widget's small window and on phones; a floating card on larger screens.
+    const frame = 'h-dvh w-full sm:h-[min(44rem,calc(100dvh-3rem))] sm:max-w-lg sm:rounded-2xl sm:border sm:shadow-xl';
 
     return (
         <>
             <Head title={t('Support')} />
-            <div className="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+            <div className="flex min-h-dvh items-center justify-center bg-zinc-100 text-zinc-900 sm:p-6 dark:bg-zinc-900 dark:text-zinc-50">
                 <div className="absolute top-3 right-3 z-10 sm:top-4 sm:right-5">
                     <LocaleSwitcher />
                 </div>
-                <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-12">
-                    <h1 className="text-xl font-semibold">
-                        {props.name ? `${props.name} · ${t('Support')}` : t('Support')}
-                    </h1>
-                    {conversation && !fresh ? (
-                        <VisitorChat
-                            conversation={conversation}
-                            path="/support"
-                            title={t('Support')}
-                            onNew={() => setFresh(true)}
-                        />
-                    ) : (
-                        <>
+                {conversation && !fresh ? (
+                    <VisitorChat
+                        conversation={conversation}
+                        path="/support"
+                        title={title}
+                        online={open}
+                        className={frame}
+                        onNew={() => setFresh(true)}
+                    />
+                ) : (
+                    <ChatWindow title={title} online={open} className={frame}>
+                        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                            <div className="space-y-1">
+                                <h1 className="text-lg font-semibold">{t('How can we help?')}</h1>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                    {t('Tell us a little about yourself and we will reply here.')}
+                                </p>
+                            </div>
                             {open ? null : <OfflineNotice />}
                             <StartForm member={member} onStarted={() => setFresh(false)} />
-                        </>
-                    )}
-                </main>
+                        </div>
+                    </ChatWindow>
+                )}
             </div>
         </>
     );
@@ -133,7 +141,7 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
             />
             <TextareaField
                 id="body"
-                label={t('How can we help?')}
+                label={t('Message')}
                 required
                 rows={4}
                 maxLength={2000}
@@ -141,7 +149,9 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
                 onChange={(e) => form.setData('body', e.target.value)}
                 error={form.errors.body}
             />
-            <Button disabled={form.processing}>{t('Start chat')}</Button>
+            <Button className="w-full" disabled={form.processing}>
+                {t('Start chat')}
+            </Button>
         </form>
     );
 }

@@ -1,25 +1,25 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChartColumn, MessageSquareText } from 'lucide-react';
+import { ChartColumn, MessageSquareText, MessagesSquare } from 'lucide-react';
 import { useState } from 'react';
 
-import { type QuickReply } from '@/components/chat-thread';
+import { type QuickReply } from '@/components/chat-reply';
 import { Combobox } from '@/components/combobox';
 import { EmptyState } from '@/components/empty-state';
-import { SelectField } from '@/components/form-fields';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatRelative, useFormatDateTime, useLocale, useT } from '@/lib/i18n';
+import { useChatDays } from '@/lib/chat-history';
+import { formatRelative, useLocale, useT } from '@/lib/i18n';
 import { useChime } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
-import { ChatPanel } from './ChatPanel';
+import { ChatPanel, Initials } from './ChatPanel';
 import { isMember, statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
 import { QuickRepliesDialog } from './QuickRepliesDialog';
 import { VisitorAbout, type About } from './VisitorAbout';
@@ -28,6 +28,8 @@ type Tab = 'mine' | 'queue' | 'open' | 'history';
 
 type Props = {
     conversations: Conversation[];
+    /** The last thing said in each chat, by chat id. */
+    previews: Record<number, string>;
     conversation: Thread | null;
     counts: Record<'mine' | 'queue' | 'open' | 'awaiting', number>;
     about: About | null;
@@ -43,6 +45,7 @@ type Props = {
 
 export default function SupportIndex({
     conversations,
+    previews,
     conversation,
     counts,
     about,
@@ -58,7 +61,7 @@ export default function SupportIndex({
     const t = useT();
     const base = useBase();
     const [managing, setManaging] = useState(false);
-    usePollWhile(true, ['conversations', 'conversation', 'counts', 'agents'], chatPollInterval);
+    usePollWhile(true, ['conversations', 'previews', 'conversation', 'counts', 'agents'], chatPollInterval);
     const list = useListQuery(`${base}/support/chats`, {
         tab: filter.tab,
         q: filter.q,
@@ -81,7 +84,7 @@ export default function SupportIndex({
         <Page
             title={t('Support')}
             actions={
-                <div className="flex items-end gap-2">
+                <div className="flex items-center gap-2">
                     {is_agent ? <StatusPicker status={my_status} /> : null}
                     {can_manage ? (
                         <Button variant="outline" asChild>
@@ -100,14 +103,17 @@ export default function SupportIndex({
         >
             {alerts > 0 ? <Head title={`(${alerts}) ${t('Support')}`} /> : null}
             <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
-            {is_agent ? <StatusBanner status={my_status} /> : null}
-            <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
                 <Tabs value={list.values.tab} onValueChange={(tab) => list.set({ tab })}>
                     <TabsList>
                         {tabs.map(([tab, label, count]) => (
                             <TabsTrigger key={tab} value={tab}>
                                 {label}
-                                {count ? <span className="ml-1.5 text-xs opacity-70">{count}</span> : null}
+                                {count ? (
+                                    <span className="ml-1.5 rounded-full bg-zinc-200 px-1.5 text-[11px] leading-4 dark:bg-zinc-700">
+                                        {count}
+                                    </span>
+                                ) : null}
                             </TabsTrigger>
                         ))}
                     </TabsList>
@@ -138,28 +144,25 @@ export default function SupportIndex({
                     ) : null}
                 </ListFilters>
             </div>
-            <div
-                className={cn('mt-4 grid gap-4', about ? 'xl:grid-cols-[20rem_1fr_18rem]' : 'lg:grid-cols-[20rem_1fr]')}
-            >
-                <Card>
-                    <CardContent className="p-0">
-                        {conversations.length === 0 ? (
-                            <EmptyState title={list.values.q ? t('No matching chats.') : t('No chats here.')} />
-                        ) : (
-                            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                                {conversations.map((c) => (
-                                    <ConversationRow
-                                        key={c.id}
-                                        conversation={c}
-                                        me={me}
-                                        active={c.id === conversation?.id}
-                                        suffix={suffix}
-                                    />
-                                ))}
-                            </ul>
-                        )}
-                    </CardContent>
-                </Card>
+            <div className="mt-3 flex h-[calc(100dvh-17rem)] min-h-[26rem] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs lg:flex-row dark:border-zinc-800 dark:bg-zinc-950">
+                <aside className="flex max-h-56 w-full shrink-0 flex-col border-b border-zinc-200 lg:max-h-none lg:w-72 lg:border-r lg:border-b-0 xl:w-64 2xl:w-80 dark:border-zinc-800">
+                    {conversations.length === 0 ? (
+                        <EmptyState title={list.values.q ? t('No matching chats.') : t('No chats here.')} />
+                    ) : (
+                        <ul className="flex-1 overflow-y-auto">
+                            {conversations.map((c) => (
+                                <ConversationRow
+                                    key={c.id}
+                                    conversation={c}
+                                    preview={previews[c.id]}
+                                    me={me}
+                                    active={c.id === conversation?.id}
+                                    suffix={suffix}
+                                />
+                            ))}
+                        </ul>
+                    )}
+                </aside>
                 {conversation ? (
                     <ChatPanel
                         conversation={conversation}
@@ -169,66 +172,68 @@ export default function SupportIndex({
                         deskChannel={desk_channel}
                     />
                 ) : (
-                    <Card>
-                        <CardContent>
-                            <EmptyState title={t('Choose a chat.')} />
-                        </CardContent>
-                    </Card>
+                    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+                        <MessagesSquare className="size-10 text-zinc-300 dark:text-zinc-700" />
+                        {t('Choose a chat.')}
+                    </div>
                 )}
-                {conversation && about ? <VisitorAbout about={about} chat={conversation} /> : null}
+                {conversation && about ? (
+                    <aside className="hidden w-64 shrink-0 overflow-y-auto border-l 2xl:w-72 border-zinc-200 xl:block dark:border-zinc-800">
+                        <VisitorAbout about={about} chat={conversation} />
+                    </aside>
+                ) : null}
             </div>
         </Page>
     );
 }
+
+const statusDots: Record<Status, string> = {
+    available: 'bg-emerald-500',
+    busy: 'bg-amber-500',
+    offline: 'bg-zinc-400',
+};
 
 function StatusPicker({ status }: { status: Status }) {
     const t = useT();
     const base = useBase();
     const { busy, run } = useVisitLock();
     return (
-        <div className="w-36">
-            <SelectField
-                id="support_status"
-                label={t('My status')}
-                value={status}
-                disabled={busy}
-                onChange={(next) =>
-                    run((opts) =>
-                        router.put(`${base}/support/status`, { status: next }, { ...opts, preserveScroll: true }),
-                    )
-                }
-                options={Object.entries(statusLabels(t)).map(([value, label]) => ({ value, label }))}
-            />
-        </div>
-    );
-}
-
-function StatusBanner({ status }: { status: Status }) {
-    const t = useT();
-    const taking = status === 'available';
-    return (
-        <p
-            className={cn(
-                'mb-4 rounded-md border px-3 py-2 text-sm',
-                taking
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300',
-            )}
+        <Select
+            value={status}
+            disabled={busy}
+            onValueChange={(next) =>
+                run((opts) => router.put(`${base}/support/status`, { status: next }, { ...opts, preserveScroll: true }))
+            }
         >
-            {taking
-                ? t('You are taking new chats while this page is open.')
-                : t('You are not taking new chats. Set your status to Taking chats to get them.')}
-        </p>
+            <SelectTrigger className="w-36" aria-label={t('My status')}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {Object.entries(statusLabels(t)).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                        <span className="flex items-center gap-2">
+                            <span className={cn('size-2 rounded-full', statusDots[value as Status])} />
+                            {label}
+                        </span>
+                    </SelectItem>
+                ))}
+                <p className="max-w-56 px-2 py-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                    {t('New chats come to you only while this page is open.')}
+                </p>
+            </SelectContent>
+        </Select>
     );
 }
 
 function ConversationRow({
     conversation: c,
+    preview,
     me,
     active,
     suffix,
 }: {
     conversation: Conversation;
+    preview?: string;
     me: number;
     active: boolean;
     suffix: string;
@@ -236,51 +241,70 @@ function ConversationRow({
     const t = useT();
     const base = useBase();
     const locale = useLocale();
-    const formatDateTime = useFormatDateTime();
+    const days = useChatDays();
     const awaiting = c.status === 'open' && c.awaiting_since !== null;
+    const at = c.last_message_at;
+    const meta = [c.tenant?.name, isMember(c) ? t('Member') : '', c.visitor_language].filter(Boolean).join(' · ');
     return (
         <li>
             <Link
                 href={`${base}/support/chats/${c.id}${suffix}`}
                 preserveScroll
                 className={cn(
-                    'block px-4 py-3 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-900',
-                    active && 'bg-zinc-100 dark:bg-zinc-800',
+                    'flex gap-3 border-l-2 px-3 py-3 text-sm transition-colors',
+                    active
+                        ? 'border-zinc-900 bg-zinc-100 dark:border-zinc-100 dark:bg-zinc-800/70'
+                        : 'border-transparent hover:bg-zinc-50 dark:hover:bg-zinc-900',
                 )}
             >
-                <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2">
-                        {awaiting ? <span aria-hidden className="size-2 shrink-0 rounded-full bg-red-500" /> : null}
-                        <span className="truncate font-medium">{c.visitor_name}</span>
-                    </span>
-                    {c.status !== 'open' ? (
-                        <Badge variant="secondary">{t('Ended')}</Badge>
-                    ) : c.agent_id === null ? (
-                        <Badge>{t('Waiting')}</Badge>
-                    ) : c.agent_id === me ? (
-                        <Badge variant="success">{t('Mine')}</Badge>
-                    ) : (
-                        <Badge variant="secondary">{c.agent?.name}</Badge>
-                    )}
-                </div>
-                <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="relative">
+                    <Initials name={c.visitor_name} />
                     {awaiting ? (
-                        <span className="text-red-600 dark:text-red-400">
-                            {t('Awaiting reply {since}', {
-                                since: formatRelative(locale, c.awaiting_since!, Date.now()),
-                            })}
-                        </span>
-                    ) : (
-                        [
-                            c.tenant?.name,
-                            isMember(c) ? t('Member') : '',
-                            c.visitor_language,
-                            c.last_message_at ? formatDateTime(c.last_message_at) : '',
-                        ]
-                            .filter(Boolean)
-                            .join(' · ')
-                    )}
-                </div>
+                        <span
+                            aria-hidden
+                            className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-red-500 ring-2 ring-white dark:ring-zinc-950"
+                        />
+                    ) : null}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate font-medium">{c.visitor_name}</span>
+                        {at ? (
+                            <span className="shrink-0 text-[11px] text-zinc-400 dark:text-zinc-500">
+                                {days.dayOf(at) === days.dayOf(new Date().toISOString())
+                                    ? days.time(at)
+                                    : days.label(at)}
+                            </span>
+                        ) : null}
+                    </span>
+                    <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{preview ?? meta}</span>
+                    <span className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                        {c.status !== 'open' ? (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                {t('Ended')}
+                            </Badge>
+                        ) : c.agent_id === null ? (
+                            <Badge className="px-1.5 py-0 text-[10px]">{t('Waiting')}</Badge>
+                        ) : c.agent_id === me ? (
+                            <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                                {t('Mine')}
+                            </Badge>
+                        ) : (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                                {c.agent?.name}
+                            </Badge>
+                        )}
+                        {awaiting ? (
+                            <span className="truncate text-red-600 dark:text-red-400">
+                                {t('Awaiting reply {since}', {
+                                    since: formatRelative(locale, c.awaiting_since!, Date.now()),
+                                })}
+                            </span>
+                        ) : preview ? (
+                            <span className="truncate text-zinc-400 dark:text-zinc-500">{meta}</span>
+                        ) : null}
+                    </span>
+                </span>
             </Link>
         </li>
     );

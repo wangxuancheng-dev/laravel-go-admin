@@ -1,7 +1,6 @@
 import { Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 
 export type About = {
@@ -60,47 +59,47 @@ export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts })
     ];
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>{t('Visitor')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-                <Facts rows={rows} />
-                {about.member ? (
-                    <div className="space-y-2">
-                        <h3 className="font-medium">{t('Member')}</h3>
-                        <Facts
-                            rows={[
-                                [t('Name'), about.member.name],
-                                [t('Email'), about.member.email],
-                                [t('Phone'), about.member.phone],
-                            ]}
-                        />
-                        {about.orders && about.orders.length > 0 ? (
-                            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                                {about.orders.map((o) => (
-                                    <li key={o.number} className="py-1.5">
-                                        <div className="flex justify-between gap-2">
-                                            <span className="truncate">{o.product || o.number}</span>
-                                            <span>{`${o.amount.toLocaleString()} ${o.currency.toUpperCase()}`}</span>
-                                        </div>
-                                        <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                                            {o.number} · {o.status} · {o.created_at}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : null}
-                    </div>
-                ) : null}
-            </CardContent>
-        </Card>
+        <div className="space-y-5 p-4 text-sm">
+            <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+                {t('Visitor')}
+            </h3>
+            <Facts rows={rows} />
+            {about.member ? (
+                <div className="space-y-2">
+                    <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
+                        {t('Member')}
+                    </h3>
+                    <Facts
+                        rows={[
+                            [t('Name'), about.member.name],
+                            [t('Email'), about.member.email],
+                            [t('Phone'), about.member.phone],
+                        ]}
+                    />
+                    {about.orders && about.orders.length > 0 ? (
+                        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                            {about.orders.map((o) => (
+                                <li key={o.number} className="py-1.5">
+                                    <div className="flex justify-between gap-2">
+                                        <span className="truncate">{o.product || o.number}</span>
+                                        <span>{`${o.amount.toLocaleString()} ${o.currency.toUpperCase()}`}</span>
+                                    </div>
+                                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                                        {o.number} · {o.status} · {o.created_at}
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                </div>
+            ) : null}
+        </div>
     );
 }
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
     return (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             {rows
                 .filter(([, value]) => value)
                 .map(([label, value]) => (

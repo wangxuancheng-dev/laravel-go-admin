@@ -6,8 +6,7 @@ import { EmptyState } from '@/components/empty-state';
 import { TextareaField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
+import { ChatWindow, VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 
@@ -24,28 +23,29 @@ export default function HelpShow({
     const [fresh, setFresh] = useState(false);
     const open = conversation?.status === 'open';
     usePollWhile(open, ['conversation'], chatPollInterval);
+    const frame = 'h-[calc(100dvh-14rem)] min-h-[28rem] max-w-3xl rounded-xl border shadow-xs';
 
     return (
         <Page title={t('Help')}>
-            <Card className="max-w-3xl">
-                <CardContent className="flex flex-col gap-4 pt-6">
-                    {!available ? (
-                        <EmptyState title={t('Support is not available right now.')} />
-                    ) : conversation && !fresh ? (
-                        <VisitorChat
-                            conversation={conversation}
-                            path="/help"
-                            title={t('Help')}
-                            onNew={() => setFresh(true)}
-                        />
-                    ) : (
-                        <>
-                            {online ? null : <OfflineNotice />}
-                            <StartForm onStarted={() => setFresh(false)} />
-                        </>
-                    )}
-                </CardContent>
-            </Card>
+            {!available ? (
+                <EmptyState title={t('Support is not available right now.')} />
+            ) : conversation && !fresh ? (
+                <VisitorChat
+                    conversation={conversation}
+                    path="/help"
+                    title={t('Platform support')}
+                    online={online}
+                    className={frame}
+                    onNew={() => setFresh(true)}
+                />
+            ) : (
+                <ChatWindow title={t('Platform support')} online={online} className={frame}>
+                    <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                        {online ? null : <OfflineNotice />}
+                        <StartForm onStarted={() => setFresh(false)} />
+                    </div>
+                </ChatWindow>
+            )}
         </Page>
     );
 }

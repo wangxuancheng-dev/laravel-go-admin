@@ -1571,5 +1571,11 @@
     "Loading…": "加载中…",
     "Load earlier messages": "查看更早的消息",
     "{count} new messages": "{count} 条新消息",
-    "Search this chat": "在会话中查找"
+    "Search this chat": "在会话中查找",
+    "Only agents see notes": "备注仅客服可见",
+    "Type a message": "输入消息",
+    "More": "更多",
+    "New chats come to you only while this page is open.": "只有在此页面打开时才会分配新会话给你。",
+    "Platform support": "平台客服",
+    "Tell us a little about yourself and we will reply here.": "留下你的信息，我们会在这里回复你。"
 }

@@ -1,22 +1,9 @@
 import { useForm } from '@inertiajs/react';
-import { ArrowDown, MessageSquareText, Paperclip, Smile, Star, X } from 'lucide-react';
-import {
-    Fragment,
-    useEffect,
-    useEffectEvent,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type ClipboardEvent,
-    type FormEvent,
-    type KeyboardEvent,
-    type ReactNode,
-} from 'react';
+import { ArrowDown, FileText, Star } from 'lucide-react';
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { useChatDays, useChatHistory } from '@/lib/chat-history';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -31,8 +18,6 @@ export type ChatMessage = {
     attachment_type: string | null;
     created_at: string;
 };
-
-export type QuickReply = { id: number; title: string; body: string };
 
 /** Where a page asks the thread to scroll: a fresh object each time, so the same message can be jumped to twice. */
 export type ChatJump = { id: number };
@@ -119,62 +104,91 @@ export function ChatThread({
         if (el.scrollTop < 80) loadOlder(() => (heightBefore.current = el.scrollHeight));
     }
 
+    // Messages one sender wrote within a few minutes of each other read as one block, timed once at its end.
+    const joined = (a?: ChatMessage, b?: ChatMessage) =>
+        !!a &&
+        !!b &&
+        a.sender === b.sender &&
+        a.sender !== 'system' &&
+        days.dayOf(a.created_at) === days.dayOf(b.created_at) &&
+        Date.parse(b.created_at) - Date.parse(a.created_at) < 5 * 60_000;
+
     return (
         <div className={cn('relative min-h-0', className)}>
-            <div ref={box} onScroll={onScroll} className="relative h-full overflow-y-auto overscroll-contain pr-1">
-                <div className="flex flex-col gap-3 py-2">
+            <div ref={box} onScroll={onScroll} className="relative h-full overflow-y-auto overscroll-contain px-4">
+                <div className="flex flex-col py-4">
                     {more ? (
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="self-center"
+                            className="self-center text-xs text-zinc-500"
                             disabled={loading}
                             onClick={() => loadOlder(() => (heightBefore.current = box.current?.scrollHeight ?? null))}
                         >
                             {loading ? t('Loading…') : t('Load earlier messages')}
                         </Button>
                     ) : null}
-                    {all.map((message, i) => (
-                        <Fragment key={message.id}>
-                            {i === 0 || days.dayOf(all[i - 1].created_at) !== days.dayOf(message.created_at) ? (
-                                <p className="self-center rounded-full bg-zinc-100 px-3 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-                                    {days.label(message.created_at)}
-                                </p>
-                            ) : null}
-                            {message.sender === 'system' ? (
-                                <p
-                                    data-message={message.id}
-                                    className="self-center text-center text-xs text-zinc-500 dark:text-zinc-400"
-                                >
-                                    {message.body}
-                                </p>
-                            ) : (
-                                <Bubble
-                                    message={message}
-                                    own={ownSide(message.sender)}
-                                    fileUrl={fileUrl}
-                                    time={days.time(message.created_at)}
-                                    flash={flash === message.id}
-                                    receipt={
-                                        message.id === lastOwn?.id && readAt !== undefined
-                                            ? readAt !== null && readAt >= message.created_at
-                                                ? t('Read')
-                                                : t('Sent')
-                                            : undefined
-                                    }
+                    {all.map((message, i) => {
+                        const newDay = i === 0 || days.dayOf(all[i - 1].created_at) !== days.dayOf(message.created_at);
+                        const withPrevious = !newDay && joined(all[i - 1], message);
+                        return (
+                            <Fragment key={message.id}>
+                                {newDay ? (
+                                    <div className="my-3 flex items-center gap-3 text-xs text-zinc-400 dark:text-zinc-500">
+                                        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                        {days.label(message.created_at)}
+                                        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                    </div>
+                                ) : null}
+                                {message.sender === 'system' ? (
+                                    <p
+                                        data-message={message.id}
+                                        className="mt-3 self-center px-6 text-center text-xs text-zinc-500 dark:text-zinc-400"
+                                    >
+                                        {message.body}
+                                    </p>
+                                ) : (
+                                    <Bubble
+                                        message={message}
+                                        own={ownSide(message.sender)}
+                                        withPrevious={withPrevious}
+                                        withNext={joined(message, all[i + 1])}
+                                        fileUrl={fileUrl}
+                                        time={days.time(message.created_at)}
+                                        flash={flash === message.id}
+                                        receipt={
+                                            message.id === lastOwn?.id && readAt !== undefined
+                                                ? readAt !== null && readAt >= message.created_at
+                                                    ? t('Read')
+                                                    : t('Sent')
+                                                : undefined
+                                        }
+                                    />
+                                )}
+                            </Fragment>
+                        );
+                    })}
+                    {typing ? (
+                        <div className="mt-4 flex w-fit items-center gap-1 rounded-2xl rounded-bl-md border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+                            <span className="sr-only">{t('Typing…')}</span>
+                            {[0, 150, 300].map((delay) => (
+                                <span
+                                    key={delay}
+                                    aria-hidden
+                                    className="size-1.5 animate-bounce rounded-full bg-zinc-400"
+                                    style={{ animationDelay: `${delay}ms` }}
                                 />
-                            )}
-                        </Fragment>
-                    ))}
-                    {typing ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Typing…')}</p> : null}
+                            ))}
+                        </div>
+                    ) : null}
                 </div>
             </div>
             {unseen > 0 ? (
                 <button
                     type="button"
                     onClick={toBottom}
-                    className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-zinc-900 px-3 py-1 text-xs text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900"
+                    className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
                 >
                     <ArrowDown className="size-3" />
                     {t('{count} new messages', { count: unseen })}
@@ -184,9 +198,12 @@ export function ChatThread({
     );
 }
 
+/** One message; `withPrevious` and `withNext` say it sits in a block with its neighbours, which squares the corners it shares with them. */
 function Bubble({
     message,
     own,
+    withPrevious,
+    withNext,
     fileUrl,
     time,
     flash,
@@ -194,6 +211,8 @@ function Bubble({
 }: {
     message: ChatMessage;
     own: boolean;
+    withPrevious: boolean;
+    withNext: boolean;
     time: string;
     flash: boolean;
     fileUrl: (messageId: number) => string;
@@ -204,296 +223,92 @@ function Bubble({
     const [original, setOriginal] = useState(false);
     const translated = !own && message.translation !== '';
     const note = message.sender === 'note';
+    const corners = own
+        ? cn(withPrevious && 'rounded-tr-md', withNext && 'rounded-br-md')
+        : cn(withPrevious && 'rounded-tl-md', withNext && 'rounded-bl-md');
 
     return (
         <div
             data-message={message.id}
             className={cn(
-                'flex max-w-[80%] flex-col gap-1 rounded-lg transition-shadow',
+                'flex max-w-[75%] flex-col gap-1 rounded-2xl transition-shadow',
                 own ? 'items-end self-end' : 'items-start self-start',
+                withPrevious ? 'mt-0.5' : 'mt-4',
                 flash && 'ring-2 ring-amber-400 ring-offset-4 dark:ring-offset-zinc-950',
             )}
         >
+            {note && !withPrevious ? (
+                <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('Internal note')}</span>
+            ) : null}
             {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
                 <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
                     <img
                         src={fileUrl(message.id)}
                         alt={message.attachment_name}
-                        className="max-h-60 rounded-lg border border-zinc-200 dark:border-zinc-800"
+                        className="max-h-60 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
                     />
                 </a>
-            ) : message.attachment_name && !message.attachment_type ? (
-                <span className="flex items-center gap-2 rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                    <Paperclip className="size-4 shrink-0" />
-                    <span className="truncate line-through">{message.attachment_name}</span>
-                    {t('Deleted')}
-                </span>
             ) : message.attachment_name ? (
-                <a
-                    href={fileUrl(message.id)}
-                    className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
-                >
-                    <Paperclip className="size-4 shrink-0" />
-                    <span className="truncate">{message.attachment_name}</span>
-                </a>
+                <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
             ) : null}
             {message.body !== '' ? (
                 <div
                     className={cn(
-                        'rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap',
+                        'rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
+                        corners,
                         note
-                            ? 'border border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100'
+                            ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
                             : own
                               ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                              : 'bg-zinc-100 dark:bg-zinc-800',
+                              : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
                     )}
                 >
                     {translated && !original ? message.translation : message.body}
                 </div>
             ) : null}
-            <div className="flex gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                {note ? <span>{t('Internal note')}</span> : null}
-                <span title={formatDateTime(message.created_at)}>{time}</span>
-                {receipt ? <span>{receipt}</span> : null}
-                {translated ? (
-                    <button type="button" className="underline" onClick={() => setOriginal(!original)}>
-                        {original ? t('Show translation') : t('Show original')}
-                    </button>
-                ) : null}
-            </div>
+            {translated || !withNext ? (
+                <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
+                    {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
+                    {receipt ? <span>· {receipt}</span> : null}
+                    {translated ? (
+                        <button
+                            type="button"
+                            className="hover:text-zinc-700 dark:hover:text-zinc-300"
+                            onClick={() => setOriginal(!original)}
+                        >
+                            {original ? t('Show translation') : t('Show original')}
+                        </button>
+                    ) : null}
+                </div>
+            ) : null}
         </div>
     );
 }
 
-const emojis = [
-    '😀', '😁', '😂', '🤣', '😊', '😍', '😘', '😎', '🤔', '😅', '😢', '😭',
-    '😡', '😱', '😴', '🙄', '😉', '🥰', '🤗', '🙏', '👍', '👎', '👌', '👏',
-    '🙌', '💪', '🤝', '👋', '✌️', '❤️', '💔', '🔥', '🎉', '✨', '⭐', '✅',
-    '❌', '⚠️', '❓', '💡', '📦', '💰', '📷', '📞', '⏰', '🚀', '🌹', '☕',
-]; // prettier-ignore
-
-const imageTypes = 'image/png,image/jpeg,image/gif,image/webp';
-const fileTypes = `${imageTypes},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip`;
-
-/**
- * A message box that posts `body` and an optional `file` to url. Enter sends, Shift+Enter starts a new line,
- * a pasted image is attached, and with `quickReplies` a leading "/" looks one up by title. `notes` offers to send
- * an internal note agents alone see ("only" when the reader may not reply).
- */
-export function ChatReply({
-    url,
-    disabled,
-    quickReplies,
-    notes,
-    onTyping,
-}: {
-    url: string;
-    disabled?: boolean;
-    quickReplies?: QuickReply[];
-    notes?: 'toggle' | 'only';
-    /** Called as the reader types a message (not a note). */
-    onTyping?: () => void;
-}) {
+/** A file sent in the chat: a link to download it, or its name struck through once it was deleted (`href` null). */
+function FileCard({ message, href }: { message: ChatMessage; href: string | null }) {
     const t = useT();
-    const form = useForm<{ body: string; file: File | null; note: boolean }>({
-        body: '',
-        file: null,
-        note: notes === 'only',
-    });
-    const box = useRef<HTMLTextAreaElement>(null);
-    const picker = useRef<HTMLInputElement>(null);
-    const empty = form.data.body.trim() === '' && form.data.file === null;
-    const search = form.data.body.startsWith('/') ? form.data.body.slice(1).toLowerCase() : null;
-    const matches =
-        search === null ? [] : (quickReplies ?? []).filter((r) => r.title.toLowerCase().includes(search)).slice(0, 6);
-
-    function submit(event?: FormEvent) {
-        event?.preventDefault();
-        if (empty || form.processing) return;
-        form.post(url, {
-            preserveScroll: true,
-            forceFormData: form.data.file !== null,
-            onSuccess: () => {
-                form.reset('body', 'file');
-                if (picker.current) picker.current.value = '';
-            },
-        });
-    }
-
-    function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            if (matches.length > 0) form.setData('body', matches[0].body);
-            else submit();
-        }
-    }
-
-    function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
-        const image = Array.from(event.clipboardData.files).find((f) => imageTypes.includes(f.type));
-        if (image) {
-            event.preventDefault();
-            form.setData('file', image);
-        }
-    }
-
-    function insert(text: string) {
-        const el = box.current;
-        const at = el?.selectionStart ?? form.data.body.length;
-        const end = el?.selectionEnd ?? at;
-        form.setData('body', form.data.body.slice(0, at) + text + form.data.body.slice(end));
-        requestAnimationFrame(() => {
-            el?.focus();
-            el?.setSelectionRange(at + text.length, at + text.length);
-        });
-    }
-
-    return (
-        <form className="space-y-2" onSubmit={submit}>
-            <div className="relative">
-                {matches.length > 0 ? (
-                    <ul className="absolute bottom-full z-10 mb-1 w-full overflow-hidden rounded-md border border-zinc-200 bg-white shadow-md dark:border-zinc-800 dark:bg-zinc-950">
-                        {matches.map((reply) => (
-                            <li key={reply.id}>
-                                <button
-                                    type="button"
-                                    className="block w-full px-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-900"
-                                    onClick={() => form.setData('body', reply.body)}
-                                >
-                                    <span className="font-medium">{reply.title}</span>
-                                    <span className="ml-2 text-zinc-500 dark:text-zinc-400">{reply.body}</span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                ) : null}
-                <Textarea
-                    ref={box}
-                    aria-label={t('Message')}
-                    rows={3}
-                    maxLength={2000}
-                    disabled={disabled}
-                    value={form.data.body}
-                    onChange={(e) => {
-                        form.setData('body', e.target.value);
-                        if (!form.data.note) onTyping?.();
-                    }}
-                    onKeyDown={onKeyDown}
-                    onPaste={onPaste}
-                />
-            </div>
-            <FieldError message={form.errors.body ?? form.errors.file} />
-            {form.data.file ? (
-                <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
-                    <Paperclip className="size-4" />
-                    <span className="truncate">{form.data.file.name}</span>
-                    <button
-                        type="button"
-                        aria-label={t('Remove file')}
-                        onClick={() => {
-                            form.setData('file', null);
-                            if (picker.current) picker.current.value = '';
-                        }}
-                    >
-                        <X className="size-4" />
-                    </button>
-                </div>
-            ) : null}
-            <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                    <ToolPopover icon={<Smile className="size-4" />} label={t('Emoji')} disabled={disabled}>
-                        <div className="grid grid-cols-8 gap-1">
-                            {emojis.map((emoji) => (
-                                <button
-                                    key={emoji}
-                                    type="button"
-                                    className="rounded p-1 text-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                    onClick={() => insert(emoji)}
-                                >
-                                    {emoji}
-                                </button>
-                            ))}
-                        </div>
-                    </ToolPopover>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('Attach a file')}
-                        disabled={disabled}
-                        onClick={() => picker.current?.click()}
-                    >
-                        <Paperclip className="size-4" />
-                    </Button>
-                    <input
-                        ref={picker}
-                        type="file"
-                        accept={fileTypes}
-                        className="hidden"
-                        onChange={(e) => form.setData('file', e.target.files?.[0] ?? null)}
-                    />
-                    {quickReplies && quickReplies.length > 0 ? (
-                        <ToolPopover
-                            icon={<MessageSquareText className="size-4" />}
-                            label={t('Quick replies')}
-                            disabled={disabled}
-                        >
-                            <ul className="max-h-64 overflow-y-auto">
-                                {quickReplies.map((reply) => (
-                                    <li key={reply.id}>
-                                        <button
-                                            type="button"
-                                            className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                            onClick={() => insert(reply.body)}
-                                        >
-                                            {reply.title}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </ToolPopover>
-                    ) : null}
-                </div>
-                <div className="flex items-center gap-3">
-                    {notes === 'toggle' ? (
-                        <label className="flex items-center gap-2 text-sm">
-                            <Checkbox
-                                checked={form.data.note}
-                                onCheckedChange={(note) => form.setData('note', note === true)}
-                            />
-                            {t('Internal note')}
-                        </label>
-                    ) : null}
-                    <Button disabled={disabled || form.processing || empty}>
-                        {form.data.note ? t('Add note') : t('Send')}
-                    </Button>
-                </div>
-            </div>
-        </form>
+    const body = (
+        <>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                <FileText className="size-4" />
+            </span>
+            <span className="min-w-0">
+                <span className={cn('block truncate font-medium', !href && 'line-through')}>
+                    {message.attachment_name}
+                </span>
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">{href ? t('Download') : t('Deleted')}</span>
+            </span>
+        </>
     );
-}
-
-function ToolPopover({
-    icon,
-    label,
-    disabled,
-    children,
-}: {
-    icon: ReactNode;
-    label: string;
-    disabled?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <Popover>
-            <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" aria-label={label} disabled={disabled}>
-                    {icon}
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-72 p-2">
-                {children}
-            </PopoverContent>
-        </Popover>
+    const style =
+        'flex max-w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-900';
+    return href ? (
+        <a href={href} className={cn(style, 'hover:bg-zinc-50 dark:hover:bg-zinc-800')}>
+            {body}
+        </a>
+    ) : (
+        <span className={cn(style, 'text-zinc-500 dark:text-zinc-400')}>{body}</span>
     );
 }
 
@@ -511,7 +326,7 @@ export function ChatEnded({ rateUrl, rating, onNew }: { rateUrl: string; rating:
     }
 
     return (
-        <div className="space-y-4 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
+        <div className="space-y-3 text-sm">
             {rating === null ? (
                 <form className="space-y-2" onSubmit={submit}>
                     <p>{t('How did we do?')}</p>
