@@ -1,7 +1,10 @@
 import { useForm } from '@inertiajs/react';
-import { MessageSquareText, Paperclip, Smile, Star, X } from 'lucide-react';
+import { ArrowDown, MessageSquareText, Paperclip, Smile, Star, X } from 'lucide-react';
 import {
+    Fragment,
     useEffect,
+    useEffectEvent,
+    useLayoutEffect,
     useRef,
     useState,
     type ClipboardEvent,
@@ -15,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import { useChatDays, useChatHistory } from '@/lib/chat-history';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -30,60 +34,152 @@ export type ChatMessage = {
 
 export type QuickReply = { id: number; title: string; body: string };
 
+/** Where a page asks the thread to scroll: a fresh object each time, so the same message can be jumped to twice. */
+export type ChatJump = { id: number };
+
 /**
- * Messages oldest first; `mine` is the sender shown on the right, with the canned lines agents send (`bot`) on
+ * A chat's messages in their own scrolling box, oldest first, opening at the latest. Scrolling to the top loads
+ * earlier ones from `historyUrl` (while `hasOlder`); a reader who scrolled up stays put as messages arrive and gets
+ * a button down to them. `mine` is the sender shown on the right, with the canned lines agents send (`bot`) on
  * their side. A translation, when there is one, is shown with the original a click away. `fileUrl` is where the
- * reader's page serves a message's file. `readAt` is when the other side last read the chat, marking the
- * reader's latest message read; `typing` shows the other side typing.
+ * reader's page serves a message's file. `readAt` is when the other side last read the chat, marking the reader's
+ * latest message read; `typing` shows the other side typing; `jump` scrolls to a message, loading back to it.
  */
 export function ChatThread({
     messages,
+    hasOlder,
+    historyUrl,
     mine,
     fileUrl,
     readAt,
     typing,
+    jump,
+    className,
 }: {
     messages: ChatMessage[];
+    hasOlder: boolean;
+    historyUrl: string;
     mine: string;
     fileUrl: (messageId: number) => string;
     readAt?: string | null;
     typing?: boolean;
+    jump?: ChatJump;
+    className?: string;
 }) {
     const t = useT();
-    const end = useRef<HTMLDivElement>(null);
-    const last = messages.at(-1)?.id;
+    const days = useChatDays();
+    const { all, more, loading, loadOlder, loadUntil } = useChatHistory(messages, hasOlder, historyUrl);
+    const box = useRef<HTMLDivElement>(null);
+    // The box's height before earlier messages were added above, to keep the reader's place.
+    const heightBefore = useRef<number | null>(null);
+    // The latest message when the reader scrolled up from the bottom; null while they're at it.
+    const [awayAt, setAwayAt] = useState<number | null>(null);
+    const [flash, setFlash] = useState<number | null>(null);
+    const last = all.at(-1);
     const ownSide = (sender: string) => sender === mine || sender === 'note' || (mine === 'agent' && sender === 'bot');
-    const lastOwn = messages.findLast((m) => m.sender === mine);
+    const lastOwn = all.findLast((m) => m.sender === mine);
+    const unseen = awayAt === null ? 0 : all.filter((m) => m.id > awayAt && !ownSide(m.sender)).length;
 
+    function toBottom() {
+        if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    }
+
+    // Only a new message or the typing line moves the reader, not their scrolling away.
+    const follow = useEffectEvent(() => {
+        if (awayAt === null || last?.sender === mine) toBottom();
+    });
+    useLayoutEffect(() => follow(), [last?.id, typing]);
+
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (el && heightBefore.current !== null) {
+            el.scrollTop += el.scrollHeight - heightBefore.current;
+            heightBefore.current = null;
+        }
+    }, [all[0]?.id]);
+
+    const goTo = useEffectEvent((id: number) => void loadUntil(id).then(() => setFlash(id)));
     useEffect(() => {
-        end.current?.scrollIntoView({ block: 'end' });
-    }, [last, typing]);
+        if (jump) goTo(jump.id);
+    }, [jump]);
+
+    useLayoutEffect(() => {
+        const el = box.current?.querySelector<HTMLElement>(`[data-message="${flash}"]`);
+        if (!box.current || !el) return;
+        box.current.scrollTop = el.offsetTop - box.current.clientHeight / 3;
+        const done = setTimeout(() => setFlash(null), 2000);
+        return () => clearTimeout(done);
+    }, [flash]);
+
+    function onScroll() {
+        const el = box.current;
+        if (!el) return;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        if (atBottom !== (awayAt === null)) setAwayAt(atBottom ? null : (last?.id ?? 0));
+        if (el.scrollTop < 80) loadOlder(() => (heightBefore.current = el.scrollHeight));
+    }
 
     return (
-        <div className="flex flex-col gap-3">
-            {messages.map((message) =>
-                message.sender === 'system' ? (
-                    <p key={message.id} className="self-center text-center text-xs text-zinc-500 dark:text-zinc-400">
-                        {message.body}
-                    </p>
-                ) : (
-                    <Bubble
-                        key={message.id}
-                        message={message}
-                        own={ownSide(message.sender)}
-                        fileUrl={fileUrl}
-                        receipt={
-                            message.id === lastOwn?.id && readAt !== undefined
-                                ? readAt !== null && readAt >= message.created_at
-                                    ? t('Read')
-                                    : t('Sent')
-                                : undefined
-                        }
-                    />
-                ),
-            )}
-            {typing ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Typing…')}</p> : null}
-            <div ref={end} />
+        <div className={cn('relative min-h-0', className)}>
+            <div ref={box} onScroll={onScroll} className="relative h-full overflow-y-auto overscroll-contain pr-1">
+                <div className="flex flex-col gap-3 py-2">
+                    {more ? (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="self-center"
+                            disabled={loading}
+                            onClick={() => loadOlder(() => (heightBefore.current = box.current?.scrollHeight ?? null))}
+                        >
+                            {loading ? t('Loading…') : t('Load earlier messages')}
+                        </Button>
+                    ) : null}
+                    {all.map((message, i) => (
+                        <Fragment key={message.id}>
+                            {i === 0 || days.dayOf(all[i - 1].created_at) !== days.dayOf(message.created_at) ? (
+                                <p className="self-center rounded-full bg-zinc-100 px-3 py-0.5 text-xs text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                    {days.label(message.created_at)}
+                                </p>
+                            ) : null}
+                            {message.sender === 'system' ? (
+                                <p
+                                    data-message={message.id}
+                                    className="self-center text-center text-xs text-zinc-500 dark:text-zinc-400"
+                                >
+                                    {message.body}
+                                </p>
+                            ) : (
+                                <Bubble
+                                    message={message}
+                                    own={ownSide(message.sender)}
+                                    fileUrl={fileUrl}
+                                    time={days.time(message.created_at)}
+                                    flash={flash === message.id}
+                                    receipt={
+                                        message.id === lastOwn?.id && readAt !== undefined
+                                            ? readAt !== null && readAt >= message.created_at
+                                                ? t('Read')
+                                                : t('Sent')
+                                            : undefined
+                                    }
+                                />
+                            )}
+                        </Fragment>
+                    ))}
+                    {typing ? <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Typing…')}</p> : null}
+                </div>
+            </div>
+            {unseen > 0 ? (
+                <button
+                    type="button"
+                    onClick={toBottom}
+                    className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-zinc-900 px-3 py-1 text-xs text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                    <ArrowDown className="size-3" />
+                    {t('{count} new messages', { count: unseen })}
+                </button>
+            ) : null}
         </div>
     );
 }
@@ -92,10 +188,14 @@ function Bubble({
     message,
     own,
     fileUrl,
+    time,
+    flash,
     receipt,
 }: {
     message: ChatMessage;
     own: boolean;
+    time: string;
+    flash: boolean;
     fileUrl: (messageId: number) => string;
     receipt?: string;
 }) {
@@ -106,7 +206,14 @@ function Bubble({
     const note = message.sender === 'note';
 
     return (
-        <div className={cn('flex max-w-[80%] flex-col gap-1', own ? 'items-end self-end' : 'items-start self-start')}>
+        <div
+            data-message={message.id}
+            className={cn(
+                'flex max-w-[80%] flex-col gap-1 rounded-lg transition-shadow',
+                own ? 'items-end self-end' : 'items-start self-start',
+                flash && 'ring-2 ring-amber-400 ring-offset-4 dark:ring-offset-zinc-950',
+            )}
+        >
             {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
                 <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
                     <img
@@ -146,7 +253,7 @@ function Bubble({
             ) : null}
             <div className="flex gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                 {note ? <span>{t('Internal note')}</span> : null}
-                <span>{formatDateTime(message.created_at)}</span>
+                <span title={formatDateTime(message.created_at)}>{time}</span>
                 {receipt ? <span>{receipt}</span> : null}
                 {translated ? (
                     <button type="button" className="underline" onClick={() => setOriginal(!original)}>

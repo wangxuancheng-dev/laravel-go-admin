@@ -12,6 +12,7 @@ export type VisitorConversation = {
     rating: number | null;
     agent_read_at: string | null;
     queue_position: number;
+    has_older: boolean;
     channel?: string;
     messages: ChatMessage[];
 };
@@ -48,7 +49,11 @@ export function VisitorChat({
         <div className="flex flex-col gap-4">
             {unseen > 0 ? <Head title={`(${unseen}) ${title}`} /> : null}
             <ChatThread
+                key={c.id}
+                className="h-[60vh] min-h-80"
                 messages={c.messages}
+                hasOlder={c.has_older}
+                historyUrl={`${path}/messages`}
                 mine="visitor"
                 fileUrl={(id) => `${path}/files/${id}`}
                 readAt={c.agent_read_at}

@@ -104,6 +104,7 @@ func tenantRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
 		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
+		route.Get("/help/messages", HelpMessageIndex).Name("support.help.messages.index")
 		route.Middleware(tenancy.ThrottlePerMinute(60, "support-typing")).
 			Post("/help/typing", HelpTypingStore).Name("support.help.typing.store")
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
@@ -122,6 +123,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
 		route.Put(path+"/support/status", StatusUpdate).Name(name + "support.status.update")
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
+		route.Get(path+"/support/chats/{conversation}/messages", MessageIndex).Name(name + "support.chats.messages.index")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
@@ -143,6 +145,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 func publicRoutes(route *routing.Router) {
 	route.Get("/support", VisitorShow).Name("public.support.show")
 	route.Get("/support/files/{message}", VisitorFileShow).Name("public.support.files.show")
+	route.Get("/support/messages", VisitorMessageIndex).Name("public.support.messages.index")
 	route.Get("/support/widget.js", WidgetScript).Name("public.support.widget")
 	route.Middleware(tenancy.ThrottlePerMinute(60, "support-typing")).
 		Post("/support/typing", VisitorTypingStore).Name("public.support.typing.store")

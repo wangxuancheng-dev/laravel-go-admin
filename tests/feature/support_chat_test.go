@@ -129,3 +129,41 @@ func TestSupportChatsCarryDocumentsAsDownloads(t *testing.T) {
 		t.Fatalf("Content-Disposition=%q", disposition)
 	}
 }
+
+func TestSupportChatsPageBackThroughHistoryAndSearchIt(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	for i := range 60 {
+		body := "line " + strconv.Itoa(i)
+		if i == 5 {
+			body = "where is the needle"
+		}
+		if err := model.Create(client.Context(), &support.Message{ConversationID: chat.ID, Sender: support.FromVisitor, Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	note := support.Message{ConversationID: chat.ID, Sender: support.FromNote, UserID: &admin.ID, Body: "needle found"}
+	if err := model.Create(client.Context(), &note); err != nil {
+		t.Fatal(err)
+	}
+
+	total, err := model.Query[support.Message]().WhereEq("conversation_id", chat.ID).WhereNe("sender", support.FromNote).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first int64
+	visitor.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversation.messages", 50).Equals("conversation.has_older", true).
+			Where[float64]("conversation.messages.0.id", func(id float64) bool { first = int64(id); return true }).Etc()
+	})
+	visitor.GetJSON("/support/messages?before="+strconv.FormatInt(first, 10)).AssertOK().
+		AssertJSONCount("messages", int(total)-50).AssertJSONPath("has_older", false)
+
+	// Agents find notes too; the visitor never does.
+	as.GetJSON(desk(chat)+"/messages?q=needle").AssertOK().AssertJSONCount("messages", 2)
+	visitor.GetJSON("/support/messages?q=needle").AssertOK().AssertJSONCount("messages", 1).
+		AssertJSONPath("messages.0.body", "where is the needle")
+}

@@ -1,7 +1,9 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ChatReply, ChatThread, type QuickReply } from '@/components/chat-thread';
+import { Search } from 'lucide-react';
+
+import { ChatReply, ChatThread, type ChatJump, type QuickReply } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +15,7 @@ import { pushed } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+import { ChatSearch } from './ChatSearch';
 import { statusLabels, type Agent, type Thread } from './desk';
 
 /** The open chat: its messages, the reply box, and handing it over or ending it. */
@@ -36,6 +39,9 @@ export function ChatPanel({
     const sendTyping = useSendTyping(`${base}/support/chats/${c.id}/typing`);
     const { busy, run, confirmThen } = useVisitLock();
     const [handing, setHanding] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const [jump, setJump] = useState<ChatJump>();
+    const messagesUrl = `${base}/support/chats/${c.id}/messages`;
     const open = c.status === 'open';
     const mine = c.agent_id === me;
 
@@ -72,43 +78,57 @@ export function ChatPanel({
                         {c.agent ? t('Answered by {name}', { name: c.agent.name }) : t('Waiting for an agent')}
                     </p>
                 </div>
-                {open ? (
-                    <div className="flex gap-2">
-                        <Button variant="outline" disabled={busy} onClick={() => setHanding(true)}>
-                            {t('Hand over')}
-                        </Button>
-                        <Button variant="outline" disabled={busy} onClick={end}>
-                            {t('End chat')}
-                        </Button>
-                        {!c.tenant ? (
-                            <Button variant="outline" disabled={busy} onClick={block}>
-                                {t('Block')}
+                <div className="flex gap-2">
+                    <Button
+                        variant={searching ? 'outline' : 'ghost'}
+                        size="icon"
+                        aria-label={t('Search this chat')}
+                        onClick={() => setSearching(!searching)}
+                    >
+                        <Search className="size-4" />
+                    </Button>
+                    {open ? (
+                        <>
+                            <Button variant="outline" disabled={busy} onClick={() => setHanding(true)}>
+                                {t('Hand over')}
                             </Button>
-                        ) : null}
-                    </div>
-                ) : (
-                    <Badge variant="secondary">{t('Ended')}</Badge>
-                )}
+                            <Button variant="outline" disabled={busy} onClick={end}>
+                                {t('End chat')}
+                            </Button>
+                            {!c.tenant ? (
+                                <Button variant="outline" disabled={busy} onClick={block}>
+                                    {t('Block')}
+                                </Button>
+                            ) : null}
+                        </>
+                    ) : (
+                        <Badge variant="secondary">{t('Ended')}</Badge>
+                    )}
+                </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
-                <div className="max-h-[28rem] flex-1 overflow-y-auto">
-                    <ChatThread
-                        messages={c.messages}
-                        mine="agent"
-                        fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
-                        readAt={c.visitor_read_at}
-                        typing={open && typing}
+                {searching ? <ChatSearch url={messagesUrl} onPick={(id) => setJump({ id })} /> : null}
+                <ChatThread
+                    key={c.id}
+                    className="h-[60vh] min-h-80"
+                    messages={c.messages}
+                    hasOlder={c.has_older}
+                    historyUrl={messagesUrl}
+                    mine="agent"
+                    fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
+                    readAt={c.visitor_read_at}
+                    typing={open && typing}
+                    jump={jump}
+                />
+                {pushed ? (
+                    <TypingListener
+                        channel={deskChannel}
+                        visibility="private"
+                        id={c.id}
+                        from="visitor"
+                        onTyping={setTyping}
                     />
-                    {pushed ? (
-                        <TypingListener
-                            channel={deskChannel}
-                            visibility="private"
-                            id={c.id}
-                            from="visitor"
-                            onTyping={setTyping}
-                        />
-                    ) : null}
-                </div>
+                ) : null}
                 {open ? (
                     c.agent_id === null || mine ? (
                         <ChatReply

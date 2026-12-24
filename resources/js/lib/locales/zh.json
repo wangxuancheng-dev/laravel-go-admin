@@ -1565,5 +1565,11 @@
     "Unblock {name}?": "解除拉黑 {name}？",
     "Deleted": "已删除",
     "Delete chat files after (days)": "会话文件保留天数",
-    "Counted from when the chat ended. 0 to keep them.": "从会话结束起计算，0 表示一直保留。"
+    "Counted from when the chat ended. 0 to keep them.": "从会话结束起计算，0 表示一直保留。",
+    "Today": "今天",
+    "Yesterday": "昨天",
+    "Loading…": "加载中…",
+    "Load earlier messages": "查看更早的消息",
+    "{count} new messages": "{count} 条新消息",
+    "Search this chat": "在会话中查找"
 }

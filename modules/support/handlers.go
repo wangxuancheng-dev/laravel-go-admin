@@ -39,23 +39,54 @@ type ThreadView struct {
 	// QueuePosition is the visitor's place among chats waiting for an
 	// agent, 1 being next; 0 once an agent has it.
 	QueuePosition int `json:"queue_position"`
+	// HasOlder tells the page there are messages before the first it has.
+	HasOlder bool `json:"has_older"`
 	// Channel is the public channel the visitor hears the agent typing on.
 	Channel string `json:"channel,omitempty"`
 }
 
-// thread is c's messages in language; internal notes only for agents.
+// pageSize is how many messages a chat opens with, and how many more each
+// scroll back through its history loads.
+const pageSize = 50
+
+// thread is c with its latest messages in language; internal notes only
+// for agents.
 func thread(ctx context.Context, c Conversation, language string, notes bool) (ThreadView, error) {
+	messages, older, err := messagePage(ctx, c, language, notes, HistoryQuery{})
+	return ThreadView{Conversation: c, Messages: messages, HasOlder: older}, err
+}
+
+// messagePage is the pageSize latest messages of c that page asks for,
+// oldest first, and whether there are earlier ones.
+func messagePage(ctx context.Context, c Conversation, language string, notes bool, page HistoryQuery) ([]MessageView, bool, error) {
 	q := model.Query[Message]().Where("conversation_id", "=", c.ID)
+	if page.Before > 0 {
+		q = q.WhereLt("id", page.Before)
+	}
 	if !notes {
 		q = q.WhereNe("sender", FromNote)
 	}
-	messages, err := q.OrderBy("id").Get(ctx)
-	if err != nil {
-		return ThreadView{}, err
+	if page.Q != "" {
+		// The reader may know a message only by its translation into their language.
+		translated := db.Table("support_translations").
+			WhereColumn("support_translations.message_id", "=", "support_messages.id").
+			WhereEq("language", language).WhereContains("body", page.Q)
+		q = q.WhereIn("sender", []string{FromVisitor, FromAgent, FromNote}).
+			WhereGroup(func(b *model.Builder[Message]) *model.Builder[Message] {
+				return b.WhereContains("body", page.Q).
+					OrWhereGroup(func(b *model.Builder[Message]) *model.Builder[Message] { return b.WhereExists(translated) })
+			})
 	}
+	messages, err := q.OrderByDesc("id").Limit(pageSize + 1).Get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	older := len(messages) > pageSize
+	messages = messages[:min(len(messages), pageSize)]
+	slices.Reverse(messages)
 	translated, err := translations(ctx, messages, language)
 	if err != nil {
-		return ThreadView{}, err
+		return nil, false, err
 	}
 	views := make([]MessageView, len(messages))
 	for i, m := range messages {
@@ -63,7 +94,7 @@ func thread(ctx context.Context, c Conversation, language string, notes bool) (T
 		if m.Sender == FromSystem {
 			var line i18n.Text
 			if err := line.Scan(body); err != nil {
-				return ThreadView{}, err
+				return nil, false, err
 			}
 			body = line.In(ctx)
 		}
@@ -72,7 +103,7 @@ func thread(ctx context.Context, c Conversation, language string, notes bool) (T
 			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, CreatedAt: m.CreatedAt,
 		}
 	}
-	return ThreadView{Conversation: c, Messages: views}, nil
+	return views, older, nil
 }
 
 // visitorThread is c as the visitor sees it, marking them online; nil
