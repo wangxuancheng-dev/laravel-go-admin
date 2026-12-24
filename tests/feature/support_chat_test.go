@@ -297,8 +297,22 @@ func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 		AssertJSONPath("messages.0.edited", true).
 		AssertJSONPath("messages.0.translation", "")
 
-	// Edits get the same time as recalls.
-	client.Travel(3 * time.Minute)
+	// Visitors fix their own words, never the agent's.
+	visitor.Post("/support/messages", url.Values{"body": {"Order 12345"}}).AssertRedirect("/support")
+	mine, err := model.Query[support.Message]().WhereEq("body", "Order 12345").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := "/support/messages/" + strconv.FormatInt(mine.ID, 10)
+	visitor.Put("/support/messages/"+strconv.FormatInt(m.ID, 10), url.Values{"body": {"Hijacked"}}).AssertNotFound()
+	visitor.Put(own, url.Values{"body": {"Order 12346"}}).AssertRedirect("/support")
+	as.GetJSON(desk(chat)+"/messages?q=12346").AssertOK().AssertJSONPath("messages.0.edited", true)
+
+	// Editing has its own time, 5 minutes here.
+	client.Travel(6 * time.Minute)
 	as.Put(edit, url.Values{"body": {"Too late"}}).AssertRedirect(desk(chat)).
-		AssertFlash("error", "Messages can only be edited within 2 minutes.")
+		AssertFlash("error", "Messages can only be edited within 5 minutes.")
+	ownSupport(t, as, []models.User{admin, other}, url.Values{"edit_minutes": {"0"}})
+	visitor.Put(own, url.Values{"body": {"Order 12347"}}).AssertRedirect("/support").
+		AssertFlash("error", "Messages can't be edited.")
 }

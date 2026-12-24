@@ -69,6 +69,7 @@ export function ChatThread({
     recallUrl,
     recallMinutes = 0,
     editUrl,
+    editMinutes = 0,
     className,
 }: {
     messages: ChatMessage[];
@@ -83,10 +84,12 @@ export function ChatThread({
     onQuote?: (quoting: Quoting) => void;
     /** Where the reader recalls a message of theirs, null for others' messages. */
     recallUrl?: (message: ChatMessage) => string | null;
-    /** How long after sending a message may be recalled or edited; 0 never. */
+    /** How long after sending a message may be recalled; 0 never. */
     recallMinutes?: number;
     /** Where the reader edits a message of theirs, null for those they can't. */
     editUrl?: (message: ChatMessage) => string | null;
+    /** How long after sending a message's words may be changed; 0 never. */
+    editMinutes?: number;
     className?: string;
 }) {
     const t = useT();
@@ -134,12 +137,12 @@ export function ChatThread({
     }, [all[0]?.id]);
 
     // Recalling and editing are offered for the reader's own messages within the time the server allows.
-    const changeable = (message: ChatMessage) =>
-        Date.now() - new Date(message.created_at).getTime() <= recallMinutes * 60_000;
+    const within = (message: ChatMessage, minutes: number) =>
+        Date.now() - new Date(message.created_at).getTime() <= minutes * 60_000;
 
     function recallFor(message: ChatMessage) {
         const url = recallUrl?.(message);
-        if (!url || !changeable(message)) return undefined;
+        if (!url || !within(message, recallMinutes)) return undefined;
         return () => router.delete(url, { preserveScroll: true, preserveState: true });
     }
 
@@ -248,7 +251,9 @@ export function ChatThread({
                                         }
                                         onRecall={recallFor(message)}
                                         editUrl={
-                                            (message.body !== '' && changeable(message) && editUrl?.(message)) ||
+                                            (message.body !== '' &&
+                                                within(message, editMinutes) &&
+                                                editUrl?.(message)) ||
                                             undefined
                                         }
                                         receipt={
@@ -456,7 +461,7 @@ function Bubble({
     );
 }
 
-/** The agent's own message, its words in a box to change: Enter saves, Escape leaves it as it was. */
+/** The reader's own message, its words in a box to change: Enter saves, Escape leaves it as it was. */
 function EditBody({ message, url, onDone }: { message: ChatMessage; url: string; onDone: () => void }) {
     const t = useT();
     const form = useForm({ body: message.body });

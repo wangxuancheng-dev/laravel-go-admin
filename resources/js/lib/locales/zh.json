@@ -1615,6 +1615,8 @@
     "Message recalled": "消息已撤回",
     "(edited)": "已编辑",
     "Recalling and editing": "撤回与编辑",
-    "Allow recalling and editing messages": "允许撤回和编辑消息",
-    "Visitors and agents can recall, and agents edit, a message they sent, for this long.": "在这段时间内，访客和客服可以撤回自己发出的消息，客服还可以编辑。"
+    "Allow recalling messages": "允许撤回消息",
+    "Visitors and agents can take back a message they sent, for this long.": "访客和客服在这段时间内可以撤回自己发出的消息。",
+    "Allow editing messages": "允许编辑消息",
+    "Visitors and agents can change the words of a message they sent, for this long.": "访客和客服在这段时间内可以修改自己发出的文字消息。"
 }

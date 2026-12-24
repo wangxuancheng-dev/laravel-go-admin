@@ -144,6 +144,7 @@ export function ChatPanel({
                 fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
                 recallMinutes={c.recall_minutes}
                 recallUrl={ownMessageUrl}
+                editMinutes={c.edit_minutes}
                 editUrl={ownMessageUrl}
                 readAt={c.visitor_read_at}
                 typing={open && typing}

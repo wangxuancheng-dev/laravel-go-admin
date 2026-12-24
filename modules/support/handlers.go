@@ -59,6 +59,8 @@ type ThreadView struct {
 	HasOlder bool `json:"has_older"`
 	// RecallMinutes is how long its writers may take a message back; 0 never.
 	RecallMinutes int `json:"recall_minutes"`
+	// EditMinutes is how long its writers may change a message's words.
+	EditMinutes int `json:"edit_minutes"`
 	// Channel is the public channel the visitor hears the agent typing on.
 	Channel string `json:"channel,omitempty"`
 }
@@ -75,7 +77,7 @@ func thread(ctx context.Context, c Conversation, language string, notes bool) (T
 		return ThreadView{}, err
 	}
 	s, err := loadSettings(ctx)
-	return ThreadView{Conversation: c, Messages: messages, HasOlder: older, RecallMinutes: s.RecallMinutes}, err
+	return ThreadView{Conversation: c, Messages: messages, HasOlder: older, RecallMinutes: s.RecallMinutes, EditMinutes: s.EditMinutes}, err
 }
 
 // messagePage is the pageSize latest messages of c that page asks for,

@@ -52,6 +52,9 @@ const (
 	// keyRecallMinutes is how long after sending a message its writer may
 	// take it back; 0 never, unset defaultRecallMinutes.
 	keyRecallMinutes = "support_recall_minutes"
+	// keyEditMinutes is how long after sending a message its writer may
+	// change its words; 0 never, unset defaultEditMinutes.
+	keyEditMinutes = "support_edit_minutes"
 	// keyHours holds the business hours, as JSON.
 	keyHours = "support_hours"
 )
@@ -115,9 +118,13 @@ type Settings struct {
 	Greeting        string `json:"greeting"`
 	FileDays        int    `json:"file_days"`
 	RecallMinutes   int    `json:"recall_minutes"`
+	EditMinutes     int    `json:"edit_minutes"`
 }
 
-const defaultRecallMinutes = 2
+const (
+	defaultRecallMinutes = 2
+	defaultEditMinutes   = 5
+)
 
 // loadSettings is the Settings in force: a tenant whose plan lacks support
 // chat has it off, one without AI translation translates nothing, and only
@@ -180,12 +187,19 @@ func storedSettings(ctx context.Context) (Settings, error) {
 	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
 	s.ReassignMinutes, _ = strconv.Atoi(values[keyReassignMinutes])
 	s.FileDays, _ = strconv.Atoi(values[keyFileDays])
-	s.RecallMinutes = defaultRecallMinutes
-	if raw := values[keyRecallMinutes]; raw != "" {
-		s.RecallMinutes, _ = strconv.Atoi(raw)
-	}
+	s.RecallMinutes = minutesOr(values[keyRecallMinutes], defaultRecallMinutes)
+	s.EditMinutes = minutesOr(values[keyEditMinutes], defaultEditMinutes)
 	s.Welcome, s.Greeting = values[keyWelcome], values[keyGreeting]
 	return s, nil
+}
+
+// minutesOr is a stored number of minutes, or fallback while unset.
+func minutesOr(raw string, fallback int) int {
+	if raw == "" {
+		return fallback
+	}
+	n, _ := strconv.Atoi(raw)
+	return n
 }
 
 func (s Settings) changes() map[string]any {
@@ -193,7 +207,7 @@ func (s Settings) changes() map[string]any {
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
-		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyRecallMinutes: s.RecallMinutes,
+		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyRecallMinutes: s.RecallMinutes, keyEditMinutes: s.EditMinutes,
 	}
 }
 
@@ -247,6 +261,7 @@ type SettingsForm struct {
 	Greeting        string  `json:"greeting"`
 	FileDays        int     `json:"file_days"`
 	RecallMinutes   int     `json:"recall_minutes"`
+	EditMinutes     int     `json:"edit_minutes"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -266,6 +281,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.Greeting, rule.Max(500)),
 		rule.Field(&f.FileDays, rule.Min(0), rule.Max(3650)),
 		rule.Field(&f.RecallMinutes, rule.Min(0), rule.Max(24*60)),
+		rule.Field(&f.EditMinutes, rule.Min(0), rule.Max(24*60)),
 		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
 		rule.Field(&f.Hours.Start, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
 		rule.Field(&f.Hours.End, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
@@ -323,6 +339,7 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyReassignMinutes: strconv.Itoa(f.ReassignMinutes),
 		keyFileDays:        strconv.Itoa(f.FileDays),
 		keyRecallMinutes:   strconv.Itoa(f.RecallMinutes),
+		keyEditMinutes:     strconv.Itoa(f.EditMinutes),
 		keyWelcome:         f.Welcome,
 		keyGreeting:        f.Greeting,
 		keyHours:           string(hours),

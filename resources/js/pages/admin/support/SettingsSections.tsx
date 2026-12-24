@@ -39,6 +39,7 @@ export type SupportSettings = {
     greeting: string;
     file_days: number;
     recall_minutes: number;
+    edit_minutes: number;
     hours: { enabled: boolean; days: number[] | null; start: string; end: string };
 };
 
@@ -451,10 +452,8 @@ export function MessagesSection({ form, editable }: Props) {
             <Panel title={t('Recalling and editing')}>
                 <ToggleNumber
                     id="support_recall_minutes"
-                    label={t('Allow recalling and editing messages')}
-                    description={t(
-                        'Visitors and agents can recall, and agents edit, a message they sent, for this long.',
-                    )}
+                    label={t('Allow recalling messages')}
+                    description={t('Visitors and agents can take back a message they sent, for this long.')}
                     unit={t('minutes')}
                     value={form.data.recall_minutes}
                     start={2}
@@ -462,6 +461,18 @@ export function MessagesSection({ form, editable }: Props) {
                     disabled={!editable}
                     error={form.errors.recall_minutes}
                     onChange={(value) => form.setData('recall_minutes', value)}
+                />
+                <ToggleNumber
+                    id="support_edit_minutes"
+                    label={t('Allow editing messages')}
+                    description={t('Visitors and agents can change the words of a message they sent, for this long.')}
+                    unit={t('minutes')}
+                    value={form.data.edit_minutes}
+                    start={5}
+                    max={1440}
+                    disabled={!editable}
+                    error={form.errors.edit_minutes}
+                    onChange={(value) => form.setData('edit_minutes', value)}
                 />
             </Panel>
         </>

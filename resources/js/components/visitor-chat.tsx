@@ -19,6 +19,7 @@ export type VisitorConversation = {
     queue_position: number;
     has_older: boolean;
     recall_minutes: number;
+    edit_minutes: number;
     channel?: string;
     messages: ChatMessage[];
 };
@@ -90,6 +91,7 @@ export function VisitorChat({
     const [searching, setSearching] = useState(false);
     const [jump, setJump] = useState<ChatJump>();
     const [quote, setQuote] = useState<Quoting | null>(null);
+    const ownMessageUrl = (m: ChatMessage) => (open && m.sender === 'visitor' ? `${path}/messages/${m.id}` : null);
     const sendTyping = useSendTyping(`${path}/typing`);
     const unseen = useUnseen(c.messages.findLast((m) => m.sender !== 'visitor')?.id);
     useChime(unseen);
@@ -131,7 +133,9 @@ export function VisitorChat({
                 mine="visitor"
                 fileUrl={(id) => `${path}/files/${id}`}
                 recallMinutes={c.recall_minutes}
-                recallUrl={(m) => (open && m.sender === 'visitor' ? `${path}/messages/${m.id}` : null)}
+                recallUrl={ownMessageUrl}
+                editMinutes={c.edit_minutes}
+                editUrl={ownMessageUrl}
                 readAt={c.agent_read_at}
                 typing={open && typing}
                 jump={jump}

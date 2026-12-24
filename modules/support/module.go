@@ -112,6 +112,7 @@ func tenantRoutes(route *routing.Router) {
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
 			route.Post("/help", HelpStore).Name("support.help.store")
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
+			route.Put("/help/messages/{message}", HelpMessageUpdate).Name("support.help.messages.update")
 			route.Delete("/help/messages/{message}", HelpMessageDestroy).Name("support.help.messages.destroy")
 			route.Post("/help/rating", HelpRatingStore).Name("support.help.rating.store")
 		})
@@ -161,6 +162,7 @@ func publicRoutes(route *routing.Router) {
 	route.Middleware(visitorLimit).Group(func(route *routing.Router) {
 		route.Post("/support", VisitorStore).Name("public.support.store")
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")
+		route.Put("/support/messages/{message}", VisitorMessageUpdate).Name("public.support.messages.update")
 		route.Delete("/support/messages/{message}", VisitorMessageDestroy).Name("public.support.messages.destroy")
 		route.Post("/support/rating", VisitorRatingStore).Name("public.support.rating.store")
 	})
