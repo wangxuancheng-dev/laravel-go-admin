@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -115,6 +116,9 @@ func HelpMessageStore(r *web.Request) *web.Response {
 	}
 	if open == nil {
 		return i18n.Invalid(r, "body", "This chat has ended.")
+	}
+	if stop := throttleFiles(r, form, "user:"+strconv.FormatInt(who.userID, 10)); stop != nil {
+		return stop
 	}
 	m, err := form.draft(platform, *open, FromVisitor, nil)
 	if err != nil {

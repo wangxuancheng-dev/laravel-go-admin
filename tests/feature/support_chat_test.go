@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/laraveltest"
@@ -217,4 +218,48 @@ func TestSupportRepliesQuoteAMessageOfTheirChat(t *testing.T) {
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Agreed"}, "note": {"1"}, "reply_to": {noteID}}).AssertRedirect(desk(chat))
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Leak"}, "reply_to": {noteID}}).AssertInvalid("body")
 	visitor.Post("/support/messages", url.Values{"body": {"Leak"}, "reply_to": {noteID}}).AssertInvalid("body")
+}
+
+func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	sent := func(sender string) string {
+		m, err := model.Query[support.Message]().WhereEq("conversation_id", chat.ID).WhereEq("sender", sender).OrderByDesc("id").First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strconv.FormatInt(m.ID, 10)
+	}
+
+	visitor.Post("/support/messages", url.Values{"body": {"my password is hunter2"}}).AssertRedirect("/support")
+	mistake := sent(support.FromVisitor)
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi Ann"}}).AssertRedirect(desk(chat))
+	reply := sent(support.FromAgent)
+
+	// Neither side takes back the other's words.
+	visitor.Delete("/support/messages/"+reply).AssertNotFound()
+	as.Delete(desk(chat)+"/messages/"+mistake).AssertNotFound()
+
+	visitor.Delete("/support/messages/"+mistake).AssertRedirect("/support")
+	as.GetJSON(desk(chat)+"/messages?q=hunter2").AssertOK().AssertJSONCount("messages", 0)
+	visitor.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Where[[]any]("conversation.messages", func(ms []any) bool {
+			for _, m := range ms {
+				if m := m.(map[string]any); m["recalled"] == true {
+					return m["body"] == ""
+				}
+			}
+			return false
+		}).Etc()
+	})
+
+	client.Travel(3 * time.Minute)
+	as.Delete(desk(chat)+"/messages/"+reply).AssertRedirect(desk(chat)).AssertFlash("error", "Messages can only be recalled within 2 minutes.")
+	if _, err := model.Query[support.Message]().WhereEq("body", "Hi Ann").First(client.Context()); err != nil {
+		t.Fatalf("a late recall should keep the reply: %v", err)
+	}
 }

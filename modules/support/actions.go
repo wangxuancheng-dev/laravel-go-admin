@@ -295,8 +295,8 @@ func deskHref(c Conversation) string {
 	return "/support/chats/" + strconv.FormatInt(c.ID, 10)
 }
 
-// rate records the visitor's verdict on c, once it has ended.
-func rate(ctx context.Context, c *Conversation, f *RatingForm) error {
+// saveRating records the visitor's verdict on c, once it has ended.
+func saveRating(ctx context.Context, c *Conversation, f *RatingForm) error {
 	if c.Status != StatusClosed || c.Rating != nil {
 		return errNotRateable
 	}

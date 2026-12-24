@@ -1608,5 +1608,9 @@
     "Counted from when the chat ended. The messages stay.": "从会话结束起计算，聊天记录会保留。",
     "Quote": "引用",
     "Replying to {name}": "回复 {name}",
-    "Cancel quote": "取消引用"
+    "Cancel quote": "取消引用",
+    "Recall": "撤回",
+    "You recalled a message": "你撤回了一条消息",
+    "{name} recalled a message": "{name}撤回了一条消息",
+    "Message recalled": "消息已撤回"
 }

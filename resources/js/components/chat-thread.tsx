@@ -1,5 +1,5 @@
-import { useForm } from '@inertiajs/react';
-import { ArrowDown, FileText, Reply, Star } from 'lucide-react';
+import { router, useForm } from '@inertiajs/react';
+import { ArrowDown, FileText, Reply, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { FieldError } from '@/components/form-fields';
@@ -24,7 +24,12 @@ export type ChatMessage = {
         body: string;
         attachment_name: string | null;
         attachment_type: string | null;
+        recalled: boolean;
     };
+    /** Its writer took it back; only a line saying so is left. */
+    recalled?: boolean;
+    /** The agent who wrote it, shown to agents only. */
+    user_id?: number;
     created_at: string;
 };
 
@@ -59,6 +64,7 @@ export function ChatThread({
     typing,
     jump,
     onQuote,
+    recallUrl,
     className,
 }: {
     messages: ChatMessage[];
@@ -71,6 +77,8 @@ export function ChatThread({
     jump?: ChatJump;
     /** Offers to quote each message in a reply. */
     onQuote?: (quoting: Quoting) => void;
+    /** Where the reader recalls a message of theirs, null for others' messages. */
+    recallUrl?: (message: ChatMessage) => string | null;
     className?: string;
 }) {
     const t = useT();
@@ -116,6 +124,13 @@ export function ChatThread({
             heightBefore.current = null;
         }
     }, [all[0]?.id]);
+
+    // Recalling is offered for the reader's own messages within the two minutes the server allows.
+    function recallFor(message: ChatMessage) {
+        const url = recallUrl?.(message);
+        if (!url || Date.now() - new Date(message.created_at).getTime() > 2 * 60_000) return undefined;
+        return () => router.delete(url, { preserveScroll: true, preserveState: true });
+    }
 
     function show(id: number) {
         void loadUntil(id).then(() => setFlash(id));
@@ -178,12 +193,18 @@ export function ChatThread({
                                         <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
                                     </div>
                                 ) : null}
-                                {message.sender === 'system' ? (
+                                {message.sender === 'system' || message.recalled ? (
                                     <p
                                         data-message={message.id}
                                         className="mt-3 self-center px-6 text-center text-xs text-zinc-500 dark:text-zinc-400"
                                     >
-                                        {message.body}
+                                        {!message.recalled
+                                            ? message.body
+                                            : ownSide(message.sender) && message.sender !== 'bot'
+                                              ? t('You recalled a message')
+                                              : t('{name} recalled a message', {
+                                                    name: message.sender === 'visitor' ? t('Visitor') : t('Agent'),
+                                                })}
                                     </p>
                                 ) : (
                                     <Bubble
@@ -214,6 +235,7 @@ export function ChatThread({
                                                   }
                                                 : undefined
                                         }
+                                        onRecall={recallFor(message)}
                                         receipt={
                                             message.id === lastOwn?.id && readAt !== undefined
                                                 ? readAt !== null && readAt >= message.created_at
@@ -266,12 +288,14 @@ function Bubble({
     flash,
     onShow,
     onQuote,
+    onRecall,
     receipt,
 }: {
     message: ChatMessage;
     own: boolean;
     onShow: (id: number) => void;
     onQuote?: () => void;
+    onRecall?: () => void;
     withPrevious: boolean;
     withNext: boolean;
     time: string;
@@ -318,7 +342,9 @@ function Bubble({
                             className="my-0.5 block size-12 rounded object-cover"
                         />
                     ) : null}
-                    <span className="line-clamp-2">{quoted.body || quoted.attachment_name}</span>
+                    <span className="line-clamp-2">
+                        {quoted.recalled ? t('Message recalled') : quoted.body || quoted.attachment_name}
+                    </span>
                 </button>
             ) : null}
             <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
@@ -359,6 +385,17 @@ function Bubble({
                         className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                         <Reply className="size-3.5" />
+                    </button>
+                ) : null}
+                {onRecall ? (
+                    <button
+                        type="button"
+                        aria-label={t('Recall')}
+                        title={t('Recall')}
+                        onClick={onRecall}
+                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                        <Undo2 className="size-3.5" />
                     </button>
                 ) : null}
             </div>

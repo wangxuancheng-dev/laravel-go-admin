@@ -17,6 +17,7 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
 	"app/authz"
@@ -78,6 +79,7 @@ var Module = module.Module{
 			{Name: "2026_12_25_120000_add_read_at_to_support_conversations_table", Run: addReadColumns},
 			{Name: "2026_12_25_130000_create_support_blocks_table", Run: createBlocksTable},
 			{Name: "2026_12_25_140000_add_reply_to_to_support_messages_table", Run: addReplyToColumn},
+			{Name: "2026_12_25_150000_add_recalled_at_to_support_messages_table", Run: addRecalledAtColumn},
 		},
 		Routes:        tenantRoutes,
 		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
@@ -109,6 +111,7 @@ func tenantRoutes(route *routing.Router) {
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
 			route.Post("/help", HelpStore).Name("support.help.store")
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
+			route.Delete("/help/messages/{message}", HelpMessageDestroy).Name("support.help.messages.destroy")
 			route.Post("/help/rating", HelpRatingStore).Name("support.help.rating.store")
 		})
 	})
@@ -124,6 +127,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
 		route.Get(path+"/support/chats/{conversation}/messages", MessageIndex).Name(name + "support.chats.messages.index")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
+		route.Delete(path+"/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
@@ -150,9 +154,12 @@ func publicRoutes(route *routing.Router) {
 	route.Get("/support/widget.js", WidgetScript).Name("public.support.widget")
 	route.Middleware(tenancy.ThrottlePerMinute(60, "support-typing")).
 		Post("/support/typing", VisitorTypingStore).Name("public.support.typing.store")
-	route.Middleware(tenancy.ThrottlePerMinute(20, "support-visitor")).Group(func(route *routing.Router) {
+	// An hourly cap too, so a script can't keep up a message every three seconds all day.
+	visitorLimit := tenancy.Throttle{Throttle: tenancy.ThrottlePerMinute(20, "support-visitor").WithLimits(rate.PerHour(200))}
+	route.Middleware(visitorLimit).Group(func(route *routing.Router) {
 		route.Post("/support", VisitorStore).Name("public.support.store")
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")
+		route.Delete("/support/messages/{message}", VisitorMessageDestroy).Name("public.support.messages.destroy")
 		route.Post("/support/rating", VisitorRatingStore).Name("public.support.rating.store")
 	})
 }

@@ -82,6 +82,12 @@ func addReplyToColumn(ctx context.Context) error {
 	})
 }
 
+func addRecalledAtColumn(ctx context.Context) error {
+	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
+		table.Timestamp("recalled_at").Nullable()
+	})
+}
+
 func createBlocksTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_blocks", func(table *schema.Blueprint) {
 		table.ID()

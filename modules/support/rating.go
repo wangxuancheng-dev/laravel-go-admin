@@ -45,7 +45,7 @@ func rateLatest(ctx context.Context, c *Conversation, form RatingForm) error {
 	if c == nil {
 		return errNotRateable
 	}
-	return rate(ctx, c, &form)
+	return saveRating(ctx, c, &form)
 }
 
 func rated(r *web.Request, err error, route string) *web.Response {

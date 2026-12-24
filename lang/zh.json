@@ -203,6 +203,7 @@
     "Member created.": "会员已创建。",
     "Member deleted.": "会员已删除。",
     "Member updated.": "会员已更新。",
+    "Messages can only be recalled within 2 minutes.": "消息发出超过 2 分钟，无法撤回。",
     "Migration": "迁移",
     "Migrations are up to date.": "迁移已是最新。",
     "Move its sub-departments and users elsewhere before deleting it.": "请先移走其子部门和用户，再删除该部门。",
@@ -550,6 +551,7 @@
     "Token revoked.": "令牌已吊销。",
     "Too many attempts. Please try again later.": "尝试过多，请稍后再试。",
     "Too many email requests from this network. Please try again tomorrow.": "该网络今日邮件请求过多，请明天再试。",
+    "Too many files sent. Please try again later.": "发送文件太频繁，请稍后再试。",
     "Too many login attempts. Please try again in :seconds seconds.": {
         "other": "登录尝试次数过多，请在 :seconds 秒后重试。"
     },

@@ -74,6 +74,8 @@ type Message struct {
 	Body           string `json:"body"`
 	// ReplyToID is the earlier message of the chat this one quotes.
 	ReplyToID *int64 `json:"reply_to_id"`
+	// RecalledAt is when its writer took it back, emptying it.
+	RecalledAt *time.Time `json:"recalled_at"`
 	// AttachmentPath is an image on the private disk; Name is the sender's
 	// file name and Type its MIME type, detected from its bytes.
 	AttachmentPath *string   `json:"-"`

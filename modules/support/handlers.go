@@ -28,10 +28,13 @@ type MessageView struct {
 	Translation string `json:"translation"`
 	// AttachmentName is set when the message carries an image, which the
 	// page loads from its own files route.
-	AttachmentName *string   `json:"attachment_name"`
-	AttachmentType *string   `json:"attachment_type"`
-	ReplyTo        *Quote    `json:"reply_to,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
+	AttachmentName *string `json:"attachment_name"`
+	AttachmentType *string `json:"attachment_type"`
+	ReplyTo        *Quote  `json:"reply_to,omitempty"`
+	Recalled       bool    `json:"recalled"`
+	// UserID is the agent who wrote it, for agents only.
+	UserID    *int64    `json:"user_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Quote is the message a reply quotes, cut short, in the reader's language.
@@ -41,6 +44,7 @@ type Quote struct {
 	Body           string  `json:"body"`
 	AttachmentName *string `json:"attachment_name"`
 	AttachmentType *string `json:"attachment_type"`
+	Recalled       bool    `json:"recalled"`
 }
 
 // ThreadView is a conversation with its messages.
@@ -115,7 +119,10 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 		}
 		views[i] = MessageView{
 			ID: m.ID, Sender: m.Sender, Body: body, Translation: translated[m.ID],
-			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, CreatedAt: m.CreatedAt,
+			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, Recalled: m.RecalledAt != nil, CreatedAt: m.CreatedAt,
+		}
+		if notes {
+			views[i].UserID = m.UserID
 		}
 		if m.ReplyToID != nil {
 			if q, ok := quoted[*m.ReplyToID]; ok {
@@ -156,7 +163,7 @@ func quotes(ctx context.Context, messages []Message, language string, notes bool
 		if translated[m.ID] != "" {
 			body = translated[m.ID]
 		}
-		out[m.ID] = Quote{ID: m.ID, Sender: m.Sender, Body: str.Limit(body, 140), AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType}
+		out[m.ID] = Quote{ID: m.ID, Sender: m.Sender, Body: str.Limit(body, 140), AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, Recalled: m.RecalledAt != nil}
 	}
 	return out, nil
 }
@@ -383,7 +390,7 @@ func previews(ctx context.Context, list []Conversation, language string) (map[in
 		ids[i] = c.ID
 	}
 	latest := db.Table("support_messages").SelectRaw("MAX(id)").WhereIn("conversation_id", ids).
-		WhereIn("sender", []string{FromVisitor, FromAgent}).GroupBy("conversation_id")
+		WhereIn("sender", []string{FromVisitor, FromAgent}).WhereNull("recalled_at").GroupBy("conversation_id")
 	messages, err := model.Query[Message]().WhereIn("id", latest).Get(ctx)
 	if err != nil {
 		return nil, err
@@ -434,7 +441,7 @@ func (f *ReplyForm) draft(ctx context.Context, c Conversation, sender string, us
 			quotable = append(quotable, FromNote)
 		}
 		ok, err := model.Query[Message]().WhereEq("id", f.ReplyTo).WhereEq("conversation_id", c.ID).
-			WhereIn("sender", quotable).Exists(ctx)
+			WhereIn("sender", quotable).WhereNull("recalled_at").Exists(ctx)
 		if err != nil {
 			return m, err
 		}

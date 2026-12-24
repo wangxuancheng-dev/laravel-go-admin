@@ -125,6 +125,9 @@ func VisitorMessageStore(r *web.Request) *web.Response {
 	if stop := refuseBlocked(r); stop != nil {
 		return stop
 	}
+	if stop := throttleFiles(r, form, "ip:"+r.IPNetwork()); stop != nil {
+		return stop
+	}
 	m, err := form.draft(r, *c, FromVisitor, nil)
 	if err != nil {
 		return web.Fail(err)

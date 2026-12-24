@@ -129,6 +129,7 @@ export function VisitorChat({
                 historyUrl={`${path}/messages`}
                 mine="visitor"
                 fileUrl={(id) => `${path}/files/${id}`}
+                recallUrl={(m) => (open && m.sender === 'visitor' ? `${path}/messages/${m.id}` : null)}
                 readAt={c.agent_read_at}
                 typing={open && typing}
                 jump={jump}
