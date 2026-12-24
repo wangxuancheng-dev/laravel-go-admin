@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
+	"time"
 
 	"go.laravel.com/ai"
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/clocktz"
 	"app/internal/i18n"
 	"app/internal/module"
 	"app/modules/settings"
@@ -29,6 +33,12 @@ const (
 	keyAIProvider = "support_ai_provider"
 	// keyAgents lists, as JSON user ids, the accounts new chats go to.
 	keyAgents = "support_agents"
+	// keyCapacity caps each agent's open chats; 0 leaves it open.
+	keyCapacity = "support_capacity"
+	// keyIdleMinutes ends chats quiet that long; 0 never does.
+	keyIdleMinutes = "support_idle_minutes"
+	// keyHours holds the business hours, as JSON.
+	keyHours = "support_hours"
 )
 
 const (
@@ -69,14 +79,17 @@ func (l *Link) Rules() validation.Rules {
 // a new chat, or the link a visitor is sent to. With no AIProvider, nothing
 // is translated.
 type Settings struct {
-	Mode       string  `json:"mode"`
-	Strategy   string  `json:"strategy"`
-	Links      []Link  `json:"links"`
-	AIProvider string  `json:"ai_provider"`
-	AIModel    string  `json:"ai_model"`
-	AIBaseURL  string  `json:"ai_base_url"`
-	HasAIKey   bool    `json:"has_ai_key"`
-	Agents     []int64 `json:"agents"`
+	Mode        string  `json:"mode"`
+	Strategy    string  `json:"strategy"`
+	Links       []Link  `json:"links"`
+	AIProvider  string  `json:"ai_provider"`
+	AIModel     string  `json:"ai_model"`
+	AIBaseURL   string  `json:"ai_base_url"`
+	HasAIKey    bool    `json:"has_ai_key"`
+	Agents      []int64 `json:"agents"`
+	Capacity    int     `json:"capacity"`
+	IdleMinutes int     `json:"idle_minutes"`
+	Hours       Hours   `json:"hours"`
 }
 
 func loadSettings(ctx context.Context) (Settings, error) {
@@ -110,6 +123,13 @@ func loadSettings(ctx context.Context) (Settings, error) {
 			return Settings{}, err
 		}
 	}
+	if raw := values[keyHours]; raw != "" {
+		if err := json.Unmarshal([]byte(raw), &s.Hours); err != nil {
+			return Settings{}, err
+		}
+	}
+	s.Capacity, _ = strconv.Atoi(values[keyCapacity])
+	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
 	return s, nil
 }
 
@@ -117,6 +137,7 @@ func (s Settings) changes() map[string]any {
 	return map[string]any{
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
+		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours,
 	}
 }
 
@@ -154,14 +175,17 @@ func translator(ctx context.Context) (target ai.ProviderTarget, ok bool, err err
 // SettingsForm leaves the saved API key alone when AIKey is empty, so the
 // page never has to send it back.
 type SettingsForm struct {
-	Mode       string  `json:"mode"`
-	Strategy   string  `json:"strategy"`
-	Links      []Link  `json:"links"`
-	AIProvider string  `json:"ai_provider"`
-	AIModel    string  `json:"ai_model"`
-	AIBaseURL  string  `json:"ai_base_url"`
-	AIKey      string  `json:"ai_key"`
-	Agents     []int64 `json:"agents"`
+	Mode        string  `json:"mode"`
+	Strategy    string  `json:"strategy"`
+	Links       []Link  `json:"links"`
+	AIProvider  string  `json:"ai_provider"`
+	AIModel     string  `json:"ai_model"`
+	AIBaseURL   string  `json:"ai_base_url"`
+	AIKey       string  `json:"ai_key"`
+	Agents      []int64 `json:"agents"`
+	Capacity    int     `json:"capacity"`
+	IdleMinutes int     `json:"idle_minutes"`
+	Hours       Hours   `json:"hours"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -174,6 +198,11 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.AIBaseURL, rule.When(f.AIProvider == ProviderCompatible, rule.Required), rule.Max(500), rule.URL),
 		rule.Field(&f.AIKey, rule.Max(500)),
 		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff)),
+		rule.Field(&f.Capacity, rule.Min(0), rule.Max(100)),
+		rule.Field(&f.IdleMinutes, rule.Min(0), rule.Max(7*24*60)),
+		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
+		rule.Field(&f.Hours.Start, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
+		rule.Field(&f.Hours.End, rule.When(f.Hours.Enabled, rule.Required), rule.Regex(clockPattern)),
 	)
 }
 
@@ -209,14 +238,21 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 	if err != nil {
 		return err
 	}
+	hours, err := json.Marshal(f.Hours)
+	if err != nil {
+		return err
+	}
 	values := map[string]string{
-		keyMode:       f.Mode,
-		keyStrategy:   f.Strategy,
-		keyLinks:      string(links),
-		keyAgents:     string(agents),
-		keyAIProvider: f.AIProvider,
-		keyAIModel:    f.AIModel,
-		keyAIBaseURL:  f.AIBaseURL,
+		keyCapacity:    strconv.Itoa(f.Capacity),
+		keyIdleMinutes: strconv.Itoa(f.IdleMinutes),
+		keyHours:       string(hours),
+		keyMode:        f.Mode,
+		keyStrategy:    f.Strategy,
+		keyLinks:       string(links),
+		keyAgents:      string(agents),
+		keyAIProvider:  f.AIProvider,
+		keyAIModel:     f.AIModel,
+		keyAIBaseURL:   f.AIBaseURL,
 	}
 	moved := f.AIProvider != before.AIProvider || (f.AIProvider == ProviderCompatible && f.AIBaseURL != before.AIBaseURL)
 	switch {
@@ -285,4 +321,43 @@ var settingsSection = module.Section{
 		}
 		return map[string]any{"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts}, nil
 	},
+}
+
+const clockPattern = `^([01][0-9]|2[0-3]):[0-5][0-9]$`
+
+// Hours are when agents answer, on the workspace's clock: Days are ISO
+// weekdays (1 Monday … 7 Sunday) and Start and End are HH:MM. An End at or
+// before Start runs past midnight into the next day.
+type Hours struct {
+	Enabled bool   `json:"enabled"`
+	Days    []int  `json:"days"`
+	Start   string `json:"start"`
+	End     string `json:"end"`
+}
+
+// Open reports whether now falls within h; always, while h is off.
+func (h Hours) Open(now time.Time, loc *time.Location) bool {
+	if !h.Enabled {
+		return true
+	}
+	now = now.In(loc)
+	at := now.Format("15:04")
+	on := func(t time.Time) bool { return slices.Contains(h.Days, isoWeekday(t)) }
+	if h.Start < h.End {
+		return on(now) && at >= h.Start && at < h.End
+	}
+	return (on(now) && at >= h.Start) || (on(now.AddDate(0, 0, -1)) && at < h.End)
+}
+
+func isoWeekday(t time.Time) int {
+	if t.Weekday() == time.Sunday {
+		return 7
+	}
+	return int(t.Weekday())
+}
+
+// openNow reports whether ctx's console is within its business hours.
+func openNow(ctx context.Context, s Settings) bool {
+	tz, _ := settings.Get(ctx, settings.KeyDefaultTz, "UTC")
+	return s.Hours.Open(date.Now(ctx), clocktz.Parse(tz).Location())
 }

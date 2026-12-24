@@ -7,9 +7,10 @@
 // the agent's languages by the AI provider set in Settings.
 //
 // A signed-in member of a tenant keeps their chats with it across devices,
-// so support depends on the members module. Tenants' users reach the
-// platform's agents from their own console (Help), where the chat is kept in
-// the platform database and names the tenant and user.
+// so support depends on the members module, and on orders to show agents a
+// member's latest orders. Tenants' users reach the platform's agents from
+// their own console (Help), where the chat is kept in the platform database
+// and names the tenant and user.
 package support
 
 import (
@@ -37,6 +38,7 @@ const (
 var Module = module.Module{
 	Name:         "support",
 	Jobs:         []any{Translate{}},
+	Schedule:     scheduledTasks(),
 	SharedPublic: publicRoutes,
 	Channels:     channels,
 	Tenant: module.Console{
@@ -55,6 +57,7 @@ var Module = module.Module{
 			{Name: "2026_12_24_120200_create_support_translations_table", Run: createTranslationsTable},
 			{Name: "2026_12_24_140000_add_attachment_to_support_messages_table", Run: addAttachmentColumns},
 			{Name: "2026_12_24_140100_create_support_quick_replies_table", Run: createQuickRepliesTable},
+			{Name: "2026_12_24_150000_add_insights_to_support_conversations_table", Run: addInsightColumns},
 		},
 		Routes:        tenantRoutes,
 		Sections:      []module.Section{settingsSection},
@@ -74,26 +77,28 @@ var Module = module.Module{
 }
 
 func platformRoutes(route *routing.Router) {
-	deskRoutes(route, "/platform", "platform.")
+	deskRoutes(route, "/platform", "platform.", PermReply)
 }
 
 func tenantRoutes(route *routing.Router) {
-	deskRoutes(route, "", "")
+	deskRoutes(route, "", "", PermTenantReply)
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
 		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
 		route.Middleware(tenancy.ThrottlePerMinute(20, "support-help")).Group(func(route *routing.Router) {
 			route.Post("/help", HelpStore).Name("support.help.store")
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
+			route.Post("/help/rating", HelpRatingStore).Name("support.help.rating.store")
 		})
 	})
 }
 
-// deskRoutes registers a console's agents' desk and support settings under
-// its path and route name prefixes.
-func deskRoutes(route *routing.Router, path, name string) {
+// deskRoutes registers a console's agents' desk, and the stats and support
+// settings for those who run it, under its path and route name prefixes.
+func deskRoutes(route *routing.Router, path, name, manage string) {
 	route.Middleware(deskAccess{}).Group(func(route *routing.Router) {
 		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
+		route.Put(path+"/support/status", StatusUpdate).Name(name + "support.status.update")
 		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
 		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
@@ -103,6 +108,8 @@ func deskRoutes(route *routing.Router, path, name string) {
 		route.Put(path+"/support/replies/{reply}", QuickReplyUpdate).Name(name + "support.replies.update")
 		route.Delete(path+"/support/replies/{reply}", QuickReplyDestroy).Name(name + "support.replies.destroy")
 	})
+	route.Middleware(authz.Permission{Slug: manage}).
+		Get(path+"/support/stats", StatsIndex).Name(name + "support.stats.index")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).
 		Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
 }
@@ -114,6 +121,7 @@ func publicRoutes(route *routing.Router) {
 	route.Middleware(tenancy.ThrottlePerMinute(20, "support-visitor")).Group(func(route *routing.Router) {
 		route.Post("/support", VisitorStore).Name("public.support.store")
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")
+		route.Post("/support/rating", VisitorRatingStore).Name("public.support.rating.store")
 	})
 }
 

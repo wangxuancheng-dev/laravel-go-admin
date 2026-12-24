@@ -42,19 +42,11 @@ func VisitorShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var view *ThreadView
-	if c != nil {
-		if err := markVisitorOnline(r, c.ID); err != nil {
-			return web.Fail(err)
-		}
-		v, err := thread(r, *c, c.VisitorLanguage)
-		if err != nil {
-			return web.Fail(err)
-		}
-		v.Agent = nil
-		view = &v
+	view, err := visitorThread(r, c)
+	if err != nil {
+		return web.Fail(err)
 	}
-	return inertia.Render("public/Support", inertia.Props{"conversation": liveChat(r, view)})
+	return inertia.Render("public/Support", inertia.Props{"open": openNow(r, s), "conversation": liveChat(r, view)})
 }
 
 type StartForm struct {
@@ -62,6 +54,8 @@ type StartForm struct {
 	Email    string `json:"email"`
 	Language string `json:"language"`
 	Body     string `json:"body"`
+	// Page is where the visitor opened support from.
+	Page string `json:"page"`
 }
 
 func (f *StartForm) Rules() validation.Rules {
@@ -70,6 +64,7 @@ func (f *StartForm) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Max(200), rule.Email),
 		rule.Field(&f.Language, rule.Required, rule.Regex(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$`)),
 		rule.Field(&f.Body, rule.Required, rule.Max(2000)),
+		rule.Field(&f.Page, rule.Max(2000)),
 	)
 }
 
@@ -86,7 +81,7 @@ func VisitorStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	in := startInput{Name: form.Name, Email: form.Email, Language: form.Language, Body: form.Body}
+	in := startInput{Name: form.Name, Email: form.Email, Language: form.Language, Body: form.Body}.from(r, form.Page)
 	if m := members.Current(r); m != nil {
 		open, err := memberConversation(r, m.ID, true)
 		if err != nil {
@@ -100,7 +95,7 @@ func VisitorStore(r *web.Request) *web.Response {
 		}
 		in.Name, in.Email, in.RequesterID = m.Name, m.Email, &m.ID
 	}
-	c, err := start(r, in, s.Strategy)
+	c, err := start(r, in, s)
 	if err != nil {
 		return web.Fail(err)
 	}

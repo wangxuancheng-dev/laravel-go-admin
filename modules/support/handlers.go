@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -36,8 +37,13 @@ type ThreadView struct {
 	Messages []MessageView `json:"messages"`
 }
 
-func thread(ctx context.Context, c Conversation, language string) (ThreadView, error) {
-	messages, err := model.Query[Message]().Where("conversation_id", "=", c.ID).OrderBy("id").Get(ctx)
+// thread is c's messages in language; internal notes only for agents.
+func thread(ctx context.Context, c Conversation, language string, notes bool) (ThreadView, error) {
+	q := model.Query[Message]().Where("conversation_id", "=", c.ID)
+	if !notes {
+		q = q.WhereNe("sender", FromNote)
+	}
+	messages, err := q.OrderBy("id").Get(ctx)
 	if err != nil {
 		return ThreadView{}, err
 	}
@@ -55,10 +61,27 @@ func thread(ctx context.Context, c Conversation, language string) (ThreadView, e
 	return ThreadView{Conversation: c, Messages: views}, nil
 }
 
+// visitorThread is c as the visitor sees it, marking them online; nil
+// without a chat.
+func visitorThread(ctx context.Context, c *Conversation) (*ThreadView, error) {
+	if c == nil {
+		return nil, nil
+	}
+	if err := markVisitorOnline(ctx, c.ID); err != nil {
+		return nil, err
+	}
+	v, err := thread(ctx, *c, c.VisitorLanguage, false)
+	if err != nil {
+		return nil, err
+	}
+	v.Agent = nil
+	return &v, nil
+}
+
 // Index is the agents' desk: every open chat. Each load marks the agent
 // online, and the page reloads every few seconds while open.
 func Index(r *web.Request) *web.Response {
-	return desk(r, nil)
+	return desk(r, nil, nil)
 }
 
 // Show is the desk with one chat open, its messages in the agent's language.
@@ -67,20 +90,64 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	view, err := thread(r, c, agentLanguage(r, authz.User(r).ID))
+	view, err := thread(r, c, agentLanguage(r, authz.User(r).ID), true)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return desk(r, &view)
+	about, err := visitorAbout(r, c)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return desk(r, &view, about)
 }
 
-func desk(r *web.Request, selected *ThreadView) *web.Response {
+// DeskFilter narrows the desk's list: open chats unless Status says
+// closed or all, Q matching the visitor's name, email or any message.
+type DeskFilter struct {
+	Status string `json:"status"`
+	Q      string `json:"q"`
+	Agent  int64  `json:"agent"`
+}
+
+func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
+	q := withPeople(ctx).WhereEqIf(f.Agent > 0, "agent_id", f.Agent)
+	switch f.Status {
+	case StatusClosed:
+		q = q.WhereEq("status", StatusClosed)
+	case "all":
+	default:
+		q = q.WhereEq("status", StatusOpen)
+	}
+	if f.Q != "" {
+		said := db.Table("support_messages").
+			WhereColumn("support_messages.conversation_id", "=", "support_conversations.id").
+			WhereNe("sender", FromNote).WhereContains("body", f.Q)
+		q = q.WhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
+			return b.WhereContains("visitor_name", f.Q).
+				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
+					return b.WhereContains("visitor_email", f.Q)
+				}).
+				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] { return b.WhereExists(said) })
+		})
+	}
+	return q.OrderByDesc("last_message_at")
+}
+
+func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	me := authz.User(r)
 	if err := markOnline(r, me.ID); err != nil {
 		return web.Fail(err)
 	}
-	open, err := withPeople(r).Where("status", "=", StatusOpen).
-		OrderByDesc("last_message_at").Limit(200).Get(r)
+	filter, err := r.Query[DeskFilter]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	// shortcut: the newest 200 matches, no paging; page it once a desk keeps more.
+	list, err := filter.Query(r).Limit(200).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	status, err := agentStatus(r, me.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -95,10 +162,14 @@ func desk(r *web.Request, selected *ThreadView) *web.Response {
 	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
 		"quick_replies": replies,
-		"conversations": liveOn(open, desk),
+		"conversations": liveOn(list, desk),
 		"conversation":  liveOn(selected, desk),
+		"about":         about,
 		"agents":        everyone,
 		"me":            me.ID,
+		"my_status":     status,
+		"filter":        filter,
+		"can_manage":    authz.Can(r, replyPermission(r)),
 	})
 }
 
@@ -106,6 +177,8 @@ func desk(r *web.Request, selected *ThreadView) *web.Response {
 type ReplyForm struct {
 	Body string      `json:"body"`
 	File *web.Upload `json:"file"`
+	// Note keeps the message among agents (desk only).
+	Note bool `json:"note"`
 }
 
 func (f *ReplyForm) Rules() validation.Rules {
@@ -134,6 +207,9 @@ func MessageStore(r *web.Request) *web.Response {
 		return stop
 	}
 	me := authz.User(r).ID
+	if form.Note {
+		return note(r, c, form, me)
+	}
 	switch {
 	case c.AgentID == nil:
 		err = assign(r, &c, me, me)
@@ -147,6 +223,18 @@ func MessageStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	m, err := form.draft(r, c, FromAgent, &me)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := post(r, c, m); err != nil {
+		return web.Fail(err)
+	}
+	return backTo(r, c)
+}
+
+// note adds an internal note: any agent may, without taking the chat.
+func note(r *web.Request, c Conversation, form ReplyForm, me int64) *web.Response {
+	m, err := form.draft(r, c, FromNote, &me)
 	if err != nil {
 		return web.Fail(err)
 	}

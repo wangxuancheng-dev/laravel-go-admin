@@ -44,19 +44,13 @@ func HelpShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var view *ThreadView
-	if c != nil {
-		if err := markVisitorOnline(platform, c.ID); err != nil {
-			return web.Fail(err)
-		}
-		v, err := thread(platform, *c, c.VisitorLanguage)
-		if err != nil {
-			return web.Fail(err)
-		}
-		v.Agent = nil
-		view = &v
+	view, err := visitorThread(platform, c)
+	if err != nil {
+		return web.Fail(err)
 	}
-	return inertia.Render("admin/help/Show", inertia.Props{"available": true, "conversation": liveChat(platform, view)})
+	return inertia.Render("admin/help/Show", inertia.Props{
+		"available": true, "open": openNow(platform, s), "conversation": liveChat(platform, view),
+	})
 }
 
 type HelpForm struct {
@@ -96,7 +90,7 @@ func HelpStore(r *web.Request) *web.Response {
 		_, err = start(platform, startInput{
 			Name: who.name, Email: who.email, Language: who.language, Body: form.Body,
 			TenantID: &who.tenantID, RequesterID: &who.userID,
-		}, s.Strategy)
+		}.from(r, r.Header.Get("Referer")), s)
 	}
 	if err != nil {
 		return web.Fail(err)

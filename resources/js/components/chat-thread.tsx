@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { ImagePlus, MessageSquareText, Smile, X } from 'lucide-react';
+import { ImagePlus, MessageSquareText, Smile, Star, X } from 'lucide-react';
 import {
     useEffect,
     useRef,
@@ -12,6 +12,7 @@ import {
 
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -51,7 +52,12 @@ export function ChatThread({
     return (
         <div className="flex flex-col gap-3">
             {messages.map((message) => (
-                <Bubble key={message.id} message={message} own={message.sender === mine} fileUrl={fileUrl} />
+                <Bubble
+                    key={message.id}
+                    message={message}
+                    own={message.sender === mine || message.sender === 'note'}
+                    fileUrl={fileUrl}
+                />
             ))}
             <div ref={end} />
         </div>
@@ -71,6 +77,7 @@ function Bubble({
     const formatDateTime = useFormatDateTime();
     const [original, setOriginal] = useState(false);
     const translated = !own && message.translation !== '';
+    const note = message.sender === 'note';
 
     return (
         <div className={cn('flex max-w-[80%] flex-col gap-1', own ? 'items-end self-end' : 'items-start self-start')}>
@@ -87,15 +94,18 @@ function Bubble({
                 <div
                     className={cn(
                         'rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap',
-                        own
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                            : 'bg-zinc-100 dark:bg-zinc-800',
+                        note
+                            ? 'border border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100'
+                            : own
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                              : 'bg-zinc-100 dark:bg-zinc-800',
                     )}
                 >
                     {translated && !original ? message.translation : message.body}
                 </div>
             ) : null}
             <div className="flex gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                {note ? <span>{t('Internal note')}</span> : null}
                 <span>{formatDateTime(message.created_at)}</span>
                 {translated ? (
                     <button type="button" className="underline" onClick={() => setOriginal(!original)}>
@@ -118,19 +128,26 @@ const imageTypes = 'image/png,image/jpeg,image/gif,image/webp';
 
 /**
  * A message box that posts `body` and an optional image `file` to url. Enter sends, Shift+Enter starts a new line,
- * a pasted image is attached, and with `quickReplies` a leading "/" looks one up by title.
+ * a pasted image is attached, and with `quickReplies` a leading "/" looks one up by title. `notes` offers to send
+ * an internal note agents alone see ("only" when the reader may not reply).
  */
 export function ChatReply({
     url,
     disabled,
     quickReplies,
+    notes,
 }: {
     url: string;
     disabled?: boolean;
     quickReplies?: QuickReply[];
+    notes?: 'toggle' | 'only';
 }) {
     const t = useT();
-    const form = useForm<{ body: string; file: File | null }>({ body: '', file: null });
+    const form = useForm<{ body: string; file: File | null; note: boolean }>({
+        body: '',
+        file: null,
+        note: notes === 'only',
+    });
     const box = useRef<HTMLTextAreaElement>(null);
     const picker = useRef<HTMLInputElement>(null);
     const empty = form.data.body.trim() === '' && form.data.file === null;
@@ -145,7 +162,7 @@ export function ChatReply({
             preserveScroll: true,
             forceFormData: form.data.file !== null,
             onSuccess: () => {
-                form.reset();
+                form.reset('body', 'file');
                 if (picker.current) picker.current.value = '';
             },
         });
@@ -281,7 +298,20 @@ export function ChatReply({
                         </ToolPopover>
                     ) : null}
                 </div>
-                <Button disabled={disabled || form.processing || empty}>{t('Send')}</Button>
+                <div className="flex items-center gap-3">
+                    {notes === 'toggle' ? (
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={form.data.note}
+                                onCheckedChange={(note) => form.setData('note', note === true)}
+                            />
+                            {t('Internal note')}
+                        </label>
+                    ) : null}
+                    <Button disabled={disabled || form.processing || empty}>
+                        {form.data.note ? t('Add note') : t('Send')}
+                    </Button>
+                </div>
             </div>
         </form>
     );
@@ -309,5 +339,75 @@ function ToolPopover({
                 {children}
             </PopoverContent>
         </Popover>
+    );
+}
+
+/**
+ * The foot of a chat that ended: the reader rates it once at rateUrl (stars and an optional comment), then may
+ * start another.
+ */
+export function ChatEnded({ rateUrl, rating, onNew }: { rateUrl: string; rating: number | null; onNew: () => void }) {
+    const t = useT();
+    const form = useForm({ rating: 0, comment: '' });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(rateUrl, { preserveScroll: true });
+    }
+
+    return (
+        <div className="space-y-4 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
+            {rating === null ? (
+                <form className="space-y-2" onSubmit={submit}>
+                    <p>{t('How did we do?')}</p>
+                    <div className="flex gap-1" role="radiogroup" aria-label={t('Rating')}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                            <button
+                                key={n}
+                                type="button"
+                                role="radio"
+                                aria-checked={form.data.rating === n}
+                                aria-label={t('{count} stars', { count: n })}
+                                onClick={() => form.setData('rating', n)}
+                            >
+                                <Star
+                                    className={cn('size-6 text-amber-400', n <= form.data.rating && 'fill-current')}
+                                />
+                            </button>
+                        ))}
+                    </div>
+                    <Textarea
+                        aria-label={t('Comment')}
+                        placeholder={t('Comment (optional)')}
+                        rows={2}
+                        maxLength={1000}
+                        value={form.data.comment}
+                        onChange={(e) => form.setData('comment', e.target.value)}
+                    />
+                    <FieldError message={form.errors.rating ?? form.errors.comment} />
+                    <Button size="sm" disabled={form.processing || form.data.rating === 0}>
+                        {t('Send rating')}
+                    </Button>
+                </form>
+            ) : (
+                <p className="text-zinc-500 dark:text-zinc-400">{t('Thanks for your feedback.')}</p>
+            )}
+            <div className="flex items-center justify-between gap-2">
+                <span className="text-zinc-500 dark:text-zinc-400">{t('This chat has ended.')}</span>
+                <Button variant="outline" onClick={onNew}>
+                    {t('Start a new chat')}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+/** Shown before a chat starts outside business hours. */
+export function OfflineNotice() {
+    const t = useT();
+    return (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            {t("We're away right now. Leave a message and we'll reply when we're back.")}
+        </p>
     );
 }

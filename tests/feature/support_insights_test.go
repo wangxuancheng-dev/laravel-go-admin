@@ -1,0 +1,251 @@
+package feature_test
+
+import (
+	"net/url"
+	"strconv"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"app/models"
+	"app/modules/support"
+)
+
+// ownSupport turns on the workspace's own chat with agents, plus any other
+// settings in extra.
+func ownSupport(t *testing.T, as *laraveltest.Client, agents []models.User, extra url.Values) {
+	t.Helper()
+	values := url.Values{"mode": {"own"}, "strategy": {"sequence"}}
+	for i, a := range agents {
+		values.Set("agents["+strconv.Itoa(i)+"]", strconv.FormatInt(a.ID, 10))
+	}
+	for k, v := range extra {
+		values[k] = v
+	}
+	as.Put("/settings/support", values).AssertRedirect("/settings")
+}
+
+func visit(t *testing.T, client *laraveltest.Client, name, body string) (*laraveltest.Client, support.Conversation) {
+	t.Helper()
+	visitor := client.NewBrowser()
+	visitor.Post("/support", url.Values{"name": {name}, "language": {"en"}, "body": {body}, "page": {"https://shop.example.com/pricing"}}).
+		AssertRedirect("/support")
+	return visitor, onlyChat(t, client, name)
+}
+
+func desk(c support.Conversation) string {
+	return "/support/chats/" + strconv.FormatInt(c.ID, 10)
+}
+
+func TestSupportChatsAreRatedOnceAfterTheyEnd(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	visitor.Post("/support/rating", url.Values{"rating": {"5"}}).AssertInvalid("rating")
+
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi Ann"}}).AssertRedirect(desk(chat))
+	as.Delete(desk(chat)).AssertRedirect("/support/chats")
+	chat = onlyChat(t, client, "Ann")
+	if chat.FirstResponseAt == nil || chat.ClosedAt == nil {
+		t.Fatalf("first response=%v closed=%v", chat.FirstResponseAt, chat.ClosedAt)
+	}
+
+	visitor.Post("/support/rating", url.Values{"rating": {"6"}}).AssertInvalid("rating")
+	visitor.Post("/support/rating", url.Values{"rating": {"4"}, "comment": {"Quick"}}).AssertRedirect("/support")
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": chat.ID, "rating": 4, "rating_comment": "Quick"})
+	visitor.Post("/support/rating", url.Values{"rating": {"1"}}).AssertInvalid("rating")
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": chat.ID, "rating": 4})
+}
+
+func TestSupportNotesStayAmongAgents(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	agent := userWith(t, client, "agent@example.com")
+	ownSupport(t, as, []models.User{agent}, nil)
+	helper := client.ActingAs(&agent)
+	helper.Get("/support/chats").AssertOK()
+
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	helper.Post(desk(chat)+"/messages", url.Values{"body": {"Hi"}}).AssertRedirect(desk(chat))
+	// Anyone at the desk may note, without taking the chat.
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP, be nice"}, "note": {"1"}}).AssertRedirect(desk(chat))
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": chat.ID, "agent_id": agent.ID})
+
+	visitor.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversation.messages", 2).Etc()
+	})
+	helper.Get(desk(chat)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversation.messages", 3).Etc()
+	})
+}
+
+func TestSupportDeskSearchesPastChats(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+
+	_, ann := visit(t, client, "Ann", "Where is my parcel?")
+	visit(t, client, "Bob", "Hello")
+	as.Delete(desk(ann)).AssertRedirect("/support/chats")
+
+	for query, want := range map[string]string{
+		"":                     "Bob",
+		"?status=closed":       "Ann",
+		"?status=all&q=PARCEL": "Ann",
+		"?status=all&q=bob":    "Bob",
+		"?agent=" + strconv.FormatInt(admin.ID, 10): "Bob",
+	} {
+		as.Get("/support/chats" + query).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("conversations", 1).Equals("conversations.0.visitor_name", want).Etc()
+		})
+	}
+}
+
+func TestSupportStatsSumChatsByAgent(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	agent := userWith(t, client, "agent@example.com")
+	ownSupport(t, as, []models.User{agent}, nil)
+	helper := client.ActingAs(&agent)
+	helper.Get("/support/chats").AssertOK()
+
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	visit(t, client, "Bob", "Hi")
+	helper.Post(desk(chat)+"/messages", url.Values{"body": {"Hi Ann"}}).AssertRedirect(desk(chat))
+	helper.Delete(desk(chat)).AssertRedirect("/support/chats")
+	visitor.Post("/support/rating", url.Values{"rating": {"5"}}).AssertRedirect("/support")
+
+	as.Get("/support/stats").AssertOK().AssertInertia("admin/support/Stats").AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("total.chats", 2).Equals("total.closed", 1).Equals("total.rated", 1).Equals("total.rating", 5).
+			Count("agents", 1).Equals("agents.0.name", agent.Name).Equals("agents.0.chats", 2).Etc()
+	})
+	// Agents answer chats; the stats are for whoever runs the desk.
+	helper.Get("/support/stats").AssertForbidden()
+}
+
+func TestSupportOnlyGivesChatsToAvailableAgentsWithRoom(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	agent := userWith(t, client, "agent@example.com")
+	ownSupport(t, as, []models.User{agent}, url.Values{"capacity": {"1"}})
+	helper := client.ActingAs(&agent)
+	helper.Get("/support/chats").AssertOK()
+
+	helper.Put("/support/status", url.Values{"status": {"lunch"}}).AssertInvalid("status")
+	helper.Put("/support/status", url.Values{"status": {support.StatusBusy}}).AssertRedirect("/support/chats")
+	if _, ann := visit(t, client, "Ann", "Hello"); ann.AgentID != nil {
+		t.Fatalf("a busy agent got a chat")
+	}
+
+	helper.Put("/support/status", url.Values{"status": {support.StatusAvailable}})
+	if _, bob := visit(t, client, "Bob", "Hello"); bob.AgentID == nil || *bob.AgentID != agent.ID {
+		t.Fatalf("bob's chat went to %v", bob.AgentID)
+	}
+	if _, cat := visit(t, client, "Cat", "Hello"); cat.AgentID != nil {
+		t.Fatalf("an agent at capacity got a chat")
+	}
+}
+
+func TestSupportWaitsOutsideBusinessHours(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	tomorrow := int(time.Now().UTC().AddDate(0, 0, 1).Weekday())
+	if tomorrow == 0 {
+		tomorrow = 7
+	}
+	ownSupport(t, as, []models.User{admin}, url.Values{
+		"hours[enabled]": {"1"}, "hours[days][0]": {strconv.Itoa(tomorrow)},
+		"hours[start]": {"00:00"}, "hours[end]": {"23:59"},
+	})
+	as.Get("/support/chats").AssertOK()
+
+	client.NewBrowser().Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("open", false).Etc()
+	})
+	if _, ann := visit(t, client, "Ann", "Hello"); ann.AgentID != nil {
+		t.Fatalf("a chat was assigned outside business hours")
+	}
+	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "hours[enabled]": {"1"}, "hours[start]": {"9:00"}}).
+		AssertInvalid("hours.days", "hours.start", "hours.end")
+}
+
+func TestSupportBusinessHoursSpanMidnight(t *testing.T) {
+	t.Parallel()
+	night := support.Hours{Enabled: true, Days: []int{5}, Start: "22:00", End: "02:00"}
+	friday := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC) // a Friday
+	for at, want := range map[string]bool{
+		"21:59": false, "22:00": true, "23:30": true,
+		"+01:59": true, "+02:00": false, // Saturday morning, still Friday's shift
+	} {
+		day := friday
+		if at[0] == '+' {
+			day, at = day.AddDate(0, 0, 1), at[1:]
+		}
+		clock, _ := time.Parse("15:04", at)
+		now := day.Add(time.Duration(clock.Hour())*time.Hour + time.Duration(clock.Minute())*time.Minute)
+		if got := night.Open(now, time.UTC); got != want {
+			t.Errorf("%s: open=%v, want %v", now.Format(time.DateTime), got, want)
+		}
+	}
+	if !(support.Hours{}).Open(friday, time.UTC) {
+		t.Error("without business hours support is always open")
+	}
+}
+
+func TestSupportEndsIdleChats(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, url.Values{"idle_minutes": {"30"}})
+
+	_, ann := visit(t, client, "Ann", "Hello")
+	_, bob := visit(t, client, "Bob", "Hello")
+	if _, err := db.Table("support_conversations").WhereEq("id", ann.ID).
+		Update(client.Context(), db.Values{"last_message_at": time.Now().Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range support.Module.Schedule {
+		if task.Name == "close-idle-support-chats" {
+			if err := task.Run(client.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "status": support.StatusClosed})
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": bob.ID, "status": support.StatusOpen})
+}
+
+func TestSupportDeskShowsWhoIsAsking(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+
+	visitor := client.NewBrowser().WithHeader("User-Agent",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+	visitor.Post("/support", url.Values{"name": {"Ann"}, "language": {"en"}, "body": {"Hi"}, "page": {"https://shop.example.com/cart"}}).
+		AssertRedirect("/support")
+	chat := onlyChat(t, client, "Ann")
+
+	as.Get(desk(chat)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("conversation.visitor_page", "https://shop.example.com/cart").
+			Equals("about.device.browser", "Chrome").Equals("about.device.os", "Windows").Etc()
+	})
+	if n, err := model.Query[support.Conversation]().WhereNotNull("visitor_ip").Count(client.Context()); err != nil || n != 1 {
+		t.Fatalf("visitor ip kept on %d chats, err=%v", n, err)
+	}
+}

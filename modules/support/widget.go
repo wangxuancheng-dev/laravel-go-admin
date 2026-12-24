@@ -23,7 +23,7 @@ const widgetScript = `(function () {
   button.setAttribute('aria-label', label);
   button.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483647;padding:12px 18px;border:0;border-radius:999px;background:#18181b;color:#fff;font:600 14px/1 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
   button.onclick = function () {
-    window.open(url, 'support-chat', 'width=420,height=680,noopener=no').focus();
+    window.open(url + '?from=' + encodeURIComponent(location.href), 'support-chat', 'width=420,height=680,noopener=no').focus();
   };
   (document.body || document.documentElement).appendChild(button);
 })();

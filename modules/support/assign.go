@@ -27,11 +27,37 @@ func markOnline(ctx context.Context, userID int64) error {
 	return tenancy.Cache(ctx).Put(ctx, onlineKey(userID), true, onlineFor)
 }
 
-// Agent is an account Settings name to answer chats.
+// An agent's status says whether they take new chats: an available agent
+// does while their desk is open; a busy or away one doesn't.
+const (
+	StatusAvailable = "available"
+	StatusBusy      = "busy"
+	StatusAway      = "away"
+)
+
+func statusKey(userID int64) string { return "support:status:" + strconv.FormatInt(userID, 10) }
+
+// agentStatus is the status the agent last chose, available until they do.
+func agentStatus(ctx context.Context, userID int64) (string, error) {
+	status, ok, err := tenancy.Cache(ctx).Get[string](ctx, statusKey(userID))
+	if err != nil || !ok {
+		return StatusAvailable, err
+	}
+	return status, nil
+}
+
+func setAgentStatus(ctx context.Context, userID int64, status string) error {
+	return tenancy.Cache(ctx).Put(ctx, statusKey(userID), status, 90*24*time.Hour)
+}
+
+// Agent is an account Settings name to answer chats, with their status and
+// how many open chats they hold.
 type Agent struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Online bool   `json:"online"`
+	Status string `json:"status"`
+	Open   int    `json:"open"`
 }
 
 // staff is the console's live, enabled accounts, or only those in ids.
@@ -54,13 +80,28 @@ func agents(ctx context.Context) ([]Agent, error) {
 	if err != nil {
 		return nil, err
 	}
+	held, err := model.Query[Conversation]().Where("status", "=", StatusOpen).WhereNotNull("agent_id").
+		Pluck[int64](ctx, "agent_id")
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Agent, len(users))
 	for i, u := range users {
 		online, err := tenancy.Cache(ctx).Has(ctx, onlineKey(u.ID))
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Agent{ID: u.ID, Name: u.Name, Online: online}
+		status, err := agentStatus(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		open := 0
+		for _, id := range held {
+			if id == u.ID {
+				open++
+			}
+		}
+		out[i] = Agent{ID: u.ID, Name: u.Name, Online: online, Status: status, Open: open}
 	}
 	return out, nil
 }
@@ -94,23 +135,27 @@ func (deskAccess) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// pickAgent chooses who answers a new chat among the online agents, or nil
-// when none is online and the chat waits for someone to take it.
-func pickAgent(ctx context.Context, strategy string) (*int64, error) {
+// pickAgent chooses who answers a new chat: an agent online and available
+// with room under the console's cap, during business hours. It is nil when
+// there is none, and the chat waits for someone to take it.
+func pickAgent(ctx context.Context, s Settings) (*int64, error) {
+	if !openNow(ctx, s) {
+		return nil, nil
+	}
 	all, err := agents(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var online []Agent
+	var free []Agent
 	for _, a := range all {
-		if a.Online {
-			online = append(online, a)
+		if a.Online && a.Status == StatusAvailable && (s.Capacity == 0 || a.Open < s.Capacity) {
+			free = append(free, a)
 		}
 	}
-	if len(online) == 0 {
+	if len(free) == 0 {
 		return nil, nil
 	}
-	chosen, err := pick(ctx, strategy, "support:next-agent", online)
+	chosen, err := pick(ctx, s.Strategy, "support:next-agent", free)
 	return &chosen.ID, err
 }
 

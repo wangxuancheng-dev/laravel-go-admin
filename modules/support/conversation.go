@@ -12,6 +12,8 @@ const (
 
 	FromVisitor = "visitor"
 	FromAgent   = "agent"
+	// FromNote is an agent's internal note, which the visitor never sees.
+	FromNote = "note"
 )
 
 // Conversation is one visitor's chat. AgentID is empty while it waits for
@@ -19,19 +21,30 @@ const (
 // from their console names the tenant, and RequesterID is that user's id in
 // the tenant's database.
 type Conversation struct {
-	ID              int64          `json:"id"`
-	VisitorName     string         `json:"visitor_name"`
-	VisitorEmail    string         `json:"visitor_email"`
-	VisitorLanguage string         `json:"visitor_language"`
-	AgentID         *int64         `json:"agent_id"`
-	TenantID        *int64         `json:"tenant_id"`
-	RequesterID     *int64         `json:"-"`
-	Status          string         `json:"status"`
-	LastMessageAt   *time.Time     `json:"last_message_at"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
-	Agent           *models.User   `json:"agent,omitzero" model:"belongs_to,foreign_key=agent_id"`
-	Tenant          *models.Tenant `json:"tenant,omitzero" model:"belongs_to"`
+	ID              int64      `json:"id"`
+	VisitorName     string     `json:"visitor_name"`
+	VisitorEmail    string     `json:"visitor_email"`
+	VisitorLanguage string     `json:"visitor_language"`
+	AgentID         *int64     `json:"agent_id"`
+	TenantID        *int64     `json:"tenant_id"`
+	RequesterID     *int64     `json:"-"`
+	Status          string     `json:"status"`
+	LastMessageAt   *time.Time `json:"last_message_at"`
+	// Rating (1–5) and RatingComment are the visitor's verdict once it ended.
+	Rating          *int       `json:"rating"`
+	RatingComment   *string    `json:"rating_comment"`
+	RatedAt         *time.Time `json:"rated_at"`
+	FirstResponseAt *time.Time `json:"first_response_at"`
+	ClosedAt        *time.Time `json:"closed_at"`
+	// VisitorIP, VisitorAgent (the User-Agent) and VisitorPage (the page
+	// they came from) are for agents only.
+	VisitorIP    *string        `json:"visitor_ip"`
+	VisitorAgent *string        `json:"visitor_agent"`
+	VisitorPage  *string        `json:"visitor_page"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	Agent        *models.User   `json:"agent,omitzero" model:"belongs_to,foreign_key=agent_id"`
+	Tenant       *models.Tenant `json:"tenant,omitzero" model:"belongs_to"`
 }
 
 func (Conversation) TableName() string { return "support_conversations" }

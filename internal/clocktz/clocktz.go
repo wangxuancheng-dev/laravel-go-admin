@@ -156,3 +156,7 @@ func exclusiveEnd(t time.Time, prec precision) time.Time {
 		return t.Add(time.Second)
 	}
 }
+
+// Location is z's time zone rules, for wall-clock checks such as business
+// hours.
+func (z Zone) Location() *time.Location { return location(z) }

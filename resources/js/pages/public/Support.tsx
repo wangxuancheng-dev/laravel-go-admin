@@ -1,7 +1,7 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ChatReply, ChatThread, type ChatMessage } from '@/components/chat-thread';
+import { ChatEnded, ChatReply, ChatThread, OfflineNotice, type ChatMessage } from '@/components/chat-thread';
 import { SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
-type Conversation = { id: number; status: string; messages: ChatMessage[] };
+type Conversation = { id: number; status: string; rating: number | null; messages: ChatMessage[] };
 
 type Member = { name: string; email: string };
 
@@ -31,6 +31,12 @@ const languages = [
     { value: 'id', label: 'Bahasa Indonesia' },
 ];
 
+/** Where the visitor opened support from: the widget passes its page, a link leaves a referrer. */
+function fromPage() {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('from') ?? document.referrer;
+}
+
 function browserLanguage() {
     const tag = typeof navigator === 'undefined' ? 'en' : navigator.language;
     const exact = languages.find((l) => l.value.toLowerCase() === tag.toLowerCase());
@@ -38,7 +44,7 @@ function browserLanguage() {
     return (exact ?? base)?.value ?? 'en';
 }
 
-export default function Support({ conversation }: { conversation: Conversation | null }) {
+export default function Support({ open, conversation }: { open: boolean; conversation: Conversation | null }) {
     const { props } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
     const t = useT();
     const [fresh, setFresh] = useState(false);
@@ -59,7 +65,10 @@ export default function Support({ conversation }: { conversation: Conversation |
                     {conversation && !fresh ? (
                         <Chat conversation={conversation} onNew={() => setFresh(true)} />
                     ) : (
-                        <StartForm member={member} onStarted={() => setFresh(false)} />
+                        <>
+                            {open ? null : <OfflineNotice />}
+                            <StartForm member={member} onStarted={() => setFresh(false)} />
+                        </>
                     )}
                 </main>
             </div>
@@ -75,6 +84,7 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
         email: member?.email ?? '',
         language: browserLanguage(),
         body: '',
+        page: fromPage(),
     });
 
     function submit(event: FormEvent) {
@@ -133,7 +143,6 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
 }
 
 function Chat({ conversation, onNew }: { conversation: Conversation; onNew: () => void }) {
-    const t = useT();
     const open = conversation.status === 'open';
 
     return (
@@ -142,12 +151,7 @@ function Chat({ conversation, onNew }: { conversation: Conversation; onNew: () =
             {open ? (
                 <ChatReply url="/support/messages" />
             ) : (
-                <div className="flex items-center justify-between gap-2 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
-                    <span className="text-zinc-500 dark:text-zinc-400">{t('This chat has ended.')}</span>
-                    <Button variant="outline" onClick={onNew}>
-                        {t('Start a new chat')}
-                    </Button>
-                </div>
+                <ChatEnded rateUrl="/support/rating" rating={conversation.rating} onNew={onNew} />
             )}
         </div>
     );

@@ -71,3 +71,21 @@ func createQuickRepliesTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
+
+// addInsightColumns keeps what the desk shows about a chat and what stats
+// count: the visitor's rating, when an agent first answered and when it
+// ended, and where the visitor wrote from.
+func addInsightColumns(ctx context.Context) error {
+	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
+		table.Integer("rating").Nullable()
+		table.Text("rating_comment").Nullable()
+		table.Timestamp("rated_at").Nullable()
+		table.Timestamp("first_response_at").Nullable()
+		table.Timestamp("closed_at").Nullable()
+		table.String("visitor_ip").Nullable()
+		table.String("visitor_agent").Nullable()
+		table.String("visitor_page").Nullable()
+
+		table.Index("created_at")
+	})
+}

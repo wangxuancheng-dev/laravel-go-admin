@@ -3,7 +3,15 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { CopyableSnippet } from '@/components/copy-button';
-import { FieldError, MultiComboboxField, PasswordField, SelectField, TextField } from '@/components/form-fields';
+import {
+    FieldError,
+    IdCheckboxes,
+    MultiComboboxField,
+    PasswordField,
+    SelectField,
+    SwitchField,
+    TextField,
+} from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -20,6 +28,9 @@ type SupportSettings = {
     ai_base_url: string;
     has_ai_key: boolean;
     agents: number[];
+    capacity: number;
+    idle_minutes: number;
+    hours: { enabled: boolean; days: number[] | null; start: string; end: string };
 };
 
 type Account = { id: number; name: string; email: string };
@@ -48,7 +59,13 @@ export default function SupportSettingsForm({
         ai_base_url: support.ai_base_url,
         ai_key: '',
         agents: support.agents,
+        capacity: support.capacity,
+        idle_minutes: support.idle_minutes,
+        hours: { ...support.hours, days: support.hours.days ?? [] },
     });
+    const hours = form.data.hours;
+    const setHours = (next: Partial<typeof hours>) => form.setData('hours', { ...hours, ...next });
+    const days = [t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday'), t('Sunday')];
     const errors = form.errors as Record<string, string | undefined>;
     // The server forgets the key when the provider or its base URL changes.
     const keySaved =
@@ -124,6 +141,79 @@ export default function SupportSettingsForm({
                             onChange={(values) => form.setData('agents', values.map(Number))}
                             error={form.errors.agents}
                         />
+                    ) : null}
+                    {form.data.mode === 'own' ? (
+                        <>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <TextField
+                                    id="support_capacity"
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    label={t('Chats per agent')}
+                                    hint={t('0 for no limit.')}
+                                    disabled={!editable}
+                                    value={String(form.data.capacity)}
+                                    onChange={(e) => form.setData('capacity', Number(e.target.value))}
+                                    error={form.errors.capacity}
+                                />
+                                <TextField
+                                    id="support_idle_minutes"
+                                    type="number"
+                                    min={0}
+                                    max={10080}
+                                    label={t('End idle chats after (minutes)')}
+                                    hint={t('0 to keep them open.')}
+                                    disabled={!editable}
+                                    value={String(form.data.idle_minutes)}
+                                    onChange={(e) => form.setData('idle_minutes', Number(e.target.value))}
+                                    error={form.errors.idle_minutes}
+                                />
+                            </div>
+                            <SwitchField
+                                id="support_hours"
+                                label={t('Business hours')}
+                                description={t(
+                                    "Outside them chats wait for an agent and visitors are told you're away.",
+                                )}
+                                disabled={!editable}
+                                checked={hours.enabled}
+                                onCheckedChange={(enabled) => setHours({ enabled })}
+                            />
+                            {hours.enabled ? (
+                                <div className="space-y-4">
+                                    <IdCheckboxes
+                                        label={t('Days')}
+                                        options={days.map((name, i) => ({ id: i + 1, name }))}
+                                        selected={hours.days ?? []}
+                                        onChange={(next) => setHours({ days: next.toSorted((a, b) => a - b) })}
+                                        error={errors['hours.days']}
+                                    />
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <TextField
+                                            id="support_hours_start"
+                                            type="time"
+                                            label={t('Opens')}
+                                            hint={t('In the workspace time zone.')}
+                                            disabled={!editable}
+                                            value={hours.start}
+                                            onChange={(e) => setHours({ start: e.target.value })}
+                                            error={errors['hours.start']}
+                                        />
+                                        <TextField
+                                            id="support_hours_end"
+                                            type="time"
+                                            label={t('Closes')}
+                                            hint={t('Before the opening time for hours past midnight.')}
+                                            disabled={!editable}
+                                            value={hours.end}
+                                            onChange={(e) => setHours({ end: e.target.value })}
+                                            error={errors['hours.end']}
+                                        />
+                                    </div>
+                                </div>
+                            ) : null}
+                        </>
                     ) : null}
                     {form.data.mode === 'links' ? (
                         <div className="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">

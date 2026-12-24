@@ -9,6 +9,10 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 
 	"app/actions"
 	"app/internal/i18n"
@@ -31,10 +35,26 @@ type startInput struct {
 	// TenantID and RequesterID name the tenant user starting it from their
 	// console; both are nil for a visitor.
 	TenantID, RequesterID *int64
+	// IP, Agent (User-Agent) and Page (where they came from) are kept for
+	// agents; empty is left out.
+	IP, Agent, Page string
 }
 
-func start(ctx context.Context, in startInput, strategy string) (Conversation, error) {
-	agentID, err := pickAgent(ctx, strategy)
+// from records r's address and browser, and the page the visitor came from.
+func (in startInput) from(r *web.Request, page string) startInput {
+	in.IP, in.Agent, in.Page = r.IP(), str.Limit(r.Header.Get("User-Agent"), 250), str.Limit(page, 250)
+	return in
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func start(ctx context.Context, in startInput, s Settings) (Conversation, error) {
+	agentID, err := pickAgent(ctx, s)
 	if err != nil {
 		return Conversation{}, err
 	}
@@ -42,6 +62,7 @@ func start(ctx context.Context, in startInput, strategy string) (Conversation, e
 	c := Conversation{
 		VisitorName: in.Name, VisitorEmail: in.Email, VisitorLanguage: in.Language,
 		TenantID: in.TenantID, RequesterID: in.RequesterID, AgentID: agentID, Status: StatusOpen, LastMessageAt: &now,
+		VisitorIP: optional(in.IP), VisitorAgent: optional(in.Agent), VisitorPage: optional(in.Page),
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		if err := model.Create(tx, &c); err != nil {
@@ -66,12 +87,20 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 	if err := model.Create(ctx, &m); err != nil {
 		return m, err
 	}
-	if _, err := db.Table("support_conversations").WhereEq("id", c.ID).
-		Update(ctx, db.Values{"last_message_at": m.CreatedAt}); err != nil {
-		return m, err
-	}
 	if err := announce(ctx, c.ID); err != nil {
 		return m, err
+	}
+	if m.Sender == FromNote {
+		return m, nil
+	}
+	chat := db.Table("support_conversations").WhereEq("id", c.ID)
+	if _, err := chat.Update(ctx, db.Values{"last_message_at": m.CreatedAt}); err != nil {
+		return m, err
+	}
+	if m.Sender == FromAgent {
+		if _, err := chat.WhereNull("first_response_at").Update(ctx, db.Values{"first_response_at": m.CreatedAt}); err != nil {
+			return m, err
+		}
 	}
 	if err := remindAfterCommit(ctx, c, m); err != nil {
 		return m, err
@@ -137,7 +166,7 @@ func translating(ctx context.Context) bool {
 }
 
 func closeConversation(ctx context.Context, c *Conversation) error {
-	if err := model.Update(ctx, c, db.Values{"status": StatusClosed}); err != nil {
+	if err := model.Update(ctx, c, db.Values{"status": StatusClosed, "closed_at": date.Now(ctx)}); err != nil {
 		return err
 	}
 	return announce(ctx, c.ID)
@@ -190,4 +219,31 @@ func notifyAfterCommit(tx context.Context, c Conversation, agentID int64) error 
 // deskHref is c on its console's desk, as a notice links to it.
 func deskHref(c Conversation) string {
 	return "/support/chats/" + strconv.FormatInt(c.ID, 10)
+}
+
+// rate records the visitor's verdict on c, once it has ended.
+func rate(ctx context.Context, c *Conversation, f *RatingForm) error {
+	if c.Status != StatusClosed || c.Rating != nil {
+		return errNotRateable
+	}
+	values := db.Values{"rating": f.Rating, "rating_comment": optional(f.Comment), "rated_at": date.Now(ctx)}
+	if err := model.Update(ctx, c, values); err != nil {
+		return err
+	}
+	return announce(ctx, c.ID)
+}
+
+var errNotRateable = i18n.NewError("This chat can't be rated.")
+
+// RatingForm is the visitor's verdict on an ended chat.
+type RatingForm struct {
+	Rating  int    `json:"rating"`
+	Comment string `json:"comment"`
+}
+
+func (f *RatingForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Rating, rule.Required, rule.Between(1, 5)),
+		rule.Field(&f.Comment, rule.Max(1000)),
+	)
 }

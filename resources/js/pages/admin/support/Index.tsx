@@ -1,22 +1,26 @@
 import { Link, router } from '@inertiajs/react';
-import { MessageSquareText } from 'lucide-react';
+import { ChartColumn, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 
 import { ChatReply, ChatThread, type ChatMessage, type QuickReply } from '@/components/chat-thread';
+import { Combobox } from '@/components/combobox';
 import { EmptyState } from '@/components/empty-state';
 import { SelectField } from '@/components/form-fields';
+import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
-import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useFormatDateTime, useT, type Translate } from '@/lib/i18n';
+import { useListQuery } from '@/lib/list-query';
 import { cn, useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
 import { QuickRepliesDialog } from './QuickRepliesDialog';
+import { VisitorAbout, type About, type ChatFacts } from './VisitorAbout';
 
-type Conversation = {
+type Conversation = ChatFacts & {
     id: number;
     visitor_name: string;
     visitor_email: string;
@@ -29,37 +33,133 @@ type Conversation = {
     requester_id: number | null;
 };
 
-type Agent = { id: number; name: string; online: boolean };
+type Status = 'available' | 'busy' | 'away';
+
+type Agent = { id: number; name: string; online: boolean; status: Status; open: number };
 
 type Props = {
     conversations: Conversation[];
     conversation: (Conversation & { messages: ChatMessage[] }) | null;
+    about: About | null;
     agents: Agent[];
     me: number;
+    my_status: Status;
+    filter: { status: string; q: string; agent: number };
+    can_manage: boolean;
     quick_replies: QuickReply[];
 };
 
-export default function SupportIndex({ conversations, conversation, agents, me, quick_replies }: Props) {
+function statusLabels(t: Translate): Record<Status, string> {
+    return { available: t('Available'), busy: t('Busy'), away: t('Away') };
+}
+
+export default function SupportIndex({
+    conversations,
+    conversation,
+    about,
+    agents,
+    me,
+    my_status,
+    filter,
+    can_manage,
+    quick_replies,
+}: Props) {
     const t = useT();
+    const base = useBase();
+    const { busy, run } = useVisitLock();
     const [managing, setManaging] = useState(false);
     usePollWhile(true, ['conversations', 'conversation', 'agents'], chatPollInterval);
+    const list = useListQuery(`${base}/support/chats`, {
+        status: filter.status,
+        q: filter.q,
+        agent: filter.agent ? String(filter.agent) : '',
+    });
+    const query = new URLSearchParams(Object.entries(list.values).filter(([, v]) => v) as [string, string][]);
+    const suffix = query.size > 0 ? `?${query}` : '';
+    const labels = statusLabels(t);
 
     return (
         <Page
             title={t('Support')}
             actions={
-                <Button variant="outline" onClick={() => setManaging(true)}>
-                    <MessageSquareText className="size-4" />
-                    {t('Quick replies')}
-                </Button>
+                <div className="flex items-end gap-2">
+                    <div className="w-36">
+                        <SelectField
+                            id="support_status"
+                            label={t('My status')}
+                            value={my_status}
+                            disabled={busy}
+                            onChange={(status) =>
+                                run((opts) =>
+                                    router.put(`${base}/support/status`, { status }, { ...opts, preserveScroll: true }),
+                                )
+                            }
+                            options={Object.entries(labels).map(([value, label]) => ({ value, label }))}
+                        />
+                    </div>
+                    {can_manage ? (
+                        <Button variant="outline" asChild>
+                            <Link href={`${base}/support/stats`}>
+                                <ChartColumn className="size-4" />
+                                {t('Stats')}
+                            </Link>
+                        </Button>
+                    ) : null}
+                    <Button variant="outline" onClick={() => setManaging(true)}>
+                        <MessageSquareText className="size-4" />
+                        {t('Quick replies')}
+                    </Button>
+                </div>
             }
         >
             <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
-            <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+            <ListFilters
+                list={list}
+                search="q"
+                searchPlaceholder={t('Name, email or message')}
+                fields={{
+                    status: { label: t('Status'), display: (v) => (v === 'closed' ? t('Ended') : t('All')) },
+                    agent: {
+                        label: t('Agent'),
+                        display: (v) => agents.find((a) => String(a.id) === v)?.name ?? v,
+                    },
+                }}
+            >
+                <FilterField id="status" label={t('Status')}>
+                    <Combobox
+                        id="status"
+                        className="h-8 min-h-8 w-full sm:w-36"
+                        clearable
+                        placeholder={t('Open')}
+                        options={[
+                            { value: 'closed', label: t('Ended') },
+                            { value: 'all', label: t('All') },
+                        ]}
+                        value={list.values.status}
+                        onChange={(status) => list.set({ status })}
+                    />
+                </FilterField>
+                <FilterField id="agent" label={t('Agent')}>
+                    <Combobox
+                        id="agent"
+                        className="h-8 min-h-8 w-full sm:w-40"
+                        clearable
+                        placeholder={t('Everyone')}
+                        options={agents.map((a) => ({ value: String(a.id), label: a.name }))}
+                        value={list.values.agent}
+                        onChange={(agent) => list.set({ agent })}
+                    />
+                </FilterField>
+            </ListFilters>
+            <div
+                className={cn('mt-4 grid gap-4', about ? 'xl:grid-cols-[20rem_1fr_18rem]' : 'lg:grid-cols-[20rem_1fr]')}
+            >
                 <Card>
                     <CardContent className="p-0">
                         {conversations.length === 0 ? (
-                            <EmptyState title={t('No open chats.')} />
+                            <EmptyState
+                                title={list.active.length > 0 ? t('No matching chats.') : t('No open chats.')}
+                            />
                         ) : (
                             <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
                                 {conversations.map((c) => (
@@ -68,6 +168,7 @@ export default function SupportIndex({ conversations, conversation, agents, me, 
                                         conversation={c}
                                         me={me}
                                         active={c.id === conversation?.id}
+                                        suffix={suffix}
                                     />
                                 ))}
                             </ul>
@@ -83,19 +184,30 @@ export default function SupportIndex({ conversations, conversation, agents, me, 
                         </CardContent>
                     </Card>
                 )}
+                {conversation && about ? <VisitorAbout about={about} chat={conversation} /> : null}
             </div>
         </Page>
     );
 }
 
-function ConversationRow({ conversation: c, me, active }: { conversation: Conversation; me: number; active: boolean }) {
+function ConversationRow({
+    conversation: c,
+    me,
+    active,
+    suffix,
+}: {
+    conversation: Conversation;
+    me: number;
+    active: boolean;
+    suffix: string;
+}) {
     const t = useT();
     const base = useBase();
     const formatDateTime = useFormatDateTime();
     return (
         <li>
             <Link
-                href={`${base}/support/chats/${c.id}`}
+                href={`${base}/support/chats/${c.id}${suffix}`}
                 preserveScroll
                 className={cn(
                     'block px-4 py-3 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-900',
@@ -104,7 +216,9 @@ function ConversationRow({ conversation: c, me, active }: { conversation: Conver
             >
                 <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{c.visitor_name}</span>
-                    {c.agent_id === null ? (
+                    {c.status !== 'open' ? (
+                        <Badge variant="secondary">{t('Ended')}</Badge>
+                    ) : c.agent_id === null ? (
                         <Badge>{t('Waiting')}</Badge>
                     ) : c.agent_id === me ? (
                         <Badge variant="success">{t('Mine')}</Badge>
@@ -140,6 +254,7 @@ function ChatPanel({
 }) {
     const t = useT();
     const base = useBase();
+    const labels = statusLabels(t);
     const { busy, run, confirmThen } = useVisitLock();
     const open = c.status === 'open';
     const mine = c.agent_id === me;
@@ -188,7 +303,9 @@ function ChatPanel({
                                 options={[
                                     ...agents.map((a) => ({
                                         value: String(a.id),
-                                        label: a.online ? a.name : t('{name} (offline)', { name: a.name }),
+                                        label: a.online
+                                            ? `${a.name} · ${labels[a.status]} · ${t('{count} open', { count: a.open })}`
+                                            : t('{name} (offline)', { name: a.name }),
                                     })),
                                     // Someone overseeing the desk may hold a chat without being an agent.
                                     ...(c.agent && !agents.some((a) => a.id === c.agent_id)
@@ -215,11 +332,18 @@ function ChatPanel({
                 </div>
                 {open ? (
                     c.agent_id === null || mine ? (
-                        <ChatReply url={`${base}/support/chats/${c.id}/messages`} quickReplies={quickReplies} />
+                        <ChatReply
+                            url={`${base}/support/chats/${c.id}/messages`}
+                            quickReplies={quickReplies}
+                            notes="toggle"
+                        />
                     ) : (
-                        <Button variant="outline" disabled={busy} onClick={() => handOver(String(me))}>
-                            {t('Take over this chat')}
-                        </Button>
+                        <div className="space-y-2">
+                            <Button variant="outline" disabled={busy} onClick={() => handOver(String(me))}>
+                                {t('Take over this chat')}
+                            </Button>
+                            <ChatReply url={`${base}/support/chats/${c.id}/messages`} notes="only" />
+                        </div>
                     )
                 ) : null}
             </CardContent>

@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ChatReply, ChatThread, type ChatMessage } from '@/components/chat-thread';
+import { ChatEnded, ChatReply, ChatThread, OfflineNotice, type ChatMessage } from '@/components/chat-thread';
 import { EmptyState } from '@/components/empty-state';
 import { TextareaField } from '@/components/form-fields';
 import { Page } from '@/components/page';
@@ -10,13 +10,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 
-type Conversation = { id: number; status: string; messages: ChatMessage[] };
+type Conversation = { id: number; status: string; rating: number | null; messages: ChatMessage[] };
 
 export default function HelpShow({
     available,
+    open: online,
     conversation,
 }: {
     available: boolean;
+    open: boolean;
     conversation: Conversation | null;
 }) {
     const t = useT();
@@ -42,18 +44,18 @@ export default function HelpShow({
                             {open ? (
                                 <ChatReply url="/help/messages" />
                             ) : (
-                                <div className="flex items-center justify-between gap-2 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
-                                    <span className="text-zinc-500 dark:text-zinc-400">
-                                        {t('This chat has ended.')}
-                                    </span>
-                                    <Button variant="outline" onClick={() => setFresh(true)}>
-                                        {t('Start a new chat')}
-                                    </Button>
-                                </div>
+                                <ChatEnded
+                                    rateUrl="/help/rating"
+                                    rating={conversation.rating}
+                                    onNew={() => setFresh(true)}
+                                />
                             )}
                         </>
                     ) : (
-                        <StartForm onStarted={() => setFresh(false)} />
+                        <>
+                            {online ? null : <OfflineNotice />}
+                            <StartForm onStarted={() => setFresh(false)} />
+                        </>
                     )}
                 </CardContent>
             </Card>
