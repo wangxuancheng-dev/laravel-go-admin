@@ -1,6 +1,15 @@
 import { useForm } from '@inertiajs/react';
 import { MessageSquareText, Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
-import { useEffect, useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+    useEffect,
+    useRef,
+    useState,
+    type ClipboardEvent,
+    type DragEvent,
+    type FormEvent,
+    type KeyboardEvent,
+    type ReactNode,
+} from 'react';
 
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -24,7 +33,7 @@ const fileTypes = `${imageTypes},.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv
 
 /**
  * A message box that posts `body` and an optional `file` to url. Enter sends, Shift+Enter starts a new line,
- * a pasted image is attached, and with `quickReplies` a leading "/" looks one up by title. `notes` offers to send
+ * a pasted image or a dropped file is attached, and with `quickReplies` a leading "/" looks one up by title. `notes` offers to send
  * an internal note agents alone see ("only" when the reader may not reply).
  */
 export function ChatReply({
@@ -53,6 +62,7 @@ export function ChatReply({
         note: notes === 'only',
     });
     const box = useRef<HTMLTextAreaElement>(null);
+    const [dragging, setDragging] = useState(false);
     const quoteId = quote?.id;
 
     useEffect(() => {
@@ -95,6 +105,21 @@ export function ChatReply({
         }
     }
 
+    function onDragOver(event: DragEvent<HTMLDivElement>) {
+        if (disabled || !event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        setDragging(true);
+    }
+
+    function onDrop(event: DragEvent<HTMLDivElement>) {
+        setDragging(false);
+        const file = event.dataTransfer.files[0];
+        if (disabled || !file) return;
+        event.preventDefault();
+        form.setData('file', file);
+        box.current?.focus();
+    }
+
     function insert(text: string) {
         const el = box.current;
         const at = el?.selectionStart ?? form.data.body.length;
@@ -109,8 +134,12 @@ export function ChatReply({
     return (
         <form onSubmit={submit}>
             <div
+                onDragOver={onDragOver}
+                onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+                onDrop={onDrop}
                 className={cn(
                     'relative rounded-xl border bg-white shadow-xs transition-colors focus-within:border-zinc-400 dark:bg-zinc-950 dark:focus-within:border-zinc-600',
+                    dragging && 'ring-2 ring-zinc-400 dark:ring-zinc-500',
                     form.data.note
                         ? 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/40'
                         : 'border-zinc-200 dark:border-zinc-800',

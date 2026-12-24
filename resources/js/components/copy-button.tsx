@@ -15,6 +15,21 @@ export function clipboardText(value: string): string {
     }
 }
 
+/** Returns a function that copies text to the clipboard and says with a toast whether it worked. */
+export function useCopy() {
+    const t = useT();
+    return async (value: string) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            toast.success(t('Copied to clipboard.'));
+            return true;
+        } catch {
+            toast.error(t('Could not copy. Select the text and copy it manually.'));
+            return false;
+        }
+    };
+}
+
 /** Copies a secret or link to the clipboard and confirms with a toast. */
 export function CopyButton({
     value,
@@ -28,18 +43,14 @@ export function CopyButton({
     className?: string;
 }) {
     const t = useT();
+    const copyText = useCopy();
     const [copied, setCopied] = useState(false);
     const copyLabel = label ?? t('Copy');
 
     async function copy() {
-        try {
-            await navigator.clipboard.writeText(clipboardText(value));
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-            toast.success(t('Copied to clipboard.'));
-        } catch {
-            toast.error(t('Could not copy. Select the text and copy it manually.'));
-        }
+        if (!(await copyText(clipboardText(value)))) return;
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
     }
 
     const Icon = copied ? Check : Copy;

@@ -1,8 +1,10 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, FileText, Pencil, Reply, Star, Undo2 } from 'lucide-react';
+import { ArrowDown, Copy, FileText, Pencil, Reply, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
+import { MessageMenu, type MessageAction } from '@/components/chat-message-menu';
 import { useConfirm } from '@/components/confirm-dialog';
+import { useCopy } from '@/components/copy-button';
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -330,6 +332,10 @@ export function ChatThread({
     );
 }
 
+// Touch screens never hover: there the same actions open on a long press (MessageMenu).
+const hoverAction =
+    'shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 pointer-coarse:hidden transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
+
 /** One message; `withPrevious` and `withNext` say it sits in a block with its neighbours, which squares the corners it shares with them. */
 function Bubble({
     message,
@@ -369,7 +375,17 @@ function Bubble({
     const [original, setOriginal] = useState(false);
     const [zoom, setZoom] = useState(false);
     const [editing, setEditing] = useState(false);
+    const copy = useCopy();
     const translated = !own && message.translation !== '';
+    const shown = translated && !original ? message.translation : message.body;
+    const actions: MessageAction[] = editing
+        ? []
+        : [
+              ...(onQuote ? [{ label: t('Quote'), icon: Reply, onSelect: onQuote }] : []),
+              ...(shown ? [{ label: t('Copy'), icon: Copy, onSelect: () => void copy(shown) }] : []),
+              ...(editUrl ? [{ label: t('Edit'), icon: Pencil, onSelect: () => setEditing(true) }] : []),
+              ...(onRecall ? [{ label: t('Recall'), icon: Undo2, onSelect: onRecall, destructive: true }] : []),
+          ];
     const quoted = message.reply_to;
     const note = message.sender === 'note';
     const corners = own
@@ -409,7 +425,11 @@ function Bubble({
                 </button>
             ) : null}
             <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
-                <div className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}>
+                <MessageMenu
+                    actions={actions}
+                    align={own ? 'end' : 'start'}
+                    className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}
+                >
                     {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
                         <button type="button" aria-label={t('Preview')} onClick={() => setZoom(true)}>
                             <img
@@ -435,17 +455,17 @@ function Bubble({
                                       : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
                             )}
                         >
-                            {translated && !original ? message.translation : message.body}
+                            {shown}
                         </div>
                     ) : null}
-                </div>
+                </MessageMenu>
                 {onQuote ? (
                     <button
                         type="button"
                         aria-label={t('Quote')}
                         title={t('Quote')}
                         onClick={onQuote}
-                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                        className={hoverAction}
                     >
                         <Reply className="size-3.5" />
                     </button>
@@ -456,7 +476,7 @@ function Bubble({
                         aria-label={t('Edit')}
                         title={t('Edit')}
                         onClick={() => setEditing(true)}
-                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                        className={hoverAction}
                     >
                         <Pencil className="size-3.5" />
                     </button>
@@ -467,7 +487,7 @@ function Bubble({
                         aria-label={recallHint}
                         title={recallHint}
                         onClick={onRecall}
-                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                        className={hoverAction}
                     >
                         <Undo2 className="size-3.5" />
                     </button>
