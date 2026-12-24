@@ -1614,5 +1614,6 @@
     "{name} recalled a message": "{name}撤回了一条消息",
     "Message recalled": "消息已撤回",
     "Allow recalling messages": "允许撤回消息",
-    "Visitors and agents can take back a message they sent, for this long.": "访客和客服在这段时间内可以撤回自己发出的消息。"
+    "Visitors and agents can take back a message they sent, for this long.": "访客和客服在这段时间内可以撤回自己发出的消息。",
+    "Recalling messages": "撤回消息"
 }

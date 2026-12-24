@@ -422,43 +422,47 @@ export function AutomationSection({ form, editable }: Props) {
 export function MessagesSection({ form, editable }: Props) {
     const t = useT();
     return (
-        <Panel title={t('Automatic messages')}>
-            <TextareaField
-                id="support_welcome"
-                label={t('Welcome message')}
-                hint={t('Sent as soon as a chat starts. Leave empty to send none.')}
-                rows={3}
-                maxLength={500}
-                disabled={!editable}
-                value={form.data.welcome}
-                onChange={(e) => form.setData('welcome', e.target.value)}
-                error={form.errors.welcome}
-            />
-            <TextareaField
-                id="support_greeting"
-                label={t('Agent greeting')}
-                hint={t("Sent when an agent joins; :name is the agent's name.")}
-                placeholder={t("Hi, I'm :name. How can I help?")}
-                rows={3}
-                maxLength={500}
-                disabled={!editable}
-                value={form.data.greeting}
-                onChange={(e) => form.setData('greeting', e.target.value)}
-                error={form.errors.greeting}
-            />
-            <ToggleNumber
-                id="support_recall_minutes"
-                label={t('Allow recalling messages')}
-                description={t('Visitors and agents can take back a message they sent, for this long.')}
-                unit={t('minutes')}
-                value={form.data.recall_minutes}
-                start={2}
-                max={1440}
-                disabled={!editable}
-                error={form.errors.recall_minutes}
-                onChange={(value) => form.setData('recall_minutes', value)}
-            />
-        </Panel>
+        <>
+            <Panel title={t('Automatic messages')}>
+                <TextareaField
+                    id="support_welcome"
+                    label={t('Welcome message')}
+                    hint={t('Sent as soon as a chat starts. Leave empty to send none.')}
+                    rows={3}
+                    maxLength={500}
+                    disabled={!editable}
+                    value={form.data.welcome}
+                    onChange={(e) => form.setData('welcome', e.target.value)}
+                    error={form.errors.welcome}
+                />
+                <TextareaField
+                    id="support_greeting"
+                    label={t('Agent greeting')}
+                    hint={t("Sent when an agent joins; :name is the agent's name.")}
+                    placeholder={t("Hi, I'm :name. How can I help?")}
+                    rows={3}
+                    maxLength={500}
+                    disabled={!editable}
+                    value={form.data.greeting}
+                    onChange={(e) => form.setData('greeting', e.target.value)}
+                    error={form.errors.greeting}
+                />
+            </Panel>
+            <Panel title={t('Recalling messages')}>
+                <ToggleNumber
+                    id="support_recall_minutes"
+                    label={t('Allow recalling messages')}
+                    description={t('Visitors and agents can take back a message they sent, for this long.')}
+                    unit={t('minutes')}
+                    value={form.data.recall_minutes}
+                    start={2}
+                    max={1440}
+                    disabled={!editable}
+                    error={form.errors.recall_minutes}
+                    onChange={(value) => form.setData('recall_minutes', value)}
+                />
+            </Panel>
+        </>
     );
 }
 
