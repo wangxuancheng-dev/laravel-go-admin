@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChartColumn, MessageSquareText, MessagesSquare } from 'lucide-react';
+import { ChartColumn, MessageSquareText, MessagesSquare, Settings } from 'lucide-react';
 import { useState } from 'react';
 
 import { type QuickReply } from '@/components/chat-reply';
@@ -16,7 +16,7 @@ import { formatRelative, useLocale, useT } from '@/lib/i18n';
 import { useChime } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
-import { cn, useBase } from '@/lib/utils';
+import { cn, useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
 import { ChatPanel, Initials } from './ChatPanel';
@@ -60,6 +60,7 @@ export default function SupportIndex({
 }: Props) {
     const t = useT();
     const base = useBase();
+    const can = useCan();
     const [managing, setManaging] = useState(false);
     usePollWhile(true, ['conversations', 'previews', 'conversation', 'counts', 'agents'], chatPollInterval);
     const list = useListQuery(`${base}/support/chats`, {
@@ -98,6 +99,13 @@ export default function SupportIndex({
                         <MessageSquareText className="size-4" />
                         {t('Quick replies')}
                     </Button>
+                    {can('settings.view') ? (
+                        <Button variant="outline" size="icon" asChild>
+                            <Link href={`${base}/support/settings`} aria-label={t('Support settings')}>
+                                <Settings className="size-4" />
+                            </Link>
+                        </Button>
+                    ) : null}
                 </div>
             }
         >

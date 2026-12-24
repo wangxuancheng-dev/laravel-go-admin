@@ -26,7 +26,7 @@ func ownSupport(t *testing.T, as *laraveltest.Client, agents []models.User, extr
 	for k, v := range extra {
 		values[k] = v
 	}
-	as.Put("/settings/support", values).AssertRedirect("/settings")
+	as.Put("/support/settings", values).AssertRedirect("/support/settings")
 }
 
 func visit(t *testing.T, client *laraveltest.Client, name, body string) (*laraveltest.Client, support.Conversation) {
@@ -184,7 +184,7 @@ func TestSupportWaitsOutsideBusinessHours(t *testing.T) {
 	if _, ann := visit(t, client, "Ann", "Hello"); ann.AgentID != nil {
 		t.Fatalf("a chat was assigned outside business hours")
 	}
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "hours[enabled]": {"1"}, "hours[start]": {"9:00"}}).
+	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "hours[enabled]": {"1"}, "hours[start]": {"9:00"}}).
 		AssertInvalid("hours.days", "hours.start", "hours.end")
 }
 

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/ai"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
+	"go.laravel.com/inertia"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -18,7 +19,6 @@ import (
 	"app/internal/clocktz"
 	"app/internal/features"
 	"app/internal/i18n"
-	"app/internal/module"
 	"app/internal/quota"
 	"app/modules/settings"
 	"app/oplog"
@@ -362,43 +362,38 @@ func SettingsUpdate(r *web.Request) *web.Response {
 	}
 	oplog.SetChanges(r, before.changes(), after.changes())
 	i18n.Flash(r, "status", "Support settings saved.")
-	return web.RedirectRoute(routeName(r, "settings.edit"))
+	return web.RedirectRoute(routeName(r, "support.settings.edit"))
 }
 
-var settingsSection = module.Section{
-	Page:  "settings",
-	Label: "Support",
-	Props: func(r *web.Request) (any, error) {
-		if !features.Enabled(r, Feature) {
-			return nil, nil
-		}
-		s, err := storedSettings(r)
-		if err != nil {
-			return nil, err
-		}
-		widget, err := urls.Route(r, "public.support.widget")
-		if err != nil {
-			return nil, err
-		}
-		// shortcut: every account is offered at once; page it if consoles grow past a few thousand.
-		users, err := staff(r, nil)
-		if err != nil {
-			return nil, err
-		}
-		blocks, err := recentBlocks(r)
-		if err != nil {
-			return nil, err
-		}
-		accounts := make([]map[string]any, len(users))
-		for i, u := range users {
-			accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
-		}
-		return map[string]any{
-			"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
-			"translation": features.Enabled(r, FeatureAI), "max_agents": quota.Current(r)[LimitAgents],
-			"blocks": blocks,
-		}, nil
-	},
+// SettingsEdit is the console's support settings page, open to those who
+// may see settings; only those who manage them save.
+func SettingsEdit(r *web.Request) *web.Response {
+	s, err := storedSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	widget, err := urls.Route(r, "public.support.widget")
+	if err != nil {
+		return web.Fail(err)
+	}
+	// shortcut: every account is offered at once; page it if consoles grow past a few thousand.
+	users, err := staff(r, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	blocks, err := recentBlocks(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	accounts := make([]map[string]any, len(users))
+	for i, u := range users {
+		accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
+	}
+	return inertia.Render("admin/support/Settings", inertia.Props{
+		"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
+		"translation": features.Enabled(r, FeatureAI), "max_agents": quota.Current(r)[LimitAgents],
+		"blocks": blocks,
+	})
 }
 
 const clockPattern = `^([01][0-9]|2[0-3]):[0-5][0-9]$`

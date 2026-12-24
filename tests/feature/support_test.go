@@ -23,7 +23,7 @@ const supportURL = platformURL + "/support"
 
 func saveSupport(t *testing.T, as *laraveltest.Client, values url.Values) {
 	t.Helper()
-	as.Put(platformURL+"/platform/settings/support", values).AssertRedirect("/platform/settings")
+	as.Put(platformURL+"/platform/support/settings", values).AssertRedirect("/platform/support/settings")
 }
 
 func startChat(visitor *laraveltest.Client, name, language, body string) {
@@ -62,7 +62,7 @@ func TestSupportLinksAreTakenInTurn(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	as := client.ActingAs(&admin)
 
-	as.Put(platformURL+"/platform/settings/support", url.Values{"mode": {"links"}, "strategy": {"sequence"}}).
+	as.Put(platformURL+"/platform/support/settings", url.Values{"mode": {"links"}, "strategy": {"sequence"}}).
 		AssertInvalid("links")
 	saveSupport(t, as, url.Values{
 		"mode": {"links"}, "strategy": {"sequence"},
@@ -196,10 +196,10 @@ func TestSupportTranslationNeedsAKey(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com", tenancyOn)
 	as := client.ActingAs(&admin)
 
-	as.Put(platformURL+"/platform/settings/support", url.Values{
+	as.Put(platformURL+"/platform/support/settings", url.Values{
 		"mode": {"own"}, "strategy": {"random"}, "ai_provider": {"openai"},
 	}).AssertInvalid("ai_key")
-	as.Put(platformURL+"/platform/settings/support", url.Values{
+	as.Put(platformURL+"/platform/support/settings", url.Values{
 		"mode": {"own"}, "strategy": {"random"}, "ai_provider": {support.ProviderCompatible},
 	}).AssertInvalid("ai_base_url")
 	saveSupport(t, as, url.Values{
@@ -282,13 +282,13 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 	as := client.ActingAs(&admin)
 
 	// A workspace may not point translation at an address of its choosing.
-	as.Put("/settings/support", url.Values{
+	as.Put("/support/settings", url.Values{
 		"mode": {"own"}, "strategy": {"random"}, "ai_provider": {"openai_compatible"}, "ai_base_url": {"http://10.0.0.1"},
 	}).AssertInvalid("ai_provider")
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {"999"}}).
+	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {"999"}}).
 		AssertInvalid("agents")
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
-		AssertRedirect("/settings")
+	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/support/settings")
 	as.Get("/support/chats").AssertOK().AssertInertia("admin/support/Index")
 	as.Get("/help").AssertNotFound()
 

@@ -79,7 +79,6 @@ var Module = module.Module{
 			{Name: "2026_12_25_130000_create_support_blocks_table", Run: createBlocksTable},
 		},
 		Routes:        tenantRoutes,
-		Sections:      []module.Section{settingsSection},
 		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
 	},
 	Platform: module.Console{
@@ -90,7 +89,6 @@ var Module = module.Module{
 			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", When: canUseDesk, Section: "Tenants", Order: 214},
 		},
 		Routes:        platformRoutes,
-		Sections:      []module.Section{settingsSection},
 		Notifications: []string{NotifyAssigned, NotifyMessage},
 	},
 }
@@ -136,8 +134,10 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 	})
 	route.Middleware(authz.Permission{Slug: manage}).
 		Get(path+"/support/stats", StatsIndex).Name(name + "support.stats.index")
+	route.Middleware(authz.Permission{Slug: "settings.view"}).
+		Get(path+"/support/settings", SettingsEdit).Name(name + "support.settings.edit")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put(path+"/settings/support", SettingsUpdate).Name(name + "support.settings.update")
+		route.Put(path+"/support/settings", SettingsUpdate).Name(name + "support.settings.update")
 		route.Delete(path+"/support/blocks/{block}", BlockDestroy).Name(name + "support.blocks.destroy")
 	})
 }

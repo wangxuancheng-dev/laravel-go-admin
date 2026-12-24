@@ -21,8 +21,8 @@ func TestSupportRemindsWhoeverIsAway(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
-		AssertRedirect("/settings")
+	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/support/settings")
 	as.Get("/support/chats").AssertOK()
 
 	visitor := client.NewBrowser()
@@ -84,7 +84,7 @@ func TestSupportChatsCarryImagesOnlyTheirSidesCanOpen(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/settings")
+	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/support/settings")
 
 	visitor := client.NewBrowser()
 	visitor.Post("/support", url.Values{"name": {"Ann"}, "language": {"en"}, "body": {"Look"}}).AssertRedirect("/support")
@@ -109,8 +109,8 @@ func TestSupportWidgetScriptOpensTheChat(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
 	client.Get("/support/widget.js").AssertOK().AssertSee("support is off")
-	client.ActingAs(&admin).Put("/settings/support", url.Values{"mode": {"own"}, "strategy": {"random"}}).
-		AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).
+		AssertRedirect("/support/settings")
 	client.Get("/support/widget.js").AssertOK().
 		AssertHeaderContains("Content-Type", "javascript").
 		AssertSee(`/support"`).

@@ -13,7 +13,6 @@ import (
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/support"
-	"app/tests"
 )
 
 func TestSupportAgentsBlockAVisitorUntilLifted(t *testing.T) {
@@ -32,10 +31,10 @@ func TestSupportAgentsBlockAVisitorUntilLifted(t *testing.T) {
 	if err != nil || block.VisitorIP == nil {
 		t.Fatalf("block=%+v err=%v", block, err)
 	}
-	if section, ok := tests.FindSection(as.Get("/settings").AssertOK(), "support"); !ok || len(section["blocks"].([]any)) != 1 {
-		t.Fatalf("settings list blocks %v", section["blocks"])
-	}
-	as.Delete("/support/blocks/" + strconv.FormatInt(block.ID, 10)).AssertRedirect("/settings")
+	as.Get("/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("blocks", 1).Etc()
+	})
+	as.Delete("/support/blocks/" + strconv.FormatInt(block.ID, 10)).AssertRedirect("/support/settings")
 	visitor.Post("/support", start).AssertRedirect("/support")
 }
 

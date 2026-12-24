@@ -7,12 +7,12 @@ import (
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/support"
-	"app/tests"
 )
 
 func TestTenantSupportChatFollowsThePlan(t *testing.T) {
@@ -33,11 +33,9 @@ func TestTenantSupportChatFollowsThePlan(t *testing.T) {
 	// Help, the platform's support, stays.
 	onPlan(t, client, &acme, "free")
 	owner.Get(acmeURL + "/support/chats").AssertForbidden()
-	owner.Put(acmeURL+"/settings/support", agents(1)).AssertForbidden()
+	owner.Put(acmeURL+"/support/settings", agents(1)).AssertForbidden()
 	client.NewBrowser().Get(acmeURL + "/support").AssertNotFound()
-	if _, ok := tests.FindSection(owner.Get(acmeURL+"/settings").AssertOK(), "support"); ok {
-		t.Fatal("settings offer support chat to a plan without it")
-	}
+	owner.Get(acmeURL + "/support/settings").AssertForbidden()
 	owner.Get(acmeURL + "/help").AssertOK()
 
 	// Pro allows a set number of agents, and no AI translation.
@@ -45,22 +43,20 @@ func TestTenantSupportChatFollowsThePlan(t *testing.T) {
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{"pro": {support.LimitAgents: 1}}); err != nil {
 		t.Fatal(err)
 	}
-	owner.Put(acmeURL+"/settings/support", agents(2)).AssertInvalid("agents")
-	owner.Put(acmeURL+"/settings/support", agents(1)).AssertRedirect("/settings")
-	section, ok := tests.FindSection(owner.Get(acmeURL+"/settings").AssertOK(), "support")
-	if !ok || section["translation"] != false || section["max_agents"] != float64(1) {
-		t.Fatalf("support section=%v", section)
-	}
+	owner.Put(acmeURL+"/support/settings", agents(2)).AssertInvalid("agents")
+	owner.Put(acmeURL+"/support/settings", agents(1)).AssertRedirect("/support/settings")
+	owner.Get(acmeURL + "/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("translation", false).Equals("max_agents", 1).Etc()
+	})
 	owner.Get(acmeURL + "/support/chats").AssertOK()
 	client.NewBrowser().Get(acmeURL + "/support").AssertOK()
 
 	// Enterprise translates and has no cap.
 	onPlan(t, client, &acme, "enterprise")
-	owner.Put(acmeURL+"/settings/support", agents(2)).AssertRedirect("/settings")
-	section, _ = tests.FindSection(owner.Get(acmeURL+"/settings").AssertOK(), "support")
-	if section["translation"] != true {
-		t.Fatalf("enterprise should translate: %v", section)
-	}
+	owner.Put(acmeURL+"/support/settings", agents(2)).AssertRedirect("/support/settings")
+	owner.Get(acmeURL + "/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("translation", true).Etc()
+	})
 }
 
 // acmeStaff adds n accounts to acme and returns their ids there.
