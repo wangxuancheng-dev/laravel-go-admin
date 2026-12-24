@@ -220,7 +220,9 @@ export function ChatThread({
                                         {!message.recalled
                                             ? message.body
                                             : ownSide(message.sender) && message.sender !== 'bot'
-                                              ? t('You recalled a message')
+                                              ? mine === 'visitor'
+                                                  ? t('You recalled a message. Agents can still see what it said.')
+                                                  : t('You recalled a message')
                                               : t('{name} recalled a message', {
                                                     name: message.sender === 'visitor' ? t('Visitor') : t('Agent'),
                                                 })}
@@ -265,6 +267,11 @@ export function ChatThread({
                                                 : undefined
                                         }
                                         onRecall={recallFor(message)}
+                                        recallHint={
+                                            mine === 'visitor'
+                                                ? t('Recall: hidden from the chat, agents can still see it')
+                                                : t('Recall')
+                                        }
                                         editsUrl={message.edited ? editsUrl?.(message) : undefined}
                                         editUrl={
                                             (message.body !== '' &&
@@ -325,6 +332,7 @@ function Bubble({
     onShow,
     onQuote,
     onRecall,
+    recallHint,
     editUrl,
     editsUrl,
     receipt,
@@ -334,6 +342,8 @@ function Bubble({
     onShow: (id: number) => void;
     onQuote?: () => void;
     onRecall?: () => void;
+    /** What recalling does, for the button's label. */
+    recallHint: string;
     editUrl?: string;
     editsUrl?: string;
     withPrevious: boolean;
@@ -444,8 +454,8 @@ function Bubble({
                 {onRecall ? (
                     <button
                         type="button"
-                        aria-label={t('Recall')}
-                        title={t('Recall')}
+                        aria-label={recallHint}
+                        title={recallHint}
                         onClick={onRecall}
                         className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >

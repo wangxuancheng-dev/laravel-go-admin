@@ -1623,5 +1623,7 @@
     "Changed {time}": "改于 {time}",
     "Original": "原话",
     "See what was said": "查看原话",
-    "Recalled {time}": "撤回于 {time}"
+    "Recalled {time}": "撤回于 {time}",
+    "You recalled a message. Agents can still see what it said.": "你撤回了一条消息，客服仍可看到原话。",
+    "Recall: hidden from the chat, agents can still see it": "撤回：会话中不再显示，但客服仍可看到"
 }
