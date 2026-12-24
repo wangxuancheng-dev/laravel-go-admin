@@ -48,7 +48,7 @@ var Module = module.Module{
 		},
 		Menus: []module.MenuItem{
 			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Section: "Billing", Order: 724},
-			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Account: true, Order: 930, When: tenancy.Enabled},
+			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Order: 930, When: tenancy.Enabled},
 		},
 		// The platform database gets these tables too: it carries both schemas.
 		Migrations: []db.Migration{
