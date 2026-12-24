@@ -91,6 +91,17 @@ export function ChatThread({
     });
     useLayoutEffect(() => follow(), [last?.id, typing]);
 
+    // The box shrinks as the composer grows (a quote, a file); a reader at the bottom stays there.
+    const keepBottom = useEffectEvent(() => {
+        if (awayAt === null) toBottom();
+    });
+    useEffect(() => {
+        if (!box.current) return;
+        const observer = new ResizeObserver(() => keepBottom());
+        observer.observe(box.current);
+        return () => observer.disconnect();
+    }, []);
+
     useLayoutEffect(() => {
         const el = box.current;
         if (el && heightBefore.current !== null) {
@@ -179,7 +190,9 @@ export function ChatThread({
                                         onShow={show}
                                         onQuote={
                                             onQuote
-                                                ? () =>
+                                                ? () => {
+                                                      setAwayAt(null);
+                                                      toBottom();
                                                       onQuote({
                                                           id: message.id,
                                                           label: senderLabel(message.sender),
@@ -187,7 +200,8 @@ export function ChatThread({
                                                               message.translation ||
                                                               message.body ||
                                                               (message.attachment_name ?? ''),
-                                                      })
+                                                      });
+                                                  }
                                                 : undefined
                                         }
                                         receipt={
