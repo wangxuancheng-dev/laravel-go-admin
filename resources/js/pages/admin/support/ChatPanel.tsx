@@ -5,7 +5,7 @@ import { ArrowRightLeft, Ban, CircleStop, EllipsisVertical, Search } from 'lucid
 
 import { ChatSearch } from '@/components/chat-search';
 import { ChatReply, type QuickReply } from '@/components/chat-reply';
-import { ChatThread, type ChatJump } from '@/components/chat-thread';
+import { ChatThread, type ChatJump, type Quoting } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +45,7 @@ export function ChatPanel({
     const { busy, run, confirmThen } = useVisitLock();
     const [handing, setHanding] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [quote, setQuote] = useState<Quoting | null>(null);
     const [jump, setJump] = useState<ChatJump>();
     const messagesUrl = `${base}/support/chats/${c.id}/messages`;
     const open = c.status === 'open';
@@ -141,6 +142,7 @@ export function ChatPanel({
                 readAt={c.visitor_read_at}
                 typing={open && typing}
                 jump={jump}
+                onQuote={open ? setQuote : undefined}
             />
             {pushed ? (
                 <TypingListener
@@ -154,7 +156,14 @@ export function ChatPanel({
             {open ? (
                 <footer className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
                     {c.agent_id === null || mine ? (
-                        <ChatReply url={messagesUrl} quickReplies={quickReplies} notes="toggle" onTyping={sendTyping} />
+                        <ChatReply
+                            url={messagesUrl}
+                            quickReplies={quickReplies}
+                            notes="toggle"
+                            onTyping={sendTyping}
+                            quote={quote}
+                            onClearQuote={() => setQuote(null)}
+                        />
                     ) : (
                         <>
                             <div className="flex items-center justify-between gap-2 text-sm text-zinc-500 dark:text-zinc-400">
@@ -163,7 +172,12 @@ export function ChatPanel({
                                     {t('Take over this chat')}
                                 </Button>
                             </div>
-                            <ChatReply url={messagesUrl} notes="only" />
+                            <ChatReply
+                                url={messagesUrl}
+                                notes="only"
+                                quote={quote}
+                                onClearQuote={() => setQuote(null)}
+                            />
                         </>
                     )}
                 </footer>

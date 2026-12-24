@@ -172,3 +172,38 @@ func TestSupportChatsPageBackThroughHistoryAndSearchIt(t *testing.T) {
 	visitor.GetJSON("/support/messages?q=needle").AssertOK().AssertJSONCount("messages", 1).
 		AssertJSONPath("messages.0.body", "where is the needle")
 }
+
+func TestSupportRepliesQuoteAMessageOfTheirChat(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+	visitor, chat := visit(t, client, "Ann", "Where is my order?")
+	_, other := visit(t, client, "Bob", "Hello")
+	id := func(c support.Conversation) string {
+		m, err := model.Query[support.Message]().WhereEq("conversation_id", c.ID).WhereEq("sender", support.FromVisitor).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strconv.FormatInt(m.ID, 10)
+	}
+	question := id(chat)
+
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"On its way"}, "reply_to": {question}}).AssertRedirect(desk(chat))
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Wrong chat"}, "reply_to": {id(other)}}).AssertInvalid("body")
+	visitor.GetJSON("/support/messages?q=way").AssertOK().
+		AssertJSONPath("messages.0.reply_to.body", "Where is my order?").
+		AssertJSONPath("messages.0.reply_to.sender", support.FromVisitor)
+
+	// A note may quote a note, but nothing the visitor sees may.
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP customer"}, "note": {"1"}}).AssertRedirect(desk(chat))
+	note, err := model.Query[support.Message]().WhereEq("sender", support.FromNote).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	noteID := strconv.FormatInt(note.ID, 10)
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Agreed"}, "note": {"1"}, "reply_to": {noteID}}).AssertRedirect(desk(chat))
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Leak"}, "reply_to": {noteID}}).AssertInvalid("body")
+	visitor.Post("/support/messages", url.Values{"body": {"Leak"}, "reply_to": {noteID}}).AssertInvalid("body")
+}

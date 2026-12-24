@@ -1,10 +1,11 @@
 import { useForm } from '@inertiajs/react';
 import { MessageSquareText, Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
-import { useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import type { Quoting } from '@/components/chat-thread';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,8 @@ export function ChatReply({
     quickReplies,
     notes,
     onTyping,
+    quote,
+    onClearQuote,
 }: {
     url: string;
     disabled?: boolean;
@@ -39,6 +42,9 @@ export function ChatReply({
     notes?: 'toggle' | 'only';
     /** Called as the reader types a message (not a note). */
     onTyping?: () => void;
+    /** The message the reply quotes, with a way to drop it. */
+    quote?: Quoting | null;
+    onClearQuote?: () => void;
 }) {
     const t = useT();
     const form = useForm<{ body: string; file: File | null; note: boolean }>({
@@ -47,6 +53,11 @@ export function ChatReply({
         note: notes === 'only',
     });
     const box = useRef<HTMLTextAreaElement>(null);
+    const quoteId = quote?.id;
+
+    useEffect(() => {
+        if (quoteId) box.current?.focus();
+    }, [quoteId]);
     const picker = useRef<HTMLInputElement>(null);
     const empty = form.data.body.trim() === '' && form.data.file === null;
     const search = form.data.body.startsWith('/') ? form.data.body.slice(1).toLowerCase() : null;
@@ -56,10 +67,12 @@ export function ChatReply({
     function submit(event?: FormEvent) {
         event?.preventDefault();
         if (empty || form.processing) return;
+        form.transform((data) => ({ ...data, reply_to: quote?.id ?? 0 }));
         form.post(url, {
             preserveScroll: true,
             forceFormData: form.data.file !== null,
             onSuccess: () => {
+                onClearQuote?.();
                 form.reset('body', 'file');
                 if (picker.current) picker.current.value = '';
             },
@@ -129,6 +142,24 @@ export function ChatReply({
                         <ModeTab active={form.data.note} onClick={() => form.setData('note', true)}>
                             {t('Internal note')}
                         </ModeTab>
+                    </div>
+                ) : null}
+                {quote ? (
+                    <div className="mx-3 mt-2 flex items-start gap-2 rounded-md border-l-2 border-zinc-400 bg-zinc-100 px-2.5 py-1.5 text-xs dark:border-zinc-500 dark:bg-zinc-800">
+                        <span className="min-w-0 flex-1">
+                            <span className="block font-medium text-zinc-700 dark:text-zinc-200">
+                                {t('Replying to {name}', { name: quote.label })}
+                            </span>
+                            <span className="block truncate text-zinc-500 dark:text-zinc-400">{quote.text}</span>
+                        </span>
+                        <button
+                            type="button"
+                            aria-label={t('Cancel quote')}
+                            className="rounded p-0.5 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                            onClick={onClearQuote}
+                        >
+                            <X className="size-3.5" />
+                        </button>
                     </div>
                 ) : null}
                 {form.data.file ? (

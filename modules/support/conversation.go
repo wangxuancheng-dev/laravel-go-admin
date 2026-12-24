@@ -72,6 +72,8 @@ type Message struct {
 	Sender         string `json:"sender"`
 	UserID         *int64 `json:"user_id"`
 	Body           string `json:"body"`
+	// ReplyToID is the earlier message of the chat this one quotes.
+	ReplyToID *int64 `json:"reply_to_id"`
 	// AttachmentPath is an image on the private disk; Name is the sender's
 	// file name and Type its MIME type, detected from its bytes.
 	AttachmentPath *string   `json:"-"`

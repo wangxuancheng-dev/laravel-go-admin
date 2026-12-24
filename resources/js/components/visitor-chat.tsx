@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { ChatReply } from '@/components/chat-reply';
 import { ChatSearch } from '@/components/chat-search';
-import { ChatEnded, ChatThread, type ChatJump, type ChatMessage } from '@/components/chat-thread';
+import { ChatEnded, ChatThread, type ChatJump, type ChatMessage, type Quoting } from '@/components/chat-thread';
 import { Button } from '@/components/ui/button';
 import { TypingListener, useChime, useSendTyping, useUnseen } from '@/lib/chat-alerts';
 import { useT } from '@/lib/i18n';
@@ -88,6 +88,7 @@ export function VisitorChat({
     const [typing, setTyping] = useState(false);
     const [searching, setSearching] = useState(false);
     const [jump, setJump] = useState<ChatJump>();
+    const [quote, setQuote] = useState<Quoting | null>(null);
     const sendTyping = useSendTyping(`${path}/typing`);
     const unseen = useUnseen(c.messages.findLast((m) => m.sender !== 'visitor')?.id);
     useChime(unseen);
@@ -131,6 +132,7 @@ export function VisitorChat({
                 readAt={c.agent_read_at}
                 typing={open && typing}
                 jump={jump}
+                onQuote={open ? setQuote : undefined}
             />
             {pushed && c.channel ? (
                 <TypingListener channel={c.channel} visibility="public" id={c.id} from="agent" onTyping={setTyping} />
@@ -144,7 +146,12 @@ export function VisitorChat({
                     </p>
                 ) : null}
                 {open ? (
-                    <ChatReply url={`${path}/messages`} onTyping={sendTyping} />
+                    <ChatReply
+                        url={`${path}/messages`}
+                        onTyping={sendTyping}
+                        quote={quote}
+                        onClearQuote={() => setQuote(null)}
+                    />
                 ) : (
                     <ChatEnded rateUrl={`${path}/rating`} rating={c.rating} onNew={onNew} />
                 )}

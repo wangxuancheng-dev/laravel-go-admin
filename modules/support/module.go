@@ -77,6 +77,7 @@ var Module = module.Module{
 			{Name: "2026_12_25_110000_add_assigned_at_to_support_conversations_table", Run: addAssignedAtColumn},
 			{Name: "2026_12_25_120000_add_read_at_to_support_conversations_table", Run: addReadColumns},
 			{Name: "2026_12_25_130000_create_support_blocks_table", Run: createBlocksTable},
+			{Name: "2026_12_25_140000_add_reply_to_to_support_messages_table", Run: addReplyToColumn},
 		},
 		Routes:        tenantRoutes,
 		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},

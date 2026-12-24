@@ -1605,5 +1605,8 @@
     "Paste this before </body> on every page that should show the button.": "把这段代码放到需要显示按钮的页面 </body> 之前。",
     "Data": "数据",
     "Delete chat files": "自动删除会话文件",
-    "Counted from when the chat ended. The messages stay.": "从会话结束起计算，聊天记录会保留。"
+    "Counted from when the chat ended. The messages stay.": "从会话结束起计算，聊天记录会保留。",
+    "Quote": "引用",
+    "Replying to {name}": "回复 {name}",
+    "Cancel quote": "取消引用"
 }

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -29,7 +30,16 @@ type MessageView struct {
 	// page loads from its own files route.
 	AttachmentName *string   `json:"attachment_name"`
 	AttachmentType *string   `json:"attachment_type"`
+	ReplyTo        *Quote    `json:"reply_to,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
+}
+
+// Quote is the message a reply quotes, cut short, in the reader's language.
+type Quote struct {
+	ID             int64   `json:"id"`
+	Sender         string  `json:"sender"`
+	Body           string  `json:"body"`
+	AttachmentName *string `json:"attachment_name"`
 }
 
 // ThreadView is a conversation with its messages.
@@ -88,6 +98,10 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 	if err != nil {
 		return nil, false, err
 	}
+	quoted, err := quotes(ctx, messages, language, notes)
+	if err != nil {
+		return nil, false, err
+	}
 	views := make([]MessageView, len(messages))
 	for i, m := range messages {
 		body := m.Body
@@ -102,8 +116,48 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 			ID: m.ID, Sender: m.Sender, Body: body, Translation: translated[m.ID],
 			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, CreatedAt: m.CreatedAt,
 		}
+		if m.ReplyToID != nil {
+			if q, ok := quoted[*m.ReplyToID]; ok {
+				views[i].ReplyTo = &q
+			}
+		}
 	}
 	return views, older, nil
+}
+
+// quotes are the messages that messages quote, by id; a reader without
+// notes gets none of the notes.
+func quotes(ctx context.Context, messages []Message, language string, notes bool) (map[int64]Quote, error) {
+	out := map[int64]Quote{}
+	var ids []int64
+	for _, m := range messages {
+		if m.ReplyToID != nil {
+			ids = append(ids, *m.ReplyToID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	q := model.Query[Message]().WhereIn("id", ids)
+	if !notes {
+		q = q.WhereNe("sender", FromNote)
+	}
+	found, err := q.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	translated, err := translations(ctx, found, language)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range found {
+		body := m.Body
+		if translated[m.ID] != "" {
+			body = translated[m.ID]
+		}
+		out[m.ID] = Quote{ID: m.ID, Sender: m.Sender, Body: str.Limit(body, 140), AttachmentName: m.AttachmentName}
+	}
+	return out, nil
 }
 
 // visitorThread is c as the visitor sees it, marking them online; nil
@@ -356,12 +410,15 @@ type ReplyForm struct {
 	File *web.Upload `json:"file"`
 	// Note keeps the message among agents (desk only).
 	Note bool `json:"note"`
+	// ReplyTo is the message of the chat it quotes.
+	ReplyTo int64 `json:"reply_to"`
 }
 
 func (f *ReplyForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Body, rule.When(f.File == nil, rule.Required), rule.Max(2000)),
 		rule.Field(&f.File, rule.File, rule.Max(maxFileKB), rule.Mimes(fileTypes...)),
+		rule.Field(&f.ReplyTo, rule.Min(0)),
 	)
 }
 
@@ -369,6 +426,22 @@ func (f *ReplyForm) Rules() validation.Rules {
 // image stored.
 func (f *ReplyForm) draft(ctx context.Context, c Conversation, sender string, userID *int64) (Message, error) {
 	m := Message{Sender: sender, UserID: userID, Body: f.Body}
+	if f.ReplyTo > 0 {
+		// Only a note may quote a note, so a reply never carries one to the visitor.
+		quotable := []string{FromVisitor, FromAgent, FromBot}
+		if sender == FromNote {
+			quotable = append(quotable, FromNote)
+		}
+		ok, err := model.Query[Message]().WhereEq("id", f.ReplyTo).WhereEq("conversation_id", c.ID).
+			WhereIn("sender", quotable).Exists(ctx)
+		if err != nil {
+			return m, err
+		}
+		if !ok {
+			return m, &web.InputError{Fields: validation.Errors{{Field: "body", Messages: []string{"Quote a message from this chat."}}}}
+		}
+		m.ReplyToID = &f.ReplyTo
+	}
 	return m, attach(ctx, c, &m, f.File)
 }
 

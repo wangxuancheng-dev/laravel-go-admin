@@ -173,6 +173,7 @@ export default function SupportIndex({
                 </aside>
                 {conversation ? (
                     <ChatPanel
+                        key={conversation.id}
                         conversation={conversation}
                         agents={agents}
                         me={me}

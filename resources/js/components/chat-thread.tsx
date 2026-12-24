@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { ArrowDown, FileText, Star } from 'lucide-react';
+import { ArrowDown, FileText, Reply, Star } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { FieldError } from '@/components/form-fields';
@@ -16,8 +16,20 @@ export type ChatMessage = {
     translation: string;
     attachment_name: string | null;
     attachment_type: string | null;
+    /** The earlier message this one quotes, cut short. */
+    reply_to?: { id: number; sender: string; body: string; attachment_name: string | null };
     created_at: string;
 };
+
+/** A message picked to quote in the next reply: who wrote it, and what it said. */
+export type Quoting = { id: number; label: string; text: string };
+
+/** Who wrote a quoted message, as either side reads it. */
+function useSenderLabel() {
+    const t = useT();
+    return (sender: string) =>
+        sender === 'visitor' ? t('Visitor') : sender === 'note' ? t('Internal note') : t('Agent');
+}
 
 /** Where a page asks the thread to scroll: a fresh object each time, so the same message can be jumped to twice. */
 export type ChatJump = { id: number };
@@ -39,6 +51,7 @@ export function ChatThread({
     readAt,
     typing,
     jump,
+    onQuote,
     className,
 }: {
     messages: ChatMessage[];
@@ -49,10 +62,13 @@ export function ChatThread({
     readAt?: string | null;
     typing?: boolean;
     jump?: ChatJump;
+    /** Offers to quote each message in a reply. */
+    onQuote?: (quoting: Quoting) => void;
     className?: string;
 }) {
     const t = useT();
     const days = useChatDays();
+    const senderLabel = useSenderLabel();
     const { all, more, loading, loadOlder, loadUntil } = useChatHistory(messages, hasOlder, historyUrl);
     const box = useRef<HTMLDivElement>(null);
     // The box's height before earlier messages were added above, to keep the reader's place.
@@ -83,7 +99,10 @@ export function ChatThread({
         }
     }, [all[0]?.id]);
 
-    const goTo = useEffectEvent((id: number) => void loadUntil(id).then(() => setFlash(id)));
+    function show(id: number) {
+        void loadUntil(id).then(() => setFlash(id));
+    }
+    const goTo = useEffectEvent(show);
     useEffect(() => {
         if (jump) goTo(jump.id);
     }, [jump]);
@@ -157,6 +176,20 @@ export function ChatThread({
                                         fileUrl={fileUrl}
                                         time={days.time(message.created_at)}
                                         flash={flash === message.id}
+                                        onShow={show}
+                                        onQuote={
+                                            onQuote
+                                                ? () =>
+                                                      onQuote({
+                                                          id: message.id,
+                                                          label: senderLabel(message.sender),
+                                                          text:
+                                                              message.translation ||
+                                                              message.body ||
+                                                              (message.attachment_name ?? ''),
+                                                      })
+                                                : undefined
+                                        }
                                         receipt={
                                             message.id === lastOwn?.id && readAt !== undefined
                                                 ? readAt !== null && readAt >= message.created_at
@@ -207,10 +240,14 @@ function Bubble({
     fileUrl,
     time,
     flash,
+    onShow,
+    onQuote,
     receipt,
 }: {
     message: ChatMessage;
     own: boolean;
+    onShow: (id: number) => void;
+    onQuote?: () => void;
     withPrevious: boolean;
     withNext: boolean;
     time: string;
@@ -220,8 +257,10 @@ function Bubble({
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
+    const senderLabel = useSenderLabel();
     const [original, setOriginal] = useState(false);
     const translated = !own && message.translation !== '';
+    const quoted = message.reply_to;
     const note = message.sender === 'note';
     const corners = own
         ? cn(withPrevious && 'rounded-tr-md', withNext && 'rounded-br-md')
@@ -240,6 +279,16 @@ function Bubble({
             {note && !withPrevious ? (
                 <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{t('Internal note')}</span>
             ) : null}
+            {quoted ? (
+                <button
+                    type="button"
+                    onClick={() => onShow(quoted.id)}
+                    className="max-w-full rounded-lg border-l-2 border-zinc-400 bg-zinc-200/60 px-2.5 py-1 text-left text-xs text-zinc-600 hover:bg-zinc-200 dark:border-zinc-500 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+                >
+                    <span className="font-medium">{senderLabel(quoted.sender)}</span>
+                    <span className="line-clamp-2">{quoted.body || quoted.attachment_name}</span>
+                </button>
+            ) : null}
             {message.attachment_name && message.attachment_type?.startsWith('image/') ? (
                 <a href={fileUrl(message.id)} target="_blank" rel="noreferrer">
                     <img
@@ -252,18 +301,31 @@ function Bubble({
                 <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
             ) : null}
             {message.body !== '' ? (
-                <div
-                    className={cn(
-                        'rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
-                        corners,
-                        note
-                            ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
-                            : own
-                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                              : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
-                    )}
-                >
-                    {translated && !original ? message.translation : message.body}
+                <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
+                    <div
+                        className={cn(
+                            'min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
+                            corners,
+                            note
+                                ? 'border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100'
+                                : own
+                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                                  : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
+                        )}
+                    >
+                        {translated && !original ? message.translation : message.body}
+                    </div>
+                    {onQuote ? (
+                        <button
+                            type="button"
+                            aria-label={t('Quote')}
+                            title={t('Quote')}
+                            onClick={onQuote}
+                            className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                        >
+                            <Reply className="size-3.5" />
+                        </button>
+                    ) : null}
                 </div>
             ) : null}
             {translated || !withNext ? (
