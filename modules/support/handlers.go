@@ -32,6 +32,7 @@ type MessageView struct {
 	AttachmentType *string `json:"attachment_type"`
 	ReplyTo        *Quote  `json:"reply_to,omitempty"`
 	Recalled       bool    `json:"recalled"`
+	Edited         bool    `json:"edited"`
 	// UserID is the agent who wrote it, for agents only.
 	UserID    *int64    `json:"user_id,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -125,7 +126,7 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 		}
 		views[i] = MessageView{
 			ID: m.ID, Sender: m.Sender, Body: body, Translation: translated[m.ID],
-			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, Recalled: m.RecalledAt != nil, CreatedAt: m.CreatedAt,
+			AttachmentName: m.AttachmentName, AttachmentType: m.AttachmentType, Recalled: m.RecalledAt != nil, Edited: m.EditedAt != nil, CreatedAt: m.CreatedAt,
 		}
 		if notes {
 			views[i].UserID = m.UserID

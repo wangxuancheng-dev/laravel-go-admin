@@ -88,6 +88,12 @@ func addRecalledAtColumn(ctx context.Context) error {
 	})
 }
 
+func addEditedAtColumn(ctx context.Context) error {
+	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
+		table.Timestamp("edited_at").Nullable()
+	})
+}
+
 func createBlocksTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_blocks", func(table *schema.Blueprint) {
 		table.ID()

@@ -76,6 +76,8 @@ type Message struct {
 	ReplyToID *int64 `json:"reply_to_id"`
 	// RecalledAt is when its writer took it back, emptying it.
 	RecalledAt *time.Time `json:"recalled_at"`
+	// EditedAt is when its agent last changed its words.
+	EditedAt *time.Time `json:"edited_at"`
 	// AttachmentPath is an image on the private disk; Name is the sender's
 	// file name and Type its MIME type, detected from its bytes.
 	AttachmentPath *string   `json:"-"`

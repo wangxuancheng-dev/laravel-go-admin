@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, FileText, Reply, Star, Undo2 } from 'lucide-react';
+import { ArrowDown, FileText, Pencil, Reply, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { FieldError } from '@/components/form-fields';
@@ -28,6 +28,8 @@ export type ChatMessage = {
     };
     /** Its writer took it back; only a line saying so is left. */
     recalled?: boolean;
+    /** Its agent changed its words after sending. */
+    edited?: boolean;
     /** The agent who wrote it, shown to agents only. */
     user_id?: number;
     created_at: string;
@@ -66,6 +68,7 @@ export function ChatThread({
     onQuote,
     recallUrl,
     recallMinutes = 0,
+    editUrl,
     className,
 }: {
     messages: ChatMessage[];
@@ -82,6 +85,8 @@ export function ChatThread({
     recallUrl?: (message: ChatMessage) => string | null;
     /** How long after sending a message may be recalled; 0 never. */
     recallMinutes?: number;
+    /** Where the reader edits a message of theirs, null for those they can't. */
+    editUrl?: (message: ChatMessage) => string | null;
     className?: string;
 }) {
     const t = useT();
@@ -239,6 +244,7 @@ export function ChatThread({
                                                 : undefined
                                         }
                                         onRecall={recallFor(message)}
+                                        editUrl={(message.body !== '' && editUrl?.(message)) || undefined}
                                         receipt={
                                             message.id === lastOwn?.id && readAt !== undefined
                                                 ? readAt !== null && readAt >= message.created_at
@@ -292,6 +298,7 @@ function Bubble({
     onShow,
     onQuote,
     onRecall,
+    editUrl,
     receipt,
 }: {
     message: ChatMessage;
@@ -299,6 +306,7 @@ function Bubble({
     onShow: (id: number) => void;
     onQuote?: () => void;
     onRecall?: () => void;
+    editUrl?: string;
     withPrevious: boolean;
     withNext: boolean;
     time: string;
@@ -311,6 +319,7 @@ function Bubble({
     const senderLabel = useSenderLabel();
     const [original, setOriginal] = useState(false);
     const [zoom, setZoom] = useState(false);
+    const [editing, setEditing] = useState(false);
     const translated = !own && message.translation !== '';
     const quoted = message.reply_to;
     const note = message.sender === 'note';
@@ -363,7 +372,9 @@ function Bubble({
                     ) : message.attachment_name ? (
                         <FileCard message={message} href={message.attachment_type ? fileUrl(message.id) : null} />
                     ) : null}
-                    {message.body !== '' ? (
+                    {editing && editUrl ? (
+                        <EditBody message={message} url={editUrl} onDone={() => setEditing(false)} />
+                    ) : message.body !== '' ? (
                         <div
                             className={cn(
                                 'min-w-0 rounded-2xl px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap',
@@ -390,6 +401,17 @@ function Bubble({
                         <Reply className="size-3.5" />
                     </button>
                 ) : null}
+                {editUrl && !editing ? (
+                    <button
+                        type="button"
+                        aria-label={t('Edit')}
+                        title={t('Edit')}
+                        onClick={() => setEditing(true)}
+                        className="shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                        <Pencil className="size-3.5" />
+                    </button>
+                ) : null}
                 {onRecall ? (
                     <button
                         type="button"
@@ -408,9 +430,10 @@ function Bubble({
                     onClose={() => setZoom(false)}
                 />
             ) : null}
-            {translated || !withNext ? (
+            {translated || message.edited || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
+                    {message.edited ? <span>{t('(edited)')}</span> : null}
                     {receipt ? <span>· {receipt}</span> : null}
                     {translated ? (
                         <button
@@ -424,6 +447,50 @@ function Bubble({
                 </div>
             ) : null}
         </div>
+    );
+}
+
+/** The agent's own message, its words in a box to change: Enter saves, Escape leaves it as it was. */
+function EditBody({ message, url, onDone }: { message: ChatMessage; url: string; onDone: () => void }) {
+    const t = useT();
+    const form = useForm({ body: message.body });
+    const box = useRef<HTMLFormElement>(null);
+
+    // A block body: Chrome's scrollIntoView returns a promise, which React would take for a clean-up.
+    useEffect(() => {
+        box.current?.scrollIntoView({ block: 'nearest' });
+    }, []);
+
+    function save(e?: FormEvent) {
+        e?.preventDefault();
+        if (form.data.body.trim() === '' || form.processing) return;
+        form.put(url, { preserveScroll: true, preserveState: true, onSuccess: onDone });
+    }
+
+    return (
+        <form ref={box} onSubmit={save} className="flex w-80 max-w-full flex-col gap-1.5">
+            <Textarea
+                autoFocus
+                aria-label={t('Message')}
+                rows={3}
+                maxLength={2000}
+                value={form.data.body}
+                onChange={(e) => form.setData('body', e.target.value)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Escape') onDone();
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) save(e);
+                }}
+            />
+            <FieldError message={form.errors.body} />
+            <div className="flex justify-end gap-1.5">
+                <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+                    {t('Cancel')}
+                </Button>
+                <Button type="submit" size="sm" disabled={form.processing || form.data.body.trim() === ''}>
+                    {t('Save')}
+                </Button>
+            </div>
+        </form>
     );
 }
 

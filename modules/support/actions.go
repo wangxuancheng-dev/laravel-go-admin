@@ -124,6 +124,12 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 	if err := remindAfterCommit(ctx, c, m); err != nil {
 		return m, err
 	}
+	return m, translateLater(ctx, c, m)
+}
+
+// translateLater queues m's translation for the other side of c, when they
+// read another language and a provider is set.
+func translateLater(ctx context.Context, c Conversation, m Message) error {
 	from, to := c.VisitorLanguage, ""
 	switch {
 	case m.Sender == FromAgent:
@@ -131,10 +137,10 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 	case c.AgentID != nil:
 		to = agentLanguage(ctx, *c.AgentID)
 	}
-	if m.Body == "" || to == "" || sameLanguage(from, to) || !translating(ctx) {
-		return m, nil
+	if m.Sender == FromNote || m.Body == "" || to == "" || sameLanguage(from, to) || !translating(ctx) {
+		return nil
 	}
-	return m, translateAfterCommit(ctx, Translate{MessageID: m.ID, Language: to})
+	return translateAfterCommit(ctx, Translate{MessageID: m.ID, Language: to})
 }
 
 // assign hands c to agentID, who has the chat's latest visitor messages

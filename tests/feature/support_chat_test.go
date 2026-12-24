@@ -241,10 +241,10 @@ func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
 	reply := sent(support.FromAgent)
 
 	// Neither side takes back the other's words.
-	visitor.Delete("/support/messages/"+reply).AssertNotFound()
-	as.Delete(desk(chat)+"/messages/"+mistake).AssertNotFound()
+	visitor.Delete("/support/messages/" + reply).AssertNotFound()
+	as.Delete(desk(chat) + "/messages/" + mistake).AssertNotFound()
 
-	visitor.Delete("/support/messages/"+mistake).AssertRedirect("/support")
+	visitor.Delete("/support/messages/" + mistake).AssertRedirect("/support")
 	as.GetJSON(desk(chat)+"/messages?q=hunter2").AssertOK().AssertJSONCount("messages", 0)
 	visitor.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Where[[]any]("conversation.messages", func(ms []any) bool {
@@ -268,4 +268,32 @@ func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
 	visitor.Post("/support/messages", url.Values{"body": {"Keep me"}}).AssertRedirect("/support")
 	visitor.Delete("/support/messages/"+sent(support.FromVisitor)).AssertRedirect("/support").
 		AssertFlash("error", "Messages can't be recalled.")
+}
+
+func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	other := userWith(t, client, "agent@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin, other}, nil)
+	as.Get("/support/chats").AssertOK()
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Your order shipped on Mondya"}}).AssertRedirect(desk(chat))
+	m, err := model.Query[support.Message]().WhereEq("sender", support.FromAgent).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(client.Context(), &support.Translation{MessageID: m.ID, Language: "en", Body: "stale"}); err != nil {
+		t.Fatal(err)
+	}
+	edit := desk(chat) + "/messages/" + strconv.FormatInt(m.ID, 10)
+
+	as.Put(edit, url.Values{"body": {""}}).AssertInvalid("body")
+	client.ActingAs(&other).Put(edit, url.Values{"body": {"Hijacked"}}).AssertNotFound()
+	as.Put(edit, url.Values{"body": {"Your order shipped on Monday"}}).AssertRedirect(desk(chat))
+
+	visitor.GetJSON("/support/messages?q=Monday").AssertOK().
+		AssertJSONPath("messages.0.body", "Your order shipped on Monday").
+		AssertJSONPath("messages.0.edited", true).
+		AssertJSONPath("messages.0.translation", "")
 }

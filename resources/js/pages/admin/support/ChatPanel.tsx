@@ -5,7 +5,7 @@ import { ArrowRightLeft, Ban, CircleStop, EllipsisVertical, Search } from 'lucid
 
 import { ChatSearch } from '@/components/chat-search';
 import { ChatReply, type QuickReply } from '@/components/chat-reply';
-import { ChatThread, type ChatJump, type Quoting } from '@/components/chat-thread';
+import { ChatThread, type ChatJump, type ChatMessage, type Quoting } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,6 +48,9 @@ export function ChatPanel({
     const [quote, setQuote] = useState<Quoting | null>(null);
     const [jump, setJump] = useState<ChatJump>();
     const messagesUrl = `${base}/support/chats/${c.id}/messages`;
+    // The agent's own messages and notes, which they may recall or edit while the chat is open.
+    const ownMessageUrl = (m: ChatMessage) =>
+        open && m.user_id === me && (m.sender === 'agent' || m.sender === 'note') ? `${messagesUrl}/${m.id}` : null;
     const open = c.status === 'open';
     const mine = c.agent_id === me;
 
@@ -140,11 +143,8 @@ export function ChatPanel({
                 mine="agent"
                 fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
                 recallMinutes={c.recall_minutes}
-                recallUrl={(m) =>
-                    open && m.user_id === me && (m.sender === 'agent' || m.sender === 'note')
-                        ? `${base}/support/chats/${c.id}/messages/${m.id}`
-                        : null
-                }
+                recallUrl={ownMessageUrl}
+                editUrl={ownMessageUrl}
                 readAt={c.visitor_read_at}
                 typing={open && typing}
                 jump={jump}
