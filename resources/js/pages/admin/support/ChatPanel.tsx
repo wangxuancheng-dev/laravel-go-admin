@@ -139,6 +139,7 @@ export function ChatPanel({
                 historyUrl={messagesUrl}
                 mine="agent"
                 fileUrl={(id) => `${base}/support/chats/${c.id}/files/${id}`}
+                recallMinutes={c.recall_minutes}
                 recallUrl={(m) =>
                     open && m.user_id === me && (m.sender === 'agent' || m.sender === 'note')
                         ? `${base}/support/chats/${c.id}/messages/${m.id}`

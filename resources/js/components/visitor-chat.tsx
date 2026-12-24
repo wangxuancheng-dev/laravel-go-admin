@@ -18,6 +18,7 @@ export type VisitorConversation = {
     agent_read_at: string | null;
     queue_position: number;
     has_older: boolean;
+    recall_minutes: number;
     channel?: string;
     messages: ChatMessage[];
 };
@@ -129,6 +130,7 @@ export function VisitorChat({
                 historyUrl={`${path}/messages`}
                 mine="visitor"
                 fileUrl={(id) => `${path}/files/${id}`}
+                recallMinutes={c.recall_minutes}
                 recallUrl={(m) => (open && m.sender === 'visitor' ? `${path}/messages/${m.id}` : null)}
                 readAt={c.agent_read_at}
                 typing={open && typing}

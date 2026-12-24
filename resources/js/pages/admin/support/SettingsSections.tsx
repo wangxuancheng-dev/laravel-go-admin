@@ -38,6 +38,7 @@ export type SupportSettings = {
     welcome: string;
     greeting: string;
     file_days: number;
+    recall_minutes: number;
     hours: { enabled: boolean; days: number[] | null; start: string; end: string };
 };
 
@@ -444,6 +445,18 @@ export function MessagesSection({ form, editable }: Props) {
                 value={form.data.greeting}
                 onChange={(e) => form.setData('greeting', e.target.value)}
                 error={form.errors.greeting}
+            />
+            <ToggleNumber
+                id="support_recall_minutes"
+                label={t('Allow recalling messages')}
+                description={t('Visitors and agents can take back a message they sent, for this long.')}
+                unit={t('minutes')}
+                value={form.data.recall_minutes}
+                start={2}
+                max={1440}
+                disabled={!editable}
+                error={form.errors.recall_minutes}
+                onChange={(value) => form.setData('recall_minutes', value)}
             />
         </Panel>
     );

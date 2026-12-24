@@ -65,6 +65,7 @@ export function ChatThread({
     jump,
     onQuote,
     recallUrl,
+    recallMinutes = 0,
     className,
 }: {
     messages: ChatMessage[];
@@ -79,6 +80,8 @@ export function ChatThread({
     onQuote?: (quoting: Quoting) => void;
     /** Where the reader recalls a message of theirs, null for others' messages. */
     recallUrl?: (message: ChatMessage) => string | null;
+    /** How long after sending a message may be recalled; 0 never. */
+    recallMinutes?: number;
     className?: string;
 }) {
     const t = useT();
@@ -125,10 +128,10 @@ export function ChatThread({
         }
     }, [all[0]?.id]);
 
-    // Recalling is offered for the reader's own messages within the two minutes the server allows.
+    // Recalling is offered for the reader's own messages within the time the server allows.
     function recallFor(message: ChatMessage) {
         const url = recallUrl?.(message);
-        if (!url || Date.now() - new Date(message.created_at).getTime() > 2 * 60_000) return undefined;
+        if (!url || Date.now() - new Date(message.created_at).getTime() > recallMinutes * 60_000) return undefined;
         return () => router.delete(url, { preserveScroll: true, preserveState: true });
     }
 

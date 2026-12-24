@@ -56,6 +56,8 @@ type ThreadView struct {
 	QueuePosition int `json:"queue_position"`
 	// HasOlder tells the page there are messages before the first it has.
 	HasOlder bool `json:"has_older"`
+	// RecallMinutes is how long its writers may take a message back; 0 never.
+	RecallMinutes int `json:"recall_minutes"`
 	// Channel is the public channel the visitor hears the agent typing on.
 	Channel string `json:"channel,omitempty"`
 }
@@ -68,7 +70,11 @@ const pageSize = 50
 // for agents.
 func thread(ctx context.Context, c Conversation, language string, notes bool) (ThreadView, error) {
 	messages, older, err := messagePage(ctx, c, language, notes, HistoryQuery{})
-	return ThreadView{Conversation: c, Messages: messages, HasOlder: older}, err
+	if err != nil {
+		return ThreadView{}, err
+	}
+	s, err := loadSettings(ctx)
+	return ThreadView{Conversation: c, Messages: messages, HasOlder: older, RecallMinutes: s.RecallMinutes}, err
 }
 
 // messagePage is the pageSize latest messages of c that page asks for,

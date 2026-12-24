@@ -25,7 +25,7 @@ type Section = 'reception' | 'automation' | 'messages' | 'translation' | 'websit
 const fieldSections: [RegExp, Section][] = [
     [/^(mode|strategy|links|agents|capacity)/, 'reception'],
     [/^(idle_minutes|reassign_minutes|hours)/, 'automation'],
-    [/^(welcome|greeting)/, 'messages'],
+    [/^(welcome|greeting|recall_minutes)/, 'messages'],
     [/^ai_/, 'translation'],
     [/^file_days/, 'website'],
 ];

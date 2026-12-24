@@ -18,7 +18,7 @@ export type Conversation = ChatFacts & {
     requester_id: number | null;
 };
 
-export type Thread = Conversation & { messages: ChatMessage[]; has_older: boolean };
+export type Thread = Conversation & { messages: ChatMessage[]; has_older: boolean; recall_minutes: number };
 
 export type Status = 'available' | 'busy' | 'offline';
 

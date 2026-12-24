@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"go.laravel.com/date"
@@ -16,15 +17,18 @@ import (
 	"app/internal/tenancy"
 )
 
-// recallWindow is how long after sending a message its writer may take it back.
-const recallWindow = 2 * time.Minute
-
-var errRecallTooLate = i18n.NewError("Messages can only be recalled within 2 minutes.")
-
 // recall takes back message id of c, found among senders (and userID's
-// when given): its words, translations and file go; the message stays as a
-// line saying it was recalled.
+// when given), within Settings' recall time: its words, translations and
+// file go; the message stays as a line saying it was recalled. Too late
+// returns an *i18n.Error.
 func recall(ctx context.Context, c Conversation, id int64, senders []string, userID *int64) error {
+	s, err := loadSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if s.RecallMinutes == 0 {
+		return i18n.NewError("Messages can't be recalled.")
+	}
 	q := model.Query[Message]().WhereEq("conversation_id", c.ID).WhereIn("sender", senders).WhereNull("recalled_at")
 	if userID != nil {
 		q = q.WhereEq("user_id", *userID)
@@ -33,8 +37,8 @@ func recall(ctx context.Context, c Conversation, id int64, senders []string, use
 	if err != nil {
 		return err
 	}
-	if date.Now(ctx).Sub(m.CreatedAt) > recallWindow {
-		return errRecallTooLate
+	if date.Now(ctx).Sub(m.CreatedAt) > time.Duration(s.RecallMinutes)*time.Minute {
+		return i18n.NewError("Messages can only be recalled within :minutes minutes.", "minutes", strconv.Itoa(s.RecallMinutes))
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
@@ -55,7 +59,8 @@ func recall(ctx context.Context, c Conversation, id int64, senders []string, use
 // recalled answers a recall: back to the chat, with the reason when it was
 // too late.
 func recalled(r *web.Request, err error, back *web.Response) *web.Response {
-	if errors.Is(err, errRecallTooLate) {
+	var refused *i18n.Error
+	if errors.As(err, &refused) {
 		i18n.FlashText(r, "error", i18n.TextOf(err))
 		return back
 	}

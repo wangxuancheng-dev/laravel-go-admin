@@ -262,4 +262,10 @@ func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
 	if _, err := model.Query[support.Message]().WhereEq("body", "Hi Ann").First(client.Context()); err != nil {
 		t.Fatalf("a late recall should keep the reply: %v", err)
 	}
+
+	// Settings may turn recalling off.
+	ownSupport(t, as, []models.User{admin}, url.Values{"recall_minutes": {"0"}})
+	visitor.Post("/support/messages", url.Values{"body": {"Keep me"}}).AssertRedirect("/support")
+	visitor.Delete("/support/messages/"+sent(support.FromVisitor)).AssertRedirect("/support").
+		AssertFlash("error", "Messages can't be recalled.")
 }

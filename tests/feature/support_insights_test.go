@@ -19,7 +19,7 @@ import (
 // settings in extra.
 func ownSupport(t *testing.T, as *laraveltest.Client, agents []models.User, extra url.Values) {
 	t.Helper()
-	values := url.Values{"mode": {"own"}, "strategy": {"sequence"}}
+	values := url.Values{"mode": {"own"}, "strategy": {"sequence"}, "recall_minutes": {"2"}}
 	for i, a := range agents {
 		values.Set("agents["+strconv.Itoa(i)+"]", strconv.FormatInt(a.ID, 10))
 	}
