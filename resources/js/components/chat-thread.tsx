@@ -224,6 +224,16 @@ export function ChatThread({
                                               : t('{name} recalled a message', {
                                                     name: message.sender === 'visitor' ? t('Visitor') : t('Agent'),
                                                 })}
+                                        {message.recalled && editsUrl ? (
+                                            <>
+                                                {' · '}
+                                                <EditedMark
+                                                    url={editsUrl(message)}
+                                                    label={t('See what was said')}
+                                                    recalled
+                                                />
+                                            </>
+                                        ) : null}
                                     </p>
                                 ) : (
                                     <Bubble
@@ -452,7 +462,7 @@ function Bubble({
             {translated || message.edited || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
-                    {message.edited ? <EditedMark url={editsUrl} /> : null}
+                    {message.edited ? <EditedMark url={editsUrl} label={t('(edited)')} /> : null}
                     {receipt ? <span>· {receipt}</span> : null}
                     {translated ? (
                         <button
@@ -471,12 +481,15 @@ function Bubble({
 
 type MessageEdit = { id: number; body: string; created_at: string };
 
-/** "(edited)", opening the message's earlier words, oldest first, when `url` lists them. */
-function EditedMark({ url }: { url?: string }) {
+/**
+ * `label`, opening the message's earlier words, oldest first, when `url` lists them. A recalled message's last
+ * version is what it said when recalled.
+ */
+function EditedMark({ url, label, recalled = false }: { url?: string; label: string; recalled?: boolean }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const [edits, setEdits] = useState<MessageEdit[] | null>(null);
-    if (!url) return <span>{t('(edited)')}</span>;
+    if (!url) return <span>{label}</span>;
 
     return (
         <Popover
@@ -489,7 +502,7 @@ function EditedMark({ url }: { url?: string }) {
                     type="button"
                     className="underline decoration-dotted underline-offset-2 hover:text-zinc-700 dark:hover:text-zinc-300"
                 >
-                    {t('(edited)')}
+                    {label}
                 </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80 p-3 text-sm">
@@ -503,7 +516,9 @@ function EditedMark({ url }: { url?: string }) {
                                 <span className="block break-words whitespace-pre-wrap">{edit.body}</span>
                                 <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                                     {i === 0 ? `${t('Original')} · ` : ''}
-                                    {t('Changed {time}', { time: formatDateTime(edit.created_at) })}
+                                    {recalled && i === edits.length - 1
+                                        ? t('Recalled {time}', { time: formatDateTime(edit.created_at) })
+                                        : t('Changed {time}', { time: formatDateTime(edit.created_at) })}
                                 </span>
                             </li>
                         ))}

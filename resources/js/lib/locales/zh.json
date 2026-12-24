@@ -1621,5 +1621,7 @@
     "Visitors and agents can change the words of a message they sent, for this long.": "访客和客服在这段时间内可以修改自己发出的文字消息。",
     "Earlier versions": "修改记录",
     "Changed {time}": "改于 {time}",
-    "Original": "原话"
+    "Original": "原话",
+    "See what was said": "查看原话",
+    "Recalled {time}": "撤回于 {time}"
 }

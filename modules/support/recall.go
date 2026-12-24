@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -44,8 +45,9 @@ func late(ctx context.Context, m Message, minutes int) bool {
 }
 
 // recall takes back w's message id of c within Settings' recall time: its
-// words, translations and file go; the message stays as a line saying it
-// was recalled. Too late returns an *i18n.Error.
+// words, translations and file go from the chat, the words (and file name)
+// kept among its earlier versions for agents; the message stays as a line
+// saying it was recalled. Too late returns an *i18n.Error.
 func recall(ctx context.Context, c Conversation, id int64, w writer) error {
 	s, err := loadSettings(ctx)
 	if err != nil {
@@ -64,8 +66,12 @@ func recall(ctx context.Context, c Conversation, id int64, w writer) error {
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
 			return err
 		}
-		// A recall takes the words away for good, earlier versions too.
-		if _, err := model.Query[MessageEdit]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
+		// Agents keep what was said, among the earlier versions; the file itself goes.
+		said := m.Body
+		if m.AttachmentName != nil {
+			said = strings.TrimSpace(said + "\n📎 " + *m.AttachmentName)
+		}
+		if err := model.Create(tx, &MessageEdit{MessageID: m.ID, Body: said}); err != nil {
 			return err
 		}
 		values := db.Values{"body": "", "attachment_path": nil, "attachment_name": nil, "attachment_type": nil, "recalled_at": date.Now(tx)}
