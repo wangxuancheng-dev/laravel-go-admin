@@ -170,6 +170,7 @@ func UpdateProfile(ctx context.Context, tenant *models.Tenant, profile Profile) 
 				VerifiedAt: &now,
 			}
 			if prev, ok := byHost[host]; ok {
+				domain.Purpose = prev.Purpose
 				domain.Status = prev.Status
 				domain.VerificationToken = prev.VerificationToken
 				domain.VerifiedAt = prev.VerifiedAt

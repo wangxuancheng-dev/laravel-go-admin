@@ -236,19 +236,18 @@ func appURLError(raw string, env config.Environment) error {
 }
 
 // checkPaymentCallbacks lists the notify URLs to register with each enabled
-// payment channel, built from APP_URL.
+// payment channel, on the host visitors use: a CDN may close the console's.
 func checkPaymentCallbacks(ctx context.Context) (i18n.Text, error) {
-	base := config.From(ctx).App.URL
 	var urls []string
 	for _, p := range module.PaymentProviders() {
 		if !paymentReady(ctx, p) {
 			continue
 		}
 		if p.Notify != nil {
-			urls = append(urls, fmt.Sprintf("%s/payments/%s/notify", base, p.Name))
+			urls = append(urls, tenancy.HostURL(ctx, "/payments/"+p.Name+"/notify"))
 		}
 		if p.PayoutNotify != nil {
-			urls = append(urls, fmt.Sprintf("%s/payments/%s/payout/notify", base, p.Name))
+			urls = append(urls, tenancy.HostURL(ctx, "/payments/"+p.Name+"/payout/notify"))
 		}
 	}
 	if len(urls) == 0 {

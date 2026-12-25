@@ -63,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	operator := authz.User(r)
-	host := tenant.Code + "." + tenancy.ConfigFrom(r).BaseDomain
+	host := tenancy.TenantConsoleHost(r, tenant)
 	mode := form.Mode
 	if mode == "" {
 		mode = "token"
@@ -90,7 +90,7 @@ func Store(r *web.Request) *web.Response {
 		if err := tenancy.Cache(tenantCtx).Put(tenantCtx, key, payload, 5*time.Minute); err != nil {
 			return web.Fail(err)
 		}
-		link := tenancy.TenantURL(r, tenant.Code, "/impersonate/"+code)
+		link := tenancy.TenantURL(r, tenant, "/impersonate/"+code)
 		out := map[string]any{
 			"mode":      "session",
 			"url":       link,

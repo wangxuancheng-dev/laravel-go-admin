@@ -180,6 +180,8 @@ export type TenantDomain = {
     id: number;
     host: string;
     is_primary: boolean;
+    /** What the domain is set aside for; empty serves both. */
+    purpose: '' | 'console' | 'public';
     status: TenantDomainStatus;
     verification_token?: string;
     verified_at?: string | null;

@@ -88,11 +88,18 @@ const (
 	DomainVerified = "verified"
 )
 
+// What a domain is set aside for; empty serves both the console and visitors.
+const (
+	DomainConsole = "console"
+	DomainPublic  = "public"
+)
+
 type TenantDomain struct {
 	ID                int64      `json:"id"`
 	TenantID          int64      `json:"tenant_id"`
 	Host              string     `json:"host"`
 	IsPrimary         bool       `json:"is_primary"`
+	Purpose           string     `json:"purpose"`
 	Status            string     `json:"status" db:",default"`
 	VerificationToken string     `json:"verification_token"`
 	VerifiedAt        *time.Time `json:"verified_at"`

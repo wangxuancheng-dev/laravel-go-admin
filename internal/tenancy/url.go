@@ -1,34 +1,62 @@
 package tenancy
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"net/url"
 	"strings"
 
 	"go.laravel.com/config"
+	"go.laravel.com/urls"
+
+	"app/models"
 )
 
-// TenantURL builds an absolute URL on the tenant subdomain.
-// Scheme and port follow APP_URL (the public origin): include :8000 when
-// APP_URL has it, omit the port when nginx (or similar) terminates on 80/443.
-func TenantURL(ctx context.Context, tenantCode, path string) string {
-	host := tenantCode + "." + ConfigFrom(ctx).BaseDomain
-	return AbsoluteURL(ctx, host, path)
+// TenantURL is the absolute URL of path where the tenant's staff sign in: a
+// domain set aside for its console, or its subdomain.
+func TenantURL(ctx context.Context, tenant models.Tenant, path string) string {
+	return AbsoluteURL(ctx, TenantConsoleHost(ctx, tenant), path)
+}
+
+// TenantConsoleHost is the host TenantURL links to.
+func TenantConsoleHost(ctx context.Context, tenant models.Tenant) string {
+	return cmp.Or(tenantHost(ctx, tenant, models.DomainConsole), subdomain(ctx, tenant))
+}
+
+func subdomain(ctx context.Context, tenant models.Tenant) string {
+	return tenant.Code + "." + ConfigFrom(ctx).BaseDomain
 }
 
 // ConsoleURL is the absolute URL of path in ctx's console, for a link that
 // leaves the app, such as one in an email.
 func ConsoleURL(ctx context.Context, path string) string {
-	return HostURL(ctx, Path(ctx, path))
+	return purposeURL(ctx, models.DomainConsole, Path(ctx, path))
 }
 
-// HostURL is the absolute URL of path on the host that serves ctx's console
-// (the tenant's host, the platform host, or APP_URL without tenancy), for
-// what is outside the console, such as the home page or a public file.
+// HostURL is the absolute URL of path outside the console, such as the home
+// page or a public file, on the host visitors use: one set aside for them, or
+// else the tenant's subdomain, the platform host, or APP_URL without tenancy.
 func HostURL(ctx context.Context, path string) string {
+	return purposeURL(ctx, models.DomainPublic, path)
+}
+
+// VisitorURL is HostURL for a link made in a request: it stays on the
+// request's own host if that is set aside for visitors, or none is.
+func VisitorURL(ctx context.Context, path string) string {
+	if From(ctx).Purpose == models.DomainPublic ||
+		Serves(ctx, models.DomainPublic) && setAside(ctx, models.DomainPublic) == "" {
+		return urls.To(ctx, path)
+	}
+	return HostURL(ctx, path)
+}
+
+func purposeURL(ctx context.Context, purpose, path string) string {
+	if host := setAside(ctx, purpose); host != "" {
+		return AbsoluteURL(ctx, host, path)
+	}
 	if tenant := From(ctx).Tenant; tenant != nil {
-		return TenantURL(ctx, tenant.Code, path)
+		return AbsoluteURL(ctx, subdomain(ctx, *tenant), path)
 	}
 	if host := ConfigFrom(ctx).PlatformHost; Enabled(ctx) && host != "" {
 		return AbsoluteURL(ctx, host, path)
@@ -36,7 +64,9 @@ func HostURL(ctx context.Context, path string) string {
 	return strings.TrimRight(config.From(ctx).App.URL, "/") + path
 }
 
-// AbsoluteURL joins host and path using APP_URL's public scheme and port.
+// AbsoluteURL joins host and path using APP_URL's public scheme and port:
+// include :8000 when APP_URL has it, omit the port when nginx (or similar)
+// terminates on 80/443.
 func AbsoluteURL(ctx context.Context, host, path string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if host == "" {

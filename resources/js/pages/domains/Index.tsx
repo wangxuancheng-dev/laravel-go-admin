@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Globe, Star, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { DomainPurposeSelect } from '@/components/domain-purpose';
 import { PageHeader } from '@/components/page-header';
 import { FieldError } from '@/components/form-fields';
 import { Badge } from '@/components/ui/badge';
@@ -74,6 +75,13 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                         <CardTitle className="text-base">{t('Configured domains')}</CardTitle>
                     </CardHeader>
                     <CardContent className="divide-y">
+                        {cname_target && domains.some((d) => d.purpose) ? (
+                            <p className="pb-4 text-xs text-muted-foreground">
+                                {t('{host} no longer serves what a domain here is set aside for.', {
+                                    host: cname_target,
+                                })}
+                            </p>
+                        ) : null}
                         {domains.length === 0 ? (
                             <p className="py-6 text-center text-sm text-muted-foreground">
                                 {t('No custom domains configured.')}
@@ -106,6 +114,12 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                                                     <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                                                     {t('Verify DNS')}
                                                 </Button>
+                                            )}
+                                            {domain.status === 'verified' && (
+                                                <DomainPurposeSelect
+                                                    domain={domain}
+                                                    url={`/admin/domains/${domain.id}`}
+                                                />
                                             )}
                                             {domain.status === 'verified' && !domain.is_primary && (
                                                 <Button

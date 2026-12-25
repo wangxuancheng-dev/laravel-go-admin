@@ -22,6 +22,7 @@ export function TopUpDialog({
     currencyOptions,
     privateProof,
     canTopUp,
+    payURL,
     canRequestDeposit,
 }: {
     open: boolean;
@@ -31,6 +32,8 @@ export function TopUpDialog({
     currencyOptions: { value: string; label: string }[];
     privateProof: boolean;
     canTopUp: boolean;
+    /** The visitors' pay page, which may be on another domain. */
+    payURL: string;
     canRequestDeposit: boolean;
 }) {
     const t = useT();
@@ -95,7 +98,7 @@ export function TopUpDialog({
                                     {t('Cancel')}
                                 </Button>
                                 <Button asChild>
-                                    <a href="/pay">{t('Open payment page')}</a>
+                                    <a href={payURL}>{t('Open payment page')}</a>
                                 </Button>
                             </DialogFooter>
                         </div>

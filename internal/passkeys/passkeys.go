@@ -40,9 +40,9 @@ func New(r *web.Request) (*webauthn.WebAuthn, error) {
 		origin = "http://localhost:8000"
 	}
 	rpID := os.Getenv("WEBAUTHN_RP_ID")
-	if rpID == "" && tenancy.Enabled(r) {
-		// Users belong to one tenant, so each host is its own relying party.
-		// Resolve has already refused hosts that aren't the platform or a tenant.
+	if rpID == "" && (tenancy.Enabled(r) || len(tenancy.ConfigFrom(r).ConsoleHosts) > 0) {
+		// Users belong to one tenant, so each host is its own relying party, as
+		// is each of CONSOLE_HOSTS. Hosts that serve no console don't get here.
 		scheme := "https"
 		if u, err := url.Parse(origin); err == nil && u.Scheme != "" {
 			scheme = u.Scheme

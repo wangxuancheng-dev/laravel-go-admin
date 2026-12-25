@@ -40,6 +40,8 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 			// Tests pick tenancy per test (tenancyOn), never from the developer's .env.
 			"TENANCY_ENABLED":     "false",
 			"PLATFORM_HOST":       "",
+			"CONSOLE_HOSTS":       "",
+			"PUBLIC_HOSTS":        "",
 			"TENANCY_BASE_DOMAIN": "",
 			"TENANCY_STORAGE":     "",
 			"TENANT_BACKUP_DISK":  "",

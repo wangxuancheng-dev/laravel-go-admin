@@ -108,6 +108,7 @@ With tenancy off there is no per-tenant database — one `migrate` covers everyt
 
 Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTPS origin and `TRUSTED_PROXIES` to the proxy network (this app maps that env into `m.Proxies` in `bootstrap/app.go`) so `r.IP()`, Secure cookies, allowlists, and rate limits see the client.
 
+- Separate domains for staff and visitors, with an IP allowlist at the CDN: [tenancy.md](tenancy.md#one-domain-for-staff-another-for-visitors).
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies.
 - Custom tenant domains + on-demand TLS: [tenancy.md § Custom domains](tenancy.md#custom-domains--automatic-https) (`/internal/tls/ask` must stay private).
 - Framework health route: `/up`. This app also exposes `/healthz` (liveness) and `/readyz` (readiness with dependency checks).

@@ -187,8 +187,20 @@ func SetPrimaryDomain(ctx context.Context, tenant models.Tenant, domainID int64)
 	})
 }
 
-// DeleteDomain removes a custom domain and evicts its cached host lookup.
-func DeleteDomain(ctx context.Context, domain *models.TenantDomain) error {
+// SetDomainPurpose sets a verified domain aside for the console or visitors,
+// or, with an empty purpose, opens it to both. The tenant's other hosts may
+// serve more or less after it, so all their lookups are dropped.
+func SetDomainPurpose(ctx context.Context, tenant models.Tenant, domain *models.TenantDomain, purpose string) error {
+	if err := model.Update(tenancy.Platform(ctx), domain, db.Values{"purpose": purpose}); err != nil {
+		return err
+	}
+	domain.Purpose = purpose
+	forgetTenant(ctx, tenant)
+	return nil
+}
+
+// DeleteDomain removes a custom domain and evicts the tenant's cached host lookups.
+func DeleteDomain(ctx context.Context, tenant models.Tenant, domain *models.TenantDomain) error {
 	platform := tenancy.Platform(ctx)
 	host := domain.Host
 	if err := model.Delete(platform, domain); err != nil {
@@ -197,5 +209,7 @@ func DeleteDomain(ctx context.Context, domain *models.TenantDomain) error {
 	if err := tenancy.ForgetHosts(ctx, host); err != nil {
 		slog.WarnContext(ctx, "Tenant cache couldn't be cleared.", "host", host, "error", err)
 	}
+	// Its subdomain takes back what the domain was set aside for.
+	forgetTenant(ctx, tenant)
 	return nil
 }

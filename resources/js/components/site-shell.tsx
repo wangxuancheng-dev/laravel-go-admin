@@ -148,7 +148,9 @@ export function SiteShell({ children, className }: { children: ReactNode; classN
             <Toaster />
             <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/80">
                 <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4 sm:px-6">
-                    <SiteBrand />
+                    <Link href="/" className="min-w-0">
+                        <SiteBrand />
+                    </Link>
                     <SiteNav className="hidden md:flex" />
                     <div className="ml-auto flex items-center gap-0.5">
                         <LocaleSwitcher />
@@ -200,7 +202,7 @@ export function SiteAuthShell({
                         maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)',
                     }}
                 />
-                <Link href="/members/account" className="relative">
+                <Link href="/" className="relative">
                     <SiteBrand inverted />
                 </Link>
                 <div className="relative mt-auto max-w-sm">
@@ -214,7 +216,9 @@ export function SiteAuthShell({
             </aside>
             <section className="flex min-h-screen flex-col">
                 <div className="flex items-center justify-between gap-3 p-4 sm:px-6">
-                    <SiteBrand className="lg:invisible" />
+                    <Link href="/" className="min-w-0 lg:invisible">
+                        <SiteBrand />
+                    </Link>
                     <div className="flex items-center gap-0.5">
                         <LocaleSwitcher />
                         <ThemeSwitcher />

@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -21,6 +20,7 @@ import (
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/quota"
+	"app/internal/tenancy"
 	"app/modules/settings"
 	"app/oplog"
 )
@@ -470,10 +470,7 @@ func SettingsEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	widget, err := urls.Route(r, "public.support.widget")
-	if err != nil {
-		return web.Fail(err)
-	}
+	widget := tenancy.VisitorURL(r, "/support/widget.js")
 	// shortcut: every account is offered at once; page it if consoles grow past a few thousand.
 	users, err := staff(r, nil)
 	if err != nil {

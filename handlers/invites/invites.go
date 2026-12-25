@@ -37,7 +37,7 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &invite); err != nil {
 		return web.Fail(err)
 	}
-	link := tenancy.TenantURL(r, tenant.Code, "/register") + "?invite=" + code
+	link := tenancy.TenantURL(r, tenant, "/register") + "?invite=" + code
 	if r.ExpectsJSON() {
 		return web.Created(map[string]any{
 			"id": invite.ID, "invite": code, "url": link, "tenant": tenant.Code, "expires_at": invite.ExpiresAt,

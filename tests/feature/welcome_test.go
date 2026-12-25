@@ -5,13 +5,35 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/model"
+
+	"app/models"
 	"app/tests"
 )
 
-func TestTheHomePageRedirectsGuestsToLogin(t *testing.T) {
+func TestAWorkspacesHomePageIsForItsVisitors(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	client.Get("/").AssertOK().AssertInertia("public/Home")
+	client.ActingAs(&admin).Get("/").AssertOK().AssertInertia("public/Home")
+}
+
+func TestThePlatformsHomePageOpensItsConsole(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	client.NewBrowser().Get(platformURL + "/").AssertRedirect(platformURL + "/login")
+	client.ActingAs(&admin).Get(platformURL + "/").AssertRedirect(platformURL + "/platform/dashboard")
+}
+
+func TestTheHomePageIsOutsideTheIPAllowlist(t *testing.T) {
 	t.Parallel()
 	client := tests.New(t)
-	client.Get("/").AssertRedirect("/login")
+	entry := models.IPAllowlistEntry{CIDR: "203.0.113.0/24"}
+	if err := model.Create(client.Context(), &entry); err != nil {
+		t.Fatal(err)
+	}
+	client.Get("/login").AssertForbidden()
+	client.Get("/").AssertOK()
 }
 
 func TestEachConsolesPrefixOpensItsDashboard(t *testing.T) {

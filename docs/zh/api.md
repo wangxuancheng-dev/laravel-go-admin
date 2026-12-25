@@ -6,7 +6,7 @@
 |-------|------|-----|------|--------|---------------|
 | 控制台页面 | 租户 `/admin/…`、平台 `/platform/…` | 员工 | 会话 | 权限、模块计划功能 | `Console.Routes` |
 | 集成 API | `/api/v1/…` | 集成、脚本、员工应用 | 令牌或 API 客户端密钥 | 计划功能 `api`、计划配额、IP 白名单 | `Console.API`、`Module.SharedAPI` |
-| 公开页面 | 租户域名上 `/<module prefix>/…` | 访客、客户 | 无（或模块自有客户账户；会员用 `/members/login`） | 每 IP 每分钟 120 次、模块计划功能；无配额、无 IP 白名单 | `Console.Public` |
+| 公开页面 | 租户域名上 `/`（首页）与 `/<module prefix>/…` | 访客、客户 | 无（或模块自有客户账户；会员用 `/members/login`） | 每 IP 每分钟 120 次、模块计划功能；无配额、无 IP 白名单 | `Console.Public`；首页在 `routes/web.go` |
 | 公开 API | `/api/public/v1/…` | 访客、客户 | 无（或模块自有客户账户） | 同公开页面 | `Console.PublicAPI` |
 | 入口 | 登录、注册、重置密码、签发令牌 | 尚未登录 | 各自独立 | 登录锁定 | `routes/web.go`、`routes/api.go` |
 | 开放 Web 回调 | 支付通知 / Stripe Webhook | 支付方 | 签名（+ CSRF 例外） | 无（在 IP 白名单外） | `Module.OpenWeb` + `Module.CSRFExcept` |

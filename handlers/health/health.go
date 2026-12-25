@@ -93,7 +93,7 @@ func TLSAsk(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 	cfg := tenancy.ConfigFrom(r)
-	if cfg.PlatformHost != "" && host == strings.ToLower(cfg.PlatformHost) {
+	if cfg.IsPlatformHost(host) {
 		return web.Text("ok").WithHeader("Cache-Control", "no-store")
 	}
 	if !tenancy.Enabled(r) {

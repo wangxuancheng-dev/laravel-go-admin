@@ -159,6 +159,7 @@ const tenantHistoryLabels: HistoryLabels = {
     'POST /invites': 'Created an invite',
     'DELETE /invites/{id}': 'Revoked an invite',
     'POST /domains/{id}/verify': 'Verified a domain',
+    'PUT /domains/{id}': 'Changed what a domain serves',
     'POST /wallet/adjustments': 'Adjusted wallet balance',
     // Connection checks change nothing.
     'POST /probe': null,

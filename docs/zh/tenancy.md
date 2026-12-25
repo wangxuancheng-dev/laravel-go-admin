@@ -38,6 +38,8 @@ TENANT_BACKUP_ENCRYPT=true    # 可选；用 APP_KEY 加密载荷（.enc）
 
 `http://127.0.0.1:8000` 与裸 `http://localhost:8000` 返回 **404**：Host 既不是 `PLATFORM_HOST` 也不是已知租户。
 
+租户的 `/` 是面向访客的首页（`resources/js/pages/public/Home.tsx`）；员工从 `/login` 登录或打开 `/admin`。平台的 `/` 直接进入平台控制台。
+
 ## 请求流程（web 与 api 组）
 
 API 路由也跑 `tenancy.Resolve`。Bearer 保护的 `/api/v1/*` 随后跑 `auth.Via`（个人访问令牌）与 `authz.LoadUser`。见 [api.md](api.md)。
@@ -220,6 +222,31 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
 - 轮换 `APP_KEY` 会使存量的租户 URL 与 `storage_config` 无法解密；先重新加密。
 - 生产将 `TENANT_BACKUP_DISK` 指向对象存储；服务器磁盘上的备份撑不过丢机。
 
+## 后台与访客分用域名
+
+要在 CDN 上只让指定 IP 访问后台，就给后台和访客各用专门的域名：
+
+| 域名 | 能打开 | CDN |
+|------|--------|-----|
+| `PLATFORM_HOST`（多个用逗号分隔） | 平台控制台 | IP 白名单 |
+| 租户域名，「仅后台」 | `/admin`、`/login` 等登录页、`/api/v1`；`/` 进入后台 | IP 白名单 |
+| 租户域名，「仅访客」 | 首页、`/members`、`/pay`、`/support`、`/api/public/v1` 等 | 放开 |
+| `{code}.TENANCY_BASE_DOMAIN` | 没有专用域名的那部分；两种专用域名都有后，什么都打不开 | |
+
+- 租户要有自己的独立域名才能区分，一个就够：把 `www.a.com` 设为「仅访客」，`{code}` 子域名就只剩后台；把 `admin.a.com` 设为「仅后台」，它就只剩访客页。前一种情况，CDN 只给这一个子域名加白名单，不要给整个泛域名加，其他租户的访客也在用。
+- 套餐含 `custom_domains` 的租户可以自己加域名，每个域名都计入套餐上限。平台运营人员可以给任何租户加域名、设用途。
+- 用错域名返回 404。支付回调（`Module.OpenWeb`）在所有域名上都可用。
+- `PLATFORM_HOST` 上的 `/payments/` 和 `/stripe/webhook` 要在 CDN 放开：租户订阅付款在那里确认。租户联系平台客服的 `/support` 也在那里。
+- 第三方登录会回到发起登录的域名：每个后台域名都要登记 `/auth/{provider}/callback`，每个访客域名都要登记 `/members/auth/{provider}/callback`。
+- `/api/v1` 跟后台走：外部系统对接时，也要把它们的 IP 加白，或留一个「后台和访客」域名。
+- 只有当前所在的地址改完后仍能打开后台，才能把域名设为「仅后台」，以免把自己锁在外面。平台运营人员随时可以改回来。
+- 邀请、代登录和通知链接指向后台域名；分享链接、客服挂件和发给访客的邮件指向访客域名（优先主域名，否则取最早添加的）。
+- 未开多租户时，改用 `CONSOLE_HOSTS` 和 `PUBLIC_HOSTS` 指定。
+- 通行密钥只在添加它的域名上有效。
+- 源站只放行 CDN 的 IP，否则白名单可以被绕过；`TRUSTED_PROXIES` 设为 CDN 的网段。
+
+代码里，`tenancy.RequirePurpose` 限制路由组，`tenancy.ConsoleURL` 生成后台链接，`tenancy.HostURL` 生成访客页链接；在请求里生成给访客的链接用 `tenancy.VisitorURL`。
+
 ## 自定义域名与自动 HTTPS
 
 启用 `custom_domains` 套餐特性的租户（默认：`pro` 与 `enterprise`，受 `custom_domains` 套餐限制）可在 `/admin/domains` 附加自定义域名（需 `domains.manage`）。
@@ -232,7 +259,9 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
    - 租户或平台运营方可按需触发验证，计划任务 `verify-pending-domains` 每五分钟轮询 pending 域名。
    - 平台控制台直接添加的域名立即标 `verified`。
 
-2. **反向代理按需 TLS（`GET /internal/tls/ask?domain=<host>`）**：
+2. **域名用途**：每个已验证的域名可选「后台和访客」「仅后台」或「仅访客」，在 `/admin/domains` 或平台的租户页设置；同一用途可以有多个域名。见[后台与访客分用域名](#后台与访客分用域名)。
+
+3. **反向代理按需 TLS（`GET /internal/tls/ask?domain=<host>`）**：
    - 仅对平台主机、**ready** 租户基础子域，或属于 **ready** 租户的 **verified** 自定义域名返回 `200`；否则 `404`。
    - **切勿将 `/internal/tls/ask` 暴露到公网**——仅允许反向代理在 localhost 或私有网络访问。
 

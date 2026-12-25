@@ -47,6 +47,7 @@ func Index(r *web.Request) *web.Response {
 		"deposits":            deposits,
 		"withdrawals":         withdrawals,
 		"can_top_up":          topUpAvailable(r),
+		"pay_url":             tenancy.VisitorURL(r, "/pay"),
 		"can_request_deposit": canManage,
 		"can_withdraw":        canManage && len(accounts) > 0,
 	}

@@ -19,6 +19,8 @@ const tenantKey = "tenancy.tenant_id"
 type State struct {
 	Scope  module.Scope
 	Tenant *models.Tenant
+	// Purpose is what the request's host serves; see Serves.
+	Purpose string
 
 	platform *db.DB
 }

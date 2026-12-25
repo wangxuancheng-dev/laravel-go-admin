@@ -135,6 +135,7 @@ var Module = module.Module{
 				route.Post("/domains", domains.Store).Name("domains.store")
 				route.Post("/domains/{domain}/verify", domains.Verify).Name("domains.verify")
 				route.Post("/domains/{domain}/primary", domains.SetPrimary).Name("domains.primary")
+				route.Put("/domains/{domain}", domains.Update).Name("domains.update")
 				route.Delete("/domains/{domain}", domains.Destroy).Name("domains.destroy")
 			})
 		},

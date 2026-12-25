@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -89,11 +88,7 @@ func ShareStore(r *web.Request) *web.Response {
 	if err := model.Create(r, &share); err != nil {
 		return web.Fail(err)
 	}
-	link, err := urls.Route(r, "public.media.shared", "token", token)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.Created(sharePayload{MediaShare: share, URL: link})
+	return web.Created(sharePayload{MediaShare: share, URL: tenancy.VisitorURL(r, "/shared/media/"+token)})
 }
 
 // ShareDestroy revokes a link before it expires.

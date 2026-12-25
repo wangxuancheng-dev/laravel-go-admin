@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
 
 	"app/actions"
 	"app/internal/i18n"
@@ -155,10 +154,6 @@ func remindTenantUser(ctx context.Context, c Conversation) error {
 // mailVisitor emails the agent's reply m to c's visitor, in their language,
 // with a link back to the chat.
 func mailVisitor(ctx context.Context, c Conversation, m Message) error {
-	link, err := urls.Route(ctx, "public.support.show")
-	if err != nil {
-		return err
-	}
 	text := i18n.Literal(m.Body)
 	if m.Body == "" {
 		text = i18n.Key("(an image)")
@@ -167,7 +162,7 @@ func mailVisitor(ctx context.Context, c Conversation, m Message) error {
 		Subject: i18n.Key("You have a new reply from support"),
 		Lines:   []i18n.Text{text},
 		Action:  i18n.Key("Open the chat"),
-		URL:     link,
+		URL:     tenancy.VisitorURL(ctx, "/support"),
 	}
 	inTheirs := i18n.WithLocale(ctx, i18n.Parse(c.VisitorLanguage))
 	return mails.SenderFor(ctx).Queue(inTheirs, mail.Addr(c.VisitorEmail), letter)

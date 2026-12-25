@@ -66,6 +66,7 @@ export default function WalletIndex({
     banks = [],
     private_proof = false,
     can_top_up = false,
+    pay_url,
     can_request_deposit = false,
     can_withdraw = false,
 }: {
@@ -78,6 +79,7 @@ export default function WalletIndex({
     banks?: Bank[];
     private_proof?: boolean;
     can_top_up?: boolean;
+    pay_url: string;
     can_request_deposit?: boolean;
     can_withdraw?: boolean;
 }) {
@@ -332,6 +334,7 @@ export default function WalletIndex({
                     currencyOptions={currencyOptions}
                     privateProof={private_proof}
                     canTopUp={can_top_up}
+                    payURL={pay_url}
                     canRequestDeposit={can_request_deposit}
                 />
             ) : null}

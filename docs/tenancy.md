@@ -38,6 +38,8 @@ After `laravel migrate` and `laravel db:seed`:
 
 `http://127.0.0.1:8000` and bare `http://localhost:8000` return **404**: the Host is neither `PLATFORM_HOST` nor a known tenant.
 
+A tenant's `/` is its visitors' home page (`resources/js/pages/public/Home.tsx`); staff sign in at `/login` or open `/admin`. The platform's `/` opens its console.
+
 ## Request flow (web and api groups)
 
 API routes also run `tenancy.Resolve`. Bearer-protected `/api/v1/*` routes then run `auth.Via` (personal access token) and `authz.LoadUser`. See [api.md](api.md).
@@ -220,6 +222,31 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 - Rotating `APP_KEY` makes stored tenant URLs and `storage_config` undecryptable; re-encrypt them first.
 - Point `TENANT_BACKUP_DISK` at object storage in production; backups on the server's disk don't survive losing it.
 
+## One domain for staff, another for visitors
+
+Set domains aside when a CDN should let only known IPs reach the console:
+
+| Domain | Serves | At the CDN |
+|--------|--------|------------|
+| `PLATFORM_HOST` (comma-separated for several) | platform console | allowlist |
+| tenant domain, *Console only* | `/admin`, `/login` and the rest of sign-in, `/api/v1`; `/` opens the console | allowlist |
+| tenant domain, *Visitors only* | home page, `/members`, `/pay`, `/support`, `/api/public/v1`… | open |
+| `{code}.TENANCY_BASE_DOMAIN` | whatever no domain is set aside for: once a tenant has both kinds, nothing | |
+
+- A tenant needs a domain of its own for this; one is enough. Set `www.a.com` to *Visitors only* and the `{code}` subdomain keeps only the console, or set `admin.a.com` to *Console only* and it keeps only visitors' pages. In the first case allowlist that one subdomain at the CDN, not the wildcard, which other tenants' visitors use.
+- Tenants add domains themselves on plans with `custom_domains`, and every domain counts towards the plan's limit. Platform operators can add them, and choose what they serve, for any tenant.
+- The wrong host answers 404. Payment callbacks (`Module.OpenWeb`) answer on every host.
+- Leave `/payments/` and `/stripe/webhook` open at the CDN on `PLATFORM_HOST`: subscription payments are confirmed there. Tenants reach the platform's `/support` there too.
+- Third-party sign-in returns to the domain it started on: register `/auth/{provider}/callback` for each console domain, and `/members/auth/{provider}/callback` for each visitors' domain.
+- `/api/v1` goes with the console, so outside integrations need their IPs on the allowlist too, or a domain left on *Console and visitors*.
+- A domain can be set to *Console only* only from a console opened on a host that will still serve it, so nobody locks themselves out. Platform operators can always change it back.
+- Invites, impersonation links and notices go to the console domain; share links, the support widget and mail to visitors go to the visitors' domain (the primary one, or else the oldest).
+- With tenancy off, name the hosts in `CONSOLE_HOSTS` and `PUBLIC_HOSTS` instead.
+- Passkeys belong to the host they were added on.
+- Let the origin accept only the CDN's IPs, or the allowlist can be bypassed, and set `TRUSTED_PROXIES` to the CDN's ranges.
+
+In code, `tenancy.RequirePurpose` guards the route groups, `tenancy.ConsoleURL` links to the console, `tenancy.HostURL` to visitors' pages, and `tenancy.VisitorURL` does the same for a link made in a request.
+
 ## Custom domains & automatic HTTPS
 
 Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `enterprise`, capped by the `custom_domains` plan limit) can attach custom domains at `/admin/domains` (requires `domains.manage`).
@@ -232,7 +259,9 @@ Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `
    - Tenants or platform operators can trigger verification on demand, and the scheduled task `verify-pending-domains` polls pending domains every five minutes.
    - Domains added directly by platform operators in the platform console are marked `verified` immediately.
 
-2. **Reverse-proxy On-Demand TLS (`GET /internal/tls/ask?domain=<host>`)**:
+2. **What a domain serves**: each verified domain serves the console and visitors, the console only, or visitors only. Choose it at `/admin/domains` or on the platform's tenant page; any number of domains may share a purpose. See [One domain for staff, another for visitors](#one-domain-for-staff-another-for-visitors).
+
+3. **Reverse-proxy On-Demand TLS (`GET /internal/tls/ask?domain=<host>`)**:
    - Returns `200` only for the platform host, a `ready` tenant's base subdomain, or a `verified` custom domain belonging to a `ready` tenant; returns `404` otherwise.
    - **Never expose `/internal/tls/ask` to the public internet** — only allow the reverse proxy on localhost or a private network to reach it.
 

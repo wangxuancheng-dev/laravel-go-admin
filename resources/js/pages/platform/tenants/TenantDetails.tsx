@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { DomainPurposeSelect } from '@/components/domain-purpose';
 import { MultiComboboxField, TextareaField, TextField } from '@/components/form-fields';
 import { TenantMigrationBadge } from '@/components/tenant-migration-badge';
 import { TenantStatusBadge } from '@/components/tenant-status-badge';
@@ -99,6 +100,13 @@ export function TenantDetails({
                                         <Badge variant={d.status === 'verified' ? 'default' : 'outline'}>
                                             {d.status === 'verified' ? t('Verified') : t('Pending')}
                                         </Badge>
+                                        {d.status === 'verified' && (
+                                            <DomainPurposeSelect
+                                                domain={d}
+                                                url={`${page.path}/domains/${d.id}`}
+                                                disabled={!manage}
+                                            />
+                                        )}
                                         {d.status !== 'verified' && manage && (
                                             <Button
                                                 size="sm"

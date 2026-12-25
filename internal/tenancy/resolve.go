@@ -2,6 +2,7 @@ package tenancy
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.laravel.com/lang"
@@ -21,18 +22,18 @@ type Resolve struct{}
 
 func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 	cfg := ConfigFrom(r)
+	host := strings.ToLower(r.Hostname())
 	if !cfg.Enabled {
-		return next(r.WithContext(withState(r.Context(), State{Scope: module.Tenant})))
+		return next(r.WithContext(withState(r.Context(), State{Scope: module.Tenant, Purpose: cfg.hostPurpose(host)})))
 	}
 
-	host := strings.ToLower(r.Hostname())
-	if host == cfg.PlatformHost {
+	if cfg.IsPlatformHost(host) {
 		ctx := AsPlatform(r.Context())
 		stampConsole(ctx, module.Platform)
 		return next(r.WithContext(ctx))
 	}
 
-	tenant, err := lookupTenant(r, host, cfg.BaseDomain)
+	tenant, purpose, err := lookupTenant(r, host, cfg.BaseDomain)
 	if db.IsNotFound(err) {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -48,6 +49,9 @@ func (Resolve) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	state := From(ctx)
+	state.Purpose = purpose
+	ctx = withState(ctx, state)
 	stampTenantHost(ctx, tenant)
 	return next(r.WithContext(ctx))
 }
@@ -85,10 +89,12 @@ func unavailable(r *web.Request, tenant models.Tenant) *web.Response {
 // TrustHosts replaces Laravel's global host check. With tenancy on, tenants
 // bring their own domains, so Resolve (on the web and api groups) is the host
 // check: it answers 404 to any host that isn't the platform or a tenant.
+// With tenancy off, CONSOLE_HOSTS and PUBLIC_HOSTS are trusted beside APP_URL.
 type TrustHosts struct{}
 
 func (TrustHosts) Handle(r *web.Request, next web.Next) *web.Response {
-	if Enabled(r) {
+	cfg, host := ConfigFrom(r), strings.ToLower(r.Hostname())
+	if cfg.Enabled || slices.Contains(cfg.ConsoleHosts, host) || slices.Contains(cfg.PublicHosts, host) {
 		return next(r)
 	}
 	return middleware.TrustHosts{}.Handle(r, next)

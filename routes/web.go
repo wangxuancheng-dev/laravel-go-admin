@@ -21,19 +21,21 @@ import (
 	"app/internal/module"
 	"app/internal/tenancy"
 	appmw "app/middleware"
+	"app/models"
 	"app/oplog"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	// Module OpenWeb: signed provider callbacks (web stack, outside IP allowlist).
 	module.MountOpenWeb(route)
-	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
+	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.RequirePurpose{Purpose: models.DomainPublic}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
 		Group(module.MountPublic)
-	route.Middleware(tenancy.ThrottlePerMinute(PublicPerMinute, "public")).Group(module.MountSharedPublic)
+	route.Middleware(tenancy.ThrottlePerMinute(PublicPerMinute, "public")).Group(func(route *routing.Router) {
+		route.Get("/", welcome.Index).Name("home")
+		route.Middleware(tenancy.RequirePurpose{Purpose: models.DomainPublic}).Group(module.MountSharedPublic)
+	})
 
-	route.Middleware(appmw.IPAllowlist{}).Group(func(route *routing.Router) {
-		route.Get("/", welcome.Show).Name("home")
-
+	route.Middleware(tenancy.RequirePurpose{Purpose: models.DomainConsole}, appmw.IPAllowlist{}).Group(func(route *routing.Router) {
 		route.Middleware(authz.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 			route.Get("/login", sessions.Create).Name("login")
 			route.Post("/login", sessions.Store)

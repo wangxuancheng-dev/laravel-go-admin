@@ -44,7 +44,7 @@ import (
 var notPlatformHost = rule.Func(func(ctx context.Context, field validation.Field) error {
 	host := strings.ToLower(field.String())
 	cfg := tenancy.ConfigFrom(ctx)
-	if host == cfg.PlatformHost ||
+	if cfg.IsPlatformHost(host) ||
 		(cfg.BaseDomain != "" && (host == cfg.BaseDomain || strings.HasSuffix(host, "."+cfg.BaseDomain))) {
 		return field.Fail("Use a domain outside the platform's own domains.")
 	}

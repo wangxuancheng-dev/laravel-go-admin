@@ -17,12 +17,13 @@ import (
 	"app/internal/quota"
 	"app/internal/tenancy"
 	"app/models"
+	"app/oplog"
 )
 
 var notPlatformHost = rule.Func(func(ctx context.Context, field validation.Field) error {
 	host := strings.ToLower(field.String())
 	cfg := tenancy.ConfigFrom(ctx)
-	if host == cfg.PlatformHost ||
+	if cfg.IsPlatformHost(host) ||
 		(cfg.BaseDomain != "" && (host == cfg.BaseDomain || strings.HasSuffix(host, "."+cfg.BaseDomain))) {
 		return field.Fail("Use a domain outside the platform's own domains.")
 	}
@@ -150,6 +151,54 @@ func SetPrimary(r *web.Request) *web.Response {
 	return web.RedirectRoute("domains.index")
 }
 
+// PurposeForm is what a domain is set aside for.
+type PurposeForm struct {
+	Purpose string `json:"purpose"`
+}
+
+func (f *PurposeForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Purpose, rule.In("", models.DomainConsole, models.DomainPublic)))
+}
+
+func Update(r *web.Request) *web.Response {
+	tenant := tenancy.From(r).Tenant
+	if tenant == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	domain, err := loadTenantDomain(r, tenant.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[PurposeForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !domain.IsVerified() {
+		return i18n.Invalid(r, "purpose", "Verify the domain before choosing what it serves.")
+	}
+	// Whoever changes this must still reach the console afterwards, so a
+	// domain takes the console over only from a console opened on it.
+	all, err := model.Query[models.TenantDomain]().Where("tenant_id", "=", tenant.ID).Get(tenancy.Platform(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	for i := range all {
+		if all[i].ID == domain.ID {
+			all[i].Purpose = form.Purpose
+		}
+	}
+	if !tenancy.Allows(tenancy.HostPurpose(all, strings.ToLower(r.Hostname())), models.DomainConsole) {
+		return i18n.Invalid(r, "purpose", "The address you are on would stop opening the console. Sign in on the domain that will serve it, then change this there.")
+	}
+	before := domain.Purpose
+	if err := tenants.SetDomainPurpose(r, *tenant, &domain, form.Purpose); err != nil {
+		return web.Fail(err)
+	}
+	oplog.SetChanges(r, map[string]any{"purpose": before}, map[string]any{"purpose": form.Purpose})
+	i18n.Flash(r, "status", "Domain updated.")
+	return web.RedirectRoute("domains.index")
+}
+
 func Destroy(r *web.Request) *web.Response {
 	tenant := tenancy.From(r).Tenant
 	if tenant == nil {
@@ -159,7 +208,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := tenants.DeleteDomain(r, &domain); err != nil {
+	if err := tenants.DeleteDomain(r, *tenant, &domain); err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Domain removed.")

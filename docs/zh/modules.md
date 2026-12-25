@@ -65,8 +65,9 @@ var Module = module.Module{
 | `Migrations` | 合并进 `migrations.Tenant()` / `migrations.All()`；`migrate` 按名称顺序执行全部。 |
 | `Routes` | 挂载在控制台已认证、记操作日志的分组内，位于 `tenancy.RequireScope` 之后，并自动加上控制台前缀：租户 `/admin`、平台 `/platform`。这里的路径，以及 `Menus`、通知和 `media.RegisterUsable` 的 `Href`，都不写前缀。每条路由用 `authz.Permission` 保护；记录级规则经类似 `articles.owned` 的检查加载记录（作者改自己的文章，`articles.manage` 改任何人的）。双控制台共用的处理器用 `tenancy.Path(r, "/users")` 重定向，页面用 `useBase()` 链接；只属于一个控制台的页面可直接写 `/admin/…` 或 `/platform/…`。 |
 | `API` | 本控制台的 `/api/v1` 路由，在 token 认证、配额与计量之后挂载，位于 `tenancy.RequireScope` 之后。每条路由用 `authz.Permission`（计划门控模块用 `features.Require`）保护；`routes/api.go` 不导入任何模块。 |
-| `Public` / `PublicAPI` | 仅租户控制台。访客页面与 `/api/public/v1`（支付页、公开 API）：无需登录，每访客 IP 每分钟 120 次，不在 IP 白名单、操作日志与套餐 API 配额之外。使用模块自己的路径前缀（不得用 `/admin` 或 `/platform`）与 `public.` 路由名；与任意路由一样用 `features.Require` 门控。Media 分享链接（`public.media.shared`）是示例。路由分层见 [api.md](api.md)。 |
+| `Public` / `PublicAPI` | 仅租户控制台。访客页面与 `/api/public/v1`（支付页、公开 API）：无需登录，每访客 IP 每分钟 120 次，不受 IP 白名单限制，不记操作日志，不计套餐 API 配额。使用模块自己的路径前缀（不得用 `/admin` 或 `/platform`）与 `public.` 路由名；与任意路由一样用 `features.Require` 门控。Media 分享链接（`public.media.shared`）是示例。路由分层见 [api.md](api.md)。 |
 | `Module.SharedAPI` | 每个控制台都提供的 `/api/v1`。API 路径无 `/admin` 或 `/platform` 前缀（主机选择控制台），故双控制台都需要的路径只能注册一次：放在此处，不要分别写在两个 `Console.API` 里。Core 用于 `/me`、token、用户、角色、日志与用量。 |
+| `Module.SharedPublic` | 每个控制台主机都提供的公开页面，规则同 `Public`。主机决定控制台，故双控制台都有的页面只在此注册一次，处理器用 `tenancy.ScopeOf` 读取当前控制台。客服的访客聊天（`/support`）是示例。 |
 | `Module.Features` | 模块向租户提供的套餐权益，每项含默认包含它的档位（`free`、`pro`、`enterprise`）。每个套餐从一档起步：三个内置套餐各对应一档，平台在「平台 → 套餐」新增时保留所基于套餐的档位。它们填充平台控制台的权益矩阵与租户的*我的套餐*页。用 `features.Require{Flag: Feature}`（Web 与 API）及菜单的 `Feature` 门控模块路由。依赖安装方式的特性可设 `Available`；为 false 时该特性在所有套餐上关闭，权益页灰显但保留已保存设置。 |
 | `Module.Limits` | 套餐为租户封顶的数值（用户、存储、API 调用…），每项含每档默认值、可选 `Unit`（`MB`、`days`）与 `Min`，以及*我的套餐*用的 `Used` 计数器。填充权益中的限制表；用 `quota.Current(ctx)[slug]` 读取，用 `quota.Reached` 拒绝。0 表示无限制。 |
 | `Module.APIScopes` | API 客户端密钥可为模块路由申请的公开 scope，及各自授予的权限（`internal/apiscope` 收集）。 |
