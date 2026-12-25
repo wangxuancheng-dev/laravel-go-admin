@@ -95,7 +95,7 @@ func (j ImportUsers) Handle(ctx context.Context) error {
 		return failImport(ctx, &job, fmt.Errorf("import file exceeds %d bytes", MaxUsersCSVBytes))
 	}
 
-	reader := csv.NewReader(bytes.NewReader(raw))
+	reader := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(raw, []byte("\ufeff")))) // Excel starts UTF-8 files with a BOM
 	header, err := reader.Read()
 	if err != nil {
 		return failImport(ctx, &job, err)

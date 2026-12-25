@@ -234,7 +234,7 @@ func validateCredentialFields(provider string, submitted map[string]string, exis
 		if f.Secret && existing != nil && strings.TrimSpace(existing[f.Key]) != "" {
 			continue
 		}
-		return fmt.Errorf("payments: %s is required", f.Label)
+		return inputError("fields."+f.Key, "This field is required.")
 	}
 	for _, f := range declared {
 		if !isOutboundURLField(f.Key) {
@@ -245,7 +245,7 @@ func validateCredentialFields(provider string, submitted map[string]string, exis
 			continue
 		}
 		if err := safeurl.CheckHTTPHost(raw); err != nil {
-			return fmt.Errorf("payments: %s: %w", f.Label, err)
+			return inputError("fields."+f.Key, err.Error())
 		}
 	}
 	return nil

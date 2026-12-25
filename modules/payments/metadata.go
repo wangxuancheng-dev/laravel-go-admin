@@ -3,8 +3,10 @@ package payments
 import "strings"
 
 // reservedMetadataKeys are owned by the payment core and must not be set by
-// public clients (they would be overwritten or confuse settlement).
+// public clients (they would be overwritten or confuse settlement). The wallet
+// debits "fee", which only the channel's callback may report.
 var reservedMetadataKeys = map[string]struct{}{
+	"fee":            {},
 	"order_id":       {},
 	"order_number":   {},
 	"product_id":     {},

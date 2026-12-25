@@ -25,7 +25,7 @@ func ProviderParamsForRecord(ctx context.Context, provider, metadata string) (ma
 	if meta["product_source"] == CollectSourcePlatform {
 		loadCtx = tenancy.Platform(ctx)
 	}
-	product, _, cfg, err := LoadProduct(loadCtx, pid)
+	product, _, cfg, err := loadAnyProduct(loadCtx, pid)
 	if err != nil {
 		return nil, err
 	}

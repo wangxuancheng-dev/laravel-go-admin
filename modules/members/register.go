@@ -2,6 +2,7 @@ package members
 
 import (
 	"errors"
+	"strings"
 
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -110,6 +111,10 @@ func VerifyEmail(r *web.Request) *web.Response {
 	token := r.PathValue("token")
 	member, err := MarkEmailVerified(r, email, token)
 	if err != nil {
+		// A used link opened again by its signed-in member has nothing left to do.
+		if m := Current(r); m != nil && m.verified() && strings.EqualFold(m.Email, strings.TrimSpace(email)) {
+			return web.RedirectRoute("public.members.account")
+		}
 		return web.Fail(err)
 	}
 	Login(r, member)

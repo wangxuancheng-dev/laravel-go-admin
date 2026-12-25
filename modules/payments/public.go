@@ -2,6 +2,7 @@ package payments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -143,13 +144,10 @@ func listEnabledMethods(r *web.Request, direction string) ([]methodDTO, error) {
 func resolveCollectProductMeta(r *web.Request, m CollectMethod) (Product, bool, error) {
 	product, _, err := loadCollectProduct(r, m.Source, m.SourceID)
 	if err != nil {
-		if db.IsNotFound(err) {
+		if db.IsNotFound(err) || errors.Is(err, ErrProductUnavailable) {
 			return Product{}, false, nil
 		}
 		return Product{}, false, err
-	}
-	if product.Status != ProductActive {
-		return Product{}, false, nil
 	}
 	return product, true, nil
 }
@@ -162,7 +160,7 @@ func resolveEnabledCollect(r context.Context, source string, sourceID int64, wan
 		First(r)
 	if err != nil {
 		if db.IsNotFound(err) {
-			return Product{}, nil, fmt.Errorf("payments: method not enabled")
+			return Product{}, nil, fmt.Errorf("%w: method not enabled", ErrProductUnavailable)
 		}
 		return Product{}, nil, err
 	}
@@ -170,17 +168,14 @@ func resolveEnabledCollect(r context.Context, source string, sourceID int64, wan
 	if err != nil {
 		return Product{}, nil, err
 	}
-	if product.Status != ProductActive {
-		return Product{}, nil, fmt.Errorf("payments: product disabled")
-	}
 	if product.ScopeUse == ScopeBilling {
-		return Product{}, nil, fmt.Errorf("payments: product not available for collect")
+		return Product{}, nil, fmt.Errorf("%w: billing only", ErrProductUnavailable)
 	}
 	if wantDir == DirectionCollect && product.Direction == DirectionPayout {
-		return Product{}, nil, fmt.Errorf("payments: product is payout-only")
+		return Product{}, nil, fmt.Errorf("%w: payout-only", ErrProductUnavailable)
 	}
 	if wantDir == DirectionPayout && product.Direction == DirectionCollect {
-		return Product{}, nil, fmt.Errorf("payments: product is collect-only")
+		return Product{}, nil, fmt.Errorf("%w: collect-only", ErrProductUnavailable)
 	}
 	return product, cfg, nil
 }
@@ -192,7 +187,7 @@ func loadCollectProduct(r context.Context, source string, sourceID int64) (Produ
 		return product, cfg, err
 	case CollectSourcePlatform:
 		if !tenancy.Enabled(r) || tenancy.From(r).Tenant == nil {
-			return Product{}, nil, fmt.Errorf("payments: platform product requires tenant")
+			return Product{}, nil, fmt.Errorf("%w: platform product requires tenant", ErrProductUnavailable)
 		}
 		tenant := tenancy.From(r).Tenant
 		platform := tenancy.Platform(r)
@@ -201,7 +196,7 @@ func loadCollectProduct(r context.Context, source string, sourceID int64) (Produ
 			return Product{}, nil, err
 		}
 		if !granted {
-			return Product{}, nil, fmt.Errorf("payments: platform product not granted")
+			return Product{}, nil, fmt.Errorf("%w: platform product not granted", ErrProductUnavailable)
 		}
 		product, _, cfg, err := LoadProduct(platform, sourceID)
 		return product, cfg, err

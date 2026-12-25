@@ -2,6 +2,7 @@ package payments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -11,21 +12,35 @@ import (
 	"app/internal/module"
 )
 
+// ErrProductUnavailable means the product can't take new payments now:
+// it or its credential is disabled, or it isn't offered here.
+var ErrProductUnavailable = errors.New("payments: product unavailable")
+
 // LoadProduct pulls an active product and its credential config.
 func LoadProduct(ctx context.Context, id int64) (Product, Credential, CredentialConfig, error) {
-	product, err := model.Find[Product](ctx, id)
+	product, cred, cfg, err := loadAnyProduct(ctx, id)
 	if err != nil {
 		return Product{}, Credential{}, nil, err
 	}
 	if product.Status != ProductActive {
-		return Product{}, Credential{}, nil, fmt.Errorf("payments: product disabled")
+		return Product{}, Credential{}, nil, fmt.Errorf("%w: product disabled", ErrProductUnavailable)
+	}
+	return product, cred, cfg, nil
+}
+
+// loadAnyProduct is LoadProduct for payments already made, which must still
+// settle and refund after their product is disabled.
+func loadAnyProduct(ctx context.Context, id int64) (Product, Credential, CredentialConfig, error) {
+	product, err := model.Find[Product](ctx, id)
+	if err != nil {
+		return Product{}, Credential{}, nil, err
 	}
 	cred, err := model.Find[Credential](ctx, product.CredentialID)
 	if err != nil {
 		return Product{}, Credential{}, nil, err
 	}
 	if cred.Status != CredentialActive {
-		return Product{}, Credential{}, nil, fmt.Errorf("payments: credential disabled")
+		return Product{}, Credential{}, nil, fmt.Errorf("%w: credential disabled", ErrProductUnavailable)
 	}
 	cfg, err := OpenConfig(ctx, cred.Config)
 	if err != nil {

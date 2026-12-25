@@ -555,6 +555,7 @@
     "This link expires in :minutes minutes. If you didn't create an account, you can ignore this email.": "此链接将在 :minutes 分钟后失效。如果你没有注册账号，请忽略此邮件。",
     "This password has appeared in a data breach. Please choose another.": "该密码曾出现在数据泄露中，请换一个。",
     "This password reset token is invalid.": "密码重置令牌无效。",
+    "This payment method is not available.": "该支付方式不可用。",
     "This verification link is invalid.": "验证链接无效。",
     "This withdrawal request has already been handled.": "该提现申请已处理。",
     "This workspace has reached its plan's members limit.": "该工作区已达计划会员上限。",

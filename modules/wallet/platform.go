@@ -112,7 +112,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 		Kind: form.Kind, Currency: form.Currency, Scale: form.Scale,
 		Amount: form.Amount, Reason: form.Reason, Actor: actor,
 	}); err != nil {
-		return web.Fail(err)
+		return web.Fail(balanceError(err))
 	}
 	i18n.Flash(r, "status", "Wallet adjusted.")
 	return web.Redirect(path)

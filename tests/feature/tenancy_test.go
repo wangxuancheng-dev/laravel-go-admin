@@ -309,6 +309,27 @@ func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
 	client.AssertDatabaseMissing("tenants", db.Values{"code": "broken"})
 }
 
+func TestTenantCanBeCreatedAgainAfterProvisioningFailed(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	in := tenants.Input{Code: "retry", Name: "Retry", Domains: []string{"retry.example"}, Admin: actions.UserInput{
+		// bcrypt refuses more than 72 bytes, after the database is made.
+		Name: "Owner", Email: "owner@retry.test", Password: strings.Repeat("Aa1", 60),
+	}}
+	if _, err := tenants.Create(client.Context(), in); err == nil {
+		t.Fatal("expected provisioning to fail")
+	}
+	in.Admin.Password = "Password123"
+	tenant, err := tenants.Create(client.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tenant.IsServing() {
+		t.Fatalf("status = %s", tenant.Status)
+	}
+}
+
 func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
 	t.Parallel()
 	signOutOthersInsideTheTenant(t, tests.New(t, tenancyOn, tenantStorage(t),

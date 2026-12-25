@@ -204,3 +204,71 @@ func TestPlatformRejectsWithdrawalWithoutDebiting(t *testing.T) {
 		t.Fatalf("balance = %d, want unchanged 100000", account.Balance)
 	}
 }
+
+func TestWithdrawalApprovedAgainAfterAFailedPayoutDebitsAgain(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	acme := provisionAcme(t, client)
+	product := seedFakePayPayoutProduct(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "VND", Scale: 1, Amount: 100000, Key: "seed-retry", Ref: "seed", Note: "seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	platform := tenancy.Platform(client.Context())
+	row := wallet.WithdrawalRequest{
+		TenantID: acme.ID, TenantCode: acme.Code, Currency: "VND", Scale: 1, Amount: 40000,
+		BankCode: "VN_VCB", AccountName: "Owner", AccountNo: "970436", Status: wallet.WithdrawalPending,
+	}
+	if err := model.Create(platform, &row); err != nil {
+		t.Fatal(err)
+	}
+
+	approve := func() payments.Payout {
+		t.Helper()
+		client.ActingAs(&admin).PostJSON(platformURL+"/platform/wallet/withdrawals/"+strconv.FormatInt(row.ID, 10)+"/approval", map[string]any{
+			"payout_product_id": product.ID,
+		}).AssertRedirect("/platform/wallet/withdrawals")
+		approved, err := model.Find[wallet.WithdrawalRequest](platform, row.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if approved.Status != wallet.WithdrawalApproved || approved.PayoutID == nil {
+			t.Fatalf("got status=%s payout_id=%v", approved.Status, approved.PayoutID)
+		}
+		payout, err := model.Find[payments.Payout](platform, *approved.PayoutID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return payout
+	}
+	wantBalance := func(want int64, when string) {
+		t.Helper()
+		account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if account.Balance != want {
+			t.Fatalf("balance = %d %s, want %d", account.Balance, when, want)
+		}
+	}
+
+	for range 2 {
+		payout := approve()
+		wantBalance(60000, "after approval")
+		if err := model.Update(platform, &payout, db.Values{"status": payments.PayoutFailed}); err != nil {
+			t.Fatal(err)
+		}
+		events.Publish(platform, payments.PayoutFailedEvent{Payout: payout})
+		events.Publish(platform, payments.PayoutFailedEvent{Payout: payout})
+		wantBalance(100000, "after the channel failed")
+	}
+	payout := approve()
+	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
+	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
+	wantBalance(60000, "after the payout went through")
+}

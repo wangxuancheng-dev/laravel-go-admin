@@ -99,7 +99,7 @@ func creditPaid(ctx context.Context, p payments.Payment) error {
 func settlePayoutSucceed(ctx context.Context, p payments.Payout) error {
 	if p.Source == "wallet_withdrawal" {
 		// Channel withdrawals reserve (debit) at approve; this is a no-op when
-		// the hold already posted under withdrawal:{id}.
+		// the hold already posted.
 		return debitWithdrawalPayout(ctx, p)
 	}
 	tenantCtx, err := enterPayoutTenant(ctx, p)
@@ -139,10 +139,13 @@ func debitWithdrawalPayout(ctx context.Context, payout payments.Payout) error {
 	if err != nil {
 		return err
 	}
-	ref := fmt.Sprintf("withdrawal:%d", row.ID)
+	key, err := withdrawalHoldKey(tenantCtx, row.ID)
+	if err != nil {
+		return err
+	}
 	_, err = Debit(tenantCtx, Posting{
 		Currency: row.Currency, Scale: row.Scale, Amount: payments.ScaleAmount(row.Amount, row.Scale),
-		Key: ref, Ref: ref, Note: noteFor(payout.Provider, payout.Source, payout.SourceID),
+		Key: key, Ref: withdrawalRef(row.ID), Note: noteFor(payout.Provider, payout.Source, payout.SourceID),
 	})
 	return err
 }
@@ -183,15 +186,18 @@ func reopenFailedWithdrawal(ctx context.Context, payout payments.Payout) error {
 }
 
 func releaseWithdrawalHoldIfPosted(tenantCtx context.Context, row WithdrawalRequest, actor string) error {
-	n, err := db.Table("wallet_entries").WhereEq("key", fmt.Sprintf("withdrawal:%d", row.ID)).Count(tenantCtx)
+	key, err := withdrawalHoldKey(tenantCtx, row.ID)
+	if err != nil {
+		return err
+	}
+	n, err := db.Table("wallet_entries").WhereEq("key", key).Count(tenantCtx)
 	if err != nil {
 		return err
 	}
 	if n == 0 {
 		return nil
 	}
-	_, err = releaseWithdrawalHold(tenantCtx, row, actor)
-	return err
+	return releaseWithdrawalHold(tenantCtx, row, key, actor)
 }
 
 func enterPayoutTenant(ctx context.Context, payout payments.Payout) (context.Context, error) {

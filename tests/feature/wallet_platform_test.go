@@ -44,6 +44,10 @@ func TestPlatformAdjustsTenantWallet(t *testing.T) {
 		props.Count("accounts", 1).Equals("accounts.0.balance", float64(2500)).Count("entries", 1)
 	})
 
+	client.ActingAs(&admin).PostJSON(platformURL+path+"/adjustments", map[string]any{
+		"kind": "debit", "currency": "CNY", "scale": 100, "amount": 26, "reason": "Too much",
+	}).AssertInvalid("amount")
+
 	nobody := tests.UserWith(t, client, "viewer-wallet@example.com", "wallet.view")
 	client.ActingAs(&nobody).Get(platformURL + path).AssertOK()
 	client.ActingAs(&nobody).PostJSON(platformURL+path+"/adjustments", map[string]any{

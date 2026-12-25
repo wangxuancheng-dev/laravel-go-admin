@@ -83,5 +83,9 @@ func AssertMajorInRange(ctx context.Context, product Product, major int64) error
 	default:
 		message = lang.Get(ctx, "Amount must be at most :max.", "max", maxMajor)
 	}
-	return &web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{message}}}}
+	return inputError("amount", message)
+}
+
+func inputError(field, message string) error {
+	return &web.InputError{Fields: validation.Errors{{Field: field, Messages: []string{message}}}}
 }

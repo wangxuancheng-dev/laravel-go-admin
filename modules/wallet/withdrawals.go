@@ -181,13 +181,16 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	if row.Reference != "" {
 		reason = reason + " · " + row.Reference
 	}
+	key, err := withdrawalHoldKey(tenantCtx, row.ID)
+	if err != nil {
+		return err
+	}
 	// Reserve funds before approve/CAS so concurrent approvals cannot all
 	// pass a stale balance check and overdraw after channel payouts succeed.
 	posted, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindDebit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
 		Reason: reason, Actor: reviewer,
-		Key: fmt.Sprintf("withdrawal:%d", row.ID),
-		Ref: fmt.Sprintf("withdrawal:%d", row.ID),
+		Key: key, Ref: withdrawalRef(row.ID),
 	})
 	if err != nil {
 		return err
@@ -207,12 +210,15 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	}
 	if n == 0 {
 		reviewErr := i18n.NewError("This withdrawal request has already been handled.")
-		if posted {
-			if err := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer); err != nil {
-				return errors.Join(reviewErr, err)
-			}
+		if !posted {
+			return reviewErr
 		}
-		return reviewErr
+		// A concurrent approval that won relies on this hold: keep it then.
+		current, err := model.Find[WithdrawalRequest](platform, row.ID)
+		if err == nil && current.Status != WithdrawalApproved {
+			err = releaseWithdrawalHold(tenantCtx, row, key, reviewer)
+		}
+		return errors.Join(reviewErr, err)
 	}
 
 	if payoutProductID != nil && !IsCryptoCurrency(row.Currency) {
@@ -223,13 +229,26 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	return nil
 }
 
-func releaseWithdrawalHold(tenantCtx context.Context, row WithdrawalRequest, actor string) (bool, error) {
-	return Adjust(tenantCtx, AdjustInput{
+func withdrawalRef(id int64) string { return fmt.Sprintf("withdrawal:%d", id) }
+
+// withdrawalHoldKey is the key of the request's current hold. Each release
+// starts a new attempt, so approving again after a failed payout debits again.
+func withdrawalHoldKey(tenantCtx context.Context, id int64) (string, error) {
+	ref := withdrawalRef(id)
+	released, err := db.Table("wallet_entries").WhereEq("ref", ref).WhereEq("kind", KindCredit).Count(tenantCtx)
+	if err != nil || released == 0 {
+		return ref, err
+	}
+	return fmt.Sprintf("%s:%d", ref, released+1), nil
+}
+
+func releaseWithdrawalHold(tenantCtx context.Context, row WithdrawalRequest, key, actor string) error {
+	_, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
 		Reason: "Withdrawal hold released", Actor: actor,
-		Key: fmt.Sprintf("withdrawal:%d:release", row.ID),
-		Ref: fmt.Sprintf("withdrawal:%d", row.ID),
+		Key: key + ":release", Ref: withdrawalRef(row.ID),
 	})
+	return err
 }
 
 func reopenApprovedWithdrawal(ctx context.Context, row WithdrawalRequest) error {
@@ -247,9 +266,10 @@ func reopenApprovedWithdrawal(ctx context.Context, row WithdrawalRequest) error 
 func dispatchChannelWithdrawal(platform, tenantCtx context.Context, row WithdrawalRequest, reviewer string, productID int64) error {
 	payout, err := createWithdrawalPayout(platform, row, productID)
 	if err != nil {
-		reopenErr := reopenApprovedWithdrawal(platform, row)
+		// Release first: once reopened, a new approval would reuse this hold.
 		releaseErr := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer)
-		return errors.Join(err, reopenErr, releaseErr)
+		reopenErr := reopenApprovedWithdrawal(platform, row)
+		return errors.Join(err, releaseErr, reopenErr)
 	}
 	switch payout.Status {
 	case payments.PayoutSucceed:
@@ -284,7 +304,7 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		"account_name": strings.TrimSpace(row.AccountName),
 	}
 	maps.Copy(params, banks)
-	idempotencyKey := fmt.Sprintf("withdrawal:%d", row.ID)
+	idempotencyKey := withdrawalRef(row.ID)
 	latest, err := model.Query[payments.Payout]().
 		Where("source", "=", "wallet_withdrawal").
 		Where("source_id", "=", fmt.Sprintf("%d", row.ID)).

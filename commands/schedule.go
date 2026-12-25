@@ -144,6 +144,14 @@ func tenantSchedulePing(ctx context.Context) error {
 	return nil
 }
 
+// noteTenantResult notes the bound tenant's result in the task's run; with
+// tenancy off there is none and the run itself is the record.
+func noteTenantResult(ctx context.Context, started time.Time, runErr error, output i18n.Text) {
+	if tenant := tenancy.From(ctx).Tenant; tenant != nil {
+		actions.NoteTenantTaskResult(ctx, *tenant, started, date.Now(ctx), runErr, output)
+	}
+}
+
 // pruneOperationLogs prunes the default database's logs here and queues one
 // job per tenant, each bound to its tenant's database.
 func pruneOperationLogs(ctx context.Context) error {
@@ -158,10 +166,9 @@ func pruneOperationLogs(ctx context.Context) error {
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
-		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).OperationDays
 		_, err := tenancy.Dispatch(ctx, jobs.PruneOperationLogs{Days: days})
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("Prune queued (keeping :days days).", "days", strconv.Itoa(days)))
+		noteTenantResult(ctx, started, err, i18n.Key("Prune queued (keeping :days days).", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
 		}
@@ -187,10 +194,9 @@ func pruneSecurityLogs(ctx context.Context) error {
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
-		tenant := *tenancy.From(ctx).Tenant
 		days := logretention.Load(ctx).SecurityDays
 		_, err := tenancy.Dispatch(ctx, jobs.PruneSecurityLogs{Days: days})
-		actions.NoteTenantTaskResult(ctx, tenant, started, date.Now(ctx), err, i18n.Key("Prune queued (keeping :days days).", "days", strconv.Itoa(days)))
+		noteTenantResult(ctx, started, err, i18n.Key("Prune queued (keeping :days days).", "days", strconv.Itoa(days)))
 		if err != nil {
 			return err
 		}
@@ -226,7 +232,7 @@ func pruneEverywhere(ctx context.Context, prune func(context.Context) (int64, er
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
 		_, err := tenancy.Dispatch(ctx, job)
-		actions.NoteTenantTaskResult(ctx, *tenancy.From(ctx).Tenant, started, date.Now(ctx), err, i18n.Key("Prune queued."))
+		noteTenantResult(ctx, started, err, i18n.Key("Prune queued."))
 		if err != nil {
 			return err
 		}

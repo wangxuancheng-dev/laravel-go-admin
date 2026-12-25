@@ -1,7 +1,6 @@
 package wallet
 
 import (
-	"errors"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -63,12 +62,7 @@ func WithdrawalStore(r *web.Request) *web.Response {
 		Note: form.Note, Reference: form.Reference, Requester: requester,
 		PayoutAccountID: form.PayoutAccountID, ProofMediaID: form.ProofMediaID, Address: form.Address,
 	}); err != nil {
-		if errors.Is(err, ErrInsufficientBalance) {
-			return web.Fail(&web.InputError{Fields: validation.Errors{
-				{Field: "amount", Messages: []string{"Amount exceeds the available balance."}},
-			}})
-		}
-		return web.Fail(err)
+		return web.Fail(balanceError(err))
 	}
 	i18n.Flash(r, "status", "Withdrawal request submitted.")
 	return web.Redirect(tenancy.Path(r, "/wallet"))

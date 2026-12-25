@@ -2,7 +2,9 @@ package payments
 
 import (
 	"context"
+	"errors"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/internal/module"
@@ -17,9 +19,13 @@ type CollectCheckout struct {
 	cfg     CredentialConfig
 }
 
-// ResolveCollect loads an enabled collect method usable on /pay.
+// ResolveCollect loads an enabled collect method usable on /pay; one that
+// can't be used is an error on the form's source_id.
 func ResolveCollect(ctx context.Context, source string, sourceID int64) (CollectCheckout, error) {
 	product, cfg, err := resolveEnabledCollect(ctx, source, sourceID, DirectionCollect)
+	if errors.Is(err, ErrProductUnavailable) || db.IsNotFound(err) {
+		return CollectCheckout{}, inputError("source_id", "This payment method is not available.")
+	}
 	if err != nil {
 		return CollectCheckout{}, err
 	}

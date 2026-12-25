@@ -101,7 +101,7 @@ func TestImportUsersJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "import-users-" + strconv.FormatInt(job.ID, 10) + ".csv"
-	csv := "name,email,password\nImport User,import-user@example.com,Import123\n"
+	csv := "\ufeffname,email,password\nImport User,import-user@example.com,Import123\n"
 	if err := storage.Use("local").Put(ctx, tenancy.FilePath(ctx, "imports/"+name), []byte(csv)); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestImportUsersJob(t *testing.T) {
 	}
 
 	queuetest.Attempt(t, ctx, jobs.ImportUsers{ImportID: job.ID}).AssertSucceeded()
-	client.AssertDatabaseHas("users", db.Values{"email": "import-user@example.com"})
+	client.AssertDatabaseHas("users", db.Values{"name": "Import User", "email": "import-user@example.com"})
 }
 
 func TestImportUsersJobRejectsTooManyRows(t *testing.T) {

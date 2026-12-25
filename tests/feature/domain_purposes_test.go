@@ -64,6 +64,9 @@ func TestATenantsDomainsSplitItsConsoleFromItsVisitors(t *testing.T) {
 	if got := tenancy.ConsoleURL(ctx, "/users"); got != "http://admin.acme.example/admin/users" {
 		t.Errorf("ConsoleURL = %s", got)
 	}
+	if got := tenancy.ConsoleURL(ctx, "/users?q=new%40acme.test"); got != "http://admin.acme.example/admin/users?q=new%40acme.test" {
+		t.Errorf("ConsoleURL with a query = %s", got)
+	}
 	if got := tenancy.VisitorURL(ctx, "/support"); got != "http://www.acme.example/support" {
 		t.Errorf("VisitorURL = %s", got)
 	}

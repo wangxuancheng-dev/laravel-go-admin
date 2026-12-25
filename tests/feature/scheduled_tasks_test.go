@@ -364,3 +364,17 @@ func TestPlatformViewerCanListButNotRunScheduledTasks(t *testing.T) {
 	as.Post(scheduledTasksURL+"/prune-security-logs/run", url.Values{}).AssertForbidden()
 	client.AssertDatabaseCount("scheduled_task_runs", 0)
 }
+
+func TestPruneTasksRunWithTenancyOff(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	for _, name := range []string{"prune-operation-logs", "prune-security-logs", "prune-notifications", "prune-webhook-deliveries"} {
+		def, ok := commands.TaskByName(name)
+		if !ok {
+			t.Fatalf("%s missing", name)
+		}
+		if err := commands.RunTask(client.Context(), def, models.TaskTriggerCron, nil); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}

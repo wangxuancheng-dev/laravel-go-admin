@@ -22,7 +22,7 @@ func TestValidateCredentialFieldsRejectsPrivateGateways(t *testing.T) {
 	err := validateCredentialFields("ocean", map[string]string{
 		"merchant_sn": "M1", "api_secret": "s", "gateway": "http://169.254.169.254/",
 	}, nil)
-	if err == nil || !strings.Contains(err.Error(), "Gateway") {
+	if err == nil || !strings.Contains(err.Error(), "private") {
 		t.Fatalf("expected gateway SSRF rejection, got %v", err)
 	}
 }

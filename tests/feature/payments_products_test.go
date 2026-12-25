@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -32,6 +33,15 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		},
 		"status": "active",
 	}).AssertRedirect("/admin/payments/credentials")
+
+	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
+		"name": "No secret", "provider": "ocean", "currency": "USDT-TRC20",
+		"fields": map[string]string{"merchant_sn": "M-TEST", "gateway": "https://ocean.test"},
+	}).AssertInvalid("fields.api_secret")
+	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
+		"name": "Private gateway", "provider": "ocean", "currency": "USDT-TRC20",
+		"fields": map[string]string{"merchant_sn": "M-TEST", "api_secret": "secret", "gateway": "http://169.254.169.254/"},
+	}).AssertInvalid("fields.gateway")
 
 	client.AssertDatabaseHas("payment_credentials", db.Values{
 		"name": "Ocean USDT", "provider": "ocean", "currency": "USDT-TRC20", "status": "active",
@@ -297,4 +307,76 @@ func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments
 		t.Fatal(err)
 	}
 	return cred, product
+}
+
+func TestDisabledProductStopsNewPaymentsOnly(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayCollectMethod(t, client)
+	ctx := client.Context()
+	collect := map[string]any{"source": "local", "source_id": product.ID, "amount": 10, "user_id": "in-flight"}
+	client.PostJSON("/api/public/v1/payments/collect", collect).AssertOK()
+	inFlight, err := model.Query[payments.Payment]().Where("source_id", "=", "in-flight").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offered := func() bool {
+		t.Helper()
+		client.Get("/pay").AssertOK()
+		body := client.GetJSON("/api/public/v1/payments/methods").AssertOK().JSON[map[string]any]()
+		methods, _ := body["methods"].([]any)
+		return slices.ContainsFunc(methods, func(m any) bool {
+			return m.(map[string]any)["source_id"] == float64(product.ID)
+		})
+	}
+	if !offered() {
+		t.Fatal("an active product should be offered")
+	}
+	unavailable := func() {
+		t.Helper()
+		if offered() {
+			t.Fatal("a disabled product is still offered")
+		}
+		client.PostJSON("/api/public/v1/payments/collect", collect).AssertInvalid("source_id")
+		client.PostJSON("/api/public/v1/orders", collect).AssertInvalid("source_id")
+	}
+	if err := model.Update(ctx, &product, db.Values{"status": payments.ProductDisabled}); err != nil {
+		t.Fatal(err)
+	}
+	unavailable()
+	params, err := payments.CredentialParamsForPaymentID(ctx, inFlight.ID, fakePayProvider)
+	if err != nil || params == nil {
+		t.Fatalf("params of a payment already started = %v, %v", params, err)
+	}
+
+	if err := model.Update(ctx, &product, db.Values{"status": payments.ProductActive}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("payment_credentials").WhereEq("id", product.CredentialID).
+		Update(ctx, db.Values{"status": payments.CredentialDisabled}); err != nil {
+		t.Fatal(err)
+	}
+	unavailable()
+
+	collect["source_id"] = product.ID + 1000
+	client.PostJSON("/api/public/v1/payments/collect", collect).AssertInvalid("source_id")
+}
+
+func TestVisitorCannotSetTheChannelFee(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayCollectMethod(t, client)
+	client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "fee-payer",
+		"metadata": map[string]string{"fee": "99999999"},
+	}).AssertOK()
+	payment, err := model.Query[payments.Payment]().Where("source_id", "=", "fee-payer").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Post("/payments/fakepay/notify", url.Values{
+		"payment_id": {strconv.FormatInt(payment.ID, 10)}, "status": {payments.StatusPaid},
+	}).AssertOK()
+	client.AssertDatabaseHas("wallet_accounts", db.Values{"currency": "VND", "balance": 1000})
 }

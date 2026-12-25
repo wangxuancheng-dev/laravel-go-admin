@@ -100,6 +100,15 @@ func TestMemberCanRegisterAndMustVerifyEmail(t *testing.T) {
 	if verified.EmailVerifiedAt == nil {
 		t.Fatal("expected email_verified_at after link")
 	}
+
+	// Only the token signs a reader in, and only once.
+	guest.Get("/members/verify-email/" + token + "?email=quinn@members.test").
+		AssertRedirect("/members/account")
+	for _, spent := range []string{token, "made-up"} {
+		stranger := client.NewBrowser()
+		stranger.GetJSON("/members/verify-email/" + spent + "?email=quinn@members.test").AssertInvalid("email")
+		stranger.Get("/members/account").AssertRedirect("/members/login")
+	}
 }
 
 func TestMemberCanResetPasswordByEmail(t *testing.T) {

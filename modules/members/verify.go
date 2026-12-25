@@ -74,9 +74,6 @@ func MarkEmailVerified(ctx context.Context, email, token string) (*Member, error
 	if member == nil {
 		return nil, invalidMemberVerify()
 	}
-	if member.emailVerified() {
-		return member, nil
-	}
 
 	store := tenancy.Cache(ctx)
 	key := memberVerifyKey(member.ID)

@@ -62,17 +62,12 @@ func VisitorURL(ctx context.Context, path string) string {
 // under, whichever host it is open on: a domain set aside for visitors, else
 // one of the tenant's that serves everything, else HostURL.
 func CanonicalURL(ctx context.Context, path string) string {
-	path, query, _ := strings.Cut(path, "?")
-	url := HostURL(ctx, path)
 	if tenant := From(ctx).Tenant; tenant != nil && setAside(ctx, models.DomainPublic) == "" {
 		if host := tenantHost(ctx, *tenant, ""); host != "" {
-			url = AbsoluteURL(ctx, host, path)
+			return AbsoluteURL(ctx, host, path)
 		}
 	}
-	if query != "" {
-		url += "?" + query
-	}
-	return url
+	return HostURL(ctx, path)
 }
 
 func purposeURL(ctx context.Context, purpose, path string) string {
@@ -88,7 +83,7 @@ func purposeURL(ctx context.Context, purpose, path string) string {
 	return strings.TrimRight(config.From(ctx).App.URL, "/") + path
 }
 
-// AbsoluteURL joins host and path using APP_URL's public scheme and port:
+// AbsoluteURL joins host and path (which may carry a query) using APP_URL's public scheme and port:
 // include :8000 when APP_URL has it, omit the port when nginx (or similar)
 // terminates on 80/443.
 func AbsoluteURL(ctx context.Context, host, path string) string {
@@ -96,6 +91,7 @@ func AbsoluteURL(ctx context.Context, host, path string) string {
 	if host == "" {
 		return path
 	}
+	path, query, _ := strings.Cut(path, "?")
 	if path == "" {
 		path = "/"
 	} else if !strings.HasPrefix(path, "/") {
@@ -112,7 +108,7 @@ func AbsoluteURL(ctx context.Context, host, path string) string {
 	if port != "" && !defaultPort(scheme, port) && !strings.Contains(host, ":") {
 		host = net.JoinHostPort(host, port)
 	}
-	return (&url.URL{Scheme: scheme, Host: host, Path: path}).String()
+	return (&url.URL{Scheme: scheme, Host: host, Path: path, RawQuery: query}).String()
 }
 
 func defaultPort(scheme, port string) bool {

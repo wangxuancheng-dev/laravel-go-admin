@@ -88,7 +88,12 @@ func Create(ctx context.Context, in Input) (models.Tenant, error) {
 
 	if err := provision(ctx, &tenant, dsn, in.Admin); err != nil {
 		err = fmt.Errorf("provision tenant %s: %w", tenant.Code, err)
-		return models.Tenant{}, errors.Join(err, model.Delete(platform, &tenant))
+		err = errors.Join(err, model.Delete(platform, &tenant))
+		// Only the file this call made; an operator's own database is theirs.
+		if path, ok := sqlitePath(dsn); ok && in.DatabaseURL == "" {
+			err = errors.Join(err, tenancy.PoolFrom(ctx).Close(dsn), removeSQLite(path))
+		}
+		return models.Tenant{}, err
 	}
 	return tenant, nil
 }
