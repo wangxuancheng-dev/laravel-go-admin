@@ -232,7 +232,7 @@ func TestBanksPage(t *testing.T) {
 	client.ActingAs(&admin).Get(platformURL + "/platform/payments/banks").
 		AssertOK().
 		AssertInertia("admin/payments/Banks")
-	client.ActingAs(&admin).Get("/payments/banks").AssertNotFound()
+	client.ActingAs(&admin).Get("/admin/payments/banks").AssertNotFound()
 }
 
 func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
