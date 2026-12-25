@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, MessageCircle, Package, UserRound } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeSwitcher } from '@/components/theme-switcher';
@@ -140,6 +140,55 @@ function MemberMenu() {
     );
 }
 
+/**
+ * The chat button in the corner. Like the one other sites embed (widget.go),
+ * it opens the chat in its own window, which reports unread messages back.
+ */
+function SupportButton() {
+    const t = useT();
+    const { component, props } = usePage<SharedProps>();
+    const [unread, setUnread] = useState(0);
+    useEffect(() => {
+        const onMessage = (event: MessageEvent) => {
+            if (event.origin === window.location.origin && event.data?.type === 'support-unread') {
+                setUnread(Number(event.data.count) || 0);
+            }
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, []);
+    // Agents see the address a chat was opened from; this page's holds the reset token.
+    if (!props.support_page || component === 'public/members/ResetPassword') return null;
+    return (
+        <button
+            type="button"
+            title={t('Contact support')}
+            aria-label={
+                unread > 0
+                    ? `${t('Contact support')} (${t('{count} unread', { count: unread })})`
+                    : t('Contact support')
+            }
+            onClick={() =>
+                window
+                    .open(
+                        `/support?from=${encodeURIComponent(window.location.href)}`,
+                        'support-chat',
+                        'width=420,height=680',
+                    )
+                    ?.focus()
+            }
+            className="fixed right-5 bottom-5 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+            <MessageCircle className="size-6" />
+            {unread > 0 ? (
+                <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-500 px-1.5 text-center text-xs leading-5 font-semibold text-white">
+                    {unread}
+                </span>
+            ) : null}
+        </button>
+    );
+}
+
 /** The page frame for a workspace's visitors and members: header, navigation and footer. */
 export function SiteShell({ children, className }: { children: ReactNode; className?: string }) {
     const { name } = usePage<SharedProps>().props;
@@ -166,6 +215,7 @@ export function SiteShell({ children, className }: { children: ReactNode; classN
             <footer className="border-t border-zinc-200/70 py-6 text-center text-xs text-muted-foreground dark:border-white/10">
                 © {new Date().getFullYear()} {name}
             </footer>
+            <SupportButton />
         </div>
     );
 }
@@ -233,6 +283,7 @@ export function SiteAuthShell({
                     </div>
                 </div>
             </section>
+            <SupportButton />
         </div>
     );
 }
