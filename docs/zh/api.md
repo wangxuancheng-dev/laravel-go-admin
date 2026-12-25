@@ -4,7 +4,7 @@
 
 | 层 | 路径 | 面向 | 认证 | 限制 | 注册于 |
 |-------|------|-----|------|--------|---------------|
-| 控制台页面 | 租户 `/…`、平台 `/platform/…` | 员工 | 会话 | 权限、模块计划功能 | `Console.Routes` |
+| 控制台页面 | 租户 `/admin/…`、平台 `/platform/…` | 员工 | 会话 | 权限、模块计划功能 | `Console.Routes` |
 | 集成 API | `/api/v1/…` | 集成、脚本、员工应用 | 令牌或 API 客户端密钥 | 计划功能 `api`、计划配额、IP 白名单 | `Console.API`、`Module.SharedAPI` |
 | 公开页面 | 租户域名上 `/<module prefix>/…` | 访客、客户 | 无（或模块自有客户账户；会员用 `/members/login`） | 每 IP 每分钟 120 次、模块计划功能；无配额、无 IP 白名单 | `Console.Public` |
 | 公开 API | `/api/public/v1/…` | 访客、客户 | 无（或模块自有客户账户） | 同公开页面 | `Console.PublicAPI` |
@@ -166,4 +166,4 @@ curl -s "$APP_URL/api/v1/operation-logs/export?tz=UTC" \
 
 - 领域逻辑在 `actions/`；处理器负责校验、授权、返回 JSON
 - 时间戳为 UTC
-- 令牌/客户端/用量/Webhook 的 Web UI 在 `/api-tokens`、`/api-clients`、`/usage`、`/webhooks`
+- 令牌/客户端/用量/Webhook 的 Web UI 在 `/admin/api-tokens`、`/admin/api-clients`、`/admin/usage`、`/admin/webhooks`

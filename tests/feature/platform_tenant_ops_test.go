@@ -406,9 +406,9 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 
 	owner := client.NewBrowser()
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	owner.Get(acmeURL+"/notifications/preferences").AssertProp("events", module.Notifications(module.Tenant))
-	owner.Put(acmeURL+"/notifications/preferences", url.Values{"event": {models.NotifyOperationFailed}}).
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	owner.Get(acmeURL+"/admin/notifications/preferences").AssertProp("events", module.Notifications(module.Tenant))
+	owner.Put(acmeURL+"/admin/notifications/preferences", url.Values{"event": {models.NotifyOperationFailed}}).
 		AssertInvalid("event")
 }
 

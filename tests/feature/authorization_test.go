@@ -55,12 +55,12 @@ func TestNonAdminCannotGrantTheAdminRole(t *testing.T) {
 	client, _, user := manager(t)
 	as := client.ActingAs(&user)
 
-	as.Post("/users", url.Values{
+	as.Post("/admin/users", url.Values{
 		"name": {"Sneaky"}, "email": {"sneaky@example.com"}, "password": {"Password123"},
 		"role_ids[]": {roleID(t, client, "admin")},
 	}).AssertInvalid("role_ids")
 
-	as.Put("/users/"+strconv.FormatInt(user.ID, 10), url.Values{
+	as.Put("/admin/users/"+strconv.FormatInt(user.ID, 10), url.Values{
 		"name": {"Manager"}, "email": {"manager@example.com"},
 		"role_ids[]": {roleID(t, client, "manager"), roleID(t, client, "admin")},
 	}).AssertInvalid("role_ids")
@@ -70,7 +70,7 @@ func TestNonAdminCannotGrantARoleWithPermissionsTheyLack(t *testing.T) {
 	t.Parallel()
 	client, _, user := manager(t)
 
-	client.ActingAs(&user).Post("/users", url.Values{
+	client.ActingAs(&user).Post("/admin/users", url.Values{
 		"name": {"Writer"}, "email": {"writer@example.com"}, "password": {"Password123"},
 		"role_ids[]": {roleID(t, client, "editor")},
 	}).AssertInvalid("role_ids")
@@ -80,7 +80,7 @@ func TestNonAdminCannotTouchAnAdministrator(t *testing.T) {
 	t.Parallel()
 	client, admin, user := manager(t)
 	as := client.ActingAs(&user)
-	path := "/users/" + strconv.FormatInt(admin.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(admin.ID, 10)
 
 	as.Get(path + "/edit").AssertForbidden()
 	as.Put(path, url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"TakenOver1"}}).
@@ -108,7 +108,7 @@ func TestUsersManageCannotTakeOverAMorePrivilegedUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(target.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(target.ID, 10)
 	as := client.ActingAs(&managerUser)
 	as.Get(path + "/edit").AssertForbidden()
 	as.Put(path, url.Values{"name": {"SecOps"}, "email": {"secops@example.com"}, "password": {"TakenOver1"}}).
@@ -130,22 +130,22 @@ func TestNonAdminCanOnlyGrantPermissionsTheyHold(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	as.Post("/roles", url.Values{
+	as.Post("/admin/roles", url.Values{
 		"name": {"Cleaner"}, "slug": {"cleaner"}, "permission_ids[]": {strconv.FormatInt(articles.ID, 10)},
 	}).AssertInvalid("permission_ids")
-	as.Post("/roles", url.Values{
+	as.Post("/admin/roles", url.Values{
 		"name": {"Auditor"}, "slug": {"auditor"}, "permission_ids[]": {strconv.FormatInt(users.ID, 10)},
-	}).AssertRedirect("/roles")
+	}).AssertRedirect("/admin/roles")
 
-	as.Get("/roles/" + roleID(t, client, "editor") + "/edit").AssertForbidden()
-	as.Get("/roles/" + roleID(t, client, "admin") + "/edit").AssertForbidden()
+	as.Get("/admin/roles/" + roleID(t, client, "editor") + "/edit").AssertForbidden()
+	as.Get("/admin/roles/" + roleID(t, client, "admin") + "/edit").AssertForbidden()
 }
 
 func TestAdminCannotDropTheirOwnAdminRole(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/users/"+strconv.FormatInt(admin.ID, 10), url.Values{
+	client.ActingAs(&admin).Put("/admin/users/"+strconv.FormatInt(admin.ID, 10), url.Values{
 		"name": {"Admin"}, "email": {"admin@example.com"}, "role_ids[]": {roleID(t, client, "editor")},
 	}).AssertInvalid("role_ids")
 }

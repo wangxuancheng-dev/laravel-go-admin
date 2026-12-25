@@ -19,11 +19,11 @@ func TestAdminCanCreateTask(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/tasks", url.Values{
+	client.ActingAs(&admin).Post("/admin/tasks", url.Values{
 		"title":       {"Ship webhooks"},
 		"description": {"Finish outbound delivery"},
 		"status":      {"open"},
-	}).AssertRedirect("/tasks")
+	}).AssertRedirect("/admin/tasks")
 
 	client.AssertDatabaseHas("tasks", db.Values{"title": "Ship webhooks", "status": "open"})
 }
@@ -31,7 +31,7 @@ func TestAdminCanCreateTask(t *testing.T) {
 func TestEditorCanViewTasks(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
-	client.ActingAs(&editor).Get("/tasks").AssertOK().AssertInertia("admin/tasks/Index")
+	client.ActingAs(&editor).Get("/admin/tasks").AssertOK().AssertInertia("admin/tasks/Index")
 }
 
 func TestTasksIndexFiltersByPrefix(t *testing.T) {
@@ -48,7 +48,7 @@ func TestTasksIndexFiltersByPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	as.Get("/tasks?q=Alpha&status=open").AssertOK().AssertInertia("admin/tasks/Index").
+	as.Get("/admin/tasks?q=Alpha&status=open").AssertOK().AssertInertia("admin/tasks/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("q", "Alpha")
 			props.Equals("status", "open")
@@ -72,15 +72,15 @@ func TestAdminCanBulkUpdateAndDeleteTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	as.PostJSON("/tasks/bulk-status", map[string]any{
+	as.PostJSON("/admin/tasks/bulk-status", map[string]any{
 		"ids": []int64{a.ID, b.ID}, "status": "done",
-	}).AssertRedirect("/tasks")
+	}).AssertRedirect("/admin/tasks")
 	client.AssertDatabaseHas("tasks", db.Values{"id": a.ID, "status": "done"})
 	client.AssertDatabaseHas("tasks", db.Values{"id": b.ID, "status": "done"})
 
-	as.PostJSON("/tasks/bulk-destroy", map[string]any{
+	as.PostJSON("/admin/tasks/bulk-destroy", map[string]any{
 		"ids": []int64{a.ID, b.ID},
-	}).AssertRedirect("/tasks")
+	}).AssertRedirect("/admin/tasks")
 	client.AssertDatabaseMissing("tasks", db.Values{"id": a.ID})
 	client.AssertDatabaseMissing("tasks", db.Values{"id": b.ID})
 }
@@ -102,9 +102,9 @@ func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&editor).PostJSON("/tasks/bulk-status", map[string]any{
+	client.ActingAs(&editor).PostJSON("/admin/tasks/bulk-status", map[string]any{
 		"ids": []int64{own.ID, theirs.ID}, "status": "doing",
-	}).AssertRedirect("/tasks")
+	}).AssertRedirect("/admin/tasks")
 
 	client.AssertDatabaseHas("tasks", db.Values{"id": own.ID, "status": "doing"})
 	client.AssertDatabaseHas("tasks", db.Values{"id": theirs.ID, "status": "open"})
@@ -122,7 +122,7 @@ func TestTasksIndexFiltersByStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Get("/tasks?status=done").AssertOK().AssertInertia("admin/tasks/Index").
+	client.ActingAs(&admin).Get("/admin/tasks?status=done").AssertOK().AssertInertia("admin/tasks/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("status", "done")
 			props.Has("tasks.data")
@@ -159,7 +159,7 @@ func TestAPITasksCRUD(t *testing.T) {
 func TestBadTaskDueDateIsAValidationError(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Post("/tasks", url.Values{
+	client.ActingAs(&admin).Post("/admin/tasks", url.Values{
 		"title": {"Bad date"}, "status": {"open"}, "due_at": {"next tuesday"},
 	}).AssertInvalid("due_at")
 }
@@ -177,8 +177,8 @@ func TestBulkTaskActionsPublishAnEventPerTask(t *testing.T) {
 	dispatched := eventtest.New(client, eventtest.Only(tasks.Updated{}, tasks.Deleted{}))
 	as := client.ActingAs(&admin)
 
-	as.PostJSON("/tasks/bulk-status", map[string]any{"ids": []int64{a.ID, b.ID}, "status": "done"}).AssertRedirect("/tasks")
-	as.PostJSON("/tasks/bulk-destroy", map[string]any{"ids": []int64{a.ID, b.ID}}).AssertRedirect("/tasks")
+	as.PostJSON("/admin/tasks/bulk-status", map[string]any{"ids": []int64{a.ID, b.ID}, "status": "done"}).AssertRedirect("/admin/tasks")
+	as.PostJSON("/admin/tasks/bulk-destroy", map[string]any{"ids": []int64{a.ID, b.ID}}).AssertRedirect("/admin/tasks")
 
 	dispatched.AssertDispatchedTimes[tasks.Updated](2)
 	dispatched.AssertDispatched(func(e tasks.Updated) bool { return e.Task.ID == a.ID && e.Task.Status == "done" })

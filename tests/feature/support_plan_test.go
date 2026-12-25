@@ -32,29 +32,29 @@ func TestTenantSupportChatFollowsThePlan(t *testing.T) {
 	// Without the feature the desk, its settings and the public page are gone;
 	// Help, the platform's support, stays.
 	onPlan(t, client, &acme, "free")
-	owner.Get(acmeURL + "/support/chats").AssertForbidden()
-	owner.Put(acmeURL+"/support/settings", agents(1)).AssertForbidden()
+	owner.Get(acmeURL + "/admin/support/chats").AssertForbidden()
+	owner.Put(acmeURL+"/admin/support/settings", agents(1)).AssertForbidden()
 	client.NewBrowser().Get(acmeURL + "/support").AssertNotFound()
-	owner.Get(acmeURL + "/support/settings").AssertForbidden()
-	owner.Get(acmeURL + "/help").AssertOK()
+	owner.Get(acmeURL + "/admin/support/settings").AssertForbidden()
+	owner.Get(acmeURL + "/admin/help").AssertOK()
 
 	// Pro allows a set number of agents, and no AI translation.
 	onPlan(t, client, &acme, "pro")
 	if err := quota.SaveMatrix(client.Context(), map[string]quota.Limits{"pro": {support.LimitAgents: 1}}); err != nil {
 		t.Fatal(err)
 	}
-	owner.Put(acmeURL+"/support/settings", agents(2)).AssertInvalid("agents")
-	owner.Put(acmeURL+"/support/settings", agents(1)).AssertRedirect("/support/settings")
-	owner.Get(acmeURL + "/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Put(acmeURL+"/admin/support/settings", agents(2)).AssertInvalid("agents")
+	owner.Put(acmeURL+"/admin/support/settings", agents(1)).AssertRedirect("/admin/support/settings")
+	owner.Get(acmeURL + "/admin/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("translation", false).Equals("max_agents", 1).Etc()
 	})
-	owner.Get(acmeURL + "/support/chats").AssertOK()
+	owner.Get(acmeURL + "/admin/support/chats").AssertOK()
 	client.NewBrowser().Get(acmeURL + "/support").AssertOK()
 
 	// Enterprise translates and has no cap.
 	onPlan(t, client, &acme, "enterprise")
-	owner.Put(acmeURL+"/support/settings", agents(2)).AssertRedirect("/support/settings")
-	owner.Get(acmeURL + "/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Put(acmeURL+"/admin/support/settings", agents(2)).AssertRedirect("/admin/support/settings")
+	owner.Get(acmeURL + "/admin/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("translation", true).Etc()
 	})
 }

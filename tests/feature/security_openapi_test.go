@@ -22,14 +22,14 @@ func TestSecurityLogsAfterLogin(t *testing.T) {
 	client.Post("/logout", nil)
 	client.Post("/login", url.Values{
 		"email": {"admin@example.com"}, "password": {"Admin123"},
-	}).AssertRedirect("/dashboard")
+	}).AssertRedirect("/admin/dashboard")
 
 	client.AssertDatabaseHas("security_logs", db.Values{"event": "login.success"})
 	as := client.ActingAs(&admin)
-	as.Get("/security-logs").AssertOK().AssertInertia("admin/security/Index")
-	as.Get("/security-logs?event=login.success").AssertOK().AssertInertia("admin/security/Index")
+	as.Get("/admin/security-logs").AssertOK().AssertInertia("admin/security/Index")
+	as.Get("/admin/security-logs?event=login.success").AssertOK().AssertInertia("admin/security/Index")
 
-	csv := as.Get("/security-logs/export?event=login.success").AssertOK().Body
+	csv := as.Get("/admin/security-logs/export?event=login.success").AssertOK().Body
 	if !strings.Contains(csv, "id,event,email,ip,user_agent,meta,created_at") {
 		t.Fatalf("missing CSV header: %s", csv)
 	}
@@ -63,7 +63,7 @@ func TestSecurityLogsDateRangeAndIPFilter(t *testing.T) {
 	}
 
 	as := client.ActingAs(&admin)
-	as.Get("/security-logs?from=2024-08-05T08:00&to=2024-08-05T10:00&event=login.success&ip=203.0.113&tz=UTC").
+	as.Get("/admin/security-logs?from=2024-08-05T08:00&to=2024-08-05T10:00&event=login.success&ip=203.0.113&tz=UTC").
 		AssertOK().
 		AssertInertia("admin/security/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
@@ -71,7 +71,7 @@ func TestSecurityLogsDateRangeAndIPFilter(t *testing.T) {
 			props.Count("logs.data", 1)
 		})
 
-	csv := as.Get("/security-logs/export?from=2024-08-05T08:00&to=2024-08-05T10:00&ip=203.0.113&tz=UTC").AssertOK().Body
+	csv := as.Get("/admin/security-logs/export?from=2024-08-05T08:00&to=2024-08-05T10:00&ip=203.0.113&tz=UTC").AssertOK().Body
 	if !strings.Contains(csv, "203.0.113.44") || strings.Contains(csv, "198.51.100.44") {
 		t.Fatalf("unexpected CSV: %s", csv)
 	}

@@ -48,7 +48,7 @@ func TestTenantRoutesAreHiddenOnPlatformHost(t *testing.T) {
 	platform := client.ActingAs(&admin)
 
 	platform.Get(platformURL + "/platform/tenants").AssertOK().AssertInertia("platform/tenants/Index")
-	platform.Get(platformURL + "/articles").AssertNotFound()
+	platform.Get(platformURL + "/admin/articles").AssertNotFound()
 }
 
 func TestTenantCodeMustBeASlug(t *testing.T) {
@@ -87,8 +87,8 @@ func TestTenantLifecycle(t *testing.T) {
 
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.Get(acmeURL + "/dashboard").AssertOK()
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Get(acmeURL + "/admin/dashboard").AssertOK()
 
 	tenantPath := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 	platform.Put(tenantPath+"/plan", url.Values{"plan": {"pro"}}).AssertRedirect(tenantPath)
@@ -121,7 +121,7 @@ func TestTenantLifecycle(t *testing.T) {
 
 	platform.Delete(tenantPath + "/suspension").AssertRedirect(tenantPath)
 	client.NewBrowser().Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
 	platform.Post(tenantPath+"/suspension", nil).AssertRedirect(tenantPath)
 	platform.Post(tenantPath+"/operations", url.Values{"kind": {models.OperationDelete}}).
@@ -320,15 +320,15 @@ func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
 		AssertRedirect(platformURL + "/platform/dashboard")
 	ownerElsewhere := client.NewBrowser()
 	ownerElsewhere.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 	owner := client.NewBrowser()
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
 	// The tenant owner and the platform operator are both user 1 of their database.
-	owner.Post(acmeURL+"/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	owner.Post(acmeURL+"/admin/profile/sessions/logout-others", nil).AssertRedirect("/admin/profile")
 
-	ownerElsewhere.Get(acmeURL + "/dashboard").AssertRedirect(acmeURL + "/login")
+	ownerElsewhere.Get(acmeURL + "/admin/dashboard").AssertRedirect(acmeURL + "/login")
 	operator.Get(platformURL + "/platform/users").AssertOK().AssertInertia("admin/users/Index")
 }
 
@@ -343,7 +343,7 @@ func TestThrottlesCountEachTenantsUsersSeparately(t *testing.T) {
 		AssertRedirect(platformURL + "/platform/dashboard")
 	owner := client.NewBrowser()
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
 	// The tenant owner and the platform operator are both user 1 of their database.
 	for range 6 {

@@ -79,7 +79,7 @@ func TestSignInAsksForALTCHASignedWithAPP_KEYWhenNothingIsConfigured(t *testing.
 	client.PostJSON("/login", login).AssertInvalid("captcha_token").AssertGuest()
 
 	login["captcha_token"], _ = solveAltcha(t, captcha.NewChallenge(client.Context(), secret))
-	client.PostJSON("/login", login).AssertRedirect("/dashboard").AssertAuthenticatedAs(&admin)
+	client.PostJSON("/login", login).AssertRedirect("/admin/dashboard").AssertAuthenticatedAs(&admin)
 }
 
 func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
@@ -88,7 +88,7 @@ func TestASolvedALTCHASignsInOnceAndCannotBeReplayed(t *testing.T) {
 	token, _ := solveAltcha(t, captcha.NewChallenge(client.Context(), "altcha-secret"))
 	login := map[string]any{"email": "admin@example.com", "password": "Admin123", "captcha_token": token}
 
-	client.PostJSON("/login", login).AssertRedirect("/dashboard").AssertAuthenticatedAs(&admin)
+	client.PostJSON("/login", login).AssertRedirect("/admin/dashboard").AssertAuthenticatedAs(&admin)
 	client.NewBrowser().PostJSON("/login", login).
 		AssertInvalidMessage("captcha_token", "Captcha verification failed.").AssertGuest()
 }

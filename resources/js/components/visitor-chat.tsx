@@ -67,7 +67,7 @@ export function ChatWindow({
 
 /**
  * A visitor's chat in its window: the thread, their place in the queue, the agent typing, and a reply box, or the
- * rating once it ended. `path` is where its routes start (`/support`, `/help`). Messages that arrive while the page
+ * rating once it ended. `path` is where its routes start (`/support`, `/admin/help`). Messages that arrive while the page
  * is in the background chime, count in the tab title and, in the widget's window, on the site's chat button.
  */
 export function VisitorChat({

@@ -30,7 +30,7 @@ func AfterCredential(r *web.Request, user *models.User, remember bool, via strin
 		twofactor.StartChallenge(r, user.ID, remember)
 		seclog.FromRequest(r, models.SecTwoFactorChallenge, &user.ID, user.Email, map[string]any{"via": via})
 		if r.ExpectsJSON() {
-			// Auth routes live at the host root — never under /platform.
+			// Auth routes live at the host root — never under a console prefix.
 			return web.JSON(map[string]string{"redirect": "/two-factor/challenge"})
 		}
 		return web.RedirectRoute("two-factor.challenge")

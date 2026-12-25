@@ -26,7 +26,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
 
     function submit(e: FormEvent) {
         e.preventDefault();
-        form.post('/domains', {
+        form.post('/admin/domains', {
             preserveScroll: true,
             onSuccess: () => form.reset(),
         });
@@ -97,7 +97,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                                                     variant="outline"
                                                     onClick={() =>
                                                         router.post(
-                                                            `/domains/${domain.id}/verify`,
+                                                            `/admin/domains/${domain.id}/verify`,
                                                             {},
                                                             { preserveScroll: true },
                                                         )
@@ -113,7 +113,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                                                     variant="outline"
                                                     onClick={() =>
                                                         router.post(
-                                                            `/domains/${domain.id}/primary`,
+                                                            `/admin/domains/${domain.id}/primary`,
                                                             {},
                                                             { preserveScroll: true },
                                                         )
@@ -128,7 +128,9 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                                                 variant="ghost"
                                                 className="text-destructive hover:text-destructive"
                                                 onClick={() =>
-                                                    router.delete(`/domains/${domain.id}`, { preserveScroll: true })
+                                                    router.delete(`/admin/domains/${domain.id}`, {
+                                                        preserveScroll: true,
+                                                    })
                                                 }
                                             >
                                                 <Trash2 className="h-4 w-4" />

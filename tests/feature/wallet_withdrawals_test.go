@@ -31,10 +31,10 @@ func TestTenantRequestsWithdrawalAndPlatformApproves(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", map[string]any{
 		"currency": "CNY", "scale": 100, "amount": 20,
 		"note": "Cash out", "reference": "招商银行 · Owner · 6222",
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.WithdrawalRequest]().Where("tenant_id", "=", acme.ID).First(platform)
@@ -81,7 +81,7 @@ func TestWithdrawalRejectsWhenBalanceTooLow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", map[string]any{
 		"currency": "CNY", "scale": 100, "amount": 20,
 		"note": "too much", "reference": "招商银行 · Owner · 6222",
 	}).AssertInvalid("amount")
@@ -103,19 +103,19 @@ func TestPlatformApprovesWithdrawalWithChannelPayout(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	owner.PostJSON(tests.AcmeURL+"/wallet/accounts", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/accounts", map[string]any{
 		"label": "Payroll", "bank_code": "VN_VCB", "currency": "VND",
 		"account_name": "Owner", "account_no": "970436", "is_default": true,
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 	account, err := model.Query[wallet.PayoutAccount]().First(tenantCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", map[string]any{
 		"currency": "VND", "scale": 1, "amount": 40000,
 		"payout_account_id": account.ID,
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.WithdrawalRequest]().Where("tenant_id", "=", acme.ID).First(platform)
@@ -181,10 +181,10 @@ func TestPlatformRejectsWithdrawalWithoutDebiting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", map[string]any{
 		"currency": "VND", "scale": 1, "amount": 40000,
 		"note": "hold", "reference": "Vietcombank · Owner · 9704",
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.WithdrawalRequest]().Where("tenant_id", "=", acme.ID).First(platform)

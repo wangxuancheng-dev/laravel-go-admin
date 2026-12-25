@@ -22,16 +22,16 @@ func TestSupportRemindsWhoeverIsAway(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
-	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
-		AssertRedirect("/support/settings")
-	as.Get("/support/chats").AssertOK()
+	as.Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/admin/support/settings")
+	as.Get("/admin/support/chats").AssertOK()
 
 	visitor := client.NewBrowser()
 	visitor.Post("/support", url.Values{
 		"name": {"Ann"}, "email": {"ann@example.com"}, "language": {"en"}, "body": {"Hello"},
 	}).AssertRedirect("/support")
 	chat := onlyChat(t, client, "Ann")
-	desk := "/support/chats/" + strconv.FormatInt(chat.ID, 10)
+	desk := "/admin/support/chats/" + strconv.FormatInt(chat.ID, 10)
 	cache := tenancy.Cache(client.Context())
 
 	// The agent closed their desk: the next messages remind them once.
@@ -93,8 +93,8 @@ func TestSupportTellsAwayAgentsAChatIsQueued(t *testing.T) {
 
 	// A busy agent at their desk sees the queue there.
 	helper := client.ActingAs(&agent)
-	helper.Put("/support/status", url.Values{"status": {support.StatusBusy}})
-	helper.Get("/support/chats").AssertOK()
+	helper.Put("/admin/support/status", url.Values{"status": {support.StatusBusy}})
+	helper.Get("/admin/support/chats").AssertOK()
 	visit(t, client, "Cid", "Hello?")
 	if queued(agent) != 1 {
 		t.Fatalf("agent at the desk notified %d times", queued(agent))
@@ -106,10 +106,10 @@ func TestSupportDeskTellsMembersFromVisitorsUsingTheirEmail(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Alice"}, "phone": {""}, "email": {"alice@members.test"},
 		"note": {""}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	ask := func(browser *laraveltest.Client, name string) support.Conversation {
 		browser.Post("/support", url.Values{
 			"name": {name}, "email": {"Alice@members.test"}, "language": {"en"}, "body": {"Hi"},
@@ -136,20 +136,20 @@ func TestSupportDeskTellsMembersFromVisitorsUsingTheirEmail(t *testing.T) {
 func TestSupportAgentsShareQuickReplies(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	as := client.ActingAs(&admin).WithHeader("Referer", "http://example.com/support/chats")
+	as := client.ActingAs(&admin).WithHeader("Referer", "http://example.com/admin/support/chats")
 
-	as.Post("/support/replies", url.Values{"title": {""}, "body": {"x"}}).AssertInvalid("title")
-	as.Post("/support/replies", url.Values{"title": {"Hi"}, "body": {"Hello, how can I help?"}}).AssertRedirect("/support/chats")
+	as.Post("/admin/support/replies", url.Values{"title": {""}, "body": {"x"}}).AssertInvalid("title")
+	as.Post("/admin/support/replies", url.Values{"title": {"Hi"}, "body": {"Hello, how can I help?"}}).AssertRedirect("/admin/support/chats")
 	reply, err := model.Query[support.QuickReply]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/support/replies/" + strconv.FormatInt(reply.ID, 10)
-	as.Put(path, url.Values{"title": {"Hello"}, "body": {"Hello!"}}).AssertRedirect("/support/chats")
-	as.Get("/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	path := "/admin/support/replies/" + strconv.FormatInt(reply.ID, 10)
+	as.Put(path, url.Values{"title": {"Hello"}, "body": {"Hello!"}}).AssertRedirect("/admin/support/chats")
+	as.Get("/admin/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("quick_replies", 1).Equals("quick_replies.0.title", "Hello").Etc()
 	})
-	as.Delete(path).AssertRedirect("/support/chats")
+	as.Delete(path).AssertRedirect("/admin/support/chats")
 	client.AssertDatabaseMissing("support_quick_replies", db.Values{"id": reply.ID})
 }
 
@@ -157,7 +157,7 @@ func TestSupportChatsCarryImagesOnlyTheirSidesCanOpen(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/support/settings")
+	as.Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).AssertRedirect("/admin/support/settings")
 
 	visitor := client.NewBrowser()
 	visitor.Post("/support", url.Values{"name": {"Ann"}, "language": {"en"}, "body": {"Look"}}).AssertRedirect("/support")
@@ -174,7 +174,7 @@ func TestSupportChatsCarryImagesOnlyTheirSidesCanOpen(t *testing.T) {
 	id := strconv.FormatInt(m.ID, 10)
 	visitor.Get("/support/files/"+id).AssertOK().AssertHeader("Content-Type", "image/png")
 	client.NewBrowser().Get("/support/files/" + id).AssertNotFound()
-	as.Get("/support/chats/" + strconv.FormatInt(chat.ID, 10) + "/files/" + id).AssertOK()
+	as.Get("/admin/support/chats/" + strconv.FormatInt(chat.ID, 10) + "/files/" + id).AssertOK()
 }
 
 func TestSupportWidgetScriptOpensTheChat(t *testing.T) {
@@ -182,8 +182,8 @@ func TestSupportWidgetScriptOpensTheChat(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
 	client.Get("/support/widget.js").AssertOK().AssertSee("support is off")
-	client.ActingAs(&admin).Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).
-		AssertRedirect("/support/settings")
+	client.ActingAs(&admin).Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}}).
+		AssertRedirect("/admin/support/settings")
 	client.Get("/support/widget.js").AssertOK().
 		AssertHeaderContains("Content-Type", "javascript").
 		AssertSee(`/support"`).

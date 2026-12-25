@@ -21,17 +21,17 @@ func TestMutatingRequestsAreLogged(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Get("/users").AssertOK()
+	as.Get("/admin/users").AssertOK()
 	client.AssertDatabaseCount("operation_logs", 0)
 
 	as.WithHeader("User-Agent", "oplog-test").
-		Post("/roles", url.Values{"name": {"Auditor"}, "slug": {"auditor"}}).
-		AssertRedirect("/roles")
+		Post("/admin/roles", url.Values{"name": {"Auditor"}, "slug": {"auditor"}}).
+		AssertRedirect("/admin/roles")
 	client.AssertDatabaseHas("operation_logs", db.Values{
-		"user_id": admin.ID, "method": "POST", "path": "/roles", "status": 302, "user_agent": "oplog-test",
+		"user_id": admin.ID, "method": "POST", "path": "/admin/roles", "status": 302, "user_agent": "oplog-test",
 	})
 
-	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/roles").OrderByDesc("id").Limit(1).Get(client.Context())
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/admin/roles").OrderByDesc("id").Limit(1).Get(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,11 +54,11 @@ func TestOperationLogsRedactSensitiveInput(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/users", url.Values{
+	as.Post("/admin/users", url.Values{
 		"name": {"Secretive"}, "email": {"secretive@example.com"}, "password": {"Password123"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
-	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/users").OrderByDesc("id").Limit(1).Get(client.Context())
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/admin/users").OrderByDesc("id").Limit(1).Get(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +86,14 @@ func TestOperationLogsHonorExtraRedactKeys(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/login-security", url.Values{
+	as.Put("/admin/login-security", url.Values{
 		"min_password_length": {"8"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"}, "session_max_days": {"7"},
 		"operation_days": {"90"}, "security_days": {"365"}, "oplog_redact_keys": {"slug"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 
-	as.Post("/roles", url.Values{"name": {"Hidden"}, "slug": {"hidden-slug"}}).AssertRedirect("/roles")
+	as.Post("/admin/roles", url.Values{"name": {"Hidden"}, "slug": {"hidden-slug"}}).AssertRedirect("/admin/roles")
 
-	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/roles").OrderByDesc("id").Limit(1).Get(client.Context())
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/admin/roles").OrderByDesc("id").Limit(1).Get(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,9 +118,9 @@ func TestRefusedRequestsAreLoggedWithTheirStatus(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
-	client.ActingAs(&editor).Delete("/articles/1").AssertForbidden()
+	client.ActingAs(&editor).Delete("/admin/articles/1").AssertForbidden()
 	client.AssertDatabaseHas("operation_logs", db.Values{
-		"user_id": editor.ID, "method": "DELETE", "path": "/articles/1", "status": 403,
+		"user_id": editor.ID, "method": "DELETE", "path": "/admin/articles/1", "status": 403,
 	})
 }
 
@@ -149,9 +149,9 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.Post(acmeURL+"/articles", url.Values{"title": {"Logged"}, "slug": {"logged"}}).
-		AssertRedirect(acmeURL + "/articles")
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Post(acmeURL+"/admin/articles", url.Values{"title": {"Logged"}, "slug": {"logged"}}).
+		AssertRedirect(acmeURL + "/admin/articles")
 
 	client.AssertDatabaseCount("operation_logs", 0)
 
@@ -159,7 +159,7 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/articles").Get(ctx)
+	logs, err := model.Query[models.OperationLog]().Where("path", "=", "/admin/articles").Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,13 +192,13 @@ func TestOperationLogsPageByCursorAndKeepTheirFilters(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	for range 25 {
-		if err := model.Create(client.Context(), &models.OperationLog{Method: "POST", Path: "/roles", Status: 302}); err != nil {
+		if err := model.Create(client.Context(), &models.OperationLog{Method: "POST", Path: "/admin/roles", Status: 302}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	as := client.ActingAs(&admin)
 
-	first := as.Get("/operation-logs?method=POST").AssertOK().
+	first := as.Get("/admin/operation-logs?method=POST").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("logs.data", 20)
 			props.Missing("logs.total")

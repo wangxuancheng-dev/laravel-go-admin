@@ -100,13 +100,13 @@ func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", serverForm(
 		"smtp.acme.test", "587", "starttls", "mailer", "hunter2", "News@Acme.test",
-	)).AssertRedirect("/settings")
+	)).AssertRedirect("/admin/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": smtp.KeyServers})
 	client.AssertDatabaseMissing("settings", db.Values{"key": smtp.KeyPassword, "value": "hunter2"})
-	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/settings").AssertOK()
 	section := tests.Section(t, page, "smtp")
 	servers := section["servers"].([]any)
 	if len(servers) != 1 {
@@ -120,7 +120,7 @@ func TestAdminSavesTheMailServerWithAnEncryptedPassword(t *testing.T) {
 		t.Fatal("the settings page shows the password")
 	}
 
-	client.ActingAs(&admin).Put("/settings/mail-server", url.Values{}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", url.Values{}).AssertRedirect("/admin/settings")
 	if _, ok, _ := smtp.LoadServer(client.Context()); ok {
 		t.Fatal("an empty host should turn the server off")
 	}
@@ -130,7 +130,7 @@ func TestTheMailServerFormRefusesUnsafeSettings(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", serverForm(
 		"http://10.0.0.1/", "6379", "none", "", "", "x",
 	)).AssertInvalid("servers.0.host", "servers.0.port", "servers.0.encryption", "servers.0.from_address")
 }
@@ -140,11 +140,11 @@ func TestLocalInstallSavesAPlaintextMailpitServer(t *testing.T) {
 	local := laraveltest.Env(map[string]string{"APP_ENV": "local"})
 	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers, local)
 
-	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", serverForm(
 		"127.0.0.1", "1025", "none", "", "", "hello@example.com",
-	)).AssertRedirect("/settings")
+	)).AssertRedirect("/admin/settings")
 
-	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/settings").AssertOK()
 	section := tests.Section(t, page, "smtp")
 	if section["plaintext_allowed"] != true {
 		t.Fatalf("plaintext_allowed = %v", section["plaintext_allowed"])
@@ -162,11 +162,11 @@ func TestTenantOnCustomMailSavesAPlaintextServerLocally(t *testing.T) {
 	owner := tests.AcmeOwner(t, client)
 	tests.OnPlan(t, client, &tenant, "enterprise")
 
-	owner.Put(tests.AcmeURL+"/settings/mail-server", serverForm(
+	owner.Put(tests.AcmeURL+"/admin/settings/mail-server", serverForm(
 		"127.0.0.1", "1025", "none", "", "", "news@acme.test",
-	)).AssertRedirect(tests.AcmeURL + "/settings")
+	)).AssertRedirect(tests.AcmeURL + "/admin/settings")
 
-	section := tests.Section(t, owner.Get(tests.AcmeURL+"/settings").AssertOK(), "smtp")
+	section := tests.Section(t, owner.Get(tests.AcmeURL+"/admin/settings").AssertOK(), "smtp")
 	if section["plaintext_allowed"] != true {
 		t.Fatalf("plaintext_allowed = %v", section["plaintext_allowed"])
 	}
@@ -176,7 +176,7 @@ func TestOutsideLocalPlaintextMailIsRefused(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com", privateMailServers)
 
-	client.ActingAs(&admin).Put("/settings/mail-server", serverForm(
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", serverForm(
 		"127.0.0.1", "1025", "none", "", "", "hello@example.com",
 	)).AssertInvalid("servers.0.port", "servers.0.encryption")
 }
@@ -189,13 +189,13 @@ func TestOnlyPlansWithCustomMailOfferTheMailServer(t *testing.T) {
 	form := serverForm("smtp.acme.test", "587", "starttls", "", "", "news@acme.test")
 
 	tests.OnPlan(t, client, &tenant, "pro")
-	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/settings").AssertOK(), "smtp"); ok {
+	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/admin/settings").AssertOK(), "smtp"); ok {
 		t.Fatal("a plan without custom mail shows the mail server")
 	}
-	owner.Put(tests.AcmeURL+"/settings/mail-server", form).AssertForbidden()
+	owner.Put(tests.AcmeURL+"/admin/settings/mail-server", form).AssertForbidden()
 
 	tests.OnPlan(t, client, &tenant, "enterprise")
-	owner.Put(tests.AcmeURL+"/settings/mail-server", form).AssertRedirect(tests.AcmeURL + "/settings")
+	owner.Put(tests.AcmeURL+"/admin/settings/mail-server", form).AssertRedirect(tests.AcmeURL + "/admin/settings")
 }
 
 func TestWorkspaceEmailIsQueuedThroughTheWorkspaceMailer(t *testing.T) {
@@ -255,9 +255,9 @@ func TestWorkspacePoolDedupesMatchingServers(t *testing.T) {
 		"servers[1][host]": {"SMTP.acme.test"}, "servers[1][port]": {"587"}, "servers[1][encryption]": {"starttls"},
 		"servers[1][username]": {"Mailer"}, "servers[1][from_address]": {"b@acme.test"}, "servers[1][enabled]": {"true"},
 	}
-	client.ActingAs(&admin).Put("/settings/mail-server", values).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/mail-server", values).AssertRedirect("/admin/settings")
 
-	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/settings").AssertOK()
 	servers := tests.Section(t, page, "smtp")["servers"].([]any)
 	if len(servers) != 1 {
 		t.Fatalf("deduped servers = %v", servers)
@@ -350,7 +350,7 @@ func TestOnlySecurityManagersChangeTheMailServer(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 
-	client.ActingAs(&manager).Put("/settings/mail-server", serverForm(
+	client.ActingAs(&manager).Put("/admin/settings/mail-server", serverForm(
 		"smtp.evil.test", "587", "starttls", "", "", "x@evil.test",
 	)).AssertForbidden()
 }

@@ -23,7 +23,7 @@ var (
 	mediaRefPattern    = regexp.MustCompile(`^media:(\d+)$`)
 	// mediaImagePattern is a Markdown image of a library file: its alt text and id.
 	mediaImagePattern = regexp.MustCompile(`!\[([^\]]*)]\(media:(\d+)\)`)
-	fileRoutePattern  = regexp.MustCompile(`^(?:/api/v1)?/media/(\d+)/(?:file|thumb|medium)$`)
+	fileRoutePattern  = regexp.MustCompile(`^(?:/api/v1|/admin)/media/(\d+)/(?:file|thumb|medium)$`)
 )
 
 // Ref is the stable Markdown URL for a media file (disk-independent).
@@ -56,7 +56,8 @@ type Usable struct {
 	// English UI strings the frontend translates.
 	Label       string
 	SourceLabel string
-	// Href returns the record's console page, or "" when there is none.
+	// Href returns the record's page in the tenant console, without the
+	// console's prefix. Leave it nil when there is none.
 	Href func(id int64) string
 }
 
@@ -328,7 +329,7 @@ func fileURL(ctx context.Context, file MediaFile, api bool) string {
 	if !file.Private() {
 		return tenancy.PublicURL(ctx, file.Path)
 	}
-	prefix := "/media/"
+	prefix := tenancy.Path(ctx, "/media/")
 	if api {
 		prefix = "/api/v1/media/"
 	}

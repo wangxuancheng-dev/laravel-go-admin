@@ -20,11 +20,11 @@ func TestUserEditPageShowsWhatWasDoneToTheUser(t *testing.T) {
 	if err := model.Create(client.Context(), &target); err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(target.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(target.ID, 10)
 
 	as.Put(path, url.Values{"name": {""}, "email": {"bea@example.com"}}).AssertInvalid("name")
-	as.Put(path, url.Values{"name": {"Bea Two"}, "email": {"bea@example.com"}}).AssertRedirect("/users")
-	as.Post(path+"/disable", nil).AssertRedirectContains("/users")
+	as.Put(path, url.Values{"name": {"Bea Two"}, "email": {"bea@example.com"}}).AssertRedirect("/admin/users")
+	as.Post(path+"/disable", nil).AssertRedirectContains("/admin/users")
 
 	as.Get(path + "/edit").AssertOK().
 		AssertDeferred("history").
@@ -51,7 +51,7 @@ func TestChangeHistoryNeedsTheLogsPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&manager).Get("/users/"+strconv.FormatInt(target.ID, 10)+"/edit").AssertOK().
+	client.ActingAs(&manager).Get("/admin/users/"+strconv.FormatInt(target.ID, 10)+"/edit").AssertOK().
 		LoadDeferredProps().
 		AssertProp("history", []any{})
 }
@@ -98,11 +98,11 @@ func TestUserEditRecordsWhatChanged(t *testing.T) {
 	if err := model.Create(client.Context(), &target); err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(target.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(target.ID, 10)
 
 	as.Put(path, url.Values{
 		"name": {"Bea Two"}, "email": {"bea@example.com"}, "role_ids[]": {roleID(t, client, "editor")},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	as.Get(path + "/edit").LoadDeferredProps().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Scope("history.0.before", func(before *webtest.JSON) {

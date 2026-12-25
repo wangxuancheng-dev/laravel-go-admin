@@ -57,7 +57,7 @@ export async function loginWithPasskeyConditional() {
         useBrowserAutofill: true,
     });
     const result = (await postJSON('/passkeys/login', assertion)) as { redirect?: string };
-    return result.redirect || '/dashboard';
+    return result.redirect || '/';
 }
 
 /** Sign in with a passkey for the given email. Returns redirect path when successful. */
@@ -65,5 +65,5 @@ export async function loginWithPasskey(email: string) {
     const options = await postJSON('/passkeys/login/options', { email });
     const assertion = await startAuthentication({ optionsJSON: requestOptions(options) });
     const result = (await postJSON('/passkeys/login', assertion)) as { redirect?: string };
-    return result.redirect || '/dashboard';
+    return result.redirect || '/';
 }

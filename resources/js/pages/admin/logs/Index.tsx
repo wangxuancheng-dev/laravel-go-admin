@@ -192,7 +192,7 @@ export default function LogsIndex({
                             type="search"
                             value={list.values.path}
                             onChange={(e) => list.set({ path: e.target.value }, true)}
-                            placeholder="/users"
+                            placeholder={`${base}/users`}
                             className="h-8 w-full sm:w-48"
                         />
                     </FilterField>

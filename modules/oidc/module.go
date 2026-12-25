@@ -35,8 +35,8 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "security.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/login-security/oidc", UpdateLogin).Name("platform.oidc.login.update")
+		route.Put("/login-security/oidc", UpdateLogin).Name("platform.oidc.login.update")
 		route.Middleware(tenancy.ThrottlePerMinute(10, "platform-oidc-discover")).
-			Post("/platform/login-security/oidc/discover", Discover).Name("platform.oidc.login.discover")
+			Post("/login-security/oidc/discover", Discover).Name("platform.oidc.login.discover")
 	})
 }

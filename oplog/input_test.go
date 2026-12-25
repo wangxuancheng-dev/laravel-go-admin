@@ -37,7 +37,7 @@ func TestCaptureInputRewindsMultipartBody(t *testing.T) {
 	_ = w.WriteField("password", "secret")
 	_ = w.Close()
 
-	req := httptest.NewRequest("POST", "/profile", bytes.NewReader(body.Bytes()))
+	req := httptest.NewRequest("POST", "/admin/profile", bytes.NewReader(body.Bytes()))
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	r := &web.Request{Request: req}
 
@@ -68,7 +68,7 @@ func TestCaptureInputStoresUploadFilenameOnly(t *testing.T) {
 	}
 	_ = w.Close()
 
-	req := httptest.NewRequest("POST", "/imports", bytes.NewReader(body.Bytes()))
+	req := httptest.NewRequest("POST", "/admin/imports", bytes.NewReader(body.Bytes()))
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	input := captureInput(&web.Request{Request: req})
 

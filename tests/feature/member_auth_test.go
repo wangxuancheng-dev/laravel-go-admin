@@ -21,10 +21,10 @@ func TestMemberSignsInAndOutOnPublicPages(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Alice"}, "phone": {""}, "email": {"alice@members.test"},
 		"note": {""}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	client.AssertDatabaseHas("members", db.Values{
 		"email": "alice@members.test", "status": "active",
 	})
@@ -107,10 +107,10 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Iris"}, "email": {"iris@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 
 	guest := client.NewBrowser()
 	guest.Get("/members/forgot-password").AssertOK().AssertInertia("public/members/ForgotPassword")
@@ -154,10 +154,10 @@ func TestMemberAccountListsOwnOrders(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Jade"}, "email": {"jade@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	row, err := model.Query[members.Member]().Where("email", "=", "jade@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -190,26 +190,26 @@ func TestMemberCannotSignInWhenDisabledOrWithoutPassword(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Bob"}, "email": {"bob@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	row, err := model.Query[members.Member]().Where("email", "=", "bob@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Put("/members/"+strconv.FormatInt(row.ID, 10), url.Values{
+	as.Put("/admin/members/"+strconv.FormatInt(row.ID, 10), url.Values{
 		"name": {"Bob"}, "email": {"bob@members.test"}, "status": {"disabled"}, "password": {""},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 
 	guest := client.NewBrowser()
 	guest.Post("/members/login", url.Values{
 		"email": {"bob@members.test"}, "password": {"Password123"},
 	}).AssertInvalid("email")
 
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Carol"}, "email": {"carol@members.test"}, "status": {"active"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	guest.Post("/members/login", url.Values{
 		"email": {"carol@members.test"}, "password": {"Password123"},
 	}).AssertInvalid("email")
@@ -219,10 +219,10 @@ func TestMemberUpdatesAccountNameAndPassword(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Dana"}, "email": {"dana@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 
 	guest := client.NewBrowser()
 	guest.Post("/members/login", url.Values{
@@ -259,7 +259,7 @@ func TestAdminRequiresEmailWhenSettingMemberPassword(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Eve"}, "status": {"active"}, "password": {"Password123"},
 	}).AssertInvalid("email")
 }
@@ -268,10 +268,10 @@ func TestAdminPasswordChangeEndsOtherMemberSessions(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Helen"}, "email": {"helen@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	row, err := model.Query[members.Member]().Where("email", "=", "helen@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -283,10 +283,10 @@ func TestAdminPasswordChangeEndsOtherMemberSessions(t *testing.T) {
 	}).AssertRedirect("/members/account")
 	guest.Get("/members/account").AssertOK()
 
-	as.Put("/members/"+strconv.FormatInt(row.ID, 10), url.Values{
+	as.Put("/admin/members/"+strconv.FormatInt(row.ID, 10), url.Values{
 		"name": {"Helen"}, "email": {"helen@members.test"}, "status": {"active"},
 		"password": {"Password456"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	guest.Get("/members/account").AssertRedirect("/members/login")
 
 	guest.Post("/members/login", url.Values{
@@ -298,10 +298,10 @@ func TestClearingMemberEmailEndsVisitorSession(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Gus"}, "email": {"gus@members.test"}, "status": {"active"},
 		"password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	row, err := model.Query[members.Member]().Where("email", "=", "gus@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -313,9 +313,9 @@ func TestClearingMemberEmailEndsVisitorSession(t *testing.T) {
 	}).AssertRedirect("/members/account")
 	guest.Get("/members/account").AssertOK()
 
-	as.Put("/members/"+strconv.FormatInt(row.ID, 10), url.Values{
+	as.Put("/admin/members/"+strconv.FormatInt(row.ID, 10), url.Values{
 		"name": {"Gus"}, "email": {""}, "status": {"active"}, "password": {""},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	guest.Get("/members/account").AssertRedirect("/members/login")
 }
 

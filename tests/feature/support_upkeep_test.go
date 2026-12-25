@@ -31,10 +31,10 @@ func TestSupportAgentsBlockAVisitorUntilLifted(t *testing.T) {
 	if err != nil || block.VisitorIP == nil {
 		t.Fatalf("block=%+v err=%v", block, err)
 	}
-	as.Get("/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/settings").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("blocks", 1).Etc()
 	})
-	as.Delete("/support/blocks/" + strconv.FormatInt(block.ID, 10)).AssertRedirect("/support/settings")
+	as.Delete("/admin/support/blocks/" + strconv.FormatInt(block.ID, 10)).AssertRedirect("/admin/support/settings")
 	visitor.Post("/support", start).AssertRedirect("/support")
 }
 
@@ -46,7 +46,7 @@ func TestSupportDeletesFilesOfLongEndedChats(t *testing.T) {
 
 	ann, old := visit(t, client, "Ann", "Look")
 	ann.Upload("/support/messages", nil, webtest.File{Field: "file", Name: "old.png", Content: pngBytes}).AssertRedirect("/support")
-	as.Delete(desk(old)).AssertRedirect("/support/chats")
+	as.Delete(desk(old)).AssertRedirect("/admin/support/chats")
 	if _, err := db.Table("support_conversations").WhereEq("id", old.ID).
 		Update(client.Context(), db.Values{"closed_at": time.Now().AddDate(0, 0, -31)}); err != nil {
 		t.Fatal(err)
@@ -89,13 +89,13 @@ func TestSupportDeletesLongEndedChats(t *testing.T) {
 
 	ann, old := visit(t, client, "Ann", "Look")
 	ann.Upload("/support/messages", nil, webtest.File{Field: "file", Name: "old.png", Content: pngBytes}).AssertRedirect("/support")
-	as.Delete(desk(old)).AssertRedirect("/support/chats")
+	as.Delete(desk(old)).AssertRedirect("/admin/support/chats")
 	if _, err := db.Table("support_conversations").WhereEq("id", old.ID).
 		Update(client.Context(), db.Values{"closed_at": time.Now().AddDate(0, 0, -31)}); err != nil {
 		t.Fatal(err)
 	}
 	_, recent := visit(t, client, "Bob", "Hi")
-	as.Delete(desk(recent)).AssertRedirect("/support/chats")
+	as.Delete(desk(recent)).AssertRedirect("/admin/support/chats")
 
 	file, err := model.Query[support.Message]().WhereEq("attachment_name", "old.png").First(client.Context())
 	if err != nil {

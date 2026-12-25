@@ -34,7 +34,7 @@ export default function DepartmentsIndex({ departments }: { departments: Departm
             confirmLabel: t('Delete'),
             destructive: true,
         });
-        if (ok) router.delete(`/departments/${department.id}`, { preserveScroll: true });
+        if (ok) router.delete(`/admin/departments/${department.id}`, { preserveScroll: true });
     }
 
     const add = (parentId: number | null) => setEditing({ department: null, parentId });
@@ -84,7 +84,7 @@ export default function DepartmentsIndex({ departments }: { departments: Departm
                                         </TableCell>
                                         <TableCell className="text-right tabular-nums">
                                             <Link
-                                                href={`/users?department_id=${department.id}`}
+                                                href={`/admin/users?department_id=${department.id}`}
                                                 className="underline-offset-4 hover:underline"
                                             >
                                                 {department.users_count ?? 0}
@@ -174,8 +174,8 @@ function DepartmentDialog({
     function submit(event: FormEvent) {
         event.preventDefault();
         const options = { preserveScroll: true, onSuccess: onClose };
-        if (department) form.put(`/departments/${department.id}`, options);
-        else form.post('/departments', options);
+        if (department) form.put(`/admin/departments/${department.id}`, options);
+        else form.post('/admin/departments', options);
     }
 
     return (

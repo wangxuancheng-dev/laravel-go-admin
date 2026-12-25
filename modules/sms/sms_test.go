@@ -28,7 +28,7 @@ const (
 	newSecret  = "Zx9-Quartz-Lantern-42"
 )
 
-// saveGateway stores an Aliyun gateway in Settings. base is "" for a
+// saveGateway stores an Aliyun gateway in Settings. base is "/admin" for a
 // single-console install or PlatformURL+"/platform" when tenancy is on.
 func saveGateway(t *testing.T, admin *laraveltest.Client, base string, extra map[string]any) {
 	t.Helper()
@@ -46,13 +46,7 @@ func saveGateway(t *testing.T, admin *laraveltest.Client, base string, extra map
 	for k, v := range extra {
 		form[k] = v
 	}
-	path := "/settings/sms-gateway"
-	redirect := "/settings"
-	if base != "" {
-		path = base + "/settings/sms-gateway"
-		redirect = base + "/settings"
-	}
-	admin.PutJSON(path, form).AssertRedirect(redirect)
+	admin.PutJSON(base+"/settings/sms-gateway", form).AssertRedirect(base + "/settings")
 }
 
 // gateway answers every Aliyun request as accepted and records it.
@@ -96,43 +90,43 @@ func bound(t *testing.T, ctx context.Context, user models.User, phone string) {
 func TestAdminBindsANumberWithACodeTextedToIt(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	api := gateway(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/profile/phone/code", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/profile")
+	acting.Post("/admin/profile/phone/code", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/admin/profile")
 	api.AssertSentCount(1)
 	if sent := form(t, api.Sent()[0]); sent.Get("PhoneNumbers") != number || sent.Get("TemplateCode") != "SMS_1000" || sent.Get("SignName") != "Acme" {
 		t.Fatalf("sent %v", sent)
 	}
 
-	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {"wrong"}}).AssertInvalid("code")
+	acting.Put("/admin/profile/phone", url.Values{"phone": {number}, "code": {"wrong"}}).AssertInvalid("code")
 	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
 
-	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertRedirect("/profile")
+	acting.Put("/admin/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertRedirect("/admin/profile")
 	client.AssertDatabaseHas("sms_phones", db.Values{"user_id": admin.ID, "phone": e164Number})
 
-	page := acting.Get("/profile").AssertOK()
+	page := acting.Get("/admin/profile").AssertOK()
 	section := tests.Section(t, page, "sms")
 	if section["has_phone"] != true || section["phone"] != "+86138****8000" || strings.Contains(page.Body, number) {
 		t.Fatalf("section = %v", section)
 	}
 
-	acting.Delete("/profile/phone").AssertRedirect("/profile")
+	acting.Delete("/admin/profile/phone").AssertRedirect("/admin/profile")
 	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
 }
 
 func TestACodeCannotBindANumberAnotherAccountHolds(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	editor := tests.UserWith(t, client, "editor@example.com", "settings.view")
 	bound(t, client.Context(), editor, e164Number)
 	api := gateway(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/profile/phone/code", url.Values{"phone": {number}}).AssertRedirect("/profile")
-	acting.Put("/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertInvalid("phone")
+	acting.Post("/admin/profile/phone/code", url.Values{"phone": {number}}).AssertRedirect("/admin/profile")
+	acting.Put("/admin/profile/phone", url.Values{"phone": {number}, "code": {lastCode(t, api)}}).AssertInvalid("phone")
 
 	client.AssertDatabaseHas("sms_phones", db.Values{"user_id": editor.ID})
 	client.AssertDatabaseMissing("sms_phones", db.Values{"user_id": admin.ID})
@@ -141,7 +135,7 @@ func TestACodeCannotBindANumberAnotherAccountHolds(t *testing.T) {
 func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	api := gateway(client)
 	guest := client.NewBrowser()
@@ -151,8 +145,8 @@ func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
 	api.AssertSentCount(1)
 	code := lastCode(t, api)
 
-	guest.Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect("/dashboard")
-	guest.Get("/dashboard").AssertOK()
+	guest.Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect("/admin/dashboard")
+	guest.Get("/admin/dashboard").AssertOK()
 
 	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
 }
@@ -160,7 +154,7 @@ func TestSignInWithACodeTextedToTheAccountsNumber(t *testing.T) {
 func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	api := gateway(client)
 
 	client.NewBrowser().From("/login").Post("/sms/login/code", url.Values{"phone": {number}}).AssertRedirectBack().
@@ -173,7 +167,7 @@ func TestAnUnregisteredNumberIsAnsweredTheSameAndNothingIsTexted(t *testing.T) {
 func TestADisabledAccountIsNotTexted(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	if err := model.Update(client.Context(), &admin, db.Values{"disabled_at": date.Now(client.Context())}); err != nil {
 		t.Fatal(err)
@@ -188,7 +182,7 @@ func TestADisabledAccountIsNotTexted(t *testing.T) {
 func TestWrongCodesNeverSignIn(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	api := gateway(client)
 	guest := client.NewBrowser()
@@ -200,13 +194,13 @@ func TestWrongCodesNeverSignIn(t *testing.T) {
 	}
 
 	guest.Post("/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
-	guest.Get("/dashboard").AssertRedirect("/login")
+	guest.Get("/admin/dashboard").AssertRedirect("/login")
 }
 
 func TestAskingForCodesIsRateLimited(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	api := gateway(client)
 	guest := client.NewBrowser().From("/login")
@@ -220,7 +214,7 @@ func TestAskingForCodesIsRateLimited(t *testing.T) {
 func TestAGatewayFailureIsReportedWithoutLeavingACodeBehind(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	httpclienttest.New(client).Respond("dysmsapi.aliyuncs.com/*", httpclienttest.FailedConnection())
 
@@ -231,7 +225,7 @@ func TestSignInByTextIsOffUntilSMSLoginIsSet(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
-	saveGateway(t, acting, "", map[string]any{"login": false})
+	saveGateway(t, acting, "/admin", map[string]any{"login": false})
 	bound(t, client.Context(), admin, e164Number)
 	api := gateway(client)
 
@@ -242,7 +236,7 @@ func TestSignInByTextIsOffUntilSMSLoginIsSet(t *testing.T) {
 	client.NewBrowser().Post("/sms/login", url.Values{"phone": {number}, "code": {"123456"}}).AssertNotFound()
 	api.AssertNothingSent()
 
-	saveGateway(t, acting, "", map[string]any{"login": true})
+	saveGateway(t, acting, "/admin", map[string]any{"login": true})
 	if _, ok := tests.FindSection(client.NewBrowser().Get("/login").AssertOK(), "sms"); !ok {
 		t.Fatal("the login page lacks the SMS section")
 	}
@@ -258,7 +252,7 @@ func TestNothingIsOfferedWithoutAGateway(t *testing.T) {
 		}
 	}
 	client.NewBrowser().Post("/sms/login/code", url.Values{"phone": {number}}).AssertNotFound()
-	if _, ok := tests.FindSection(client.ActingAs(&admin).Get("/profile").AssertOK(), "sms"); ok {
+	if _, ok := tests.FindSection(client.ActingAs(&admin).Get("/admin/profile").AssertOK(), "sms"); ok {
 		t.Error("Profile offers a number form")
 	}
 }
@@ -266,7 +260,7 @@ func TestNothingIsOfferedWithoutAGateway(t *testing.T) {
 func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	bound(t, client.Context(), admin, e164Number)
 	api := gateway(client)
 	guest := client.NewBrowser().From("/forgot-password")
@@ -287,7 +281,7 @@ func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
 		"phone": {number}, "code": {code}, "password": {newSecret}, "password_confirmation": {newSecret},
 	}).AssertRedirect("/login").AssertFlash("status", "Your password has been reset.")
 
-	client.NewBrowser().Post("/login", url.Values{"email": {"admin@example.com"}, "password": {newSecret}}).AssertRedirect("/dashboard")
+	client.NewBrowser().Post("/login", url.Values{"email": {"admin@example.com"}, "password": {newSecret}}).AssertRedirect("/admin/dashboard")
 	client.NewBrowser().Put("/sms/password", url.Values{
 		"phone": {number}, "code": {code}, "password": {"Another-Secret-77"}, "password_confirmation": {"Another-Secret-77"},
 	}).AssertInvalid("code")
@@ -296,7 +290,7 @@ func TestResetAPasswordWithACodeTextedToTheAccountsNumber(t *testing.T) {
 func TestPasswordResetByTextCanBeSwitchedOff(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", map[string]any{"password_reset": false})
+	saveGateway(t, client.ActingAs(&admin), "/admin", map[string]any{"password_reset": false})
 	bound(t, client.Context(), admin, e164Number)
 
 	client.NewBrowser().Post("/sms/password/code", url.Values{"phone": {number}}).AssertNotFound()
@@ -327,23 +321,23 @@ func TestACodeOpensOnlyTheWorkspaceItWasAskedIn(t *testing.T) {
 	code := lastCode(t, api)
 
 	client.NewBrowser().Post(tests.PlatformURL+"/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertInvalid("code")
-	acmeGuest.Post(tests.AcmeURL+"/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect(tests.AcmeURL + "/dashboard")
+	acmeGuest.Post(tests.AcmeURL+"/sms/login", url.Values{"phone": {number}, "code": {code}}).AssertRedirect(tests.AcmeURL + "/admin/dashboard")
 }
 
 func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	api := gateway(client)
 	acting := client.ActingAs(&admin)
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
-	acting.Post("/settings/sms/test", nil).AssertFlash("error", "Save an SMS alert number first.")
+	acting.Post("/admin/settings/sms/test", nil).AssertFlash("error", "Save an SMS alert number first.")
 
-	acting.Put("/settings/sms", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/settings")
+	acting.Put("/admin/settings/sms", url.Values{"phone": {"138 0013 8000"}}).AssertRedirect("/admin/settings")
 	client.AssertDatabaseHas("settings", db.Values{"key": sms.KeyAlertPhone, "value": e164Number})
-	if section := tests.Section(t, acting.Get("/settings").AssertOK(), "sms"); section["alerts"].(map[string]any)["phone"] != e164Number {
+	if section := tests.Section(t, acting.Get("/admin/settings").AssertOK(), "sms"); section["alerts"].(map[string]any)["phone"] != e164Number {
 		t.Fatalf("section = %v", section)
 	}
 
@@ -359,10 +353,10 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 		t.Fatalf("sent %v", sent)
 	}
 
-	acting.Post("/settings/sms/test", nil).AssertFlash("status", "Test message sent.")
+	acting.Post("/admin/settings/sms/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(2)
 
-	acting.Put("/settings/sms", url.Values{"phone": {""}}).AssertRedirect("/settings")
+	acting.Put("/admin/settings/sms", url.Values{"phone": {""}}).AssertRedirect("/admin/settings")
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(2)
 }
@@ -370,41 +364,41 @@ func TestAdminSavesTheWorkspaceAlertNumberAndAlertsAreTextedToIt(t *testing.T) {
 func TestTheAlertNumberMustBeValidAndOnlyManagersChangeIt(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
-	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"not a number"}}).AssertInvalid("phone")
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
+	client.ActingAs(&admin).Put("/admin/settings/sms", url.Values{"phone": {"not a number"}}).AssertInvalid("phone")
 
 	editor := tests.UserWith(t, client, "editor@example.com", "settings.view")
-	client.ActingAs(&editor).Put("/settings/sms", url.Values{"phone": {number}}).AssertForbidden()
-	client.ActingAs(&editor).Post("/settings/sms/test", nil).AssertForbidden()
+	client.ActingAs(&editor).Put("/admin/settings/sms", url.Values{"phone": {number}}).AssertForbidden()
+	client.ActingAs(&editor).Post("/admin/settings/sms/test", nil).AssertForbidden()
 }
 
 func TestOnlySecurityManagersChangeTheSMSGateway(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 
 	settingsOnly := tests.UserWith(t, client, "settings@example.com", "settings.view", "settings.manage")
-	client.ActingAs(&settingsOnly).PutJSON("/settings/sms-gateway", map[string]any{
+	client.ActingAs(&settingsOnly).PutJSON("/admin/settings/sms-gateway", map[string]any{
 		"driver": "aliyun", "sign_name": "Nope", "login": true, "password_reset": true,
 		"aliyun_access_key_id": "x", "aliyun_access_key_secret": "y",
 		"code_template": "SMS_1000", "alert_template": "SMS_2000", "default_country": "86",
 	}).AssertForbidden()
-	client.ActingAs(&settingsOnly).Put("/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/settings")
+	client.ActingAs(&settingsOnly).Put("/admin/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/admin/settings")
 
 	security := tests.UserWith(t, client, "security@example.com", "settings.view", "security.manage")
-	client.ActingAs(&security).PutJSON("/settings/sms-gateway", map[string]any{
+	client.ActingAs(&security).PutJSON("/admin/settings/sms-gateway", map[string]any{
 		"driver": "aliyun", "sign_name": "SecureCo", "login": true, "password_reset": true,
 		"aliyun_access_key_id": "LTAI-sec", "aliyun_access_key_secret": "sec-secret",
 		"code_template": "SMS_1000", "alert_template": "SMS_2000", "default_country": "86",
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	client.AssertDatabaseHas("settings", db.Values{"key": "sms_sign_name", "value": "SecureCo"})
 }
 
 func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
-	client.ActingAs(&admin).Put("/settings/sms", url.Values{"phone": {"13900139000"}}).AssertRedirect("/settings")
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
+	client.ActingAs(&admin).Put("/admin/settings/sms", url.Values{"phone": {"13900139000"}}).AssertRedirect("/admin/settings")
 	if err := settings.Put(client.Context(), sms.KeyAlertPhone+"."+models.NotifyPlanEnding, "+8613700137000"); err != nil {
 		t.Fatal(err)
 	}
@@ -425,11 +419,11 @@ func TestAFailedTenantOperationIsTextedToTheOperators(t *testing.T) {
 func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
-	client.ActingAs(&admin).PutJSON("/settings/sms", map[string]any{
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
+	client.ActingAs(&admin).PutJSON("/admin/settings/sms", map[string]any{
 		"phone":  number,
 		"alerts": []map[string]any{{"alert": "nonsense", "phone": number}},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	client.AssertDatabaseMissing("settings", db.Values{"key": sms.KeyAlertPhone + ".nonsense"})
 }
 
@@ -439,7 +433,7 @@ func TestEmptySettingsLeavesTheGatewayOff(t *testing.T) {
 	api := gateway(client)
 	acting := client.ActingAs(&admin)
 
-	page := acting.Get("/settings").AssertOK()
+	page := acting.Get("/admin/settings").AssertOK()
 	section := tests.Section(t, page, "sms")
 	g, _ := section["gateway"].(map[string]any)
 	if g == nil || g["driver"] != "" {
@@ -449,11 +443,11 @@ func TestEmptySettingsLeavesTheGatewayOff(t *testing.T) {
 		t.Fatalf("from_env should not appear: %v", g)
 	}
 
-	acting.Put("/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/settings")
+	acting.Put("/admin/settings/sms", url.Values{"phone": {number}}).AssertRedirect("/admin/settings")
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("body"))
 	api.AssertNothingSent()
 
-	saveGateway(t, acting, "", map[string]any{
+	saveGateway(t, acting, "/admin", map[string]any{
 		"sign_name":                "SettingsCo",
 		"aliyun_access_key_id":     "LTAI-settings",
 		"aliyun_access_key_secret": "settings-secret",

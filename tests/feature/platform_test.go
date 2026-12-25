@@ -27,11 +27,11 @@ func TestEachConsoleListsItsDashboardFirst(t *testing.T) {
 	provisionAcme(t, client)
 	owner := client.NewBrowser()
 	owner.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
 	for home, as := range map[string]*laraveltest.Client{
 		platformURL + "/platform/dashboard": client.ActingAs(&admin),
-		acmeURL + "/dashboard":              owner,
+		acmeURL + "/admin/dashboard":        owner,
 	} {
 		as.Get(home).AssertInertiaMatches(func(props *webtest.JSON) {
 			props.First("menus", func(menu *webtest.JSON) { menu.Equals("title", "Dashboard").Etc() })
@@ -318,13 +318,13 @@ func TestFailedJobsStayInTheirConsole(t *testing.T) {
 
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.Get(acmeURL + "/failed-jobs").
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Get(acmeURL + "/admin/failed-jobs").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("jobs", 1).First("jobs", func(job *webtest.JSON) { job.Equals("id", "acme-job").Etc() }).Etc()
 		})
-	acme.Delete(acmeURL + "/failed-jobs/other-job").AssertNotFound()
-	acme.Post(acmeURL+"/failed-jobs/other-job/retry", nil).AssertNotFound()
+	acme.Delete(acmeURL + "/admin/failed-jobs/other-job").AssertNotFound()
+	acme.Post(acmeURL+"/admin/failed-jobs/other-job/retry", nil).AssertNotFound()
 }
 
 func TestFailedJobMutationsNeedManagePermission(t *testing.T) {
@@ -332,9 +332,9 @@ func TestFailedJobMutationsNeedManagePermission(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	viewer := userWith(t, client, "logs-viewer@example.com", "logs.view")
 	failJob(t, client, "viewer-job", `{}`)
-	client.ActingAs(&viewer).Get("/failed-jobs").AssertOK()
-	client.ActingAs(&viewer).Post("/failed-jobs/viewer-job/retry", nil).AssertForbidden()
-	client.ActingAs(&viewer).Delete("/failed-jobs/viewer-job").AssertForbidden()
+	client.ActingAs(&viewer).Get("/admin/failed-jobs").AssertOK()
+	client.ActingAs(&viewer).Post("/admin/failed-jobs/viewer-job/retry", nil).AssertForbidden()
+	client.ActingAs(&viewer).Delete("/admin/failed-jobs/viewer-job").AssertForbidden()
 }
 
 func TestFailedJobsIndexFilters(t *testing.T) {
@@ -350,19 +350,19 @@ func TestFailedJobsIndexFilters(t *testing.T) {
 	}
 	as := client.ActingAs(&admin)
 
-	as.Get("/failed-jobs?q=disk").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/failed-jobs?q=disk").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("q", "disk").Count("jobs", 1).
 			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
 	})
-	as.Get("/failed-jobs?queue=exports").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/failed-jobs?queue=exports").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("queue", "exports").Count("jobs", 1).
 			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
 	})
-	as.Get("/failed-jobs?connection=sync").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/failed-jobs?connection=sync").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("connection", "sync").Count("jobs", 1).
 			First("jobs", func(job *webtest.JSON) { job.Equals("id", "export-job").Etc() }).Etc()
 	})
-	as.Get("/failed-jobs?q=nobody-matches-this").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/failed-jobs?q=nobody-matches-this").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("jobs", 0).Etc()
 	})
 }

@@ -16,12 +16,12 @@ func TestValidationErrorsFollowTheVisitorsLanguage(t *testing.T) {
 	acting := client.ActingAs(&admin)
 	blank := url.Values{"title": {""}, "status": {"open"}}
 
-	acting.Post("/tasks", blank).AssertInvalidMessage("title", "The title field is required.")
+	acting.Post("/admin/tasks", blank).AssertInvalidMessage("title", "The title field is required.")
 	// The language saved with the user beats this browser's cookie.
-	acting.WithCookie("locale", "zh").Post("/tasks", blank).AssertInvalidMessage("title", "The title field is required.")
-	acting.PutJSON("/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
-	acting.Post("/tasks", blank).AssertInvalidMessage("title", "标题不能为空。")
-	acting.WithCookie("locale", "en").PostJSON("/tasks", map[string]any{"title": "", "status": "open"}).
+	acting.WithCookie("locale", "zh").Post("/admin/tasks", blank).AssertInvalidMessage("title", "The title field is required.")
+	acting.PutJSON("/admin/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
+	acting.Post("/admin/tasks", blank).AssertInvalidMessage("title", "标题不能为空。")
+	acting.WithCookie("locale", "en").PostJSON("/admin/tasks", map[string]any{"title": "", "status": "open"}).
 		AssertStatus(422).AssertInvalidMessage("title", "标题不能为空。")
 
 	// Signed out, the cookie is all there is.
@@ -34,9 +34,9 @@ func TestDenialsFollowTheVisitorsLanguage(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
-	path := "/users/" + strconv.FormatInt(admin.ID, 10) + "/disable"
+	path := "/admin/users/" + strconv.FormatInt(admin.ID, 10) + "/disable"
 
 	acting.PostJSON(path, nil).AssertForbidden().AssertJSONPath("message", "You can't disable your own account.")
-	acting.PutJSON("/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
+	acting.PutJSON("/admin/profile/preferences", map[string]any{"locale": "zh"}).AssertNoContent()
 	acting.PostJSON(path, nil).AssertForbidden().AssertJSONPath("message", "不能禁用自己的账号。")
 }

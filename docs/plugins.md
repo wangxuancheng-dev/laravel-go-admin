@@ -142,7 +142,7 @@ A storage plugin adds its hook (a media disk driver) when the first one is built
 
 **Rule:** put day-to-day ops in admin Settings; leave env for install/boot only (disks, DSN, API base URLs, install mailer). Never merge platform Settings with tenant Settings or with env for the same concern.
 
-| Concern | Platform Settings (`/platform/…`) | Tenant Settings (`/settings`, Login security) | Env (install / boot) |
+| Concern | Platform Settings (`/platform/…`) | Tenant Settings (`/admin/settings`, Login security) | Env (install / boot) |
 | --- | --- | --- | --- |
 | Group bots / chats (Feishu, DingTalk, WeCom, Telegram) | Operators' routes | Workspace's routes | — |
 | Social login apps (Feishu, DingTalk, WeCom) | Login security | Login security (plan SSO) | — |

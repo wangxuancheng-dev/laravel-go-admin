@@ -85,7 +85,7 @@ func TestNonAdminCannotRotateAnotherUsersKey(t *testing.T) {
 
 	integrator := userWith(t, client, "integrator@example.com", "api.manage")
 	client.ActingAs(&integrator).
-		Post("/api-clients/"+strconv.FormatInt(adminKey.ID, 10)+"/rotate", nil).
+		Post("/admin/api-clients/"+strconv.FormatInt(adminKey.ID, 10)+"/rotate", nil).
 		AssertForbidden()
 }
 

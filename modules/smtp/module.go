@@ -53,8 +53,8 @@ func platformRoutes(route *routing.Router) {
 		authz.Permission{Slug: "settings.manage"},
 		authz.Permission{Slug: "security.manage"},
 	).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/mail-server", UpdateServer).Name("platform.smtp.server.update")
+		route.Put("/settings/mail-server", UpdateServer).Name("platform.smtp.server.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-mail-server-test")).
-			Post("/platform/settings/mail-server/test", StoreServerTest).Name("platform.smtp.server.test")
+			Post("/settings/mail-server/test", StoreServerTest).Name("platform.smtp.server.test")
 	})
 }

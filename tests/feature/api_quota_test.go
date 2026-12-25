@@ -77,14 +77,14 @@ func TestTokenIssueFollowsTheLoginLockoutPolicy(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/login-security", url.Values{
+	as.Put("/admin/login-security", url.Values{
 		"min_password_length": {"10"}, "lockout_attempts": {"2"}, "lockout_minutes": {"5"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
 	}).AssertInvalid("lockout_attempts")
-	as.Put("/login-security", url.Values{
+	as.Put("/admin/login-security", url.Values{
 		"min_password_length": {"10"}, "lockout_attempts": {"3"}, "lockout_minutes": {"5"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 
 	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
 	locked := "Too many login attempts. Please try again later."

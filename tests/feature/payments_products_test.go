@@ -17,11 +17,11 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Get("/payments/credentials").
+	client.ActingAs(&admin).Get("/admin/payments/credentials").
 		AssertOK().
 		AssertInertia("admin/payments/Credentials")
 
-	client.ActingAs(&admin).PostJSON("/payments/credentials", map[string]any{
+	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
 		"name":     "Ocean USDT",
 		"provider": "ocean",
 		"currency": "USDT-TRC20",
@@ -31,7 +31,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 			"gateway":     "https://ocean.test",
 		},
 		"status": "active",
-	}).AssertRedirect("/payments/credentials")
+	}).AssertRedirect("/admin/payments/credentials")
 
 	client.AssertDatabaseHas("payment_credentials", db.Values{
 		"name": "Ocean USDT", "provider": "ocean", "currency": "USDT-TRC20", "status": "active",
@@ -42,7 +42,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Get("/payments/products").
+	client.ActingAs(&admin).Get("/admin/payments/products").
 		AssertOK().
 		AssertInertia("admin/payments/Products")
 
@@ -60,15 +60,15 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		"status":        {"active"},
 	}
 	as := client.ActingAs(&admin)
-	as.Post("/payments/products", form).AssertRedirect("/payments/products")
-	as.Get("/payments/products?currency=USDT-TRC20").AssertOK().
+	as.Post("/admin/payments/products", form).AssertRedirect("/admin/payments/products")
+	as.Get("/admin/payments/products?currency=USDT-TRC20").AssertOK().
 		AssertProp("products.0.min_amount", 5).AssertProp("products.0.max_amount", 50)
 
 	product, err := model.Query[payments.Product]().Where("name", "=", "USDT collect").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/payments/products/" + strconv.FormatInt(product.ID, 10)
+	path := "/admin/payments/products/" + strconv.FormatInt(product.ID, 10)
 	form.Set("max_amount", "4")
 	as.Put(path, form).AssertInvalid("max_amount")
 	form.Set("max_amount", "-1")
@@ -78,7 +78,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 
 	form.Set("min_amount", "10")
 	form.Set("max_amount", "0")
-	as.Put(path, form).AssertRedirect("/payments/products")
+	as.Put(path, form).AssertRedirect("/admin/payments/products")
 	client.AssertDatabaseHas("payment_products", db.Values{"id": product.ID, "min_amount": 10, "max_amount": 0})
 }
 
@@ -104,20 +104,20 @@ func TestPaymentProductsFilter(t *testing.T) {
 	}
 
 	as := client.ActingAs(&admin)
-	as.Get("/payments/products?q=" + prefix).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/payments/products?q=" + prefix).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 2).Equals("q", prefix)
 	})
-	as.Get("/payments/products?q=" + prefix + "&status=active").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/payments/products?q=" + prefix + "&status=active").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 1).First("products", func(row *webtest.JSON) {
 			row.Equals("name", active.Name).Equals("status", "active").Etc()
 		}).Equals("status", "active")
 	})
-	as.Get("/payments/products?q=" + prefix + "&scope_use=collect").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/payments/products?q=" + prefix + "&scope_use=collect").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 1).First("products", func(row *webtest.JSON) {
 			row.Equals("name", disabled.Name).Etc()
 		}).Equals("scope_use", "collect")
 	})
-	as.Get("/payments/products?q=" + prefix + "&direction=payout").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/payments/products?q=" + prefix + "&direction=payout").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("products", 0)
 	})
 }
@@ -127,15 +127,15 @@ func TestTenantCollectMethodsAndPublicMethods(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	_, product := seedLocalCollectProduct(t, client)
 
-	client.ActingAs(&admin).Get("/payments/collect-methods").
+	client.ActingAs(&admin).Get("/admin/payments/collect-methods").
 		AssertOK().
 		AssertInertia("admin/payments/CollectMethods")
 
-	client.ActingAs(&admin).PutJSON("/payments/collect-methods", map[string]any{
+	client.ActingAs(&admin).PutJSON("/admin/payments/collect-methods", map[string]any{
 		"items": []map[string]any{{
 			"source": "local", "source_id": product.ID, "name": "Top up QR", "enabled": true,
 		}},
-	}).AssertRedirect("/payments/collect-methods")
+	}).AssertRedirect("/admin/payments/collect-methods")
 
 	client.AssertDatabaseHas("collect_methods", db.Values{
 		"source": "local", "source_id": product.ID, "enabled": true, "name": "Top up QR",
@@ -256,7 +256,7 @@ func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&admin).Post("/payments/products", url.Values{
+	client.ActingAs(&admin).Post("/admin/payments/products", url.Values{
 		"name":          {"Bad"},
 		"provider":      {"stripe"},
 		"credential_id": {strconv.FormatInt(cred.ID, 10)},

@@ -18,7 +18,7 @@ import (
 const chromeOnWindows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 func signInAs(browser *laraveltest.Client, email, password string) *laraveltest.Client {
-	browser.Post("/login", url.Values{"email": {email}, "password": {password}}).AssertRedirect("/dashboard")
+	browser.Post("/login", url.Values{"email": {email}, "password": {password}}).AssertRedirect("/admin/dashboard")
 	return browser
 }
 
@@ -49,7 +49,7 @@ func TestTheProfileListsEachSignedInBrowser(t *testing.T) {
 	if rows := userSessions(t, client, admin.ID); len(rows) != 2 {
 		t.Fatalf("expected a row per browser, got %d", len(rows))
 	}
-	laptop.Get("/profile").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	laptop.Get("/admin/profile").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("sessions", 2)
 		props.First("sessions", func(s *webtest.JSON) {
 			s.Equals("current", true).Equals("browser", "Chrome").Equals("os", "Windows").Etc()
@@ -67,12 +67,12 @@ func TestSigningOutOneBrowserEndsOnlyThatBrowser(t *testing.T) {
 			phone := signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
 			rows := userSessions(t, client, admin.ID)
 
-			laptop.Delete("/profile/sessions/" + strconv.FormatInt(rows[1].ID, 10)).AssertRedirect("/profile")
+			laptop.Delete("/admin/profile/sessions/" + strconv.FormatInt(rows[1].ID, 10)).AssertRedirect("/admin/profile")
 
-			phone.Get("/profile").AssertRedirect("/login").AssertGuest().
+			phone.Get("/admin/profile").AssertRedirect("/login").AssertGuest().
 				AssertCookieExpired("remember_web").AssertCookieExpired("signed_in")
-			phone.Get("/profile").AssertRedirect("/login")
-			laptop.Get("/profile").AssertOK()
+			phone.Get("/admin/profile").AssertRedirect("/login")
+			laptop.Get("/admin/profile").AssertOK()
 			if left := userSessions(t, client, admin.ID); len(left) != 1 || left[0].ID != rows[0].ID {
 				t.Fatalf("expected only the laptop left, got %+v", left)
 			}
@@ -86,7 +86,7 @@ func TestAnAdministratorSignsOneBrowserOutAndTheOwnerIsTold(t *testing.T) {
 	demo := demoUser(t, client)
 	phone := signInAs(client.NewBrowser(), demo.Email, "Demo1234")
 	row := userSessions(t, client, demo.ID)[0]
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 
 	client.ActingAs(&admin).Get(path + "/edit").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("sessions", 1)
@@ -95,7 +95,7 @@ func TestAnAdministratorSignsOneBrowserOutAndTheOwnerIsTold(t *testing.T) {
 	client.ActingAs(&admin).From(path + "/edit").
 		Delete(path + "/sessions/" + strconv.FormatInt(row.ID, 10)).AssertRedirect(path + "/edit")
 
-	phone.Get("/profile").AssertRedirect("/login")
+	phone.Get("/admin/profile").AssertRedirect("/login")
 	client.AssertDatabaseHas("security_logs", db.Values{"user_id": demo.ID, "event": models.SecSessionRevoked})
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": demo.ID})
 }
@@ -108,9 +108,9 @@ func TestABrowserOfAnotherUserCannotBeSignedOutThroughSomeoneElse(t *testing.T) 
 	adminRow := userSessions(t, client, admin.ID)[0]
 	signInAs(client.NewBrowser(), demo.Email, "Demo1234")
 
-	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10) + "/sessions/" + strconv.FormatInt(adminRow.ID, 10)).
+	client.ActingAs(&admin).Delete("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/sessions/" + strconv.FormatInt(adminRow.ID, 10)).
 		AssertNotFound()
-	client.ActingAs(&demo).Delete("/profile/sessions/" + strconv.FormatInt(adminRow.ID, 10)).AssertNotFound()
+	client.ActingAs(&demo).Delete("/admin/profile/sessions/" + strconv.FormatInt(adminRow.ID, 10)).AssertNotFound()
 	if rows := userSessions(t, client, admin.ID); len(rows) != 1 {
 		t.Fatal("expected the admin's browser to stay signed in")
 	}
@@ -129,12 +129,12 @@ func TestSigningOutAndSigningOutOthersDropTheirRows(t *testing.T) {
 		t.Fatalf("expected sign-out to drop its row, got %d", len(rows))
 	}
 
-	laptop.Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	laptop.Post("/admin/profile/sessions/logout-others", nil).AssertRedirect("/admin/profile")
 	if rows := userSessions(t, client, admin.ID); len(rows) != 1 || rows[0].ID != kept.ID {
 		t.Fatalf("expected only the laptop left, got %+v", rows)
 	}
-	phone.Get("/profile").AssertRedirect("/login")
-	laptop.Get("/profile").AssertOK()
+	phone.Get("/admin/profile").AssertRedirect("/login")
+	laptop.Get("/admin/profile").AssertOK()
 }
 
 func TestSigningOutOneRememberedBrowserKeepsTheOthersRememberCookie(t *testing.T) {
@@ -143,15 +143,15 @@ func TestSigningOutOneRememberedBrowserKeepsTheOthersRememberCookie(t *testing.T
 	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"}}
 
 	laptop := client.NewBrowser()
-	laptop.Post("/login", login).AssertRedirect("/dashboard")
+	laptop.Post("/login", login).AssertRedirect("/admin/dashboard")
 	phone := client.NewBrowser()
-	phone.Post("/login", login).AssertRedirect("/dashboard")
+	phone.Post("/login", login).AssertRedirect("/admin/dashboard")
 
 	laptop.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 
 	client.Travel(3 * 24 * time.Hour)
-	phone.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
-	laptop.Get("/dashboard").AssertRedirect("/login").AssertGuest()
+	phone.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+	laptop.Get("/admin/dashboard").AssertRedirect("/login").AssertGuest()
 }
 
 func TestARememberedBrowserKeepsItsRowAndCanStillBeSignedOut(t *testing.T) {
@@ -160,12 +160,12 @@ func TestARememberedBrowserKeepsItsRowAndCanStillBeSignedOut(t *testing.T) {
 	remembered := client.NewBrowser()
 	remembered.Post("/login", url.Values{
 		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
-	}).AssertRedirect("/dashboard")
+	}).AssertRedirect("/admin/dashboard")
 	row := userSessions(t, client, admin.ID)[0]
 
 	// The session idles out; remember-me restores it onto the same row.
 	client.Travel(3 * 24 * time.Hour)
-	remembered.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+	remembered.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
 	if rows := userSessions(t, client, admin.ID); len(rows) != 1 || rows[0].ID != row.ID {
 		t.Fatalf("expected the restored session on its row, got %+v", rows)
 	}
@@ -174,7 +174,7 @@ func TestARememberedBrowserKeepsItsRowAndCanStillBeSignedOut(t *testing.T) {
 	if _, err := actions.EndDevice(client.Context(), admin.ID, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	remembered.Get("/dashboard").AssertRedirect("/login").AssertGuest()
+	remembered.Get("/admin/dashboard").AssertRedirect("/login").AssertGuest()
 }
 
 func TestImpersonatedSessionsListNoBrowser(t *testing.T) {
@@ -182,7 +182,7 @@ func TestImpersonatedSessionsListNoBrowser(t *testing.T) {
 	client, demo := seeded(t, "demo@example.com")
 
 	client.WithSession(map[string]any{"impersonating": map[string]any{"operator": "ops@example.com"}}).
-		ActingAs(&demo).Get("/profile").AssertOK()
+		ActingAs(&demo).Get("/admin/profile").AssertOK()
 
 	if rows := userSessions(t, client, demo.ID); len(rows) != 0 {
 		t.Fatalf("expected no row for an impersonated session, got %d", len(rows))
@@ -220,18 +220,18 @@ func TestSigningInOnANewBrowserTellsTheOwner(t *testing.T) {
 	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
 
 	laptop := client.NewBrowser()
-	laptop.Post("/login", login).AssertRedirect("/dashboard").AssertCookiePresent(actions.KnownDeviceCookie)
+	laptop.Post("/login", login).AssertRedirect("/admin/dashboard").AssertCookiePresent(actions.KnownDeviceCookie)
 	if n := newDeviceAlerts(t, client, admin.ID); n != 0 {
 		t.Fatalf("the first browser an account is seen on is no news, got %d alerts", n)
 	}
 
 	laptop.Post("/logout", nil).AssertRedirect("/login")
-	laptop.Post("/login", login).AssertRedirect("/dashboard")
+	laptop.Post("/login", login).AssertRedirect("/admin/dashboard")
 	if n := newDeviceAlerts(t, client, admin.ID); n != 0 {
 		t.Fatalf("signing in again on the same browser is no news, got %d alerts", n)
 	}
 
-	client.NewBrowser().WithHeader("User-Agent", chromeOnWindows).Post("/login", login).AssertRedirect("/dashboard")
+	client.NewBrowser().WithHeader("User-Agent", chromeOnWindows).Post("/login", login).AssertRedirect("/admin/dashboard")
 	if n := newDeviceAlerts(t, client, admin.ID); n != 1 {
 		t.Fatalf("expected one new-browser alert, got %d", n)
 	}
@@ -250,8 +250,8 @@ func TestABrowserSignedOutByItsOwnerIsNewAgain(t *testing.T) {
 	if _, err := actions.EndDevice(client.Context(), admin.ID, rows[1].ID); err != nil {
 		t.Fatal(err)
 	}
-	stolen.Get("/profile").AssertRedirect("/login")
-	stolen.Post("/login", login).AssertRedirect("/dashboard")
+	stolen.Get("/admin/profile").AssertRedirect("/login")
+	stolen.Post("/login", login).AssertRedirect("/admin/dashboard")
 
 	if n := newDeviceAlerts(t, client, admin.ID); n != alerts+1 {
 		t.Fatalf("expected signing back in on a signed-out browser to alert, got %d then %d", alerts, n)
@@ -264,7 +264,7 @@ func TestSigningOutOthersKeepsThisBrowserKnown(t *testing.T) {
 	laptop := signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
 	signInAs(client.NewBrowser(), "admin@example.com", "Admin123")
 
-	laptop.Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	laptop.Post("/admin/profile/sessions/logout-others", nil).AssertRedirect("/admin/profile")
 	known, err := model.Query[models.KnownDevice]().Where("user_id", "=", admin.ID).Count(client.Context())
 	if err != nil {
 		t.Fatal(err)

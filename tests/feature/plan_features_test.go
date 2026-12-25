@@ -34,9 +34,9 @@ func TestPlansCapHowManyUsersATenantHas(t *testing.T) {
 	newUser := func(email string) url.Values {
 		return url.Values{"name": {"Teammate"}, "email": {email}, "password": {"Teammate-Secret-42"}}
 	}
-	acme.Post(acmeURL+"/users", newUser("second@acme.test")).AssertRedirect("/users")
-	acme.Post(acmeURL+"/users", newUser("third@acme.test")).AssertRedirect("/users")
-	acme.Get(acmeURL + "/users/create").AssertRedirect("/users")
+	acme.Post(acmeURL+"/admin/users", newUser("second@acme.test")).AssertRedirect("/admin/users")
+	acme.Post(acmeURL+"/admin/users", newUser("third@acme.test")).AssertRedirect("/admin/users")
+	acme.Get(acmeURL + "/admin/users/create").AssertRedirect("/admin/users")
 
 	acmeCtx, err := tenancy.Enter(client.Context(), findTenant(t, client, "acme"))
 	if err != nil {
@@ -61,19 +61,19 @@ func TestPlatformBackupsDoNotDependOnThePlanButDownloadsDo(t *testing.T) {
 		t.Fatal(err)
 	}
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL + "/backups").AssertForbidden()
-	acme.Get(acmeURL + "/backups/" + name + "/download").AssertForbidden()
+	acme.Get(acmeURL + "/admin/backups").AssertForbidden()
+	acme.Get(acmeURL + "/admin/backups/" + name + "/download").AssertForbidden()
 
 	onPlan(t, client, &tenant, "pro")
-	acme.Get(acmeURL+"/backups").AssertOK().
+	acme.Get(acmeURL+"/admin/backups").AssertOK().
 		AssertInertia("admin/backups/Index").
 		AssertProp("keep", 14).
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("backups", 1).Etc() })
-	download := acme.Get(acmeURL + "/backups/" + name + "/download").AssertOK()
+	download := acme.Get(acmeURL + "/admin/backups/" + name + "/download").AssertOK()
 	if len(download.Body) == 0 {
 		t.Fatal("the download is empty")
 	}
-	acme.Get(acmeURL + "/backups/20000101-000000.000.sqlite/download").AssertNotFound()
+	acme.Get(acmeURL + "/admin/backups/20000101-000000.000.sqlite/download").AssertNotFound()
 
 	acmeCtx, err := tenancy.Enter(client.Context(), findTenant(t, client, "acme"))
 	if err != nil {
@@ -97,10 +97,10 @@ func TestWebhooksNeedTheirPlanFeature(t *testing.T) {
 	}
 	queued := queuetest.New(client)
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL + "/webhooks").AssertOK()
+	acme.Get(acmeURL + "/admin/webhooks").AssertOK()
 
 	onPlan(t, client, &tenant, "free")
-	acme.Get(acmeURL + "/webhooks").AssertForbidden()
+	acme.Get(acmeURL + "/admin/webhooks").AssertForbidden()
 	if acmeCtx, err = tenancy.Enter(client.Context(), findTenant(t, client, "acme")); err != nil {
 		t.Fatal(err)
 	}
@@ -184,8 +184,8 @@ func TestPlansCapLogRetention(t *testing.T) {
 			"operation_days": {days}, "security_days": {days},
 		}
 	}
-	acme.Put(acmeURL+"/login-security", policy("90")).AssertInvalid("operation_days", "security_days")
-	acme.Put(acmeURL+"/login-security", policy("30")).AssertRedirect("/login-security")
+	acme.Put(acmeURL+"/admin/login-security", policy("90")).AssertInvalid("operation_days", "security_days")
+	acme.Put(acmeURL+"/admin/login-security", policy("30")).AssertRedirect("/admin/login-security")
 
 	acmeCtx, err := tenancy.Enter(client.Context(), findTenant(t, client, "acme"))
 	if err != nil {
@@ -211,7 +211,7 @@ func TestBackupsAreOffOnEveryPlanWithoutDailyBackups(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	provisionAcme(t, client)
 
-	acmeOwner(t, client).Get(acmeURL + "/backups").AssertForbidden()
+	acmeOwner(t, client).Get(acmeURL + "/admin/backups").AssertForbidden()
 	if features.TenantHas(client.Context(), &models.Tenant{Plan: "pro"}, features.Backups) {
 		t.Fatal("pro has backups on a system that makes none")
 	}

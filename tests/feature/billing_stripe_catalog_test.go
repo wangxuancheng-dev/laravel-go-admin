@@ -124,20 +124,20 @@ func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
 	addAddon(t, client, "retired", "price_retired", false)
 	acme := acmeOwner(t, client)
 
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("addons", []map[string]string{
 			{"slug": "seats", "name": "seats", "description": ""},
 			{"slug": "support", "name": "support", "description": ""},
 		}).
 		AssertProp("subscribed", false)
 
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "addons": []string{"nope"}}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "addons": []string{"nope"}}).
 		AssertInvalid("addons.0")
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "addons": []string{"retired"}}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "addons": []string{"retired"}}).
 		AssertInvalid("addons.0")
 
 	acme.WithHeader("X-Inertia", "true").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "enterprise", "addons": []string{"support", "seats", "seats"}}).
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "enterprise", "addons": []string{"support", "seats", "seats"}}).
 		AssertStatus(http.StatusConflict).
 		AssertHeader("X-Inertia-Location", "https://stripe.test/session")
 	sent := posted["/v1/checkout/sessions"]
@@ -158,7 +158,7 @@ func TestCheckoutBuysAddonsOnTheSameSubscription(t *testing.T) {
 		t.Fatalf("repeated add-on became a line item: %v", sent)
 	}
 
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
 	if got := posted["/v1/checkout/sessions"]; got.Has("line_items[1][price]") || got.Has("metadata[addons]") {
 		t.Fatalf("plain checkout carries add-ons: %v", got)
 	}
@@ -173,7 +173,7 @@ func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
 	tenant := provisionAcme(t, client)
 	acme := acmeOwner(t, client)
 
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
 	if sent := posted["/v1/checkout/sessions"]; sent.Has("automatic_tax[enabled]") || sent.Has("customer_update[address]") {
 		t.Fatalf("tax sent while off: %v", sent)
 	}
@@ -183,7 +183,7 @@ func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
 	}
 	seedStripeCred(t, client, apiBase, map[string]string{"automatic_tax": "true"})
 
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
 	sent := posted["/v1/checkout/sessions"]
 	if sent.Get("automatic_tax[enabled]") != "true" {
 		t.Fatalf("automatic tax missing: %v", sent)
@@ -195,7 +195,7 @@ func TestCheckoutAutomaticTaxIsOptIn(t *testing.T) {
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"stripe_customer_id": "cus_1"}); err != nil {
 		t.Fatal(err)
 	}
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).AssertRedirect("https://stripe.test/session")
 	sent = posted["/v1/checkout/sessions"]
 	if sent.Get("automatic_tax[enabled]") != "true" || sent.Get("customer_update[address]") != "auto" {
 		t.Fatalf("tax with a customer: %v", sent)
@@ -240,7 +240,7 @@ func TestSubscriptionWebhooksKeepTheBasePlanAndSyncAddons(t *testing.T) {
 	client.AssertDatabaseHas("tenant_addons", db.Values{"tenant_id": tenant.ID, "addon_id": seats.ID, "active": true})
 	client.AssertDatabaseHas("tenant_addons", db.Values{"tenant_id": tenant.ID, "addon_id": support.ID, "active": false})
 
-	acmeOwner(t, client).Get(acmeURL+"/billing").AssertOK().
+	acmeOwner(t, client).Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("active_addons", []map[string]string{{"slug": "seats", "name": "seats", "description": ""}}).
 		AssertProp("subscribed", true)
 
@@ -305,7 +305,7 @@ func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {
 	tenant := provisionAcme(t, client)
 	acme := acmeOwner(t, client)
 
-	acme.Get(acmeURL+"/billing/invoices").AssertOK().
+	acme.Get(acmeURL+"/admin/billing/invoices").AssertOK().
 		AssertInertia("admin/billing/Invoices").
 		AssertProp("invoices", []any{}).
 		AssertProp("load_failed", false)
@@ -316,7 +316,7 @@ func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {
 	if _, err := db.Table("tenants").Where("id", "=", tenant.ID).Update(client.Context(), db.Values{"stripe_customer_id": "cus_1"}); err != nil {
 		t.Fatal(err)
 	}
-	page := acme.Get(acmeURL + "/billing/invoices").AssertOK().AssertInertia("admin/billing/Invoices")
+	page := acme.Get(acmeURL + "/admin/billing/invoices").AssertOK().AssertInertia("admin/billing/Invoices")
 	invoices := page.Prop[[]module.PaymentInvoice]("invoices")
 	if len(*customers) != 1 || (*customers)[0] != "cus_1" {
 		t.Fatalf("invoice customers = %v", *customers)
@@ -326,5 +326,5 @@ func TestBillingInvoicesListTheCustomersStripeInvoices(t *testing.T) {
 		t.Fatalf("invoices = %+v", invoices)
 	}
 
-	client.NewBrowser().Get(acmeURL + "/billing/invoices").AssertRedirect(acmeURL + "/login")
+	client.NewBrowser().Get(acmeURL + "/admin/billing/invoices").AssertRedirect(acmeURL + "/login")
 }

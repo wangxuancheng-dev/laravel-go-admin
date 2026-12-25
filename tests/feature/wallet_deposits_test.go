@@ -18,10 +18,10 @@ func TestTenantRequestsDepositAndPlatformApproves(t *testing.T) {
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", map[string]any{
 		"currency": "CNY", "scale": 100, "amount": 50,
 		"note": "Offline transfer", "reference": "BANK-1",
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.DepositRequest]().Where("tenant_id", "=", acme.ID).First(platform)
@@ -82,9 +82,9 @@ func TestTenantCancelsPendingDeposit(t *testing.T) {
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", map[string]any{
 		"currency": "VND", "scale": 1, "amount": 100000, "note": "wait",
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.DepositRequest]().Where("tenant_id", "=", acme.ID).First(platform)
@@ -92,8 +92,8 @@ func TestTenantCancelsPendingDeposit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner.Delete(tests.AcmeURL + "/wallet/deposits/" + strconv.FormatInt(row.ID, 10)).
-		AssertRedirect("/wallet")
+	owner.Delete(tests.AcmeURL + "/admin/wallet/deposits/" + strconv.FormatInt(row.ID, 10)).
+		AssertRedirect("/admin/wallet")
 
 	row, err = model.Find[wallet.DepositRequest](platform, row.ID)
 	if err != nil {
@@ -110,9 +110,9 @@ func TestPlatformRejectsDepositWithoutCrediting(t *testing.T) {
 	acme := provisionAcme(t, client)
 	owner := tests.AcmeOwner(t, client)
 
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", map[string]any{
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", map[string]any{
 		"currency": "CNY", "scale": 100, "amount": 10, "note": "nope",
-	}).AssertRedirect("/wallet")
+	}).AssertRedirect("/admin/wallet")
 
 	platform := tenancy.Platform(client.Context())
 	row, err := model.Query[wallet.DepositRequest]().Where("tenant_id", "=", acme.ID).First(platform)

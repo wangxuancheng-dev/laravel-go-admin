@@ -56,8 +56,8 @@ func TestAPITokenIssueRefusesDisabledUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
-		AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+	client.ActingAs(&admin).Post("/admin/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
+		AssertRedirect("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
 
 	client.PostJSON("/api/v1/tokens", map[string]string{
 		"email":    "demo@example.com",

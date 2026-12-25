@@ -108,7 +108,7 @@ var Module = module.Module{
 		}, accountPermissions...),
 		Menus: append([]module.MenuItem{
 			{Title: "Dashboard", Href: "/dashboard", Icon: "LayoutDashboard", Permission: "dashboard.view", Order: 100},
-		}, append(accountMenus(""), []module.MenuItem{
+		}, append(accountMenus(), []module.MenuItem{
 			{Title: "Departments", Href: "/departments", Icon: "Network", Permission: "departments.view", Section: "Access", Order: 415},
 			{Title: "Webhooks", Href: "/webhooks", Icon: "Webhook", Permission: "webhooks.manage", Feature: features.Webhooks, Group: "API", Order: 540},
 			{Title: "Custom domains", Href: "/domains", Icon: "Globe", Permission: "domains.manage", Feature: features.CustomDomains, Section: "Configuration", Order: 330},
@@ -122,9 +122,9 @@ var Module = module.Module{
 		Routes: func(route *routing.Router) {
 			route.Middleware(authz.Permission{Slug: "dashboard.view"}).
 				Get("/dashboard", dashboard.Show).Name("dashboard")
-			accountRoutes(route, "", "")
+			accountRoutes(route, "")
 			departmentRoutes(route)
-			profileRoutes(route, "", "")
+			profileRoutes(route, "")
 			webhookRoutes(route)
 			route.Middleware(features.Require{Flag: features.Backups}, authz.Permission{Slug: "backups.download"}).Group(func(route *routing.Router) {
 				route.Get("/backups", backups.Index).Name("backups.index")
@@ -146,16 +146,16 @@ var Module = module.Module{
 	Platform: module.Console{
 		Roles:       []module.Role{{Slug: "viewer", Name: "Viewer", Description: "Read-only platform access"}},
 		Permissions: accountPermissions,
-		Menus: append(accountMenus("/platform"), []module.MenuItem{
-			{Title: "Exports", Href: "/platform/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
-			{Title: "Failed jobs", Href: "/platform/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
-			{Title: "Imports", Href: "/platform/imports", Icon: "Upload", Permission: "imports.manage", Group: "System", Order: 650},
-			{Title: "Notifications", Href: "/platform/notifications", Icon: "Bell", Account: true, Order: 910},
-			{Title: "Profile", Href: "/platform/profile", Icon: "UserRound", Account: true, Order: 920},
+		Menus: append(accountMenus(), []module.MenuItem{
+			{Title: "Exports", Href: "/exports", Icon: "Download", Permission: "logs.view", Group: "System", Order: 640},
+			{Title: "Failed jobs", Href: "/failed-jobs", Icon: "TriangleAlert", Permission: "logs.view", Group: "System", Order: 645},
+			{Title: "Imports", Href: "/imports", Icon: "Upload", Permission: "imports.manage", Group: "System", Order: 650},
+			{Title: "Notifications", Href: "/notifications", Icon: "Bell", Account: true, Order: 910},
+			{Title: "Profile", Href: "/profile", Icon: "UserRound", Account: true, Order: 920},
 		}...),
 		Routes: func(route *routing.Router) {
-			accountRoutes(route, "/platform", "platform.")
-			profileRoutes(route, "/platform", "platform.")
+			accountRoutes(route, "platform.")
+			profileRoutes(route, "platform.")
 		},
 		Notifications: notificationEvents,
 		GroupAlerts:   []string{models.NotifyPlanEnding},
@@ -187,96 +187,96 @@ func dailyBackups(ctx context.Context) bool {
 	return tenancy.ConfigFrom(ctx).BackupDaily
 }
 
-func accountMenus(prefix string) []module.MenuItem {
+func accountMenus() []module.MenuItem {
 	return []module.MenuItem{
-		{Title: "Users", Href: prefix + "/users", Icon: "Users", Permission: "users.view", Section: "Access", Order: 410},
-		{Title: "Roles", Href: prefix + "/roles", Icon: "Shield", Permission: "roles.view", Section: "Access", Order: 420},
-		{Title: "API tokens", Href: prefix + "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Feature: features.API, Group: "API", Order: 510},
-		{Title: "API clients", Href: prefix + "/api-clients", Icon: "Cable", Permission: "api.manage", Feature: features.API, Group: "API", Order: 520},
-		{Title: "Usage", Href: prefix + "/usage", Icon: "ChartColumn", Permission: "usage.view", Feature: features.API, Group: "API", Order: 530},
-		{Title: "Login security", Href: prefix + "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Group: "System", Order: 610},
-		{Title: "Security logs", Href: prefix + "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Group: "System", Order: 620},
-		{Title: "Operation logs", Href: prefix + "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Group: "System", Order: 630},
+		{Title: "Users", Href: "/users", Icon: "Users", Permission: "users.view", Section: "Access", Order: 410},
+		{Title: "Roles", Href: "/roles", Icon: "Shield", Permission: "roles.view", Section: "Access", Order: 420},
+		{Title: "API tokens", Href: "/api-tokens", Icon: "KeyRound", Permission: "api.manage", Feature: features.API, Group: "API", Order: 510},
+		{Title: "API clients", Href: "/api-clients", Icon: "Cable", Permission: "api.manage", Feature: features.API, Group: "API", Order: 520},
+		{Title: "Usage", Href: "/usage", Icon: "ChartColumn", Permission: "usage.view", Feature: features.API, Group: "API", Order: 530},
+		{Title: "Login security", Href: "/login-security", Icon: "ShieldCheck", Permission: "security.manage", Group: "System", Order: 610},
+		{Title: "Security logs", Href: "/security-logs", Icon: "ShieldAlert", Permission: "security.view", Group: "System", Order: 620},
+		{Title: "Operation logs", Href: "/operation-logs", Icon: "ScrollText", Permission: "logs.view", Group: "System", Order: 630},
 	}
 }
 
-// accountRoutes registers the same handlers in each console; they redirect
-// with tenancy.Path, so the console decides the prefix.
-func accountRoutes(route *routing.Router, prefix, name string) {
+// accountRoutes registers the same handlers in each console, under its route
+// name prefix; they redirect with tenancy.Path.
+func accountRoutes(route *routing.Router, name string) {
 	route.Middleware(authz.Permission{Slug: "users.view"}).
-		Get(prefix+"/users", users.Index).Name(name + "users.index")
+		Get("/users", users.Index).Name(name + "users.index")
 	route.Middleware(authz.Permission{Slug: "users.manage"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/users/create", users.Create).Name(name + "users.create")
-		route.Post(prefix+"/users", users.Store).Name(name + "users.store")
-		route.Get(prefix+"/users/{user}/edit", users.Edit).Name(name + "users.edit")
-		route.Put(prefix+"/users/{user}", users.Update).Name(name + "users.update")
-		route.Delete(prefix+"/users/{user}", users.Destroy).Name(name + "users.destroy")
-		route.Post(prefix+"/users/{user}/restore", userrestores.Store).Name(name + "users.restore")
-		route.Delete(prefix+"/users/{user}/force", userforcedestroys.Destroy).Name(name + "users.force-destroy")
-		route.Post(prefix+"/users/{user}/password-reset", userpasswordresets.Store).Name(name + "users.password-reset")
-		route.Delete(prefix+"/users/{user}/two-factor", usertwofactorclears.Destroy).Name(name + "users.two-factor.destroy")
-		route.Post(prefix+"/users/{user}/sessions/revoke", usersessionrevokes.Store).Name(name + "users.sessions.revoke")
-		route.Delete(prefix+"/users/{user}/sessions/{session}", usersessions.Destroy).Name(name + "users.sessions.destroy")
-		route.Post(prefix+"/users/{user}/disable", userdisables.Store).Name(name + "users.disable")
-		route.Delete(prefix+"/users/{user}/disable", userdisables.Destroy).Name(name + "users.enable")
+		route.Get("/users/create", users.Create).Name(name + "users.create")
+		route.Post("/users", users.Store).Name(name + "users.store")
+		route.Get("/users/{user}/edit", users.Edit).Name(name + "users.edit")
+		route.Put("/users/{user}", users.Update).Name(name + "users.update")
+		route.Delete("/users/{user}", users.Destroy).Name(name + "users.destroy")
+		route.Post("/users/{user}/restore", userrestores.Store).Name(name + "users.restore")
+		route.Delete("/users/{user}/force", userforcedestroys.Destroy).Name(name + "users.force-destroy")
+		route.Post("/users/{user}/password-reset", userpasswordresets.Store).Name(name + "users.password-reset")
+		route.Delete("/users/{user}/two-factor", usertwofactorclears.Destroy).Name(name + "users.two-factor.destroy")
+		route.Post("/users/{user}/sessions/revoke", usersessionrevokes.Store).Name(name + "users.sessions.revoke")
+		route.Delete("/users/{user}/sessions/{session}", usersessions.Destroy).Name(name + "users.sessions.destroy")
+		route.Post("/users/{user}/disable", userdisables.Store).Name(name + "users.disable")
+		route.Delete("/users/{user}/disable", userdisables.Destroy).Name(name + "users.enable")
 	})
 
 	route.Middleware(authz.Permission{Slug: "roles.view"}).
-		Get(prefix+"/roles", roles.Index).Name(name + "roles.index")
+		Get("/roles", roles.Index).Name(name + "roles.index")
 	route.Middleware(authz.Permission{Slug: "roles.manage"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/roles/create", roles.Create).Name(name + "roles.create")
-		route.Post(prefix+"/roles", roles.Store).Name(name + "roles.store")
-		route.Get(prefix+"/roles/{role}/edit", roles.Edit).Name(name + "roles.edit")
-		route.Put(prefix+"/roles/{role}", roles.Update).Name(name + "roles.update")
-		route.Delete(prefix+"/roles/{role}", roles.Destroy).Name(name + "roles.destroy")
-		route.Post(prefix+"/roles/{role}/restore", rolerestores.Store).Name(name + "roles.restore")
-		route.Delete(prefix+"/roles/{role}/force", roleforcedestroys.Destroy).Name(name + "roles.force-destroy")
+		route.Get("/roles/create", roles.Create).Name(name + "roles.create")
+		route.Post("/roles", roles.Store).Name(name + "roles.store")
+		route.Get("/roles/{role}/edit", roles.Edit).Name(name + "roles.edit")
+		route.Put("/roles/{role}", roles.Update).Name(name + "roles.update")
+		route.Delete("/roles/{role}", roles.Destroy).Name(name + "roles.destroy")
+		route.Post("/roles/{role}/restore", rolerestores.Store).Name(name + "roles.restore")
+		route.Delete("/roles/{role}/force", roleforcedestroys.Destroy).Name(name + "roles.force-destroy")
 	})
 
 	route.Middleware(features.Require{Flag: features.API}, authz.Permission{Slug: "api.manage"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/api-tokens", apitokens.Index).Name(name + "api-tokens.index")
-		route.Post(prefix+"/api-tokens", apitokens.StoreForSession).Name(name + "api-tokens.store")
-		route.Delete(prefix+"/api-tokens/{token}", apitokens.DestroyOne).Name(name + "api-tokens.destroy")
-		route.Get(prefix+"/api-clients", apiclients.Index).Name(name + "api-clients.index")
-		route.Post(prefix+"/api-clients", apiclients.Store).Name(name + "api-clients.store")
-		route.Post(prefix+"/api-clients/{client}/rotate", apiclients.Rotate).Name(name + "api-clients.rotate")
-		route.Put(prefix+"/api-clients/{client}", apiclients.Update).Name(name + "api-clients.update")
-		route.Delete(prefix+"/api-clients/{client}", apiclients.Destroy).Name(name + "api-clients.destroy")
+		route.Get("/api-tokens", apitokens.Index).Name(name + "api-tokens.index")
+		route.Post("/api-tokens", apitokens.StoreForSession).Name(name + "api-tokens.store")
+		route.Delete("/api-tokens/{token}", apitokens.DestroyOne).Name(name + "api-tokens.destroy")
+		route.Get("/api-clients", apiclients.Index).Name(name + "api-clients.index")
+		route.Post("/api-clients", apiclients.Store).Name(name + "api-clients.store")
+		route.Post("/api-clients/{client}/rotate", apiclients.Rotate).Name(name + "api-clients.rotate")
+		route.Put("/api-clients/{client}", apiclients.Update).Name(name + "api-clients.update")
+		route.Delete("/api-clients/{client}", apiclients.Destroy).Name(name + "api-clients.destroy")
 	})
 
 	route.Middleware(features.Require{Flag: features.API}, authz.Permission{Slug: "usage.view"}).
-		Get(prefix+"/usage", usage.Show).Name(name + "usage.show")
+		Get("/usage", usage.Show).Name(name + "usage.show")
 
 	route.Middleware(authz.Permission{Slug: "logs.view"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/operation-logs", operationlogs.Index).Name(name + "logs.index")
-		route.Get(prefix+"/operation-logs/export", operationlogs.Export).Name(name + "logs.export")
-		route.Post(prefix+"/operation-logs/exports", exports.StoreOperationLogs).Name(name + "logs.exports.store")
-		route.Get(prefix+"/exports", exports.Index).Name(name + "exports.index")
-		route.Get(prefix+"/exports/{export}/download", exports.Download).Name(name + "exports.download")
-		route.Get(prefix+"/failed-jobs", failedjobs.Index).Name(name + "failed-jobs.index")
+		route.Get("/operation-logs", operationlogs.Index).Name(name + "logs.index")
+		route.Get("/operation-logs/export", operationlogs.Export).Name(name + "logs.export")
+		route.Post("/operation-logs/exports", exports.StoreOperationLogs).Name(name + "logs.exports.store")
+		route.Get("/exports", exports.Index).Name(name + "exports.index")
+		route.Get("/exports/{export}/download", exports.Download).Name(name + "exports.download")
+		route.Get("/failed-jobs", failedjobs.Index).Name(name + "failed-jobs.index")
 	})
 	route.Middleware(authz.Permission{Slug: "logs.manage"}).Group(func(route *routing.Router) {
-		route.Post(prefix+"/failed-jobs/{job}/retry", failedjobs.Retry).Name(name + "failed-jobs.retry")
-		route.Delete(prefix+"/failed-jobs/{job}", failedjobs.Destroy).Name(name + "failed-jobs.destroy")
+		route.Post("/failed-jobs/{job}/retry", failedjobs.Retry).Name(name + "failed-jobs.retry")
+		route.Delete("/failed-jobs/{job}", failedjobs.Destroy).Name(name + "failed-jobs.destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "security.view"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/security-logs", securitylogs.Index).Name(name + "security-logs.index")
-		route.Get(prefix+"/security-logs/export", securitylogs.Export).Name(name + "security-logs.export")
-		route.Post(prefix+"/security-logs/exports", exports.StoreSecurityLogs).Name(name + "security-logs.exports.store")
+		route.Get("/security-logs", securitylogs.Index).Name(name + "security-logs.index")
+		route.Get("/security-logs/export", securitylogs.Export).Name(name + "security-logs.export")
+		route.Post("/security-logs/exports", exports.StoreSecurityLogs).Name(name + "security-logs.exports.store")
 	})
 
 	route.Middleware(authz.Permission{Slug: "security.manage"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/login-security", loginsecurity.Edit).Name(name + "login-security.edit")
-		route.Put(prefix+"/login-security", loginsecurity.UpdatePolicy).Name(name + "login-security.update")
-		route.Post(prefix+"/login-security/allowlist", loginsecurity.StoreAllow).Name(name + "login-security.allowlist.store")
-		route.Delete(prefix+"/login-security/allowlist/{entry}", loginsecurity.DestroyAllow).Name(name + "login-security.allowlist.destroy")
+		route.Get("/login-security", loginsecurity.Edit).Name(name + "login-security.edit")
+		route.Put("/login-security", loginsecurity.UpdatePolicy).Name(name + "login-security.update")
+		route.Post("/login-security/allowlist", loginsecurity.StoreAllow).Name(name + "login-security.allowlist.store")
+		route.Delete("/login-security/allowlist/{entry}", loginsecurity.DestroyAllow).Name(name + "login-security.allowlist.destroy")
 	})
 
 	route.Middleware(authz.Permission{Slug: "imports.manage"}).Group(func(route *routing.Router) {
-		route.Get(prefix+"/imports", imports.Index).Name(name + "imports.index")
-		route.Post(prefix+"/imports/users", imports.StoreUsers).Name(name + "imports.users.store")
-		route.Get(prefix+"/imports/{importJob}/download", imports.Download).Name(name + "imports.download")
+		route.Get("/imports", imports.Index).Name(name + "imports.index")
+		route.Post("/imports/users", imports.StoreUsers).Name(name + "imports.users.store")
+		route.Get("/imports/{importJob}/download", imports.Download).Name(name + "imports.download")
 	})
 }
 
@@ -292,24 +292,24 @@ func departmentRoutes(route *routing.Router) {
 	})
 }
 
-func profileRoutes(route *routing.Router, prefix, name string) {
-	route.Get(prefix+"/profile", profile.Edit).Name(name + "profile.edit")
-	route.Post(prefix+"/profile", profile.Update).Name(name + "profile.update")
-	route.Post(prefix+"/profile/sessions/logout-others", profile.DestroyOtherSessions).Name(name + "profile.sessions.destroy-others")
-	route.Delete(prefix+"/profile/sessions/{session}", profilesessions.Destroy).Name(name + "profile.sessions.destroy")
-	route.Get(prefix+"/profile/two-factor", twofactor.Setup).Name(name + "profile.two-factor.setup")
-	route.Post(prefix+"/profile/two-factor", twofactor.Confirm).Name(name + "profile.two-factor.confirm")
-	route.Delete(prefix+"/profile/two-factor", twofactor.Disable).Name(name + "profile.two-factor.destroy")
-	route.Post(prefix+"/profile/passkeys/options", webauthn.RegisterOptions).Name(name + "profile.passkeys.options")
-	route.Post(prefix+"/profile/passkeys", webauthn.RegisterFinish).Name(name + "profile.passkeys.store")
-	route.Delete(prefix+"/profile/passkeys/{credential}", webauthn.Destroy).Name(name + "profile.passkeys.destroy")
-	route.Put(prefix+"/profile/preferences", preferences.Update).Name(name + "profile.preferences.update")
-	route.Get(prefix+"/notifications", notifications.Index).Name(name + "notifications.index")
-	route.Get(prefix+"/notifications/stream", notifications.Stream).Name(name + "notifications.stream")
-	route.Get(prefix+"/notifications/preferences", notifications.Preferences).Name(name + "notifications.preferences")
-	route.Put(prefix+"/notifications/preferences", notifications.UpdatePreferences).Name(name + "notifications.preferences.update")
-	route.Post(prefix+"/notifications/{notification}/read", notifications.Update).Name(name + "notifications.read")
-	route.Post(prefix+"/notifications/read-all", notifications.MarkAll).Name(name + "notifications.read-all")
+func profileRoutes(route *routing.Router, name string) {
+	route.Get("/profile", profile.Edit).Name(name + "profile.edit")
+	route.Post("/profile", profile.Update).Name(name + "profile.update")
+	route.Post("/profile/sessions/logout-others", profile.DestroyOtherSessions).Name(name + "profile.sessions.destroy-others")
+	route.Delete("/profile/sessions/{session}", profilesessions.Destroy).Name(name + "profile.sessions.destroy")
+	route.Get("/profile/two-factor", twofactor.Setup).Name(name + "profile.two-factor.setup")
+	route.Post("/profile/two-factor", twofactor.Confirm).Name(name + "profile.two-factor.confirm")
+	route.Delete("/profile/two-factor", twofactor.Disable).Name(name + "profile.two-factor.destroy")
+	route.Post("/profile/passkeys/options", webauthn.RegisterOptions).Name(name + "profile.passkeys.options")
+	route.Post("/profile/passkeys", webauthn.RegisterFinish).Name(name + "profile.passkeys.store")
+	route.Delete("/profile/passkeys/{credential}", webauthn.Destroy).Name(name + "profile.passkeys.destroy")
+	route.Put("/profile/preferences", preferences.Update).Name(name + "profile.preferences.update")
+	route.Get("/notifications", notifications.Index).Name(name + "notifications.index")
+	route.Get("/notifications/stream", notifications.Stream).Name(name + "notifications.stream")
+	route.Get("/notifications/preferences", notifications.Preferences).Name(name + "notifications.preferences")
+	route.Put("/notifications/preferences", notifications.UpdatePreferences).Name(name + "notifications.preferences.update")
+	route.Post("/notifications/{notification}/read", notifications.Update).Name(name + "notifications.read")
+	route.Post("/notifications/read-all", notifications.MarkAll).Name(name + "notifications.read-all")
 }
 
 func webhookRoutes(route *routing.Router) {

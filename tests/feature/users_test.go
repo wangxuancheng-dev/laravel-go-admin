@@ -31,12 +31,12 @@ func TestAdminCanCreateUserWithRole(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name":       {"Jane"},
 		"email":      {"Jane@Example.com"},
 		"password":   {"Password123"},
 		"role_ids[]": {strconv.FormatInt(editor.ID, 10)},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	jane, err := model.Query[models.User]().Where("email", "=", "jane@example.com").First(client.Context())
 	if err != nil {
@@ -49,7 +49,7 @@ func TestUserPasswordMustBeStrong(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name":     {"Weak"},
 		"email":    {"weak@example.com"},
 		"password": {"password123"},
@@ -60,7 +60,7 @@ func TestUserEmailMustBeUnique(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name":     {"Copy"},
 		"email":    {"demo@example.com"},
 		"password": {"Password123"},
@@ -75,10 +75,10 @@ func TestUpdatingUserWithoutPasswordKeepsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Put("/users/"+strconv.FormatInt(demo.ID, 10), url.Values{
+	client.ActingAs(&admin).Put("/admin/users/"+strconv.FormatInt(demo.ID, 10), url.Values{
 		"name":  {"Renamed"},
 		"email": {"demo@example.com"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	demo, err = model.Query[models.User]().Find(client.Context(), demo.ID)
 	if err != nil {
@@ -103,9 +103,9 @@ func TestAdminPasswordChangeRevokesUserAPIAccessAndSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Put("/users/"+strconv.FormatInt(demo.ID, 10), url.Values{
+	client.ActingAs(&admin).Put("/admin/users/"+strconv.FormatInt(demo.ID, 10), url.Values{
 		"name": {"Demo"}, "email": {"demo@example.com"}, "password": {"NewPassword123"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": demo.ID})
 	fresh := reloadUser(t, client, demo.ID)
@@ -118,7 +118,7 @@ func TestUserCannotDeleteThemselves(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(admin.ID, 10)).AssertForbidden()
+	client.ActingAs(&admin).Delete("/admin/users/" + strconv.FormatInt(admin.ID, 10)).AssertForbidden()
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID})
 }
 
@@ -133,14 +133,14 @@ func TestSoftDeletedUserEmailMustBeRestored(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10)).AssertRedirect("/users")
+	client.ActingAs(&admin).Delete("/admin/users/" + strconv.FormatInt(demo.ID, 10)).AssertRedirect("/admin/users")
 	client.AssertDatabaseMissing("personal_access_tokens", db.Values{"user_id": demo.ID})
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID})
 	if gone, err := model.Query[models.User]().WhereNull("deleted_at").Where("email", "=", "demo@example.com").Exists(client.Context()); err != nil || gone {
 		t.Fatalf("soft-deleted user still appears alive: exists=%v err=%v", gone, err)
 	}
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name":     {"Demo Again"},
 		"email":    {"demo@example.com"},
 		"password": {"Password123"},
@@ -157,8 +157,8 @@ func TestAdminCanSendUserPasswordReset(t *testing.T) {
 	}
 
 	client.ActingAs(&admin).
-		Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/password-reset", url.Values{}).
-		AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+		Post("/admin/users/"+strconv.FormatInt(demo.ID, 10)+"/password-reset", url.Values{}).
+		AssertRedirect("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
 	if sent := emails.Queued[mails.ResetPasswordEmail](); len(sent) != 1 {
 		t.Fatalf("expected 1 reset email, got %d", len(sent))
 	}
@@ -183,7 +183,7 @@ func TestAdminCanClearUserTwoFactorAndRevokeSessions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
 	if _, _, err := actions.IssueTokenForUser(client.Context(), demo.ID, "phone", 0); err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestAdminCanDisableAndEnableAUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
 
 	as.From(path+"/edit").Post(path+"/disable", url.Values{}).AssertRedirect(path + "/edit")
@@ -235,7 +235,7 @@ func TestAdminCanDisableAndEnableAUser(t *testing.T) {
 func TestAdminCannotDisableThemselves(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	path := "/users/" + strconv.FormatInt(admin.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(admin.ID, 10)
 
 	client.ActingAs(&admin).From(path+"/edit").Post(path+"/disable", url.Values{}).AssertForbidden()
 	if reloadUser(t, client, admin.ID).DisabledAt != nil {
@@ -246,7 +246,7 @@ func TestAdminCannotDisableThemselves(t *testing.T) {
 func TestFailedJobsIndex(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index").
+	client.ActingAs(&admin).Get("/admin/failed-jobs").AssertOK().AssertInertia("admin/failed-jobs/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("q", "").Equals("queue", "").Equals("connection", "").
 				Has("queues").Has("connections").Has("jobs").Etc()
@@ -262,18 +262,18 @@ func TestUsersIndexFiltersBySearchAndRole(t *testing.T) {
 	}
 	as := client.ActingAs(&admin)
 
-	as.Get("/users?q=demo").AssertOK().AssertInertia("admin/users/Index").
+	as.Get("/admin/users?q=demo").AssertOK().AssertInertia("admin/users/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("q", "demo")
 			props.Has("users.data")
 		})
 
-	as.Get("/users?role_id=" + strconv.FormatInt(editor.ID, 10)).AssertOK().
+	as.Get("/admin/users?role_id=" + strconv.FormatInt(editor.ID, 10)).AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("role_id", float64(editor.ID))
 		})
 
-	as.Get("/users?q=nobody-matches-this").AssertOK().
+	as.Get("/admin/users?q=nobody-matches-this").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("users.data", 0)
 			props.Equals("users.total", 0)
@@ -291,12 +291,12 @@ func TestUsersIndexFiltersByDisabledStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
 
 	as.Post(path+"/disable", url.Values{}).AssertRedirect(path + "/edit")
 
-	as.Get("/users?status=disabled").AssertOK().AssertInertia("admin/users/Index").
+	as.Get("/admin/users?status=disabled").AssertOK().AssertInertia("admin/users/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("status", "disabled")
 			props.Count("users.data", 1)
@@ -306,7 +306,7 @@ func TestUsersIndexFiltersByDisabledStatus(t *testing.T) {
 			props.Etc()
 		})
 
-	as.Get("/users?status=enabled").AssertOK().
+	as.Get("/admin/users?status=enabled").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("status", "enabled")
 			props.Equals("users.total", float64(alive-1))
@@ -321,15 +321,15 @@ func TestUserTrashRestoreAndForceDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 
-	client.ActingAs(&admin).Delete(path).AssertRedirect("/users")
-	client.ActingAs(&admin).Get("/users?trash=1").AssertOK().AssertInertia("admin/users/Index").AssertProp("trash", true)
-	client.ActingAs(&admin).Post(path+"/restore", url.Values{}).AssertRedirect("/users?trash=1")
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/admin/users")
+	client.ActingAs(&admin).Get("/admin/users?trash=1").AssertOK().AssertInertia("admin/users/Index").AssertProp("trash", true)
+	client.ActingAs(&admin).Post(path+"/restore", url.Values{}).AssertRedirect("/admin/users?trash=1")
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "deleted_at": nil})
 
-	client.ActingAs(&admin).Delete(path).AssertRedirect("/users")
-	client.ActingAs(&admin).Delete(path + "/force").AssertRedirect("/users?trash=1")
+	client.ActingAs(&admin).Delete(path).AssertRedirect("/admin/users")
+	client.ActingAs(&admin).Delete(path + "/force").AssertRedirect("/admin/users?trash=1")
 	client.AssertDatabaseMissing("users", db.Values{"id": demo.ID})
 }
 
@@ -340,14 +340,14 @@ func TestATrashedUsersEmailStaysTheirsUntilRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
 
-	as.Delete(path).AssertRedirect("/users")
-	as.Post("/users", url.Values{
+	as.Delete(path).AssertRedirect("/admin/users")
+	as.Post("/admin/users", url.Values{
 		"name": {"Taken"}, "email": {"demo@example.com"}, "password": {"Secret123"},
 	}).AssertInvalid("email")
-	as.Post(path+"/restore", url.Values{}).AssertRedirect("/users?trash=1").
+	as.Post(path+"/restore", url.Values{}).AssertRedirect("/admin/users?trash=1").
 		AssertFlash("status", "User restored.").
 		AssertFlashMissing("error")
 	client.AssertDatabaseHas("users", db.Values{"id": demo.ID, "email": "demo@example.com", "deleted_at": nil})
@@ -364,10 +364,10 @@ func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
 		Key string `json:"key"`
 	}]().Key
 
-	path := "/users/" + strconv.FormatInt(user.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(user.ID, 10)
 	as := client.ActingAs(&admin)
-	as.Delete(path).AssertRedirect("/users")
-	as.Delete(path + "/force").AssertRedirect("/users?trash=1")
+	as.Delete(path).AssertRedirect("/admin/users")
+	as.Delete(path + "/force").AssertRedirect("/admin/users?trash=1")
 
 	client.AssertDatabaseCount("api_clients", 0)
 	client.NewBrowser().WithToken(key).GetJSON("/api/v1/users").AssertUnauthorized()
@@ -377,17 +377,17 @@ func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/login-security", url.Values{
+	as.Put("/admin/login-security", url.Values{
 		"min_password_length": {"12"}, "lockout_attempts": {"5"}, "lockout_minutes": {"1"}, "session_max_days": {"7"},
 		"operation_days": {"60"}, "security_days": {"180"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 
-	as.Post("/users", url.Values{
+	as.Post("/admin/users", url.Values{
 		"name": {"Short"}, "email": {"short@example.com"}, "password": {"Password123"},
 	}).AssertInvalid("password")
-	as.Post("/users", url.Values{
+	as.Post("/admin/users", url.Values{
 		"name": {"Long"}, "email": {"long@example.com"}, "password": {"Password12345"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 }
 
 func TestCreatingUserPublishesUserCreated(t *testing.T) {
@@ -395,9 +395,9 @@ func TestCreatingUserPublishesUserCreated(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	dispatched := eventtest.New(client, eventtest.Only(events.UserCreated{}))
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name": {"Evented"}, "email": {"evented@example.com"}, "password": {"Password123"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	dispatched.AssertDispatched(func(e events.UserCreated) bool { return e.Email == "evented@example.com" })
 }
@@ -423,12 +423,12 @@ func TestUserListUsesPrefixSearch(t *testing.T) {
 		u.Email = "prefix-match@example.com"
 	}))
 
-	as.Get("/users?q=Prefix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/users?q=Prefix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("users.data", 1).First("users.data", func(row *webtest.JSON) {
 			row.Equals("name", "PrefixMatch").Etc()
 		})
 	})
-	as.Get("/users?q=refix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/users?q=refix").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("users.data", 0)
 	})
 }

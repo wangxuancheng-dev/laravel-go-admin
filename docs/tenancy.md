@@ -4,7 +4,7 @@ Two consoles: **platform** operators manage tenants; **tenant** admins use RBAC 
 
 With tenancy off (the default) the default database is the only tenant and only the tenant console answers. With tenancy on, the default database becomes the platform database: it holds `tenants`, `tenant_domains`, `tenant_operations`, the queue tables and the platform operators.
 
-Platform operators are the `users` of the platform database. The same user, role and operation-log pages are mounted under `/platform` with platform-scoped permissions and roles (`admin`, `viewer`), so operators and tenant users never share a table. Create the first operator with:
+Platform operators are the `users` of the platform database. The same user, role and operation-log pages are mounted under `/platform` (a tenant's are under `/admin`) with platform-scoped permissions and roles (`admin`, `viewer`), so operators and tenant users never share a table. Create the first operator with:
 
 ```powershell
 laravel admin:create --name Ops --email ops@example.com   # asks for the password
@@ -222,7 +222,7 @@ For a bucket of its own, add a `config.S3Disk` in `bootstrap.Options().Configure
 
 ## Custom domains & automatic HTTPS
 
-Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `enterprise`, capped by the `custom_domains` plan limit) can attach custom domains at `/domains` (requires `domains.manage`).
+Tenants on plans with the `custom_domains` feature enabled (default: `pro` and `enterprise`, capped by the `custom_domains` plan limit) can attach custom domains at `/admin/domains` (requires `domains.manage`).
 
 1. **Ownership verification**:
    - Self-service domains start in `pending` state with a random `verification_token` (`verify=<hex>`). Unverified domains are rejected by host routing (`404`).

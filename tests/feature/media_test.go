@@ -34,12 +34,12 @@ func TestMediaRefusesFilesABrowserWouldRun(t *testing.T) {
 		{Field: "file", Name: "photo.png", Content: []byte("<html><script>alert(1)</script></html>")},
 		{Field: "file", Name: "logo.svg", Content: []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)},
 	} {
-		as.Upload("/media", nil, file).AssertInvalid("file")
+		as.Upload("/admin/media", nil, file).AssertInvalid("file")
 	}
 	client.AssertDatabaseCount("media_files", 0)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	client.AssertDatabaseHas("media_files", db.Values{"name": "pixel.png", "mime": "image/png"})
 }
 
@@ -48,7 +48,7 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	chunk := func(id string, index, total int, content []byte) *webtest.Response {
-		return as.Upload("/media/chunks", url.Values{
+		return as.Upload("/admin/media/chunks", url.Values{
 			"upload_id": {id}, "index": {strconv.Itoa(index)}, "total": {strconv.Itoa(total)}, "name": {"page.png"},
 		}, webtest.File{Field: "chunk", Name: "page.png", Content: content})
 	}
@@ -68,11 +68,11 @@ func TestChunkedUploadsAreBoundedAndTypeChecked(t *testing.T) {
 	contract := append([]byte("%PDF-1.7\n"), bytes.Repeat([]byte("clause "), 4000)...)
 	parts := [][]byte{contract[:9000], contract[9000:18000], contract[18000:]}
 	for _, i := range []int{2, 0} {
-		as.Upload("/media/chunks", url.Values{
+		as.Upload("/admin/media/chunks", url.Values{
 			"upload_id": {"pdf-upload"}, "index": {strconv.Itoa(i)}, "total": {"3"}, "name": {"contract.pdf"}, "visibility": {"private"},
 		}, webtest.File{Field: "chunk", Name: "contract.pdf", Content: parts[i]}).AssertOK().AssertJSON(map[string]any{"complete": false})
 	}
-	as.Upload("/media/chunks", url.Values{
+	as.Upload("/admin/media/chunks", url.Values{
 		"upload_id": {"pdf-upload"}, "index": {"1"}, "total": {"3"}, "name": {"contract.pdf"}, "visibility": {"private"},
 	}, webtest.File{Field: "chunk", Name: "contract.pdf", Content: parts[1]}).AssertOK().AssertJSONPath("complete", true)
 	stored, err := model.Query[media.MediaFile]().Where("name", "=", "contract.pdf").First(client.Context())
@@ -107,8 +107,8 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -118,15 +118,15 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 	}
 
 	body := "Intro\n\n![hero](" + media.Ref(file.ID) + ")"
-	as.Post("/articles", url.Values{
+	as.Post("/admin/articles", url.Values{
 		"title": {"With image"}, "slug": {"with-image"}, "body": {body}, "published": {"1"},
-	}).AssertRedirect("/articles")
+	}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseHas("media_usages", db.Values{
 		"media_file_id": file.ID, "usable_type": "article", "label": "With image",
 	})
 
-	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
-		AssertRedirect("/media").
+	as.Delete("/admin/media/"+strconv.FormatInt(file.ID, 10)).
+		AssertRedirect("/admin/media").
 		AssertFlash("error", "This file is still in use and can't be moved to trash.")
 	alive, err := model.Query[media.MediaFile]().Find(client.Context(), file.ID)
 	if err != nil {
@@ -140,13 +140,13 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Put("/articles/"+strconv.FormatInt(article.ID, 10), url.Values{
+	as.Put("/admin/articles/"+strconv.FormatInt(article.ID, 10), url.Values{
 		"title": {"With image"}, "slug": {"with-image"}, "body": {"No image now."}, "published": {"1"},
-	}).AssertRedirect("/articles")
+	}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
 
-	as.Delete("/media/"+strconv.FormatInt(file.ID, 10)).
-		AssertRedirect("/media").
+	as.Delete("/admin/media/"+strconv.FormatInt(file.ID, 10)).
+		AssertRedirect("/admin/media").
 		AssertFlash("status", "File moved to trash.")
 }
 
@@ -155,19 +155,19 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", url.Values{"source": {"library"}}, webtest.File{Field: "file", Name: "lib.png", Content: pngBytes}).
-		AssertRedirect("/media")
-	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "art.png", Content: append(slices.Clone(pngBytes), 0)}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"source": {"library"}}, webtest.File{Field: "file", Name: "lib.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
+	as.Upload("/admin/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "art.png", Content: append(slices.Clone(pngBytes), 0)}).
+		AssertRedirect("/admin/media")
 	art, err := model.Query[media.MediaFile]().Where("name", "=", "art.png").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Post("/articles", url.Values{
+	as.Post("/admin/articles", url.Values{
 		"title": {"Uses art"}, "slug": {"uses-art"}, "body": {"![x](" + media.Ref(art.ID) + ")"}, "published": {"0"},
-	}).AssertRedirect("/articles")
+	}).AssertRedirect("/admin/articles")
 
-	as.Get("/media?source=article").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?source=article").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
 			file.Equals("name", "art.png").Equals("source", "article").Etc()
 		})
@@ -176,21 +176,21 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Get("/media").AssertOK().AssertDeferred("total").
+	as.Get("/admin/media").AssertOK().AssertDeferred("total").
 		LoadDeferredProps().AssertProp("total", map[string]any{"count": 2, "more": false})
-	as.Get("/media?used=1").AssertOK().
+	as.Get("/admin/media?used=1").AssertOK().
 		LoadDeferredProps().AssertProp("total", map[string]any{"count": 1, "more": false})
-	as.Get("/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?used=1").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Contains("sources", map[string]string{"value": "article", "label": "Article editor"})
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
 			file.Equals("name", "art.png").Equals("in_use", true).First("usages", func(usage *webtest.JSON) {
 				usage.Equals("kind", "Article").
-					Equals("href", "/articles/"+strconv.FormatInt(article.ID, 10)+"/edit").
+					Equals("href", "/admin/articles/"+strconv.FormatInt(article.ID, 10)+"/edit").
 					Etc()
 			}).Etc()
 		})
 	})
-	as.Get("/media?used=0&source=library").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?used=0&source=library").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
 			file.Equals("name", "lib.png").Etc()
 		})
@@ -202,7 +202,7 @@ func TestMediaOnlyAcceptsRegisteredSources(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).
-		Upload("/media", url.Values{"source": {"newsletter"}}, webtest.File{Field: "file", Name: "x.png", Content: pngBytes}).
+		Upload("/admin/media", url.Values{"source": {"newsletter"}}, webtest.File{Field: "file", Name: "x.png", Content: pngBytes}).
 		AssertInvalid("source")
 
 	if err := media.SyncUsages(client.Context(), "newsletter", 1, "Unregistered", ""); err == nil {
@@ -218,14 +218,14 @@ func TestMediaIndexJSONListsImagesForPicker(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().Where("name", "=", "hero.png").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	page := as.GetJSON("/media?kind=image").AssertOK().JSON[struct {
+	page := as.GetJSON("/admin/media?kind=image").AssertOK().JSON[struct {
 		Data []struct {
 			ID   int64  `json:"id"`
 			Name string `json:"name"`
@@ -245,17 +245,17 @@ func TestMediaIndexSearchesByNamePrefix(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
-		AssertRedirect("/media")
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "logo.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "logo.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 
-	as.Get("/media?q=her").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?q=her").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("files.data", 1).First("files.data", func(file *webtest.JSON) {
 			file.Equals("name", "hero.png").Etc()
 		})
 	})
-	as.Get("/media?q=ero").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?q=ero").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("files.data", 0)
 	})
 }
@@ -264,8 +264,8 @@ func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "pixel.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestTrashingMediaRemovesThePublicFile(t *testing.T) {
 	if ok, _ := storage.Use("public").Exists(client.Context(), public); !ok {
 		t.Fatal("expected public object before trash")
 	}
-	as.Delete("/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/media")
+	as.Delete("/admin/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/admin/media")
 	if ok, _ := storage.Use("public").Exists(client.Context(), public); ok {
 		t.Fatal("trashed media must leave the public disk")
 	}
@@ -292,8 +292,8 @@ func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"source": {"article"}}, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -301,9 +301,9 @@ func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
 
 	ref := media.Ref(file.ID)
 	body := "Look:\n\n![hero](" + ref + ")"
-	as.Post("/articles", url.Values{
+	as.Post("/admin/articles", url.Values{
 		"title": {"Stable ref"}, "slug": {"stable-ref"}, "body": {body}, "published": {"1"},
-	}).AssertRedirect("/articles")
+	}).AssertRedirect("/admin/articles")
 
 	article, err := model.Query[articles.Article]().Where("slug", "=", "stable-ref").First(client.Context())
 	if err != nil {
@@ -314,7 +314,7 @@ func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
 	}
 
 	base := filepath.Base(file.Path)
-	as.Get("/articles/" + strconv.FormatInt(article.ID, 10) + "/edit").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/articles/" + strconv.FormatInt(article.ID, 10) + "/edit").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("article.body", body)
 		props.Where("media_urls."+strconv.FormatInt(file.ID, 10), func(url string) bool {
 			return strings.Contains(url, base)
@@ -375,8 +375,8 @@ func TestArticleBodiesWrittenBackByAPIKeepTheirMediaUsages(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	client.ActingAs(&admin).
-		Upload("/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
-		AssertRedirect("/media")
+		Upload("/admin/media", nil, webtest.File{Field: "file", Name: "hero.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)

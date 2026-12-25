@@ -504,11 +504,11 @@ export default function Index({
     const can = useCan();
     const canManage = can('{{.Permission}}.manage');
     const form = useForm({ title: '' });
-    const list = useListQuery('{{.RouteBase}}', { q });
+    const list = useListQuery('/admin{{.RouteBase}}', { q });
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post('{{.RouteBase}}', { onSuccess: () => form.reset() });
+        form.post('/admin{{.RouteBase}}', { onSuccess: () => form.reset() });
     }
 
     const columns = useMemo(
@@ -529,7 +529,7 @@ export default function Index({
                                     confirmLabel: t('Delete'),
                                     destructive: true,
                                 });
-                                if (ok) router.delete(` + "`" + `{{.RouteBase}}/${row.original.id}` + "`" + `);
+                                if (ok) router.delete(` + "`" + `/admin{{.RouteBase}}/${row.original.id}` + "`" + `);
                             }}
                         >
                             {t('Delete')}

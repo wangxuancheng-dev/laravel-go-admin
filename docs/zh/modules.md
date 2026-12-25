@@ -37,7 +37,7 @@ modules/
 
 订单（`modules/orders`）在其之上：`POST /api/public/v1/orders`（`source`、`source_id`、以整币为单位的 `amount`、可选 `metadata`）保存订单，并快照收款方式产品的 `{sku, name}`（访客自定金额，故订单不从访客取数量或名称），再以 `source=order`、`source_id` = 订单 id 及 metadata 中的 `order_id` 创建收款支付。客户端 `metadata`（最多 20 个键；`order_id` 等保留键被忽略）会回显在支付载荷并保留在订单/支付行。`POST /api/public/v1/payments/collect` 上同样可使用 `metadata`。模块在 `payments.Paid` / `payments.Failed` 上的监听器（经 `Module.Listeners` 注册）在校验金额与币种后标记订单；`GET /api/public/v1/orders/{number}` 报告状态。
 
-经支付产品的套餐续费：平台为其定价（平台 → 套餐：支付价、币种、每次支付天数）并将产品标为 `scope_use` billing 或 both。`/billing` 则与 Stripe 并列列出这些产品；结账在平台库上调用 `payments.CollectBillingProduct`，回调在平台主机；`billing.Renew` 监听器在 `Paid` 时从当前到期日（同一套餐仍在运行）延长到期。同一定价套餐也可从匹配的钱包余额支付（结账时 `wallet: true`）：billing 借记租户账本并记录 `provider=wallet` 的已付支付，使 `Renew` 只跑一次。有 Stripe 订阅的工作区仅通过 Stripe 续费。
+经支付产品的套餐续费：平台为其定价（平台 → 套餐：支付价、币种、每次支付天数）并将产品标为 `scope_use` billing 或 both。`/admin/billing` 则与 Stripe 并列列出这些产品；结账在平台库上调用 `payments.CollectBillingProduct`，回调在平台主机；`billing.Renew` 监听器在 `Paid` 时从当前到期日（同一套餐仍在运行）延长到期。同一定价套餐也可从匹配的钱包余额支付（结账时 `wallet: true`）：billing 借记租户账本并记录 `provider=wallet` 的已付支付，使 `Renew` 只跑一次。有 Stripe 订阅的工作区仅通过 Stripe 续费。
 
 ## 声明模块
 
@@ -63,10 +63,10 @@ var Module = module.Module{
 | `Roles` | 除 `admin` 外该控制台的默认角色，由 `SyncPermissions` 创建，如 `editor` 或平台 `viewer`。权限的 `Roles` 必须命名其中之一。 |
 | `Menus` | 共享 Inertia 属性 `menus`，服务端按 `Permission` 与可选 `Feature`（经 `features.Enabled` 的套餐标志）过滤。可选 `Section`（侧栏标题）、`Group`（可折叠父级如 API / System）、`Account`（不显示在侧栏；保留给调色板 / 个人资料）。 |
 | `Migrations` | 合并进 `migrations.Tenant()` / `migrations.All()`；`migrate` 按名称顺序执行全部。 |
-| `Routes` | 挂载在控制台已认证、记操作日志的分组内，位于 `tenancy.RequireScope` 之后。每条路由用 `authz.Permission` 保护；记录级规则经类似 `articles.owned` 的检查加载记录（作者改自己的文章，`articles.manage` 改任何人的）。双控制台共用的处理器用 `tenancy.Path(r, "/users")` 重定向，页面用 `useBase()` 链接。 |
+| `Routes` | 挂载在控制台已认证、记操作日志的分组内，位于 `tenancy.RequireScope` 之后，并自动加上控制台前缀：租户 `/admin`、平台 `/platform`。这里的路径，以及 `Menus`、通知和 `media.RegisterUsable` 的 `Href`，都不写前缀。每条路由用 `authz.Permission` 保护；记录级规则经类似 `articles.owned` 的检查加载记录（作者改自己的文章，`articles.manage` 改任何人的）。双控制台共用的处理器用 `tenancy.Path(r, "/users")` 重定向，页面用 `useBase()` 链接；只属于一个控制台的页面可直接写 `/admin/…` 或 `/platform/…`。 |
 | `API` | 本控制台的 `/api/v1` 路由，在 token 认证、配额与计量之后挂载，位于 `tenancy.RequireScope` 之后。每条路由用 `authz.Permission`（计划门控模块用 `features.Require`）保护；`routes/api.go` 不导入任何模块。 |
-| `Public` / `PublicAPI` | 仅租户控制台。访客页面与 `/api/public/v1`（支付页、公开 API）：无需登录，每访客 IP 每分钟 120 次，不在 IP 白名单、操作日志与套餐 API 配额之外。使用模块自己的路径前缀（控制台页面共享租户域名根）与 `public.` 路由名；与任意路由一样用 `features.Require` 门控。Media 分享链接（`public.media.shared`）是示例。路由分层见 [api.md](api.md)。 |
-| `Module.SharedAPI` | 每个控制台都提供的 `/api/v1`。API 路径无 `/platform` 前缀（主机选择控制台），故双控制台都需要的路径只能注册一次：放在此处，不要分别写在两个 `Console.API` 里。Core 用于 `/me`、token、用户、角色、日志与用量。 |
+| `Public` / `PublicAPI` | 仅租户控制台。访客页面与 `/api/public/v1`（支付页、公开 API）：无需登录，每访客 IP 每分钟 120 次，不在 IP 白名单、操作日志与套餐 API 配额之外。使用模块自己的路径前缀（不得用 `/admin` 或 `/platform`）与 `public.` 路由名；与任意路由一样用 `features.Require` 门控。Media 分享链接（`public.media.shared`）是示例。路由分层见 [api.md](api.md)。 |
+| `Module.SharedAPI` | 每个控制台都提供的 `/api/v1`。API 路径无 `/admin` 或 `/platform` 前缀（主机选择控制台），故双控制台都需要的路径只能注册一次：放在此处，不要分别写在两个 `Console.API` 里。Core 用于 `/me`、token、用户、角色、日志与用量。 |
 | `Module.Features` | 模块向租户提供的套餐权益，每项含默认包含它的档位（`free`、`pro`、`enterprise`）。每个套餐从一档起步：三个内置套餐各对应一档，平台在「平台 → 套餐」新增时保留所基于套餐的档位。它们填充平台控制台的权益矩阵与租户的*我的套餐*页。用 `features.Require{Flag: Feature}`（Web 与 API）及菜单的 `Feature` 门控模块路由。依赖安装方式的特性可设 `Available`；为 false 时该特性在所有套餐上关闭，权益页灰显但保留已保存设置。 |
 | `Module.Limits` | 套餐为租户封顶的数值（用户、存储、API 调用…），每项含每档默认值、可选 `Unit`（`MB`、`days`）与 `Min`，以及*我的套餐*用的 `Used` 计数器。填充权益中的限制表；用 `quota.Current(ctx)[slug]` 读取，用 `quota.Reached` 拒绝。0 表示无限制。 |
 | `Module.APIScopes` | API 客户端密钥可为模块路由申请的公开 scope，及各自授予的权限（`internal/apiscope` 收集）。 |
@@ -152,11 +152,11 @@ Media 仅租户控制台：路由与存储在各租户内。平台控制台特�
 
 ### 私有文件与水印
 
-上传为公开（默认）或私有（`visibility=private`）。公开文件在公开盘稳定 URL。私有文件在私有盘，仅经 `GET /media/{id}/file`（或 `/api/v1/media/{id}/file`）提供，需要 `media.view`。其 `url` 指向该路由，Markdown 中指向它的链接与 `media:{id}` 一样计为引用。
+上传为公开（默认）或私有（`visibility=private`）。公开文件在公开盘稳定 URL。私有文件在私有盘，仅经 `GET /admin/media/{id}/file`（或 `/api/v1/media/{id}/file`）提供，需要 `media.view`。其 `url` 指向该路由，Markdown 中指向它的链接与 `media:{id}` 一样计为引用。
 
 上传本身从不被改。需要水印的图片在展示处要加盖副本：带 `watermark_images` 的文章用 `media.ResolveBody(ctx, body, true)`，保存前调用 `media.PrepareWatermarks(ctx, body)` 以便失败时阻止保存。副本是 `media_variants` 中行，指回原文件，键为水印设置的指纹。再次保存或读取同一正文会复用；改设置则下次使用生成新的。把副本 URL 贴进正文或库搜索会回到原文件。删除文件会删其副本。
 
-每张图在上传或恢复时生成长边 192px 缩略图，作为文件旁的 `thumb` 变体：公开文件公开，私有文件私有，经 `GET /media/{id}/thumb` 提供。载荷中为 `thumb_url`。私有图缩略图不按查看者加盖。无法读取的图无缩略图，列表显示文件本身。
+每张图在上传或恢复时生成长边 192px 缩略图，作为文件旁的 `thumb` 变体：公开文件公开，私有文件私有，经 `GET /admin/media/{id}/thumb` 提供。载荷中为 `thumb_url`。私有图缩略图不按查看者加盖。无法读取的图无缩略图，列表显示文件本身。
 
 上传计入套餐媒体存储（平台 → 权益，`storage_mb`，0 为无限）。用量为所有文件大小（含已删）加其副本。将超限的上传以 422 拒绝；缩略图与水印副本总会生成。关闭租户时无限制；租户使用自有 bucket 存储时亦无限（限制保护平台存储）；库与套餐页会说明。
 
@@ -188,7 +188,7 @@ API 还会把正文无自有 alt 的库图设为文件当前 alt：空 alt 或�
 
 上传（单次或分块）从临时文件流式写到盘并计算校验和，大文件不全进内存；仅公开图读入以剥离元数据。分块上传每部分对目录列一次表检查最后一片。
 
-可在保留 id 下替换文件内容（`POST /media/{id}/replacement`，或带 `replaces` 的分块上传），所有 `media:{id}` 显示新文件无需改正文。图只能被图替换。新内容用新存储名，旧 URL 失效；副本重建，增长计入存储。
+可在保留 id 下替换文件内容（`POST /admin/media/{id}/replacement`，或带 `replaces` 的分块上传），所有 `media:{id}` 显示新文件无需改正文。图只能被图替换。新内容用新存储名，旧 URL 失效；副本重建，增长计入存储。
 
 私有文件可用无需登录的链接分享 1 小时至 30 天（`/shared/media/{token}`，限流）。只存 token 哈希，链接只显示一次；可列出与撤销，删文件会撤销。开启查看者水印时，分享图加盖分享者与时间。该水印每次查看相同，故绘制一次存为文件的 `shared` 副本（不与其变体并列）；撤销链接会删文件的分享副本，每日 `prune-media-share-copies` 删已结束链接的副本。
 
@@ -215,6 +215,6 @@ API 还会把正文无自有 alt 的库图设为文件当前 alt：空 alt 或�
 
 ## 退款与钱包
 
-支付核心在 `payment_refunds` 记录退款：`payments.RefundPayment` 对已付支付部分或全额退款，渠道有 `PaymentProvider.Refund` 时经渠道，或调用方声明时作人工记录（系统外退款）。金额与支付相同渠道单位，退款合计达支付金额则支付变为 `refunded`。无退款 API 的渠道拒绝非人工退款而非假装成功。`payments.ReconcilePending` 对截止后仍 pending 的支付向渠道 `Query` 询问，经与回调相同的幂等 `ApplyUpdate` 应用答案。渠道接受为 pending 的退款稍后由其回调结算（`PaymentNotifyResult.Refunds` → `payments.ApplyRefundUpdate`，按 `provider_ref` 查找）。`payments.Statement` 经 `PaymentProvider.Reconcile` 返回渠道自有对账单。退款与对账 pending 支付在管理页 `/payments`（`payments.view`；退款与对账需 `payments.manage`）。
+支付核心在 `payment_refunds` 记录退款：`payments.RefundPayment` 对已付支付部分或全额退款，渠道有 `PaymentProvider.Refund` 时经渠道，或调用方声明时作人工记录（系统外退款）。金额与支付相同渠道单位，退款合计达支付金额则支付变为 `refunded`。无退款 API 的渠道拒绝非人工退款而非假装成功。`payments.ReconcilePending` 对截止后仍 pending 的支付向渠道 `Query` 询问，经与回调相同的幂等 `ApplyUpdate` 应用答案。渠道接受为 pending 的退款稍后由其回调结算（`PaymentNotifyResult.Refunds` → `payments.ApplyRefundUpdate`，按 `provider_ref` 查找）。`payments.Statement` 经 `PaymentProvider.Reconcile` 返回渠道自有对账单。退款与对账 pending 支付在管理页 `/admin/payments`（`payments.view`；退款与对账需 `payments.manage`）。
 
-`modules/wallet` 是导入核心的特性模块；bootstrap 与 billing（余额续费）导入它。经 `Module.Listeners` 监听 `payments.Paid`（入账，扣报告手续费）、`payments.PayoutSucceedEvent` 与 `payments.Refunded`（出账）。每笔分录有唯一键（`payment:{id}:paid`、`payout:{id}:succeed`、`refund:{id}`），重放事件不会改变。账户为单币种单渠道单位（`scale`），计数不同的渠道永不混用。Billing 支付是平台的钱而非工作区，跳过。平台运维可打开 `/platform/tenants/{tenant}/wallet`（`wallet.view`）并记入贷或借（`wallet.manage`，必填原因）；分录备注记录操作者，每次调账有独立 `platform-adjust:{uuid}` 键（重试是单独分录，非幂等）。持 `wallet.manage` 的租户可 `POST /wallet/deposits`（币种、scale、整单位金额、可选银行转账参考与备注）或 `POST /wallet/withdrawals`（已有余额账户、不超过余额的金额、平台代付必填收款账户）。行在平台库（`wallet_deposit_requests`、`wallet_withdrawal_requests`）。平台在 `/platform/wallet/deposits` 与 `/platform/wallet/withdrawals` 审核：批准贷/借记租户账本一次，键 `deposit:{id}` / `withdrawal:{id}`；拒绝不动账本；租户可取消自己的 pending 申请。钱包页充值对话框提供在线渠道支付（`/pay`）和/或审核申请；提现始终从已有币种余额选择。
+`modules/wallet` 是导入核心的特性模块；bootstrap 与 billing（余额续费）导入它。经 `Module.Listeners` 监听 `payments.Paid`（入账，扣报告手续费）、`payments.PayoutSucceedEvent` 与 `payments.Refunded`（出账）。每笔分录有唯一键（`payment:{id}:paid`、`payout:{id}:succeed`、`refund:{id}`），重放事件不会改变。账户为单币种单渠道单位（`scale`），计数不同的渠道永不混用。Billing 支付是平台的钱而非工作区，跳过。平台运维可打开 `/platform/tenants/{tenant}/wallet`（`wallet.view`）并记入贷或借（`wallet.manage`，必填原因）；分录备注记录操作者，每次调账有独立 `platform-adjust:{uuid}` 键（重试是单独分录，非幂等）。持 `wallet.manage` 的租户可 `POST /admin/wallet/deposits`（币种、scale、整单位金额、可选银行转账参考与备注）或 `POST /admin/wallet/withdrawals`（已有余额账户、不超过余额的金额、平台代付必填收款账户）。行在平台库（`wallet_deposit_requests`、`wallet_withdrawal_requests`）。平台在 `/platform/wallet/deposits` 与 `/platform/wallet/withdrawals` 审核：批准贷/借记租户账本一次，键 `deposit:{id}` / `withdrawal:{id}`；拒绝不动账本；租户可取消自己的 pending 申请。钱包页充值对话框提供在线渠道支付（`/pay`）和/或审核申请；提现始终从已有币种余额选择。

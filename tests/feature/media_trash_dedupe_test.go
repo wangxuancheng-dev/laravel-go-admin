@@ -22,12 +22,12 @@ func TestTrashIsPurgedAfterItsRetentionPeriod(t *testing.T) {
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "old.png", Content: photo(t)}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "old.png", Content: photo(t)}).AssertRedirect("/admin/media")
 	old := newestMedia(t, ctx)
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "recent.txt", Content: []byte("recent")}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "recent.txt", Content: []byte("recent")}).AssertRedirect("/admin/media")
 	recent := newestMedia(t, ctx)
 	for _, file := range []media.MediaFile{old, recent} {
-		as.Delete("/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/media")
+		as.Delete("/admin/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/admin/media")
 	}
 	old, err := model.Query[media.MediaFile]().Where("id", "=", old.ID).First(ctx)
 	if err != nil {
@@ -68,10 +68,10 @@ func TestUploadingTheSameBytesReusesTheFile(t *testing.T) {
 		return n
 	}
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "report.txt", Content: content}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "report.txt", Content: content}).AssertRedirect("/admin/media")
 	first := newestMedia(t, ctx)
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "copy.txt", Content: content}).
-		AssertRedirect("/media").
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "copy.txt", Content: content}).
+		AssertRedirect("/admin/media").
 		AssertFlash("status", "This file is already in the library.")
 	if alive() != 1 {
 		t.Fatal("the same bytes again are not stored twice")
@@ -83,14 +83,14 @@ func TestUploadingTheSameBytesReusesTheFile(t *testing.T) {
 		AssertJSONPath("id", float64(first.ID)).
 		AssertJSONPath("existing", true)
 
-	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "secret.txt", Content: content}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "secret.txt", Content: content}).
+		AssertRedirect("/admin/media")
 	if alive() != 2 {
 		t.Fatal("a private upload doesn't reuse a public file")
 	}
 
-	as.Delete("/media/" + strconv.FormatInt(first.ID, 10)).AssertRedirect("/media")
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "report.txt", Content: content}).AssertRedirect("/media")
+	as.Delete("/admin/media/" + strconv.FormatInt(first.ID, 10)).AssertRedirect("/admin/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "report.txt", Content: content}).AssertRedirect("/admin/media")
 	if newestMedia(t, ctx).ID == first.ID {
 		t.Fatal("a trashed file isn't handed back for a new upload")
 	}

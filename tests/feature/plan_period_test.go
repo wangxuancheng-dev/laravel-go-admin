@@ -58,7 +58,7 @@ func TestBillingRenewsWithCalendarMonthPeriod(t *testing.T) {
 	product := seedFakePayProduct(t, client, payments.ScopeBilling)
 	acme := acmeOwner(t, client)
 
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("pay_options.0.period_unit", "month").
 		AssertProp("pay_options.0.days", 1)
 

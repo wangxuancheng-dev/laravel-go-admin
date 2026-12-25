@@ -40,10 +40,10 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/dingtalk-bot", UpdateBot).Name("platform.dingtalk.bot.update")
+		route.Put("/settings/dingtalk-bot", UpdateBot).Name("platform.dingtalk.bot.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-dingtalk-bot-test")).
-			Post("/platform/settings/dingtalk-bot/test", StoreBotTest).Name("platform.dingtalk.bot.test")
+			Post("/settings/dingtalk-bot/test", StoreBotTest).Name("platform.dingtalk.bot.test")
 	})
 	route.Middleware(authz.Permission{Slug: "security.manage"}).
-		Put("/platform/login-security/dingtalk", UpdateLogin).Name("platform.dingtalk.login.update")
+		Put("/login-security/dingtalk", UpdateLogin).Name("platform.dingtalk.login.update")
 }

@@ -20,13 +20,13 @@ func TestAdminBuildsADepartmentTree(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/departments", url.Values{"name": {"Ops"}}).AssertOK()
+	as.Post("/admin/departments", url.Values{"name": {"Ops"}}).AssertOK()
 	ops, err := model.Query[models.Department]().Where("name", "=", "Ops").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	opsID := strconv.FormatInt(ops.ID, 10)
-	as.Post("/departments", url.Values{"name": {"Night shift"}, "parent_id": {opsID}}).AssertOK()
+	as.Post("/admin/departments", url.Values{"name": {"Night shift"}, "parent_id": {opsID}}).AssertOK()
 	night, err := model.Query[models.Department]().Where("name", "=", "Night shift").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -35,12 +35,12 @@ func TestAdminBuildsADepartmentTree(t *testing.T) {
 		t.Fatalf("child path = %q under %q", night.Path, ops.Path)
 	}
 
-	as.PutJSON("/departments/"+opsID, map[string]any{"name": "Ops", "parent_id": night.ID}).AssertInvalid("parent_id")
+	as.PutJSON("/admin/departments/"+opsID, map[string]any{"name": "Ops", "parent_id": night.ID}).AssertInvalid("parent_id")
 
-	as.Delete("/departments/"+opsID).AssertFlash("error", "Move its sub-departments and users elsewhere before deleting it.")
+	as.Delete("/admin/departments/"+opsID).AssertFlash("error", "Move its sub-departments and users elsewhere before deleting it.")
 	client.AssertDatabaseHas("departments", db.Values{"id": ops.ID})
 
-	as.Get("/departments").AssertOK().AssertInertia("admin/departments/Index").
+	as.Get("/admin/departments").AssertOK().AssertInertia("admin/departments/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("departments", 5) // the demo tree's three, plus two
 		})
@@ -55,7 +55,7 @@ func TestMovingADepartmentMovesItsSubtree(t *testing.T) {
 	child := department(t, client, "A child", &a.ID)
 	grandchild := department(t, client, "A grandchild", &child.ID)
 
-	client.ActingAs(&admin).PutJSON("/departments/"+strconv.FormatInt(child.ID, 10), map[string]any{
+	client.ActingAs(&admin).PutJSON("/admin/departments/"+strconv.FormatInt(child.ID, 10), map[string]any{
 		"name": "Moved", "parent_id": b.ID,
 	}).AssertOK()
 
@@ -97,20 +97,20 @@ func TestDataScopesLimitWhichUsersAndTasksAreSeen(t *testing.T) {
 		manager := scopedUser(t, client, c.scope+"@example.com", c.scope, &head.ID, slugs...)
 		as := client.ActingAs(&manager)
 
-		as.Get("/users").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		as.Get("/admin/users").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("users.data", c.users)
 		})
-		as.Get("/tasks").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		as.Get("/admin/tasks").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("tasks.data", c.tasks)
 		})
 
-		otherEdit := "/tasks/" + strconv.FormatInt(otherTask.ID, 10) + "/edit"
-		teamEdit := "/tasks/" + strconv.FormatInt(teamTask.ID, 10) + "/edit"
+		otherEdit := "/admin/tasks/" + strconv.FormatInt(otherTask.ID, 10) + "/edit"
+		teamEdit := "/admin/tasks/" + strconv.FormatInt(teamTask.ID, 10) + "/edit"
 		if c.scope == models.DataScopeAll {
 			as.Get(otherEdit).AssertOK()
 		} else {
 			as.Get(otherEdit).AssertNotFound()
-			as.Get("/users/" + strconv.FormatInt(inOther.ID, 10) + "/edit").AssertNotFound()
+			as.Get("/admin/users/" + strconv.FormatInt(inOther.ID, 10) + "/edit").AssertNotFound()
 		}
 		if c.tasks == 1 {
 			as.Get(teamEdit).AssertOK()
@@ -127,24 +127,24 @@ func TestScopedManagerCannotWidenTheirReach(t *testing.T) {
 		"users.view", "users.manage", "roles.view", "roles.manage")
 	as := client.ActingAs(&manager)
 
-	as.Post("/roles", url.Values{"name": {"Everyone"}, "slug": {"everyone"}, "data_scope": {models.DataScopeAll}}).
+	as.Post("/admin/roles", url.Values{"name": {"Everyone"}, "slug": {"everyone"}, "data_scope": {models.DataScopeAll}}).
 		AssertInvalid("data_scope")
-	as.Post("/roles", url.Values{"name": {"Team"}, "slug": {"team"}, "data_scope": {models.DataScopeDepartment}}).
-		AssertRedirect("/roles")
+	as.Post("/admin/roles", url.Values{"name": {"Team"}, "slug": {"team"}, "data_scope": {models.DataScopeDepartment}}).
+		AssertRedirect("/admin/roles")
 
 	newUser := url.Values{"name": {"New"}, "email": {"new@example.com"}, "password": {"Password123!x"}}
-	as.Post("/users", newUser).AssertInvalid("department_id")
+	as.Post("/admin/users", newUser).AssertInvalid("department_id")
 	newUser.Set("department_id", strconv.FormatInt(other.ID, 10))
-	as.Post("/users", newUser).AssertInvalid("department_id")
+	as.Post("/admin/users", newUser).AssertInvalid("department_id")
 	newUser.Set("department_id", strconv.FormatInt(head.ID, 10))
-	as.Post("/users", newUser).AssertRedirect("/users")
+	as.Post("/admin/users", newUser).AssertRedirect("/admin/users")
 	client.AssertDatabaseHas("users", db.Values{"email": "new@example.com", "department_id": head.ID})
 
 	admin, err := model.Query[models.User]().Where("email", "=", "admin@example.com").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Get("/users/" + strconv.FormatInt(admin.ID, 10) + "/edit").AssertNotFound()
+	as.Get("/admin/users/" + strconv.FormatInt(admin.ID, 10) + "/edit").AssertNotFound()
 }
 
 func TestScopedUsersSeeOnlyTheirTasksThroughTheAPI(t *testing.T) {
@@ -209,9 +209,9 @@ func TestOnlyManagersWhoSeeSubDepartmentsMayAddThem(t *testing.T) {
 	headID := strconv.FormatInt(head.ID, 10)
 
 	own := scopedUser(t, client, "own@example.com", models.DataScopeDepartment, &head.ID, "departments.view", "departments.manage")
-	client.ActingAs(&own).Post("/departments", url.Values{"name": {"Hidden"}, "parent_id": {headID}}).AssertInvalid("parent_id")
+	client.ActingAs(&own).Post("/admin/departments", url.Values{"name": {"Hidden"}, "parent_id": {headID}}).AssertInvalid("parent_id")
 
 	tree := scopedUser(t, client, "tree@example.com", models.DataScopeDepartmentTree, &head.ID, "dashboard.view", "departments.view", "departments.manage")
-	client.ActingAs(&tree).Post("/departments", url.Values{"name": {"Visible"}, "parent_id": {headID}}).AssertOK()
+	client.ActingAs(&tree).Post("/admin/departments", url.Values{"name": {"Visible"}, "parent_id": {headID}}).AssertOK()
 	client.AssertDatabaseHas("departments", db.Values{"name": "Visible", "parent_id": head.ID})
 }

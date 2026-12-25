@@ -23,17 +23,17 @@ func TestOperationLogsCSVExport(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/roles", url.Values{
+	as.Post("/admin/roles", url.Values{
 		"name": {"Exporter"},
 		"slug": {"exporter"},
-	}).AssertRedirect("/roles")
+	}).AssertRedirect("/admin/roles")
 
-	res := as.Get("/operation-logs/export").AssertOK()
+	res := as.Get("/admin/operation-logs/export").AssertOK()
 	body := res.Body
 	if !strings.Contains(body, "id,method,path,status,user_email,ip,created_at,changes") {
 		t.Fatalf("missing CSV header: %s", body)
 	}
-	if !strings.Contains(body, "POST") || !strings.Contains(body, "/roles") {
+	if !strings.Contains(body, "POST") || !strings.Contains(body, "/admin/roles") {
 		t.Fatalf("missing log row: %s", body)
 	}
 }
@@ -160,10 +160,10 @@ func TestOperationLogsDateRangeAndFieldFilters(t *testing.T) {
 	ipKeep := "203.0.113.10"
 	ipDrop := "198.51.100.9"
 
-	keep := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipKeep}
-	outside := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipKeep}
-	wrongMethod := models.OperationLog{Method: "GET", Path: "/roles", Status: 200, IP: &ipKeep}
-	wrongIP := models.OperationLog{Method: "POST", Path: "/roles", Status: 201, IP: &ipDrop}
+	keep := models.OperationLog{Method: "POST", Path: "/admin/roles", Status: 201, IP: &ipKeep}
+	outside := models.OperationLog{Method: "POST", Path: "/admin/roles", Status: 201, IP: &ipKeep}
+	wrongMethod := models.OperationLog{Method: "GET", Path: "/admin/roles", Status: 200, IP: &ipKeep}
+	wrongIP := models.OperationLog{Method: "POST", Path: "/admin/roles", Status: 201, IP: &ipDrop}
 	for _, row := range []*models.OperationLog{&keep, &outside, &wrongMethod, &wrongIP} {
 		if err := model.Create(ctx, row); err != nil {
 			t.Fatal(err)
@@ -183,28 +183,28 @@ func TestOperationLogsDateRangeAndFieldFilters(t *testing.T) {
 	}
 
 	as := client.ActingAs(&admin)
-	as.Get("/operation-logs?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&path=/roles&ip=203.0.113&status=201&tz=UTC").
+	as.Get("/admin/operation-logs?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&path=/admin/roles&ip=203.0.113&status=201&tz=UTC").
 		AssertOK().
 		AssertInertia("admin/logs/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("from", "2024-06-16T09:00").
 				Equals("to", "2024-06-16T11:00").
 				Equals("method", "POST").
-				Equals("path", "/roles").
+				Equals("path", "/admin/roles").
 				Equals("ip", "203.0.113").
 				Equals("status", "201")
 			props.Has("logs.data").Count("logs.data", 1).
 				First("logs.data", func(row *webtest.JSON) {
-					row.Equals("path", "/roles").Equals("method", "POST").Equals("status", float64(201)).Etc()
+					row.Equals("path", "/admin/roles").Equals("method", "POST").Equals("status", float64(201)).Etc()
 				})
 		})
 
-	csv := as.Get("/operation-logs/export?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&ip=203.0.113&status=201&tz=UTC").
+	csv := as.Get("/admin/operation-logs/export?from=2024-06-16T09:00&to=2024-06-16T11:00&method=POST&ip=203.0.113&status=201&tz=UTC").
 		AssertOK().Body
-	if !strings.Contains(csv, "/roles") || strings.Contains(csv, "198.51.100.9") {
+	if !strings.Contains(csv, "/admin/roles") || strings.Contains(csv, "198.51.100.9") {
 		t.Fatalf("unexpected CSV: %s", csv)
 	}
-	as.Get("/operation-logs?from=2024-06-18T12:00&to=2024-06-15T12:00&tz=UTC").AssertInvalid("from")
+	as.Get("/admin/operation-logs?from=2024-06-18T12:00&to=2024-06-15T12:00&tz=UTC").AssertInvalid("from")
 }
 
 func TestQueuedOperationLogsExportRespectsDateRange(t *testing.T) {
@@ -266,8 +266,8 @@ func TestSecurityLogExportNeedsSecurityPermission(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	auditor := userWith(t, client, "auditor@example.com", "logs.view")
 
-	client.ActingAs(&auditor).Post("/security-logs/exports", nil).AssertForbidden()
-	client.ActingAs(&admin).Post("/security-logs/exports", nil).AssertRedirect("/exports")
+	client.ActingAs(&auditor).Post("/admin/security-logs/exports", nil).AssertForbidden()
+	client.ActingAs(&admin).Post("/admin/security-logs/exports", nil).AssertRedirect("/admin/exports")
 }
 
 func TestQueuedExportsKeepTheListFilter(t *testing.T) {
@@ -276,13 +276,13 @@ func TestQueuedExportsKeepTheListFilter(t *testing.T) {
 	queued := queuetest.New(client, queuetest.Only(jobs.ExportOperationLogs{}, jobs.ExportSecurityLogs{}))
 	as := client.ActingAs(&admin)
 
-	as.Post("/operation-logs/exports?method=DELETE&path=keep&from=2024-07-02&tz=Asia/Shanghai", nil).AssertRedirect("/exports")
+	as.Post("/admin/operation-logs/exports?method=DELETE&path=keep&from=2024-07-02&tz=Asia/Shanghai", nil).AssertRedirect("/admin/exports")
 	queued.AssertPushed(func(job queuetest.Job[jobs.ExportOperationLogs]) bool {
 		f := job.Job.Filter
 		return f.Method == "DELETE" && f.Path == "keep" && f.From == "2024-07-02" && f.Tz == "Asia/Shanghai"
 	})
 
-	as.Post("/security-logs/exports?event=login.failed&ip=10.0.0.1", nil).AssertRedirect("/exports")
+	as.Post("/admin/security-logs/exports?event=login.failed&ip=10.0.0.1", nil).AssertRedirect("/admin/exports")
 	queued.AssertPushed(func(job queuetest.Job[jobs.ExportSecurityLogs]) bool {
 		return job.Job.Filter.Event == "login.failed" && job.Job.Filter.IP == "10.0.0.1"
 	})
@@ -294,7 +294,7 @@ func TestSecurityLogExportNeutralisesFormulas(t *testing.T) {
 	client.WithHeader("User-Agent", `=HYPERLINK("http://evil.test")`).
 		Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"wrong"}})
 
-	res := client.ActingAs(&admin).Get("/security-logs/export").AssertOK()
+	res := client.ActingAs(&admin).Get("/admin/security-logs/export").AssertOK()
 	if !strings.Contains(res.Body, `"'=HYPERLINK(""http://evil.test"")"`) {
 		t.Fatalf("formula cell not neutralised:\n%s", res.Body)
 	}

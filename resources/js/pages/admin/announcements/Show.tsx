@@ -36,10 +36,10 @@ export default function AnnouncementShow({
             actions={
                 <div className="flex items-center gap-2">
                     <Button asChild variant="outline">
-                        <Link href="/announcements">{t('Back to list')}</Link>
+                        <Link href="/admin/announcements">{t('Back to list')}</Link>
                     </Button>
                     <RecordActions
-                        href={`/announcements/${announcement.id}`}
+                        href={`/admin/announcements/${announcement.id}`}
                         name={announcement.title}
                         canEdit={can('announcements.update') && own}
                         canDelete={can('announcements.delete')}
@@ -50,8 +50,8 @@ export default function AnnouncementShow({
                                 onSelect={() =>
                                     run((opts) =>
                                         announcement.pinned_at
-                                            ? router.delete(`/announcements/${announcement.id}/pin`, opts)
-                                            : router.post(`/announcements/${announcement.id}/pin`, {}, opts),
+                                            ? router.delete(`/admin/announcements/${announcement.id}/pin`, opts)
+                                            : router.post(`/admin/announcements/${announcement.id}/pin`, {}, opts),
                                     )
                                 }
                             >

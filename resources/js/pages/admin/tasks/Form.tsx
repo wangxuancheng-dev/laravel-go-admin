@@ -29,8 +29,8 @@ export default function TaskForm({ task }: { task: Task | null }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        if (task) form.put(`/tasks/${task.id}`);
-        else form.post('/tasks');
+        if (task) form.put(`/admin/tasks/${task.id}`);
+        else form.post('/admin/tasks');
     }
 
     return (
@@ -76,7 +76,7 @@ export default function TaskForm({ task }: { task: Task | null }) {
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             <Button asChild variant="outline">
-                                <Link href="/tasks">{t('Cancel')}</Link>
+                                <Link href="/admin/tasks">{t('Cancel')}</Link>
                             </Button>
                         </div>
                     </form>

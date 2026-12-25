@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useCurrencies } from '@/lib/currencies';
 import { useT } from '@/lib/i18n';
-import { useBase } from '@/lib/utils';
 import { isCryptoCurrency, parseWalletCurrencyKey } from '@/lib/wallet-currency';
 import { ProofField } from './ProofField';
 import type { AmountLimit } from './Settings';
@@ -35,7 +34,6 @@ export function TopUpDialog({
     canRequestDeposit: boolean;
 }) {
     const t = useT();
-    const base = useBase();
     const currencies = useCurrencies();
     const amountHint = useAmountHint(limits);
     const [uploading, setUploading] = useState(false);
@@ -68,7 +66,7 @@ export function TopUpDialog({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (uploading) return;
-        form.post('/wallet/deposits', { onSuccess: onClose });
+        form.post('/admin/wallet/deposits', { onSuccess: onClose });
     }
 
     return (
@@ -97,7 +95,7 @@ export function TopUpDialog({
                                     {t('Cancel')}
                                 </Button>
                                 <Button asChild>
-                                    <a href={`${base}/pay`}>{t('Open payment page')}</a>
+                                    <a href="/pay">{t('Open payment page')}</a>
                                 </Button>
                             </DialogFooter>
                         </div>

@@ -33,7 +33,7 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 	}
 
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("wallet_options.0.slug", "pro").
 		AssertProp("wallet_options.0.amount", 100).
 		AssertProp("wallet_options.0.scale", 100).
@@ -42,8 +42,8 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 		AssertProp("wallet_balances.0.balance", 20000)
 
 	acme.WithHeader("Idempotency-Key", "wallet-renew-1").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
-		AssertRedirect("/billing")
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/admin/billing")
 
 	renewed := acmeTenant(t, client)
 	if renewed.Plan != "pro" || renewed.PlanExpiresAt == nil {
@@ -52,7 +52,7 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 	if d := time.Until(*renewed.PlanExpiresAt); d < 29*24*time.Hour || d > 31*24*time.Hour {
 		t.Fatalf("plan runs %s, want about 30 days", d)
 	}
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("plan.slug", "pro").
 		AssertProp("plan_expires_at", renewed.PlanExpiresAt.UTC().Format(time.RFC3339Nano))
 
@@ -78,8 +78,8 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 	// Same idempotency key does not debit or extend again.
 	firstExpiry := *renewed.PlanExpiresAt
 	acme.WithHeader("Idempotency-Key", "wallet-renew-1").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
-		AssertRedirect("/billing")
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/admin/billing")
 	if again := acmeTenant(t, client); !again.PlanExpiresAt.Equal(firstExpiry) {
 		t.Fatalf("duplicate renew moved expiry to %v", again.PlanExpiresAt)
 	}
@@ -93,8 +93,8 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 
 	// A new payment extends from the current expiry.
 	acme.WithHeader("Idempotency-Key", "wallet-renew-2").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
-		AssertRedirect("/billing")
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/admin/billing")
 	stacked := acmeTenant(t, client)
 	if want := firstExpiry.AddDate(0, 0, 30); !stacked.PlanExpiresAt.Equal(want) {
 		t.Fatalf("expires %v, want %v", stacked.PlanExpiresAt, want)
@@ -127,10 +127,10 @@ func TestBillingWalletRenewRequiresEnoughBalance(t *testing.T) {
 	}
 
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertPropMissing("wallet_options.0").
 		AssertProp("wallet_balances.0.balance", 5000)
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
 		AssertInvalid("plan")
 
 	if n, err := model.Query[payments.Payment]().Where("provider", "=", "wallet").Count(client.Context()); err != nil || n != 0 {
@@ -171,8 +171,8 @@ func TestBillingWalletRenewStartsNowWhenSwitchingPlans(t *testing.T) {
 
 	acme := acmeOwner(t, client)
 	acme.WithHeader("Idempotency-Key", "wallet-switch-pro").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
-		AssertRedirect("/billing")
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+		AssertRedirect("/admin/billing")
 
 	switched := acmeTenant(t, client)
 	if switched.Plan != "pro" || switched.PlanExpiresAt == nil {
@@ -205,7 +205,7 @@ func TestBillingWalletCheckoutRejectsProductComboAndStripeSub(t *testing.T) {
 	}
 
 	acme := acmeOwner(t, client)
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{
 		"plan": "pro", "wallet": true, "product_id": product.ID,
 	}).AssertInvalid("product_id")
 
@@ -213,6 +213,6 @@ func TestBillingWalletCheckoutRejectsProductComboAndStripeSub(t *testing.T) {
 		Update(client.Context(), db.Values{"stripe_subscription_id": "sub_wallet"}); err != nil {
 		t.Fatal(err)
 	}
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "wallet": true}).
 		AssertInvalid("plan")
 }

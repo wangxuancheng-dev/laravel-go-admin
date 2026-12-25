@@ -41,7 +41,7 @@ func TestImagesGetThumbnails(t *testing.T) {
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/admin/media")
 	public := newestMedia(t, ctx)
 	thumb, ok := thumbOf(t, ctx, public.ID)
 	if !ok {
@@ -51,8 +51,8 @@ func TestImagesGetThumbnails(t *testing.T) {
 		t.Fatalf("thumbnail doesn't decode: %v", err)
 	}
 
-	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
+		AssertRedirect("/admin/media")
 	private := newestMedia(t, ctx)
 	privateThumb, ok := thumbOf(t, ctx, private.ID)
 	if !ok {
@@ -61,7 +61,7 @@ func TestImagesGetThumbnails(t *testing.T) {
 	if exists, _ := storage.Use("public").Exists(ctx, privateThumb.Path); exists {
 		t.Fatal("a private file's thumbnail stays off the public disk")
 	}
-	thumbRoute := "/media/" + strconv.FormatInt(private.ID, 10) + "/thumb"
+	thumbRoute := "/admin/media/" + strconv.FormatInt(private.ID, 10) + "/thumb"
 	served := as.Get(thumbRoute).AssertOK().AssertHeaderContains("Cache-Control", "private")
 	if served.Body != string(diskBytes(t, ctx, "local", privateThumb.Path)) {
 		t.Fatal("the thumb route serves the private thumbnail")
@@ -69,12 +69,12 @@ func TestImagesGetThumbnails(t *testing.T) {
 	outsider := userWith(t, client, "outsider@example.com", "dashboard.view")
 	client.ActingAs(&outsider).Get(thumbRoute).AssertForbidden()
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("plain notes")}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "notes.txt", Content: []byte("plain notes")}).AssertRedirect("/admin/media")
 	if _, ok := thumbOf(t, ctx, newestMedia(t, ctx).ID); ok {
 		t.Fatal("files that aren't images get no thumbnail")
 	}
 
-	as.Get("/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Where("files.data", func(files []map[string]any) bool {
 			links := map[float64]string{}
 			for _, file := range files {
@@ -87,14 +87,14 @@ func TestImagesGetThumbnails(t *testing.T) {
 	})
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
-	api.GetJSON("/api/v1/media?q=plan").AssertOK().AssertJSONPath("data.0.thumb_url", "/api/v1"+thumbRoute)
+	api.GetJSON("/api/v1/media?q=plan").AssertOK().AssertJSONPath("data.0.thumb_url", strings.Replace(thumbRoute, "/admin", "/api/v1", 1))
 
 	id := strconv.FormatInt(public.ID, 10)
-	as.Delete("/media/" + id).AssertRedirect("/media")
+	as.Delete("/admin/media/" + id).AssertRedirect("/admin/media")
 	if _, ok := thumbOf(t, ctx, public.ID); ok {
 		t.Fatal("trashing a file drops its thumbnail")
 	}
-	as.Post("/media/"+id+"/restore", nil).AssertRedirect("/media?trash=1")
+	as.Post("/admin/media/"+id+"/restore", nil).AssertRedirect("/admin/media?trash=1")
 	if _, ok := thumbOf(t, ctx, public.ID); !ok {
 		t.Fatal("restoring a file makes its thumbnail again")
 	}

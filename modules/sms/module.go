@@ -49,7 +49,7 @@ func guestRoutes(route *routing.Router) {
 }
 
 func routes(route *routing.Router) {
-	phoneRoutes(route, "", "")
+	phoneRoutes(route, "")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
 		route.Put("/settings/sms", UpdateAlerts).Name("sms.alerts.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "sms-alert-test")).
@@ -60,18 +60,18 @@ func routes(route *routing.Router) {
 }
 
 func platformRoutes(route *routing.Router) {
-	phoneRoutes(route, "/platform", "platform.")
+	phoneRoutes(route, "platform.")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/sms", UpdateAlerts).Name("platform.sms.alerts.update")
+		route.Put("/settings/sms", UpdateAlerts).Name("platform.sms.alerts.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-sms-alert-test")).
-			Post("/platform/settings/sms/test", StoreAlertTest).Name("platform.sms.alerts.test")
+			Post("/settings/sms/test", StoreAlertTest).Name("platform.sms.alerts.test")
 	})
 	route.Middleware(authz.Permission{Slug: "security.manage"}).
-		Put("/platform/settings/sms-gateway", UpdateGateway).Name("platform.sms.gateway.update")
+		Put("/settings/sms-gateway", UpdateGateway).Name("platform.sms.gateway.update")
 }
 
-func phoneRoutes(route *routing.Router, prefix, name string) {
-	route.Post(prefix+"/profile/phone/code", StoreBindCode).Name(name + "sms.phone.code")
-	route.Put(prefix+"/profile/phone", UpdatePhone).Name(name + "sms.phone.update")
-	route.Delete(prefix+"/profile/phone", DestroyPhone).Name(name + "sms.phone.destroy")
+func phoneRoutes(route *routing.Router, name string) {
+	route.Post("/profile/phone/code", StoreBindCode).Name(name + "sms.phone.code")
+	route.Put("/profile/phone", UpdatePhone).Name(name + "sms.phone.update")
+	route.Delete("/profile/phone", DestroyPhone).Name(name + "sms.phone.destroy")
 }

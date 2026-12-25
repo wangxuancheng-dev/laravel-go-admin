@@ -26,7 +26,7 @@ func ownSupport(t *testing.T, as *laraveltest.Client, agents []models.User, extr
 	for k, v := range extra {
 		values[k] = v
 	}
-	as.Put("/support/settings", values).AssertRedirect("/support/settings")
+	as.Put("/admin/support/settings", values).AssertRedirect("/admin/support/settings")
 }
 
 func visit(t *testing.T, client *laraveltest.Client, name, body string) (*laraveltest.Client, support.Conversation) {
@@ -38,7 +38,7 @@ func visit(t *testing.T, client *laraveltest.Client, name, body string) (*larave
 }
 
 func desk(c support.Conversation) string {
-	return "/support/chats/" + strconv.FormatInt(c.ID, 10)
+	return "/admin/support/chats/" + strconv.FormatInt(c.ID, 10)
 }
 
 func TestSupportChatsAreRatedOnceAfterTheyEnd(t *testing.T) {
@@ -46,13 +46,13 @@ func TestSupportChatsAreRatedOnceAfterTheyEnd(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	visitor.Post("/support/rating", url.Values{"rating": {"5"}}).AssertInvalid("rating")
 
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi Ann"}}).AssertRedirect(desk(chat))
-	as.Delete(desk(chat)).AssertRedirect("/support/chats")
+	as.Delete(desk(chat)).AssertRedirect("/admin/support/chats")
 	chat = onlyChat(t, client, "Ann")
 	if chat.FirstResponseAt == nil || chat.ClosedAt == nil {
 		t.Fatalf("first response=%v closed=%v", chat.FirstResponseAt, chat.ClosedAt)
@@ -72,7 +72,7 @@ func TestSupportNotesStayAmongAgents(t *testing.T) {
 	agent := userWith(t, client, "agent@example.com")
 	ownSupport(t, as, []models.User{agent}, nil)
 	helper := client.ActingAs(&agent)
-	helper.Get("/support/chats").AssertOK()
+	helper.Get("/admin/support/chats").AssertOK()
 
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	helper.Post(desk(chat)+"/messages", url.Values{"body": {"Hi"}}).AssertRedirect(desk(chat))
@@ -96,11 +96,11 @@ func TestSupportDeskSearchesPastChats(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 
 	_, ann := visit(t, client, "Ann", "Where is my parcel?")
 	visit(t, client, "Bob", "Hello")
-	as.Delete(desk(ann)).AssertRedirect("/support/chats")
+	as.Delete(desk(ann)).AssertRedirect("/admin/support/chats")
 
 	for query, want := range map[string]string{
 		"":                      "Bob",
@@ -109,7 +109,7 @@ func TestSupportDeskSearchesPastChats(t *testing.T) {
 		"?tab=open&q=bob":       "Bob",
 		"?tab=open&agent=" + strconv.FormatInt(admin.ID, 10): "Bob",
 	} {
-		as.Get("/support/chats" + query).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		as.Get("/admin/support/chats" + query).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("conversations", 1).Equals("conversations.0.visitor_name", want).Etc()
 		})
 	}
@@ -122,20 +122,20 @@ func TestSupportStatsSumChatsByAgent(t *testing.T) {
 	agent := userWith(t, client, "agent@example.com")
 	ownSupport(t, as, []models.User{agent}, nil)
 	helper := client.ActingAs(&agent)
-	helper.Get("/support/chats").AssertOK()
+	helper.Get("/admin/support/chats").AssertOK()
 
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	visit(t, client, "Bob", "Hi")
 	helper.Post(desk(chat)+"/messages", url.Values{"body": {"Hi Ann"}}).AssertRedirect(desk(chat))
-	helper.Delete(desk(chat)).AssertRedirect("/support/chats")
+	helper.Delete(desk(chat)).AssertRedirect("/admin/support/chats")
 	visitor.Post("/support/rating", url.Values{"rating": {"5"}}).AssertRedirect("/support")
 
-	as.Get("/support/stats").AssertOK().AssertInertia("admin/support/Stats").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/stats").AssertOK().AssertInertia("admin/support/Stats").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("total.chats", 2).Equals("total.closed", 1).Equals("total.rated", 1).Equals("total.rating", 5).
 			Count("agents", 1).Equals("agents.0.name", agent.Name).Equals("agents.0.chats", 2).Etc()
 	})
 	// Agents answer chats; the stats are for whoever runs the desk.
-	helper.Get("/support/stats").AssertForbidden()
+	helper.Get("/admin/support/stats").AssertForbidden()
 }
 
 func TestSupportOnlyGivesChatsToAvailableAgentsWithRoom(t *testing.T) {
@@ -145,22 +145,22 @@ func TestSupportOnlyGivesChatsToAvailableAgentsWithRoom(t *testing.T) {
 	agent := userWith(t, client, "agent@example.com")
 	ownSupport(t, as, []models.User{agent}, url.Values{"capacity": {"1"}})
 	helper := client.ActingAs(&agent)
-	helper.Get("/support/chats").AssertOK()
+	helper.Get("/admin/support/chats").AssertOK()
 
-	helper.Put("/support/status", url.Values{"status": {"lunch"}}).AssertInvalid("status")
-	helper.Put("/support/status", url.Values{"status": {support.StatusBusy}}).AssertRedirect("/support/chats")
+	helper.Put("/admin/support/status", url.Values{"status": {"lunch"}}).AssertInvalid("status")
+	helper.Put("/admin/support/status", url.Values{"status": {support.StatusBusy}}).AssertRedirect("/admin/support/chats")
 	if _, ann := visit(t, client, "Ann", "Hello"); ann.AgentID != nil {
 		t.Fatalf("a busy agent got a chat")
 	}
 
 	// Taking chats again, the agent's desk takes Ann from the queue.
-	helper.Put("/support/status", url.Values{"status": {support.StatusAvailable}}).AssertRedirect("/support/chats")
+	helper.Put("/admin/support/status", url.Values{"status": {support.StatusAvailable}}).AssertRedirect("/admin/support/chats")
 	client.AssertDatabaseHas("support_conversations", db.Values{"visitor_name": "Ann", "agent_id": agent.ID})
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": agent.ID, "type": support.NotifyAssigned})
 	if _, bob := visit(t, client, "Bob", "Hello"); bob.AgentID != nil {
 		t.Fatalf("an agent at capacity got a chat")
 	}
-	helper.Delete(desk(onlyChat(t, client, "Ann"))).AssertRedirect("/support/chats")
+	helper.Delete(desk(onlyChat(t, client, "Ann"))).AssertRedirect("/admin/support/chats")
 	client.AssertDatabaseHas("support_conversations", db.Values{"visitor_name": "Bob", "agent_id": agent.ID})
 }
 
@@ -176,7 +176,7 @@ func TestSupportWaitsOutsideBusinessHours(t *testing.T) {
 		"hours[enabled]": {"1"}, "hours[days][0]": {strconv.Itoa(tomorrow)},
 		"hours[start]": {"00:00"}, "hours[end]": {"23:59"},
 	})
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 
 	client.NewBrowser().Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("open", false).Etc()
@@ -184,7 +184,7 @@ func TestSupportWaitsOutsideBusinessHours(t *testing.T) {
 	if _, ann := visit(t, client, "Ann", "Hello"); ann.AgentID != nil {
 		t.Fatalf("a chat was assigned outside business hours")
 	}
-	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "hours[enabled]": {"1"}, "hours[start]": {"9:00"}}).
+	as.Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "hours[enabled]": {"1"}, "hours[start]": {"9:00"}}).
 		AssertInvalid("hours.days", "hours.start", "hours.end")
 }
 
@@ -267,13 +267,13 @@ func TestSupportQueueGoesToTheNextAgentFree(t *testing.T) {
 	if ann.AgentID != nil {
 		t.Fatalf("queued chat went to %d", *ann.AgentID)
 	}
-	client.ActingAs(&first).Get("/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	client.ActingAs(&first).Get("/admin/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("filter.tab", "mine").Equals("counts.mine", 1).Equals("counts.queue", 0).Etc()
 	})
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": first.ID})
 
 	// With both online, the new chat goes to the one holding fewer.
-	client.ActingAs(&second).Get("/support/chats").AssertOK()
+	client.ActingAs(&second).Get("/admin/support/chats").AssertOK()
 	if _, bob := visit(t, client, "Bob", "Hello"); bob.AgentID == nil || *bob.AgentID != second.ID {
 		t.Fatalf("bob's chat went to %v, not the agent with none", bob.AgentID)
 	}
@@ -285,13 +285,13 @@ func TestSupportDeskShowsWhatAwaitsAReply(t *testing.T) {
 	as := client.ActingAs(&admin)
 	agent := userWith(t, client, "agent@example.com")
 	ownSupport(t, as, []models.User{admin, agent}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	if onlyChat(t, client, "Ann").AwaitingSince == nil {
 		t.Fatal("a new chat should await a reply")
 	}
-	as.Get("/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("counts.awaiting", 1).Etc()
 	})
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi"}}).AssertRedirect(desk(chat))
@@ -316,25 +316,25 @@ func TestSupportHandsUnansweredChatsToAnotherAgent(t *testing.T) {
 	as := client.ActingAs(&admin)
 	slow, quick := userWith(t, client, "slow@example.com"), userWith(t, client, "quick@example.com")
 	ownSupport(t, as, []models.User{slow, quick}, url.Values{"reassign_minutes": {"5"}})
-	client.ActingAs(&slow).Get("/support/chats").AssertOK()
+	client.ActingAs(&slow).Get("/admin/support/chats").AssertOK()
 	_, ann := visit(t, client, "Ann", "Hello?")
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": slow.ID})
 
 	// Within the limit the chat stays; past it, it goes to the other agent.
 	other := client.ActingAs(&quick)
-	other.Get("/support/chats").AssertOK()
+	other.Get("/admin/support/chats").AssertOK()
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": slow.ID})
 	long := time.Now().Add(-10 * time.Minute)
 	if _, err := db.Table("support_conversations").WhereEq("id", ann.ID).
 		Update(client.Context(), db.Values{"awaiting_since": long, "assigned_at": long}); err != nil {
 		t.Fatal(err)
 	}
-	other.Get("/support/chats").AssertOK()
+	other.Get("/admin/support/chats").AssertOK()
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": quick.ID})
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": quick.ID, "type": support.NotifyAssigned})
 
 	// The new agent's clock starts afresh: the chat doesn't bounce back.
-	client.ActingAs(&slow).Get("/support/chats").AssertOK()
+	client.ActingAs(&slow).Get("/admin/support/chats").AssertOK()
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": quick.ID})
 }
 
@@ -343,21 +343,21 @@ func TestSupportAgentsFileChatsUnderCategories(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, url.Values{"tags[0]": {"Sales"}, "tags[1]": {"Refund"}})
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 
 	_, ann := visit(t, client, "Ann", "My money back")
 	visit(t, client, "Bob", "Hello")
 	as.Put(desk(ann)+"/tag", url.Values{"tag": {"Other"}}).AssertInvalid("tag")
 	as.Put(desk(ann)+"/tag", url.Values{"tag": {"Refund"}}).AssertRedirect(desk(ann))
-	as.Delete(desk(ann)).AssertRedirect("/support/chats")
+	as.Delete(desk(ann)).AssertRedirect("/admin/support/chats")
 
-	as.Get("/support/chats?tab=history&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/chats?tab=history&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("conversations", 1).Equals("conversations.0.tag", "Refund").Equals("tags.1", "Refund").Etc()
 	})
-	as.Get("/support/chats?tab=open&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/chats?tab=open&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("conversations", 0).Etc()
 	})
-	as.Get("/support/stats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/stats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("tags", 2).Equals("tags.0.tag", "").Equals("tags.0.chats", 1).
 			Equals("tags.1.tag", "Refund").Equals("tags.1.chats", 1).Etc()
 	})
@@ -373,11 +373,11 @@ func TestSupportDeskAlertsOnEachVisitorMessage(t *testing.T) {
 	agent := userWith(t, client, "agent@example.com")
 	ownSupport(t, as, []models.User{agent}, nil)
 	helper := client.ActingAs(&agent)
-	helper.Get("/support/chats").AssertOK()
+	helper.Get("/admin/support/chats").AssertOK()
 
 	latest := func(c *laraveltest.Client) int64 {
 		var id int64
-		c.Get("/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		c.Get("/admin/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Where("latest_ask", func(v float64) bool { id = int64(v); return true }).Etc()
 		})
 		return id

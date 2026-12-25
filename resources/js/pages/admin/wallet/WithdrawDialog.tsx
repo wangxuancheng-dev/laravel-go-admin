@@ -80,7 +80,7 @@ export function WithdrawDialog({
     function submit(event: FormEvent) {
         event.preventDefault();
         if (uploading) return;
-        form.post('/wallet/withdrawals', { onSuccess: onClose });
+        form.post('/admin/wallet/withdrawals', { onSuccess: onClose });
     }
 
     return (

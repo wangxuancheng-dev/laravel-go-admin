@@ -40,7 +40,7 @@ export default function AnnouncementsIndex({
     const canEdit = can('announcements.update');
     const canDelete = can('announcements.delete');
     const canManage = can('announcements.create') || canEdit || canDelete;
-    const list = useListQuery('/announcements', { q, status, source });
+    const list = useListQuery('/admin/announcements', { q, status, source });
 
     return (
         <Page
@@ -53,7 +53,7 @@ export default function AnnouncementsIndex({
                             <Button
                                 variant="outline"
                                 disabled={busy}
-                                onClick={() => run((opts) => router.post('/announcements/read-all', {}, opts))}
+                                onClick={() => run((opts) => router.post('/admin/announcements/read-all', {}, opts))}
                             >
                                 {t('Mark all read')}
                             </Button>
@@ -61,7 +61,7 @@ export default function AnnouncementsIndex({
                     )}
                     {can('announcements.create') && (
                         <Button asChild>
-                            <Link href="/announcements/create">{t('New announcement')}</Link>
+                            <Link href="/admin/announcements/create">{t('New announcement')}</Link>
                         </Button>
                     )}
                 </div>
@@ -139,7 +139,7 @@ export default function AnnouncementsIndex({
                                                 )}
                                                 <h2 className="font-medium">
                                                     <Link
-                                                        href={`/announcements/${announcement.id}`}
+                                                        href={`/admin/announcements/${announcement.id}`}
                                                         className="hover:underline"
                                                     >
                                                         {announcement.title}
@@ -162,7 +162,7 @@ export default function AnnouncementsIndex({
                                                     onClick={() =>
                                                         run((opts) =>
                                                             router.post(
-                                                                `/announcements/${announcement.id}/read`,
+                                                                `/admin/announcements/${announcement.id}/read`,
                                                                 {},
                                                                 opts,
                                                             ),
@@ -173,7 +173,7 @@ export default function AnnouncementsIndex({
                                                 </Button>
                                             )}
                                             <RecordActions
-                                                href={`/announcements/${announcement.id}`}
+                                                href={`/admin/announcements/${announcement.id}`}
                                                 name={announcement.title}
                                                 canEdit={canEdit && own}
                                                 canDelete={canDelete}
@@ -185,11 +185,11 @@ export default function AnnouncementsIndex({
                                                             run((opts) =>
                                                                 announcement.pinned_at
                                                                     ? router.delete(
-                                                                          `/announcements/${announcement.id}/pin`,
+                                                                          `/admin/announcements/${announcement.id}/pin`,
                                                                           opts,
                                                                       )
                                                                     : router.post(
-                                                                          `/announcements/${announcement.id}/pin`,
+                                                                          `/admin/announcements/${announcement.id}/pin`,
                                                                           {},
                                                                           opts,
                                                                       ),

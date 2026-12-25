@@ -29,8 +29,8 @@ export default function AnnouncementForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        if (announcement) form.put(`/announcements/${announcement.id}`);
-        else form.post('/announcements');
+        if (announcement) form.put(`/admin/announcements/${announcement.id}`);
+        else form.post('/admin/announcements');
     }
 
     return (
@@ -76,7 +76,7 @@ export default function AnnouncementForm({
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             <Button asChild variant="outline">
-                                <Link href="/announcements">{t('Cancel')}</Link>
+                                <Link href="/admin/announcements">{t('Cancel')}</Link>
                             </Button>
                         </div>
                     </form>

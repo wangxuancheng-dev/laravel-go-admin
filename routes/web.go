@@ -77,6 +77,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Middleware(appmw.RequireVerifiedEmail{}, appmw.RequireTwoFactor{}).Group(func(route *routing.Router) {
 				for _, scope := range []module.Scope{module.Tenant, module.Platform} {
 					route.Middleware(tenancy.RequireScope{Scope: scope}).Group(func(route *routing.Router) {
+						route.Get(scope.Path(""), welcome.Show)
 						module.Mount(route, scope)
 					})
 				}

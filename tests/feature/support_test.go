@@ -302,11 +302,11 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 	as.Get(platformURL + "/platform/support/chats").AssertOK()
 
 	owner := acmeOwner(t, client)
-	owner.Get(acmeURL + "/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Get(acmeURL + "/admin/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("available", true).Equals("conversation", nil).Etc()
 	})
-	owner.Post(acmeURL+"/help", url.Values{"body": {"I can't export users"}}).AssertRedirect("/help")
-	owner.Post(acmeURL+"/help", url.Values{"body": {"It times out"}}).AssertRedirect("/help")
+	owner.Post(acmeURL+"/admin/help", url.Values{"body": {"I can't export users"}}).AssertRedirect("/admin/help")
+	owner.Post(acmeURL+"/admin/help", url.Values{"body": {"It times out"}}).AssertRedirect("/admin/help")
 
 	chat := onlyChat(t, client, "Owner")
 	if chat.TenantID == nil || *chat.TenantID != acme.ID || chat.RequesterID == nil || chat.AgentID == nil || *chat.AgentID != admin.ID {
@@ -317,7 +317,7 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 	})
 
 	as.Post(chatPath(chat)+"/messages", url.Values{"body": {"Looking into it"}}).AssertRedirect(deskPath(chat))
-	owner.Get(acmeURL + "/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Get(acmeURL + "/admin/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("conversation.messages", 4).Etc()
 	})
 
@@ -337,13 +337,13 @@ func TestTenantUsersAskPlatformSupportFromTheirConsole(t *testing.T) {
 	}
 
 	as.Delete(chatPath(chat)).AssertRedirect("/platform/support/chats")
-	owner.Post(acmeURL+"/help/messages", url.Values{"body": {"Thanks"}}).AssertInvalid("body")
+	owner.Post(acmeURL+"/admin/help/messages", url.Values{"body": {"Thanks"}}).AssertInvalid("body")
 
 	saveSupport(t, as, url.Values{"mode": {"off"}, "strategy": {"random"}})
-	owner.Get(acmeURL + "/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Get(acmeURL + "/admin/help").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("available", false).Etc()
 	})
-	owner.Post(acmeURL+"/help", url.Values{"body": {"Hello?"}}).AssertNotFound()
+	owner.Post(acmeURL+"/admin/help", url.Values{"body": {"Hello?"}}).AssertNotFound()
 }
 
 func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
@@ -352,20 +352,20 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 	as := client.ActingAs(&admin)
 
 	// A workspace may not point translation at an address of its choosing.
-	as.Put("/support/settings", url.Values{
+	as.Put("/admin/support/settings", url.Values{
 		"mode": {"own"}, "strategy": {"random"}, "ai_provider": {"openai_compatible"}, "ai_base_url": {"http://10.0.0.1"},
 	}).AssertInvalid("ai_provider")
-	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {"999"}}).
+	as.Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {"999"}}).
 		AssertInvalid("agents")
-	as.Put("/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
-		AssertRedirect("/support/settings")
-	as.Get("/support/chats").AssertOK().AssertInertia("admin/support/Index")
-	as.Get("/help").AssertNotFound()
+	as.Put("/admin/support/settings", url.Values{"mode": {"own"}, "strategy": {"random"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}).
+		AssertRedirect("/admin/support/settings")
+	as.Get("/admin/support/chats").AssertOK().AssertInertia("admin/support/Index")
+	as.Get("/admin/help").AssertNotFound()
 
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Alice"}, "phone": {""}, "email": {"alice@members.test"},
 		"note": {""}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	alice, err := model.Query[members.Member]().Where("email", "=", "alice@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -385,7 +385,7 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 		chat.AgentID == nil || *chat.AgentID != admin.ID {
 		t.Fatalf("chat=%+v", chat)
 	}
-	desk := "/support/chats/" + strconv.FormatInt(chat.ID, 10)
+	desk := "/admin/support/chats/" + strconv.FormatInt(chat.ID, 10)
 	as.Post(desk+"/messages", url.Values{"body": {"It ships today"}}).AssertRedirect(desk)
 
 	// Alice sees the same chat on another device.
@@ -394,7 +394,7 @@ func TestWorkspaceAgentsAnswerTheirMembers(t *testing.T) {
 		props.Equals("conversation.id", chat.ID).Count("conversation.messages", 3).Etc()
 	})
 
-	as.Delete(desk).AssertRedirect("/support/chats")
+	as.Delete(desk).AssertRedirect("/admin/support/chats")
 	laptop.Post("/support", url.Values{"name": {"Alice"}, "language": {"en"}, "body": {"One more question"}}).
 		AssertRedirect("/support")
 	started, err := model.Query[support.Conversation]().Where("requester_id", "=", alice.ID).Count(client.Context())

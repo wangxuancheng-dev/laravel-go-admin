@@ -16,7 +16,7 @@ export function HeaderCrumbs() {
     const t = useT();
     const { props, url } = usePage<SharedProps>();
     const path = url.split('?')[0];
-    const homeHref = props.console === 'platform' ? '/platform/dashboard' : '/dashboard';
+    const homeHref = `${props.base}/dashboard`;
     const consoleLabel = props.console === 'platform' ? t('Platform') : t('Admin');
     const trail = buildCrumbs({
         path,

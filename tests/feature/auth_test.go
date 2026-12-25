@@ -17,7 +17,7 @@ import (
 func TestGuestIsRedirectedFromDashboard(t *testing.T) {
 	t.Parallel()
 	client := tests.New(t)
-	client.Get("/dashboard").AssertRedirect("/login")
+	client.Get("/admin/dashboard").AssertRedirect("/login")
 }
 
 func TestUserCanLogInAndOut(t *testing.T) {
@@ -35,7 +35,7 @@ func TestUserCanLogInAndOut(t *testing.T) {
 	client.Post("/login", url.Values{
 		"email":    {user.Email},
 		"password": {"Secret123"},
-	}).AssertRedirect("/dashboard").AssertAuthenticatedAs(&user)
+	}).AssertRedirect("/admin/dashboard").AssertAuthenticatedAs(&user)
 
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 }
@@ -69,16 +69,16 @@ func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {
 
 	client.Post("/login", url.Values{
 		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
-	}).AssertRedirect("/dashboard").AssertCookiePresent("signed_in")
+	}).AssertRedirect("/admin/dashboard").AssertCookiePresent("signed_in")
 
 	// The session idles out overnight; remember-me restores it within the 7 days.
 	client.Travel(6 * 24 * time.Hour)
-	client.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+	client.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
 
 	client.Travel(24 * time.Hour)
-	client.Get("/dashboard").AssertRedirect("/login").AssertGuest().
+	client.Get("/admin/dashboard").AssertRedirect("/login").AssertGuest().
 		AssertCookieExpired("remember_web").AssertCookieExpired("signed_in")
-	client.Get("/dashboard").AssertRedirect("/login")
+	client.Get("/admin/dashboard").AssertRedirect("/login")
 }
 
 func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
@@ -87,10 +87,10 @@ func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
 
 	client.Post("/login", url.Values{
 		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
-	}).AssertRedirect("/dashboard")
+	}).AssertRedirect("/admin/dashboard")
 	client.Travel(3 * time.Hour)
 
-	client.WithCookie("signed_in", "").Get("/dashboard").AssertRedirect("/login").AssertGuest()
+	client.WithCookie("signed_in", "").Get("/admin/dashboard").AssertRedirect("/login").AssertGuest()
 }
 
 func TestExpiringOneBrowserKeepsTheUsersOtherRememberedBrowsers(t *testing.T) {
@@ -99,14 +99,14 @@ func TestExpiringOneBrowserKeepsTheUsersOtherRememberedBrowsers(t *testing.T) {
 	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"}}
 
 	early := client.NewBrowser()
-	early.Post("/login", login).AssertRedirect("/dashboard")
+	early.Post("/login", login).AssertRedirect("/admin/dashboard")
 	client.Travel(5 * 24 * time.Hour)
 	later := client.NewBrowser()
-	later.Post("/login", login).AssertRedirect("/dashboard")
+	later.Post("/login", login).AssertRedirect("/admin/dashboard")
 
 	client.Travel(3 * 24 * time.Hour)
-	early.Get("/dashboard").AssertRedirect("/login")
-	later.Get("/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
+	early.Get("/admin/dashboard").AssertRedirect("/login")
+	later.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
 }
 
 func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
@@ -119,7 +119,7 @@ func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
 
 	for _, days := range []string{"0", "91"} {
 		policy.Set("session_max_days", days)
-		client.ActingAs(&admin).Put("/login-security", policy).AssertInvalid("session_max_days")
+		client.ActingAs(&admin).Put("/admin/login-security", policy).AssertInvalid("session_max_days")
 	}
 }
 
@@ -127,37 +127,37 @@ func TestPermissionMiddlewareDeniesArticlesWithoutPermission(t *testing.T) {
 	t.Parallel()
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	client.ActingAs(&user).Get("/articles").AssertForbidden()
+	client.ActingAs(&user).Get("/admin/articles").AssertForbidden()
 }
 
 func TestMenusOnlyListPagesTheUserMayOpen(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
-	client.ActingAs(&editor).Get("/dashboard").
+	client.ActingAs(&editor).Get("/admin/dashboard").
 		AssertOK().
 		AssertInertia("admin/Dashboard").
-		AssertProp("menus.0.href", "/dashboard").
-		AssertProp("menus.1.href", "/articles").
+		AssertProp("menus.0.href", "/admin/dashboard").
+		AssertProp("menus.1.href", "/admin/articles").
 		AssertProp("menus.1.section", "Content").
-		AssertProp("menus.2.href", "/tasks").
-		AssertProp("menus.3.href", "/announcements").
-		AssertProp("menus.4.href", "/media").
-		AssertProp("menus.5.href", "/dictionaries").
+		AssertProp("menus.2.href", "/admin/tasks").
+		AssertProp("menus.3.href", "/admin/announcements").
+		AssertProp("menus.4.href", "/admin/media").
+		AssertProp("menus.5.href", "/admin/dictionaries").
 		AssertProp("menus.5.section", "Configuration").
-		AssertProp("menus.6.href", "/settings").
-		AssertProp("menus.7.href", "/billing").
+		AssertProp("menus.6.href", "/admin/settings").
+		AssertProp("menus.7.href", "/admin/billing").
 		AssertProp("menus.7.section", "Billing").
-		AssertProp("menus.8.href", "/wallet").
-		AssertProp("menus.9.href", "/billing/plan").
-		AssertProp("menus.10.href", "/members").
-		AssertProp("menus.11.href", "/payments").
-		AssertProp("menus.12.href", "/payments/statements").
-		AssertProp("menus.13.href", "/payments/credentials").
-		AssertProp("menus.14.href", "/payments/products").
-		AssertProp("menus.15.href", "/notifications").
+		AssertProp("menus.8.href", "/admin/wallet").
+		AssertProp("menus.9.href", "/admin/billing/plan").
+		AssertProp("menus.10.href", "/admin/members").
+		AssertProp("menus.11.href", "/admin/payments").
+		AssertProp("menus.12.href", "/admin/payments/statements").
+		AssertProp("menus.13.href", "/admin/payments/credentials").
+		AssertProp("menus.14.href", "/admin/payments/products").
+		AssertProp("menus.15.href", "/admin/notifications").
 		AssertProp("menus.15.account", true).
-		AssertProp("menus.16.href", "/profile").
+		AssertProp("menus.16.href", "/admin/profile").
 		AssertProp("menus.16.account", true).
 		AssertPropMissing("menus.17")
 }

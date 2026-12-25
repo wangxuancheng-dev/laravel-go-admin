@@ -32,7 +32,7 @@ export default function HelpShow({
             ) : conversation && !fresh ? (
                 <VisitorChat
                     conversation={conversation}
-                    path="/help"
+                    path="/admin/help"
                     title={t('Platform support')}
                     online={online}
                     className={frame}
@@ -56,7 +56,7 @@ function StartForm({ onStarted }: { onStarted: () => void }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post('/help', { onSuccess: onStarted });
+        form.post('/admin/help', { onSuccess: onStarted });
     }
 
     return (

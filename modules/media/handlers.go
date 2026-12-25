@@ -73,7 +73,7 @@ func presentAPI(r *web.Request, file MediaFile) mediaPayload {
 func presentFor(r *web.Request, file MediaFile, api bool) mediaPayload {
 	usages := make([]usagePayload, 0, len(file.Usages))
 	for _, usage := range file.Usages {
-		usages = append(usages, presentUsage(usage))
+		usages = append(usages, presentUsage(r, usage))
 	}
 	count := len(usages)
 	if file.UsagesCount != nil {
@@ -119,12 +119,12 @@ func sizeLink(ctx context.Context, file MediaFile, variant MediaVariant, api boo
 	return strings.TrimSuffix(fileURL(ctx, file, api), "/file") + "/" + variant.Kind
 }
 
-func presentUsage(usage MediaUsage) usagePayload {
+func presentUsage(ctx context.Context, usage MediaUsage) usagePayload {
 	kind, href := usage.UsableType, ""
 	if usable, ok := findUsable(usage.UsableType); ok {
 		kind = usable.Label
 		if usable.Href != nil {
-			href = usable.Href(usage.UsableID)
+			href = tenancy.Path(ctx, usable.Href(usage.UsableID))
 		}
 	}
 	return usagePayload{
@@ -707,7 +707,7 @@ func Restore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "File restored.")
-	return web.Redirect("/media?trash=1")
+	return web.Redirect(tenancy.Path(r, "/media?trash=1"))
 }
 
 // ForceDestroy permanently removes a soft-deleted media file and its disk object.
@@ -722,10 +722,10 @@ func ForceDestroy(r *web.Request) *web.Response {
 	}
 	if !purged {
 		i18n.Flash(r, "error", "This file is still in use and can't be permanently deleted.")
-		return web.Redirect("/media?trash=1")
+		return web.Redirect(tenancy.Path(r, "/media?trash=1"))
 	}
 	i18n.Flash(r, "status", "File permanently deleted.")
-	return web.Redirect("/media?trash=1")
+	return web.Redirect(tenancy.Path(r, "/media?trash=1"))
 }
 
 func APIIndex(r *web.Request) *web.Response {

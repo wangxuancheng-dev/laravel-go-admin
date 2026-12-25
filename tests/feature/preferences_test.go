@@ -13,7 +13,7 @@ func TestDisplayPreferencesFollowTheUserToAnotherBrowser(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.PutJSON("/profile/preferences", map[string]any{
+	as.PutJSON("/admin/profile/preferences", map[string]any{
 		"theme": "dark", "accent": "rose", "timezone": "Asia/Shanghai", "locale": "zh",
 	}).AssertNoContent()
 	client.AssertDatabaseHas("users", db.Values{
@@ -21,7 +21,7 @@ func TestDisplayPreferencesFollowTheUserToAnotherBrowser(t *testing.T) {
 	})
 
 	other := client.NewBrowser().ActingAs(&admin).WithCookie("locale", "en")
-	other.Get("/dashboard").AssertOK().
+	other.Get("/admin/dashboard").AssertOK().
 		AssertProp("locale", "zh").
 		AssertProp("accent", "rose").
 		AssertInertiaMatches(func(props *webtest.JSON) {
@@ -37,26 +37,26 @@ func TestAccentFollowsTheWorkspaceUntilTheUserPicksOne(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Put("/settings", url.Values{
+	as.Put("/admin/settings", url.Values{
 		"site_name": {"Acme"}, "default_timezone": {"UTC"}, "default_locale": {"en"}, "brand_color": {"indigo"},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 
-	as.Get("/dashboard").AssertProp("accent", "indigo")
+	as.Get("/admin/dashboard").AssertProp("accent", "indigo")
 
-	as.PutJSON("/profile/preferences", map[string]any{"accent": "neutral"}).AssertNoContent()
-	as.Get("/dashboard").AssertProp("accent", "").AssertProp("brand_color", "indigo").AssertDontSee("data-accent")
+	as.PutJSON("/admin/profile/preferences", map[string]any{"accent": "neutral"}).AssertNoContent()
+	as.Get("/admin/dashboard").AssertProp("accent", "").AssertProp("brand_color", "indigo").AssertDontSee("data-accent")
 
-	as.PutJSON("/profile/preferences", map[string]any{"accent": nil}).AssertNoContent()
+	as.PutJSON("/admin/profile/preferences", map[string]any{"accent": nil}).AssertNoContent()
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "accent": nil})
-	as.Get("/dashboard").AssertProp("accent", "indigo")
+	as.Get("/admin/dashboard").AssertProp("accent", "indigo")
 }
 
 func TestDisplayPreferencesRejectUnknownValues(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).PutJSON("/profile/preferences", map[string]any{
+	client.ActingAs(&admin).PutJSON("/admin/profile/preferences", map[string]any{
 		"theme": "sepia", "accent": "chartreuse", "timezone": "Mars/Olympus", "locale": "xx",
 	}).AssertInvalid("theme", "accent", "timezone", "locale")
-	client.PutJSON("/profile/preferences", map[string]any{"theme": "dark"}).AssertUnauthorized()
+	client.PutJSON("/admin/profile/preferences", map[string]any{"theme": "dark"}).AssertUnauthorized()
 }

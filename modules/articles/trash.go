@@ -11,6 +11,7 @@ import (
 	"app/authz"
 	"app/internal/i18n"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 )
 
 // Restore brings back a soft-deleted article.
@@ -22,12 +23,12 @@ func Restore(r *web.Request) *web.Response {
 	if err := softdelete.Restore(r, &article); err != nil {
 		if db.IsUniqueViolation(err) {
 			i18n.Flash(r, "error", "Can't restore: that slug is already in use.")
-			return web.Redirect("/articles?trash=1")
+			return web.Redirect(tenancy.Path(r, "/articles?trash=1"))
 		}
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Article restored.")
-	return web.Redirect("/articles?trash=1")
+	return web.Redirect(tenancy.Path(r, "/articles?trash=1"))
 }
 
 // ForceDestroy permanently removes a soft-deleted article.
@@ -40,7 +41,7 @@ func ForceDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Article permanently deleted.")
-	return web.Redirect("/articles?trash=1")
+	return web.Redirect(tenancy.Path(r, "/articles?trash=1"))
 }
 
 func trashedOwned(r *web.Request) (Article, error) {

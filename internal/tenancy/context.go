@@ -41,12 +41,10 @@ func ScopeOf(ctx context.Context) module.Scope {
 	return From(ctx).Scope
 }
 
-// Path prefixes a console path with /platform in the platform console.
+// Path is a console path under the prefix of ctx's console, /admin or
+// /platform. Sign-in and visitors' pages are outside both: don't use it there.
 func Path(ctx context.Context, path string) string {
-	if ScopeOf(ctx) == module.Platform {
-		return "/platform" + path
-	}
-	return path
+	return ScopeOf(ctx).Path(path)
 }
 
 // Enter binds ctx to the tenant's database. Jobs dispatched with the returned

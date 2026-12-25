@@ -6,7 +6,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/module"
-	"app/internal/tenancy"
 )
 
 // CollectCheckout is an enabled collect method resolved for one request.
@@ -46,7 +45,7 @@ func (m CollectCheckout) Collect(r *web.Request, in CreateInput) (Payment, modul
 	}
 	in.Params = MergeParams(map[string]string{
 		"callback_url": NotifyURL(r.Root(), m.Product.Provider),
-		"return_url":   r.Root() + tenancy.Path(r, "/pay"),
+		"return_url":   r.Root() + "/pay",
 	}, in.Params)
 	return collectWithLoaded(r, m.Source, m.Product, m.cfg, in)
 }

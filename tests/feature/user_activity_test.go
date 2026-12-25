@@ -21,7 +21,7 @@ func TestConsoleRequestsRecordLastActive(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Get("/profile").AssertOK()
+	as.Get("/admin/profile").AssertOK()
 	first := lastActive(t, client, admin.ID)
 	if first == nil {
 		t.Fatal("expected last_active_at to be set")
@@ -31,13 +31,13 @@ func TestConsoleRequestsRecordLastActive(t *testing.T) {
 	}
 
 	client.Travel(30 * time.Second)
-	as.Get("/profile").AssertOK()
+	as.Get("/admin/profile").AssertOK()
 	if again := lastActive(t, client, admin.ID); !again.Equal(*first) {
 		t.Fatalf("expected one write per minute, got %v then %v", first, again)
 	}
 
 	client.Travel(2 * time.Minute)
-	as.Get("/profile").AssertOK()
+	as.Get("/admin/profile").AssertOK()
 	if later := lastActive(t, client, admin.ID); !later.After(*first) {
 		t.Fatalf("expected last_active_at to move on, got %v then %v", first, later)
 	}
@@ -48,7 +48,7 @@ func TestImpersonatedSessionsDoNotCountAsActivity(t *testing.T) {
 	client, demo := seeded(t, "demo@example.com")
 
 	client.WithSession(map[string]any{"impersonating": map[string]any{"operator": "ops@example.com"}}).
-		ActingAs(&demo).Get("/profile").AssertOK()
+		ActingAs(&demo).Get("/admin/profile").AssertOK()
 
 	if at := lastActive(t, client, demo.ID); at != nil {
 		t.Fatalf("expected no activity for an impersonated session, got %v", at)
@@ -65,7 +65,7 @@ func TestUsersIndexAndDashboardShowWhoIsOnline(t *testing.T) {
 	}
 	as := client.ActingAs(&admin)
 
-	as.Get("/users?online=1").AssertOK().AssertInertia("admin/users/Index").
+	as.Get("/admin/users?online=1").AssertOK().AssertInertia("admin/users/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("online", true)
 			props.Count("users.data", 1)
@@ -73,7 +73,7 @@ func TestUsersIndexAndDashboardShowWhoIsOnline(t *testing.T) {
 			props.Etc()
 		})
 
-	as.Get("/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("stats.online", float64(1))
 		props.Etc()
 	})
@@ -109,23 +109,23 @@ func TestSigningOutAUserEndsTheirSessionAndTakesThemOffline(t *testing.T) {
 			}
 			browser := client.NewBrowser()
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
-			browser.Get("/profile").AssertOK()
+			browser.Get("/admin/profile").AssertOK()
 			if lastActive(t, client, demo.ID) == nil {
 				t.Fatal("expected the signed-in user to be online")
 			}
 
-			client.ActingAs(&admin).From("/users?online=1").
-				Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/sessions/revoke", url.Values{}).
-				AssertRedirect("/users?online=1")
+			client.ActingAs(&admin).From("/admin/users?online=1").
+				Post("/admin/users/"+strconv.FormatInt(demo.ID, 10)+"/sessions/revoke", url.Values{}).
+				AssertRedirect("/admin/users?online=1")
 
 			if at := lastActive(t, client, demo.ID); at != nil {
 				t.Fatalf("expected the user off the online list, got %v", at)
 			}
-			browser.Get("/profile").AssertRedirect("/login")
-			browser.Get("/profile").AssertRedirect("/login")
+			browser.Get("/admin/profile").AssertRedirect("/login")
+			browser.Get("/admin/profile").AssertRedirect("/login")
 
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
-			browser.Get("/profile").AssertOK()
+			browser.Get("/admin/profile").AssertOK()
 		})
 	}
 }
@@ -141,24 +141,24 @@ func TestDisablingAUserEndsTheirSessionAndBlocksLogin(t *testing.T) {
 			}
 			browser := client.NewBrowser()
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
-			browser.Get("/profile").AssertOK()
+			browser.Get("/admin/profile").AssertOK()
 
-			client.ActingAs(&admin).From("/users").
-				Post("/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
-				AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+			client.ActingAs(&admin).From("/admin/users").
+				Post("/admin/users/"+strconv.FormatInt(demo.ID, 10)+"/disable", url.Values{}).
+				AssertRedirect("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
 
 			if at := lastActive(t, client, demo.ID); at != nil {
 				t.Fatalf("expected the user off the online list, got %v", at)
 			}
-			browser.Get("/profile").AssertRedirect("/login")
+			browser.Get("/admin/profile").AssertRedirect("/login")
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).
 				AssertGuest().
 				AssertInvalidMessage("email", "These credentials do not match our records.")
 
-			client.ActingAs(&admin).Delete("/users/" + strconv.FormatInt(demo.ID, 10) + "/disable").
-				AssertRedirect("/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
+			client.ActingAs(&admin).Delete("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/disable").
+				AssertRedirect("/admin/users/" + strconv.FormatInt(demo.ID, 10) + "/edit")
 			browser.Post("/login", url.Values{"email": {demo.Email}, "password": {"Demo1234"}}).AssertAuthenticatedAs(&demo)
-			browser.Get("/profile").AssertOK()
+			browser.Get("/admin/profile").AssertOK()
 		})
 	}
 }
@@ -171,14 +171,14 @@ func TestSigningOutOtherSessionsKeepsThisOne(t *testing.T) {
 			client.Seed("database")
 			login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
 			here := client.NewBrowser()
-			here.Post("/login", login).AssertRedirect("/dashboard")
+			here.Post("/login", login).AssertRedirect("/admin/dashboard")
 			elsewhere := client.NewBrowser()
-			elsewhere.Post("/login", login).AssertRedirect("/dashboard")
+			elsewhere.Post("/login", login).AssertRedirect("/admin/dashboard")
 
-			here.From("/profile").Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+			here.From("/admin/profile").Post("/admin/profile/sessions/logout-others", nil).AssertRedirect("/admin/profile")
 
-			here.Get("/profile").AssertOK()
-			elsewhere.Get("/profile").AssertRedirect("/login")
+			here.Get("/admin/profile").AssertOK()
+			elsewhere.Get("/admin/profile").AssertRedirect("/login")
 		})
 	}
 }

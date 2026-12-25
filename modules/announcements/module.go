@@ -38,7 +38,7 @@ var Module = module.Module{
 			{Slug: "platform.announcements.manage", Name: "Manage announcements", Group: "Announcements"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Announcements", Href: "/platform/announcements", Icon: "Megaphone", Permission: "platform.announcements.view", Section: "Tenants", Order: 212},
+			{Title: "Announcements", Href: "/announcements", Icon: "Megaphone", Permission: "platform.announcements.view", Section: "Tenants", Order: 212},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_120200_create_platform_announcements_table", Run: createPlatformAnnouncementsTable},
@@ -72,14 +72,14 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "platform.announcements.view"}).
-		Get("/platform/announcements", PlatformIndex).Name("platform.announcements.index")
+		Get("/announcements", PlatformIndex).Name("platform.announcements.index")
 	route.Middleware(authz.Permission{Slug: "platform.announcements.manage"}).Group(func(route *routing.Router) {
-		route.Get("/platform/announcements/create", PlatformCreate).Name("platform.announcements.create")
-		route.Post("/platform/announcements", PlatformStore).Name("platform.announcements.store")
-		route.Get("/platform/announcements/{announcement}/edit", PlatformEdit).Name("platform.announcements.edit")
-		route.Put("/platform/announcements/{announcement}", PlatformUpdate).Name("platform.announcements.update")
-		route.Delete("/platform/announcements/{announcement}", PlatformDestroy).Name("platform.announcements.destroy")
-		route.Post("/platform/announcements/{announcement}/pin", PlatformPinStore).Name("platform.announcements.pin.store")
-		route.Delete("/platform/announcements/{announcement}/pin", PlatformPinDestroy).Name("platform.announcements.pin.destroy")
+		route.Get("/announcements/create", PlatformCreate).Name("platform.announcements.create")
+		route.Post("/announcements", PlatformStore).Name("platform.announcements.store")
+		route.Get("/announcements/{announcement}/edit", PlatformEdit).Name("platform.announcements.edit")
+		route.Put("/announcements/{announcement}", PlatformUpdate).Name("platform.announcements.update")
+		route.Delete("/announcements/{announcement}", PlatformDestroy).Name("platform.announcements.destroy")
+		route.Post("/announcements/{announcement}/pin", PlatformPinStore).Name("platform.announcements.pin.store")
+		route.Delete("/announcements/{announcement}/pin", PlatformPinDestroy).Name("platform.announcements.pin.destroy")
 	})
 }

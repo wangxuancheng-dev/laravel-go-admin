@@ -40,7 +40,7 @@ func TestUsersCanResetTheirPassword(t *testing.T) {
 
 	client.Post("/login", url.Values{
 		"email": {user.Email}, "password": {"Password123"},
-	}).AssertRedirect("/dashboard")
+	}).AssertRedirect("/admin/dashboard")
 }
 
 func TestAPICanResetPassword(t *testing.T) {
@@ -114,7 +114,7 @@ func TestResetLinksOfTheSameUserIDInAnotherTenantDontCollide(t *testing.T) {
 	}).AssertRedirect("/login")
 
 	client.NewBrowser().Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"NewSecret123"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 	client.NewBrowser().Post(platformURL+"/login", url.Values{"email": {"ops@example.com"}, "password": {"NewSecret123"}}).
 		AssertRedirect(platformURL + "/platform/dashboard")
 }

@@ -46,7 +46,7 @@ export default function Index({
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
-    const list = useListQuery('/members', { q, status });
+    const list = useListQuery('/admin/members', { q, status });
 
     const statusOptions = useMemo(
         () => [
@@ -88,8 +88,8 @@ export default function Index({
         event.preventDefault();
         if (!canManage) return;
         const options = { onSuccess: () => closeForm() };
-        if (editingId) form.put(`/members/${editingId}`, options);
-        else form.post('/members', options);
+        if (editingId) form.put(`/admin/members/${editingId}`, options);
+        else form.post('/admin/members', options);
     }
 
     const columns = useMemo(
@@ -141,7 +141,7 @@ export default function Index({
                                                   confirmLabel: t('Delete'),
                                                   destructive: true,
                                               },
-                                              (opts) => router.delete(`/members/${row.original.id}`, opts),
+                                              (opts) => router.delete(`/admin/members/${row.original.id}`, opts),
                                           )
                                       }
                                   >

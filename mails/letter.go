@@ -44,7 +44,7 @@ func (l Letter) Build(ctx context.Context) mail.Message {
 	brand := Brand(ctx)
 	v := letterView{
 		Brand:        brand,
-		HomeURL:      tenancy.ConsoleURL(ctx, "/"),
+		HomeURL:      tenancy.HostURL(ctx, "/"),
 		LogoURL:      logoURL(ctx),
 		Heading:      l.Subject.In(ctx),
 		Lines:        render(ctx, l.Lines),
@@ -80,7 +80,7 @@ func logoURL(ctx context.Context) string {
 	}
 	link := settings.LogoURL(ctx)
 	if strings.HasPrefix(link, "/") {
-		return tenancy.ConsoleURL(ctx, link)
+		return tenancy.HostURL(ctx, link)
 	}
 	return link
 }

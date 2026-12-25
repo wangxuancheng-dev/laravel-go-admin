@@ -75,7 +75,7 @@ export function PayoutAccounts({
                             size="sm"
                             onClick={() =>
                                 confirmThen({ title: t('Delete payout account?'), confirmLabel: t('Delete') }, (opts) =>
-                                    router.delete(`/wallet/accounts/${a.id}`, opts),
+                                    router.delete(`/admin/wallet/accounts/${a.id}`, opts),
                                 )
                             }
                         >
@@ -123,8 +123,8 @@ function AccountDialog({
     function submit(e: FormEvent) {
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: close };
-        if (account) form.put(`/wallet/accounts/${account.id}`, options);
-        else form.post('/wallet/accounts', options);
+        if (account) form.put(`/admin/wallet/accounts/${account.id}`, options);
+        else form.post('/admin/wallet/accounts', options);
     }
     return (
         <Dialog open onOpenChange={(open) => !open && close()}>
@@ -267,7 +267,7 @@ function LimitForm({ currencyKey, row }: { currencyKey: string; row?: AmountLimi
             withdrawal_min: Number(data.withdrawal_min),
             withdrawal_max: Number(data.withdrawal_max),
         }));
-        form.post('/wallet/limits', { preserveScroll: true });
+        form.post('/admin/wallet/limits', { preserveScroll: true });
     }
     return (
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>

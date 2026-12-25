@@ -57,7 +57,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     }, []);
     const consoleName = props.console === 'platform' ? t('Platform') : t('Admin');
     const homeItem = props.menus.find((item) => !item.account && item.href.endsWith('/dashboard'));
-    const homeHref = homeItem?.href ?? (props.console === 'platform' ? '/platform/dashboard' : '/dashboard');
+    const homeHref = homeItem?.href ?? `${props.base}/dashboard`;
     const homeTitle = homeItem ? t(homeItem.title) : t('Dashboard');
     const impersonating = props.impersonating;
 

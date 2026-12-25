@@ -45,8 +45,8 @@ func weComLogin(t *testing.T, browser *laraveltest.Client, base string) (*webtes
 	return browser.Get(base + "/auth/wecom/callback?code=the-code&state=" + url.QueryEscape(query.Get("state"))), query
 }
 
-// saveApp saves a WeCom app through the login security page. base is "" for a
-// single-console install, AcmeURL for a workspace, or PlatformURL+"/platform"
+// saveApp saves a WeCom app through the login security page. base is "/admin" for a
+// single-console install, AcmeURL+"/admin" for a workspace, or PlatformURL+"/platform"
 // for the platform console.
 func saveApp(t *testing.T, admin *laraveltest.Client, base string) {
 	t.Helper()
@@ -63,7 +63,7 @@ func TestTheLoginPageOffersWeComOnceItsCredentialsAreSet(t *testing.T) {
 	}
 
 	with, admin := tests.Seeded(t, "admin@example.com")
-	saveApp(t, with.ActingAs(&admin), "")
+	saveApp(t, with.ActingAs(&admin), "/admin")
 	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "wecom") {
 		t.Fatalf("offers %v, want wecom", got)
 	}
@@ -79,7 +79,7 @@ func TestWithoutCredentialsThereIsNoWeComLogin(t *testing.T) {
 func TestTheSavedAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveApp(t, client.ActingAs(&admin), "")
+	saveApp(t, client.ActingAs(&admin), "/admin")
 	api := fakeWeCom(client, "admin@example.com")
 
 	res, authorize := weComLogin(t, client.NewBrowser(), "")
@@ -87,7 +87,7 @@ func TestTheSavedAppLinksTheAccountWithTheTrustedEmail(t *testing.T) {
 	if authorize.Get("appid") != "ww_acme" || authorize.Get("agentid") != "1000002" {
 		t.Fatalf("authorized with %v, want the saved app", authorize)
 	}
-	res.AssertRedirect("/dashboard")
+	res.AssertRedirect("/admin/dashboard")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		return strings.Contains(req.URL, "/cgi-bin/gettoken") && strings.Contains(req.URL, "corpsecret=acme-secret")
 	})
@@ -99,12 +99,12 @@ func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 
-	acting.Put("/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "agent_id": {"1000002"}}).AssertInvalid("secret")
-	acting.Put("/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "secret": {"x"}}).AssertInvalid("agent_id")
-	saveApp(t, acting, "")
+	acting.Put("/admin/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "agent_id": {"1000002"}}).AssertInvalid("secret")
+	acting.Put("/admin/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "secret": {"x"}}).AssertInvalid("agent_id")
+	saveApp(t, acting, "/admin")
 
 	client.AssertDatabaseMissing("settings", db.Values{"key": wecom.KeyLoginSecret, "value": "acme-secret"})
-	page := client.ActingAs(&admin).Get("/login-security").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/login-security").AssertOK()
 	section := tests.Section(t, page, "wecom")
 	login := section["login"].(map[string]any)
 	if login["corp_id"] != "ww_acme" || login["agent_id"] != "1000002" || login["has_secret"] != true {
@@ -117,14 +117,14 @@ func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
 		t.Fatal("the page shows the secret")
 	}
 
-	client.ActingAs(&admin).Put("/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "agent_id": {"1000003"}}).
-		AssertRedirect("/login-security")
+	client.ActingAs(&admin).Put("/admin/login-security/wecom", url.Values{"corp_id": {"ww_acme"}, "agent_id": {"1000003"}}).
+		AssertRedirect("/admin/login-security")
 	cfg, ok, _ := wecom.LoadLoginConfig(client.Context())
 	if !ok || cfg.Secret != "acme-secret" || cfg.AgentID != "1000003" {
 		t.Fatalf("cfg = %+v, ok = %v", cfg, ok)
 	}
 
-	client.ActingAs(&admin).Put("/login-security/wecom", url.Values{}).AssertRedirect("/login-security")
+	client.ActingAs(&admin).Put("/admin/login-security/wecom", url.Values{}).AssertRedirect("/admin/login-security")
 	if _, ok, _ := wecom.LoadLoginConfig(client.Context()); ok {
 		t.Fatal("an empty corp ID should turn the login off")
 	}
@@ -133,7 +133,7 @@ func TestAdminSavesTheWorkspaceWeComAppWithAnEncryptedSecret(t *testing.T) {
 func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveApp(t, client.ActingAs(&admin), "")
+	saveApp(t, client.ActingAs(&admin), "/admin")
 	api := fakeWeCom(client, "admin@example.com")
 
 	res, authorize := weComLogin(t, client.NewBrowser(), "")
@@ -141,7 +141,7 @@ func TestTheWorkspaceWeComAppSignsInItsOwnCorporation(t *testing.T) {
 	if authorize.Get("appid") != "ww_acme" {
 		t.Fatalf("authorized with %v, want the workspace's app", authorize)
 	}
-	res.AssertRedirect("/dashboard")
+	res.AssertRedirect("/admin/dashboard")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		return strings.Contains(req.URL, "corpsecret=acme-secret")
 	})
@@ -166,7 +166,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnWeComApp(t *testing.T) {
 	}
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/wecom/redirect").AssertNotFound()
 
-	saveApp(t, tests.AcmeOwner(t, client), tests.AcmeURL)
+	saveApp(t, tests.AcmeOwner(t, client), tests.AcmeURL+"/admin")
 	if got := providers(tests.AcmeURL); !slices.Contains(got, "wecom") {
 		t.Fatalf("acme offers %v, want its own wecom", got)
 	}
@@ -175,7 +175,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnWeComApp(t *testing.T) {
 	if authorize.Get("appid") != "ww_acme" {
 		t.Fatalf("authorized with %v", authorize)
 	}
-	res.AssertRedirect(tests.AcmeURL + "/dashboard")
+	res.AssertRedirect(tests.AcmeURL + "/admin/dashboard")
 }
 
 func TestOnlyPlansWithSingleSignOnOfferTheWeComApp(t *testing.T) {
@@ -185,13 +185,13 @@ func TestOnlyPlansWithSingleSignOnOfferTheWeComApp(t *testing.T) {
 	owner := tests.AcmeOwner(t, client)
 	form := url.Values{"corp_id": {"ww_acme"}, "agent_id": {"1"}, "secret": {"s"}}
 
-	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/login-security").AssertOK(), "wecom"); ok {
+	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/admin/login-security").AssertOK(), "wecom"); ok {
 		t.Fatal("a plan without single sign-on shows the WeCom app")
 	}
-	owner.Put(tests.AcmeURL+"/login-security/wecom", form).AssertForbidden()
+	owner.Put(tests.AcmeURL+"/admin/login-security/wecom", form).AssertForbidden()
 
 	tests.OnPlan(t, client, &tenant, "enterprise")
-	owner.Put(tests.AcmeURL+"/login-security/wecom", form).AssertRedirect(tests.AcmeURL + "/login-security")
+	owner.Put(tests.AcmeURL+"/admin/login-security/wecom", form).AssertRedirect(tests.AcmeURL + "/admin/login-security")
 }
 
 func TestOnlySecurityManagersChangeTheWeComApp(t *testing.T) {
@@ -200,18 +200,18 @@ func TestOnlySecurityManagersChangeTheWeComApp(t *testing.T) {
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)
 
-	acting.Put("/login-security/wecom", url.Values{"corp_id": {"ww_x"}, "agent_id": {"1"}, "secret": {"s"}}).AssertForbidden()
-	acting.Put("/settings/wecom-bot", url.Values{"webhook": {""}}).AssertRedirect("/settings")
+	acting.Put("/admin/login-security/wecom", url.Values{"corp_id": {"ww_x"}, "agent_id": {"1"}, "secret": {"s"}}).AssertForbidden()
+	acting.Put("/admin/settings/wecom-bot", url.Values{"webhook": {""}}).AssertRedirect("/admin/settings")
 }
 
 func TestAdminSavesTheWeComGroup(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/admin/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": wecom.KeyBotWebhook, "value": wecomHook})
-	bot := tests.Section(t, client.ActingAs(&admin).Get("/settings").AssertOK(), "wecom")["bot"].(map[string]any)
+	bot := tests.Section(t, client.ActingAs(&admin).Get("/admin/settings").AssertOK(), "wecom")["bot"].(map[string]any)
 	if bot["webhook"] != wecomHook {
 		t.Fatalf("bot = %v", bot)
 	}
@@ -221,7 +221,7 @@ func TestTheWeComWebhookMustBeAWeComBot(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{
+	client.ActingAs(&admin).Put("/admin/settings/wecom-bot", url.Values{
 		"webhook": {"http://169.254.169.254/latest/meta-data"},
 	}).AssertInvalid("webhook")
 }
@@ -229,12 +229,12 @@ func TestTheWeComWebhookMustBeAWeComBot(t *testing.T) {
 func TestEditorsCannotChangeTheWeComGroupOrSeeItsURL(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/admin/settings")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "settings.view")
 	acting := client.ActingAs(&viewer)
-	acting.Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertForbidden()
-	acting.Post("/settings/wecom-bot/test", nil).AssertForbidden()
-	if page := acting.Get("/settings").AssertOK(); strings.Contains(page.Body, "abc-123") {
+	acting.Put("/admin/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertForbidden()
+	acting.Post("/admin/settings/wecom-bot/test", nil).AssertForbidden()
+	if page := acting.Get("/admin/settings").AssertOK(); strings.Contains(page.Body, "abc-123") {
 		t.Fatal("an editor sees the webhook URL")
 	}
 }
@@ -245,14 +245,14 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 	api := wecomAccepts(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/settings/wecom-bot/test", nil).AssertRedirect("/settings")
+	acting.Post("/admin/settings/wecom-bot/test", nil).AssertRedirect("/admin/settings")
 	api.AssertNothingSent()
 
 	const billingHook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=billing-1"
-	acting.PutJSON("/settings/wecom-bot", map[string]any{
+	acting.PutJSON("/admin/settings/wecom-bot", map[string]any{
 		"webhook": wecomHook,
 		"alerts":  []map[string]any{{"alert": models.NotifyPlanEnding, "webhook": billingHook}},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertSentCount(1)
@@ -260,7 +260,7 @@ func TestTheTestButtonAndAlertsPostToTheGroups(t *testing.T) {
 		t.Fatalf("posted to %s, want the billing group", sent.URL)
 	}
 
-	acting.Post("/settings/wecom-bot/test", nil).AssertFlash("status", "Test message sent.")
+	acting.Post("/admin/settings/wecom-bot/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(3)
 }
 
@@ -268,7 +268,7 @@ func TestTheOperatorsAlertsCanGoToSeparateGroups(t *testing.T) {
 	t.Parallel()
 	const opsHook = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ops-1"
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/wecom-bot", url.Values{"webhook": {wecomHook}}).AssertRedirect("/admin/settings")
 	if err := settings.Put(client.Context(), wecom.KeyBotWebhook+"."+models.NotifyOperationFailed, opsHook); err != nil {
 		t.Fatal(err)
 	}

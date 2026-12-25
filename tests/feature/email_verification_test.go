@@ -30,7 +30,7 @@ func TestUnverifiedUserIsSentToVerificationNotice(t *testing.T) {
 	}
 
 	as := client.ActingAs(&user)
-	as.Get("/dashboard").AssertRedirect("/email/verify")
+	as.Get("/admin/dashboard").AssertRedirect("/email/verify")
 	as.Get("/email/verify").AssertOK().AssertInertia("auth/VerifyEmail")
 }
 
@@ -64,7 +64,7 @@ func TestUnverifiedUserCannotIssueOrUseAPIToken(t *testing.T) {
 func TestVerifiedUserReachesDashboard(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/dashboard").AssertOK().AssertInertia("admin/Dashboard")
+	client.ActingAs(&admin).Get("/admin/dashboard").AssertOK().AssertInertia("admin/Dashboard")
 }
 
 func TestUnverifiedUserCanCorrectTheirEmail(t *testing.T) {
@@ -74,15 +74,15 @@ func TestUnverifiedUserCanCorrectTheirEmail(t *testing.T) {
 	browser := client.NewBrowser()
 	browser.Post("/login", url.Values{
 		"email": {admin.Email}, "password": {"Admin123"},
-	}).AssertRedirect("/dashboard")
+	}).AssertRedirect("/admin/dashboard")
 
-	browser.Post("/profile", url.Values{
+	browser.Post("/admin/profile", url.Values{
 		"name": {"Admin"}, "email": {"wrong@example.com"}, "current_password": {"Admin123"},
-	}).AssertRedirect("/profile")
+	}).AssertRedirect("/admin/profile")
 	client.AssertDatabaseHas("users", db.Values{
 		"id": admin.ID, "email": "wrong@example.com", "email_verified_at": nil,
 	})
-	browser.Get("/dashboard").AssertRedirect("/email/verify")
+	browser.Get("/admin/dashboard").AssertRedirect("/email/verify")
 	browser.Get("/email/verify").AssertOK().AssertProp("email", "wrong@example.com")
 
 	browser.From("/email/verify").Put("/email/verification-address", url.Values{

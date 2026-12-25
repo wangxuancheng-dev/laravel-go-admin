@@ -32,9 +32,7 @@ export default function Error({ error }: Props) {
         ? error.message
         : (titles[error.status] ?? (error.status >= 500 ? 'Something went wrong on our side.' : error.message));
     const homeItem = props.menus.find((item) => !item.account && item.href.endsWith('/dashboard'));
-    const homeHref =
-        homeItem?.href ??
-        (props.auth.user ? (props.console === 'platform' ? '/platform/dashboard' : '/dashboard') : '/');
+    const homeHref = homeItem?.href ?? (props.auth.user ? `${props.base}/dashboard` : '/');
     const homeLabel = props.auth.user ? t('Back to dashboard') : t('Back to home');
     const canRetry = error.status === 419 || error.status >= 500;
 

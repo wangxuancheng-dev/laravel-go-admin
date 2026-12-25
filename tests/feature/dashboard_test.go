@@ -24,7 +24,7 @@ func TestDashboardChartsSignupsAndAPIRequestsByDay(t *testing.T) {
 		metering.Hit(ctx, "api")
 	}
 
-	page := client.ActingAs(&admin).Get("/dashboard").AssertOK().
+	page := client.ActingAs(&admin).Get("/admin/dashboard").AssertOK().
 		AssertDeferred("trends").
 		AssertPropMissing("trends")
 
@@ -44,7 +44,7 @@ func TestDashboardLeavesAPIChartToUsageViewers(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
 
-	client.ActingAs(&editor).Get("/dashboard").AssertOK().
+	client.ActingAs(&editor).Get("/admin/dashboard").AssertOK().
 		LoadDeferredProps().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("trends.signups", 30)

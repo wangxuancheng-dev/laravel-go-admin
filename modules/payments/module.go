@@ -54,9 +54,9 @@ var Module = module.Module{
 			{Slug: "payments.manage", Name: "Manage payments", Group: "Payments"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Credentials", Href: "/platform/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
-			{Title: "Products", Href: "/platform/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
-			{Title: "Bank codes", Href: "/platform/payments/banks", Icon: "Building2", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 760},
+			{Title: "Credentials", Href: "/payments/credentials", Icon: "KeyRound", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 730},
+			{Title: "Products", Href: "/payments/products", Icon: "CreditCard", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 740},
+			{Title: "Bank codes", Href: "/payments/banks", Icon: "Building2", Permission: "payments.view", Section: "Billing", Group: "Payments", Order: 760},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_100500_create_tenant_payment_products_table", Run: createTenantPaymentProductsTable},
@@ -90,19 +90,19 @@ func tenantRoutes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "payments.view"}).Group(func(route *routing.Router) {
-		route.Get("/platform/payments/credentials", CredentialIndex).Name("platform.payments.credentials.index")
-		route.Get("/platform/payments/products", ProductIndex).Name("platform.payments.products.index")
-		route.Get("/platform/payments/banks", BankIndex).Name("platform.payments.banks.index")
-		route.Get("/platform/payments/tenants/{tenant}/products", TenantGrantIndex).Name("platform.payments.tenants.products.index")
+		route.Get("/payments/credentials", CredentialIndex).Name("platform.payments.credentials.index")
+		route.Get("/payments/products", ProductIndex).Name("platform.payments.products.index")
+		route.Get("/payments/banks", BankIndex).Name("platform.payments.banks.index")
+		route.Get("/payments/tenants/{tenant}/products", TenantGrantIndex).Name("platform.payments.tenants.products.index")
 	})
 	route.Middleware(authz.Permission{Slug: "payments.manage"}).Group(func(route *routing.Router) {
-		route.Post("/platform/payments/credentials", CredentialStore).Name("platform.payments.credentials.store")
-		route.Put("/platform/payments/credentials/{credential}", CredentialUpdate).Name("platform.payments.credentials.update")
-		route.Delete("/platform/payments/credentials/{credential}", CredentialDestroy).Name("platform.payments.credentials.destroy")
-		route.Post("/platform/payments/products", ProductStore).Name("platform.payments.products.store")
-		route.Put("/platform/payments/products/{product}", ProductUpdate).Name("platform.payments.products.update")
-		route.Delete("/platform/payments/products/{product}", ProductDestroy).Name("platform.payments.products.destroy")
-		route.Put("/platform/payments/tenants/{tenant}/products", TenantGrantUpdate).Name("platform.payments.tenants.products.update")
+		route.Post("/payments/credentials", CredentialStore).Name("platform.payments.credentials.store")
+		route.Put("/payments/credentials/{credential}", CredentialUpdate).Name("platform.payments.credentials.update")
+		route.Delete("/payments/credentials/{credential}", CredentialDestroy).Name("platform.payments.credentials.destroy")
+		route.Post("/payments/products", ProductStore).Name("platform.payments.products.store")
+		route.Put("/payments/products/{product}", ProductUpdate).Name("platform.payments.products.update")
+		route.Delete("/payments/products/{product}", ProductDestroy).Name("platform.payments.products.destroy")
+		route.Put("/payments/tenants/{tenant}/products", TenantGrantUpdate).Name("platform.payments.tenants.products.update")
 	})
 }
 

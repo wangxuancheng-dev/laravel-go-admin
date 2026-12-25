@@ -28,10 +28,10 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/webhooks", url.Values{
+	client.ActingAs(&admin).Post("/admin/webhooks", url.Values{
 		"url":    {"https://example.com/hooks"},
 		"events": {"article.created"},
-	}).AssertRedirect("/webhooks")
+	}).AssertRedirect("/admin/webhooks")
 
 	client.AssertDatabaseHas("webhook_endpoints", db.Values{
 		"url": "https://example.com/hooks", "events": "article.created",
@@ -42,8 +42,8 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldSecret := endpoint.Secret
-	client.ActingAs(&admin).Post("/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/rotate-secret", url.Values{}).
-		AssertRedirect("/webhooks")
+	client.ActingAs(&admin).Post("/admin/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/rotate-secret", url.Values{}).
+		AssertRedirect("/admin/webhooks")
 	fresh, err := model.Query[models.WebhookEndpoint]().Find(client.Context(), endpoint.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -51,14 +51,14 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 	if fresh.Secret == "" || fresh.Secret == oldSecret {
 		t.Fatal("expected rotated webhook secret")
 	}
-	client.ActingAs(&admin).Delete("/webhooks/" + strconv.FormatInt(endpoint.ID, 10)).
-		AssertRedirect("/webhooks")
+	client.ActingAs(&admin).Delete("/admin/webhooks/" + strconv.FormatInt(endpoint.ID, 10)).
+		AssertRedirect("/admin/webhooks")
 }
 
 func TestWebhookRejectsPrivateURLs(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Post("/webhooks", url.Values{
+	client.ActingAs(&admin).Post("/admin/webhooks", url.Values{
 		"url":    {"http://127.0.0.1/hooks"},
 		"events": {"*"},
 	}).AssertInvalid("url")
@@ -70,14 +70,14 @@ func TestProductionWebhooksRequireHTTPS(t *testing.T) {
 		"APP_ENV": "production", "APP_DEBUG": "false", "APP_URL": "https://example.com",
 		"CACHE_STORE": "database", "SESSION_DRIVER": "database", "METRICS_TOKEN": "test-metrics",
 	}))
-	client.ActingAs(&admin).Post("/webhooks", url.Values{
+	client.ActingAs(&admin).Post("/admin/webhooks", url.Values{
 		"url":    {"http://example.com/hooks"},
 		"events": {"*"},
 	}).AssertInvalid("url")
-	client.ActingAs(&admin).Post("/webhooks", url.Values{
+	client.ActingAs(&admin).Post("/admin/webhooks", url.Values{
 		"url":    {"https://example.com/hooks"},
 		"events": {"*"},
-	}).AssertRedirect("/webhooks")
+	}).AssertRedirect("/admin/webhooks")
 }
 
 func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
@@ -90,9 +90,9 @@ func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Post("/articles", url.Values{
+	client.ActingAs(&admin).Post("/admin/articles", url.Values{
 		"title": {"Hooked"}, "slug": {"hooked"}, "body": {"x"}, "published": {"true"},
-	}).AssertRedirect("/articles")
+	}).AssertRedirect("/admin/articles")
 
 	queue.AssertPushed[jobs.DeliverWebhook]()
 }
@@ -143,7 +143,7 @@ func TestWebhookDeliveriesFilterByStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Get("/webhooks?status=failed").AssertOK().AssertInertia("admin/webhooks/Index").
+	client.ActingAs(&admin).Get("/admin/webhooks?status=failed").AssertOK().AssertInertia("admin/webhooks/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("status", "failed")
 			props.Has("deliveries.data")
@@ -156,7 +156,7 @@ func TestWebhookFormOffersEveryPublishedEvent(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Get("/webhooks").AssertOK().AssertInertia("admin/webhooks/Index").
+	client.ActingAs(&admin).Get("/admin/webhooks").AssertOK().AssertInertia("admin/webhooks/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Contains("events", "user.created")
 			props.Contains("events", "article.created")
@@ -168,20 +168,20 @@ func TestProfileUpdateAndNotifications(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Get("/profile").AssertOK().AssertInertia("admin/profile/Edit")
-	client.ActingAs(&admin).Post("/profile", url.Values{
+	client.ActingAs(&admin).Get("/admin/profile").AssertOK().AssertInertia("admin/profile/Edit")
+	client.ActingAs(&admin).Post("/admin/profile", url.Values{
 		"name":  {"Admin Updated"},
 		"email": {"admin@example.com"},
-	}).AssertRedirect("/profile")
+	}).AssertRedirect("/admin/profile")
 	client.AssertDatabaseHas("users", db.Values{"name": "Admin Updated", "email": "admin@example.com"})
 
 	if err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{Type: "test", Title: i18n.Literal("Hello"), Body: i18n.Literal("Body")}); err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&admin).Get("/dashboard").
+	client.ActingAs(&admin).Get("/admin/dashboard").
 		AssertOK().
 		AssertProp("unread_notifications", 1)
-	client.ActingAs(&admin).Get("/notifications").AssertOK().AssertInertia("admin/notifications/Index")
+	client.ActingAs(&admin).Get("/admin/notifications").AssertOK().AssertInertia("admin/notifications/Index")
 	client.AssertDatabaseHas("notifications", db.Values{"title": i18n.Literal("Hello"), "user_id": admin.ID})
 }
 
@@ -262,19 +262,19 @@ func TestChangingEmailOrPasswordNeedsTheCurrentPassword(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/profile", url.Values{
+	as.Post("/admin/profile", url.Values{
 		"name": {"Admin"}, "email": {"taken-over@example.com"},
 	}).AssertInvalid("current_password")
-	as.Post("/profile", url.Values{
+	as.Post("/admin/profile", url.Values{
 		"name": {"Admin"}, "email": {"admin@example.com"},
 		"password": {"NewSecret123"}, "password_confirmation": {"NewSecret123"}, "current_password": {"wrong"},
 	}).AssertInvalid("current_password")
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "email": "admin@example.com"})
 
-	as.Post("/profile", url.Values{
+	as.Post("/admin/profile", url.Values{
 		"name": {"Admin"}, "email": {"admin@example.com"},
 		"password": {"NewSecret123"}, "password_confirmation": {"NewSecret123"}, "current_password": {"Admin123"},
-	}).AssertRedirect("/profile")
+	}).AssertRedirect("/admin/profile")
 }
 
 func TestProfilePasswordChangeKeepsTheCurrentSession(t *testing.T) {
@@ -282,12 +282,12 @@ func TestProfilePasswordChangeKeepsTheCurrentSession(t *testing.T) {
 	client, _ := seeded(t, "admin@example.com")
 	browser := client.NewBrowser()
 	browser.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).
-		AssertRedirect("/dashboard")
-	browser.Post("/profile", url.Values{
+		AssertRedirect("/admin/dashboard")
+	browser.Post("/admin/profile", url.Values{
 		"name": {"Admin"}, "email": {"admin@example.com"},
 		"password": {"NewerSecret123"}, "password_confirmation": {"NewerSecret123"}, "current_password": {"Admin123"},
-	}).AssertRedirect("/profile")
-	browser.Get("/profile").AssertOK().AssertInertia("admin/profile/Edit")
+	}).AssertRedirect("/admin/profile")
+	browser.Get("/admin/profile").AssertOK().AssertInertia("admin/profile/Edit")
 }
 
 func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
@@ -299,7 +299,7 @@ func TestSigningOutOtherSessionsClearsRememberToken(t *testing.T) {
 	if _, _, err := actions.IssueTokenForUser(client.Context(), admin.ID, "phone", 0); err != nil {
 		t.Fatal(err)
 	}
-	client.ActingAs(&admin).Post("/profile/sessions/logout-others", nil).AssertRedirect("/profile")
+	client.ActingAs(&admin).Post("/admin/profile/sessions/logout-others", nil).AssertRedirect("/admin/profile")
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "remember_token": nil})
 	client.AssertDatabaseHas("personal_access_tokens", db.Values{"user_id": admin.ID, "name": "phone"})
 }
@@ -352,17 +352,17 @@ func TestBellPanelReadsAndMarksNotificationsAsJSON(t *testing.T) {
 	}
 	as := client.ActingAs(&admin)
 
-	list := as.GetJSON("/notifications").AssertOK().JSON[struct {
+	list := as.GetJSON("/admin/notifications").AssertOK().JSON[struct {
 		Data []actions.NotificationItem `json:"data"`
 	}]()
 	if len(list.Data) != 2 || list.Data[0].Title != "Second" {
 		t.Fatalf("panel should list the newest first, got %+v", list.Data)
 	}
 
-	as.PostJSON("/notifications/"+strconv.FormatInt(list.Data[0].ID, 10)+"/read", nil).AssertNoContent()
-	as.Get("/dashboard").AssertProp("unread_notifications", 1)
-	as.PostJSON("/notifications/read-all", nil).AssertNoContent()
-	as.Get("/dashboard").AssertProp("unread_notifications", 0)
+	as.PostJSON("/admin/notifications/"+strconv.FormatInt(list.Data[0].ID, 10)+"/read", nil).AssertNoContent()
+	as.Get("/admin/dashboard").AssertProp("unread_notifications", 1)
+	as.PostJSON("/admin/notifications/read-all", nil).AssertNoContent()
+	as.Get("/admin/dashboard").AssertProp("unread_notifications", 0)
 }
 
 func TestSendTestQueuesATestEventWhateverTheEndpointSubscribesTo(t *testing.T) {
@@ -374,8 +374,8 @@ func TestSendTestQueuesATestEventWhateverTheEndpointSubscribesTo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Post("/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/test", url.Values{}).
-		AssertRedirect("/webhooks")
+	client.ActingAs(&admin).Post("/admin/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/test", url.Values{}).
+		AssertRedirect("/admin/webhooks")
 
 	queue.AssertPushed(func(job queuetest.Job[jobs.DeliverWebhook]) bool {
 		return job.Job.EndpointID == endpoint.ID && job.Job.Event == jobs.WebhookTestEvent
@@ -387,7 +387,7 @@ func TestSendTestForAMissingEndpointIsNotFound(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	queue := queuetest.New(client)
 
-	client.ActingAs(&admin).Post("/webhooks/999999/test", url.Values{}).AssertNotFound()
+	client.ActingAs(&admin).Post("/admin/webhooks/999999/test", url.Values{}).AssertNotFound()
 
 	queue.AssertNotPushed[jobs.DeliverWebhook]()
 }

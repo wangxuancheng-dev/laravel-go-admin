@@ -98,9 +98,9 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	p := paidPayment(t, client.Context(), "ocean", 100000)
-	refundURL := fmt.Sprintf("/payments/%d/refund", p.ID)
+	refundURL := fmt.Sprintf("/admin/payments/%d/refund", p.ID)
 
-	client.ActingAs(&admin).Get("/payments").AssertOK().AssertInertia("admin/payments/Index").
+	client.ActingAs(&admin).Get("/admin/payments").AssertOK().AssertInertia("admin/payments/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("payments", 1)
 			props.Equals("payments.0.can_refund", true)
@@ -110,7 +110,7 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	// 4 whole units of a 10-unit payment (ocean scales by 10000).
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{
 		"amount": 4, "reason": "late", "manual": true,
-	}).AssertRedirect("/payments")
+	}).AssertRedirect("/admin/payments")
 	client.AssertDatabaseHas("payment_refunds", db.Values{
 		"payment_id": p.ID, "amount": int64(40000), "mode": "manual", "status": "succeeded", "reason": "late",
 	})
@@ -120,7 +120,7 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"amount": 7, "manual": true}).AssertUnprocessable()
 
 	// Blank refunds the rest and closes the payment.
-	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/payments")
+	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/admin/payments")
 	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "refunded"})
 	got, err := payments.RefundedAmount(client.Context(), p.ID)
 	if err != nil || got != 100000 {
@@ -128,7 +128,7 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	}
 
 	// A refunded payment takes no more.
-	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/payments")
+	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/admin/payments")
 	n, err := model.Query[payments.Refund]().Where("payment_id", "=", p.ID).Count(client.Context())
 	if err != nil || n != 2 {
 		t.Fatalf("a refunded payment took another refund: %d rows, err %v", n, err)
@@ -186,7 +186,7 @@ func TestReconcilePendingAppliesTheChannelsAnswer(t *testing.T) {
 	if err != nil || res.Checked != 0 {
 		t.Fatalf("fresh payment checked: %#v err %v", res, err)
 	}
-	client.ActingAs(&admin).Post("/payments/reconcile", nil).AssertRedirect("/payments")
+	client.ActingAs(&admin).Post("/admin/payments/reconcile", nil).AssertRedirect("/admin/payments")
 	client.AssertDatabaseHas("payments", db.Values{"id": pending.ID, "status": "pending"})
 
 	res, err = payments.ReconcilePending(client.Context(), 0, 10)
@@ -258,8 +258,8 @@ func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&admin).Get("/payments/statements").AssertOK().AssertInertia("admin/payments/Statement")
-	client.ActingAs(&admin).Get("/payments/statements?provider=statementfake&day=2026-12-01").
+	client.ActingAs(&admin).Get("/admin/payments/statements").AssertOK().AssertInertia("admin/payments/Statement")
+	client.ActingAs(&admin).Get("/admin/payments/statements?provider=statementfake&day=2026-12-01").
 		AssertOK().AssertInertia("admin/payments/Statement").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("result.counts.matched", float64(1))

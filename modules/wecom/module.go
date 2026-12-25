@@ -40,10 +40,10 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/wecom-bot", UpdateBot).Name("platform.wecom.bot.update")
+		route.Put("/settings/wecom-bot", UpdateBot).Name("platform.wecom.bot.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-wecom-bot-test")).
-			Post("/platform/settings/wecom-bot/test", StoreBotTest).Name("platform.wecom.bot.test")
+			Post("/settings/wecom-bot/test", StoreBotTest).Name("platform.wecom.bot.test")
 	})
 	route.Middleware(authz.Permission{Slug: "security.manage"}).
-		Put("/platform/login-security/wecom", UpdateLogin).Name("platform.wecom.login.update")
+		Put("/login-security/wecom", UpdateLogin).Name("platform.wecom.login.update")
 }

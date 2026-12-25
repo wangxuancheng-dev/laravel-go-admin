@@ -28,7 +28,7 @@ func TestDictionariesCRUD(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Post("/dictionaries", url.Values{
+	as.Post("/admin/dictionaries", url.Values{
 		"code": {"priority"}, "name": {"Priority"},
 	})
 	client.AssertDatabaseHas("dictionaries", db.Values{"code": "priority"})
@@ -37,9 +37,9 @@ func TestDictionariesCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Post("/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"/items", url.Values{
+	as.Post("/admin/dictionaries/"+strconv.FormatInt(dict.ID, 10)+"/items", url.Values{
 		"label": {"High"}, "value": {"high"}, "sort": {"1"}, "enabled": {"1"},
-	}).AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+	}).AssertRedirect("/admin/dictionaries/" + strconv.FormatInt(dict.ID, 10))
 
 	items, err := dictionaries.ItemsByCode(client.Context(), "priority")
 	if err != nil {
@@ -51,22 +51,22 @@ func TestDictionariesCRUD(t *testing.T) {
 
 	// Every write drops the cached list, so readers see it at once.
 	item := items[0]
-	itemPath := "/dictionaries/" + strconv.FormatInt(dict.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)
+	itemPath := "/admin/dictionaries/" + strconv.FormatInt(dict.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)
 	as.Put(itemPath, url.Values{"label": {"Urgent"}, "value": {"urgent"}, "sort": {"1"}, "enabled": {"1"}}).
-		AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+		AssertRedirect("/admin/dictionaries/" + strconv.FormatInt(dict.ID, 10))
 	if items, _ := dictionaries.ItemsByCode(client.Context(), "priority"); len(items) != 1 || items[0].Value != "urgent" {
 		t.Fatalf("after update: %#v", items)
 	}
 
 	// An item is only reachable under its own dictionary.
-	as.Post("/dictionaries", url.Values{"code": {"size"}, "name": {"Size"}})
+	as.Post("/admin/dictionaries", url.Values{"code": {"size"}, "name": {"Size"}})
 	other, err := model.Query[dictionaries.Dictionary]().Where("code", "=", "size").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Delete("/dictionaries/" + strconv.FormatInt(other.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)).AssertNotFound()
+	as.Delete("/admin/dictionaries/" + strconv.FormatInt(other.ID, 10) + "/items/" + strconv.FormatInt(item.ID, 10)).AssertNotFound()
 
-	as.Delete(itemPath).AssertRedirect("/dictionaries/" + strconv.FormatInt(dict.ID, 10))
+	as.Delete(itemPath).AssertRedirect("/admin/dictionaries/" + strconv.FormatInt(dict.ID, 10))
 	if items, _ := dictionaries.ItemsByCode(client.Context(), "priority"); len(items) != 0 {
 		t.Fatalf("after trash: %#v", items)
 	}
@@ -76,19 +76,19 @@ func TestLoginSecurityAllowlist(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin).WithIP("127.0.0.1")
-	as.Get("/login-security").AssertOK().AssertInertia("admin/security/Login")
-	as.Put("/login-security", url.Values{
+	as.Get("/admin/login-security").AssertOK().AssertInertia("admin/security/Login")
+	as.Put("/admin/login-security", url.Values{
 		"min_password_length": {"10"},
 		"lockout_attempts":    {"3"},
 		"lockout_minutes":     {"2"},
 		"session_max_days":    {"30"},
 		"operation_days":      {"60"},
 		"security_days":       {"180"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 	client.AssertDatabaseHas("settings", db.Values{"key": "login_session_max_days", "value": "30"})
-	as.Post("/login-security/allowlist", url.Values{
+	as.Post("/admin/login-security/allowlist", url.Values{
 		"cidr": {"127.0.0.1"}, "note": {"tests"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 	client.AssertDatabaseHas("ip_allowlist_entries", db.Values{"cidr": "127.0.0.1"})
 }
 
@@ -202,7 +202,7 @@ func TestEntitlementsDefaults(t *testing.T) {
 func TestSecurityLogsQueueExport(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Post("/security-logs/exports", url.Values{}).AssertRedirect("/exports")
+	client.ActingAs(&admin).Post("/admin/security-logs/exports", url.Values{}).AssertRedirect("/admin/exports")
 	client.AssertDatabaseHas("exports", db.Values{
 		"user_id": admin.ID, "kind": models.ExportKindSecurityLogs,
 	})
@@ -216,8 +216,8 @@ func TestAPIClientKeyRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = plain
-	client.ActingAs(&admin).Post("/api-clients/"+strconv.FormatInt(issued.ID, 10)+"/rotate", url.Values{}).
-		AssertRedirect("/api-clients")
+	client.ActingAs(&admin).Post("/admin/api-clients/"+strconv.FormatInt(issued.ID, 10)+"/rotate", url.Values{}).
+		AssertRedirect("/admin/api-clients")
 	fresh, err := model.Query[models.APIClient]().Find(client.Context(), issued.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestSocialLoginCreatesUser(t *testing.T) {
 		Name:          "Social User",
 		Email:         "social@example.com",
 		EmailVerified: true,
-	}).Get("/auth/google/callback").AssertRedirect("/dashboard")
+	}).Get("/auth/google/callback").AssertRedirect("/admin/dashboard")
 
 	client.AssertDatabaseHas("users", db.Values{"email": "social@example.com"})
 	user, err := model.Query[models.User]().Where("email", "=", "social@example.com").First(client.Context())
@@ -268,12 +268,12 @@ func TestRestoringADictionaryLeavesEarlierDeletedItemsInTheTrash(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/dictionaries", url.Values{"code": {"priority"}, "name": {"Priority"}})
+	as.Post("/admin/dictionaries", url.Values{"code": {"priority"}, "name": {"Priority"}})
 	dict, err := model.Query[dictionaries.Dictionary]().Where("code", "=", "priority").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/dictionaries/" + strconv.FormatInt(dict.ID, 10)
+	path := "/admin/dictionaries/" + strconv.FormatInt(dict.ID, 10)
 	for _, value := range []string{"high", "low"} {
 		as.Post(path+"/items", url.Values{"label": {value}, "value": {value}, "sort": {"1"}, "enabled": {"1"}}).
 			AssertRedirect(path)
@@ -285,8 +285,8 @@ func TestRestoringADictionaryLeavesEarlierDeletedItemsInTheTrash(t *testing.T) {
 
 	as.Delete(path + "/items/" + strconv.FormatInt(low.ID, 10)).AssertRedirect(path)
 	client.Travel(time.Second)
-	as.Delete(path).AssertRedirect("/dictionaries")
-	as.Post(path+"/restore", nil).AssertRedirect("/dictionaries?trash=1")
+	as.Delete(path).AssertRedirect("/admin/dictionaries")
+	as.Post(path+"/restore", nil).AssertRedirect("/admin/dictionaries?trash=1")
 
 	items, err := dictionaries.ItemsByCode(client.Context(), "priority")
 	if err != nil {
@@ -302,17 +302,17 @@ func TestAllowlistRefusesBadEntriesAndSelfLockout(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin).WithIP("198.51.100.5")
 
-	as.Post("/login-security/allowlist", url.Values{"cidr": {"not-an-ip"}}).AssertInvalid("cidr")
-	as.Post("/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertInvalid("cidr")
+	as.Post("/admin/login-security/allowlist", url.Values{"cidr": {"not-an-ip"}}).AssertInvalid("cidr")
+	as.Post("/admin/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertInvalid("cidr")
 	client.AssertDatabaseCount("ip_allowlist_entries", 0)
 
-	as.Post("/login-security/allowlist", url.Values{"cidr": {"198.51.100.0/24"}}).AssertRedirect("/login-security")
-	as.Post("/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertRedirect("/login-security")
+	as.Post("/admin/login-security/allowlist", url.Values{"cidr": {"198.51.100.0/24"}}).AssertRedirect("/admin/login-security")
+	as.Post("/admin/login-security/allowlist", url.Values{"cidr": {"203.0.113.0/24"}}).AssertRedirect("/admin/login-security")
 	mine, err := model.Query[models.IPAllowlistEntry]().Where("cidr", "=", "198.51.100.0/24").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.Delete("/login-security/allowlist/" + strconv.FormatInt(mine.ID, 10)).AssertInvalid("cidr")
+	as.Delete("/admin/login-security/allowlist/" + strconv.FormatInt(mine.ID, 10)).AssertInvalid("cidr")
 	client.AssertDatabaseCount("ip_allowlist_entries", 2)
 }
 
@@ -358,7 +358,7 @@ func TestSocialLoginMatchesAnExistingEmailWhateverItsCase(t *testing.T) {
 		ID:            "google-3",
 		Email:         "Admin@Example.com",
 		EmailVerified: true,
-	}).Get("/auth/google/callback").AssertRedirect("/dashboard")
+	}).Get("/auth/google/callback").AssertRedirect("/admin/dashboard")
 
 	client.AssertDatabaseCount("users", 2)
 	client.AssertDatabaseHas("users", db.Values{"email": "admin@example.com", "provider": "google"})
@@ -442,5 +442,5 @@ func TestImportsAndExportsUseTheConfiguredSharedDisk(t *testing.T) {
 	if ok, _ := storage.Use("local").Exists(ctx, path); ok {
 		t.Fatal("export written to the machine-local disk")
 	}
-	client.ActingAs(&admin).Get("/exports/" + strconv.FormatInt(exp.ID, 10) + "/download").AssertOK()
+	client.ActingAs(&admin).Get("/admin/exports/" + strconv.FormatInt(exp.ID, 10) + "/download").AssertOK()
 }

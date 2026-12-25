@@ -4,7 +4,7 @@ The admin UI uses Inertia (session cookies). Mobile apps and other clients use t
 
 | Layer | Path | For | Auth | Limits | Registered in |
 |-------|------|-----|------|--------|---------------|
-| Console pages | tenant `/…`, platform `/platform/…` | staff | session | permissions, module plan features | `Console.Routes` |
+| Console pages | tenant `/admin/…`, platform `/platform/…` | staff | session | permissions, module plan features | `Console.Routes` |
 | Integration API | `/api/v1/…` | integrations, scripts, staff apps | token or API client key | plan feature `api`, plan quota, IP allowlist | `Console.API`, `Module.SharedAPI` |
 | Public pages | `/<module prefix>/…` on the tenant domain | visitors, customers | none (or the module's own customer accounts; members use `/members/login`) | 120 requests a minute per IP, module plan features; no quota, no IP allowlist | `Console.Public` |
 | Public API | `/api/public/v1/…` | visitors, customers | none (or the module's own customer accounts) | as public pages | `Console.PublicAPI` |
@@ -182,4 +182,4 @@ Endpoint URLs must be `http`/`https` and must not resolve to loopback, RFC1918, 
 
 - Domain work in `actions/`; handlers validate, authorize, return JSON
 - Timestamps are UTC
-- Web UI for tokens/clients/usage/webhooks lives under `/api-tokens`, `/api-clients`, `/usage`, `/webhooks`
+- Web UI for tokens/clients/usage/webhooks lives under `/admin/api-tokens`, `/admin/api-clients`, `/admin/usage`, `/admin/webhooks`

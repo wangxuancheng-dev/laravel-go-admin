@@ -40,8 +40,8 @@ export default function ArticleForm({
     function submit(event: FormEvent) {
         event.preventDefault();
         form.transform((data) => ({ ...data, category_id: data.category_id ? Number(data.category_id) : null }));
-        if (article) form.put(`/articles/${article.id}`);
-        else form.post('/articles');
+        if (article) form.put(`/admin/articles/${article.id}`);
+        else form.post('/admin/articles');
     }
 
     return (
@@ -124,7 +124,7 @@ export default function ArticleForm({
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             <Button asChild variant="outline">
-                                <Link href="/articles">{t('Cancel')}</Link>
+                                <Link href="/admin/articles">{t('Cancel')}</Link>
                             </Button>
                         </div>
                     </form>

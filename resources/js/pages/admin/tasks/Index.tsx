@@ -49,7 +49,7 @@ export default function TasksIndex({
     const canDelete = can('tasks.delete');
     const selectable = canEdit || canDelete;
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const list = useListQuery('/tasks', { q, status }, { onVisit: () => setRowSelection({}) });
+    const list = useListQuery('/admin/tasks', { q, status }, { onVisit: () => setRowSelection({}) });
 
     const columns = useMemo(
         () => [
@@ -60,7 +60,7 @@ export default function TasksIndex({
                     const mine = manageAll || row.original.user_id === userId;
                     return canEdit && mine ? (
                         <Link
-                            href={`/tasks/${row.original.id}/edit`}
+                            href={`/admin/tasks/${row.original.id}/edit`}
                             className="font-medium underline-offset-4 hover:underline"
                         >
                             {row.original.title}
@@ -95,7 +95,7 @@ export default function TasksIndex({
                               const mine = manageAll || row.original.user_id === userId;
                               return (
                                   <RecordActions
-                                      href={`/tasks/${row.original.id}`}
+                                      href={`/admin/tasks/${row.original.id}`}
                                       name={row.original.title}
                                       canEdit={canEdit && mine}
                                       canDelete={canDelete && mine}
@@ -127,7 +127,7 @@ export default function TasksIndex({
                 }),
                 confirmLabel: t('Confirm'),
             },
-            (opts) => router.post('/tasks/bulk-status', { ids: selectedIds, status: next }, opts),
+            (opts) => router.post('/admin/tasks/bulk-status', { ids: selectedIds, status: next }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
     }
@@ -143,7 +143,7 @@ export default function TasksIndex({
                 confirmLabel: t('Delete'),
                 destructive: true,
             },
-            (opts) => router.post('/tasks/bulk-destroy', { ids: selectedIds }, opts),
+            (opts) => router.post('/admin/tasks/bulk-destroy', { ids: selectedIds }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
     }
@@ -154,7 +154,7 @@ export default function TasksIndex({
             actions={
                 can('tasks.create') && (
                     <Button asChild>
-                        <Link href="/tasks/create">{t('New task')}</Link>
+                        <Link href="/admin/tasks/create">{t('New task')}</Link>
                     </Button>
                 )
             }
@@ -195,7 +195,7 @@ export default function TasksIndex({
                     emptyAction={
                         list.active.length === 0 && can('tasks.create') ? (
                             <Button asChild size="sm">
-                                <Link href="/tasks/create">{t('New task')}</Link>
+                                <Link href="/admin/tasks/create">{t('New task')}</Link>
                             </Button>
                         ) : undefined
                     }

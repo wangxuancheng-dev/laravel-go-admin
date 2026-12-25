@@ -24,7 +24,7 @@ func verifiedMembers(t *testing.T, client *laraveltest.Client, phone string) int
 func TestAMemberSignsUpAndBackInWithATextedCode(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", map[string]any{"login": false})
+	saveGateway(t, client.ActingAs(&admin), "/admin", map[string]any{"login": false})
 	api := gateway(client)
 	guest := client.NewBrowser()
 
@@ -53,12 +53,12 @@ func TestAMemberSignsUpAndBackInWithATextedCode(t *testing.T) {
 func TestAMemberPutsANumberOnTheirAccountThatNoOtherMemberHolds(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	api := gateway(client)
 	as := client.ActingAs(&admin)
 	signIn := func(name, email string) *laraveltest.Client {
-		as.Post("/members", url.Values{"name": {name}, "email": {email}, "status": {"active"}, "password": {"Password123"}}).
-			AssertRedirect("/members")
+		as.Post("/admin/members", url.Values{"name": {name}, "email": {email}, "status": {"active"}, "password": {"Password123"}}).
+			AssertRedirect("/admin/members")
 		browser := client.NewBrowser()
 		browser.Post("/members/login", url.Values{"email": {email}, "password": {"Password123"}}).AssertRedirect("/members/account")
 		return browser
@@ -93,7 +93,7 @@ func TestMemberPhoneSignInNeedsAGateway(t *testing.T) {
 func TestAnAppSignsAMemberInWithATextedCode(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	saveGateway(t, client.ActingAs(&admin), "", nil)
+	saveGateway(t, client.ActingAs(&admin), "/admin", nil)
 	api := gateway(client)
 
 	client.PostJSON("/api/public/v1/members/phone/code", map[string]any{"phone": number}).AssertNoContent()

@@ -19,9 +19,9 @@ import (
 // them in on a fresh browser.
 func signedInMember(t *testing.T, client *laraveltest.Client, admin *models.User, name, email string) *laraveltest.Client {
 	t.Helper()
-	client.ActingAs(admin).Post("/members", url.Values{
+	client.ActingAs(admin).Post("/admin/members", url.Values{
 		"name": {name}, "email": {email}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	browser := client.NewBrowser()
 	browser.Post("/members/login", url.Values{"email": {email}, "password": {"Password123"}}).
 		AssertRedirect("/members/account")

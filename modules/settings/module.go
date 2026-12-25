@@ -39,7 +39,7 @@ var Module = module.Module{
 			{Slug: "settings.manage", Name: "Manage settings", Group: "Settings"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Settings", Href: "/platform/settings", Icon: "Settings", Permission: "settings.view", Section: "Configuration", Order: 320},
+			{Title: "Settings", Href: "/settings", Icon: "Settings", Permission: "settings.view", Section: "Configuration", Order: 320},
 		},
 		Routes: platformRoutes,
 	},
@@ -58,9 +58,9 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.view"}).
-		Get("/platform/settings", Edit).Name("platform.settings.edit")
+		Get("/settings", Edit).Name("platform.settings.edit")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).
-		Put("/platform/settings", Update).Name("platform.settings.update")
+		Put("/settings", Update).Name("platform.settings.update")
 }
 
 func demo(ctx context.Context) error {

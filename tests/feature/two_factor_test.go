@@ -44,8 +44,8 @@ func TestTwoFactorChallengeAfterLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.Post("/two-factor/challenge", url.Values{"code": {code}}).AssertRedirect("/dashboard")
-	client.Get("/dashboard").AssertOK()
+	client.Post("/two-factor/challenge", url.Values{"code": {code}}).AssertRedirect("/admin/dashboard")
+	client.Get("/admin/dashboard").AssertOK()
 }
 
 func TestTwoFactorChallengeDoesNotFollowAForeignConsole(t *testing.T) {
@@ -69,13 +69,13 @@ func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
 	tenant := provisionAcme(t, client)
 	login := url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}
 	owner := client.NewBrowser()
-	owner.Post(acmeURL+"/login", login).AssertRedirect(acmeURL + "/dashboard")
+	owner.Post(acmeURL+"/login", login).AssertRedirect(acmeURL + "/admin/dashboard")
 
-	secret, _ := twoFactorSetup(t, owner.Get(acmeURL+"/profile/two-factor").AssertOK())
-	owner.Post(acmeURL+"/profile/two-factor", url.Values{
+	secret, _ := twoFactorSetup(t, owner.Get(acmeURL+"/admin/profile/two-factor").AssertOK())
+	owner.Post(acmeURL+"/admin/profile/two-factor", url.Values{
 		"code": {totpNow(t, client, secret)}, "recovery_ack": {"1"},
 	}).
-		AssertRedirect("/profile")
+		AssertRedirect("/admin/profile")
 
 	ctx, err := tenancy.Enter(client.Context(), tenant)
 	if err != nil {
@@ -94,32 +94,32 @@ func TestTenantUsersCanTurnOnTwoFactor(t *testing.T) {
 func TestGuestSeesBillingPage(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/billing").AssertOK().AssertInertia("admin/billing/Index")
-	client.ActingAs(&admin).Get("/media").AssertOK().AssertInertia("admin/media/Index")
-	client.ActingAs(&admin).Get("/exports").AssertOK().AssertInertia("admin/exports/Index")
+	client.ActingAs(&admin).Get("/admin/billing").AssertOK().AssertInertia("admin/billing/Index")
+	client.ActingAs(&admin).Get("/admin/media").AssertOK().AssertInertia("admin/media/Index")
+	client.ActingAs(&admin).Get("/admin/exports").AssertOK().AssertInertia("admin/exports/Index")
 }
 
 func TestProfileShowsTwoFactorSetup(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Get("/profile/two-factor").AssertOK().AssertInertia("admin/profile/TwoFactorSetup")
+	client.ActingAs(&admin).Get("/admin/profile/two-factor").AssertOK().AssertInertia("admin/profile/TwoFactorSetup")
 }
 
 func TestTwoFactorChangesRevokeOtherSessionsAndRequireRecoveryAck(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	secret, _ := twoFactorSetup(t, as.Get("/profile/two-factor").AssertOK())
+	secret, _ := twoFactorSetup(t, as.Get("/admin/profile/two-factor").AssertOK())
 	code := totpNow(t, client, secret)
 
-	as.Post("/profile/two-factor", url.Values{"code": {code}}).AssertInvalid("recovery_ack")
-	as.Post("/profile/two-factor", url.Values{"code": {code}, "recovery_ack": {"1"}}).AssertRedirect("/profile")
+	as.Post("/admin/profile/two-factor", url.Values{"code": {code}}).AssertInvalid("recovery_ack")
+	as.Post("/admin/profile/two-factor", url.Values{"code": {code}, "recovery_ack": {"1"}}).AssertRedirect("/admin/profile")
 	enabled := reloadUser(t, client, admin.ID)
 	if enabled.SessionVersion != admin.SessionVersion+1 {
 		t.Fatalf("session version after enable = %d, want %d", enabled.SessionVersion, admin.SessionVersion+1)
 	}
 
-	as.DeleteJSON("/profile/two-factor", map[string]string{"code": totpNow(t, client, secret)}).AssertRedirect("/profile")
+	as.DeleteJSON("/admin/profile/two-factor", map[string]string{"code": totpNow(t, client, secret)}).AssertRedirect("/admin/profile")
 	disabled := reloadUser(t, client, admin.ID)
 	if disabled.SessionVersion != admin.SessionVersion+2 {
 		t.Fatalf("session version after disable = %d, want %d", disabled.SessionVersion, admin.SessionVersion+2)
@@ -143,7 +143,7 @@ func TestTwoFactorChallengeLocksAfterRepeatedWrongCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.PostJSON("/two-factor/challenge", map[string]string{"code": code}).AssertInvalid("code")
-	client.Get("/dashboard").AssertRedirect("/login")
+	client.Get("/admin/dashboard").AssertRedirect("/login")
 }
 
 func TestAPITokenOTPGuessesAreLimited(t *testing.T) {
@@ -174,5 +174,5 @@ func TestSocialLoginAsksForTheTwoFactorCode(t *testing.T) {
 		Email:         "admin@example.com",
 		EmailVerified: true,
 	}).Get("/auth/google/callback").AssertRedirect("/two-factor/challenge")
-	client.Get("/dashboard").AssertRedirect("/login")
+	client.Get("/admin/dashboard").AssertRedirect("/login")
 }

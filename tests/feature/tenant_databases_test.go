@@ -240,7 +240,7 @@ func tenantLifecycleOn(t *testing.T, dsn, driver, deleteMessage string, wipe fun
 	}
 	browser := client.NewBrowser()
 	browser.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 	searchesMediaIn(t, ctx, tenant, browser)
 
 	backup, err := tenants.Backup(ctx, &tenant)
@@ -309,7 +309,7 @@ func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, br
 
 	found := func(q string) []int64 {
 		t.Helper()
-		page := browser.GetJSON(acmeURL + "/media?q=" + url.QueryEscape(q)).AssertOK().JSON[struct {
+		page := browser.GetJSON(acmeURL + "/admin/media?q=" + url.QueryEscape(q)).AssertOK().JSON[struct {
 			Data []struct {
 				ID int64 `json:"id"`
 			} `json:"data"`

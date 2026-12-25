@@ -17,7 +17,7 @@ import (
 )
 
 // useFeishuApp saves a Feishu app that trusts tk_acme, through the login
-// security page. base is "" for a single-console install, AcmeURL for a
+// security page. base is "/admin" for a single-console install, AcmeURL+"/admin" for a
 // workspace, or PlatformURL+"/platform" for the platform console.
 func useFeishuApp(t *testing.T, admin *laraveltest.Client, base string) {
 	t.Helper()
@@ -55,7 +55,7 @@ func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
 	}
 
 	with, admin := tests.Seeded(t, "admin@example.com")
-	useFeishuApp(t, with.ActingAs(&admin), "")
+	useFeishuApp(t, with.ActingAs(&admin), "/admin")
 	if got := with.Get("/login").AssertOK().Prop[[]string]("social_providers"); !slices.Contains(got, "feishu") {
 		t.Fatalf("offers %v, want feishu", got)
 	}
@@ -64,7 +64,7 @@ func TestTheLoginPageOffersFeishuOnceItsCredentialsAreSet(t *testing.T) {
 func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useFeishuApp(t, client.ActingAs(&admin), "")
+	useFeishuApp(t, client.ActingAs(&admin), "/admin")
 	api := fakeFeishu(client, "admin@example.com", "tk_acme")
 	browser := client.NewBrowser()
 
@@ -73,7 +73,7 @@ func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 	if authorize.Get("client_id") != "cli_acme" {
 		t.Fatalf("authorized with %v, want the saved app", authorize)
 	}
-	res.AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
+	res.AssertRedirect("/admin/dashboard").AssertCookieMissing("remember_web")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		form, _ := url.ParseQuery(string(req.Body))
 		return strings.Contains(req.URL, "/oauth/v3/token") && form.Get("client_secret") == "acme-secret"
@@ -84,7 +84,7 @@ func TestFeishuLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useFeishuApp(t, client.ActingAs(&admin), "")
+	useFeishuApp(t, client.ActingAs(&admin), "/admin")
 	fakeFeishu(client, "admin@example.com", "tk_rival")
 	browser := client.NewBrowser()
 
@@ -92,7 +92,7 @@ func TestFeishuLoginRefusesAnEmailFromAnUntrustedOrganization(t *testing.T) {
 
 	res.AssertRedirect("/login").
 		AssertFlash("error", i18n.En("Your Feishu organization (:org) isn't trusted here. Ask an administrator to add it.", "org", "tk_rival"))
-	browser.Get("/dashboard").AssertRedirect("/login")
+	browser.Get("/admin/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "feishu"})
 }
 
@@ -101,11 +101,11 @@ func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	browser := client.ActingAs(&admin)
 
-	browser.Put("/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_acme"}}).AssertInvalid("app_secret")
-	useFeishuApp(t, browser, "")
+	browser.Put("/admin/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_acme"}}).AssertInvalid("app_secret")
+	useFeishuApp(t, browser, "/admin")
 
 	client.AssertDatabaseMissing("settings", db.Values{"key": feishu.KeyLoginSecret, "value": "acme-secret"})
-	page := client.ActingAs(&admin).Get("/login-security").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/login-security").AssertOK()
 	login := tests.Section(t, page, "feishu")["login"].(map[string]any)
 	if login["app_id"] != "cli_acme" || login["has_secret"] != true || !slices.Equal(login["tenant_keys"].([]any), []any{"tk_acme", "tk_partner"}) {
 		t.Fatalf("login = %v", login)
@@ -114,8 +114,8 @@ func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
 		t.Fatal("the page shows the secret")
 	}
 
-	client.ActingAs(&admin).Put("/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_acme"}}).
-		AssertRedirect("/login-security")
+	client.ActingAs(&admin).Put("/admin/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_acme"}}).
+		AssertRedirect("/admin/login-security")
 	if _, ok, _ := feishu.LoadLoginConfig(client.Context()); !ok {
 		t.Fatal("an empty secret should keep the saved one")
 	}
@@ -124,7 +124,7 @@ func TestAdminSavesTheWorkspaceFeishuAppWithAnEncryptedSecret(t *testing.T) {
 func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useFeishuApp(t, client.ActingAs(&admin), "")
+	useFeishuApp(t, client.ActingAs(&admin), "/admin")
 	api := fakeFeishu(client, "admin@example.com", "tk_acme")
 	browser := client.NewBrowser()
 
@@ -133,7 +133,7 @@ func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
 	if authorize.Get("client_id") != "cli_acme" {
 		t.Fatalf("authorized with %v, want the workspace's app", authorize)
 	}
-	res.AssertRedirect("/dashboard")
+	res.AssertRedirect("/admin/dashboard")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		form, _ := url.ParseQuery(string(req.Body))
 		return strings.Contains(req.URL, "/oauth/v3/token") && form.Get("client_secret") == "acme-secret"
@@ -144,7 +144,7 @@ func TestTheWorkspaceFeishuAppSignsInItsOwnOrganization(t *testing.T) {
 func TestAMemberOfAnotherOrganizationIsShownItsKey(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useFeishuApp(t, client.ActingAs(&admin), "")
+	useFeishuApp(t, client.ActingAs(&admin), "/admin")
 	fakeFeishu(client, "admin@example.com", "tk_rival")
 	browser := client.NewBrowser()
 
@@ -174,7 +174,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnFeishuApp(t *testing.T) {
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/feishu/redirect").AssertNotFound()
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/feishu/callback?code=x&state=y").AssertNotFound()
 
-	useFeishuApp(t, tests.AcmeOwner(t, client), tests.AcmeURL)
+	useFeishuApp(t, tests.AcmeOwner(t, client), tests.AcmeURL+"/admin")
 	if got := providers(tests.AcmeURL); !slices.Contains(got, "feishu") {
 		t.Fatalf("acme offers %v, want its own feishu", got)
 	}
@@ -183,7 +183,7 @@ func TestWorkspacesSignInOnlyThroughTheirOwnFeishuApp(t *testing.T) {
 	if authorize.Get("client_id") != "cli_acme" {
 		t.Fatalf("authorized with %v", authorize)
 	}
-	res.AssertRedirect(tests.AcmeURL + "/dashboard")
+	res.AssertRedirect(tests.AcmeURL + "/admin/dashboard")
 }
 
 func TestOnlyPlansWithSingleSignOnOfferTheFeishuApp(t *testing.T) {
@@ -193,13 +193,13 @@ func TestOnlyPlansWithSingleSignOnOfferTheFeishuApp(t *testing.T) {
 	owner := tests.AcmeOwner(t, client)
 	form := url.Values{"region": {"feishu"}, "app_id": {"cli_acme"}, "app_secret": {"s"}}
 
-	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/login-security").AssertOK(), "feishu"); ok {
+	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/admin/login-security").AssertOK(), "feishu"); ok {
 		t.Fatal("a plan without single sign-on shows the Feishu app")
 	}
-	owner.Put(tests.AcmeURL+"/login-security/feishu", form).AssertForbidden()
+	owner.Put(tests.AcmeURL+"/admin/login-security/feishu", form).AssertForbidden()
 
 	tests.OnPlan(t, client, &tenant, "enterprise")
-	owner.Put(tests.AcmeURL+"/login-security/feishu", form).AssertRedirect(tests.AcmeURL + "/login-security")
+	owner.Put(tests.AcmeURL+"/admin/login-security/feishu", form).AssertRedirect(tests.AcmeURL + "/admin/login-security")
 }
 
 // A settings manager could otherwise trust an organization of their own and
@@ -210,6 +210,6 @@ func TestOnlySecurityManagersChangeTheFeishuApp(t *testing.T) {
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)
 
-	acting.Put("/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_x"}, "app_secret": {"s"}}).AssertForbidden()
-	acting.Put("/settings/feishu-bot", url.Values{"webhook": {""}}).AssertRedirect("/settings")
+	acting.Put("/admin/login-security/feishu", url.Values{"region": {"feishu"}, "app_id": {"cli_x"}, "app_secret": {"s"}}).AssertForbidden()
+	acting.Put("/admin/settings/feishu-bot", url.Values{"webhook": {""}}).AssertRedirect("/admin/settings")
 }

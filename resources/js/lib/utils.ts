@@ -16,7 +16,7 @@ export function slugify(value: string) {
         .replace(/^-+|-+$/g, '');
 }
 
-/** The current console's path prefix: '' for a tenant, '/platform' for the platform. */
+/** The current console's path prefix: '/admin' for a tenant, '/platform' for the platform. */
 export function useBase() {
     return usePage<SharedProps>().props.base;
 }

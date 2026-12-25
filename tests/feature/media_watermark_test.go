@@ -77,7 +77,11 @@ func diskBytes(t *testing.T, ctx context.Context, disk, path string) []byte {
 }
 
 func fileURL(id int64) string {
-	return "/media/" + strconv.FormatInt(id, 10) + "/file"
+	return "/admin/media/" + strconv.FormatInt(id, 10) + "/file"
+}
+
+func apiFileURL(id int64) string {
+	return "/api/v1/media/" + strconv.FormatInt(id, 10) + "/file"
 }
 
 func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
@@ -85,11 +89,11 @@ func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Put("/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"5"}}).
+	as.Put("/admin/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"5"}}).
 		AssertInvalid("opacity")
-	as.Put("/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"55"}, "viewer": {"1"}, "logo": {"1"}}).
-		AssertRedirect("/settings")
-	as.Get("/settings").AssertOK().
+	as.Put("/admin/settings/watermark", url.Values{"text": {"Acme"}, "position": {"tiled"}, "opacity": {"55"}, "viewer": {"1"}, "logo": {"1"}}).
+		AssertRedirect("/admin/settings")
+	as.Get("/admin/settings").AssertOK().
 		AssertProp("watermark.viewer", true).
 		AssertProp("watermark.logo", true).
 		AssertProp("watermark.position", "tiled").
@@ -102,7 +106,7 @@ func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
 
 	// The site settings form doesn't carry watermark fields, so saving it must not reset them.
 	turnViewerStampOn(t, client.Context())
-	as.Put("/settings", url.Values{"site_name": {"Acme"}, "default_timezone": {"UTC"}, "default_locale": {"en"}}).AssertRedirect("/settings")
+	as.Put("/admin/settings", url.Values{"site_name": {"Acme"}, "default_timezone": {"UTC"}, "default_locale": {"en"}}).AssertRedirect("/admin/settings")
 	wm, err := settings.LoadWatermark(client.Context())
 	if err != nil || !wm.Viewer {
 		t.Fatalf("watermark after saving site settings: %+v %v", wm, err)
@@ -110,7 +114,7 @@ func TestWatermarkSettingsAreManagedSeparately(t *testing.T) {
 
 	viewer := userWith(t, client, "viewer@example.com", "settings.view")
 	client.ActingAs(&viewer).
-		Put("/settings/watermark", url.Values{"position": {"tiled"}, "opacity": {"40"}}).
+		Put("/admin/settings/watermark", url.Values{"position": {"tiled"}, "opacity": {"40"}}).
 		AssertForbidden()
 }
 
@@ -130,17 +134,17 @@ func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "mark.png", Content: photo(t)}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "mark.png", Content: photo(t)}).AssertRedirect("/admin/media")
 	logo := newestMedia(t, ctx)
-	as.Put("/settings", url.Values{
+	as.Put("/admin/settings", url.Values{
 		"site_name": {"Acme"}, "support_email": {"help@acme.test"}, "default_timezone": {"UTC"}, "default_locale": {"en"},
 		"logo_media_id": {strconv.FormatInt(logo.ID, 10)},
-	}).AssertRedirect("/settings")
-	as.Put("/settings/watermark", url.Values{
+	}).AssertRedirect("/admin/settings")
+	as.Put("/admin/settings/watermark", url.Values{
 		"text": {"Acme"}, "position": {"bottom-right"}, "opacity": {"40"}, "logo": {"1"},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/admin/media")
 	file := newestMedia(t, ctx)
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	article := map[string]any{
@@ -156,9 +160,9 @@ func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
 		t.Fatal("logo stamp must change the copy")
 	}
 
-	as.Put("/settings/watermark", url.Values{
+	as.Put("/admin/settings/watermark", url.Values{
 		"text": {"Acme"}, "position": {"bottom-right"}, "opacity": {"40"}, "logo": {"0"},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), article).AssertOK()
 	if n := len(watermarkCopies(t, ctx, file.ID)); n != 2 {
 		t.Fatalf("turning logo off makes a new copy, got %d", n)
@@ -172,7 +176,7 @@ func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
 	as := client.ActingAs(&admin)
 	original := photo(t)
 
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: original}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: original}).AssertRedirect("/admin/media")
 	file := newestMedia(t, ctx)
 	ref := "![photo](" + media.Ref(file.ID) + ")"
 	if !bytes.Equal(diskBytes(t, ctx, "public", file.Path), original) {
@@ -211,7 +215,7 @@ func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
 		t.Fatalf("saving or reading again reuses the copy, got %d copies", n)
 	}
 
-	as.Get("/media?q=" + url.QueryEscape(copyURL)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media?q=" + url.QueryEscape(copyURL)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("files.data", 1).First("files.data", func(f *webtest.JSON) {
 			f.Equals("id", file.ID).Count("variants", 1).Etc()
 		}).Etc()
@@ -237,7 +241,7 @@ func TestTrashingAFileDropsItsCopies(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	ctx := client.Context()
 	as := client.ActingAs(&admin)
-	as.Upload("/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/media")
+	as.Upload("/admin/media", nil, webtest.File{Field: "file", Name: "photo.png", Content: photo(t)}).AssertRedirect("/admin/media")
 	file := newestMedia(t, ctx)
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
@@ -252,14 +256,14 @@ func TestTrashingAFileDropsItsCopies(t *testing.T) {
 	}
 
 	id := strconv.FormatInt(file.ID, 10)
-	as.Delete("/media/" + id).AssertRedirect("/media")
+	as.Delete("/admin/media/" + id).AssertRedirect("/admin/media")
 	if len(watermarkCopies(t, ctx, file.ID)) != 1 {
 		t.Fatal("a file in use can't be trashed")
 	}
 
 	article["body"] = "no images"
 	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), article).AssertOK()
-	as.Delete("/media/" + id).AssertRedirect("/media")
+	as.Delete("/admin/media/" + id).AssertRedirect("/admin/media")
 	if len(watermarkCopies(t, ctx, file.ID)) != 0 {
 		t.Fatal("trashing a file drops its copies")
 	}
@@ -275,8 +279,8 @@ func TestPrivateFilesAreServedOnlyThroughTheApp(t *testing.T) {
 	as := client.ActingAs(&admin)
 	original := photo(t)
 
-	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "contract.png", Content: original}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "contract.png", Content: original}).
+		AssertRedirect("/admin/media")
 	file := newestMedia(t, ctx)
 	if !file.Private() {
 		t.Fatalf("visibility=%q", file.Visibility)
@@ -288,7 +292,7 @@ func TestPrivateFilesAreServedOnlyThroughTheApp(t *testing.T) {
 		t.Fatal("a private file is kept unchanged on the private disk")
 	}
 
-	as.Get("/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/media").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.First("files.data", func(f *webtest.JSON) {
 			f.Equals("url", fileURL(file.ID)).Equals("visibility", "private").Missing("path").Etc()
 		}).Etc()
@@ -315,12 +319,12 @@ func TestPrivateFilesAreServedOnlyThroughTheApp(t *testing.T) {
 	client.NewBrowser().Get(fileURL(file.ID)).AssertRedirect("/login")
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
-	api.GetJSON("/api/v1/media").AssertOK().AssertJSONPath("data.0.url", "/api/v1"+fileURL(file.ID))
-	api.Get("/api/v1"+fileURL(file.ID)).AssertOK().AssertHeader("Content-Type", "image/png")
+	api.GetJSON("/api/v1/media").AssertOK().AssertJSONPath("data.0.url", apiFileURL(file.ID))
+	api.Get(apiFileURL(file.ID)).AssertOK().AssertHeader("Content-Type", "image/png")
 
-	as.Delete("/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/media")
+	as.Delete("/admin/media/" + strconv.FormatInt(file.ID, 10)).AssertRedirect("/admin/media")
 	as.Get(fileURL(file.ID)).AssertNotFound()
-	as.Post("/media/"+strconv.FormatInt(file.ID, 10)+"/restore", nil).AssertRedirect("/media?trash=1")
+	as.Post("/admin/media/"+strconv.FormatInt(file.ID, 10)+"/restore", nil).AssertRedirect("/admin/media?trash=1")
 	as.Get(fileURL(file.ID)).AssertOK()
 }
 
@@ -328,8 +332,8 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: photo(t)}).
+		AssertRedirect("/admin/media")
 	file := newestMedia(t, client.Context())
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
@@ -339,7 +343,7 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 		ID   int64  `json:"id"`
 		Body string `json:"body"`
 	}]()
-	if !strings.Contains(created.Body, "/api/v1"+fileURL(file.ID)) {
+	if !strings.Contains(created.Body, apiFileURL(file.ID)) {
 		t.Fatalf("API body should link the private file through the API, got %q", created.Body)
 	}
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
@@ -359,8 +363,8 @@ func TestShareLinksServeOneStampedCopy(t *testing.T) {
 	as := client.ActingAs(&admin)
 	turnViewerStampOn(t, ctx)
 	original := photo(t)
-	as.Upload("/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: original}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "plan.png", Content: original}).
+		AssertRedirect("/admin/media")
 	file := newestMedia(t, ctx)
 	sharedCopies := func() []media.MediaVariant {
 		t.Helper()
@@ -373,7 +377,7 @@ func TestShareLinksServeOneStampedCopy(t *testing.T) {
 	}
 	share := func() string {
 		t.Helper()
-		link, err := url.Parse(as.PostJSON("/media/"+strconv.FormatInt(file.ID, 10)+"/shares", map[string]any{"hours": 24}).
+		link, err := url.Parse(as.PostJSON("/admin/media/"+strconv.FormatInt(file.ID, 10)+"/shares", map[string]any{"hours": 24}).
 			AssertCreated().JSON[struct {
 			URL string `json:"url"`
 		}]().URL)
@@ -394,7 +398,7 @@ func TestShareLinksServeOneStampedCopy(t *testing.T) {
 	if got := client.Get(first).AssertOK().Body; got != viewed.Body || len(sharedCopies()) != 1 {
 		t.Fatalf("a second view serves the stored copy; %d copies", len(sharedCopies()))
 	}
-	as.GetJSON("/media?ids=" + strconv.FormatInt(file.ID, 10)).AssertOK().AssertJSONMissingPath("data.0.variants")
+	as.GetJSON("/admin/media?ids=" + strconv.FormatInt(file.ID, 10)).AssertOK().AssertJSONMissingPath("data.0.variants")
 
 	second := share()
 	client.Get(second).AssertOK()
@@ -406,7 +410,7 @@ func TestShareLinksServeOneStampedCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	as.DeleteJSON("/media-shares/" + strconv.FormatInt(revoked.ID, 10)).AssertNoContent()
+	as.DeleteJSON("/admin/media-shares/" + strconv.FormatInt(revoked.ID, 10)).AssertNoContent()
 	if len(sharedCopies()) != 0 {
 		t.Fatal("revoking a link drops the file's share copies")
 	}

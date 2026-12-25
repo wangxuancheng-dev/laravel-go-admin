@@ -28,14 +28,14 @@ func TestWorkspaceLimitsApplyToReviewedRequestsInWholeUnits(t *testing.T) {
 	}
 
 	limits := map[string]any{"currency": "cny", "scale": 100, "deposit_min": 10, "deposit_max": 9, "withdrawal_min": 5, "withdrawal_max": 8}
-	owner.PostJSON(tests.AcmeURL+"/wallet/limits", limits).AssertInvalid("deposit_max")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/limits", limits).AssertInvalid("deposit_max")
 	limits["deposit_max"] = 20
-	owner.PostJSON(tests.AcmeURL+"/wallet/limits", limits).AssertRedirect("/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/limits", limits).AssertRedirect("/admin/wallet")
 	for _, tc := range []struct {
 		path     string
 		min, max int
 	}{{"deposits", 10, 20}, {"withdrawals", 5, 8}} {
-		path := tests.AcmeURL + "/wallet/" + tc.path
+		path := tests.AcmeURL + "/admin/wallet/" + tc.path
 		payload := map[string]any{"currency": "CNY", "scale": 100, "reference": "Bank"}
 		for _, amount := range []int{tc.min - 1, tc.max + 1} {
 			payload["amount"] = amount
@@ -43,15 +43,15 @@ func TestWorkspaceLimitsApplyToReviewedRequestsInWholeUnits(t *testing.T) {
 		}
 		for _, amount := range []int{tc.min, tc.max} {
 			payload["amount"] = amount
-			owner.PostJSON(path, payload).AssertRedirect("/wallet")
+			owner.PostJSON(path, payload).AssertRedirect("/admin/wallet")
 		}
 	}
 	limits["deposit_max"] = 0
-	owner.PostJSON(tests.AcmeURL+"/wallet/limits", limits).AssertRedirect("/wallet")
-	owner.Get(tests.AcmeURL + "/wallet").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/limits", limits).AssertRedirect("/admin/wallet")
+	owner.Get(tests.AcmeURL + "/admin/wallet").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
 		p.Count("limits", 1).Equals("limits.0.deposit_max", 0)
 	})
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", map[string]any{"currency": "CNY", "scale": 100, "amount": 40}).AssertRedirect("/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", map[string]any{"currency": "CNY", "scale": 100, "amount": 40}).AssertRedirect("/admin/wallet")
 }
 
 func TestWalletViewDoesNotGrantAccountOrLimitManagement(t *testing.T) {
@@ -59,13 +59,13 @@ func TestWalletViewDoesNotGrantAccountOrLimitManagement(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "wallet.view")
 	as := client.ActingAs(&viewer)
-	as.Get("/wallet").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
+	as.Get("/admin/wallet").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
 		p.Missing("payout_accounts").Missing("limits")
 	})
-	as.PostJSON("/wallet/limits", map[string]any{}).AssertForbidden()
-	as.PostJSON("/wallet/accounts", map[string]any{}).AssertForbidden()
-	as.PutJSON("/wallet/accounts/1", map[string]any{}).AssertForbidden()
-	as.Delete("/wallet/accounts/1").AssertForbidden()
+	as.PostJSON("/admin/wallet/limits", map[string]any{}).AssertForbidden()
+	as.PostJSON("/admin/wallet/accounts", map[string]any{}).AssertForbidden()
+	as.PutJSON("/admin/wallet/accounts/1", map[string]any{}).AssertForbidden()
+	as.Delete("/admin/wallet/accounts/1").AssertForbidden()
 }
 
 func TestWithdrawalSnapshotsSavedReceivingAccount(t *testing.T) {
@@ -80,27 +80,27 @@ func TestWithdrawalSnapshotsSavedReceivingAccount(t *testing.T) {
 	if _, err := wallet.Credit(ctx, wallet.Posting{Currency: "VND", Scale: 1, Amount: 10000, Key: "seed"}); err != nil {
 		t.Fatal(err)
 	}
-	accountPath := tests.AcmeURL + "/wallet/accounts"
+	accountPath := tests.AcmeURL + "/admin/wallet/accounts"
 	f := map[string]any{"label": "Payroll", "bank_code": "VN_VCB", "currency": "VND", "account_name": "Owner", "account_no": "00000123", "is_default": true}
-	owner.PostJSON(accountPath, f).AssertRedirect("/wallet")
+	owner.PostJSON(accountPath, f).AssertRedirect("/admin/wallet")
 	account, err := model.Query[wallet.PayoutAccount]().First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	withdraw := map[string]any{"currency": "VND", "scale": 1, "amount": 10, "payout_account_id": account.ID}
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", withdraw).AssertRedirect("/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", withdraw).AssertRedirect("/admin/wallet")
 
 	f["label"], f["account_no"] = "Second", "999"
-	owner.PostJSON(accountPath, f).AssertRedirect("/wallet")
+	owner.PostJSON(accountPath, f).AssertRedirect("/admin/wallet")
 	original, err := model.Find[wallet.PayoutAccount](ctx, account.ID)
 	if err != nil || original.IsDefault {
 		t.Fatalf("old default: %#v, %v", original, err)
 	}
 	path := fmt.Sprintf("%s/%d", accountPath, account.ID)
 	f["account_no"], f["is_default"] = "1000", false
-	owner.PutJSON(path, f).AssertRedirect("/wallet")
-	owner.Delete(path).AssertRedirect("/wallet")
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", withdraw).AssertInvalid("payout_account_id")
+	owner.PutJSON(path, f).AssertRedirect("/admin/wallet")
+	owner.Delete(path).AssertRedirect("/admin/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", withdraw).AssertInvalid("payout_account_id")
 	row, err := model.Query[wallet.WithdrawalRequest]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -119,19 +119,19 @@ func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := tests.AcmeOwner(t, client)
-	owner.Upload(tests.AcmeURL+"/media", url.Values{"source": {"wallet_deposit"}, "visibility": {"private"}}, webtest.File{Field: "file", Name: "receipt.pdf", Content: []byte("%PDF-1.4\nproof evidence")}).AssertRedirect("/media")
+	owner.Upload(tests.AcmeURL+"/admin/media", url.Values{"source": {"wallet_deposit"}, "visibility": {"private"}}, webtest.File{Field: "file", Name: "receipt.pdf", Content: []byte("%PDF-1.4\nproof evidence")}).AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	form := map[string]any{"currency": "USDT-TRC20", "scale": 1000000, "amount": 2, "proof_media_id": file.ID}
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", form).AssertInvalid("tx_hash")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertInvalid("tx_hash")
 	form["tx_hash"], form["proof_media_id"] = "hash-123", file.ID+1
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", form).AssertInvalid("proof_media_id")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertInvalid("proof_media_id")
 	client.AssertDatabaseCount("wallet_deposit_requests", 0)
 	form["proof_media_id"] = file.ID
-	owner.PostJSON(tests.AcmeURL+"/wallet/deposits", form).AssertRedirect("/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertRedirect("/admin/wallet")
 	deposit, err := model.Query[wallet.DepositRequest]().First(client.Context())
 	if err != nil || deposit.TxHash != "hash-123" || deposit.ProofMediaID == nil || *deposit.ProofMediaID != file.ID {
 		t.Fatalf("deposit: %#v, %v", deposit, err)
@@ -141,9 +141,9 @@ func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
 	ops.Get(fmt.Sprintf("%s/proof/%d", path, file.ID+1)).AssertNotFound()
 	ops.Get(fmt.Sprintf("%s/proof/%d", path, file.ID)).AssertOK().AssertSee("proof evidence")
 	ops.PostJSON(path+"/approval", map[string]any{}).AssertRedirect("/platform/wallet/deposits")
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", form).AssertInvalid("address")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", form).AssertInvalid("address")
 	form["address"] = "wallet-address"
-	owner.PostJSON(tests.AcmeURL+"/wallet/withdrawals", form).AssertRedirect("/wallet")
+	owner.PostJSON(tests.AcmeURL+"/admin/wallet/withdrawals", form).AssertRedirect("/admin/wallet")
 	withdrawal, err := model.Query[wallet.WithdrawalRequest]().First(client.Context())
 	if err != nil || withdrawal.Address != "wallet-address" || withdrawal.ProofMediaID == nil || *withdrawal.ProofMediaID != file.ID {
 		t.Fatalf("withdrawal: %#v, %v", withdrawal, err)

@@ -97,22 +97,22 @@ func TestTenantSelfServiceCustomDomainsAndCNAMEVerification(t *testing.T) {
 	tenantClient.PostJSON(tenantURL+"/login", map[string]any{
 		"email":    "owner@beta.test",
 		"password": "BetaSecret1",
-	}).AssertRedirect(tenantURL + "/dashboard")
+	}).AssertRedirect(tenantURL + "/admin/dashboard")
 
 	// Free plan does not have custom_domains feature.
-	tenantClient.Get(tenantURL + "/domains").AssertForbidden()
+	tenantClient.Get(tenantURL + "/admin/domains").AssertForbidden()
 
 	// Upgrade to pro plan (limit: 3 custom domains).
 	if err := features.ChangePlan(client.Context(), &tenant, "pro"); err != nil {
 		t.Fatalf("upgrade plan: %v", err)
 	}
 
-	tenantClient.Get(tenantURL + "/domains").AssertOK().AssertInertia("domains/Index")
+	tenantClient.Get(tenantURL + "/admin/domains").AssertOK().AssertInertia("domains/Index")
 
 	// Add first domain.
-	tenantClient.PostJSON(tenantURL+"/domains", map[string]any{
+	tenantClient.PostJSON(tenantURL+"/admin/domains", map[string]any{
 		"host": "app.beta.example",
-	}).AssertRedirect(tenantURL + "/domains")
+	}).AssertRedirect(tenantURL + "/admin/domains")
 
 	domain, err := model.Query[models.TenantDomain]().Where("host", "=", "app.beta.example").First(client.Context())
 	if err != nil {
@@ -133,8 +133,8 @@ func TestTenantSelfServiceCustomDomainsAndCNAMEVerification(t *testing.T) {
 	)
 	defer restore()
 
-	tenantClient.Post(fmt.Sprintf("%s/domains/%d/verify", tenantURL, domain.ID), nil).
-		AssertRedirect(tenantURL + "/domains")
+	tenantClient.Post(fmt.Sprintf("%s/admin/domains/%d/verify", tenantURL, domain.ID), nil).
+		AssertRedirect(tenantURL + "/admin/domains")
 
 	domain, err = model.Query[models.TenantDomain]().Find(client.Context(), domain.ID)
 	if err != nil || !domain.IsVerified() {
@@ -142,16 +142,16 @@ func TestTenantSelfServiceCustomDomainsAndCNAMEVerification(t *testing.T) {
 	}
 
 	// Set primary.
-	tenantClient.Post(fmt.Sprintf("%s/domains/%d/primary", tenantURL, domain.ID), nil).
-		AssertRedirect(tenantURL + "/domains")
+	tenantClient.Post(fmt.Sprintf("%s/admin/domains/%d/primary", tenantURL, domain.ID), nil).
+		AssertRedirect(tenantURL + "/admin/domains")
 
 	// Add 2 more to reach pro limit of 3, then 4th should fail validation.
-	tenantClient.PostJSON(tenantURL+"/domains", map[string]any{"host": "two.beta.example"}).AssertRedirect(tenantURL + "/domains")
-	tenantClient.PostJSON(tenantURL+"/domains", map[string]any{"host": "three.beta.example"}).AssertRedirect(tenantURL + "/domains")
-	tenantClient.PostJSON(tenantURL+"/domains", map[string]any{"host": "four.beta.example"}).AssertInvalid("host")
+	tenantClient.PostJSON(tenantURL+"/admin/domains", map[string]any{"host": "two.beta.example"}).AssertRedirect(tenantURL + "/admin/domains")
+	tenantClient.PostJSON(tenantURL+"/admin/domains", map[string]any{"host": "three.beta.example"}).AssertRedirect(tenantURL + "/admin/domains")
+	tenantClient.PostJSON(tenantURL+"/admin/domains", map[string]any{"host": "four.beta.example"}).AssertInvalid("host")
 
 	// Delete one domain.
-	tenantClient.Delete(fmt.Sprintf("%s/domains/%d", tenantURL, domain.ID)).AssertRedirect(tenantURL + "/domains")
+	tenantClient.Delete(fmt.Sprintf("%s/admin/domains/%d", tenantURL, domain.ID)).AssertRedirect(tenantURL + "/admin/domains")
 	exists, err := model.Query[models.TenantDomain]().Where("id", "=", domain.ID).Exists(client.Context())
 	if err != nil || exists {
 		t.Fatalf("expected domain to be deleted, exists=%v err=%v", exists, err)

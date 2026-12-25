@@ -22,7 +22,7 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 	emails := mailtest.New(client)
 	as := client.ActingAs(&admin)
 
-	as.WithCookie("locale", "zh").Get("/dashboard").AssertOK()
+	as.WithCookie("locale", "zh").Get("/admin/dashboard").AssertOK()
 	client.AssertDatabaseHas("users", db.Values{"id": admin.ID, "locale": "zh"})
 
 	err := actions.NotifyUser(client.Context(), admin.ID, notifications.Notice{
@@ -32,20 +32,20 @@ func TestNotificationsReachEachUserInTheirLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := queuedTitled(emails, "欢迎")
-	if len(sent) != 1 || !strings.Contains(sent[0].HTML, `href="http://localhost/profile"`) ||
-		!strings.Contains(sent[0].Text, "查看详情") || !strings.Contains(sent[0].HTML, `href="http://localhost/notifications/preferences"`) {
+	if len(sent) != 1 || !strings.Contains(sent[0].HTML, `href="http://localhost/admin/profile"`) ||
+		!strings.Contains(sent[0].Text, "查看详情") || !strings.Contains(sent[0].HTML, `href="http://localhost/admin/notifications/preferences"`) {
 		t.Fatalf("want one queued mail in the user's language linking to the console, got %+v", sent)
 	}
 
 	type list struct {
 		Data []actions.NotificationItem `json:"data"`
 	}
-	zh := as.WithCookie("locale", "zh").GetJSON("/notifications").AssertOK().JSON[list]()
+	zh := as.WithCookie("locale", "zh").GetJSON("/admin/notifications").AssertOK().JSON[list]()
 	if len(zh.Data) != 1 || zh.Data[0].Title != "欢迎" || zh.Data[0].Body != "你的账户已就绪。" {
 		t.Fatalf("zh reader got %+v", zh.Data)
 	}
-	as.PutJSON("/profile/preferences", map[string]any{"locale": "en"}).AssertNoContent()
-	en := as.GetJSON("/notifications").AssertOK().JSON[list]()
+	as.PutJSON("/admin/profile/preferences", map[string]any{"locale": "en"}).AssertNoContent()
+	en := as.GetJSON("/admin/notifications").AssertOK().JSON[list]()
 	if len(en.Data) != 1 || en.Data[0].Title != "Welcome" {
 		t.Fatalf("en reader got %+v", en.Data)
 	}

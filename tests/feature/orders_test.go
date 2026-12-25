@@ -228,28 +228,28 @@ func TestAdminListsAndCancelsOrders(t *testing.T) {
 	}).AssertOK()
 
 	as := client.ActingAs(&admin)
-	as.Get("/orders").AssertOK().
+	as.Get("/admin/orders").AssertOK().
 		AssertInertia("admin/orders/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("orders.data", 2) })
-	as.Get("/orders?status=paid").AssertOK().
+	as.Get("/admin/orders?status=paid").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("orders.data", 1) }).
 		AssertProp("orders.data.0.number", paidOrder.Order.Number)
-	as.Get("/orders?q="+pending.Order.Number[:8]).AssertOK().
+	as.Get("/admin/orders?q="+pending.Order.Number[:8]).AssertOK().
 		AssertProp("orders.data.0.number", pending.Order.Number)
 
 	open := byNumber(pending.Order.Number)
-	as.Post("/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
+	as.Post("/admin/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertRedirect("/admin/orders")
 	client.AssertDatabaseHas("orders", db.Values{"id": open.ID, "status": "cancelled"})
 
-	as.Post("/orders/"+strconv.FormatInt(toPay.ID, 10)+"/cancel", nil).AssertRedirect("/orders")
+	as.Post("/admin/orders/"+strconv.FormatInt(toPay.ID, 10)+"/cancel", nil).AssertRedirect("/admin/orders")
 	client.AssertDatabaseHas("orders", db.Values{"id": toPay.ID, "status": "paid"})
 
 	viewer := userWith(t, client, "viewer@example.com", "orders.view")
-	client.ActingAs(&viewer).Get("/orders").AssertOK()
-	client.ActingAs(&viewer).Post("/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertForbidden()
+	client.ActingAs(&viewer).Get("/admin/orders").AssertOK()
+	client.ActingAs(&viewer).Post("/admin/orders/"+strconv.FormatInt(open.ID, 10)+"/cancel", nil).AssertForbidden()
 
 	other := userWith(t, client, "other@example.com", "articles.view")
-	client.ActingAs(&other).Get("/orders").AssertForbidden()
+	client.ActingAs(&other).Get("/admin/orders").AssertForbidden()
 }
 
 func TestAdminOrdersPageByCursorAndCountTheirFilter(t *testing.T) {
@@ -267,12 +267,12 @@ func TestAdminOrdersPageByCursorAndCountTheirFilter(t *testing.T) {
 	}
 	as := client.ActingAs(&admin)
 
-	as.Get("/orders").AssertOK().AssertDeferred("total").
+	as.Get("/admin/orders").AssertOK().AssertDeferred("total").
 		LoadDeferredProps().AssertProp("total", 40)
-	as.Get("/orders?status=pending&q=T001").AssertOK().
+	as.Get("/admin/orders?status=pending&q=T001").AssertOK().
 		LoadDeferredProps().AssertProp("total", 5)
 
-	first := as.Get("/orders?status=paid").AssertOK().
+	first := as.Get("/admin/orders?status=paid").AssertOK().
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("orders.data", 15)
 			props.Missing("orders.total")
@@ -294,13 +294,13 @@ func TestAdminOrdersPageByCursorAndCountTheirFilter(t *testing.T) {
 	// The browser keeps the first page's count under a key for its filters:
 	// later pages reuse it, while the first page and other filters count again.
 	const kept = "orders.total?status=paid"
-	if !counts(t, as, "/orders?status=paid", kept) {
+	if !counts(t, as, "/admin/orders?status=paid", kept) {
 		t.Error("the first page reused a kept count")
 	}
 	if counts(t, as, next, kept) {
 		t.Error("a later page counted again although the browser kept the count")
 	}
-	if !counts(t, as, "/orders?status=pending", kept) {
+	if !counts(t, as, "/admin/orders?status=pending", kept) {
 		t.Error("another filter reused the count kept for status=paid")
 	}
 }

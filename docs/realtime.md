@@ -1,7 +1,7 @@
 # Realtime (Reverb)
 
 Broadcasting is part of the framework, so there is no plugin to install. The
-notification bell keeps using its server-sent stream (`/notifications/stream`)
+notification bell keeps using its server-sent stream (`/admin/notifications/stream`)
 whichever connection is set.
 
 ## CSV export / import progress

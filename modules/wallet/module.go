@@ -38,8 +38,8 @@ var Module = module.Module{
 			{Slug: "wallet.manage", Name: "Adjust tenant wallets", Group: "Billing"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Deposit requests", Href: "/platform/wallet/deposits", Icon: "Wallet", Permission: "wallet.view", Section: "Billing", Order: 716},
-			{Title: "Withdrawal requests", Href: "/platform/wallet/withdrawals", Icon: "Wallet", Permission: "wallet.view", Section: "Billing", Order: 717},
+			{Title: "Deposit requests", Href: "/wallet/deposits", Icon: "Wallet", Permission: "wallet.view", Section: "Billing", Order: 716},
+			{Title: "Withdrawal requests", Href: "/wallet/withdrawals", Icon: "Wallet", Permission: "wallet.view", Section: "Billing", Order: 717},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_130000_create_wallet_deposit_requests_table", Run: createDepositRequestsTable},
@@ -66,17 +66,17 @@ func tenantRoutes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "wallet.view"}).Group(func(route *routing.Router) {
-		route.Get("/platform/tenants/{tenant}/wallet", TenantShow).Name("platform.tenants.wallet.show")
-		route.Get("/platform/wallet/deposits", DepositIndex).Name("platform.wallet.deposits.index")
-		route.Get("/platform/wallet/withdrawals", WithdrawalIndex).Name("platform.wallet.withdrawals.index")
-		route.Get("/platform/wallet/deposits/{deposit}/proof/{mediaFile}", DepositProof).Name("platform.wallet.deposits.proof")
-		route.Get("/platform/wallet/withdrawals/{withdrawal}/proof/{mediaFile}", WithdrawalProof).Name("platform.wallet.withdrawals.proof")
+		route.Get("/tenants/{tenant}/wallet", TenantShow).Name("platform.tenants.wallet.show")
+		route.Get("/wallet/deposits", DepositIndex).Name("platform.wallet.deposits.index")
+		route.Get("/wallet/withdrawals", WithdrawalIndex).Name("platform.wallet.withdrawals.index")
+		route.Get("/wallet/deposits/{deposit}/proof/{mediaFile}", DepositProof).Name("platform.wallet.deposits.proof")
+		route.Get("/wallet/withdrawals/{withdrawal}/proof/{mediaFile}", WithdrawalProof).Name("platform.wallet.withdrawals.proof")
 	})
 	route.Middleware(authz.Permission{Slug: "wallet.manage"}).Group(func(route *routing.Router) {
-		route.Post("/platform/tenants/{tenant}/wallet/adjustments", TenantAdjustStore).Name("platform.tenants.wallet.adjustments.store")
-		route.Post("/platform/wallet/deposits/{deposit}/approval", DepositApproveStore).Name("platform.wallet.deposits.approval.store")
-		route.Post("/platform/wallet/deposits/{deposit}/rejection", DepositRejectStore).Name("platform.wallet.deposits.rejection.store")
-		route.Post("/platform/wallet/withdrawals/{withdrawal}/approval", WithdrawalApproveStore).Name("platform.wallet.withdrawals.approval.store")
-		route.Post("/platform/wallet/withdrawals/{withdrawal}/rejection", WithdrawalRejectStore).Name("platform.wallet.withdrawals.rejection.store")
+		route.Post("/tenants/{tenant}/wallet/adjustments", TenantAdjustStore).Name("platform.tenants.wallet.adjustments.store")
+		route.Post("/wallet/deposits/{deposit}/approval", DepositApproveStore).Name("platform.wallet.deposits.approval.store")
+		route.Post("/wallet/deposits/{deposit}/rejection", DepositRejectStore).Name("platform.wallet.deposits.rejection.store")
+		route.Post("/wallet/withdrawals/{withdrawal}/approval", WithdrawalApproveStore).Name("platform.wallet.withdrawals.approval.store")
+		route.Post("/wallet/withdrawals/{withdrawal}/rejection", WithdrawalRejectStore).Name("platform.wallet.withdrawals.rejection.store")
 	})
 }

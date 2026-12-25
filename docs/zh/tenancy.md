@@ -4,7 +4,7 @@
 
 关闭租户（默认）时默认库即唯一租户，仅租户控制台响应。开启租户时默认库成为平台库：存 `tenants`、`tenant_domains`、`tenant_operations`、队列表与平台运营方。
 
-平台运营方是平台库的 `users`。同一套用户、角色与操作日志页面挂在 `/platform` 下，用平台范围权限与角色（`admin`、`viewer`），运营方与租户用户永不共用表。用下列命令创建首位运营方：
+平台运营方是平台库的 `users`。同一套用户、角色与操作日志页面挂在 `/platform` 下（租户的在 `/admin` 下），用平台范围权限与角色（`admin`、`viewer`），运营方与租户用户永不共用表。用下列命令创建首位运营方：
 
 ```powershell
 laravel admin:create --name Ops --email ops@example.com   # 会提示输入密码
@@ -222,7 +222,7 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
 
 ## 自定义域名与自动 HTTPS
 
-启用 `custom_domains` 套餐特性的租户（默认：`pro` 与 `enterprise`，受 `custom_domains` 套餐限制）可在 `/domains` 附加自定义域名（需 `domains.manage`）。
+启用 `custom_domains` 套餐特性的租户（默认：`pro` 与 `enterprise`，受 `custom_domains` 套餐限制）可在 `/admin/domains` 附加自定义域名（需 `domains.manage`）。
 
 1. **所有权验证**：
    - 自助域名以 `pending` 起步，随机 `verification_token`（`verify=<hex>`）。未验证域名被主机路由拒绝（`404`）。

@@ -78,7 +78,7 @@ func TestPlatformCanUpdateTenantPlanAndImpersonate(t *testing.T) {
 	}
 	browser := client.NewBrowser()
 	browser.Get(link.URL).AssertOK().AssertInertia("auth/Impersonate")
-	browser.Post(link.URL, nil).AssertRedirect(acmeURL + "/dashboard")
+	browser.Post(link.URL, nil).AssertRedirect(acmeURL + "/admin/dashboard")
 
 	platform.Post(path+"/operations", url.Values{"kind": {models.OperationBackup}}).
 		AssertRedirect(path)
@@ -418,20 +418,20 @@ func TestArticlesFeatureGatesAccessAndUsageFollowsTheAPI(t *testing.T) {
 
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.Get(acmeURL + "/articles").AssertForbidden()
-	acme.Get(acmeURL + "/usage").AssertOK()
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Get(acmeURL + "/admin/articles").AssertForbidden()
+	acme.Get(acmeURL + "/admin/usage").AssertOK()
 
 	sawAPI, sawArticles, sawUsage := false, false, false
-	acme.Get(acmeURL + "/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	acme.Get(acmeURL + "/admin/dashboard").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Each("menus", func(item *webtest.JSON) {
 			item.Where("href", func(href string) bool {
 				switch href {
-				case "/api-tokens":
+				case "/admin/api-tokens":
 					sawAPI = true
-				case "/articles":
+				case "/admin/articles":
 					sawArticles = true
-				case "/usage":
+				case "/admin/usage":
 					sawUsage = true
 				}
 				return true
@@ -462,8 +462,8 @@ func TestPasskeysUseTheTenantHost(t *testing.T) {
 
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.PostJSON(acmeURL+"/profile/passkeys/options", map[string]any{"current_password": "AcmeSecret1"}).
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.PostJSON(acmeURL+"/admin/profile/passkeys/options", map[string]any{"current_password": "AcmeSecret1"}).
 		AssertOK().
 		AssertJSONPath("publicKey.rp.id", "acme.tenants.test")
 }
@@ -552,16 +552,16 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 	provisionAcme(t, client)
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
-	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/billing/checkout", url.Values{"plan": {"enterprise"}}).
+	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"enterprise"}}).
 		AssertStatus(http.StatusConflict).
 		AssertHeader("X-Inertia-Location", "https://stripe.test/session")
 	sent := stripe["/v1/checkout/sessions"]
 	if sent.Get("line_items[0][price]") != "price_enterprise" {
 		t.Fatalf("price=%q", sent.Get("line_items[0][price]"))
 	}
-	if sent.Get("success_url") != acmeURL+"/billing?status=success" || sent.Get("cancel_url") != acmeURL+"/billing" {
+	if sent.Get("success_url") != acmeURL+"/admin/billing?status=success" || sent.Get("cancel_url") != acmeURL+"/admin/billing" {
 		t.Fatalf("return urls: success=%q cancel=%q", sent.Get("success_url"), sent.Get("cancel_url"))
 	}
 	if sent.Get("metadata[tenant_code]") != "acme" || sent.Get("subscription_data[metadata][tenant_code]") != "acme" {
@@ -571,7 +571,7 @@ func TestStripeCheckoutSendsTheBrowserToStripeAndBackToBilling(t *testing.T) {
 		t.Fatalf("plan metadata missing: %v", sent)
 	}
 
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).
 		AssertRedirect("https://stripe.test/session")
 }
 
@@ -590,8 +590,8 @@ func TestStripeCheckoutRefusesASecondSubscription(t *testing.T) {
 	}
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"pro"}}).AssertInvalid("plan")
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"pro"}}).AssertInvalid("plan")
 }
 
 func TestStaleStripeSubscriptionEventsAreIgnored(t *testing.T) {
@@ -693,13 +693,13 @@ func TestStripePortalReturnsToBilling(t *testing.T) {
 	}
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(acmeURL + "/dashboard")
+		AssertRedirect(acmeURL + "/admin/dashboard")
 
-	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/billing/portal", nil).
+	acme.WithHeader("X-Inertia", "true").Post(acmeURL+"/admin/billing/portal", nil).
 		AssertStatus(http.StatusConflict).
 		AssertHeader("X-Inertia-Location", "https://stripe.test/session")
 	sent := stripe["/v1/billing_portal/sessions"]
-	if sent.Get("customer") != "cus_1" || sent.Get("return_url") != acmeURL+"/billing" {
+	if sent.Get("customer") != "cus_1" || sent.Get("return_url") != acmeURL+"/admin/billing" {
 		t.Fatalf("portal request: %v", sent)
 	}
 }

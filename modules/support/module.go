@@ -85,7 +85,7 @@ var Module = module.Module{
 			{Slug: PermReply, Name: "Manage support chats", Group: "Support"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", When: canUseDesk, Section: "Tenants", Order: 214},
+			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Section: "Tenants", Order: 214},
 		},
 		Routes:        platformRoutes,
 		Notifications: []string{NotifyAssigned, NotifyQueued, NotifyMessage},
@@ -93,11 +93,11 @@ var Module = module.Module{
 }
 
 func platformRoutes(route *routing.Router) {
-	deskRoutes(route, "/platform", "platform.", PermReply)
+	deskRoutes(route, "platform.", PermReply)
 }
 
 func tenantRoutes(route *routing.Router) {
-	deskRoutes(route, "", "", PermTenantReply)
+	deskRoutes(route, "", PermTenantReply)
 	route.Middleware(authz.Permission{Slug: PermContact}).Group(func(route *routing.Router) {
 		route.Get("/help", HelpShow).Name("support.help.show")
 		route.Get("/help/files/{message}", HelpFileShow).Name("support.help.files.show")
@@ -116,36 +116,36 @@ func tenantRoutes(route *routing.Router) {
 }
 
 // deskRoutes registers a console's agents' desk, and the stats and support
-// settings for those who run it, under its path and route name prefixes.
-func deskRoutes(route *routing.Router, path, name, manage string) {
+// settings for those who run it, under its route name prefix.
+func deskRoutes(route *routing.Router, name, manage string) {
 	route = route.Middleware(features.Require{Flag: Feature})
 	route.Middleware(deskAccess{}).Group(func(route *routing.Router) {
-		route.Get(path+"/support/chats", Index).Name(name + "support.chats.index")
-		route.Put(path+"/support/status", StatusUpdate).Name(name + "support.status.update")
-		route.Get(path+"/support/chats/{conversation}", Show).Name(name + "support.chats.show")
-		route.Get(path+"/support/chats/{conversation}/messages", MessageIndex).Name(name + "support.chats.messages.index")
-		route.Post(path+"/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
-		route.Get(path+"/support/chats/{conversation}/messages/{message}/edits", MessageEditIndex).Name(name + "support.chats.messages.edits.index")
-		route.Put(path+"/support/chats/{conversation}/messages/{message}", MessageUpdate).Name(name + "support.chats.messages.update")
-		route.Delete(path+"/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
-		route.Post(path+"/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
-		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
-		route.Put(path+"/support/chats/{conversation}/tag", TagUpdate).Name(name + "support.chats.tag.update")
-		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
-		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
-		route.Post(path+"/support/chats/{conversation}/block", BlockStore).Name(name + "support.chats.block.store")
-		route.Get(path+"/support/chats/{conversation}/files/{message}", FileShow).Name(name + "support.chats.files.show")
-		route.Post(path+"/support/replies", QuickReplyStore).Name(name + "support.replies.store")
-		route.Put(path+"/support/replies/{reply}", QuickReplyUpdate).Name(name + "support.replies.update")
-		route.Delete(path+"/support/replies/{reply}", QuickReplyDestroy).Name(name + "support.replies.destroy")
+		route.Get("/support/chats", Index).Name(name + "support.chats.index")
+		route.Put("/support/status", StatusUpdate).Name(name + "support.status.update")
+		route.Get("/support/chats/{conversation}", Show).Name(name + "support.chats.show")
+		route.Get("/support/chats/{conversation}/messages", MessageIndex).Name(name + "support.chats.messages.index")
+		route.Post("/support/chats/{conversation}/messages", MessageStore).Name(name + "support.chats.messages.store")
+		route.Get("/support/chats/{conversation}/messages/{message}/edits", MessageEditIndex).Name(name + "support.chats.messages.edits.index")
+		route.Put("/support/chats/{conversation}/messages/{message}", MessageUpdate).Name(name + "support.chats.messages.update")
+		route.Delete("/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
+		route.Post("/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
+		route.Post("/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
+		route.Put("/support/chats/{conversation}/tag", TagUpdate).Name(name + "support.chats.tag.update")
+		route.Put("/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
+		route.Delete("/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
+		route.Post("/support/chats/{conversation}/block", BlockStore).Name(name + "support.chats.block.store")
+		route.Get("/support/chats/{conversation}/files/{message}", FileShow).Name(name + "support.chats.files.show")
+		route.Post("/support/replies", QuickReplyStore).Name(name + "support.replies.store")
+		route.Put("/support/replies/{reply}", QuickReplyUpdate).Name(name + "support.replies.update")
+		route.Delete("/support/replies/{reply}", QuickReplyDestroy).Name(name + "support.replies.destroy")
 	})
 	route.Middleware(authz.Permission{Slug: manage}).
-		Get(path+"/support/stats", StatsIndex).Name(name + "support.stats.index")
+		Get("/support/stats", StatsIndex).Name(name + "support.stats.index")
 	route.Middleware(authz.Permission{Slug: "settings.view"}).
-		Get(path+"/support/settings", SettingsEdit).Name(name + "support.settings.edit")
+		Get("/support/settings", SettingsEdit).Name(name + "support.settings.edit")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put(path+"/support/settings", SettingsUpdate).Name(name + "support.settings.update")
-		route.Delete(path+"/support/blocks/{block}", BlockDestroy).Name(name + "support.blocks.destroy")
+		route.Put("/support/settings", SettingsUpdate).Name(name + "support.settings.update")
+		route.Delete("/support/blocks/{block}", BlockDestroy).Name(name + "support.blocks.destroy")
 	})
 }
 

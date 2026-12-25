@@ -78,7 +78,7 @@ func TestTheLoginPageOffersOIDCWithCustomLabelOnceConfigured(t *testing.T) {
 	}
 
 	with, admin := tests.Seeded(t, "admin@example.com")
-	useOIDCApp(t, with.ActingAs(&admin), "")
+	useOIDCApp(t, with.ActingAs(&admin), "/admin")
 	page := with.Get("/login").AssertOK()
 	if got := page.Prop[[]string]("social_providers"); !slices.Contains(got, "oidc") {
 		t.Fatalf("offers %v, want oidc", got)
@@ -91,7 +91,7 @@ func TestTheLoginPageOffersOIDCWithCustomLabelOnceConfigured(t *testing.T) {
 func TestOIDCLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 	allowTestOIDCHosts(t)
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useOIDCApp(t, client.ActingAs(&admin), "")
+	useOIDCApp(t, client.ActingAs(&admin), "/admin")
 	api := fakeOIDC(client, "admin@example.com", true)
 	browser := client.NewBrowser()
 
@@ -100,7 +100,7 @@ func TestOIDCLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 	if authorize.Get("client_id") != "oidc_acme" || authorize.Get("code_challenge_method") != "S256" {
 		t.Fatalf("authorized with %v, want client_id=oidc_acme and S256 PKCE", authorize)
 	}
-	res.AssertRedirect("/dashboard").AssertCookieMissing("remember_web")
+	res.AssertRedirect("/admin/dashboard").AssertCookieMissing("remember_web")
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		form, _ := url.ParseQuery(string(req.Body))
 		return strings.Contains(req.URL, "/oauth2/v1/token") && form.Get("client_secret") == "acme-oidc-secret"
@@ -111,14 +111,14 @@ func TestOIDCLoginLinksTheAccountWithTheVerifiedEmail(t *testing.T) {
 func TestOIDCLoginRefusesUnverifiedEmail(t *testing.T) {
 	allowTestOIDCHosts(t)
 	client, admin := tests.Seeded(t, "admin@example.com")
-	useOIDCApp(t, client.ActingAs(&admin), "")
+	useOIDCApp(t, client.ActingAs(&admin), "/admin")
 	fakeOIDC(client, "admin@example.com", false)
 	browser := client.NewBrowser()
 
 	res, _ := oidcLogin(t, browser, "")
 
 	res.AssertRedirect("/login")
-	browser.Get("/dashboard").AssertRedirect("/login")
+	browser.Get("/admin/dashboard").AssertRedirect("/login")
 	client.AssertDatabaseMissing("users", db.Values{"id": admin.ID, "provider": "oidc"})
 }
 
@@ -129,7 +129,7 @@ func TestAdminSavesOIDCWithEncryptedSecretAndDiscovery(t *testing.T) {
 	fakeOIDC(client, "admin@example.com", true)
 
 	// Discovery endpoint returns parsed endpoints.
-	discRes := browser.PostJSON("/login-security/oidc/discover", map[string]string{
+	discRes := browser.PostJSON("/admin/login-security/oidc/discover", map[string]string{
 		"issuer": "https://idp.example.test",
 	}).AssertOK()
 	var doc map[string]string
@@ -141,29 +141,29 @@ func TestAdminSavesOIDCWithEncryptedSecretAndDiscovery(t *testing.T) {
 	}
 
 	// SSRF: non-https and loopback URLs are rejected.
-	browser.PostJSON("/login-security/oidc/discover", map[string]string{
+	browser.PostJSON("/admin/login-security/oidc/discover", map[string]string{
 		"issuer": "http://127.0.0.1:8080",
 	}).AssertInvalid("issuer")
-	browser.PostJSON("/login-security/oidc/discover", map[string]string{
+	browser.PostJSON("/admin/login-security/oidc/discover", map[string]string{
 		"issuer": "https://127.0.0.1:8443",
 	}).AssertInvalid("issuer")
 
 	// Missing secret is rejected.
-	browser.Put("/login-security/oidc", url.Values{
+	browser.Put("/admin/login-security/oidc", url.Values{
 		"issuer":    {"https://idp.example.test"},
 		"client_id": {"oidc_acme"},
 	}).AssertInvalid("client_secret")
 
 	// Saving with issuer + client_id + client_secret auto-fills endpoints via discovery.
-	browser.Put("/login-security/oidc", url.Values{
+	browser.Put("/admin/login-security/oidc", url.Values{
 		"display_name":  {"Okta"},
 		"issuer":        {"https://idp.example.test"},
 		"client_id":     {"oidc_acme"},
 		"client_secret": {"acme-oidc-secret"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 
 	client.AssertDatabaseMissing("settings", db.Values{"key": oidc.KeyClientSecret, "value": "acme-oidc-secret"})
-	page := browser.Get("/login-security").AssertOK()
+	page := browser.Get("/admin/login-security").AssertOK()
 	login := tests.Section(t, page, "oidc")["login"].(map[string]any)
 	if login["client_id"] != "oidc_acme" || login["has_secret"] != true || login["authorize_url"] != "https://idp.example.test/oauth2/v1/authorize" {
 		t.Fatalf("login = %v", login)
@@ -173,14 +173,14 @@ func TestAdminSavesOIDCWithEncryptedSecretAndDiscovery(t *testing.T) {
 	}
 
 	// Saving again without client_secret keeps the existing secret.
-	browser.Put("/login-security/oidc", url.Values{
+	browser.Put("/admin/login-security/oidc", url.Values{
 		"display_name":  {"Okta"},
 		"issuer":        {"https://idp.example.test"},
 		"authorize_url": {"https://idp.example.test/oauth2/v1/authorize"},
 		"token_url":     {"https://idp.example.test/oauth2/v1/token"},
 		"userinfo_url":  {"https://idp.example.test/oauth2/v1/userinfo"},
 		"client_id":     {"oidc_acme"},
-	}).AssertRedirect("/login-security")
+	}).AssertRedirect("/admin/login-security")
 	if _, ok, _ := oidc.LoadLoginConfig(client.Context()); !ok {
 		t.Fatal("an empty secret should keep the saved one")
 	}
@@ -204,13 +204,13 @@ func TestWorkspacesSignInOnlyThroughTheirOwnOIDC(t *testing.T) {
 	}
 	client.NewBrowser().Get(tests.AcmeURL + "/auth/oidc/redirect").AssertNotFound()
 
-	useOIDCApp(t, tests.AcmeOwner(t, client), tests.AcmeURL)
+	useOIDCApp(t, tests.AcmeOwner(t, client), tests.AcmeURL+"/admin")
 	if got := providers(tests.AcmeURL); !slices.Contains(got, "oidc") {
 		t.Fatalf("acme offers %v, want its own oidc", got)
 	}
 	fakeOIDC(client, "owner@acme.test", true)
 	res, _ := oidcLogin(t, client.NewBrowser(), tests.AcmeURL)
-	res.AssertRedirect(tests.AcmeURL + "/dashboard")
+	res.AssertRedirect(tests.AcmeURL + "/admin/dashboard")
 }
 
 func TestOnlyPlansWithSingleSignOnOfferOIDC(t *testing.T) {
@@ -226,13 +226,13 @@ func TestOnlyPlansWithSingleSignOnOfferOIDC(t *testing.T) {
 		"client_secret": {"s"},
 	}
 
-	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/login-security").AssertOK(), "oidc"); ok {
+	if _, ok := tests.FindSection(owner.Get(tests.AcmeURL+"/admin/login-security").AssertOK(), "oidc"); ok {
 		t.Fatal("a plan without single sign-on shows the OIDC section")
 	}
-	owner.Put(tests.AcmeURL+"/login-security/oidc", form).AssertForbidden()
+	owner.Put(tests.AcmeURL+"/admin/login-security/oidc", form).AssertForbidden()
 
 	tests.OnPlan(t, client, &tenant, "enterprise")
-	owner.Put(tests.AcmeURL+"/login-security/oidc", form).AssertRedirect(tests.AcmeURL + "/login-security")
+	owner.Put(tests.AcmeURL+"/admin/login-security/oidc", form).AssertRedirect(tests.AcmeURL + "/admin/login-security")
 }
 
 func TestOnlySecurityManagersChangeOIDC(t *testing.T) {
@@ -241,6 +241,6 @@ func TestOnlySecurityManagersChangeOIDC(t *testing.T) {
 	manager := tests.UserWith(t, client, "manager@example.com", "settings.view", "settings.manage")
 	acting := client.ActingAs(&manager)
 
-	acting.Put("/login-security/oidc", url.Values{"client_id": {"oidc_x"}, "client_secret": {"s"}}).AssertForbidden()
-	acting.PostJSON("/login-security/oidc/discover", map[string]string{"issuer": "https://idp.example.test"}).AssertForbidden()
+	acting.Put("/admin/login-security/oidc", url.Values{"client_id": {"oidc_x"}, "client_secret": {"s"}}).AssertForbidden()
+	acting.PostJSON("/admin/login-security/oidc/discover", map[string]string{"issuer": "https://idp.example.test"}).AssertForbidden()
 }

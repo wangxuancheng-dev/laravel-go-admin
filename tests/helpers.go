@@ -106,7 +106,7 @@ func AcmeOwner(t *testing.T, client *laraveltest.Client) *laraveltest.Client {
 	t.Helper()
 	acme := client.NewBrowser()
 	acme.Post(AcmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
-		AssertRedirect(AcmeURL + "/dashboard")
+		AssertRedirect(AcmeURL + "/admin/dashboard")
 	return acme
 }
 

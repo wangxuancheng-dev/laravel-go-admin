@@ -17,14 +17,19 @@ func TenantURL(ctx context.Context, tenantCode, path string) string {
 	return AbsoluteURL(ctx, host, path)
 }
 
-// ConsoleURL is the absolute URL of path in ctx's console (the tenant's host,
-// the platform host, or APP_URL without tenancy), for a link that leaves the
-// app, such as one in an email.
+// ConsoleURL is the absolute URL of path in ctx's console, for a link that
+// leaves the app, such as one in an email.
 func ConsoleURL(ctx context.Context, path string) string {
+	return HostURL(ctx, Path(ctx, path))
+}
+
+// HostURL is the absolute URL of path on the host that serves ctx's console
+// (the tenant's host, the platform host, or APP_URL without tenancy), for
+// what is outside the console, such as the home page or a public file.
+func HostURL(ctx context.Context, path string) string {
 	if tenant := From(ctx).Tenant; tenant != nil {
 		return TenantURL(ctx, tenant.Code, path)
 	}
-	path = Path(ctx, path)
 	if host := ConfigFrom(ctx).PlatformHost; Enabled(ctx) && host != "" {
 		return AbsoluteURL(ctx, host, path)
 	}

@@ -40,10 +40,10 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/feishu-bot", UpdateBot).Name("platform.feishu.bot.update")
+		route.Put("/settings/feishu-bot", UpdateBot).Name("platform.feishu.bot.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-feishu-bot-test")).
-			Post("/platform/settings/feishu-bot/test", StoreBotTest).Name("platform.feishu.bot.test")
+			Post("/settings/feishu-bot/test", StoreBotTest).Name("platform.feishu.bot.test")
 	})
 	route.Middleware(authz.Permission{Slug: "security.manage"}).
-		Put("/platform/login-security/feishu", UpdateLogin).Name("platform.feishu.login.update")
+		Put("/login-security/feishu", UpdateLogin).Name("platform.feishu.login.update")
 }

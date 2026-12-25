@@ -16,7 +16,8 @@ type Notice struct {
 	Type  string
 	Title i18n.Text
 	Body  i18n.Text
-	// Href is an optional console path for the full record behind Body.
+	// Href is an optional page for the full record behind Body, as a path in
+	// the reader's console without its prefix (/admin or /platform).
 	Href string
 }
 

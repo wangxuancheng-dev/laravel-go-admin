@@ -41,7 +41,7 @@ func TestAMemberSignsUpAndBackInWithAnOutsideAccount(t *testing.T) {
 	first := client.NewBrowser().FakeSocial(social.Google, googleAccount("g-1", "uma@members.test", true))
 	first.Get(googleBack).AssertRedirect("/members/account")
 	first.Get("/members/account").AssertOK()
-	first.Get("/dashboard").AssertRedirect("/login")
+	first.Get("/admin/dashboard").AssertRedirect("/login")
 
 	// The account is matched by its id, even once its email changes.
 	client.NewBrowser().FakeSocial(social.Google, googleAccount("g-1", "moved@members.test", true)).
@@ -51,9 +51,9 @@ func TestAMemberSignsUpAndBackInWithAnOutsideAccount(t *testing.T) {
 		t.Fatalf("members = %+v (err %v), want the one account", rows, err)
 	}
 
-	client.ActingAs(&admin).Put("/members/"+strconv.FormatInt(rows[0].ID, 10), url.Values{
+	client.ActingAs(&admin).Put("/admin/members/"+strconv.FormatInt(rows[0].ID, 10), url.Values{
 		"name": {"Uma"}, "email": {"uma@members.test"}, "status": {"disabled"}, "password": {""},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	first.Get("/members/account").AssertRedirect("/members/login")
 	client.NewBrowser().FakeSocial(social.Google, googleAccount("g-1", "uma@members.test", true)).
 		Get(googleBack).AssertRedirect("/members/login")
@@ -66,9 +66,9 @@ func TestAnOutsideAccountLinksOnlyByAnEmailBothSidesVerified(t *testing.T) {
 		"name": {"Squatter"}, "email": {"vic@members.test"},
 		"password": {"Password123"}, "password_confirmation": {"Password123"},
 	}).AssertRedirect("/members/verify-email")
-	client.ActingAs(&admin).Post("/members", url.Values{
+	client.ActingAs(&admin).Post("/admin/members", url.Values{
 		"name": {"Wes"}, "email": {"wes@members.test"}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 
 	refused := func(profile *social.Profile) {
 		t.Helper()

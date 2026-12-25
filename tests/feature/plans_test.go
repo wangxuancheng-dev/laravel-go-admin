@@ -46,7 +46,7 @@ func TestOperatorsAddPlansThatStartFromAnother(t *testing.T) {
 	path := platformURL + "/platform/tenants/" + strconv.FormatInt(tenant.ID, 10)
 	as.Put(path+"/plan", url.Values{"plan": {"pro-yearly"}, "tz": {"UTC"}}).AssertRedirect(path)
 	as.Put(path+"/plan", url.Values{"plan": {"gold"}, "tz": {"UTC"}}).AssertInvalid("plan")
-	acmeOwner(t, client).Get(acmeURL+"/billing/plan").AssertOK().AssertProp("plan", "Pro yearly")
+	acmeOwner(t, client).Get(acmeURL+"/admin/billing/plan").AssertOK().AssertProp("plan", "Pro yearly")
 
 	plan := findPlan(t, client, "pro-yearly")
 	planURL := platformURL + "/platform/plans/" + strconv.FormatInt(plan.ID, 10)
@@ -81,10 +81,10 @@ func TestOnlyPricedSelfServePlansAreSoldAtCheckout(t *testing.T) {
 	}).AssertInvalid("stripe_price")
 
 	acme := acmeOwner(t, client)
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("offers", []map[string]string{{"slug": "team", "name": "Team"}})
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"enterprise"}}).AssertInvalid("plan")
-	acme.Post(acmeURL+"/billing/checkout", url.Values{"plan": {"team"}}).AssertRedirect("https://stripe.test/session")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"enterprise"}}).AssertInvalid("plan")
+	acme.Post(acmeURL+"/admin/billing/checkout", url.Values{"plan": {"team"}}).AssertRedirect("https://stripe.test/session")
 	if got := stripe["/v1/checkout/sessions"].Get("line_items[0][price]"); got != "price_team" {
 		t.Fatalf("price=%q", got)
 	}

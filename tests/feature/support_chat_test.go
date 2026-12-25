@@ -25,7 +25,7 @@ func TestSupportGreetsTheVisitorAndEachAgent(t *testing.T) {
 	ownSupport(t, as, []models.User{agent}, url.Values{
 		"welcome": {"Thanks for writing!"}, "greeting": {"Hi, I'm :name."},
 	})
-	client.ActingAs(&agent).Get("/support/chats").AssertOK()
+	client.ActingAs(&agent).Get("/admin/support/chats").AssertOK()
 
 	visitor, _ := visit(t, client, "Ann", "Hello")
 	visitor.Get("/support").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
@@ -63,7 +63,7 @@ func TestSupportTellsQueuedVisitorsTheirPlace(t *testing.T) {
 	place(bob, 2)
 
 	// The agent, free for one chat, comes in and takes Ann; Bob moves up.
-	client.ActingAs(&agent).Get("/support/chats").AssertOK()
+	client.ActingAs(&agent).Get("/admin/support/chats").AssertOK()
 	place(ann, 0)
 	place(bob, 1)
 }
@@ -73,7 +73,7 @@ func TestSupportShowsWhatEachSideHasRead(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Hello")
 
 	as.Get(desk(chat)).AssertOK()
@@ -96,7 +96,7 @@ func TestSupportTellsTheOtherSideSomeoneIsTyping(t *testing.T) {
 	broadcasts := broadcasttest.New(client)
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Hello")
 
 	visitor.Post("/support/typing", nil).AssertNoContent()
@@ -115,7 +115,7 @@ func TestSupportPushesChatChangesToTheVisitorAndTheDesk(t *testing.T) {
 	broadcasts := broadcasttest.New(client)
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	_, chat := visit(t, client, "Ann", "Hello")
 
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi"}}).AssertRedirect(desk(chat))
@@ -186,7 +186,7 @@ func TestSupportChatsPageBackThroughHistoryAndSearchIt(t *testing.T) {
 		AssertJSONCount("messages", int(total)-50).AssertJSONPath("has_older", false)
 
 	// The desk's list previews the last thing said, never a note.
-	as.Get("/support/chats?tab=open").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/support/chats?tab=open").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("previews."+strconv.FormatInt(chat.ID, 10), "line 59").Etc()
 	})
 
@@ -201,7 +201,7 @@ func TestSupportRepliesQuoteAMessageOfTheirChat(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Where is my order?")
 	_, other := visit(t, client, "Bob", "Hello")
 	id := func(c support.Conversation) string {
@@ -247,7 +247,7 @@ func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	sent := func(sender string) string {
 		m, err := model.Query[support.Message]().WhereEq("conversation_id", chat.ID).WhereEq("sender", sender).OrderByDesc("id").First(client.Context())
@@ -297,7 +297,7 @@ func TestSupportReadersReactToMessages(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Shipped today"}}).AssertRedirect(desk(chat))
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP customer"}, "note": {"1"}}).AssertRedirect(desk(chat))
@@ -337,7 +337,7 @@ func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 	other := userWith(t, client, "agent@example.com")
 	as := client.ActingAs(&admin)
 	ownSupport(t, as, []models.User{admin, other}, nil)
-	as.Get("/support/chats").AssertOK()
+	as.Get("/admin/support/chats").AssertOK()
 	visitor, chat := visit(t, client, "Ann", "Hello")
 	as.Post(desk(chat)+"/messages", url.Values{"body": {"Your order shipped on Mondya"}}).AssertRedirect(desk(chat))
 	m, err := model.Query[support.Message]().WhereEq("sender", support.FromAgent).First(client.Context())

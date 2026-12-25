@@ -142,7 +142,7 @@ var Module = module.Module{
 
 **规则：** 日常运维在管理 Settings；env 仅安装/启动（盘、DSN、API 基址、安装邮件器）。同一关切勿合并平台 Settings、租户 Settings 与 env。
 
-| 关切 | 平台 Settings（`/platform/…`） | 租户 Settings（`/settings`、Login security） | Env（安装 / 启动） |
+| 关切 | 平台 Settings（`/platform/…`） | 租户 Settings（`/admin/settings`、Login security） | Env（安装 / 启动） |
 | --- | --- | --- | --- |
 | 群机器人/会话（飞书、钉钉、企业微信、Telegram） | 运营路由 | 工作区路由 | — |
 | 社交登录应用（飞书、钉钉、企业微信） | Login security | Login security（计划 SSO） | — |

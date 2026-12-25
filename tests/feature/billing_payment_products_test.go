@@ -40,7 +40,7 @@ func acmeTenant(t *testing.T, client *laraveltest.Client) models.Tenant {
 func payBilling(t *testing.T, acme *laraveltest.Client, client *laraveltest.Client, productID int64) payments.Payment {
 	t.Helper()
 	acme.WithHeader("X-Inertia", "true").
-		PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": productID}).
+		PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": productID}).
 		AssertStatus(http.StatusConflict)
 	payment, err := model.Query[payments.Payment]().Where("source", "=", "billing").OrderByDesc("id").First(client.Context())
 	if err != nil {
@@ -62,7 +62,7 @@ func TestBillingRenewsThePlanThroughAPaymentProduct(t *testing.T) {
 	product := seedFakePayProduct(t, client, payments.ScopeBilling)
 	acme := acmeOwner(t, client)
 
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("pay_methods", []map[string]any{{"id": product.ID, "name": "Fake QR", "provider": "fakepay", "currency": "VND"}}).
 		AssertProp("pay_options.0.slug", "pro").
 		AssertProp("pay_options.0.amount", 100).
@@ -119,24 +119,24 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 	acme := acmeOwner(t, client)
 
 	// Only billing-scoped products are offered.
-	acme.Get(acmeURL+"/billing").AssertOK().
+	acme.Get(acmeURL+"/admin/billing").AssertOK().
 		AssertProp("pay_methods.0.id", usable.ID).
 		AssertPropMissing("pay_methods.1")
 
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": collectOnly.ID}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": collectOnly.ID}).
 		AssertInvalid("product_id")
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": 9999}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": 9999}).
 		AssertInvalid("product_id")
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID, "addons": []string{"seats"}}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID, "addons": []string{"seats"}}).
 		AssertInvalid("addons.0")
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "enterprise", "product_id": usable.ID}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "enterprise", "product_id": usable.ID}).
 		AssertInvalid("plan")
 
 	// A plan priced in another currency can't be bought with it.
 	priceProPlan(t, client, 100, "CNY")
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID}).
 		AssertInvalid("plan")
-	acme.Get(acmeURL + "/billing").AssertOK().AssertPropMissing("pay_options.0")
+	acme.Get(acmeURL + "/admin/billing").AssertOK().AssertPropMissing("pay_options.0")
 
 	// Workspaces with a Stripe subscription renew through Stripe.
 	priceProPlan(t, client, 100, "VND")
@@ -144,7 +144,7 @@ func TestBillingPaymentProductMustFitTheCheckout(t *testing.T) {
 		Update(client.Context(), db.Values{"stripe_subscription_id": "sub_1"}); err != nil {
 		t.Fatal(err)
 	}
-	acme.PostJSON(acmeURL+"/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID}).
+	acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": "pro", "product_id": usable.ID}).
 		AssertInvalid("plan")
 
 	if n, err := model.Query[payments.Payment]().Where("source", "=", "billing").Count(client.Context()); err != nil || n != 0 {

@@ -27,9 +27,9 @@ func TestAnAppSignsAMemberInAndUsesTheirAccountWithAToken(t *testing.T) {
 	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
-	client.ActingAs(&admin).Post("/members", url.Values{
+	client.ActingAs(&admin).Post("/admin/members", url.Values{
 		"name": {"Rae"}, "email": {"rae@members.test"}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 
 	client.PostJSON(appAPI+"/tokens", map[string]any{"email": "rae@members.test", "password": "wrong"}).AssertInvalid("email")
 	client.GetJSON(appAPI + "/me").AssertUnauthorized()
@@ -78,9 +78,9 @@ func TestChangingAMembersPasswordOrDisablingThemEndsTheirAppTokens(t *testing.T)
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
-	as.Post("/members", url.Values{
+	as.Post("/admin/members", url.Values{
 		"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"active"}, "password": {"Password123"},
-	}).AssertRedirect("/members")
+	}).AssertRedirect("/admin/members")
 	row, err := model.Query[members.Member]().Where("email", "=", "tao@members.test").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -90,14 +90,14 @@ func TestChangingAMembersPasswordOrDisablingThemEndsTheirAppTokens(t *testing.T)
 			AssertCreated().JSON[appToken]()
 		return client.NewBrowser().WithToken(issued.Token)
 	}
-	member := "/members/" + strconv.FormatInt(row.ID, 10)
+	member := "/admin/members/" + strconv.FormatInt(row.ID, 10)
 
 	app := signIn()
-	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"disabled"}, "password": {""}}).AssertRedirect("/members")
+	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"disabled"}, "password": {""}}).AssertRedirect("/admin/members")
 	app.GetJSON(appAPI + "/me").AssertUnauthorized()
 
-	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"active"}, "password": {""}}).AssertRedirect("/members")
+	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"active"}, "password": {""}}).AssertRedirect("/admin/members")
 	app = signIn()
-	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"active"}, "password": {"Password456"}}).AssertRedirect("/members")
+	as.Put(member, url.Values{"name": {"Tao"}, "email": {"tao@members.test"}, "status": {"active"}, "password": {"Password456"}}).AssertRedirect("/admin/members")
 	app.GetJSON(appAPI + "/me").AssertUnauthorized()
 }

@@ -35,9 +35,9 @@ func TestANewUserIsAnnouncedToTheOtherUserManagers(t *testing.T) {
 	manager := tests.UserWith(t, client, "manager@example.com", "users.view", "users.manage")
 	viewer := tests.UserWith(t, client, "viewer@example.com", "users.view")
 
-	client.ActingAs(&admin).Post("/users", url.Values{
+	client.ActingAs(&admin).Post("/admin/users", url.Values{
 		"name": {"Jane"}, "email": {"jane@example.com"}, "password": {"Password123"},
-	}).AssertRedirect("/users")
+	}).AssertRedirect("/admin/users")
 
 	notes := noticesFor(t, client, manager.ID, models.NotifyUserCreated)
 	if len(notes) != 1 || notes[0].Body.String() != "Jane (jane@example.com) was added to the console." {
@@ -86,7 +86,7 @@ func TestAccountOwnersHearOfSecurityChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/users/" + strconv.FormatInt(demo.ID, 10)
+	path := "/admin/users/" + strconv.FormatInt(demo.ID, 10)
 	as := client.ActingAs(&admin)
 
 	as.From(path+"/edit").Post(path+"/disable", url.Values{}).AssertRedirect(path + "/edit")

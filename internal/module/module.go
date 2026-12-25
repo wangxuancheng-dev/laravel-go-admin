@@ -23,6 +23,16 @@ const (
 	Platform Scope = "platform"
 )
 
+// Path is path under the console's prefix: /admin for a tenant's console,
+// /platform for the platform's. The rest of a host is for visitors' pages and
+// the sign-in both consoles share.
+func (s Scope) Path(path string) string {
+	if s == Platform {
+		return "/platform" + path
+	}
+	return "/admin" + path
+}
+
 type Permission struct {
 	Slug  string
 	Name  string
@@ -101,7 +111,9 @@ type Console struct {
 	Permissions []Permission
 	Menus       []MenuItem
 	Migrations  []db.Migration
-	Routes      func(route *routing.Router)
+	// Routes registers the console's pages. Their paths, like the Hrefs of
+	// Menus, leave out the console's prefix (/admin or /platform).
+	Routes func(route *routing.Router)
 	// API registers the module's /api/v1 routes for this console only; the
 	// router has already authenticated the token and checked the console scope.
 	API func(route *routing.Router)
@@ -345,10 +357,14 @@ func Notifications(scope Scope) []string {
 	return all
 }
 
+// Menus returns the console's menus in order, their Hrefs as full paths.
 func Menus(scope Scope) []MenuItem {
 	var all []MenuItem
 	for _, m := range registered {
 		all = append(all, m.console(scope).Menus...)
+	}
+	for i := range all {
+		all[i].Href = scope.Path(all[i].Href)
 	}
 	slices.SortStableFunc(all, func(a, b MenuItem) int {
 		return a.Order - b.Order
@@ -372,8 +388,10 @@ func Migrations(scope Scope) []db.Migration {
 	return all
 }
 
-// Mount registers every module's routes for scope on route.
+// Mount registers every module's routes for scope on route, under the
+// console's prefix.
 func Mount(route *routing.Router, scope Scope) {
+	route = route.Prefix(scope.Path(""))
 	for _, m := range registered {
 		if routes := m.console(scope).Routes; routes != nil {
 			routes(route)

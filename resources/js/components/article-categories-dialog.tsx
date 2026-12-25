@@ -33,7 +33,7 @@ export function ArticleCategoriesDialog({
 
     function create(event: FormEvent) {
         event.preventDefault();
-        form.post('/article-categories', {
+        form.post('/admin/article-categories', {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
@@ -53,7 +53,7 @@ export function ArticleCategoriesDialog({
     function save(category: ArticleCategory) {
         const draft = drafts[category.id];
         if (!draft || (draft.name === category.name && draft.slug === category.slug)) return;
-        router.put(`/article-categories/${category.id}`, draft, {
+        router.put(`/admin/article-categories/${category.id}`, draft, {
             preserveScroll: true,
             onSuccess: () => setErrors((prev) => ({ ...prev, [category.id]: '' })),
             onError: (errs) => setErrors((prev) => ({ ...prev, [category.id]: errs.name ?? errs.slug ?? '' })),
@@ -63,7 +63,7 @@ export function ArticleCategoriesDialog({
     function move(index: number, by: -1 | 1) {
         const ids = categories.map((c) => c.id);
         [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
-        router.put('/article-categories/order', { ids }, { preserveScroll: true });
+        router.put('/admin/article-categories/order', { ids }, { preserveScroll: true });
     }
 
     async function destroy(category: ArticleCategory) {
@@ -73,7 +73,7 @@ export function ArticleCategoriesDialog({
             confirmLabel: t('Delete'),
             destructive: true,
         });
-        if (ok) router.delete(`/article-categories/${category.id}`, { preserveScroll: true });
+        if (ok) router.delete(`/admin/article-categories/${category.id}`, { preserveScroll: true });
     }
 
     const submitOnEnter = (category: ArticleCategory) => (event: KeyboardEvent) => {

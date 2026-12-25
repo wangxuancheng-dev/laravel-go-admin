@@ -36,8 +36,8 @@ func routes(route *routing.Router) {
 
 func platformRoutes(route *routing.Router) {
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
-		route.Put("/platform/settings/telegram", UpdateChat).Name("platform.telegram.chat.update")
+		route.Put("/settings/telegram", UpdateChat).Name("platform.telegram.chat.update")
 		route.Middleware(tenancy.ThrottlePerMinute(5, "platform-telegram-chat-test")).
-			Post("/platform/settings/telegram/test", StoreChatTest).Name("platform.telegram.chat.test")
+			Post("/settings/telegram/test", StoreChatTest).Name("platform.telegram.chat.test")
 	})
 }

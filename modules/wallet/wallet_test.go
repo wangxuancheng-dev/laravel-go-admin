@@ -315,7 +315,7 @@ func TestWalletPageShowsBalancesForPeopleWithAccess(t *testing.T) {
 	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "3", Amount: 250000, Currency: "vnd"})
 	events.Publish(ctx, payments.Paid{Payment: p})
 
-	client.ActingAs(&admin).Get("/wallet").AssertOK().AssertInertia("admin/wallet/Index").
+	client.ActingAs(&admin).Get("/admin/wallet").AssertOK().AssertInertia("admin/wallet/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Count("accounts", 1)
 			props.Equals("accounts.0.balance", float64(250000))
@@ -324,5 +324,5 @@ func TestWalletPageShowsBalancesForPeopleWithAccess(t *testing.T) {
 		})
 
 	nobody := tests.UserWith(t, client, "nobody@example.com", "settings.view")
-	client.ActingAs(&nobody).Get("/wallet").AssertForbidden()
+	client.ActingAs(&nobody).Get("/admin/wallet").AssertForbidden()
 }

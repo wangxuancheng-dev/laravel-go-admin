@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 )
 
 func announcementPath(a announcements.Announcement) string {
-	return "/announcements/" + strconv.FormatInt(a.ID, 10)
+	return "/admin/announcements/" + strconv.FormatInt(a.ID, 10)
 }
 
 func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
@@ -35,11 +36,11 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 	mailtest.New(client)
 	as := client.ActingAs(&admin)
 
-	as.Post("/announcements", url.Values{"title": {"Draft"}, "body": {"Not yet"}}).AssertRedirect("/announcements")
+	as.Post("/admin/announcements", url.Values{"title": {"Draft"}, "body": {"Not yet"}}).AssertRedirect("/admin/announcements")
 	client.AssertDatabaseMissing("notifications", db.Values{"type": models.NotifyAnnouncementPublished})
 
-	as.Post("/announcements", url.Values{"title": {"Maintenance"}, "body": {"Tonight"}, "published": {"1"}}).
-		AssertRedirect("/announcements").
+	as.Post("/admin/announcements", url.Values{"title": {"Maintenance"}, "body": {"Tonight"}, "published": {"1"}}).
+		AssertRedirect("/admin/announcements").
 		AssertFlash("status", "Announcement created.")
 	posted, err := model.Query[announcements.Announcement]().Where("title", "=", "Maintenance").First(client.Context())
 	if err != nil {
@@ -50,7 +51,7 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 		"type":    models.NotifyAnnouncementPublished,
 		"title":   i18n.Literal("Maintenance"),
 		"body":    i18n.Literal("Tonight"),
-		"href":    announcementPath(posted),
+		"href":    strings.TrimPrefix(announcementPath(posted), "/admin"),
 	})
 	client.ActingAs(&editor).Get(announcementPath(posted)).
 		AssertOK().
@@ -66,11 +67,11 @@ func TestPublishingAnAnnouncementNotifiesReaders(t *testing.T) {
 		t.Fatalf("draft=%+v", draft)
 	}
 	as.Put(announcementPath(draft), url.Values{"title": {"Draft"}, "body": {"Now live"}, "published": {"1"}}).
-		AssertRedirect("/announcements")
+		AssertRedirect("/admin/announcements")
 	client.AssertDatabaseHas("notifications", db.Values{"user_id": editor.ID, "title": i18n.Literal("Draft")})
 
 	as.Put(announcementPath(draft), url.Values{"title": {"Draft"}, "body": {"Edited"}, "published": {"1"}}).
-		AssertRedirect("/announcements")
+		AssertRedirect("/admin/announcements")
 	count, err := model.Query[models.Notification]().Where("user_id", "=", editor.ID).Where("title", "=", i18n.Literal("Draft")).Count(client.Context())
 	if err != nil || count != 1 {
 		t.Fatalf("count=%d err=%v", count, err)
@@ -93,9 +94,9 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 		a.Title = "Hidden draft"
 		a.PublishedAt = nil
 	}))
-	as := client.ActingAs(&editor).From("/announcements")
+	as := client.ActingAs(&editor).From("/admin/announcements")
 
-	as.Get("/announcements").AssertOK().AssertInertia("admin/announcements/Index").
+	as.Get("/admin/announcements").AssertOK().AssertInertia("admin/announcements/Index").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Equals("unread_count", 2)
 			props.Count("announcements.data", 2).
@@ -104,26 +105,26 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 				})
 		})
 
-	as.Post(announcementPath(pinned)+"/read", nil).AssertRedirect("/announcements")
-	as.Post(announcementPath(pinned)+"/read", nil).AssertRedirect("/announcements")
+	as.Post(announcementPath(pinned)+"/read", nil).AssertRedirect("/admin/announcements")
+	as.Post(announcementPath(pinned)+"/read", nil).AssertRedirect("/admin/announcements")
 	client.AssertDatabaseHas("announcement_reads", db.Values{"user_id": editor.ID, "announcement_id": pinned.ID})
 	reads, err := model.Query[announcements.AnnouncementRead]().Get(client.Context())
 	if err != nil || len(reads) != 1 {
 		t.Fatalf("reads=%d err=%v", len(reads), err)
 	}
 
-	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("unread_count", 1)
 		props.First("announcements.data", func(row *webtest.JSON) { row.Equals("read", true).Etc() })
 	})
-	as.Get("/announcements?unread=1").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements?unread=1").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
 			row.Equals("title", "Newest").Etc()
 		})
 	})
 
-	as.Post("/announcements/read-all", nil).AssertRedirect("/announcements")
-	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Post("/admin/announcements/read-all", nil).AssertRedirect("/admin/announcements")
+	as.Get("/admin/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("unread_count", 0)
 	})
 }
@@ -132,9 +133,9 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 	draft := client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) { a.PublishedAt = nil }))
-	as := client.ActingAs(&admin).From("/announcements")
+	as := client.ActingAs(&admin).From("/admin/announcements")
 
-	as.Get("/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).Equals("unread_count", 0)
 	})
 
@@ -143,29 +144,29 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 		a.Title = "From platform"
 		a.PlatformID = &platformID
 	}))
-	as.Get("/announcements?status=draft").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements?status=draft").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
 			row.Equals("id", draft.ID).Etc()
 		})
 	})
-	as.Get("/announcements?source=platform").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements?source=platform").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
 			row.Equals("title", "From platform").Etc()
 		})
 	})
-	as.Get("/announcements?source=workspace").AssertInertiaMatches(func(props *webtest.JSON) {
+	as.Get("/admin/announcements?source=workspace").AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
 			row.Equals("id", draft.ID).Etc()
 		})
 	})
 
-	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/announcements").AssertFlash("status", "Announcement pinned.")
+	as.Post(announcementPath(draft)+"/pin", nil).AssertRedirect("/admin/announcements").AssertFlash("status", "Announcement pinned.")
 	pinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)
 	if err != nil || pinned.PinnedAt == nil {
 		t.Fatalf("pinned=%+v err=%v", pinned, err)
 	}
 
-	as.Delete(announcementPath(draft)+"/pin").AssertRedirect("/announcements").AssertFlash("status", "Announcement unpinned.")
+	as.Delete(announcementPath(draft)+"/pin").AssertRedirect("/admin/announcements").AssertFlash("status", "Announcement unpinned.")
 	unpinned, err := model.Query[announcements.Announcement]().Find(client.Context(), draft.ID)
 	if err != nil || unpinned.PinnedAt != nil {
 		t.Fatalf("unpinned=%+v err=%v", unpinned, err)
@@ -182,9 +183,9 @@ func TestReadersCannotWriteAnnouncements(t *testing.T) {
 	a := client.Create(factories.Announcement)
 	as := client.ActingAs(&editor)
 
-	as.Get("/announcements").AssertOK()
-	as.Get("/announcements/create").AssertForbidden()
-	as.Post("/announcements", url.Values{"title": {"x"}, "body": {"y"}}).AssertForbidden()
+	as.Get("/admin/announcements").AssertOK()
+	as.Get("/admin/announcements/create").AssertForbidden()
+	as.Post("/admin/announcements", url.Values{"title": {"x"}, "body": {"y"}}).AssertForbidden()
 	as.Put(announcementPath(a), url.Values{"title": {"x"}, "body": {"y"}}).AssertForbidden()
 	as.Post(announcementPath(a)+"/pin", nil).AssertForbidden()
 	as.Delete(announcementPath(a)).AssertForbidden()
@@ -194,8 +195,8 @@ func TestAnnouncementNeedsTitleAndBody(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Post("/announcements", url.Values{"body": {"No title"}}).AssertInvalid("title")
-	client.ActingAs(&admin).Post("/announcements", url.Values{"title": {"No body"}}).AssertInvalid("body")
+	client.ActingAs(&admin).Post("/admin/announcements", url.Values{"body": {"No title"}}).AssertInvalid("title")
+	client.ActingAs(&admin).Post("/admin/announcements", url.Values{"title": {"No body"}}).AssertInvalid("body")
 }
 
 func TestAnnouncementsTrackMediaUsages(t *testing.T) {
@@ -203,8 +204,8 @@ func TestAnnouncementsTrackMediaUsages(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	as.Upload("/media", url.Values{"source": {"announcement"}}, webtest.File{Field: "file", Name: "banner.png", Content: pngBytes}).
-		AssertRedirect("/media")
+	as.Upload("/admin/media", url.Values{"source": {"announcement"}}, webtest.File{Field: "file", Name: "banner.png", Content: pngBytes}).
+		AssertRedirect("/admin/media")
 	file, err := model.Query[media.MediaFile]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -213,8 +214,8 @@ func TestAnnouncementsTrackMediaUsages(t *testing.T) {
 		t.Fatalf("source=%q", file.Source)
 	}
 
-	as.Post("/announcements", url.Values{"title": {"With banner"}, "body": {"![banner](" + media.Ref(file.ID) + ")"}}).
-		AssertRedirect("/announcements")
+	as.Post("/admin/announcements", url.Values{"title": {"With banner"}, "body": {"![banner](" + media.Ref(file.ID) + ")"}}).
+		AssertRedirect("/admin/announcements")
 	a, err := model.Query[announcements.Announcement]().Where("title", "=", "With banner").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -222,14 +223,14 @@ func TestAnnouncementsTrackMediaUsages(t *testing.T) {
 	usage := db.Values{"media_file_id": file.ID, "usable_type": "announcement", "usable_id": a.ID, "label": "With banner"}
 	client.AssertDatabaseHas("media_usages", usage)
 
-	as.Put(announcementPath(a), url.Values{"title": {"With banner"}, "body": {"No image now."}}).AssertRedirect("/announcements")
+	as.Put(announcementPath(a), url.Values{"title": {"With banner"}, "body": {"No image now."}}).AssertRedirect("/admin/announcements")
 	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
 
 	as.Put(announcementPath(a), url.Values{"title": {"With banner"}, "body": {"![banner](" + media.Ref(file.ID) + ")"}}).
-		AssertRedirect("/announcements")
+		AssertRedirect("/admin/announcements")
 	client.AssertDatabaseHas("media_usages", usage)
 
-	as.Delete(announcementPath(a)).AssertRedirect("/announcements").AssertFlash("status", "Announcement deleted.")
+	as.Delete(announcementPath(a)).AssertRedirect("/admin/announcements").AssertFlash("status", "Announcement deleted.")
 	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
 	client.AssertDatabaseMissing("announcements", db.Values{"id": a.ID, "deleted_at": nil})
 }
@@ -277,12 +278,12 @@ func TestPlatformAnnouncementsReachEveryTenant(t *testing.T) {
 	}
 
 	owner := acmeOwner(t, client)
-	owner.Get(acmeURL + "/announcements").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	owner.Get(acmeURL + "/admin/announcements").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("announcements.data", 1).First("announcements.data", func(row *webtest.JSON) {
 			row.Equals("title", "Heads up").Etc()
 		})
 	})
-	copyPath := acmeURL + "/announcements/" + strconv.FormatInt(mirror.ID, 10)
+	copyPath := acmeURL + "/admin/announcements/" + strconv.FormatInt(mirror.ID, 10)
 	owner.Put(copyPath, url.Values{"title": {"Mine now"}, "body": {"x"}}).AssertForbidden()
 	owner.Get(copyPath + "/edit").AssertForbidden()
 
@@ -329,8 +330,8 @@ func TestATenantCanDeleteItsCopyOfAPlatformAnnouncement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acmeOwner(t, client).Delete(acmeURL + "/announcements/" + strconv.FormatInt(mirror.ID, 10)).
-		AssertRedirect("/announcements")
+	acmeOwner(t, client).Delete(acmeURL + "/admin/announcements/" + strconv.FormatInt(mirror.ID, 10)).
+		AssertRedirect("/admin/announcements")
 
 	queuetest.Attempt(t, client.Context(), broadcast).AssertSucceeded()
 	count, err := model.Query[announcements.Announcement]().Where("platform_id", "=", source.ID).WhereNull("deleted_at").Count(acme)

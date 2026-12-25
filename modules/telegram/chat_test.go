@@ -58,14 +58,14 @@ func TestAdminSavesTheTelegramChatWithAnEncryptedToken(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 
 	client.AssertDatabaseHas("settings", db.Values{"key": telegram.KeyChatID, "value": chatID})
 	client.AssertDatabaseMissing("settings", db.Values{"key": telegram.KeyBotToken, "value": botToken})
 	if route := defaultRoute(t, client); route.Token != botToken || route.ChatID != chatID {
 		t.Fatalf("route = %+v", route)
 	}
-	page := client.ActingAs(&admin).Get("/settings").AssertOK()
+	page := client.ActingAs(&admin).Get("/admin/settings").AssertOK()
 	chat := tests.Section(t, page, "telegram")["chat"].(map[string]any)
 	if chat["chat_id"] != chatID || chat["has_token"] != true {
 		t.Fatalf("chat = %v", chat)
@@ -80,15 +80,15 @@ func TestAnEmptyTokenKeepsTheSavedOneAndAnEmptyChatTurnsItOff(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	acting := client.ActingAs(&admin)
 
-	acting.Put("/settings/telegram", url.Values{"chat_id": {chatID}}).AssertInvalid("token")
-	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	acting.Put("/admin/settings/telegram", url.Values{"chat_id": {chatID}}).AssertInvalid("token")
+	acting.Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 
-	acting.Put("/settings/telegram", url.Values{"chat_id": {"@acme_alerts"}}).AssertRedirect("/settings")
+	acting.Put("/admin/settings/telegram", url.Values{"chat_id": {"@acme_alerts"}}).AssertRedirect("/admin/settings")
 	if route := defaultRoute(t, client); route.Token != botToken || route.ChatID != "@acme_alerts" {
 		t.Fatalf("route = %+v", route)
 	}
 
-	acting.Put("/settings/telegram", url.Values{"chat_id": {""}}).AssertRedirect("/settings")
+	acting.Put("/admin/settings/telegram", url.Values{"chat_id": {""}}).AssertRedirect("/admin/settings")
 	client.AssertDatabaseHas("settings", db.Values{"key": telegram.KeyBotToken, "value": ""})
 }
 
@@ -96,7 +96,7 @@ func TestTheFormRefusesAMalformedTokenOrChat(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
+	client.ActingAs(&admin).Put("/admin/settings/telegram", url.Values{
 		"chat_id": {"https://t.me/acme"}, "token": {"123:abc/../../admin"},
 	}).AssertInvalid("chat_id", "token")
 }
@@ -105,8 +105,8 @@ func TestEditorCannotChangeTheTelegramChat(t *testing.T) {
 	t.Parallel()
 	client, editor := tests.Seeded(t, "demo@example.com")
 
-	client.ActingAs(&editor).Put("/settings/telegram", chatForm).AssertForbidden()
-	client.ActingAs(&editor).Post("/settings/telegram/test", nil).AssertForbidden()
+	client.ActingAs(&editor).Put("/admin/settings/telegram", chatForm).AssertForbidden()
+	client.ActingAs(&editor).Post("/admin/settings/telegram/test", nil).AssertForbidden()
 }
 
 func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
@@ -115,9 +115,9 @@ func TestTheTestButtonPostsToTheSavedChat(t *testing.T) {
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
 
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("error", "Save a Telegram chat first.")
-	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
-	acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings").AssertFlash("status", "Test message sent.")
+	acting.Post("/admin/settings/telegram/test", nil).AssertRedirect("/admin/settings").AssertFlash("error", "Save a Telegram chat first.")
+	acting.Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
+	acting.Post("/admin/settings/telegram/test", nil).AssertRedirect("/admin/settings").AssertFlash("status", "Test message sent.")
 
 	sent := api.Sent()
 	if len(sent) != 1 || sent[0].URL != "https://api.telegram.org/bot"+botToken+"/sendMessage" || !strings.HasPrefix(postedText(t, sent[0]), "<b>Test message</b>") {
@@ -130,9 +130,9 @@ func TestARefusalIsShownWithoutTheToken(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	httpclienttest.New(client).Respond("api.telegram.org/*", httpclienttest.FailedConnection())
 	acting := client.ActingAs(&admin)
-	acting.Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	acting.Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 
-	res := acting.Post("/settings/telegram/test", nil).AssertRedirect("/settings")
+	res := acting.Post("/admin/settings/telegram/test", nil).AssertRedirect("/admin/settings")
 
 	flash := res.Flash[string]("error")
 	if !strings.HasPrefix(flash, i18n.En("Telegram refused the message to :chat: :detail", "chat", chatID, "detail", "")) || strings.Contains(flash, "AAH-demo") {
@@ -148,7 +148,7 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	api.AssertNothingSent()
 
-	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 
 	api.AssertSentCount(1)
@@ -160,7 +160,7 @@ func TestWorkspaceAlertsReachTheWorkspaceChat(t *testing.T) {
 func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 	if err := settings.PutMany(client.Context(), map[string]string{settings.KeyDefaultLocale: "zh"}); err != nil {
 		t.Fatal(err)
 	}
@@ -178,9 +178,9 @@ func TestWorkspaceAlertsAreWrittenInTheWorkspaceLanguage(t *testing.T) {
 func TestAFailedTenantOperationReachesTheOperatorsChat(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
+	client.ActingAs(&admin).Put("/admin/settings/telegram", url.Values{
 		"chat_id": {"-100999"}, "token": {botToken},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	api := telegramAccepts(client)
 
 	err := listeners.NotifyOperatorsOfFailedOperation(client.Context(), events.TenantOperationFailed{
@@ -203,11 +203,11 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 	api := telegramAccepts(client)
 	acting := client.ActingAs(&admin)
 
-	acting.PutJSON("/settings/telegram", map[string]any{
+	acting.PutJSON("/admin/settings/telegram", map[string]any{
 		"chat_id": chatID,
 		"token":   botToken,
 		"alerts":  []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	body, _ := api.Sent()[0].JSON[map[string]any]()
@@ -215,7 +215,7 @@ func TestAnAlertTypeCanPostToAChatOfItsOwn(t *testing.T) {
 		t.Fatalf("posted to %v, want the alert's own chat", body["chat_id"])
 	}
 
-	acting.Post("/settings/telegram/test", nil).AssertFlash("status", "Test message sent.")
+	acting.Post("/admin/settings/telegram/test", nil).AssertFlash("status", "Test message sent.")
 	api.AssertSentCount(3)
 }
 
@@ -224,10 +224,10 @@ func TestAnAlertChatAloneIsEnough(t *testing.T) {
 	client, admin := tests.Seeded(t, "admin@example.com")
 	api := telegramAccepts(client)
 
-	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
+	client.ActingAs(&admin).PutJSON("/admin/settings/telegram", map[string]any{
 		"token":  botToken,
 		"alerts": []map[string]any{{"alert": models.NotifyPlanEnding, "chat_id": "-100777"}},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))
 	actions.NotifyWorkspaceGroup(client.Context(), "something.else", i18n.Literal("Other"), i18n.Literal("Not routed anywhere."))
@@ -238,19 +238,19 @@ func TestTheFormIgnoresAnUnknownAlertType(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 
-	client.ActingAs(&admin).PutJSON("/settings/telegram", map[string]any{
+	client.ActingAs(&admin).PutJSON("/admin/settings/telegram", map[string]any{
 		"chat_id": chatID, "token": botToken,
 		"alerts": []map[string]any{{"alert": "nonsense", "chat_id": "-100777"}},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	client.AssertDatabaseMissing("settings", db.Values{"key": telegram.KeyChatID + ".nonsense"})
 }
 
 func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/telegram", url.Values{
+	client.ActingAs(&admin).Put("/admin/settings/telegram", url.Values{
 		"chat_id": {chatID}, "token": {botToken},
-	}).AssertRedirect("/settings")
+	}).AssertRedirect("/admin/settings")
 	if err := settings.PutMany(client.Context(), map[string]string{
 		telegram.KeyChatID: "",
 		telegram.KeyChatID + "." + models.NotifyOperationFailed: "-100222",
@@ -273,7 +273,7 @@ func TestTheOperatorsAlertsCanGoToSeparateChats(t *testing.T) {
 func TestGroupAlertsAreQueued(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
-	client.ActingAs(&admin).Put("/settings/telegram", chatForm).AssertRedirect("/settings")
+	client.ActingAs(&admin).Put("/admin/settings/telegram", chatForm).AssertRedirect("/admin/settings")
 	sent := notificationtest.New(client)
 
 	actions.NotifyWorkspaceGroup(client.Context(), models.NotifyPlanEnding, i18n.Literal("Plan ending soon"), i18n.Literal("Your pro plan ends soon."))

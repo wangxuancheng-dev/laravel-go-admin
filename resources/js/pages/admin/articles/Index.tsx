@@ -55,7 +55,7 @@ export default function ArticlesIndex({
         .filter((id) => rowSelection[id])
         .map(Number);
     const list = useListQuery(
-        '/articles',
+        '/admin/articles',
         { q, published, category },
         {
             fixed: { trash: trash ? '1' : undefined },
@@ -75,7 +75,7 @@ export default function ArticlesIndex({
                       }),
                 confirmLabel: next ? t('Publish') : t('Unpublish'),
             },
-            (opts) => router.post('/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
+            (opts) => router.post('/admin/articles/bulk-publish', { ids: selectedIds, published: next }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
     }
@@ -84,7 +84,7 @@ export default function ArticlesIndex({
         run(
             (opts) =>
                 router.post(
-                    '/articles/bulk-categorize',
+                    '/admin/articles/bulk-categorize',
                     { ids: selectedIds, category_id: value === 'none' ? null : Number(value) },
                     opts,
                 ),
@@ -102,7 +102,7 @@ export default function ArticlesIndex({
                 confirmLabel: t('Move to trash'),
                 destructive: true,
             },
-            (opts) => router.post('/articles/bulk-destroy', { ids: selectedIds }, opts),
+            (opts) => router.post('/admin/articles/bulk-destroy', { ids: selectedIds }, opts),
             { onSuccess: () => setRowSelection({}) },
         );
     }
@@ -116,7 +116,7 @@ export default function ArticlesIndex({
                     const mine = manageAll || row.original.user_id === userId;
                     return canEdit && mine && !trash ? (
                         <Link
-                            href={`/articles/${row.original.id}/edit`}
+                            href={`/admin/articles/${row.original.id}/edit`}
                             className="font-medium underline-offset-4 hover:underline"
                         >
                             {row.original.title}
@@ -161,7 +161,7 @@ export default function ArticlesIndex({
                               const mine = manageAll || row.original.user_id === userId;
                               return (
                                   <RecordActions
-                                      href={`/articles/${row.original.id}`}
+                                      href={`/admin/articles/${row.original.id}`}
                                       name={row.original.title}
                                       canEdit={canEdit && mine && !trash}
                                       canDelete={canDelete && mine}
@@ -187,10 +187,12 @@ export default function ArticlesIndex({
                             {t('Categories')}
                         </Button>
                     )}
-                    {(canEdit || canDelete) && <TrashToggle href="/articles" trash={trash} params={list.params} />}
+                    {(canEdit || canDelete) && (
+                        <TrashToggle href="/admin/articles" trash={trash} params={list.params} />
+                    )}
                     {can('articles.create') && !trash && (
                         <Button asChild>
-                            <Link href="/articles/create">{t('New article')}</Link>
+                            <Link href="/admin/articles/create">{t('New article')}</Link>
                         </Button>
                     )}
                 </div>
@@ -258,7 +260,7 @@ export default function ArticlesIndex({
                     emptyAction={
                         list.active.length === 0 && !trash && can('articles.create') ? (
                             <Button asChild size="sm">
-                                <Link href="/articles/create">{t('New article')}</Link>
+                                <Link href="/admin/articles/create">{t('New article')}</Link>
                             </Button>
                         ) : undefined
                     }

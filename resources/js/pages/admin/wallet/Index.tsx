@@ -217,7 +217,7 @@ export default function WalletIndex({
                                               },
                                               (opts) =>
                                                   router.delete(
-                                                      `/wallet/${kind === 'deposit' ? 'deposits' : 'withdrawals'}/${row.original.id}`,
+                                                      `/admin/wallet/${kind === 'deposit' ? 'deposits' : 'withdrawals'}/${row.original.id}`,
                                                       opts,
                                                   ),
                                           )
