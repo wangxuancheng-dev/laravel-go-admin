@@ -2,6 +2,8 @@ package ocean
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"maps"
 
 	"go.laravel.com/db"
@@ -45,8 +47,14 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 			params["return_url"] = req.SuccessURL
 		}
 	}
+	// Read back rather than taken from the caller, so the order number built
+	// from it now and in a later query sees the precision the database kept.
+	row, err := model.Find[payments.Payment](ctx, req.ID)
+	if err != nil {
+		return module.PaymentCheckoutResult{}, err
+	}
 	result, err := oceanplugin.Collect(ctx, cfg, oceanplugin.CollectRequest{
-		ID: req.ID, Amount: req.Amount, Currency: req.Currency, Params: params,
+		ID: req.ID, CreatedAt: row.CreatedAt, Amount: req.Amount, Currency: req.Currency, Params: params,
 	})
 	if err != nil {
 		return module.PaymentCheckoutResult{}, err
@@ -85,8 +93,12 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 	if err != nil {
 		return module.PaymentQueryResult{}, err
 	}
+	row, err := model.Find[payments.Payment](ctx, req.PaymentID)
+	if err != nil {
+		return module.PaymentQueryResult{}, err
+	}
 	result, err := oceanplugin.QueryCollect(ctx, cfg, oceanplugin.QueryRequest{
-		PaymentID: req.PaymentID, ProviderRef: req.ProviderRef,
+		PaymentID: row.ID, CreatedAt: row.CreatedAt, ProviderRef: req.ProviderRef,
 		MerchantSn: req.MerchantSn, Params: req.Params,
 	})
 	if err != nil {
@@ -97,11 +109,18 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 
 func payout(ctx context.Context, req module.PaymentPayout) (module.PaymentPayoutResult, error) {
 	cfg := oceanplugin.ApplyParams(oceanplugin.DefaultConfig(), req.Params)
+	row, err := model.Find[payments.Payout](ctx, req.ID)
+	if err != nil {
+		return module.PaymentPayoutResult{}, fmt.Errorf("%w: %w", module.ErrPayoutRefused, err)
+	}
 	result, err := oceanplugin.Payout(ctx, cfg, oceanplugin.PayoutRequest{
-		ID: req.ID, Amount: req.Amount, Currency: req.Currency,
+		ID: req.ID, CreatedAt: row.CreatedAt, Amount: req.Amount, Currency: req.Currency,
 		CallbackURL: req.CallbackURL, Params: req.Params,
 	})
 	if err != nil {
+		if !errors.Is(err, oceanplugin.ErrNoAnswer) {
+			err = fmt.Errorf("%w: %w", module.ErrPayoutRefused, err)
+		}
 		return module.PaymentPayoutResult{}, err
 	}
 	return module.PaymentPayoutResult{ProviderRef: result.ProviderRef, Raw: result.Raw}, nil
@@ -124,8 +143,12 @@ func payoutQuery(ctx context.Context, req module.PaymentQuery) (module.PaymentQu
 	if err != nil {
 		return module.PaymentQueryResult{}, err
 	}
+	row, err := model.Find[payments.Payout](ctx, req.PaymentID)
+	if err != nil {
+		return module.PaymentQueryResult{}, err
+	}
 	result, err := oceanplugin.QueryPayout(ctx, cfg, oceanplugin.QueryRequest{
-		PaymentID: req.PaymentID, ProviderRef: req.ProviderRef,
+		PaymentID: row.ID, CreatedAt: row.CreatedAt, ProviderRef: req.ProviderRef,
 		MerchantSn: req.MerchantSn, Params: req.Params,
 	})
 	if err != nil {

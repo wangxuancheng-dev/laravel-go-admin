@@ -321,12 +321,12 @@ func ParseNotify(ctx context.Context, cfg Config, r *http.Request) (NotifyResult
 			})
 		}
 	case "PAYMENT.CAPTURE.COMPLETED":
-		orderID := event.supplementaryOrderID()
+		orderID := event.orderID()
 		customID := event.resourceCustomID()
 		amount := ParseAmount(event.resourceAmountValue(), AmountScale)
 		result.Updates = append(result.Updates, NotifyUpdate{
 			PaymentID:   PaymentID(customID),
-			ProviderRef: firstNonEmpty(orderID, event.resourceID()),
+			ProviderRef: orderID,
 			Status:      "paid",
 			PaidAmount:  amount,
 			CaptureID:   event.resourceID(),
@@ -339,7 +339,7 @@ func ParseNotify(ctx context.Context, cfg Config, r *http.Request) (NotifyResult
 		customID := event.resourceCustomID()
 		result.Updates = append(result.Updates, NotifyUpdate{
 			PaymentID:   PaymentID(customID),
-			ProviderRef: firstNonEmpty(event.supplementaryOrderID(), event.resourceID()),
+			ProviderRef: event.orderID(),
 			Status:      "failed",
 			Metadata:    map[string]string{"custom_id": customID},
 		})
@@ -347,9 +347,25 @@ func ParseNotify(ctx context.Context, cfg Config, r *http.Request) (NotifyResult
 	return result, nil
 }
 
+// NotifiedPayment reads which payment a webhook is about, before anything is
+// verified: only to choose the credential that verifies it.
+func NotifiedPayment(body []byte) (paymentID int64, orderID string) {
+	var event webhookEvent
+	_ = json.Unmarshal(body, &event)
+	return PaymentID(event.resourceCustomID()), event.orderID()
+}
+
 type webhookEvent struct {
 	EventType string          `json:"event_type"`
 	Resource  json.RawMessage `json:"resource"`
+}
+
+// orderID is the order the event is about, or "" when a capture names none.
+func (e webhookEvent) orderID() string {
+	if strings.HasPrefix(e.EventType, "CHECKOUT.ORDER.") {
+		return e.resourceID()
+	}
+	return e.supplementaryOrderID()
 }
 
 func (e webhookEvent) resourceID() string {

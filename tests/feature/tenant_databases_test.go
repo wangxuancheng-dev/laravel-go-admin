@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/schema"
 
 	"app/actions"
 	"app/actions/tenants"
@@ -281,8 +282,19 @@ func tenantLifecycleOn(t *testing.T, dsn, driver, deleteMessage string, wipe fun
 		t.Fatal(err)
 	}
 
+	// A table that a version after the backup added, pointing at an old one.
+	if err := schema.Create(acme, "added_later", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("article_id").Constrained()
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := tenants.Restore(ctx, &tenant, backup); err != nil {
 		t.Fatal(err)
+	}
+	if exists, err := schema.HasTable(acme, "added_later"); err != nil || exists {
+		t.Fatalf("the restore kept a table added after the backup (%v), so its migration would fail", err)
 	}
 	if late, _ := model.Query[models.User]().Where("email", "=", "late@acme.test").Exists(acme); late {
 		t.Fatal("the restore kept a user created after the backup")

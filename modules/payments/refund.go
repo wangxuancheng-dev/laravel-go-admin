@@ -98,6 +98,9 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 			ProviderRef: ref, Amount: refund.Amount, Currency: payment.Currency,
 			Reason: refund.Reason, Metadata: decodeMeta(payment.Metadata),
 		})
+		if err == nil && result.Status == RefundFailed {
+			err = fmt.Errorf("payments: the channel refused refund %s", result.ProviderRef)
+		}
 		if err != nil {
 			updateErr := model.Update(ctx, &refund, db.Values{"status": RefundFailed, "error": err.Error()})
 			refund.Status = RefundFailed

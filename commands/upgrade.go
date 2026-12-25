@@ -30,7 +30,7 @@ func (*UpgradeCheck) Run(ctx context.Context, c *console.Console) error {
 	c.Line("  2. laravel db:seed          # syncs new permissions; never resets passwords")
 	c.Line("  3. laravel tenants:migrate  # when tenancy is on")
 	c.Line("  4. Compare .env with .env.example for new keys")
-	c.Line("  5. Queue workers: --queue=slow,default")
+	c.Line("  5. Queue workers: --queue=fast,tenant,slow,default")
 	c.Line("  6. Read UPGRADING.md for this release")
 	c.Line("")
 

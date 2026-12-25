@@ -289,6 +289,7 @@
     "Quick reply saved.": "快捷回复已保存。",
     "Quote a message from this chat.": "只能引用本会话中的消息。",
     "Refund failed: :detail": "退款失败：:detail",
+    "The refund went through, so don't repeat it, but recording it failed: :detail": "退款已经成功，请不要重复退款，但记账失败：:detail",
     "Refund recorded.": "退款已记录。",
     "Registration and database file removed. Final backup: :name.": "已删除租户登记和数据库文件，最终备份：:name。",
     "Reminded (:days-day window).": "已提醒（:days 天窗口）。",

@@ -12,6 +12,7 @@ var All = []laravel.Command{
 	&PluginRemove{},
 	&PluginSign{},
 	&PluginVerify{},
+	&SettlePayout{},
 	&UpgradeCheck{},
 	&WorkflowDemo{},
 }

@@ -213,19 +213,25 @@ func TestQueryReadsTheOrderWithTheProductCredential(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	product := seedProduct(t, client, keys, mchID)
-	fake := fakeWeChat(client).Respond("api.mch.weixin.qq.com/v3/pay/transactions/out-trade-no/*", httpclienttest.JSON(map[string]any{
-		"mchid": mchID, "out_trade_no": "x", "transaction_id": "420000", "trade_state": "SUCCESS",
+	fake := fakeWeChat(client)
+	payment := collect(t, client, product)
+	fake.Respond("api.mch.weixin.qq.com/v3/pay/transactions/out-trade-no/*", httpclienttest.JSON(map[string]any{
+		"mchid": mchID, "out_trade_no": *payment.ProviderRef, "transaction_id": "420000", "trade_state": "SUCCESS",
 		"amount": map[string]any{"total": 1000, "payer_total": 900, "currency": "CNY"},
 	}))
-	payment := collect(t, client, product)
 
 	got, err := payments.Query(client.Context(), "wechatpay", module.PaymentQuery{PaymentID: payment.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != "paid" || got.Amount != 1000 || got.PaidAmount != 900 || got.Raw["transaction_id"] != "420000" {
+	if got.Status != "paid" || got.Amount != 1000 || got.PaidAmount != 1000 || got.Raw["transaction_id"] != "420000" {
 		t.Fatalf("query = %+v", got)
 	}
+	// The buyer's coupon paid the rest, so reconciling still settles it.
+	if res, err := payments.ReconcilePending(client.Context(), 0, 10); err != nil || res.Updated != 1 {
+		t.Fatalf("reconcile = %+v, %v", res, err)
+	}
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "paid"})
 	last := fake.Sent()[len(fake.Sent())-1]
 	if !strings.Contains(last.URL, "/out-trade-no/"+*payment.ProviderRef+"?mchid="+mchID) {
 		t.Fatalf("queried %s", last.URL)

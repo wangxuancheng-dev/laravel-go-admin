@@ -93,6 +93,24 @@ func TestAFinishedPayoutAndARefundDebitTheWallet(t *testing.T) {
 	}
 }
 
+func TestARefundIsRecordedAfterTheMoneyWasWithdrawn(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com")
+	ctx := client.Context()
+	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "2", Amount: 1000, Currency: "vnd"})
+	events.Publish(ctx, payments.Paid{Payment: p})
+	if _, err := wallet.Debit(ctx, wallet.Posting{Currency: "VND", Scale: p.AmountScale, Amount: 900, Key: "spent"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := payments.RefundPayment(ctx, payments.RefundInput{PaymentID: p.ID, Amount: 400, Manual: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(t, client, "VND"); got != -300 {
+		t.Fatalf("balance = %d, want the 300 the workspace now owes", got)
+	}
+}
+
 func TestAccountsKeepChannelUnitsApart(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")

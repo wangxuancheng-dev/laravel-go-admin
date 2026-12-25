@@ -33,8 +33,19 @@ func mysqlRestore(ctx context.Context, dsn, file string) error {
 	if err != nil {
 		return err
 	}
-	return mysqlTool(ctx, "mysql", dsn, string(raw))
+	return mysqlTool(ctx, "mysql", dsn, dropMySQLTables+string(raw))
 }
+
+// dropMySQLTables is dropPostgresTables for MySQL.
+const dropMySQLTables = `SET FOREIGN_KEY_CHECKS = 0;
+SET SESSION group_concat_max_len = 1000000;
+SELECT IFNULL(CONCAT('DROP TABLE ', GROUP_CONCAT(CHAR(96), table_name, CHAR(96))), 'DO 0') INTO @drop_tables
+	FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE';
+PREPARE drop_tables FROM @drop_tables;
+EXECUTE drop_tables;
+DEALLOCATE PREPARE drop_tables;
+SET FOREIGN_KEY_CHECKS = 1;
+`
 
 // mysqlTool runs mysqldump or mysql against dsn. The password goes through an
 // option file only this process can read, so it never shows in the process

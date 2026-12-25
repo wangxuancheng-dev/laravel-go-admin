@@ -62,6 +62,8 @@ func TestTheLoginPageCarriesAnALTCHAChallengeAndNoOutsideHosts(t *testing.T) {
 		!strings.Contains(csp, "frame-src 'self';") {
 		t.Errorf("CSP %q lets the login page load an outside captcha", csp)
 	}
+	// That policy blocks inline scripts, so the page must not have one.
+	res.AssertDontSee("<script>").AssertSee(`<script src="/theme.js">`)
 }
 
 func TestSignInAsksForALTCHASignedWithAPP_KEYWhenNothingIsConfigured(t *testing.T) {

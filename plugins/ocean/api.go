@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // AmountScale is 厘: 1 currency unit = 10000.
@@ -13,10 +14,11 @@ const AmountScale int64 = 10000
 
 // CollectRequest starts a collect / pay-in.
 type CollectRequest struct {
-	ID       int64
-	Amount   int64
-	Currency string
-	Params   map[string]string
+	ID        int64
+	CreatedAt time.Time // when our record was made; see MerchantSn
+	Amount    int64
+	Currency  string
+	Params    map[string]string
 }
 
 // CollectResult is what the channel returns for checkout.
@@ -31,6 +33,7 @@ type CollectResult struct {
 // PayoutRequest starts a disbursement.
 type PayoutRequest struct {
 	ID          int64
+	CreatedAt   time.Time
 	Amount      int64
 	Currency    string
 	CallbackURL string
@@ -46,6 +49,7 @@ type PayoutResult struct {
 // QueryRequest looks up a collect or payout.
 type QueryRequest struct {
 	PaymentID   int64
+	CreatedAt   time.Time
 	ProviderRef string
 	MerchantSn  string
 	Params      map[string]string
@@ -100,7 +104,7 @@ func Collect(ctx context.Context, cfg Config, req CollectRequest) (CollectResult
 	}
 	merchantTradeSn := req.Params["merchant_trade_sn"]
 	if merchantTradeSn == "" {
-		merchantTradeSn = fmt.Sprintf("P%d", req.ID)
+		merchantTradeSn = MerchantSn("P", req.ID, req.CreatedAt)
 	}
 	payMethod := req.Params["pay_method"]
 	if payMethod == "" {
@@ -184,7 +188,7 @@ func ParseCollectNotify(r *http.Request, cfg Config) (NotifyResult, error) {
 func QueryCollect(ctx context.Context, cfg Config, req QueryRequest) (QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_trade_sn"])
 	if sn == "" && req.PaymentID > 0 {
-		sn = fmt.Sprintf("P%d", req.PaymentID)
+		sn = MerchantSn("P", req.PaymentID, req.CreatedAt)
 	}
 	if sn == "" {
 		return QueryResult{}, fmt.Errorf("ocean: merchant trade sn required")
@@ -211,7 +215,7 @@ func Payout(ctx context.Context, cfg Config, req PayoutRequest) (PayoutResult, e
 	}
 	merchantPaymentSn := req.Params["merchant_payment_sn"]
 	if merchantPaymentSn == "" {
-		merchantPaymentSn = fmt.Sprintf("O%d", req.ID)
+		merchantPaymentSn = MerchantSn("O", req.ID, req.CreatedAt)
 	}
 	bankCode := req.Params["bank_code"]
 	if unified := req.Params["unified_bank_code"]; unified != "" {
@@ -283,7 +287,7 @@ func ParsePayoutNotify(r *http.Request, cfg Config) (NotifyResult, error) {
 func QueryPayout(ctx context.Context, cfg Config, req QueryRequest) (QueryResult, error) {
 	sn := firstNonEmpty(req.MerchantSn, req.Params["merchant_payment_sn"])
 	if sn == "" && req.PaymentID > 0 {
-		sn = fmt.Sprintf("O%d", req.PaymentID)
+		sn = MerchantSn("O", req.PaymentID, req.CreatedAt)
 	}
 	if sn == "" {
 		return QueryResult{}, fmt.Errorf("ocean: merchant payment sn required")
@@ -334,12 +338,21 @@ func ParsePayoutConfirm(r *http.Request, cfg Config) (ConfirmParse, error) {
 	return ConfirmParse{RecordID: id, Amount: amount, Raw: params}, nil
 }
 
-// ParsePrefixedID extracts a numeric id after prefix (e.g. P123 → 123).
+// MerchantSn is the order number for our record id: prefix P for a collect, O
+// for a payout. The creation time keeps numbers apart when workspaces sharing a
+// merchant reuse ids, and is the same each time the order is asked about.
+func MerchantSn(prefix string, id int64, createdAt time.Time) string {
+	return prefix + strconv.FormatInt(id, 10) + "T" + strconv.FormatInt(createdAt.Unix(), 10)
+}
+
+// ParsePrefixedID extracts the id from a MerchantSn (e.g. P123T1700000000 → 123).
 func ParsePrefixedID(sn, prefix string) int64 {
-	if !strings.HasPrefix(sn, prefix) {
+	rest, ok := strings.CutPrefix(sn, prefix)
+	if !ok {
 		return 0
 	}
-	id, _ := strconv.ParseInt(strings.TrimPrefix(sn, prefix), 10, 64)
+	idPart, _, _ := strings.Cut(rest, "T")
+	id, _ := strconv.ParseInt(idPart, 10, 64)
 	return id
 }
 

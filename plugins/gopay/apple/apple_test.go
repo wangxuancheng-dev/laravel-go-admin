@@ -2,6 +2,7 @@ package apple
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	sdk "github.com/go-pay/gopay/apple"
@@ -47,7 +48,7 @@ func TestSettlePaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != "paid" || got.ProviderRef != "tx-1" || got.ProductID != "coins_100" {
+	if got.Status != "paid" || !slices.Equal(got.Transactions, []string{"tx-1"}) || got.ProductID != "coins_100" {
 		t.Fatalf("got=%+v", got)
 	}
 }
@@ -95,5 +96,29 @@ func TestSettleSandboxRetry(t *testing.T) {
 	}
 	if calls != 2 || got.Status != "paid" {
 		t.Fatalf("calls=%d got=%+v", calls, got)
+	}
+}
+
+func TestSettleOnlyCountsPurchasesOfTheProduct(t *testing.T) {
+	orig := verifyReceipt
+	t.Cleanup(func() { verifyReceipt = orig })
+	verifyReceipt = func(ctx context.Context, url, pwd, receipt string) (*sdk.VerifyResponse, error) {
+		return &sdk.VerifyResponse{Receipt: &sdk.Receipt{BundleId: "com.example.app", InApp: []*sdk.InApp{
+			{ProductId: "cheap", TransactionId: "t1"},
+			{ProductId: "gold", TransactionId: "t2", CancellationDate: "2026-12-01"},
+			{ProductId: "gold", TransactionId: "t3"},
+		}}}, nil
+	}
+	cfg := Config{SharedSecret: "sekrit", BundleID: "com.example.app"}
+	got, err := Settle(context.Background(), cfg, SettleRequest{PaymentID: 1, Receipt: "r", ProductID: "gold"})
+	if err != nil || !slices.Equal(got.Transactions, []string{"t3"}) {
+		t.Fatalf("got=%+v err=%v", got, err)
+	}
+	if _, err := Settle(context.Background(), cfg, SettleRequest{PaymentID: 1, Receipt: "r", ProductID: "platinum"}); err == nil {
+		t.Fatal("a receipt without the product must not settle")
+	}
+	cfg.BundleID = "com.other.app"
+	if _, err := Settle(context.Background(), cfg, SettleRequest{PaymentID: 1, Receipt: "r", ProductID: "gold"}); err == nil {
+		t.Fatal("another app's receipt must not settle")
 	}
 }

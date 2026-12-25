@@ -69,7 +69,7 @@ func debitRefund(ctx context.Context, e payments.Refunded) error {
 	}
 	_, err = Debit(ctx, Posting{
 		Currency: e.Payment.Currency, Scale: paymentScale(e.Payment.AmountScale, e.Payment.Provider), Amount: r.Amount,
-		Key: fmt.Sprintf("refund:%d", r.ID), Ref: ref, Note: "Refund",
+		Key: fmt.Sprintf("refund:%d", r.ID), Ref: ref, Note: "Refund", Overdraw: true,
 	})
 	return err
 }

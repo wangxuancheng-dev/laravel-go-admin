@@ -167,7 +167,7 @@ func query(ctx context.Context, req module.PaymentQuery) (module.PaymentQueryRes
 		Status:      tx.Status(),
 		Amount:      tx.Amount.Total,
 		Currency:    strings.ToLower(tx.Amount.Currency),
-		PaidAmount:  tx.Amount.PayerTotal,
+		PaidAmount:  tx.Amount.Total, // PayerTotal leaves out coupons, which WeChat settles to us
 		Raw:         map[string]string{"transaction_id": tx.TransactionID, "trade_state": tx.TradeState},
 	}, nil
 }

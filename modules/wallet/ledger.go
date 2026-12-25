@@ -59,6 +59,9 @@ type Posting struct {
 	Key  string
 	Ref  string
 	Note string
+	// Overdraw lets a debit take the balance below zero, for money that has
+	// already left: refusing it would only hide the debt.
+	Overdraw bool
 }
 
 // Credit adds money to the wallet; it reports false when Key was posted before.
@@ -120,8 +123,11 @@ func post(ctx context.Context, kind string, p Posting) (bool, error) {
 		if kind == KindCredit {
 			_, err = accounts.Increment(ctx, "balance", p.Amount)
 		} else {
+			if !p.Overdraw {
+				accounts = accounts.WhereGe("balance", p.Amount)
+			}
 			var updated int64
-			updated, err = accounts.WhereGe("balance", p.Amount).Decrement(ctx, "balance", p.Amount)
+			updated, err = accounts.Decrement(ctx, "balance", p.Amount)
 			if err == nil && updated != 1 {
 				return ErrInsufficientBalance
 			}

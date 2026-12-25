@@ -71,7 +71,7 @@ func SendPasswordResetLink(ctx context.Context, email string) error {
 
 // ResetPassword spends the token and sets a new password. The caller should
 // sign the member in or send them to login; other device sessions drop via the
-// password fingerprint on LoadSession.
+// password fingerprint on LoadSession, and app tokens are revoked here.
 func ResetPassword(ctx context.Context, email, token, password string) (*Member, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	member, err := findForLogin(ctx, email)
@@ -107,7 +107,7 @@ func ResetPassword(ctx context.Context, email, token, password string) (*Member,
 		return nil, err
 	}
 	member.Password = hashed
-	return member, nil
+	return member, revokeTokens(ctx, member.ID)
 }
 
 func queueMemberReset(ctx context.Context, email, link string) error {

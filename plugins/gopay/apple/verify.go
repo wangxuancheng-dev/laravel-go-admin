@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,25 +42,14 @@ type SettleRequest struct {
 
 // SettleResult is a verified receipt outcome.
 type SettleResult struct {
-	PaymentID   int64
-	ProviderRef string
-	Status      string // paid or failed
-	ProductID   string
-	Raw         map[string]string
-}
-
-// NotifyResult mirrors other channel notify payloads for the host.
-type NotifyResult struct {
-	Updates      []NotifyUpdate
-	ResponseBody string
-}
-
-// NotifyUpdate is one paid/failed transition.
-type NotifyUpdate struct {
-	PaymentID   int64
-	ProviderRef string
-	Status      string
-	Metadata    map[string]string
+	PaymentID int64
+	Status    string // paid or failed
+	ProductID string
+	// Transactions are the receipt's purchases of the product, refunded ones
+	// left out. A receipt may hold several, so the host must take one that no
+	// other payment has used.
+	Transactions []string
+	Raw          map[string]string
 }
 
 // Settle verifies a receipt and returns a paid update when Apple accepts it.
@@ -102,27 +92,20 @@ func Settle(ctx context.Context, cfg Config, req SettleRequest) (SettleResult, e
 		}, nil
 	}
 
-	productID, transactionID := pickPurchase(rsp, req.ProductID, cfg.BundleID)
-	if cfg.BundleID != "" && rsp.Receipt != nil && rsp.Receipt.BundleId != "" &&
-		rsp.Receipt.BundleId != cfg.BundleID {
+	if cfg.BundleID != "" && (rsp.Receipt == nil || rsp.Receipt.BundleId != cfg.BundleID) {
 		return SettleResult{}, fmt.Errorf("apple: bundle id mismatch")
 	}
-	if productID != "" {
-		raw["product_id"] = productID
+	productID, transactions := purchases(rsp, req.ProductID)
+	if len(transactions) == 0 {
+		return SettleResult{}, fmt.Errorf("apple: the receipt holds no purchase of %q", req.ProductID)
 	}
-	if transactionID != "" {
-		raw["transaction_id"] = transactionID
-	}
-	ref := transactionID
-	if ref == "" {
-		ref = "apple-" + strconv.FormatInt(req.PaymentID, 10)
-	}
+	raw["apple_product_id"] = productID
 	return SettleResult{
-		PaymentID:   req.PaymentID,
-		ProviderRef: ref,
-		Status:      "paid",
-		ProductID:   productID,
-		Raw:         raw,
+		PaymentID:    req.PaymentID,
+		Status:       "paid",
+		ProductID:    productID,
+		Transactions: transactions,
+		Raw:          raw,
 	}, nil
 }
 
@@ -146,27 +129,30 @@ func verifyURL(cfg Config) string {
 	return sdk.UrlProd
 }
 
-func pickPurchase(rsp *sdk.VerifyResponse, wantProduct, bundleID string) (productID, transactionID string) {
-	_ = bundleID
+// purchases lists the transactions of wantProduct, or of the first product in
+// the receipt when it is empty.
+func purchases(rsp *sdk.VerifyResponse, wantProduct string) (productID string, transactions []string) {
+	productID = wantProduct
+	add := func(product, transaction, cancelled string) {
+		if productID == "" {
+			productID = product
+		}
+		if product != productID || transaction == "" || cancelled != "" || slices.Contains(transactions, transaction) {
+			return
+		}
+		transactions = append(transactions, transaction)
+	}
 	if rsp.Receipt != nil {
 		for _, item := range rsp.Receipt.InApp {
-			if item == nil {
-				continue
+			if item != nil {
+				add(item.ProductId, item.TransactionId, item.CancellationDate)
 			}
-			if wantProduct != "" && item.ProductId != wantProduct {
-				continue
-			}
-			return item.ProductId, item.TransactionId
 		}
 	}
 	for _, item := range rsp.LatestReceiptInfo {
-		if item == nil {
-			continue
+		if item != nil {
+			add(item.ProductId, item.TransactionId, item.CancellationDate)
 		}
-		if wantProduct != "" && item.ProductId != wantProduct {
-			continue
-		}
-		return item.ProductId, item.TransactionId
 	}
-	return wantProduct, ""
+	return productID, transactions
 }

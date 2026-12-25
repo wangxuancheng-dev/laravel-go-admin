@@ -5,14 +5,20 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// ErrNoAnswer means a request may have reached Ocean but its answer is
+// unknown (a timeout, a gateway error), so an order it made may still pay.
+var ErrNoAnswer = errors.New("ocean: no answer")
 
 type apiResponse struct {
 	ErrorCode string          `json:"errorCode"`
@@ -145,19 +151,26 @@ func do(ctx context.Context, cfg Config, method, path string, form map[string]st
 
 	res, err := HTTPClient.Do(req)
 	if err != nil {
-		return nil, err
+		var dial *net.OpError
+		if errors.As(err, &dial) && dial.Op == "dial" {
+			return nil, err // never connected, so nothing was sent
+		}
+		return nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	if res.StatusCode >= 500 || res.StatusCode == http.StatusRequestTimeout {
+		return nil, fmt.Errorf("%w: http %d", ErrNoAnswer, res.StatusCode)
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return nil, fmt.Errorf("ocean: http failed: %s", strings.TrimSpace(string(body)))
 	}
 	var out apiResponse
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	if out.ErrorCode != "SUCCEED" {
 		return nil, fmt.Errorf("ocean: %s: %s", out.ErrorCode, out.Message)
@@ -168,7 +181,7 @@ func do(ctx context.Context, cfg Config, method, path string, form map[string]st
 func decodeObject(raw json.RawMessage) (map[string]string, error) {
 	var obj map[string]any
 	if err := json.Unmarshal(raw, &obj); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	out := make(map[string]string, len(obj))
 	for k, v := range obj {

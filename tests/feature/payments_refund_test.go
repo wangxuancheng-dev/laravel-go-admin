@@ -61,6 +61,12 @@ func registerFakeChannels() {
 					},
 				},
 				{
+					Name: "refusedrefundfake",
+					Refund: func(context.Context, module.PaymentRefund) (module.PaymentRefundResult, error) {
+						return module.PaymentRefundResult{ProviderRef: "RR-1", Status: "failed"}, nil
+					},
+				},
+				{
 					Name: "queryfake",
 					Query: func(context.Context, module.PaymentQuery) (module.PaymentQueryResult, error) {
 						return module.PaymentQueryResult{Status: "paid", PaidAmount: 500}, nil
@@ -296,4 +302,47 @@ func TestRefundNotifyClosesAndReopensThePayment(t *testing.T) {
 	if _, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestReconcileReachesNewPaymentsPastAbandonedOnes(t *testing.T) {
+	t.Parallel()
+	registerFakeChannels()
+	client, _ := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	add := func(key, provider string, amount int64) payments.Payment {
+		t.Helper()
+		p := payments.Payment{
+			Provider: provider, Status: payments.StatusPending, Source: "collect",
+			Amount: amount, Currency: "usd", IdempotencyKey: key,
+		}
+		if err := model.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	add("no-query", "refundfake", 500) // its channel can't be asked
+	add("abandoned-1", "queryfake", 1) // the channel's answer (500) never fits
+	add("abandoned-2", "queryfake", 1)
+	paid := add("paid", "queryfake", 500)
+
+	for range 2 {
+		client.Travel(time.Minute)
+		if _, err := payments.ReconcilePending(ctx, 0, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.AssertDatabaseHas("payments", db.Values{"id": paid.ID, "status": "paid"})
+}
+
+func TestARefundTheChannelAnswersAsFailedIsNotRecordedAsDone(t *testing.T) {
+	t.Parallel()
+	registerFakeChannels()
+	client, _ := seeded(t, "admin@example.com")
+	p := paidPayment(t, client.Context(), "refusedrefundfake", 900)
+
+	if _, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID}); err == nil {
+		t.Fatal("want an error")
+	}
+	client.AssertDatabaseHas("payment_refunds", db.Values{"payment_id": p.ID, "status": "failed"})
+	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "paid"})
 }

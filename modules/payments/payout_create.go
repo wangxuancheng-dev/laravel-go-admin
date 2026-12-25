@@ -1,16 +1,21 @@
 package payments
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
 // PayoutInput is what a consumer passes to start a disbursement.
@@ -32,7 +37,9 @@ type PayoutInput struct {
 }
 
 // CreatePayout inserts a pending payout, asks the provider to create it, and
-// stores the provider reference.
+// stores the provider reference. A refusal comes back as an error with the
+// payout failed; an unknown outcome (see module.ErrPayoutRefused) as a payout
+// still processing.
 func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
 	provider := module.PaymentProviderNamed(in.Provider)
 	if provider == nil || provider.Payout == nil {
@@ -68,6 +75,9 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 			if err := in.AfterInsert(ctx, existing); err != nil {
 				return existing, module.PaymentPayoutResult{}, err
 			}
+		}
+		if existing.Status == PayoutProcessing {
+			return existing, module.PaymentPayoutResult{}, nil // already sent
 		}
 		return payoutPending(ctx, provider, existing, in)
 	}
@@ -108,23 +118,31 @@ func payoutPending(ctx context.Context, provider *module.PaymentProvider, payout
 		Amount:      payout.Amount,
 		Currency:    payout.Currency,
 		Metadata:    meta,
-		CallbackURL: in.CallbackURL,
+		CallbackURL: cmp.Or(in.CallbackURL, tenancy.HostURL(ctx, PayoutNotifyURL("", payout.Provider))),
 		Params:      in.Params,
 	})
-	if err != nil {
-		return payout, module.PaymentPayoutResult{}, err
+	if errors.Is(err, module.ErrPayoutRefused) {
+		failed, markErr := markPayoutFailed(ctx, payout, module.PaymentUpdate{Metadata: map[string]string{"error_msg": err.Error()}})
+		if failed.ID == 0 {
+			failed = payout
+		}
+		return failed, module.PaymentPayoutResult{}, errors.Join(err, markErr)
 	}
-	vals := db.Values{"status": PayoutProcessing}
+	if err != nil {
+		slog.WarnContext(ctx, "Payout outcome unknown; waiting for the channel.", "payout", payout.ID, "provider", payout.Provider, "error", err)
+	}
+	vals := db.Values{"status": PayoutProcessing, "updated_at": date.Now(ctx)}
 	if result.ProviderRef != "" {
 		vals["provider_ref"] = result.ProviderRef
 	}
-	if err := model.Update(ctx, &payout, vals); err != nil {
-		return payout, module.PaymentPayoutResult{}, err
+	// The callback may already have settled it: only a pending payout moves on.
+	if _, err := db.Table("payouts").WhereEq("id", payout.ID).WhereEq("status", PayoutPending).Update(ctx, vals); err != nil {
+		// Not an error to the caller, who would take the money back.
+		slog.ErrorContext(ctx, "Payout sent but not recorded as processing.", "payout", payout.ID, "error", err)
+		return payout, result, nil
 	}
-	payout.Status = PayoutProcessing
-	if result.ProviderRef != "" {
-		ref := result.ProviderRef
-		payout.ProviderRef = &ref
+	if stored, err := model.Find[Payout](ctx, payout.ID); err == nil {
+		payout = stored
 	}
 	return payout, result, nil
 }

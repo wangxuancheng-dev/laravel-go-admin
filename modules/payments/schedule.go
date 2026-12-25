@@ -18,17 +18,15 @@ func scheduledTasks() []module.ScheduledTask {
 	return []module.ScheduledTask{
 		{
 			Name: "reconcile-pending-payments", Expression: "Every five minutes", Scope: module.TaskScopeTenants,
-			Description: "Asks each channel about collects still pending after 10 minutes and applies paid or failed answers.",
+			Description: "Asks each channel about collects and payouts still pending after 10 minutes and applies the answers.",
 			Run:         scheduleReconcilePending, Every: (*schedule.Task).EveryFiveMinutes,
 		},
 	}
 }
 
 func scheduleReconcilePending(ctx context.Context) error {
-	const olderThan = 10 * time.Minute
-	const limit = 100
 	if !tenancy.Enabled(ctx) {
-		res, err := ReconcilePending(ctx, olderThan, limit)
+		res, err := reconcileAll(ctx)
 		if err != nil {
 			return err
 		}
@@ -40,7 +38,7 @@ func scheduleReconcilePending(ctx context.Context) error {
 	scopes := 0
 	note := func(ctx context.Context) error {
 		started := date.Now(ctx)
-		res, err := ReconcilePending(ctx, olderThan, limit)
+		res, err := reconcileAll(ctx)
 		out := reconciled(res)
 		if tenant := tenancy.From(ctx).Tenant; tenant != nil {
 			taskrun.NoteTenant(ctx, *tenant, started, date.Now(ctx), err, out)
@@ -65,6 +63,22 @@ func scheduleReconcilePending(ctx context.Context) error {
 	}
 	taskrun.Write(ctx, i18n.Key("Across :databases databases: :line", "databases", strconv.Itoa(scopes)).With("line", reconciled(total)))
 	return nil
+}
+
+// reconcileAll asks about the bound database's collects, then its payouts.
+func reconcileAll(ctx context.Context) (ReconcileResult, error) {
+	const olderThan = 10 * time.Minute
+	const limit = 100
+	collects, err := ReconcilePending(ctx, olderThan, limit)
+	if err != nil {
+		return collects, err
+	}
+	payouts, err := ReconcilePayouts(ctx, olderThan, limit)
+	return ReconcileResult{
+		Checked: collects.Checked + payouts.Checked,
+		Updated: collects.Updated + payouts.Updated,
+		Failed:  collects.Failed + payouts.Failed,
+	}, err
 }
 
 func reconciled(res ReconcileResult) i18n.Text {

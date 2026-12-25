@@ -116,11 +116,15 @@ func RefundStore(r *web.Request) *web.Response {
 	if user := authz.User(r); user != nil {
 		in.UserID = user.ID
 	}
-	if _, err := RefundPayment(r, in); err != nil {
+	if refund, err := RefundPayment(r, in); err != nil {
 		if errors.Is(err, ErrRefundAmount) {
 			return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{lang.Get(r, "Enter an amount up to what is left to refund.")}}}})
 		}
-		i18n.Flash(r, "error", "Refund failed: :detail", "detail", err.Error())
+		message := "Refund failed: :detail"
+		if refund.Status == RefundSucceeded || refund.Status == RefundPending {
+			message = "The refund went through, so don't repeat it, but recording it failed: :detail"
+		}
+		i18n.Flash(r, "error", message, "detail", err.Error())
 		return web.Redirect(tenancyPath(r, "/payments"))
 	}
 	i18n.Flash(r, "status", "Refund recorded.")

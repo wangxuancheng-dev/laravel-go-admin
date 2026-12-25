@@ -152,7 +152,8 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 
 // ApproveWithdrawal debits the tenant wallet once and marks the request approved.
 // When payoutProductID is set for a bank withdrawal, a channel payout is created
-// first; on provider failure the request stays pending and nothing is debited.
+// first; if the provider refuses it the request stays pending and nothing is
+// debited, and if its answer is unknown the hold stays until the payout settles.
 // Crypto withdrawals ignore payoutProductID and stay ledger-only.
 func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string, payoutProductID *int64) error {
 	platform := tenancy.Platform(ctx)
@@ -265,6 +266,11 @@ func reopenApprovedWithdrawal(ctx context.Context, row WithdrawalRequest) error 
 
 func dispatchChannelWithdrawal(platform, tenantCtx context.Context, row WithdrawalRequest, reviewer string, productID int64) error {
 	payout, err := createWithdrawalPayout(platform, row, productID)
+	if payout.Status == payments.PayoutFailed {
+		// Failing the payout already released the hold and reopened the
+		// request; this finishes the job if that was cut short.
+		return errors.Join(err, reopenFailedWithdrawal(platform, payout))
+	}
 	if err != nil {
 		// Release first: once reopened, a new approval would reuse this hold.
 		releaseErr := releaseWithdrawalHoldIfPosted(tenantCtx, row, reviewer)
@@ -274,8 +280,6 @@ func dispatchChannelWithdrawal(platform, tenantCtx context.Context, row Withdraw
 	switch payout.Status {
 	case payments.PayoutSucceed:
 		return debitWithdrawalPayout(platform, payout)
-	case payments.PayoutFailed:
-		return reopenFailedWithdrawal(platform, payout)
 	default:
 		return nil
 	}

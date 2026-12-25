@@ -171,7 +171,7 @@ TenantSchedules: []module.TenantSchedule{{
 |-----------|----------|------|
 | `migrate` | — | Pending 迁移 + 新模块权限；成功存 `schema_version` 指纹。租户列表从该指纹与最新 migrate 运维推导 schema 状态（`current` / `pending` / `migrating` / `failed`）。`laravel tenants:migrate` 部署后对每租户同样做，每租户记一项运维以免与备份/恢复重叠；忙碌租户使命令失败。`--queue` 交给 worker 并行。 |
 | `backup` | — | SQLite：`VACUUM INTO`；Postgres：`pg_dump`；MySQL/MariaDB：`mysqldump --single-transaction`。在临时目录制作后流到备份盘 `tenants/{code}/{time}.sqlite|.sql|.mysql.sql`；`TENANT_BACKUP_ENCRYPT=true` 时用 `APP_KEY` 加密存 `.enc`。超出租户套餐限制（权益中*保留备份数*）的旧备份删除。每个 ready 租户都备份不论套餐；`backups` 特性仅让租户查看下载，且仅 `TENANT_BACKUP_DAILY=true` 时存在（否则所有套餐关闭并在权益灰显）。 |
-| `restore` | suspended | 需要时解密 `.enc`。SQLite：备份拷到新文件并指向租户，无进程读被换走的文件；旧文件一日后每日孤儿清理删。Postgres：一事务内 `psql` 重放。MySQL/MariaDB：`mysql` 重放；MySQL 每表提交，中途失败则已恢复表保持。 |
+| `restore` | suspended | 需要时解密 `.enc`。SQLite：备份拷到新文件并指向租户，无进程读被换走的文件；旧文件一日后每日孤儿清理删。Postgres：在同一事务内先删除库中所有表（包括新版本新增的），再用 `psql` 重放。MySQL/MariaDB：用 `mysql` 做同样的事；MySQL 每表提交，中途失败时只剩已恢复的表，排除原因后重新恢复即可。 |
 | `delete` | suspended | 最终备份，删租户与域名，删 SQLite 文件。Postgres/MySQL 库留给你自行 drop。 |
 | `migrate_storage` | suspended | 从共享私有与公开盘复制 `tenants/{id}/` 到租户配置的 bucket（相同相对路径）。须已保存 `storage_config`。 |
 

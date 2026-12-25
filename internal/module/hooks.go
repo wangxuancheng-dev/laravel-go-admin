@@ -2,6 +2,7 @@ package module
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -280,6 +281,12 @@ type PaymentPayout struct {
 	CallbackURL string
 	Params      map[string]string // account_type, account_no, account_name, bank_code…
 }
+
+// ErrPayoutRefused marks a Payout error as the channel's definite no: nothing
+// was or will be paid, so the money goes back at once. Any other error (such
+// as a timeout) leaves the payout in progress until the channel's callback or
+// PayoutQuery settles it, since it may have been paid.
+var ErrPayoutRefused = errors.New("payout refused")
 
 // PaymentPayoutResult is the channel's accept of a payout create.
 type PaymentPayoutResult struct {

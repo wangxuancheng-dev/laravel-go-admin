@@ -283,7 +283,8 @@ func Restore(ctx context.Context, tenant *models.Tenant, name string) error {
 		return clearSchemaVersion(ctx, tenant)
 	}
 	if !isSQLite {
-		if err := postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", source); err != nil {
+		if err := postgresTool(ctx, "psql", dsn, "--quiet", "--single-transaction", "--set", "ON_ERROR_STOP=1",
+			"--command", dropPostgresTables, "--file", source); err != nil {
 			return err
 		}
 		return clearSchemaVersion(ctx, tenant)
@@ -375,6 +376,16 @@ func copyFile(from, to string) error {
 	}
 	return out.Close()
 }
+
+// dropPostgresTables empties the schema before a dump is replayed: the dump
+// only replaces its own tables, and one a later version added would stop that
+// version's migration from creating it again. Extensions keep theirs.
+const dropPostgresTables = `DO $$ DECLARE t record; BEGIN
+	FOR t IN SELECT c.oid::regclass AS name FROM pg_class c
+		WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p')
+		AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+	LOOP EXECUTE 'DROP TABLE IF EXISTS ' || t.name || ' CASCADE'; END LOOP;
+END $$`
 
 // postgresTool runs pg_dump or psql against dsn, passing the password through
 // the environment so it never shows in the process list. Timeout(0) leaves

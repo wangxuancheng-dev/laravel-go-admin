@@ -1,12 +1,16 @@
 package gopay
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/internal/module"
@@ -60,8 +64,29 @@ func paypalCheckout(ctx context.Context, req module.PaymentCheckout) (module.Pay
 	}, nil
 }
 
+// maxNotifyBody bounds a webhook body, which is read before it is verified.
+const maxNotifyBody = 1 << 20
+
+// paypalNotify handles a webhook with the credential of the payment it is
+// about. PayPal sends every event of an app to the one URL its dashboard
+// names, so an order of another workspace is acknowledged and left to that
+// workspace's reconcile task, which captures it.
 func paypalNotify(r *web.Request) (module.PaymentNotifyResult, error) {
-	cfg, err := paypalConfigForRequest(r)
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxNotifyBody))
+	if err != nil {
+		return module.PaymentNotifyResult{}, err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	id, orderID := paypal.NotifiedPayment(body)
+	payment, err := model.Find[payments.Payment](r, id)
+	if err != nil && !db.IsNotFound(err) {
+		return module.PaymentNotifyResult{}, err
+	}
+	if err != nil || payment.Provider != paypalName ||
+		payment.ProviderRef == nil || *payment.ProviderRef != orderID {
+		return module.PaymentNotifyResult{Response: web.Text("")}, nil
+	}
+	cfg, err := paypalConfigFromPayment(r, id)
 	if err != nil {
 		return module.PaymentNotifyResult{}, err
 	}
@@ -97,12 +122,16 @@ func paypalQuery(ctx context.Context, req module.PaymentQuery) (module.PaymentQu
 	cfg := paypal.ApplyParams(paypal.DefaultConfig(), req.Params)
 	if !cfg.Enabled() {
 		var err error
-		cfg, err = paypalConfigFromPayment(ctx, req.PaymentID, req.ProviderRef)
+		cfg, err = paypalConfigFromPayment(ctx, req.PaymentID)
 		if err != nil {
 			return module.PaymentQueryResult{}, err
 		}
 	}
 	result, err := paypal.QueryOrder(ctx, cfg, paypal.QueryRequest{ProviderRef: req.ProviderRef})
+	if err == nil && result.Raw["status"] == "APPROVED" {
+		// The buyer paid, but the webhook that captures the order never came.
+		result, err = paypal.CaptureOrder(ctx, cfg, req.ProviderRef)
+	}
 	if err != nil {
 		return module.PaymentQueryResult{}, err
 	}
@@ -120,14 +149,18 @@ func paypalRefund(ctx context.Context, req module.PaymentRefund) (module.Payment
 	cfg := paypal.ApplyParams(paypal.DefaultConfig(), req.Metadata)
 	if !cfg.Enabled() {
 		var err error
-		cfg, err = paypalConfigFromPayment(ctx, req.PaymentID, req.ProviderRef)
+		cfg, err = paypalConfigFromPayment(ctx, req.PaymentID)
 		if err != nil {
 			return module.PaymentRefundResult{}, err
 		}
 	}
 	captureID := strings.TrimSpace(req.Metadata["capture_id"])
-	if captureID == "" {
-		return module.PaymentRefundResult{}, fmt.Errorf("paypal: capture_id required in payment metadata")
+	if captureID == "" { // settled by a query rather than a webhook
+		order, err := paypal.QueryOrder(ctx, cfg, paypal.QueryRequest{ProviderRef: req.ProviderRef})
+		if err != nil {
+			return module.PaymentRefundResult{}, err
+		}
+		captureID = order.CaptureID
 	}
 	result, err := paypal.RefundCapture(ctx, cfg, paypal.RefundRequest{
 		CaptureID: captureID,
@@ -146,25 +179,15 @@ func paypalRefund(ctx context.Context, req module.PaymentRefund) (module.Payment
 	}, nil
 }
 
-func paypalConfigForRequest(r *web.Request) (paypal.Config, error) {
-	params, err := payments.ActiveProviderParams(r, paypalName)
+func paypalConfigFromPayment(ctx context.Context, paymentID int64) (paypal.Config, error) {
+	params, err := payments.CredentialParamsForPaymentID(ctx, paymentID, paypalName)
 	if err != nil {
 		return paypal.Config{}, err
 	}
-	return paypal.ApplyParams(paypal.DefaultConfig(), params), nil
-}
-
-func paypalConfigFromPayment(ctx context.Context, paymentID int64, providerRef string) (paypal.Config, error) {
-	var params map[string]string
-	var err error
-	if paymentID > 0 {
-		params, err = payments.CredentialParamsForPaymentID(ctx, paymentID, paypalName)
-	} else {
-		params, err = payments.ActiveProviderParams(ctx, paypalName)
+	if len(params) == 0 {
+		if params, err = payments.ActiveProviderParams(ctx, paypalName); err != nil {
+			return paypal.Config{}, err
+		}
 	}
-	if err != nil {
-		return paypal.Config{}, err
-	}
-	_ = providerRef
 	return paypal.ApplyParams(paypal.DefaultConfig(), params), nil
 }

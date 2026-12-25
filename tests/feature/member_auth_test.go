@@ -140,6 +140,12 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 		t.Fatalf("unexpected reset link path %q", link.Path)
 	}
 
+	app := client.NewBrowser().PostJSON("/api/public/v1/members/tokens", map[string]any{
+		"email": "iris@members.test", "password": "Password123", "device_name": "phone",
+	}).AssertCreated().JSON[appToken]()
+	phone := client.NewBrowser().WithToken(app.Token)
+	phone.GetJSON("/api/public/v1/members/me").AssertOK()
+
 	guest.Get("/members/reset-password/" + token + "?email=iris@members.test").
 		AssertOK().AssertInertia("public/members/ResetPassword")
 	guest.Post("/members/reset-password", url.Values{
@@ -147,6 +153,7 @@ func TestMemberCanResetPasswordByEmail(t *testing.T) {
 		"password": {"Password456"}, "password_confirmation": {"Password456"},
 	}).AssertRedirect("/members/account")
 	guest.Get("/members/account").AssertOK()
+	phone.GetJSON("/api/public/v1/members/me").AssertUnauthorized()
 
 	other := client.NewBrowser()
 	other.Post("/members/login", url.Values{

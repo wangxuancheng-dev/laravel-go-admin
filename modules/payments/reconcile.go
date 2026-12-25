@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/internal/module"
@@ -26,11 +27,13 @@ func ReconcilePending(ctx context.Context, olderThan time.Duration, limit int) (
 	if limit <= 0 {
 		limit = 100
 	}
-	cutoff := date.Now(ctx).Add(-olderThan)
+	now := date.Now(ctx)
 	rows, err := model.Query[Payment]().
 		Where("status", "=", StatusPending).
-		Where("created_at", "<=", cutoff).
-		OrderBy("id").
+		Where("created_at", "<=", now.Add(-olderThan)).
+		Where("created_at", ">", now.Add(-reconcileWindow)).
+		WhereIn("provider", providersWith(func(p module.PaymentProvider) bool { return p.Query != nil })).
+		OrderBy("updated_at").OrderBy("id").
 		Limit(limit).
 		Get(ctx)
 	if err != nil {
@@ -38,10 +41,10 @@ func ReconcilePending(ctx context.Context, olderThan time.Duration, limit int) (
 	}
 	for _, payment := range rows {
 		provider := module.PaymentProviderNamed(payment.Provider)
-		if provider == nil || provider.Query == nil {
-			continue
-		}
 		result.Checked++
+		if err := markChecked(ctx, "payments", payment.ID); err != nil {
+			return result, err
+		}
 		ref := ""
 		if payment.ProviderRef != nil {
 			ref = *payment.ProviderRef
@@ -71,6 +74,69 @@ func ReconcilePending(ctx context.Context, olderThan time.Duration, limit int) (
 		result.Updated++
 	}
 	return result, nil
+}
+
+// ReconcilePayouts asks each channel about payouts unsettled for olderThan,
+// like ReconcilePending. It never gives up on one: the money is still held.
+func ReconcilePayouts(ctx context.Context, olderThan time.Duration, limit int) (ReconcileResult, error) {
+	var result ReconcileResult
+	rows, err := model.Query[Payout]().
+		WhereIn("status", []string{PayoutPending, PayoutProcessing}).
+		Where("created_at", "<=", date.Now(ctx).Add(-olderThan)).
+		WhereIn("provider", providersWith(func(p module.PaymentProvider) bool { return p.PayoutQuery != nil })).
+		OrderBy("updated_at").OrderBy("id").
+		Limit(limit).
+		Get(ctx)
+	if err != nil {
+		return result, err
+	}
+	for _, payout := range rows {
+		result.Checked++
+		if err := markChecked(ctx, "payouts", payout.ID); err != nil {
+			return result, err
+		}
+		query := module.PaymentQuery{PaymentID: payout.ID}
+		if payout.ProviderRef != nil {
+			query.ProviderRef = *payout.ProviderRef
+		}
+		answer, err := module.PaymentProviderNamed(payout.Provider).PayoutQuery(ctx, query)
+		if err != nil {
+			result.Failed++
+			continue
+		}
+		if answer.Status != PayoutSucceed && answer.Status != PayoutFailed {
+			continue
+		}
+		if _, err := ApplyPayoutUpdate(ctx, module.PaymentUpdate{
+			PaymentID: payout.ID, Provider: payout.Provider, ProviderRef: answer.ProviderRef, Status: answer.Status,
+		}); err != nil {
+			result.Failed++
+			continue
+		}
+		result.Updated++
+	}
+	return result, nil
+}
+
+// reconcileWindow is how long after checkout a payment is still asked about;
+// no channel keeps an unpaid order open that long.
+const reconcileWindow = 30 * 24 * time.Hour
+
+// markChecked sends the row to the back of the line, so orders nobody will
+// ever pay can't keep newer ones from being asked about.
+func markChecked(ctx context.Context, table string, id int64) error {
+	_, err := db.Table(table).WhereEq("id", id).Update(ctx, db.Values{"updated_at": date.Now(ctx)})
+	return err
+}
+
+func providersWith(can func(module.PaymentProvider) bool) []string {
+	names := []string{}
+	for _, p := range module.PaymentProviders() {
+		if can(p) {
+			names = append(names, p.Name)
+		}
+	}
+	return names
 }
 
 // Statement returns the provider's own list of orders in a window, for
