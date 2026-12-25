@@ -20,6 +20,7 @@ Pick one path below. Environment variables and the checklist are shared.
 | App binary / image | HTTP server and CLI (`migrate`, `queue:work`, `schedule:work`, …) |
 | Config | `.env` or process / Secret env; keep `APP_KEY` stable across deploys |
 | `public/build/` | Vite assets (`npm run build`); baked into the Docker image |
+| `bootstrap/ssr/` | Only with [server-side rendering](#server-side-rendering) |
 | Writable `storage/` or object storage | Local disks, logs; prefer S3-style disks once you scale out |
 
 ### Environment
@@ -45,7 +46,7 @@ With tenancy on, also set `TENANCY_ENABLED`, `PLATFORM_HOST`, `TENANCY_BASE_DOMA
 
 ### Processes
 
-Same binary (or image), three roles — matches the framework [deployment](https://laravel.com/go/docs/deployment) guide (`queue:work` + scheduler beside the HTTP server):
+Same binary (or image), three roles, plus an optional Node process for [server-side rendering](#server-side-rendering) — matches the framework [deployment](https://laravel.com/go/docs/deployment) guide (`queue:work` + scheduler beside the HTTP server):
 
 | Role | Command | Notes |
 |------|---------|-------|
@@ -69,6 +70,16 @@ On cutover (simple path for development or when a short pause is fine):
 ```
 
 For production after go-live, prefer [Smooth upgrades](#smooth-upgrades). Seed only when intentional. Multi-machine shared cache / sessions / disks: [tenancy.md § Production notes](tenancy.md#production-notes) (applies with tenancy off too).
+
+### Server-side rendering
+
+Optional. Without it, titles, descriptions and the sitemap still work, but a page's body appears only once the browser runs JavaScript, which some crawlers (Baidu's, for one) rarely do. Turn it on when a workspace lets search engines list its visitors' pages.
+
+1. Build with `npm run build:ssr` instead of `npm run build`. It also writes `bootstrap/ssr/`, which needs Node 22 but no `node_modules`.
+2. Run `node bootstrap/ssr/app.js` beside the web process, from the same build, and restart it on every deploy.
+3. Set `INERTIA_SSR=true`, and `INERTIA_SSR_URL` when the server isn't at `http://127.0.0.1:13714`.
+
+Never expose port 13714: the server has no authentication, and its `/shutdown` route stops it. It listens on `127.0.0.1` unless `SSR_HOST` was set **while building**, as the Docker image does for its private network. If it is down, or takes over 5 seconds, pages render in the browser as before and the failure is logged.
 
 ### Smooth upgrades
 
@@ -148,6 +159,7 @@ Place on the server:
 - `laravel-go-admin`
 - `.env`
 - `public/` (with `public/build/`)
+- `bootstrap/ssr/`, with [server-side rendering](#server-side-rendering)
 - writable `storage/`
 
 Layout detail: [security.md § Binary deploy](security.md#binary-deploy).
@@ -165,6 +177,7 @@ ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
 # laravel-go-admin-queue.service — ExecStart=… queue:work --queue=fast,tenant,slow,default
+# laravel-go-admin-ssr.service (optional) — ExecStart=/usr/bin/node bootstrap/ssr/app.js
 ```
 
 ```cron
@@ -184,6 +197,7 @@ Root [`Dockerfile`](../Dockerfile) builds a static Go binary and copies `public/
 | Service | Role |
 |---------|------|
 | `app` | Web (`CMD` of the image), `/readyz` healthcheck, `app_storage` volume |
+| `ssr` | [Server-side rendering](#server-side-rendering), the Dockerfile's `ssr` stage; on by default here, with no published port |
 | `queue` | `queue:work --queue=fast,tenant,slow,default` |
 | `scheduler` | `schedule:work` (container stand-in for cron `schedule:run`) |
 | `postgres` / `redis` | Local dependencies (override URLs for managed DB/Redis in real deploys) |
@@ -220,6 +234,7 @@ Shared requirements:
 - **Secret / ConfigMap** for the same env as [.env](#environment) (`APP_KEY`, `DATABASE_URL`, `REDIS_URL`, `TRUSTED_PROXIES`, …).
 - **External** Postgres and Redis (or operators); do not rely on Compose-only service DNS in the cluster.
 - **Files**: PVC only if a single web replica; otherwise object storage for `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`.
+- **SSR** (optional): the example runs it as a second container in the web pod, from the image `docker build --target ssr` makes. Drop it and `INERTIA_SSR` if you don't need it.
 - **Probes** on the web pod: liveness `GET /healthz`, readiness `GET /readyz`.
 - **Service + Ingress** (or Gateway) terminating TLS; set `APP_URL` and `TRUSTED_PROXIES` to the Ingress CIDR / mesh.
 - Rollout: prefer [Smooth upgrades](#smooth-upgrades) (cut traffic and stop old workers before destructive schema changes). With additive migrations you may run platform `migrate --force` around cutover; then `queue:restart`. With tenancy, use the console selection or `tenants:migrate` (optional `--queue`).

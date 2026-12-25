@@ -40,7 +40,11 @@ export default defineConfig({
             refresh: false,
             detectTls: false,
         }),
-        inertia(),
+        // The SSR server has a /shutdown route anyone who reaches it may call, so
+        // it listens on this machine only; the Docker image opens it to its own network.
+        inertia({ ssr: { host: process.env.SSR_HOST || '127.0.0.1' } }),
+        // The SSR bundle runs where there is no node_modules.
+        { name: 'bundle-ssr', apply: 'build', config: () => ({ ssr: { noExternal: true } }) },
         react(),
         tailwindcss(),
     ]),

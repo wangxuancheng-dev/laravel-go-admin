@@ -19,6 +19,8 @@ services:
             CACHE_STORE: redis
             QUEUE_CONNECTION: redis
             SESSION_DRIVER: redis
+            INERTIA_SSR: 'true'
+            INERTIA_SSR_URL: http://ssr:13714
         depends_on:
             postgres:
                 condition: service_healthy
@@ -32,6 +34,15 @@ services:
             start_period: 30s
         volumes:
             - app_storage:/app/storage
+
+    # Renders pages for crawlers that run no JavaScript. Publish no port: anyone
+    # who reaches it can shut it down. While it is down pages render in the browser.
+    ssr:
+        logging: *logging
+        build:
+            context: .
+            target: ssr
+        restart: unless-stopped
 
     queue:
         logging: *logging

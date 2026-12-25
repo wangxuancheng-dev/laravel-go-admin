@@ -20,6 +20,7 @@
 | 应用二进制 / 镜像 | HTTP 服务与 CLI（`migrate`、`queue:work`、`schedule:work` …） |
 | 配置 | `.env` 或进程 / Secret 环境变量；跨次部署保持 `APP_KEY` 稳定 |
 | `public/build/` | Vite 资源（`npm run build`）；已打进 Docker 镜像 |
+| `bootstrap/ssr/` | 仅在开启[服务端渲染](#服务端渲染ssr)时需要 |
 | 可写 `storage/` 或对象存储 | 本地盘、日志；水平扩展后优先用 S3 类磁盘 |
 
 ### 环境变量
@@ -45,7 +46,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 
 ### 进程
 
-同一二进制（或镜像），三种角色——与框架 [deployment](https://laravel.com/go/docs/deployment) 一致（HTTP 旁再跑 `queue:work` 与调度器）：
+同一二进制（或镜像），三种角色，另有一个可选的 Node 进程用于[服务端渲染](#服务端渲染ssr)——与框架 [deployment](https://laravel.com/go/docs/deployment) 一致（HTTP 旁再跑 `queue:work` 与调度器）：
 
 | 角色 | 命令 | 说明 |
 |------|---------|-------|
@@ -69,6 +70,16 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 ```
 
 生产上线后优先按[平滑升级](#平滑升级)做。仅在有意时再 seed。多机共享缓存 / 会话 / 磁盘：[tenancy.md § 生产说明](tenancy.md#生产说明)（关闭多租户时同样适用）。
+
+### 服务端渲染（SSR）
+
+可选。不开启时，标题、描述和站点地图照常可用，但正文要等浏览器运行 JavaScript 才出现，而部分蜘蛛（如百度）很少运行。有工作区允许搜索引擎收录访客页面时再开启。
+
+1. 用 `npm run build:ssr` 代替 `npm run build`。它会另外生成 `bootstrap/ssr/`，运行需要 Node 22，不需要 `node_modules`。
+2. 在 Web 进程旁运行同一次构建产出的 `node bootstrap/ssr/app.js`，每次部署都要重启它。
+3. 设置 `INERTIA_SSR=true`；SSR 服务不在 `http://127.0.0.1:13714` 时再设 `INERTIA_SSR_URL`。
+
+切勿对外开放 13714 端口：该服务没有鉴权，访问 `/shutdown` 就会停止它。默认只监听 `127.0.0.1`，除非**构建时**设置了 `SSR_HOST`（Docker 镜像为了内部网络这样做）。服务停止或超过 5 秒未响应时，页面照旧由浏览器渲染，并记录日志。
 
 ### 平滑升级
 
@@ -148,6 +159,7 @@ go build -o laravel-go-admin .
 - `laravel-go-admin`
 - `.env`
 - `public/`（含 `public/build/`）
+- `bootstrap/ssr/`（开启[服务端渲染](#服务端渲染ssr)时）
 - 可写 `storage/`
 
 布局细节：[security.md § 二进制部署](security.md#二进制部署)。
@@ -165,6 +177,7 @@ ExecStart=/opt/laravel-go-admin/laravel-go-admin
 Restart=always
 
 # laravel-go-admin-queue.service — ExecStart=… queue:work --queue=fast,tenant,slow,default
+# laravel-go-admin-ssr.service（可选）— ExecStart=/usr/bin/node bootstrap/ssr/app.js
 ```
 
 ```cron
@@ -184,6 +197,7 @@ Restart=always
 | 服务 | 角色 |
 |---------|------|
 | `app` | Web（镜像默认 `CMD`），`/readyz` 健康检查，`app_storage` 卷 |
+| `ssr` | [服务端渲染](#服务端渲染ssr)，来自 Dockerfile 的 `ssr` 阶段；此处默认开启，不对外发布端口 |
 | `queue` | `queue:work --queue=fast,tenant,slow,default` |
 | `scheduler` | `schedule:work`（容器里代替 cron `schedule:run`） |
 | `postgres` / `redis` | 本地依赖（真实部署可改用托管 DB/Redis） |
@@ -220,6 +234,7 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 - **Secret / ConfigMap** 承载与[环境变量](#环境变量)相同的配置（`APP_KEY`、`DATABASE_URL`、`REDIS_URL`、`TRUSTED_PROXIES` …）。
 - **外部** Postgres 与 Redis（或 Operator）；不要依赖仅 Compose 可用的服务 DNS。
 - **文件**：仅单 Web 副本时可用 PVC；否则用对象存储作 `FILES_DISK` / `PUBLIC_FILES_DISK` / `TENANT_BACKUP_DISK`。
+- **SSR**（可选）：示例把它作为 Web Pod 里的第二个容器运行，镜像由 `docker build --target ssr` 构建。不需要时删掉它和 `INERTIA_SSR`。
 - Web Pod **探针**：存活 `GET /healthz`，就绪 `GET /readyz`。
 - **Service + Ingress**（或 Gateway）终止 TLS；设置 `APP_URL` 与指向 Ingress/网段的 `TRUSTED_PROXIES`。
 - 发布：优先[平滑升级](#平滑升级)（新版接流量并停旧 worker 后再迁破坏性变更）。增量迁移时可在切流量前后跑平台 `migrate --force`；再 `queue:restart`。多租户用控制台勾选或 `tenants:migrate`（可选 `--queue`）。

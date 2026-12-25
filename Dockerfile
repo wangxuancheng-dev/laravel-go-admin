@@ -11,7 +11,18 @@ WORKDIR /src
 COPY package.json package-lock.json* ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# Only the ssr stage uses this: other containers must reach it.
+ENV SSR_HOST=0.0.0.0
+RUN npm run build:ssr
+
+# Server-side rendering (docker build --target ssr). Never publish its port.
+FROM node:22-bookworm-slim AS ssr
+WORKDIR /app
+COPY --from=frontend /src/bootstrap/ssr /app/bootstrap/ssr
+ENV NODE_ENV=production
+USER node
+EXPOSE 13714
+CMD ["node", "bootstrap/ssr/app.js"]
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl fonts-wqy-microhei && rm -rf /var/lib/apt/lists/*

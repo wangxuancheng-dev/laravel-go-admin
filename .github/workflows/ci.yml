@@ -231,7 +231,7 @@ jobs:
               run: npm test
 
             - name: Build
-              run: npm run build
+              run: npm run build:ssr
 
     # Required check for branch protection. Jobs skip when their path filter
     # is false (Go-only → no frontend; frontend/docs-only → no Go).

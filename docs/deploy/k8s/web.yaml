@@ -24,6 +24,9 @@ spec:
           envFrom:
             - secretRef:
                 name: laravel-go-admin
+          env:
+            - name: INERTIA_SSR
+              value: "true"
           readinessProbe:
             httpGet:
               path: /readyz
@@ -36,6 +39,15 @@ spec:
               port: http
             initialDelaySeconds: 20
             periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+        # Server-side rendering: the app reaches it on 127.0.0.1:13714. Keep the
+        # port out of every Service; anyone who reaches it can shut it down.
+        - name: ssr
+          image: ghcr.io/example/laravel-go-admin-ssr:latest
+          imagePullPolicy: IfNotPresent
           resources:
             requests:
               cpu: 100m
