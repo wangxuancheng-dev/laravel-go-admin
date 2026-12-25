@@ -31,6 +31,7 @@ func SearchIndexing(ctx context.Context) bool {
 
 // VisitorHead sets what search engines and link previews read of a page for
 // visitors: h under the workspace's name, and path on its one canonical host.
+// The site's description and logo stand in for what h leaves out.
 func VisitorHead(ctx context.Context, path string, h head.Head) {
 	h.SiteName = SiteName(ctx)
 	if h.Title == "" {
@@ -41,6 +42,16 @@ func VisitorHead(ctx context.Context, path string, h head.Head) {
 	// The default template adds the app's name, not the workspace's.
 	h.TitleTemplate = "%s"
 	h.Canonical = head.CanonicalURL(tenancy.CanonicalURL(ctx, path))
+	if h.Description == "" {
+		h.Description, _ = Get(ctx, KeySiteDescription, "")
+	}
+	h.TwitterCard = "summary_large_image"
+	if len(h.Images) == 0 {
+		h.TwitterCard = "summary"
+		if logo := LogoURL(ctx); logo != "" {
+			h.Images = []head.Image{{URL: logo}}
+		}
+	}
 	if h.Type == "" {
 		h.Type = "website"
 	}

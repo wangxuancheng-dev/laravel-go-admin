@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { BackToTop } from '@/components/back-to-top';
 import { ColorSwatches } from '@/components/color-swatches';
-import { SelectField, SwitchField, TextField, FieldError } from '@/components/form-fields';
+import { SelectField, SwitchField, TextareaField, TextField, FieldError } from '@/components/form-fields';
 import { ImageCropDialog } from '@/components/image-crop-dialog';
 import { MediaPicker } from '@/components/media-picker';
 import { ModuleSections, moduleSectionId, type Section } from '@/components/module-sections';
@@ -23,6 +23,7 @@ import type { SharedProps } from '@/types';
 
 type SettingsMap = {
     site_name: string;
+    site_description?: string;
     support_email: string;
     default_timezone: string;
     default_locale?: string;
@@ -74,6 +75,7 @@ export default function SettingsEdit({
     // Empty DB value falls back to the shared console name (APP_NAME) so the form matches the shell.
     const form = useForm({
         site_name: settings.site_name || props.name || '',
+        site_description: settings.site_description ?? '',
         support_email: settings.support_email ?? '',
         default_timezone: coerceTimezone(settings.default_timezone),
         default_locale: settings.default_locale || 'en',
@@ -328,14 +330,27 @@ export default function SettingsEdit({
                                 options={localeOptions.map((option) => ({ value: option.id, label: option.label }))}
                             />
                             {brandingMedia ? (
-                                <SwitchField
-                                    id="search_indexing"
-                                    label={t('Let search engines list visitor pages')}
-                                    description={t('Sign-in, payment and account pages are never listed.')}
-                                    disabled={!editable}
-                                    checked={form.data.search_indexing}
-                                    onCheckedChange={(checked) => form.setData('search_indexing', checked)}
-                                />
+                                <>
+                                    <TextareaField
+                                        id="site_description"
+                                        label={t('Site description')}
+                                        hint={t('Shown in search results and link previews.')}
+                                        rows={3}
+                                        maxLength={250}
+                                        disabled={!editable}
+                                        value={form.data.site_description}
+                                        onChange={(e) => form.setData('site_description', e.target.value)}
+                                        error={form.errors.site_description}
+                                    />
+                                    <SwitchField
+                                        id="search_indexing"
+                                        label={t('Let search engines list visitor pages')}
+                                        description={t('Sign-in, payment and account pages are never listed.')}
+                                        disabled={!editable}
+                                        checked={form.data.search_indexing}
+                                        onCheckedChange={(checked) => form.setData('search_indexing', checked)}
+                                    />
+                                </>
                             ) : null}
                         </CardContent>
                     </Card>

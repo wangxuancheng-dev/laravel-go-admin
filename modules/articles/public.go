@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"go.laravel.com/head"
+	"go.laravel.com/head/jsonld"
 	"go.laravel.com/inertia"
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/str"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"app/internal/features"
@@ -98,6 +100,9 @@ func PublicIndex(r *web.Request) *web.Response {
 	}
 
 	if page := articles.CurrentPage(); page > 1 {
+		if page > articles.LastPage() {
+			return web.Abort(http.StatusNotFound)
+		}
 		params.Set("page", strconv.Itoa(page))
 	}
 	path := "/articles"
@@ -125,9 +130,25 @@ func PublicShow(r *web.Request) *web.Response {
 		body, _ = media.ResolveBody(r, *article.Body, article.WatermarkImages)
 		body = privateImage.ReplaceAllString(body, "")
 	}
-	settings.VisitorHead(r, articlePath(article.ID), head.Head{
+	h := head.Head{
 		Title: cmp.Or(article.SeoTitle, article.Title), Description: cmp.Or(article.SeoDescription, shown.Excerpt), Type: "article",
-	})
+	}
+	schema := jsonld.Article{
+		Headline: article.Title, Description: h.Description, DateModified: article.UpdatedAt,
+		Publisher: &jsonld.Organization{Name: settings.SiteName(r)},
+	}
+	if article.PublishedAt != nil {
+		schema.DatePublished = *article.PublishedAt
+	}
+	if image := firstImage.FindStringSubmatch(body); image != nil {
+		schema.Image = image[2]
+		if strings.HasPrefix(schema.Image, "/") {
+			schema.Image = urls.To(r, schema.Image)
+		}
+		h.Images = []head.Image{{URL: schema.Image, Alt: image[1]}}
+	}
+	h.Schemas = []head.Schema{schema}
+	settings.VisitorHead(r, articlePath(article.ID), h)
 	res := inertia.Render("public/articles/Show", inertia.Props{"article": shown, "body": body})
 	if article.HideFromSearch {
 		return res.WithHeader("X-Robots-Tag", "noindex")
@@ -183,6 +204,9 @@ func shareProps(r *web.Request) (inertia.Props, error) {
 var (
 	// privateImage is an image only signed-in staff may load; visitors would see it broken.
 	privateImage = regexp.MustCompile(`!\[[^\]]*\]\([^)\s]*/media/\d+/(?:file|thumb|medium)[^)]*\)`)
+
+	// firstImage is a body image with an address a link preview can load.
+	firstImage = regexp.MustCompile(`!\[([^\]]*)\]\((https?://[^)\s]+|/[^/)\s][^)\s]*)`)
 
 	markdownImage = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
 	markdownLink  = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)

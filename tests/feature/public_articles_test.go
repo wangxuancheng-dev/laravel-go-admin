@@ -36,24 +36,32 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := "# Launch\n\nWe **shipped** [it](https://example.com). ![x](/admin/media/7/file) ![y](/storage/y.png)"
+	body := "# Launch\n\nWe **shipped** [it](https://example.com). ![x](/admin/media/7/file) ![Our team](/storage/y.png)"
 	launched := create(t, ctx, &articles.Article{UserID: author.ID, Title: "We launched", Body: &body, Published: true, CategoryID: &news.ID})
 	unfinished := create(t, ctx, &articles.Article{UserID: author.ID, Title: "Unfinished", Body: &body, CategoryID: &drafts.ID})
 
 	guest.Get(acmeURL+"/").AssertProp("articles_page", true).AssertTitle("Acme")
-	guest.Get(acmeURL+"/articles").AssertOK().AssertInertia("public/articles/Index").
+	guest.Get(acmeURL + "/").AssertMetaMissing("description").AssertMetaMissing("og:image")
+	if err := settings.Put(ctx, settings.KeySiteDescription, "All about Acme."); err != nil {
+		t.Fatal(err)
+	}
+	guest.Get(acmeURL+"/").AssertMeta("description", "All about Acme.")
+	guest.Get(acmeURL+"/articles").AssertMeta("description", "All about Acme.").AssertOK().AssertInertia("public/articles/Index").
 		AssertPropCount("articles.data", 1).AssertPropCount("categories", 1).
 		AssertProp("articles.data.0.title", "We launched").
 		AssertDontSee(author.Email).AssertDontSee("Unfinished").AssertDontSee("Secret plans")
 	guest.Get(acmeURL+"/articles?category="+id(news.ID)).AssertPropCount("articles.data", 1).AssertTitle("News · Acme").
 		AssertSee(`rel="canonical" href="` + acmeURL + `/articles?category=` + id(news.ID) + `">`)
 	guest.Get(acmeURL + "/articles?category=" + id(drafts.ID)).AssertNotFound()
+	guest.Get(acmeURL + "/articles?page=2").AssertNotFound()
 	guest.Get(acmeURL + "/articles?category=nope").AssertNotFound()
 	guest.Get(acmeURL + "/articles/" + id(unfinished.ID)).AssertNotFound()
 	guest.Get(acmeURL + "/articles/nope").AssertNotFound()
 
 	show := guest.Get(acmeURL+"/articles/"+id(launched.ID)).AssertOK().AssertInertia("public/articles/Show").
 		AssertTitle("We launched · Acme").AssertMeta("description", "Launch We shipped it.").
+		AssertMeta("og:image", acmeURL+"/storage/y.png").AssertMeta("og:image:alt", "Our team").AssertMeta("twitter:card", "summary_large_image").
+		AssertSee(`"@type":"Article"`).AssertSee(`"datePublished":"`).
 		AssertDontSee(author.Email)
 	if got := show.Prop[string]("body"); strings.Contains(got, "/admin/media/") || !strings.Contains(got, "/storage/y.png") {
 		t.Errorf("body = %q", got)

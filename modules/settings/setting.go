@@ -13,9 +13,12 @@ type Setting struct {
 }
 
 const (
-	KeySiteName     = "site_name"
-	KeySupportEmail = "support_email"
-	KeyDefaultTz    = "default_timezone"
+	KeySiteName = "site_name"
+	// KeySiteDescription is what search results and link previews say of a
+	// visitors' page without a description of its own.
+	KeySiteDescription = "site_description"
+	KeySupportEmail    = "support_email"
+	KeyDefaultTz       = "default_timezone"
 	// KeyDefaultLocale is the language of what the workspace's team reads
 	// together (group chat alerts) and of mail to someone who hasn't used the
 	// console yet.
@@ -36,13 +39,14 @@ var BrandColors = []string{"blue", "indigo", "violet", "emerald", "rose", "orang
 // as before it is first saved. Sections with their own forms (a plugin's, the
 // watermark) keep their keys out of it.
 var generalDefaults = map[string]string{
-	KeySiteName:       "",
-	KeySupportEmail:   "",
-	KeyDefaultTz:      "UTC",
-	KeyDefaultLocale:  string(i18n.DefaultLocale),
-	KeyLogoMediaID:    "",
-	KeyBrandColor:     "",
-	KeySearchIndexing: "0",
+	KeySiteName:        "",
+	KeySiteDescription: "",
+	KeySupportEmail:    "",
+	KeyDefaultTz:       "UTC",
+	KeyDefaultLocale:   string(i18n.DefaultLocale),
+	KeyLogoMediaID:     "",
+	KeyBrandColor:      "",
+	KeySearchIndexing:  "0",
 }
 
 // DefaultLocale is ctx's workspace language (KeyDefaultLocale), or

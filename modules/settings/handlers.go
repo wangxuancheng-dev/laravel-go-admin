@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/inertia"
+	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -21,6 +22,7 @@ import (
 
 type Form struct {
 	SiteName        string `json:"site_name"`
+	SiteDescription string `json:"site_description"`
 	SupportEmail    string `json:"support_email" transform:"lowercase"`
 	DefaultTimezone string `json:"default_timezone"`
 	DefaultLocale   string `json:"default_locale"`
@@ -32,6 +34,7 @@ type Form struct {
 func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
+		rule.Field(&f.SiteDescription, rule.Max(250)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In(clocktz.Names()...)),
 		rule.Field(&f.DefaultLocale, rule.Required, rule.In(i18n.Codes()...)),
@@ -49,13 +52,14 @@ func (f *Form) values() map[string]string {
 		logo = strconv.FormatInt(*f.LogoMediaID, 10)
 	}
 	return map[string]string{
-		KeySiteName:       f.SiteName,
-		KeySupportEmail:   f.SupportEmail,
-		KeyDefaultTz:      f.DefaultTimezone,
-		KeyDefaultLocale:  f.DefaultLocale,
-		KeyLogoMediaID:    logo,
-		KeyBrandColor:     f.BrandColor,
-		KeySearchIndexing: indexing,
+		KeySiteName:        f.SiteName,
+		KeySiteDescription: str.Squish(f.SiteDescription),
+		KeySupportEmail:    f.SupportEmail,
+		KeyDefaultTz:       f.DefaultTimezone,
+		KeyDefaultLocale:   f.DefaultLocale,
+		KeyLogoMediaID:     logo,
+		KeyBrandColor:      f.BrandColor,
+		KeySearchIndexing:  indexing,
 	}
 }
 
@@ -129,6 +133,7 @@ func Update(r *web.Request) *web.Response {
 		values := form.values()
 		delete(values, KeyLogoMediaID)
 		delete(values, KeySearchIndexing)
+		delete(values, KeySiteDescription)
 		if err := PutMany(r, values); err != nil {
 			return web.Fail(err)
 		}

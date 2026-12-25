@@ -636,6 +636,8 @@
     "WeCom": "企业微信",
     "Telegram": "Telegram",
     "Site name": "站点名称",
+    "Site description": "网站描述",
+    "Shown in search results and link previews.": "显示在搜索结果和分享链接的预览里。",
     "Logo": "Logo",
     "Public image shown on the login page and sidebar.": "公开图片，显示在登录页与侧边栏。",
     "Square crop; public image for login, sidebar, and watermarks.": "正方形裁剪；公开图片，用于登录页、侧边栏和水印。",
