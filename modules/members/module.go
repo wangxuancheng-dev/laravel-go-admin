@@ -11,6 +11,7 @@ import (
 	"app/internal/features"
 	"app/internal/module"
 	"app/internal/tenancy"
+	appmw "app/middleware"
 )
 
 // Feature is the plan entitlement that turns the module on for a tenant.
@@ -47,7 +48,7 @@ var Module = module.Module{
 }
 
 func publicRoutes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: Feature}).Group(func(route *routing.Router) {
+	route.Middleware(appmw.NoIndex{}, features.Require{Flag: Feature}).Group(func(route *routing.Router) {
 		route.Middleware(RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 			route.Get("/members/login", LoginCreate).Name("public.members.login")
 			route.Post("/members/login", LoginStore).Name("public.members.login.store")

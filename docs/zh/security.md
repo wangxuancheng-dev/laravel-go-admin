@@ -19,7 +19,7 @@
 | 安全审计 | 独立 `security_logs` 记录登录/登出/2FA/通行密钥/模拟（默认保留 365 天，可配置） |
 | 密码 | 创建/更新强度规则；静态哈希；可选 HIBP 泄露检查（`PASSWORD_BREACH_CHECK=hibp`） |
 | 生产响应头 | `SecurityHeaders` 中间件：`nosniff`、`SAMEORIGIN`、Referrer-Policy、Permissions-Policy；**`APP_ENV=production` 时 HSTS + CSP** |
-| 搜索引擎 | `NoIndex` 中间件：`/admin`、`/platform` 和登录页带 `X-Robots-Tag: noindex, nofollow`；访客页面可被收录 |
+| 搜索引擎 | `NoIndex` 中间件：`/admin`、`/platform`、登录页、支付页、会员页面带 `X-Robots-Tag: noindex, nofollow`；其他访客页面可被收录 |
 | 可信主机 | 自定义租户域名须登记；开启多租户时未知主机 404 |
 | 可信代理 | `TRUSTED_PROXIES`（逗号分隔 CIDR 或 `*`），使 `r.IP()`、Secure Cookie 与 HTTPS URL 仅信任这些对等方的 `X-Forwarded-*` |
 | IP 白名单 | Login security → IP 白名单（计划功能 `ip_allowlist`）。空列表 = 开放。有条目时，控制台页面与 `/api/v1` 要求客户端 IP/CIDR 匹配（否则 403）。访客 `/pay`、`/api/public/v1` 与渠道通知回调在名单外 |

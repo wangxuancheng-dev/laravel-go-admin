@@ -7,6 +7,7 @@ import (
 	"app/authz"
 	"app/internal/module"
 	"app/internal/tenancy"
+	appmw "app/middleware"
 )
 
 // Module is the foundation payment core: records, products, credentials,
@@ -116,7 +117,7 @@ func openWebRoutes(route *routing.Router) {
 }
 
 func publicRoutes(route *routing.Router) {
-	route.Middleware(tenancy.ThrottlePerMinute(60, "payments-public")).Group(func(route *routing.Router) {
+	route.Middleware(appmw.NoIndex{}, tenancy.ThrottlePerMinute(60, "payments-public")).Group(func(route *routing.Router) {
 		route.Get("/pay", PublicPayShow).Name("public.payments.show")
 	})
 }

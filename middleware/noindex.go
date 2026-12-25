@@ -2,7 +2,8 @@ package middleware
 
 import "go.laravel.com/web"
 
-// NoIndex keeps the consoles and their sign-in out of search engines.
+// NoIndex keeps the consoles, and visitors' payment and account pages, out of
+// search engines.
 // robots.txt would not: a crawler told not to fetch a page never sees that it
 // must not be listed, and the file would tell everyone where the console is.
 type NoIndex struct{}
