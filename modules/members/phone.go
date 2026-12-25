@@ -78,15 +78,20 @@ func PhoneCodeStore(r *web.Request) *web.Response {
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
-	phone, res := normalizedPhone(r, texter, form.Phone)
+	phone, res := sendLoginCode(r, texter, form.Phone)
 	if res != nil {
-		return res
-	}
-	if res := texter.Send(r, purposePhoneLogin, phone); res != nil {
 		return res
 	}
 	i18n.Flash(r, "status", "We texted a code to :phone.", "phone", phone)
 	return web.Back()
+}
+
+func sendLoginCode(r *web.Request, texter *module.PhoneCodes, raw string) (string, *web.Response) {
+	phone, res := normalizedPhone(r, texter, raw)
+	if res != nil {
+		return "", res
+	}
+	return phone, texter.Send(r, purposePhoneLogin, phone)
 }
 
 type phoneLoginForm struct {
@@ -112,45 +117,53 @@ func PhoneLoginStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	phone, res := normalizedPhone(r, texter, form.Phone)
+	member, res := phoneLogin(r, texter, form.Phone, form.Code)
 	if res != nil {
 		return res
 	}
+	Login(r, member)
+	i18n.Flash(r, "status", "Signed in.")
+	return web.RedirectRoute("public.members.account")
+}
 
+// phoneLogin spends a texted code and returns the member it signs in, for
+// the web form and the app API alike.
+func phoneLogin(r *web.Request, texter *module.PhoneCodes, raw, code string) (*Member, *web.Response) {
+	phone, res := normalizedPhone(r, texter, raw)
+	if res != nil {
+		return nil, res
+	}
 	throttle := loginsec.Throttle{Prefix: "member-phone-login", Email: phone, IP: r.IPNetwork()}
 	if err := throttle.Check(r); err != nil {
 		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(over.On("code", "Too many login attempts. Please try again later."))
+			return nil, web.Fail(over.On("code", "Too many login attempts. Please try again later."))
 		}
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
-	ok, err := texter.Check(r, purposePhoneLogin, phone, form.Code)
+	ok, err := texter.Check(r, purposePhoneLogin, phone, code)
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	if !ok {
 		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, phone, map[string]any{"reason": "sms_code", "via": "member"})
-		return i18n.Invalid(r, "code", "The code is invalid or has expired.")
+		return nil, i18n.Invalid(r, "code", "The code is invalid or has expired.")
 	}
 	throttle.Succeeded(r)
 
 	member, err := memberForPhone(r, phone)
 	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "phone", "This workspace has reached its plan's members limit.")
+		return nil, i18n.Invalid(r, "phone", "This workspace has reached its plan's members limit.")
 	}
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	if member.Status != StatusActive {
 		seclog.FromRequest(r, models.SecLoginFailed, nil, phone, map[string]any{"reason": "disabled", "via": "member"})
-		return i18n.Invalid(r, "phone", "This account has been disabled.")
+		return nil, i18n.Invalid(r, "phone", "This account has been disabled.")
 	}
-
-	Login(r, member)
 	seclog.FromRequest(r, models.SecLoginSuccess, nil, phone, map[string]any{"via": "member_sms", "member_id": member.ID})
-	i18n.Flash(r, "status", "Signed in.")
-	return web.RedirectRoute("public.members.account")
+	return member, nil
 }
 
 // memberForPhone is the member a texted code proved phone for: the one who

@@ -738,6 +738,7 @@
     "deposit max": "最大充值金额",
     "deposit min": "最小充值金额",
     "description": "描述",
+    "device name": "设备名称",
     "direction": "方向",
     "display name": "展示名称",
     "domain #:position": "第 :position 个域名",

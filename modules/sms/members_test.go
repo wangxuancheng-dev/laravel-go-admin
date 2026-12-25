@@ -89,3 +89,21 @@ func TestMemberPhoneSignInNeedsAGateway(t *testing.T) {
 	})
 	guest.Post("/members/phone/code", url.Values{"phone": {number}}).AssertNotFound()
 }
+
+func TestAnAppSignsAMemberInWithATextedCode(t *testing.T) {
+	t.Parallel()
+	client, admin := tests.Seeded(t, "admin@example.com")
+	saveGateway(t, client.ActingAs(&admin), "", nil)
+	api := gateway(client)
+
+	client.PostJSON("/api/public/v1/members/phone/code", map[string]any{"phone": number}).AssertNoContent()
+	issued := client.PostJSON("/api/public/v1/members/phone/tokens", map[string]any{
+		"phone": number, "code": lastCode(t, api), "device_name": "H5",
+	}).AssertCreated().JSON[struct {
+		Token string `json:"token"`
+	}]()
+	client.NewBrowser().WithToken(issued.Token).GetJSON("/api/public/v1/members/me").AssertOK().
+		AssertJSONMatches(func(body *webtest.JSON) {
+			body.Equals("phone", e164Number).Equals("phone_verified", true).Etc()
+		})
+}

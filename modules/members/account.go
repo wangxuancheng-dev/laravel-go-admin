@@ -60,20 +60,30 @@ type ordersQuery struct {
 
 // OrdersIndex pages through the member's orders, newest first.
 func OrdersIndex(r *web.Request) *web.Response {
-	q, err := r.Query[ordersQuery]()
+	rows, older, q, err := orderPage(r)
 	if err != nil {
 		return web.Fail(err)
 	}
+	return inertia.Render("public/members/Orders", inertia.Props{"orders": rows, "older": older, "paged": q.Before > 0})
+}
+
+// orderPage is one page of the member's orders, newest first, and the id
+// to ask for the next (older) page with, nil on the last.
+func orderPage(r *web.Request) ([]orders.MemberOrder, *int64, ordersQuery, error) {
+	q, err := r.Query[ordersQuery]()
+	if err != nil {
+		return nil, nil, q, err
+	}
 	rows, err := orders.MemberOrdersBefore(r, Current(r).ID, q.Before, ordersPerPage+1)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, q, err
 	}
 	var older *int64
 	if len(rows) > ordersPerPage {
 		rows = rows[:ordersPerPage]
 		older = &rows[ordersPerPage-1].ID
 	}
-	return inertia.Render("public/members/Orders", inertia.Props{"orders": rows, "older": older, "paged": q.Before > 0})
+	return rows, older, q, nil
 }
 
 func OrderShow(r *web.Request) *web.Response {

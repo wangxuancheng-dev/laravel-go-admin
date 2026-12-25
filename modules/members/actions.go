@@ -86,7 +86,16 @@ func update(ctx context.Context, row *Member, form *Form) error {
 	if form.Password != "" || (form.Email != "" && row.Password != "") {
 		values["email_verified_at"] = date.Now(ctx)
 	}
-	return model.Update(ctx, row, values)
+	if form.Phone != row.Phone {
+		values["phone_verified_at"] = nil
+	}
+	if err := model.Update(ctx, row, values); err != nil {
+		return err
+	}
+	if form.Password != "" {
+		return revokeTokens(ctx, row.ID)
+	}
+	return nil
 }
 
 // register creates a self-serve member that must verify email before using the account.
@@ -146,6 +155,7 @@ func updateAccount(ctx context.Context, row *Member, name, password string) erro
 	}
 	if hashed, ok := values["password"].(string); ok {
 		row.Password = hashed
+		return revokeTokens(ctx, row.ID)
 	}
 	return nil
 }

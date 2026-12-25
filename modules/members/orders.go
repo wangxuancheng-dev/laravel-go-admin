@@ -28,10 +28,21 @@ func (f *memberOrderForm) Rules() validation.Rules {
 
 // OrderStore places an order for the signed-in member (web session).
 func OrderStore(r *web.Request) *web.Response {
+	placed, res := placeOrder(r)
+	if res != nil {
+		return res
+	}
+	i18n.Flash(r, "status", "Order placed.")
+	return web.JSON(placed)
+}
+
+// placeOrder places an order for the signed-in member and answers with it
+// and how to pay, for the web page and the app API alike.
+func placeOrder(r *web.Request) (map[string]any, *web.Response) {
 	m := Current(r)
 	form, err := r.Validate[memberOrderForm]()
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	id := m.ID
 	order, result, err := orders.Place(r, orders.PlaceInput{
@@ -39,10 +50,9 @@ func OrderStore(r *web.Request) *web.Response {
 		Metadata: payments.ClientMetadata(form.Metadata), MemberID: &id,
 	})
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
-	i18n.Flash(r, "status", "Order placed.")
-	return web.JSON(map[string]any{
+	return map[string]any{
 		"order": map[string]any{
 			"number": order.Number, "status": order.Status,
 			"amount": order.Amount, "currency": order.Currency,
@@ -50,5 +60,5 @@ func OrderStore(r *web.Request) *web.Response {
 		"payment": map[string]any{
 			"kind": result.Kind, "url": result.URL, "qrcode": result.QRCode, "params": result.Params,
 		},
-	})
+	}, nil
 }

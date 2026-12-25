@@ -10,6 +10,7 @@ import (
 	"app/authz"
 	"app/internal/features"
 	"app/internal/module"
+	"app/internal/tenancy"
 )
 
 // Feature is the plan entitlement that turns the module on for a tenant.
@@ -36,10 +37,12 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},
+			{Name: "2026_12_08_140100_create_member_tokens_table", Run: createMemberTokensTable},
 		},
-		Routes: routes,
-		API:    apiRoutes,
-		Public: publicRoutes,
+		Routes:    routes,
+		API:       apiRoutes,
+		Public:    publicRoutes,
+		PublicAPI: appAPIRoutes,
 	},
 }
 
@@ -105,5 +108,27 @@ func featureAPIRoutes(route *routing.Router) {
 		route.Post("/members", APIStore)
 		route.Put("/members/{member}", APIUpdate)
 		route.Delete("/members/{member}", APIDestroy)
+	})
+}
+
+// appAPIRoutes are the member pages for apps; see app_api.go.
+func appAPIRoutes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(func(route *routing.Router) {
+		route.Middleware(tenancy.ThrottlePerMinute(20, "member-app-auth")).Group(func(route *routing.Router) {
+			route.Post("/members/tokens", AppTokenStore).Name("public.members.app.tokens.store")
+			route.Post("/members/register", AppRegisterStore).Name("public.members.app.register")
+			route.Post("/members/phone/code", AppPhoneCodeStore).Name("public.members.app.phone.code")
+			route.Post("/members/phone/tokens", AppPhoneTokenStore).Name("public.members.app.phone.tokens.store")
+		})
+		route.Middleware(TokenAuth{}).Group(func(route *routing.Router) {
+			route.Delete("/members/tokens/current", AppTokenDestroy).Name("public.members.app.tokens.destroy")
+			route.Get("/members/me", AppMeShow).Name("public.members.app.me")
+			route.Put("/members/me", AppMeUpdate).Name("public.members.app.me.update")
+			route.Middleware(AppRequireVerified{}).Group(func(route *routing.Router) {
+				route.Get("/members/me/orders", AppOrderIndex).Name("public.members.app.orders")
+				route.Get("/members/me/orders/{number}", AppOrderShow).Name("public.members.app.orders.show")
+				route.Post("/members/me/orders", AppOrderStore).Name("public.members.app.orders.store")
+			})
+		})
 	})
 }

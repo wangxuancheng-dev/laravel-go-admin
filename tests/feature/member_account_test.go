@@ -44,7 +44,7 @@ func TestMemberSeesOnlyTheirOwnOrderDetails(t *testing.T) {
 	kim.Get("/members/orders").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Count("orders", 1).Equals("orders.0.number", number).Equals("older", nil).Etc()
 	})
-	kim.Get("/members/orders/"+number).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+	kim.Get("/members/orders/" + number).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
 		props.Equals("order.number", number).Equals("order.status", "pending").Equals("order.provider", "fakepay").Etc()
 	})
 	lee.Get("/members/orders/" + number).AssertNotFound()

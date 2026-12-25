@@ -54,29 +54,37 @@ func LoginStore(r *web.Request) *web.Response {
 		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
 
-	throttle := loginsec.Throttle{Prefix: "member-login", Email: form.Email, IP: r.IPNetwork()}
-	if err := throttle.Check(r); err != nil {
-		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(over.On("email", "Too many login attempts. Please try again later."))
-		}
-		return web.Fail(err)
+	member, res := passwordLogin(r, form.Email, form.Password)
+	if res != nil {
+		return res
 	}
-
-	member, err := findForLogin(r, form.Email)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if member == nil || !hash.Check(form.Password, member.Password) {
-		throttle.Failed(r)
-		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials", "via": "member"})
-		return i18n.Invalid(r, "email", "These credentials do not match our records.")
-	}
-	throttle.Succeeded(r)
-
 	Login(r, member)
-	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})
 	i18n.Flash(r, "status", "Signed in.")
 	return web.RedirectRoute(memberHome(member))
+}
+
+// passwordLogin checks a member's email and password, with the login
+// throttle and security log, for the web form and the app API alike.
+func passwordLogin(r *web.Request, email, password string) (*Member, *web.Response) {
+	throttle := loginsec.Throttle{Prefix: "member-login", Email: email, IP: r.IPNetwork()}
+	if err := throttle.Check(r); err != nil {
+		if over, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return nil, web.Fail(over.On("email", "Too many login attempts. Please try again later."))
+		}
+		return nil, web.Fail(err)
+	}
+	member, err := findForLogin(r, email)
+	if err != nil {
+		return nil, web.Fail(err)
+	}
+	if member == nil || !hash.Check(password, member.Password) {
+		throttle.Failed(r)
+		seclog.FromRequest(r, models.SecLoginFailed, nil, email, map[string]any{"reason": "credentials", "via": "member"})
+		return nil, i18n.Invalid(r, "email", "These credentials do not match our records.")
+	}
+	throttle.Succeeded(r)
+	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member", "member_id": member.ID})
+	return member, nil
 }
 
 func LogoutStore(r *web.Request) *web.Response {

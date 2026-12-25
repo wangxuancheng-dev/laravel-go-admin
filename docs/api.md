@@ -27,6 +27,22 @@ On the **tenant** host (not the platform), enabled collect methods are exposed w
 
 Channel payout and refunds stay on staff console routes. Provider callbacks use `/payments/{provider}/notify` (`Module.OpenWeb`), not `/api/public/v1`.
 
+## Member app API
+
+Apps, H5 and mini programs sign members in under `/api/public/v1/members` (tenant host, members feature on). Sign-in answers `201` with `{token, token_type: "Bearer", member}`; send `Authorization: Bearer <token>` afterwards. A token lapses after 90 days unused and ends when the member's password changes or they are disabled. There is no captcha: each address may make 20 sign-in calls a minute, and texted codes keep the SMS module's per-number and per-address limits.
+
+| Purpose | Route | Notes |
+| --- | --- | --- |
+| Email sign-in | `POST /members/tokens` | `email`, `password`, optional `device_name` |
+| Register | `POST /members/register` | `name`, `email`, `password`; mails the verification link |
+| Text a code | `POST /members/phone/code` | `phone`; `204`. Only when an SMS gateway is set |
+| Phone sign-in | `POST /members/phone/tokens` | `phone`, `code`; a new number creates the member |
+| Sign out | `DELETE /members/tokens/current` | `204` |
+| Profile | `GET` / `PUT /members/me` | `PUT` takes `name` |
+| Orders | `GET /members/me/orders?before=<id>` | `{data, next_before}`, 20 a page; `403` until verified |
+| Order | `GET /members/me/orders/{number}` | includes `provider` |
+| Place order | `POST /members/me/orders` | as `POST /api/public/v1/orders`, tied to the member |
+
 ## Versioning
 
 | Path | Role |

@@ -54,22 +54,31 @@ func RegisterStore(r *web.Request) *web.Response {
 	if err := captcha.Verify(r, services.From(r).Captcha(), form.CaptchaToken, r.IP()); err != nil {
 		return i18n.InvalidText(r, "captcha_token", i18n.TextOf(err))
 	}
-	if res := throttleMemberRegister(r, form.Email); res != nil {
+	member, res := signUp(r, form.Name, form.Email, form.Password)
+	if res != nil {
 		return res
 	}
-
-	member, err := register(r, form.Name, form.Email, form.Password)
-	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "email", "This workspace has reached its plan's members limit.")
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	_ = SendVerificationLink(r, &member)
-	Login(r, &member)
-	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_register", "member_id": member.ID})
+	Login(r, member)
 	i18n.Flash(r, "status", "Account created. Please verify your email.")
 	return web.RedirectRoute("public.members.verification.notice")
+}
+
+// signUp creates a self-registered member and mails the verification link,
+// for the web form and the app API alike.
+func signUp(r *web.Request, name, email, password string) (*Member, *web.Response) {
+	if res := throttleMemberRegister(r, email); res != nil {
+		return nil, res
+	}
+	member, err := register(r, name, email, password)
+	if errors.Is(err, errLimit) {
+		return nil, i18n.Invalid(r, "email", "This workspace has reached its plan's members limit.")
+	}
+	if err != nil {
+		return nil, web.Fail(err)
+	}
+	_ = SendVerificationLink(r, &member)
+	seclog.FromRequest(r, models.SecLoginSuccess, nil, member.Email, map[string]any{"via": "member_register", "member_id": member.ID})
+	return &member, nil
 }
 
 func VerifyNotice(r *web.Request) *web.Response {
