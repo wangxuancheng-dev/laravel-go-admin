@@ -7,6 +7,7 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/i18n"
+	"app/internal/tenancy"
 	"app/modules/settings"
 )
 
@@ -25,7 +26,7 @@ func (m Locale) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r.WithContext(i18n.WithLocale(r.Context(), locale)))
 }
 
-// UserLocale makes a signed-in user's saved language win over this
+// UserLocale, in the consoles, makes a signed-in user's saved language win over this
 // browser's cookie, so a language picked on one device follows them to the
 // next. For a user with none saved yet it saves the one they're reading now,
 // which mail sent later from a job is written in. An impersonated session is
@@ -34,7 +35,7 @@ type UserLocale struct{}
 
 func (UserLocale) Handle(r *web.Request, next web.Next) *web.Response {
 	user := authz.User(r)
-	if user == nil || user.ID == 0 || r.Session().Get("impersonating") != nil {
+	if !tenancy.InConsole(r) || user == nil || user.ID == 0 || r.Session().Get("impersonating") != nil {
 		return next(r)
 	}
 	if user.Locale != nil {

@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 
 import type { SharedProps } from '@/types';
 
-/** One row from payments.Currencies (shared on every Inertia page). */
+/** One row from payments.Currencies (shared on every console page). */
 export type Currency = {
     code: string;
     name: string;

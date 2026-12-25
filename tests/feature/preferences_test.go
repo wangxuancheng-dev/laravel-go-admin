@@ -60,3 +60,16 @@ func TestDisplayPreferencesRejectUnknownValues(t *testing.T) {
 	}).AssertInvalid("theme", "accent", "timezone", "locale")
 	client.PutJSON("/admin/profile/preferences", map[string]any{"theme": "dark"}).AssertUnauthorized()
 }
+
+func TestStaffSeeVisitorPagesAsVisitorsDo(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	as.PutJSON("/admin/profile/preferences", map[string]any{"accent": "rose", "locale": "zh"}).AssertNoContent()
+
+	as.WithCookie("locale", "en").Get("/").AssertOK().
+		AssertProp("locale", "en").AssertProp("accent", "").AssertPropMissing("currencies").
+		AssertPropCount("menus", 0).AssertPropCount("auth.permissions", 0).AssertDontSee(admin.Email)
+	as.Get("/admin/dashboard").AssertProp("locale", "zh").AssertProp("auth.user.email", admin.Email).
+		AssertProp("currencies.0.code", "CNY")
+}

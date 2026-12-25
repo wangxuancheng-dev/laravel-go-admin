@@ -21,8 +21,8 @@ type Patch = {
 
 /**
  * The header's appearance choices. Each applies at once in this browser and,
- * for a signed-in user, is saved so it follows them to another device. Signed
- * out (login, pay pages) it only changes this browser.
+ * for a signed-in user, is saved so it follows them to another device. Outside
+ * the consoles (login, visitors' pages) it only changes this browser.
  */
 export function usePreferences() {
     const { props } = usePage<SharedProps>();

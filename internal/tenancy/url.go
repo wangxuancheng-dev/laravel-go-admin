@@ -9,9 +9,16 @@ import (
 
 	"go.laravel.com/config"
 	"go.laravel.com/urls"
+	"go.laravel.com/web"
 
 	"app/models"
 )
+
+// InConsole reports whether r asks for a console page, rather than one for
+// visitors or the sign-in both consoles share.
+func InConsole(r *web.Request) bool {
+	return strings.HasPrefix(r.URL.Path+"/", Path(r, "/"))
+}
 
 // TenantURL is the absolute URL of path where the tenant's staff sign in: a
 // domain set aside for its console, or its subdomain.

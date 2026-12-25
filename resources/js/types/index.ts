@@ -66,7 +66,7 @@ export type SharedProps = {
     demo: boolean;
     /** Offset lists stop paging past this many rows; see queryutil.MaxOffsetRows. */
     max_offset_rows: number;
-    /** Shared from payments.Currencies for every currency select. */
+    /** Shared from payments.Currencies with console pages, for every currency select. */
     currencies?: SharedCurrency[];
     menus: MenuItem[];
     unread_notifications?: number;

@@ -76,7 +76,7 @@ var Module = module.Module{
 | `Demo` | 仅从 `database` seeder 运行，供应租户时不运行。 |
 | `Listeners` | 事件监听器（`laravel.Listen(fn)`），在启动时为响应其他模块事件的特性模块合并（orders 与 wallet 监听 `payments.Paid`）。优先于在 `listeners.All` 里写领域反应。 |
 | `Module.WebMiddleware` | 在员工认证加载之后、Inertia share 之前的 Web 中间件（访客会话、请求级加载器）。优先于为每个特性改 `bootstrap/app.go`。 |
-| `Module.Share` | 额外 Inertia 共享属性；bootstrap 在默认之上合并各模块的 map。只返回本模块拥有的键（如 `payments` → `currencies`，`settings` → `name` / `logo_url`，`members` → `member_auth`）。 |
+| `Module.Share` | 额外 Inertia 共享属性；bootstrap 在默认之上合并各模块的 map。访客页面也会带上：只给后台用的，用 `tenancy.InConsole(r)` 判断后不返回。只返回本模块拥有的键（如 `payments` → `currencies`，`settings` → `name` / `logo_url`，`members` → `member_auth`）。 |
 | `Module.Jobs` | 队列任务类型；bootstrap 合并进应用任务列表（含 `tenancy.CheckJobs`）。 |
 | `Module.Schedule` | 「平台 → 计划任务」上列出的 cron；`commands.Tasks` 在应用自有任务之后合并。平台侧或手写 `EachTenant` 扇出继续用它。 |
 | `Module.TenantSchedules` | 按自选周期的租户级定时；`commands.Tasks` 展开为 `fast`/`tenant` 上的分片入队（见 [tenancy.md](tenancy.md)）。高频按租户任务优先用它，不要再写全量 `EachTenant` cron。 |

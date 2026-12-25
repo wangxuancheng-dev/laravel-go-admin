@@ -271,8 +271,9 @@ func share(r *web.Request) (inertia.Props, error) {
 	// the user's own pick. app.html writes it onto <html> for the first paint.
 	props["accent"] = props["brand_color"]
 
+	// Staff see the site as visitors do, without their console's menus and account.
 	user := authz.User(r)
-	if user == nil {
+	if user == nil || !tenancy.InConsole(r) {
 		return props, nil
 	}
 	props["user_preferences"] = map[string]string{

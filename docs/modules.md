@@ -77,7 +77,7 @@ var Module = module.Module{
 | `Demo` | Runs from the `database` seeder only, never when provisioning a tenant. |
 | `Listeners` | Event listeners (`laravel.Listen(fn)`) merged at boot for a feature module that reacts to another's events (orders and wallet listen to `payments.Paid`). Prefer this over `listeners.All` for domain reactions. |
 | `Module.WebMiddleware` | Web middleware after staff auth loads and before Inertia share (visitor sessions, request-scoped loaders). Prefer this over editing `bootstrap/app.go` for each feature. |
-| `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map over its defaults. Return only keys this module owns (e.g. `payments` → `currencies`, `settings` → `name` / `logo_url`, `members` → `member_auth`). |
+| `Module.Share` | Extra Inertia shared props; bootstrap merges every module's map over its defaults. Every page gets them, visitors' too: leave out what only the consoles need with `tenancy.InConsole(r)`. Return only keys this module owns (e.g. `payments` → `currencies`, `settings` → `name` / `logo_url`, `members` → `member_auth`). |
 | `Module.Jobs` | Queued job types; bootstrap merges them into the app job list (with `tenancy.CheckJobs`). |
 | `Module.Schedule` | Cron tasks listed on Platform → Scheduled tasks; `commands.Tasks` merges them after app-owned tasks. Keep using this for platform work or hand-written `EachTenant` fan-out. |
 | `Module.TenantSchedules` | Per-tenant timed work with a chosen cadence; `commands.Tasks` expands each to a sharded enqueue on `fast`/`tenant` (see [tenancy.md](tenancy.md)). Prefer this for frequent per-tenant jobs instead of a full `EachTenant` cron. |
