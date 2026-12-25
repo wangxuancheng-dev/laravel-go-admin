@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/laravel-go-admin .
 
-FROM node:22-bookworm AS frontend
+FROM node:22-bookworm-slim AS frontend
 WORKDIR /src
 COPY package.json package-lock.json* ./
 RUN npm ci
