@@ -76,6 +76,22 @@ func TestSupportLinksAreTakenInTurn(t *testing.T) {
 	visitor.Get(supportURL).AssertRedirect("https://work.weixin.qq.com/kfid/a")
 	visitor.Get(supportURL).AssertRedirect("https://wa.me/100")
 	visitor.Get(supportURL).AssertRedirect("https://work.weixin.qq.com/kfid/a")
+
+	// An offline link is passed over; with every link offline, visitors are told so.
+	saveSupport(t, as, url.Values{
+		"mode": {"links"}, "strategy": {"sequence"},
+		"links[0][name]": {"WeCom"}, "links[0][url]": {"https://work.weixin.qq.com/kfid/a"}, "links[0][offline]": {"1"},
+		"links[1][name]": {"WhatsApp"}, "links[1][url]": {"https://wa.me/100"},
+	})
+	visitor.Get(supportURL).AssertRedirect("https://wa.me/100")
+	visitor.Get(supportURL).AssertRedirect("https://wa.me/100")
+	saveSupport(t, as, url.Values{
+		"mode": {"links"}, "strategy": {"sequence"},
+		"links[0][name]": {"WeCom"}, "links[0][url]": {"https://work.weixin.qq.com/kfid/a"}, "links[0][offline]": {"1"},
+	})
+	visitor.Get(supportURL).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("unavailable", true).Etc()
+	})
 }
 
 func TestSupportChatGoesToOnlineAgentsInTurnAndIsTranslated(t *testing.T) {

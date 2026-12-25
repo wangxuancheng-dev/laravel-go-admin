@@ -44,7 +44,16 @@ function browserLanguage() {
     return (exact ?? base)?.value ?? 'en';
 }
 
-export default function Support({ open, conversation }: { open: boolean; conversation: VisitorConversation | null }) {
+export default function Support({
+    open,
+    conversation,
+    unavailable,
+}: {
+    open: boolean;
+    conversation: VisitorConversation | null;
+    /** Visitors go to outside links, and every one of them is offline. */
+    unavailable?: boolean;
+}) {
     const { props } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
     const t = useT();
     const [fresh, setFresh] = useState(false);
@@ -73,14 +82,22 @@ export default function Support({ open, conversation }: { open: boolean; convers
                 ) : (
                     <ChatWindow title={title} online={open} className={frame}>
                         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-                            <div className="space-y-1">
-                                <h1 className="text-lg font-semibold">{t('How can we help?')}</h1>
-                                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                                    {t('Tell us a little about yourself and we will reply here.')}
+                            {unavailable ? (
+                                <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                                    {t('Support is not available right now.')}
                                 </p>
-                            </div>
-                            {open ? null : <OfflineNotice />}
-                            <StartForm member={member} onStarted={() => setFresh(false)} />
+                            ) : (
+                                <>
+                                    <div className="space-y-1">
+                                        <h1 className="text-lg font-semibold">{t('How can we help?')}</h1>
+                                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                            {t('Tell us a little about yourself and we will reply here.')}
+                                        </p>
+                                    </div>
+                                    {open ? null : <OfflineNotice />}
+                                    <StartForm member={member} onStarted={() => setFresh(false)} />
+                                </>
+                            )}
                         </div>
                     </ChatWindow>
                 )}

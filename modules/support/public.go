@@ -29,12 +29,15 @@ func VisitorShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	switch {
-	case s.Mode == ModeLinks && len(s.Links) > 0:
-		link, err := pick(r, s.Strategy, "support:next-link", s.Links)
+	case s.Mode == ModeLinks && len(s.onlineLinks()) > 0:
+		link, err := pick(r, s.Strategy, "support:next-link", s.onlineLinks())
 		if err != nil {
 			return web.Fail(err)
 		}
 		return web.Redirect(link.URL)
+	case s.Mode == ModeLinks && len(s.Links) > 0:
+		// Every link is offline: say so rather than a missing page.
+		return inertia.Render("public/Support", inertia.Props{"open": false, "conversation": nil, "unavailable": true})
 	case s.Mode != ModeOwn:
 		return web.Abort(http.StatusNotFound)
 	}

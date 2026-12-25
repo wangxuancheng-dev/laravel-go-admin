@@ -32,8 +32,8 @@ func HelpShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	switch {
-	case s.Mode == ModeLinks && len(s.Links) > 0:
-		link, err := pick(platform, s.Strategy, "support:next-link", s.Links)
+	case s.Mode == ModeLinks && len(s.onlineLinks()) > 0:
+		link, err := pick(platform, s.Strategy, "support:next-link", s.onlineLinks())
 		if err != nil {
 			return web.Fail(err)
 		}

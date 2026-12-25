@@ -91,6 +91,19 @@ func providers(ctx context.Context) []string {
 type Link struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	// Offline links are kept but given to no one.
+	Offline bool `json:"offline"`
+}
+
+// onlineLinks are the links visitors may be sent to.
+func (s Settings) onlineLinks() []Link {
+	var online []Link
+	for _, l := range s.Links {
+		if !l.Offline {
+			online = append(online, l)
+		}
+	}
+	return online
 }
 
 func (l *Link) Rules() validation.Rules {

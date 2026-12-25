@@ -16,12 +16,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 import { BlockedVisitors, type Block } from './BlockedVisitors';
 
-type Link = { name: string; url: string };
+type Link = { name: string; url: string; offline?: boolean };
 
 export type SupportSettings = {
     mode: string;
@@ -240,6 +242,17 @@ export function ReceptionSection({
                                     onChange={(e) => setLink(index, { url: e.target.value })}
                                     error={errors[`links.${index}.url`]}
                                 />
+                                <div className="mt-6 flex h-9 shrink-0 items-center gap-2">
+                                    <Switch
+                                        id={`support_link_online_${index}`}
+                                        disabled={!editable}
+                                        checked={!link.offline}
+                                        onCheckedChange={(on) => setLink(index, { offline: !on })}
+                                    />
+                                    <Label htmlFor={`support_link_online_${index}`} className="text-xs font-normal">
+                                        {link.offline ? t('Offline') : t('Online')}
+                                    </Label>
+                                </div>
                                 {editable ? (
                                     <Button
                                         type="button"
@@ -264,7 +277,9 @@ export function ReceptionSection({
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => form.setData('links', [...form.data.links, { name: '', url: '' }])}
+                                onClick={() =>
+                                    form.setData('links', [...form.data.links, { name: '', url: '', offline: false }])
+                                }
                             >
                                 <Plus />
                                 {t('Add link')}
