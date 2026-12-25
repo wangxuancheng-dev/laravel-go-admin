@@ -133,21 +133,39 @@ func CancelWithdrawal(ctx context.Context, id int64) error {
 	if tenant == nil {
 		return fmt.Errorf("wallet: withdrawal requires a tenant")
 	}
-	platform := tenancy.Platform(ctx)
-	n, err := db.Table("wallet_withdrawal_requests").
-		WhereEq("id", id).
-		WhereEq("tenant_id", tenant.ID).
-		WhereEq("status", WithdrawalPending).
-		Update(platform, db.Values{
-			"status": WithdrawalCancelled, "updated_at": date.Now(ctx),
-		})
+	row, err := model.Query[WithdrawalRequest]().Where("tenant_id", "=", tenant.ID).Find(tenancy.Platform(ctx), id)
+	if db.IsNotFound(err) {
+		return i18n.NewError("This withdrawal request has already been handled.")
+	}
 	if err != nil {
 		return err
 	}
-	if n == 0 {
-		return i18n.NewError("This withdrawal request has already been handled.")
-	}
-	return nil
+	return closeWithdrawal(ctx, ctx, row, "", db.Values{
+		"status": WithdrawalCancelled, "updated_at": date.Now(ctx),
+	})
+}
+
+// closeWithdrawal ends a pending request without paying it. An approval cut
+// short after its debit leaves the request pending with the money held, so the
+// hold is released too; if that fails the request stays pending to try again.
+// tenantCtx is nil when the tenant, and so its wallet, no longer exists.
+func closeWithdrawal(ctx, tenantCtx context.Context, row WithdrawalRequest, actor string, values db.Values) error {
+	return db.Transaction(tenancy.Platform(ctx), func(tx context.Context) error {
+		n, err := db.Table("wallet_withdrawal_requests").
+			WhereEq("id", row.ID).
+			WhereEq("status", WithdrawalPending).
+			Update(tx, values)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return i18n.NewError("This withdrawal request has already been handled.")
+		}
+		if tenantCtx == nil {
+			return nil
+		}
+		return releaseWithdrawalHoldIfPosted(tenantCtx, row, actor)
+	})
 }
 
 // ApproveWithdrawal debits the tenant wallet once and marks the request approved.
@@ -348,7 +366,7 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 	return payout, err
 }
 
-// RejectWithdrawal marks a pending request rejected without touching the ledger.
+// RejectWithdrawal marks a pending request rejected; nothing is paid.
 func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string) error {
 	platform := tenancy.Platform(ctx)
 	row, err := model.Find[WithdrawalRequest](platform, id)
@@ -358,21 +376,19 @@ func RejectWithdrawal(ctx context.Context, id int64, reviewer, reviewNote string
 	if row.Status != WithdrawalPending {
 		return i18n.NewError("This withdrawal request has already been handled.")
 	}
-	now := date.Now(ctx)
-	n, err := db.Table("wallet_withdrawal_requests").
-		WhereEq("id", row.ID).
-		WhereEq("status", WithdrawalPending).
-		Update(platform, db.Values{
-			"status": WithdrawalRejected, "review_note": strings.TrimSpace(reviewNote),
-			"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
-		})
-	if err != nil {
+	var tenantCtx context.Context
+	tenant, err := model.Find[models.Tenant](platform, row.TenantID)
+	if err == nil {
+		tenantCtx, err = tenancy.Enter(ctx, tenant)
+	}
+	if err != nil && !db.IsNotFound(err) {
 		return err
 	}
-	if n == 0 {
-		return i18n.NewError("This withdrawal request has already been handled.")
-	}
-	return nil
+	now := date.Now(ctx)
+	return closeWithdrawal(ctx, tenantCtx, row, reviewer, db.Values{
+		"status": WithdrawalRejected, "review_note": strings.TrimSpace(reviewNote),
+		"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
+	})
 }
 
 func ensureBalance(ctx context.Context, currency string, scale, minor int64) error {

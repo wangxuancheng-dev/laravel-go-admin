@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -228,5 +229,66 @@ func TestApprovedRequestsCannotBeCancelled(t *testing.T) {
 	withdrawal, err = model.Find[wallet.WithdrawalRequest](platform, withdrawal.ID)
 	if err != nil || withdrawal.Status != wallet.WithdrawalApproved {
 		t.Fatalf("withdrawal status = %s, %v", withdrawal.Status, err)
+	}
+}
+
+func TestClosingAWithdrawalReturnsTheHoldOfAnInterruptedApproval(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	acme := tests.ProvisionAcme(t, client)
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{
+		Currency: "CNY", Scale: 100, Amount: 10000, Key: "interrupted-seed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	platform := tenancy.Platform(client.Context())
+	if _, err := db.Exec(platform, `create trigger interrupt_approval before update on wallet_withdrawal_requests
+		when new.status = 'approved' begin select raise(abort, 'interrupted'); end`); err != nil {
+		t.Fatal(err)
+	}
+	wantBalance := func(want int64, when string) {
+		t.Helper()
+		account, err := model.Query[wallet.Account]().Where("currency", "=", "CNY").First(tenantCtx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if account.Balance != want {
+			t.Fatalf("balance = %d %s, want %d", account.Balance, when, want)
+		}
+	}
+
+	for status, closeRequest := range map[string]func(id int64) error{
+		wallet.WithdrawalRejected: func(id int64) error {
+			return wallet.RejectWithdrawal(platform, id, "ops@example.com", "no")
+		},
+		wallet.WithdrawalCancelled: func(id int64) error { return wallet.CancelWithdrawal(tenantCtx, id) },
+	} {
+		row := wallet.WithdrawalRequest{
+			TenantID: acme.ID, TenantCode: acme.Code,
+			Currency: "CNY", Scale: 100, Amount: 10, Status: wallet.WithdrawalPending,
+		}
+		if err := model.Create(platform, &row); err != nil {
+			t.Fatal(err)
+		}
+		if err := wallet.ApproveWithdrawal(platform, row.ID, "ops@example.com", "paid", nil); err == nil {
+			t.Fatal("approval was not interrupted")
+		}
+		wantBalance(9000, "after the interrupted approval")
+		if err := closeRequest(row.ID); err != nil {
+			t.Fatal(err)
+		}
+		wantBalance(10000, "once "+status)
+		if err := closeRequest(row.ID); err == nil {
+			t.Fatalf("request was %s twice", status)
+		}
+		wantBalance(10000, "after closing it again")
+		row, err = model.Find[wallet.WithdrawalRequest](platform, row.ID)
+		if err != nil || row.Status != status {
+			t.Fatalf("status = %s, %v; want %s", row.Status, err, status)
+		}
 	}
 }
