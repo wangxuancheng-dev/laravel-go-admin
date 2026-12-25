@@ -1,17 +1,12 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
-import { AuthShell } from '@/components/auth-shell';
+import { SiteAuthShell } from '@/components/site-shell';
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
-import type { SharedProps } from '@/types';
 
-export default function MemberResetPassword({
-    token,
-    email,
-    logo_url,
-}: SharedProps & { token: string; email: string }) {
+export default function MemberResetPassword({ token, email }: { token: string; email: string }) {
     const t = useT();
     const form = useForm({
         token,
@@ -28,12 +23,8 @@ export default function MemberResetPassword({
     }
 
     return (
-        <AuthShell>
+        <SiteAuthShell title={t('Reset password')} description={t('Choose a new password for your account.')}>
             <Head title={t('Reset password')} />
-            <header className="mb-6 flex flex-col items-center gap-3 text-center">
-                {logo_url ? <img src={logo_url} alt="" className="h-12 w-12 rounded-xl object-contain" /> : null}
-                <h1 className="text-xl font-semibold tracking-tight">{t('Reset password')}</h1>
-            </header>
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField
                     id="email"
@@ -70,6 +61,6 @@ export default function MemberResetPassword({
                     {form.processing ? t('Saving...') : t('Reset password')}
                 </Button>
             </form>
-        </AuthShell>
+        </SiteAuthShell>
     );
 }

@@ -136,9 +136,9 @@ type Settings struct {
 	Hours       Hours   `json:"hours"`
 	// ReassignMinutes is how long a visitor waits on an agent before the
 	// chat goes to another.
-	ReassignMinutes int    `json:"reassign_minutes"`
-	Welcome         string `json:"welcome"`
-	Greeting        string `json:"greeting"`
+	ReassignMinutes int      `json:"reassign_minutes"`
+	Welcome         string   `json:"welcome"`
+	Greeting        string   `json:"greeting"`
 	FileDays        int      `json:"file_days"`
 	ChatDays        int      `json:"chat_days"`
 	RecallMinutes   int      `json:"recall_minutes"`
@@ -297,21 +297,21 @@ func translator(ctx context.Context) (translate translateFunc, ok bool, err erro
 // SettingsForm leaves the saved API key alone when AIKey is empty, so the
 // page never has to send it back.
 type SettingsForm struct {
-	Mode            string  `json:"mode"`
-	Strategy        string  `json:"strategy"`
-	Links           []Link  `json:"links"`
-	AIProvider      string  `json:"ai_provider"`
-	AIModel         string  `json:"ai_model"`
-	AIBaseURL       string  `json:"ai_base_url"`
-	AIKeyID         string  `json:"ai_key_id"`
-	AIKey           string  `json:"ai_key"`
-	Agents          []int64 `json:"agents"`
-	Capacity        int     `json:"capacity"`
-	IdleMinutes     int     `json:"idle_minutes"`
-	Hours           Hours   `json:"hours"`
-	ReassignMinutes int     `json:"reassign_minutes"`
-	Welcome         string  `json:"welcome"`
-	Greeting        string  `json:"greeting"`
+	Mode            string   `json:"mode"`
+	Strategy        string   `json:"strategy"`
+	Links           []Link   `json:"links"`
+	AIProvider      string   `json:"ai_provider"`
+	AIModel         string   `json:"ai_model"`
+	AIBaseURL       string   `json:"ai_base_url"`
+	AIKeyID         string   `json:"ai_key_id"`
+	AIKey           string   `json:"ai_key"`
+	Agents          []int64  `json:"agents"`
+	Capacity        int      `json:"capacity"`
+	IdleMinutes     int      `json:"idle_minutes"`
+	Hours           Hours    `json:"hours"`
+	ReassignMinutes int      `json:"reassign_minutes"`
+	Welcome         string   `json:"welcome"`
+	Greeting        string   `json:"greeting"`
 	FileDays        int      `json:"file_days"`
 	ChatDays        int      `json:"chat_days"`
 	RecallMinutes   int      `json:"recall_minutes"`

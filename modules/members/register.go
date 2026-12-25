@@ -73,7 +73,7 @@ func RegisterStore(r *web.Request) *web.Response {
 
 func VerifyNotice(r *web.Request) *web.Response {
 	m := Current(r)
-	if m.emailVerified() {
+	if m.verified() {
 		return web.RedirectRoute("public.members.account")
 	}
 	return inertia.Render("public/members/VerifyEmail", inertia.Props{"email": m.Email})
@@ -81,7 +81,7 @@ func VerifyNotice(r *web.Request) *web.Response {
 
 func VerifyResend(r *web.Request) *web.Response {
 	m := Current(r)
-	if m.emailVerified() {
+	if m.verified() {
 		return web.RedirectRoute("public.members.account")
 	}
 	if res := throttleMemberVerifyResend(r, m.Email); res != nil {

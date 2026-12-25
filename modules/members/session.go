@@ -17,6 +17,9 @@ const (
 	// sessionMemberFP holds the password hash at sign-in; a later admin (or
 	// self-service) password change invalidates every other device.
 	sessionMemberFP = "member_auth.fp"
+	// sessionMemberIn marks a member session; the fingerprint alone can't,
+	// since a member without a password has an empty one.
+	sessionMemberIn = "member_auth.in"
 )
 
 type contextKey struct{}
@@ -33,11 +36,12 @@ func Login(r *web.Request, m *Member) {
 	r.Session().Put(sessionMemberID, strconv.FormatInt(m.ID, 10))
 	r.Session().Put(sessionMemberConsole, tenancy.Binding(r))
 	r.Session().Put(sessionMemberFP, m.Password)
+	r.Session().Put(sessionMemberIn, "1")
 }
 
 // Logout ends the visitor member session without touching a staff sign-in.
 func Logout(r *web.Request) {
-	r.Session().Forget(sessionMemberID, sessionMemberConsole, sessionMemberFP)
+	r.Session().Forget(sessionMemberID, sessionMemberConsole, sessionMemberFP, sessionMemberIn)
 }
 
 // LoadSession loads an active member from the session into the request context.
@@ -62,7 +66,8 @@ func (LoadSession) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	fp, _ := r.Session().Value[string](sessionMemberFP)
-	if row.Password == "" || row.Email == "" || fp == "" || fp != row.Password {
+	in, _ := r.Session().Value[string](sessionMemberIn)
+	if in == "" || fp != row.Password || !row.maySignIn() {
 		Logout(r)
 		return next(r)
 	}
@@ -87,7 +92,7 @@ func (RequireVerified) Handle(r *web.Request, next web.Next) *web.Response {
 	if m == nil {
 		return web.RedirectRoute("public.members.login")
 	}
-	if !m.emailVerified() {
+	if !m.verified() {
 		return web.RedirectRoute("public.members.verification.notice")
 	}
 	return next(r)
@@ -104,7 +109,7 @@ func (RedirectIfAuthenticated) Handle(r *web.Request, next web.Next) *web.Respon
 }
 
 func memberHome(m *Member) string {
-	if m.emailVerified() {
+	if m.verified() {
 		return "public.members.account"
 	}
 	return "public.members.verification.notice"

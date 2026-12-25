@@ -19,6 +19,8 @@ export type MemberAuthUser = {
 };
 
 export type SharedMemberAuth = {
+    /** Whether this workspace has member accounts (tenant console, members feature on). */
+    enabled: boolean;
     member: MemberAuthUser | null;
 };
 
@@ -68,6 +70,8 @@ export type SharedProps = {
     unread_notifications?: number;
     auth: SharedAuth;
     member_auth?: SharedMemberAuth;
+    /** Whether the public /support page leads anywhere. */
+    support_page?: boolean;
     impersonating?: Impersonating | null;
 };
 

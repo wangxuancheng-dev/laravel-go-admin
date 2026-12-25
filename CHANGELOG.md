@@ -27,6 +27,7 @@ First release in preparation; everything below is new.
 - Scheduled-task run output, tenant operation messages, self-check notes and captcha / social sign-in refusals are shown in the viewer's language
 - Daily `prune-notifications` task: deletes notices read over 90 days ago and any over a year old
 - Daily `prune-webhook-deliveries` task: deletes webhook delivery records over 30 days old
+- Member site pages: a shared header (workspace logo and name, My account / My orders / Support, language and theme, member menu), split-screen sign-in pages, an orders list and order detail (status, paid time, payment method), changing email through a link sent to the new address, and setting a first password
 - Webhook-failure notices are sent at most once an hour per endpoint
 - **Send test** on a webhook endpoint queues one signed `webhook.test` event, whatever it subscribes to
 - Signed-in browsers on the profile and user pages (browser, OS, IP, last active); sign out one browser on any session driver, remember-me included; administrators doing so notify the owner and log `session.revoked`; daily `prune-user-sessions` task

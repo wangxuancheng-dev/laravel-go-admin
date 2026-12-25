@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
-import { AuthShell } from '@/components/auth-shell';
+import { AuthLink, SiteAuthShell } from '@/components/site-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField, FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -53,14 +53,16 @@ export default function MemberLogin() {
     }
 
     return (
-        <AuthShell>
+        <SiteAuthShell
+            title={t('Sign in')}
+            description={t('Welcome back. Sign in to see your orders and account.')}
+            footer={
+                <>
+                    {t('New here?')} <AuthLink href="/members/register">{t('Create account')}</AuthLink>
+                </>
+            }
+        >
             <Head title={t('Member sign in')} />
-            <header className="mb-6 flex flex-col items-center gap-3 text-center">
-                {props.logo_url ? (
-                    <img src={props.logo_url} alt="" className="h-12 w-12 rounded-xl object-contain" />
-                ) : null}
-                <h1 className="text-xl font-semibold tracking-tight">{t('Member sign in')}</h1>
-            </header>
             <AuthNotice />
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField
@@ -82,6 +84,12 @@ export default function MemberLogin() {
                     onChange={(e) => form.setData('password', e.target.value)}
                     error={form.errors.password}
                 />
+                <Link
+                    href="/members/forgot-password"
+                    className="-mt-2 justify-self-end text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                    {t('Forgot password?')}
+                </Link>
                 <input
                     type="text"
                     name="website"
@@ -104,21 +112,7 @@ export default function MemberLogin() {
                 <Button type="submit" disabled={form.processing} className="w-full">
                     {form.processing ? t('Signing in...') : t('Sign in')}
                 </Button>
-                <p className="flex flex-col items-center gap-2 text-center text-sm">
-                    <Link
-                        href="/members/forgot-password"
-                        className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
-                    >
-                        {t('Forgot password')}
-                    </Link>
-                    <Link
-                        href="/members/register"
-                        className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
-                    >
-                        {t('Create account')}
-                    </Link>
-                </p>
             </form>
-        </AuthShell>
+        </SiteAuthShell>
     );
 }

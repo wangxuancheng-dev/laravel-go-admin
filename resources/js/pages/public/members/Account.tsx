@@ -1,145 +1,103 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { BadgeCheck, Mail, MessageCircle, Phone } from 'lucide-react';
 
 import { AuthNotice } from '@/components/auth-notice';
-import { AuthShell } from '@/components/auth-shell';
-import { PasswordField, TextField } from '@/components/form-fields';
+import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
-import { useT } from '@/lib/i18n';
+import { intlOf, useLocale, useT } from '@/lib/i18n';
+import type { SharedProps } from '@/types';
 
-type Member = {
-    id: number;
-    name: string;
-    email: string;
-    phone: string;
-};
+import { EmailForm, PasswordForm, ProfileForm, type AccountMember } from './AccountForms';
+import { OrderList, SitePanel, type MemberOrder } from './OrderParts';
 
-type Order = {
-    number: string;
-    status: string;
-    amount: number;
-    currency: string;
-    product: string;
-    paid_at: string | null;
-    created_at: string;
-};
-
-type Form = {
-    name: string;
-    current_password: string;
-    password: string;
-    password_confirmation: string;
-};
-
-function productLabel(raw: string): string {
-    try {
-        const parsed = JSON.parse(raw) as { name?: string };
-        return parsed.name || raw;
-    } catch {
-        return raw;
-    }
-}
-
-function money(amount: number, currency: string): string {
-    return `${amount.toLocaleString()} ${currency.toUpperCase()}`;
-}
-
-export default function MemberAccount({ member, orders = [] }: { member: Member; orders?: Order[] }) {
+function Contact({ icon: Icon, value, verified }: { icon: typeof Mail; value: string; verified: boolean }) {
     const t = useT();
-    const form = useForm<Form>({
-        name: member.name,
-        current_password: '',
-        password: '',
-        password_confirmation: '',
-    });
+    return (
+        <li className="flex items-center gap-3 text-sm">
+            <Icon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{value || <span className="text-muted-foreground">-</span>}</span>
+            {value && verified ? (
+                <span title={t('Verified')} className="text-emerald-600 dark:text-emerald-400">
+                    <BadgeCheck className="size-4" />
+                </span>
+            ) : null}
+        </li>
+    );
+}
 
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.put('/members/account', {
-            onSuccess: () =>
-                form.setData({
-                    name: form.data.name,
-                    current_password: '',
-                    password: '',
-                    password_confirmation: '',
-                }),
-        });
-    }
+export default function MemberAccount({ member, orders = [] }: { member: AccountMember; orders?: MemberOrder[] }) {
+    const t = useT();
+    const locale = useLocale();
+    const { support_page } = usePage<SharedProps>().props;
 
     return (
-        <AuthShell>
+        <SiteShell>
             <Head title={t('My account')} />
             <AuthNotice />
-            <div className="mb-6 flex items-center justify-between gap-3">
-                <h1 className="text-xl font-semibold tracking-tight">{t('My account')}</h1>
-                <Button type="button" variant="outline" size="sm" onClick={() => router.post('/members/logout')}>
-                    {t('Sign out')}
-                </Button>
+            <div className="mb-8 flex items-center gap-4">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-sm">
+                    {(member.name.trim()[0] ?? '?').toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                    <h1 className="truncate text-2xl font-semibold tracking-tight">
+                        {t('Hi, {name}', { name: member.name })}
+                    </h1>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        {t('Member since {date}', {
+                            date: new Date(member.created_at).toLocaleDateString(intlOf(locale)),
+                        })}
+                    </p>
+                </div>
             </div>
-            <p className="mb-4 text-sm text-muted-foreground">{member.email}</p>
-            <form className="grid gap-4" onSubmit={submit} autoComplete="off">
-                <TextField
-                    id="name"
-                    label={t('Name')}
-                    required
-                    autoComplete="name"
-                    value={form.data.name}
-                    onChange={(e) => form.setData('name', e.target.value)}
-                    error={form.errors.name}
-                />
-                <PasswordField
-                    id="current_password"
-                    label={t('Current password')}
-                    autoComplete="current-password"
-                    value={form.data.current_password}
-                    onChange={(e) => form.setData('current_password', e.target.value)}
-                    error={form.errors.current_password}
-                />
-                <PasswordField
-                    id="password"
-                    label={t('New password')}
-                    autoComplete="new-password"
-                    value={form.data.password}
-                    onChange={(e) => form.setData('password', e.target.value)}
-                    error={form.errors.password}
-                />
-                <PasswordField
-                    id="password_confirmation"
-                    label={t('Confirm password')}
-                    autoComplete="new-password"
-                    value={form.data.password_confirmation}
-                    onChange={(e) => form.setData('password_confirmation', e.target.value)}
-                    error={form.errors.password_confirmation}
-                />
-                <Button type="submit" disabled={form.processing} className="w-full">
-                    {t('Save')}
-                </Button>
-            </form>
 
-            <section className="mt-10">
-                <h2 className="mb-3 text-base font-semibold tracking-tight">{t('Orders')}</h2>
-                {orders.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{t('No orders.')}</p>
-                ) : (
-                    <ul className="divide-y divide-border rounded-lg border">
-                        {orders.map((order) => (
-                            <li
-                                key={order.number}
-                                className="flex flex-col gap-1 px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+                <div className="grid content-start gap-6">
+                    <SitePanel
+                        title={t('Recent orders')}
+                        action={
+                            orders.length > 0 ? (
+                                <Link
+                                    href="/members/orders"
+                                    className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                                >
+                                    {t('View all')}
+                                </Link>
+                            ) : null
+                        }
+                    >
+                        <OrderList orders={orders} />
+                    </SitePanel>
+                    <ProfileForm member={member} />
+                    <EmailForm member={member} />
+                    <PasswordForm member={member} />
+                </div>
+
+                <aside className="grid content-start gap-6">
+                    <SitePanel title={t('Sign-in details')}>
+                        <ul className="grid gap-3 p-5">
+                            <Contact icon={Mail} value={member.email} verified={member.email_verified} />
+                            <Contact icon={Phone} value={member.phone} verified={member.phone_verified} />
+                        </ul>
+                    </SitePanel>
+                    {support_page ? (
+                        <div className="relative overflow-hidden rounded-2xl bg-zinc-950 p-5 text-white dark:bg-zinc-900 dark:ring-1 dark:ring-white/10">
+                            <div className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-primary opacity-50 blur-2xl dark:opacity-25" />
+                            <MessageCircle className="relative size-5 text-white/70" />
+                            <p className="relative mt-3 font-semibold">{t('Need help?')}</p>
+                            <p className="relative mt-1 text-sm text-white/60">
+                                {t('Chat with us about an order or your account.')}
+                            </p>
+                            <Button
+                                asChild
+                                size="sm"
+                                className="relative mt-4 bg-white text-zinc-900 hover:bg-white/90"
                             >
-                                <div>
-                                    <p className="font-medium">{productLabel(order.product)}</p>
-                                    <p className="text-muted-foreground">{order.number}</p>
-                                </div>
-                                <div className="sm:text-right">
-                                    <p>{money(order.amount, order.currency)}</p>
-                                    <p className="text-muted-foreground">{t(order.status)}</p>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
-        </AuthShell>
+                                <a href="/support">{t('Contact support')}</a>
+                            </Button>
+                        </div>
+                    ) : null}
+                </aside>
+            </div>
+        </SiteShell>
     );
 }

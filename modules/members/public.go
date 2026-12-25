@@ -15,7 +15,6 @@ import (
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/models"
-	"app/modules/orders"
 	"app/seclog"
 	"app/services"
 )
@@ -83,20 +82,6 @@ func LogoutStore(r *web.Request) *web.Response {
 	Logout(r)
 	i18n.Flash(r, "status", "Signed out.")
 	return web.RedirectRoute("public.members.login")
-}
-
-func AccountShow(r *web.Request) *web.Response {
-	m := Current(r)
-	purchases, err := orders.ForMember(r, m.ID, 50)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return inertia.Render("public/members/Account", inertia.Props{
-		"member": map[string]any{
-			"id": m.ID, "name": m.Name, "email": m.Email, "phone": m.Phone,
-		},
-		"orders": purchases,
-	})
 }
 
 func ForgotCreate(r *web.Request) *web.Response {
@@ -184,6 +169,7 @@ type accountForm struct {
 	CurrentPassword      string `json:"current_password"`
 	Password             string `json:"password"`
 	PasswordConfirmation string `json:"password_confirmation"`
+	hasPassword          bool
 }
 
 func (f *accountForm) Rules() validation.Rules {
@@ -193,21 +179,21 @@ func (f *accountForm) Rules() validation.Rules {
 		rule.Field(&f.Password, rule.Max(255).Message("Password must not be greater than 255 characters.")),
 	}
 	if f.Password != "" {
-		fields = append(fields,
-			rule.Field(&f.CurrentPassword, rule.Required.Message("Current password is required.")),
-			rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message("Password confirmation does not match.")),
-		)
+		fields = append(fields, rule.Field(&f.Password, rule.Password, loginsec.MinLength, pwned.NotBreached, hash.Password, rule.Confirmed.Message("Password confirmation does not match.")))
+		if f.hasPassword {
+			fields = append(fields, rule.Field(&f.CurrentPassword, rule.Required.Message("Current password is required.")))
+		}
 	}
 	return validation.For(f, fields...)
 }
 
 func AccountUpdate(r *web.Request) *web.Response {
 	m := Current(r)
-	form, err := r.Validate[accountForm]()
-	if err != nil {
+	form := &accountForm{hasPassword: m.Password != ""}
+	if err := r.ValidateInto(form); err != nil {
 		return web.Fail(err)
 	}
-	if form.Password != "" && !hash.Check(form.CurrentPassword, m.Password) {
+	if form.Password != "" && m.Password != "" && !hash.Check(form.CurrentPassword, m.Password) {
 		return i18n.Invalid(r, "current_password", "Enter your current password to change your password.")
 	}
 	if err := updateAccount(r, m, form.Name, form.Password); err != nil {

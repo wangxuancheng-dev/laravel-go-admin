@@ -18,18 +18,34 @@ type Member struct {
 	Note            string     `json:"note" db:",default"`
 	Status          string     `json:"status" db:",default"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// PhoneVerifiedAt is when a texted code proved Phone is theirs; only a
+	// verified number signs in.
+	PhoneVerifiedAt *time.Time `json:"phone_verified_at"`
+	// Provider and ProviderID are the outside account (Google, an OIDC app…)
+	// the member signs in with, if any.
+	Provider   *string   `json:"provider"`
+	ProviderID *string   `json:"-"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 	// CanSignIn is filled for admin list props; not a column.
 	CanSignIn bool `json:"can_sign_in" db:"-"`
 }
 
 func (Member) TableName() string { return "members" }
 
+// maySignIn reports whether the member has any way to sign in: a password
+// with an email, a verified phone, or an outside account.
 func (m Member) maySignIn() bool {
-	return m.Status == StatusActive && m.Password != "" && m.Email != ""
+	return m.Status == StatusActive && (m.Password != "" && m.Email != "" || m.PhoneVerifiedAt != nil || m.Provider != nil)
 }
 
 func (m Member) emailVerified() bool {
 	return m.EmailVerifiedAt != nil
+}
+
+// verified reports whether something vouched for the member: their email,
+// a code texted to their phone, or the outside account they signed in with.
+// Until then a self-registered member only sees the verify-email page.
+func (m Member) verified() bool {
+	return m.EmailVerifiedAt != nil || m.PhoneVerifiedAt != nil || m.Provider != nil
 }

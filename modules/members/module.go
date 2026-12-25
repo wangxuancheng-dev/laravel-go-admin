@@ -57,6 +57,7 @@ func publicRoutes(route *routing.Router) {
 		})
 		// Signed email link may be opened while logged out; still lands in a session after verify.
 		route.Get("/members/verify-email/{token}", VerifyEmail).Name("public.members.verification.verify")
+		route.Get("/members/email/{token}", EmailConfirm).Name("public.members.email.confirm")
 		route.Middleware(Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/members/verify-email", VerifyNotice).Name("public.members.verification.notice")
 			route.Post("/members/verify-email", VerifyResend).Name("public.members.verification.send")
@@ -64,6 +65,9 @@ func publicRoutes(route *routing.Router) {
 			route.Middleware(RequireVerified{}).Group(func(route *routing.Router) {
 				route.Get("/members/account", AccountShow).Name("public.members.account")
 				route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
+				route.Put("/members/account/email", EmailUpdate).Name("public.members.email.update")
+				route.Get("/members/orders", OrdersIndex).Name("public.members.orders")
+				route.Get("/members/orders/{number}", OrderShow).Name("public.members.orders.show")
 				route.Post("/members/orders", OrderStore).Name("public.members.orders.store")
 			})
 		})

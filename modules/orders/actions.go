@@ -105,6 +105,7 @@ func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, 
 
 // MemberOrder is a short purchase row for the member account page.
 type MemberOrder struct {
+	ID        int64   `json:"id"`
 	Number    string  `json:"number"`
 	Status    string  `json:"status"`
 	Amount    int64   `json:"amount"`
@@ -112,15 +113,25 @@ type MemberOrder struct {
 	Product   string  `json:"product"`
 	PaidAt    *string `json:"paid_at"`
 	CreatedAt string  `json:"created_at"`
+	// Provider is the payment channel the order was paid through, filled
+	// for one order only.
+	Provider string `json:"provider,omitempty"`
 }
 
 // ForMember lists a member's recent orders, newest first.
 func ForMember(ctx context.Context, memberID int64, limit int) ([]MemberOrder, error) {
+	return MemberOrdersBefore(ctx, memberID, 0, limit)
+}
+
+// MemberOrdersBefore lists a member's orders older than the order with id
+// before (all of them for 0), newest first.
+func MemberOrdersBefore(ctx context.Context, memberID, before int64, limit int) ([]MemberOrder, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	rows, err := model.Query[Order]().
 		Where("member_id", "=", memberID).
+		When(before > 0, func(q *model.Builder[Order]) *model.Builder[Order] { return q.Where("id", "<", before) }).
 		OrderByDesc("id").
 		Limit(limit).
 		Get(ctx)
@@ -129,18 +140,40 @@ func ForMember(ctx context.Context, memberID int64, limit int) ([]MemberOrder, e
 	}
 	out := make([]MemberOrder, 0, len(rows))
 	for _, row := range rows {
-		item := MemberOrder{
-			Number: row.Number, Status: row.Status, Amount: row.Amount,
-			Currency: row.Currency, Product: row.Product,
-			CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
-		}
-		if row.PaidAt != nil {
-			s := row.PaidAt.UTC().Format(time.RFC3339)
-			item.PaidAt = &s
-		}
-		out = append(out, item)
+		out = append(out, memberOrder(row))
 	}
 	return out, nil
+}
+
+// MemberOrderNamed is the member's order with number, with the channel it
+// was paid through; a not-found error for anyone else's.
+func MemberOrderNamed(ctx context.Context, memberID int64, number string) (MemberOrder, error) {
+	row, err := model.Query[Order]().Where("member_id", "=", memberID).Where("number", "=", number).First(ctx)
+	if err != nil {
+		return MemberOrder{}, err
+	}
+	item := memberOrder(row)
+	if row.PaymentID != nil {
+		paid, err := model.Query[payments.Payment]().Find(ctx, *row.PaymentID)
+		if err != nil && !db.IsNotFound(err) {
+			return MemberOrder{}, err
+		}
+		item.Provider = paid.Provider
+	}
+	return item, nil
+}
+
+func memberOrder(row Order) MemberOrder {
+	item := MemberOrder{
+		ID: row.ID, Number: row.Number, Status: row.Status, Amount: row.Amount,
+		Currency: row.Currency, Product: row.Product,
+		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
+	}
+	if row.PaidAt != nil {
+		s := row.PaidAt.UTC().Format(time.RFC3339)
+		item.PaidAt = &s
+	}
+	return item
 }
 
 // cancel closes an order that is still waiting for its payment.

@@ -56,6 +56,7 @@ var Module = module.Module{
 		{Slug: LimitAgents, Name: "Support agents", Tiers: map[string]int{"pro": 3}, Used: countAgents},
 	},
 	SharedPublic: publicRoutes,
+	Share:        shareProps,
 	Channels:     channels,
 	Tenant: module.Console{
 		Permissions: []module.Permission{

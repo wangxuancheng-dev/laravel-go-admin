@@ -16,8 +16,12 @@ func createMemberTable(ctx context.Context) error {
 		table.String("note").Length(500).Default("")
 		table.String("status").Default(StatusActive)
 		table.Timestamp("email_verified_at").Nullable()
+		table.Timestamp("phone_verified_at").Nullable()
+		table.String("provider").Nullable()
+		table.String("provider_id").Nullable()
 		table.Timestamps()
 
+		table.Index("provider", "provider_id")
 		table.Index("phone")
 		table.Index("email")
 		table.Index("status")

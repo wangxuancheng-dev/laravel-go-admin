@@ -1,9 +1,9 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
-import { AuthShell } from '@/components/auth-shell';
+import { AuthLink, SiteAuthShell } from '@/components/site-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField, FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -38,14 +38,12 @@ export default function MemberForgotPassword() {
     }
 
     return (
-        <AuthShell>
+        <SiteAuthShell
+            title={t('Forgot password')}
+            description={t('Enter your email and we will send you a link to choose a new password.')}
+            footer={<AuthLink href="/members/login">{t('Back to sign in')}</AuthLink>}
+        >
             <Head title={t('Forgot password')} />
-            <header className="mb-6 flex flex-col items-center gap-3 text-center">
-                {props.logo_url ? (
-                    <img src={props.logo_url} alt="" className="h-12 w-12 rounded-xl object-contain" />
-                ) : null}
-                <h1 className="text-xl font-semibold tracking-tight">{t('Forgot password')}</h1>
-            </header>
             <AuthNotice />
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField
@@ -81,15 +79,7 @@ export default function MemberForgotPassword() {
                 <Button type="submit" disabled={form.processing} className="w-full">
                     {form.processing ? t('Sending...') : t('Email password reset link')}
                 </Button>
-                <p className="text-center text-sm">
-                    <Link
-                        href="/members/login"
-                        className="text-zinc-600 underline-offset-4 hover:underline dark:text-zinc-400"
-                    >
-                        {t('Back to sign in')}
-                    </Link>
-                </p>
             </form>
-        </AuthShell>
+        </SiteAuthShell>
     );
 }
