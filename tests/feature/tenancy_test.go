@@ -311,7 +311,12 @@ func TestFailedProvisioningRemovesTheTenant(t *testing.T) {
 
 func TestSigningOutOtherSessionsStaysInsideTheTenant(t *testing.T) {
 	t.Parallel()
-	client := tests.New(t, tenancyOn, tenantStorage(t), laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
+	signOutOthersInsideTheTenant(t, tests.New(t, tenancyOn, tenantStorage(t),
+		laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"})))
+}
+
+func signOutOthersInsideTheTenant(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
 	client.Command("admin:create --name Ops --email ops@example.com --password OpsSecret1").AssertSuccessful()
 	provisionAcme(t, client)
 

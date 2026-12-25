@@ -21,6 +21,7 @@ import (
 	"app/models"
 	"app/modules/articles"
 	"app/modules/media"
+	"app/tests"
 )
 
 // TestPostgresTenantLifecycle needs TEST_TENANT_POSTGRES_URL naming an empty
@@ -105,6 +106,27 @@ func TestMySQLTenantAutoCreatesMissingDatabase(t *testing.T) {
 	if _, err := tenants.Delete(client.Context(), &tenant); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestMySQLTenantSignOutStaysInsideTheTenant covers what SQLite can't: it
+// stores "tenant:1:1" in a numeric sessions.user_id, where MySQL stores 0 or
+// refuses the row.
+func TestMySQLTenantSignOutStaysInsideTheTenant(t *testing.T) {
+	base := os.Getenv("TEST_TENANT_MYSQL_URL")
+	if base == "" {
+		t.Skip("set TEST_TENANT_MYSQL_URL to run the MySQL tenant tests")
+	}
+	name := "tenant_sess_" + time.Now().UTC().Format("20060102150405")
+	t.Cleanup(func() {
+		dropMySQLDatabase(t, base, name)
+		dropMySQLTestCopies(t, base, name)
+	})
+	dropMySQLDatabase(t, base, name)
+
+	signOutOthersInsideTheTenant(t, tests.New(t, tenancyOn, tenantStorage(t), laraveltest.Env(map[string]string{
+		"DATABASE_URL":   mysqlDSNWithDatabase(t, base, name),
+		"SESSION_DRIVER": "database",
+	})))
 }
 
 // TestMySQLTenantCreateRefusesNonEmptyDatabase refuses a database that already

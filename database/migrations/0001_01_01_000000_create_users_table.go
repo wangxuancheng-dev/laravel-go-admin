@@ -3,6 +3,7 @@ package migrations
 import (
 	"context"
 
+	"go.laravel.com/config"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
 
@@ -49,5 +50,11 @@ func createUsersTable(ctx context.Context) error {
 		return err
 	}
 
-	return session.CreateTable(ctx)
+	if err := session.CreateTable(ctx); err != nil {
+		return err
+	}
+	// tenancy.Sessions writes "tenant:1:1" and "platform:1" here, not bare IDs.
+	return schema.Alter(ctx, config.From(ctx).Session.Table, func(table *schema.Blueprint) {
+		table.String("user_id").Nullable().Change()
+	})
 }
