@@ -21,6 +21,7 @@ var All = []any{
 	PruneOperationLogs{},
 	PruneSecurityLogs{},
 	PruneNotifications{},
+	PruneWebhookDeliveries{},
 	RunTenantOperation{},
 	DispatchTenantScheduleShard{},
 	RunTenantSchedule{},
@@ -65,6 +66,24 @@ func (j PruneNotifications) UniqueID() string {
 
 func (PruneNotifications) Handle(ctx context.Context) error {
 	_, err := actions.PruneNotifications(ctx)
+	return err
+}
+
+// PruneWebhookDeliveries deletes a tenant's old webhook delivery attempts.
+type PruneWebhookDeliveries struct {
+	tenancy.Job
+}
+
+func (PruneWebhookDeliveries) JobOptions() queue.Options {
+	return queue.Options{UniqueFor: 15 * time.Minute}
+}
+
+func (j PruneWebhookDeliveries) UniqueID() string {
+	return tenancy.UniqueKey(j.Tenant)
+}
+
+func (PruneWebhookDeliveries) Handle(ctx context.Context) error {
+	_, err := actions.PruneWebhookDeliveries(ctx)
 	return err
 }
 

@@ -59,6 +59,7 @@ func Tasks() []TaskDef {
 		{Name: "prune-security-logs", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes old security logs on the platform and queues the same prune for each tenant.", Run: pruneSecurityLogs, every: (*schedule.Task).Daily},
 		{Name: "prune-user-sessions", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes signed-in browser records older than the maximum session age, on the platform and in each tenant.", Run: pruneUserSessions, every: (*schedule.Task).Daily},
 		{Name: "prune-notifications", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes notifications read over 90 days ago, and any over a year old, on the platform and in each tenant.", Run: pruneNotifications, every: (*schedule.Task).Daily},
+		{Name: "prune-webhook-deliveries", Expression: "Daily", Scope: TaskScopeTenants, Description: "Deletes webhook delivery records over 30 days old, on the platform and in each tenant.", Run: pruneWebhookDeliveries, every: (*schedule.Task).Daily},
 		{Name: "backup-tenants", Expression: "Daily at 03:00", Scope: TaskScopeTenants, Description: "Queues a database backup for every ready tenant when daily backups are enabled.", Run: BackupTenants, every: dailyAt("03:00")},
 		{Name: "verify-pending-domains", Expression: "Every five minutes", Scope: TaskScopePlatform, Description: "Checks DNS TXT and CNAME records for pending custom domains and activates verified ones.", Run: verifyPendingDomains, every: (*schedule.Task).EveryFiveMinutes},
 	}
@@ -203,20 +204,28 @@ func pruneSecurityLogs(ctx context.Context) error {
 	return nil
 }
 
-// pruneNotifications prunes the default database's notices here and queues
-// the same prune for each tenant.
 func pruneNotifications(ctx context.Context) error {
+	return pruneEverywhere(ctx, actions.PruneNotifications, "Pruned :n notifications.", jobs.PruneNotifications{})
+}
+
+func pruneWebhookDeliveries(ctx context.Context) error {
+	return pruneEverywhere(ctx, actions.PruneWebhookDeliveries, "Pruned :n webhook deliveries.", jobs.PruneWebhookDeliveries{})
+}
+
+// pruneEverywhere runs prune on the default database here, reporting it with
+// done (English with :n), and queues job to do the same in each tenant.
+func pruneEverywhere(ctx context.Context, prune func(context.Context) (int64, error), done string, job any) error {
 	if tenancy.Enabled(ctx) {
-		n, err := actions.PruneNotifications(ctx)
+		n, err := prune(ctx)
 		if err != nil {
 			return err
 		}
-		actions.WriteRunOutput(ctx, onPlatform(i18n.Key("Pruned :n notifications.", "n", strconv.FormatInt(n, 10))))
+		actions.WriteRunOutput(ctx, onPlatform(i18n.Key(done, "n", strconv.FormatInt(n, 10))))
 	}
 	queued := 0
 	err := tenancy.EachTenant(ctx, func(ctx context.Context) error {
 		started := date.Now(ctx)
-		_, err := tenancy.Dispatch(ctx, jobs.PruneNotifications{})
+		_, err := tenancy.Dispatch(ctx, job)
 		actions.NoteTenantTaskResult(ctx, *tenancy.From(ctx).Tenant, started, date.Now(ctx), err, i18n.Key("Prune queued."))
 		if err != nil {
 			return err

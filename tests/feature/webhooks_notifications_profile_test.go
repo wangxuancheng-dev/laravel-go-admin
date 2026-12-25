@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -389,4 +390,33 @@ func TestSendTestForAMissingEndpointIsNotFound(t *testing.T) {
 	client.ActingAs(&admin).Post("/webhooks/999999/test", url.Values{}).AssertNotFound()
 
 	queue.AssertNotPushed[jobs.DeliverWebhook]()
+}
+
+func TestOldWebhookDeliveriesArePruned(t *testing.T) {
+	client, _ := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	endpoint, _, err := actions.CreateWebhook(ctx, "https://example.com/hook", "*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := date.Now(ctx).UTC()
+	for event, age := range map[string]int{"old.event": 31, "recent.event": 29} {
+		at := now.AddDate(0, 0, -age)
+		if err := db.Table("webhook_deliveries").Insert(ctx, db.Values{
+			"webhook_endpoint_id": endpoint.ID, "event": event, "payload": "{}",
+			"status": "success", "attempt": 1, "created_at": at, "updated_at": at,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	n, err := actions.PruneWebhookDeliveries(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("pruned %d, want 1", n)
+	}
+	client.AssertDatabaseMissing("webhook_deliveries", db.Values{"event": "old.event"})
+	client.AssertDatabaseHas("webhook_deliveries", db.Values{"event": "recent.event"})
 }

@@ -272,6 +272,7 @@
     "Prune queued.": "已排队清理。",
     "Pruned :n :what (keeping :days days).": "已清理 :n 条:what（保留 :days 天）。",
     "Pruned :n notifications.": "已清理 :n 条通知。",
+    "Pruned :n webhook deliveries.": "已清理 :n 条 Webhook 投递记录。",
     "Public files can be shared with their own link.": "公开文件可使用其自身链接分享。",
     "Queued :queued backups, skipped :skipped busy tenants.": "已排队 :queued 个备份，跳过 :skipped 个忙碌的租户。",
     "Queued a prune for :n tenants.": "已为 :n 个租户排队清理。",

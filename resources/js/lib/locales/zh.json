@@ -1633,5 +1633,6 @@
     "React": "表情回应",
     "Translation provider": "翻译服务",
     "Tencent Machine Translation": "腾讯机器翻译",
-    "A free API key ends in :fx and uses DeepL’s free API.": "以 :fx 结尾的是免费版密钥，会走 DeepL 免费接口。"
+    "A free API key ends in :fx and uses DeepL’s free API.": "以 :fx 结尾的是免费版密钥，会走 DeepL 免费接口。",
+    "Deletes webhook delivery records over 30 days old, on the platform and in each tenant.": "删除平台及各租户中超过 30 天的 Webhook 投递记录。"
 }

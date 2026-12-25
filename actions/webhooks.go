@@ -2,7 +2,9 @@ package actions
 
 import (
 	"context"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
@@ -64,6 +66,15 @@ func WebhookDeliveriesQuery(status string) *model.Builder[models.WebhookDelivery
 		q = q.Where("status", "=", status)
 	}
 	return q
+}
+
+// keepWebhookDeliveries is how long the delivery log keeps each attempt.
+const keepWebhookDeliveries = 30 * 24 * time.Hour
+
+// PruneWebhookDeliveries deletes ctx's delivery attempts older than
+// keepWebhookDeliveries.
+func PruneWebhookDeliveries(ctx context.Context) (int64, error) {
+	return model.Query[models.WebhookDelivery]().Where("created_at", "<", date.Now(ctx).Add(-keepWebhookDeliveries)).Delete(ctx)
 }
 
 func FindWebhookDelivery(ctx context.Context, id int64) (models.WebhookDelivery, error) {

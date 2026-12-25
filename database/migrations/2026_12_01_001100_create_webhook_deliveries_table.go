@@ -19,5 +19,6 @@ func createWebhookDeliveriesTable(ctx context.Context) error {
 		table.Timestamps()
 		table.Index("webhook_endpoint_id", "created_at")
 		table.Index("status")
+		table.Index("created_at")
 	})
 }
