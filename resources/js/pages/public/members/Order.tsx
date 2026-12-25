@@ -89,7 +89,7 @@ export default function MemberOrder({ order }: { order: MemberOrder }) {
                     </SitePanel>
                     {support_page ? (
                         <Button asChild variant="outline" className="w-full">
-                            <a href="/support">
+                            <a href={`/support?order=${encodeURIComponent(order.number)}`}>
                                 <MessageCircle /> {t('Questions about this order?')}
                             </a>
                         </Button>

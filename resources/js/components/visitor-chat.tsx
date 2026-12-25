@@ -77,6 +77,7 @@ export function VisitorChat({
     online,
     className,
     onNew,
+    draft,
 }: {
     conversation: VisitorConversation;
     path: string;
@@ -84,6 +85,8 @@ export function VisitorChat({
     online: boolean;
     className?: string;
     onNew: () => void;
+    /** What the reply box starts with. */
+    draft?: string;
 }) {
     const t = useT();
     const open = c.status === 'open';
@@ -159,6 +162,7 @@ export function VisitorChat({
                         onTyping={sendTyping}
                         quote={quote}
                         onClearQuote={() => setQuote(null)}
+                        draft={draft}
                     />
                 ) : (
                     <ChatEnded rateUrl={`${path}/rating`} rating={c.rating} onNew={onNew} />
