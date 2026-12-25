@@ -6,9 +6,12 @@ import { configureEcho } from '@laravel/echo-react';
 import AdminLayout from '@/layouts/AdminLayout';
 import ErrorLayout from '@/layouts/ErrorLayout';
 import { focusFirstError } from '@/lib/form-guards';
+import { setRenderedLocale } from '@/lib/i18n';
 import '@/lib/theme';
+import { setRenderedTimezone } from '@/lib/timezone';
 import { toast } from '@/lib/toast';
 import { promptForUpdates } from '@/lib/update-prompt';
+import type { SharedProps } from '@/types';
 
 router.on('error', focusFirstError);
 promptForUpdates();
@@ -34,6 +37,12 @@ const live =
 
 void createInertiaApp({
     serverHead: true,
+    withApp: (app, { page }) => {
+        const props = page.props as unknown as SharedProps;
+        setRenderedLocale(props.locale);
+        setRenderedTimezone(props.user_preferences?.timezone || props.default_timezone);
+        return app;
+    },
     ...(live ? { live } : {}),
     layout: (name) => {
         if (name.startsWith('admin/') || name.startsWith('platform/')) return AdminLayout;

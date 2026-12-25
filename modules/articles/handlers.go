@@ -24,6 +24,10 @@ type ArticleForm struct {
 	Body            string `json:"body"`
 	Published       bool   `json:"published"`
 	WatermarkImages bool   `json:"watermark_images"`
+	SeoTitle        string `json:"seo_title"`
+	SeoDescription  string `json:"seo_description"`
+	HideFromSearch  bool   `json:"hide_from_search"`
+	Unlisted        bool   `json:"unlisted"`
 	CategoryID      *int64 `json:"category_id"`
 	articleID       int64
 }
@@ -38,6 +42,8 @@ func (f *ArticleForm) Rules() validation.Rules {
 			softdelete.Unique[Article]().Ignore(f.articleID),
 		),
 		rule.Field(&f.Body, rule.Max(20000)),
+		rule.Field(&f.SeoTitle, rule.Max(200)),
+		rule.Field(&f.SeoDescription, rule.Max(250)),
 		rule.Field(&f.CategoryID, model.Exists[ArticleCategory]()),
 	)
 }
@@ -49,6 +55,10 @@ func (f *ArticleForm) fill(article *Article) {
 	article.Body = &body
 	article.Published = f.Published
 	article.WatermarkImages = f.WatermarkImages
+	article.SeoTitle = f.SeoTitle
+	article.SeoDescription = f.SeoDescription
+	article.HideFromSearch = f.HideFromSearch
+	article.Unlisted = f.Unlisted
 	article.CategoryID = f.CategoryID
 }
 

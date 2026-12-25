@@ -7,13 +7,22 @@ import (
 	"app/actions"
 	"app/authz"
 	"app/internal/i18n"
+	"app/modules/settings"
 )
 
 // Locale stores the visitor's language on the request context for lang.Get.
-type Locale struct{}
+type Locale struct {
+	// Workspace answers a request that asks for no language, as search
+	// engines' do, in the workspace's default one.
+	Workspace bool
+}
 
-func (Locale) Handle(r *web.Request, next web.Next) *web.Response {
-	return next(r.WithContext(i18n.WithLocale(r.Context(), i18n.Detect(r))))
+func (m Locale) Handle(r *web.Request, next web.Next) *web.Response {
+	locale := i18n.Detect(r)
+	if _, err := r.Cookie(i18n.CookieName); m.Workspace && err != nil && r.Header.Get("Accept-Language") == "" {
+		locale = settings.DefaultLocale(r)
+	}
+	return next(r.WithContext(i18n.WithLocale(r.Context(), locale)))
 }
 
 // UserLocale makes a signed-in user's saved language win over this

@@ -1,6 +1,7 @@
 package articles
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -62,13 +63,18 @@ func published(q *model.Builder[Article]) *model.Builder[Article] {
 	return q.WhereNull("deleted_at").Where("published", "=", true)
 }
 
+// listed are the published articles visitors find without a link.
+func listed(q *model.Builder[Article]) *model.Builder[Article] {
+	return published(q).Where("unlisted", "=", false)
+}
+
 func PublicIndex(r *web.Request) *web.Response {
 	q, err := r.Query[APIQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
 	// Only categories with something to read, so drafts don't give theirs away.
-	categories, err := model.Query[ArticleCategory]().HasWhere("articles", published).
+	categories, err := model.Query[ArticleCategory]().HasWhere("articles", listed).
 		OrderBy("position").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
@@ -78,7 +84,7 @@ func PublicIndex(r *web.Request) *web.Response {
 		shown[i] = publicCategory{Name: c.Name, Slug: c.Slug}
 	}
 
-	query := model.Query[Article]().Scope(published).With("category").OrderByDesc("id")
+	query := model.Query[Article]().Scope(listed).With("category").OrderByDesc("id")
 	title, params := lang.Get(r, "Articles"), url.Values{}
 	if q.Category != "" {
 		at := slices.IndexFunc(categories, func(c ArticleCategory) bool { return c.Slug == q.Category })
@@ -122,17 +128,21 @@ func PublicShow(r *web.Request) *web.Response {
 		body = privateImage.ReplaceAllString(body, "")
 	}
 	settings.VisitorHead(r, "/articles/"+article.Slug, head.Head{
-		Title: article.Title, Description: shown.Excerpt, Type: "article",
+		Title: cmp.Or(article.SeoTitle, article.Title), Description: cmp.Or(article.SeoDescription, shown.Excerpt), Type: "article",
 	})
-	return inertia.Render("public/articles/Show", inertia.Props{"article": shown, "body": body})
+	res := inertia.Render("public/articles/Show", inertia.Props{"article": shown, "body": body})
+	if article.HideFromSearch {
+		return res.WithHeader("X-Robots-Tag", "noindex")
+	}
+	return res
 }
 
-// sitemap is the list and every published article, newest first.
+// sitemap is the list and every article on it search engines may list, newest first.
 func sitemap(ctx context.Context) ([]module.SitemapEntry, error) {
 	if !features.Enabled(ctx, Feature) {
 		return nil, nil
 	}
-	rows, err := model.Query[Article]().Scope(published).OrderByDesc("id").Limit(50_000).
+	rows, err := model.Query[Article]().Scope(listed).Where("hide_from_search", "=", false).OrderByDesc("id").Limit(50_000).
 		Select("slug", "updated_at").Get[struct {
 		Slug      string
 		UpdatedAt time.Time
@@ -152,7 +162,7 @@ func shareProps(r *web.Request) (inertia.Props, error) {
 	shown := false
 	if tenancy.ScopeOf(r) == module.Tenant && features.Enabled(r, Feature) {
 		var err error
-		if shown, err = model.Query[Article]().Scope(published).Exists(r); err != nil {
+		if shown, err = model.Query[Article]().Scope(listed).Exists(r); err != nil {
 			return nil, err
 		}
 	}

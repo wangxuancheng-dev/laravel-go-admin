@@ -18,6 +18,10 @@ func createArticlesTable(ctx context.Context) error {
 		table.ForeignID("category_id").Nullable().References("article_categories").NullOnDelete()
 		table.Boolean("published").Default(false)
 		table.Boolean("watermark_images").Default(false)
+		table.String("seo_title").Default("")
+		table.String("seo_description").Default("")
+		table.Boolean("hide_from_search").Default(false)
+		table.Boolean("unlisted").Default(false)
 		table.Timestamps()
 		table.SoftDeletes()
 

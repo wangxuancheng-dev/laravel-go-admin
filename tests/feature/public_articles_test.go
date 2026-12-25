@@ -43,7 +43,7 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 		AssertPropCount("articles.data", 1).AssertPropCount("categories", 1).
 		AssertProp("articles.data.0.title", "We launched").
 		AssertDontSee(author.Email).AssertDontSee("Unfinished").AssertDontSee("Secret plans")
-	guest.Get(acmeURL + "/articles?category=news").AssertPropCount("articles.data", 1).AssertTitle("News · Acme").
+	guest.Get(acmeURL+"/articles?category=news").AssertPropCount("articles.data", 1).AssertTitle("News · Acme").
 		AssertSee(`rel="canonical" href="` + acmeURL + `/articles?category=news">`)
 	guest.Get(acmeURL + "/articles?category=secret").AssertNotFound()
 	guest.Get(acmeURL + "/articles/unfinished").AssertNotFound()
@@ -55,6 +55,13 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 		t.Errorf("body = %q", got)
 	}
 
+	create(t, ctx, &articles.Article{UserID: author.ID, Title: "Terms", Slug: "terms", Body: &body, Published: true, Unlisted: true,
+		SeoTitle: "Terms of use", SeoDescription: "What you agree to."})
+	create(t, ctx, &articles.Article{UserID: author.ID, Title: "Staff party", Slug: "party", Published: true, HideFromSearch: true})
+	guest.Get(acmeURL+"/articles").AssertPropCount("articles.data", 2).AssertDontSee("Terms")
+	guest.Get(acmeURL+"/articles/terms").AssertOK().AssertTitle("Terms of use · Acme").
+		AssertMeta("description", "What you agree to.").AssertProp("article.title", "Terms")
+
 	// Nothing is offered to search engines until the workspace allows it.
 	guest.Get(acmeURL + "/sitemap.xml").AssertNotFound()
 	guest.Get(acmeURL + "/robots.txt").AssertOK().AssertDontSee("Sitemap")
@@ -64,6 +71,15 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 	guest.Get(acmeURL + "/robots.txt").AssertOK().AssertSee("Sitemap: " + acmeURL + "/sitemap.xml")
 	guest.Get(acmeURL+"/sitemap.xml").AssertOK().AssertHeader("Content-Type", "application/xml; charset=utf-8").
 		AssertSee("<loc>" + acmeURL + "/articles/we-launched</loc>").AssertDontSee("unfinished")
+	guest.Get(acmeURL + "/sitemap.xml").AssertDontSee("terms").AssertDontSee("party")
+	guest.Get(acmeURL+"/articles/party").AssertOK().AssertHeader("X-Robots-Tag", "noindex")
+
+	// A crawler asks for no language, so it reads the workspace's.
+	if err := settings.Put(ctx, settings.KeyDefaultLocale, "zh"); err != nil {
+		t.Fatal(err)
+	}
+	client.NewBrowser().Get(acmeURL+"/articles").AssertProp("locale", "zh").AssertTitle("文章 · Acme")
+	client.NewBrowser().WithHeader("Accept-Language", "en").Get(acmeURL+"/articles").AssertProp("locale", "en")
 	guest.Get(platformURL + "/sitemap.xml").AssertNotFound()
 	guest.Get(platformURL + "/robots.txt").AssertOK().AssertDontSee("Sitemap")
 

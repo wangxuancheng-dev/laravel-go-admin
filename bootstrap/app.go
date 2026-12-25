@@ -181,7 +181,7 @@ func Options() laravel.Options {
 			m.Web.Prepend(metrics.Requests{})
 			m.Web.Append(
 				appmw.SecurityHeaders{},
-				appmw.Locale{},
+				appmw.Locale{Workspace: true},
 				auth.Session[models.User]{},
 				tenancy.GuardSession{},
 				appmw.EndRevokedSessions{},

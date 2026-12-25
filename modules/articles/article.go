@@ -18,12 +18,21 @@ type Article struct {
 	// CategoryID is the one category the article is filed under, if any.
 	CategoryID *int64 `json:"category_id"`
 	// WatermarkImages serves the body's public images as stamped copies.
-	WatermarkImages bool             `json:"watermark_images"`
-	CreatedAt       time.Time        `json:"created_at"`
-	UpdatedAt       time.Time        `json:"updated_at"`
-	DeletedAt       *time.Time       `json:"deleted_at,omitempty"`
-	User            *models.User     `json:"user,omitzero" model:"belongs_to"`
-	Category        *ArticleCategory `json:"category,omitzero" model:"belongs_to,foreign_key=category_id"`
+	WatermarkImages bool `json:"watermark_images"`
+	// SeoTitle and SeoDescription replace the title and the body's start in
+	// search results and link previews; empty keeps those.
+	SeoTitle       string `json:"seo_title"`
+	SeoDescription string `json:"seo_description"`
+	// HideFromSearch keeps the article out of search engines.
+	HideFromSearch bool `json:"hide_from_search"`
+	// Unlisted leaves the article out of the visitors' list and the sitemap,
+	// such as terms a page links to; its own address still opens it.
+	Unlisted  bool             `json:"unlisted"`
+	CreatedAt time.Time        `json:"created_at"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	DeletedAt *time.Time       `json:"deleted_at,omitempty"`
+	User      *models.User     `json:"user,omitzero" model:"belongs_to"`
+	Category  *ArticleCategory `json:"category,omitzero" model:"belongs_to,foreign_key=category_id"`
 }
 
 // ArticleCategory groups articles for readers, such as a site's sections.

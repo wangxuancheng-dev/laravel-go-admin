@@ -61,6 +61,8 @@ export type SharedProps = {
     default_timezone?: string;
     console: 'platform' | 'tenant';
     base: string;
+    /** The language the server answered in. */
+    locale: string;
     demo: boolean;
     /** Offset lists stop paging past this many rows; see queryutil.MaxOffsetRows. */
     max_offset_rows: number;
@@ -306,6 +308,10 @@ export type Article = {
     body?: string | null;
     published: boolean;
     watermark_images?: boolean;
+    seo_title?: string;
+    seo_description?: string;
+    hide_from_search?: boolean;
+    unlisted?: boolean;
     category_id?: number | null;
     category?: ArticleCategory | null;
     created_at: string;

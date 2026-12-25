@@ -1,6 +1,14 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { defaultLocale, htmlLangOf, intlOf, isLocale, localeFromTag, type Locale } from '@/lib/locales/catalog';
+import {
+    catalog,
+    defaultLocale,
+    htmlLangOf,
+    intlOf,
+    isLocale,
+    localeFromTag,
+    type Locale,
+} from '@/lib/locales/catalog';
 import { type Timezone, useTimezone } from '@/lib/timezone';
 
 export type { Locale } from '@/lib/locales/catalog';
@@ -35,7 +43,10 @@ const listeners = new Set<() => void>();
 let current: Locale = detect();
 if (typeof document !== 'undefined') document.documentElement.lang = htmlLangOf(current);
 // Every t() is synchronous, so the first render waits for the active locale.
-await loadDictionary(current);
+// The SSR server answers visitors in any of them.
+await (typeof window === 'undefined'
+    ? Promise.all((Object.keys(catalog) as Locale[]).map(loadDictionary))
+    : loadDictionary(current));
 
 function readCookie(name: string): string | null {
     if (typeof document === 'undefined') return null;
@@ -114,8 +125,19 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     return fill(text, vars);
 }
 
+let rendered: Locale = defaultLocale;
+
+/**
+ * Sets the language the server renders a page in, which hydration starts
+ * from. The SSR server shares this between requests, so call it right before
+ * the (synchronous) render, as withApp in app.tsx does.
+ */
+export function setRenderedLocale(locale: string | undefined) {
+    rendered = isLocale(locale) ? locale : defaultLocale;
+}
+
 export function useLocale(): Locale {
-    return useSyncExternalStore(subscribe, getLocale, getLocale);
+    return useSyncExternalStore(subscribe, getLocale, () => rendered);
 }
 
 export function useT(): Translate {

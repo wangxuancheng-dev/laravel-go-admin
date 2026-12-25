@@ -86,8 +86,15 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
+let rendered: Timezone = 'UTC';
+
+/** Like setRenderedLocale: the zone the server renders a page in; the browser's own takes over after hydration. */
+export function setRenderedTimezone(value: string | null | undefined) {
+    rendered = coerceTimezone(value);
+}
+
 export function useTimezone(): Timezone {
-    return useSyncExternalStore(subscribe, getTimezone, getTimezone);
+    return useSyncExternalStore(subscribe, getTimezone, () => rendered);
 }
 
 export function timezoneLabel(timezone: Timezone): string {

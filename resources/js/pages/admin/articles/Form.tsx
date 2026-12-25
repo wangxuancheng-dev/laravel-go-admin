@@ -1,7 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { SelectField, TextField } from '@/components/form-fields';
+import { SelectField, SwitchField, TextareaField, TextField } from '@/components/form-fields';
 import { MarkdownField } from '@/components/markdown-field';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
@@ -31,11 +31,18 @@ export default function ArticleForm({
         body: article?.body ?? '',
         published: article?.published ?? false,
         watermark_images: article?.watermark_images ?? false,
+        seo_title: article?.seo_title ?? '',
+        seo_description: article?.seo_description ?? '',
+        hide_from_search: article?.hide_from_search ?? false,
+        unlisted: article?.unlisted ?? false,
         category_id: article?.category_id ? String(article.category_id) : '',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     // A new article's slug follows its title until the user edits the slug.
     const [slugTouched, setSlugTouched] = useState(Boolean(article));
+    const [seoOpen, setSeoOpen] = useState(
+        Boolean(article?.seo_title || article?.seo_description || article?.hide_from_search || article?.unlisted),
+    );
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -121,6 +128,49 @@ export default function ArticleForm({
                                 </span>
                             </label>
                         ) : null}
+                        <details
+                            open={seoOpen || Boolean(form.errors.seo_title || form.errors.seo_description)}
+                            onToggle={(e) => setSeoOpen(e.currentTarget.open)}
+                            className="rounded-lg border border-zinc-200 dark:border-zinc-800"
+                        >
+                            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+                                {t('Search engines')}
+                            </summary>
+                            <div className="space-y-4 px-4 pt-1 pb-4">
+                                <TextField
+                                    id="seo_title"
+                                    label={t('Search title')}
+                                    maxLength={200}
+                                    placeholder={form.data.title}
+                                    value={form.data.seo_title}
+                                    onChange={(e) => form.setData('seo_title', e.target.value)}
+                                    error={form.errors.seo_title}
+                                />
+                                <TextareaField
+                                    id="seo_description"
+                                    label={t('Search description')}
+                                    hint={t('Leave empty to use the start of the body.')}
+                                    rows={3}
+                                    maxLength={250}
+                                    value={form.data.seo_description}
+                                    onChange={(e) => form.setData('seo_description', e.target.value)}
+                                    error={form.errors.seo_description}
+                                />
+                                <SwitchField
+                                    id="hide_from_search"
+                                    label={t('Keep out of search engines')}
+                                    checked={form.data.hide_from_search}
+                                    onCheckedChange={(checked) => form.setData('hide_from_search', checked)}
+                                />
+                                <SwitchField
+                                    id="unlisted"
+                                    label={t('Leave out of the article list')}
+                                    description={t('Opens only by its link, such as terms or a privacy policy.')}
+                                    checked={form.data.unlisted}
+                                    onCheckedChange={(checked) => form.setData('unlisted', checked)}
+                                />
+                            </div>
+                        </details>
                         <div className="flex gap-2">
                             <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
                             <Button asChild variant="outline">
