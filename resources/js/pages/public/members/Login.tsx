@@ -12,6 +12,7 @@ import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
 import { PhoneCodeForm, SignInMethod } from './PhoneCodeForm';
+import { SocialSignIn } from './SocialSignIn';
 
 type Form = {
     email: string;
@@ -26,6 +27,7 @@ type LoginProps = SharedProps & {
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
     phone_login?: boolean;
+    social_providers?: string[];
 };
 
 export default function MemberLogin() {
@@ -135,6 +137,7 @@ export default function MemberLogin() {
                     </Button>
                 </form>
             )}
+            <SocialSignIn providers={props.social_providers} />
         </SiteAuthShell>
     );
 }

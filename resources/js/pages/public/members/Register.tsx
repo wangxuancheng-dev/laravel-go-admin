@@ -11,6 +11,8 @@ import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
+import { SocialSignIn } from './SocialSignIn';
+
 type Form = {
     name: string;
     email: string;
@@ -26,6 +28,7 @@ type RegisterProps = SharedProps & {
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
     phone_login?: boolean;
+    social_providers?: string[];
 };
 
 export default function MemberRegister() {
@@ -137,6 +140,7 @@ export default function MemberRegister() {
                     {form.processing ? t('Creating...') : t('Create account')}
                 </Button>
             </form>
+            <SocialSignIn providers={props.social_providers} />
         </SiteAuthShell>
     );
 }

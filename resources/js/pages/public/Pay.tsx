@@ -1,14 +1,13 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useMemo, useState, type FormEvent } from 'react';
 
-import { LocaleSwitcher } from '@/components/locale-switcher';
+import { SiteShell } from '@/components/site-shell';
 import { FieldError, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { RequestError, requestJSON } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { amountRange } from '@/lib/payment-amount';
 import { cn } from '@/lib/utils';
-import type { SharedProps } from '@/types';
 
 type Method = {
     source: string;
@@ -71,39 +70,18 @@ function LockIcon({ className }: { className?: string }) {
 }
 
 export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
-    const { props } = usePage<SharedProps>();
     const t = useT();
     const collectMethods = useMemo(() => methods.filter((m) => m.direction !== 'payout'), [methods]);
 
     return (
-        <>
+        <SiteShell className="grid p-0 sm:p-0">
             <Head title={t('Pay')} />
-            <div className="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
-                <div className="absolute top-3 right-3 z-10 sm:top-4 sm:right-5">
-                    <LocaleSwitcher />
-                </div>
-                <CollectCheckout
-                    merchant={props.name || t('Pay')}
-                    logoUrl={props.logo_url}
-                    methods={collectMethods}
-                    banks={banks}
-                />
-            </div>
-        </>
+            <CollectCheckout methods={collectMethods} banks={banks} />
+        </SiteShell>
     );
 }
 
-function CollectCheckout({
-    merchant,
-    logoUrl,
-    methods,
-    banks,
-}: {
-    merchant: string;
-    logoUrl?: string | null;
-    methods: Method[];
-    banks: Bank[];
-}) {
+function CollectCheckout({ methods, banks }: { methods: Method[]; banks: Bank[] }) {
     const t = useT();
     const [methodKeyValue, setMethodKeyValue] = useState(methods[0] ? methodKey(methods[0]) : '');
     const [amount, setAmount] = useState('');
@@ -168,7 +146,7 @@ function CollectCheckout({
 
     if (methods.length === 0) {
         return (
-            <div className="flex min-h-screen items-center justify-center px-6">
+            <div className="flex items-center justify-center px-6">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No collect methods.')}</p>
             </div>
         );
@@ -178,20 +156,9 @@ function CollectCheckout({
         result && (result.kind === 'qrcode' || (result.params && Object.keys(result.params).length > 0));
 
     return (
-        <div className="mx-auto grid min-h-screen max-w-6xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+        <div className="grid w-full bg-white lg:border-x lg:border-zinc-200 dark:bg-zinc-950 dark:lg:border-zinc-800 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
             <aside className="relative flex flex-col justify-between border-b border-zinc-200 bg-zinc-50 px-6 py-8 sm:px-10 sm:py-10 lg:border-r lg:border-b-0 dark:border-zinc-800 dark:bg-zinc-900/60">
                 <div className="space-y-10">
-                    <div className="flex items-center gap-3">
-                        {logoUrl ? (
-                            <img src={logoUrl} alt="" className="h-8 w-8 rounded-md object-contain" />
-                        ) : (
-                            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
-                                {merchant.slice(0, 1).toUpperCase()}
-                            </div>
-                        )}
-                        <p className="truncate text-sm font-medium tracking-tight">{merchant}</p>
-                    </div>
-
                     <div className="space-y-2">
                         <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('Pay')}</p>
                         <p className="font-serif text-4xl tracking-tight tabular-nums sm:text-5xl">

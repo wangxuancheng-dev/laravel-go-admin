@@ -57,6 +57,8 @@ func publicRoutes(route *routing.Router) {
 			route.Post("/members/forgot-password", ForgotStore).Name("public.members.password.email")
 			route.Get("/members/reset-password/{token}", ResetCreate).Name("public.members.password.reset")
 			route.Post("/members/reset-password", ResetStore).Name("public.members.password.update")
+			route.Get("/members/auth/{provider}/redirect", SocialRedirect).Name("public.members.social.redirect")
+			route.Get("/members/auth/{provider}/callback", SocialCallback).Name("public.members.social.callback")
 			route.Post("/members/phone/code", PhoneCodeStore).Name("public.members.phone.code")
 			route.Post("/members/phone/login", PhoneLoginStore).Name("public.members.phone.login")
 		})

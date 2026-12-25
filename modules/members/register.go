@@ -21,6 +21,7 @@ import (
 func RegisterCreate(r *web.Request) *web.Response {
 	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
 	props["phone_login"] = phoneLoginEnabled(r)
+	props["social_providers"] = socialProviders(r)
 	return inertia.Render("public/members/Register", props)
 }
 

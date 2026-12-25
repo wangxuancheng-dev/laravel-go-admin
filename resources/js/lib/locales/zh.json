@@ -1690,5 +1690,6 @@
     "Resend": "重新发送",
     "Send code": "获取验证码",
     "Sign up with a text code": "用短信验证码注册",
-    "Signing in with a new number creates your account.": "未注册的手机号验证后将自动创建账户。"
+    "Signing in with a new number creates your account.": "未注册的手机号验证后将自动创建账户。",
+    "or": "或"
 }

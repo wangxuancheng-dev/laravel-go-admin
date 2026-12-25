@@ -26,15 +26,24 @@
 @theme inline {
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-foreground: var(--foreground);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-border: var(--border);
 }
 
 :root {
     --primary: var(--color-zinc-900);
     --primary-foreground: var(--color-zinc-50);
+    --foreground: var(--color-zinc-900);
+    --muted-foreground: var(--color-zinc-500);
+    --border: var(--color-zinc-200);
 }
 :root.dark {
     --primary: var(--color-zinc-50);
     --primary-foreground: var(--color-zinc-900);
+    --foreground: var(--color-zinc-50);
+    --muted-foreground: var(--color-zinc-400);
+    --border: var(--color-zinc-800);
 }
 :root[data-accent='blue'] {
     --primary: var(--color-blue-600);

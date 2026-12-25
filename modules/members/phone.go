@@ -190,13 +190,7 @@ func memberForPhone(ctx context.Context, phone string) (*Member, error) {
 		return nil, err
 	}
 	row = Member{Name: maskedPhone(phone), Phone: phone, Status: StatusActive, PhoneVerifiedAt: &now}
-	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if err := assertMemberQuota(ctx); err != nil {
-			return err
-		}
-		return model.Create(ctx, &row)
-	})
-	return &row, err
+	return &row, createWithinQuota(ctx, &row)
 }
 
 // maskedPhone stands in for the name of a member who signed up by phone:

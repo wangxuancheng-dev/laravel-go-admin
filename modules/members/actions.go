@@ -107,13 +107,18 @@ func register(ctx context.Context, name, email, password string) (Member, error)
 	row := Member{
 		Name: name, Email: email, Password: hashed, Status: StatusActive,
 	}
-	err = db.Transaction(ctx, func(ctx context.Context) error {
+	err = createWithinQuota(ctx, &row)
+	return row, err
+}
+
+// createWithinQuota saves a new member unless the plan's limit is reached (errLimit).
+func createWithinQuota(ctx context.Context, row *Member) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := assertMemberQuota(ctx); err != nil {
 			return err
 		}
-		return model.Create(ctx, &row)
+		return model.Create(ctx, row)
 	})
-	return row, err
 }
 
 func destroy(ctx context.Context, row *Member) error {

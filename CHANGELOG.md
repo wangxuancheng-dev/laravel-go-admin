@@ -30,6 +30,7 @@ First release in preparation; everything below is new.
 - Member site pages: a shared header (workspace logo and name, My account / My orders / Support, language and theme, member menu), split-screen sign-in pages, an orders list and order detail (status, paid time, payment method), changing email through a link sent to the new address, and setting a first password
 - Members sign in or sign up with a phone number and a texted code (when an SMS gateway is set; a new number creates the account) and put a verified number on their account; the SMS module serves it through the new `module.PhoneCodes` hook
 - Member app API under `/api/public/v1/members` (email, phone or register sign-in, profile, orders) with bearer tokens in `member_tokens` that lapse after 90 days unused and end on a password change; see docs/api.md
+- Members sign in with Google, GitHub or Microsoft when `MEMBER_SOCIAL_LOGINS` names them, through their own callback (`/members/auth/{provider}/callback`), apart from staff sign-in and the IP allowlist
 - Webhook-failure notices are sent at most once an hour per endpoint
 - **Send test** on a webhook endpoint queues one signed `webhook.test` event, whatever it subscribes to
 - Signed-in browsers on the profile and user pages (browser, OS, IP, last active); sign out one browser on any session driver, remember-me included; administrators doing so notify the owner and log `session.revoked`; daily `prune-user-sessions` task
