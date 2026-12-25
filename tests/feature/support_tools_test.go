@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -58,6 +59,78 @@ func TestSupportRemindsWhoeverIsAway(t *testing.T) {
 	if len(toVisitor) != 1 || toVisitor[0] != "Sorry, I'm back" {
 		t.Fatalf("emails to the visitor=%q", toVisitor)
 	}
+}
+
+func TestSupportTellsAwayAgentsAChatIsQueued(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	mailtest.New(client)
+	as := client.ActingAs(&admin)
+	agent := userWith(t, client, "agent@example.com")
+	queued := func(user models.User) int {
+		t.Helper()
+		n, err := model.Query[models.Notification]().WhereEq("type", support.NotifyQueued).WhereEq("user_id", user.ID).Count(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	// With no agent named, whoever oversees the desk hears of it.
+	ownSupport(t, as, nil, nil)
+	visit(t, client, "Ann", "Hello?")
+	if queued(admin) != 1 || queued(agent) != 0 {
+		t.Fatalf("admin=%d agent=%d", queued(admin), queued(agent))
+	}
+
+	// Else the agents do, once however much the visitor writes.
+	ownSupport(t, as, []models.User{agent}, nil)
+	bob, _ := visit(t, client, "Bob", "Hello?")
+	bob.Post("/support/messages", url.Values{"body": {"Anyone?"}}).AssertRedirect("/support")
+	if queued(admin) != 1 || queued(agent) != 1 {
+		t.Fatalf("admin=%d agent=%d", queued(admin), queued(agent))
+	}
+
+	// A busy agent at their desk sees the queue there.
+	helper := client.ActingAs(&agent)
+	helper.Put("/support/status", url.Values{"status": {support.StatusBusy}})
+	helper.Get("/support/chats").AssertOK()
+	visit(t, client, "Cid", "Hello?")
+	if queued(agent) != 1 {
+		t.Fatalf("agent at the desk notified %d times", queued(agent))
+	}
+}
+
+func TestSupportDeskTellsMembersFromVisitorsUsingTheirEmail(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Post("/members", url.Values{
+		"name": {"Alice"}, "phone": {""}, "email": {"alice@members.test"},
+		"note": {""}, "status": {"active"}, "password": {"Password123"},
+	}).AssertRedirect("/members")
+	ask := func(browser *laraveltest.Client, name string) support.Conversation {
+		browser.Post("/support", url.Values{
+			"name": {name}, "email": {"Alice@members.test"}, "language": {"en"}, "body": {"Hi"},
+		}).AssertRedirect("/support")
+		return onlyChat(t, client, name)
+	}
+
+	guest := ask(client.NewBrowser(), "Not Alice")
+	as.Get(desk(guest)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("conversation.requester_id", nil).Equals("about.member", nil).
+			Equals("about.email_of_member", true).Etc()
+	})
+
+	signedIn := client.NewBrowser()
+	signedIn.Post("/members/login", url.Values{"email": {"alice@members.test"}, "password": {"Password123"}}).
+		AssertRedirect("/members/account")
+	member := ask(signedIn, "Alice")
+	as.Get(desk(member)).AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals("conversation.requester_id", *member.RequesterID).Equals("about.member.name", "Alice").
+			Equals("about.email_of_member", false).Etc()
+	})
 }
 
 func TestSupportAgentsShareQuickReplies(t *testing.T) {

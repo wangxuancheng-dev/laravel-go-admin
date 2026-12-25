@@ -78,7 +78,7 @@ var Module = module.Module{
 			{Name: "2026_12_24_120600_create_support_blocks_table", Run: createBlocksTable},
 		},
 		Routes:        tenantRoutes,
-		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
+		Notifications: []string{NotifyAssigned, NotifyQueued, NotifyMessage, NotifyReplied},
 	},
 	Platform: module.Console{
 		Permissions: []module.Permission{
@@ -88,7 +88,7 @@ var Module = module.Module{
 			{Title: "Support", Href: "/platform/support/chats", Icon: "Headset", When: canUseDesk, Section: "Tenants", Order: 214},
 		},
 		Routes:        platformRoutes,
-		Notifications: []string{NotifyAssigned, NotifyMessage},
+		Notifications: []string{NotifyAssigned, NotifyQueued, NotifyMessage},
 	},
 }
 

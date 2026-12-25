@@ -2,6 +2,7 @@ package support
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -20,6 +21,8 @@ import (
 )
 
 const (
+	// NotifyQueued tells the agents who are away that a chat waits for any of them.
+	NotifyQueued = "support.queued"
 	// NotifyMessage tells an agent who is away that their chat has a new message.
 	NotifyMessage = "support.message"
 	// NotifyReplied tells a tenant's user who is away that the platform replied.
@@ -48,14 +51,15 @@ func remindAfterCommit(tx context.Context, c Conversation, m Message) error {
 }
 
 // remind tells the side of c that didn't write m about it, when they are
-// away and weren't reminded in the last remindEvery: the agent by a notice,
+// away and weren't reminded in the last remindEvery: the agent by a notice
+// (every agent while the chat waits for one),
 // a tenant's user by a notice in their console, a visitor by email if they
 // left an address.
 func remind(ctx context.Context, c Conversation, m Message) error {
 	cache := tenancy.Cache(ctx)
 	if m.Sender == FromVisitor {
 		if c.AgentID == nil {
-			return nil
+			return remindQueue(ctx, c)
 		}
 		if online, err := cache.Has(ctx, onlineKey(*c.AgentID)); err != nil || online {
 			return err
@@ -83,6 +87,46 @@ func remind(ctx context.Context, c Conversation, m Message) error {
 		return remindTenantUser(ctx, c)
 	}
 	return mailVisitor(ctx, c, m)
+}
+
+// remindQueue tells the agents who are away that c waits for any of them, or
+// whoever oversees the desk when Settings name no agent still active.
+func remindQueue(ctx context.Context, c Conversation) error {
+	if due, err := reminderDue(ctx, c.ID, "queue"); err != nil || !due {
+		return err
+	}
+	all, err := agents(ctx)
+	if err != nil {
+		return err
+	}
+	n := notifications.Notice{
+		Type:  NotifyQueued,
+		Title: i18n.Key("A support chat is waiting"),
+		Body:  waitingLine(c),
+		Href:  deskHref(c),
+	}
+	if len(all) == 0 {
+		return actions.NotifyUsersWith(ctx, replyPermission(ctx), n)
+	}
+	var errs []error
+	for _, a := range all {
+		if !a.Online {
+			errs = append(errs, actions.NotifyUser(ctx, a.ID, n))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// waitingLine says who waits in c: only a signed-in member is called one,
+// since a visitor may type any name.
+func waitingLine(c Conversation) i18n.Text {
+	switch {
+	case c.TenantID != nil:
+		return i18n.Key("Tenant user :name is waiting for a reply.", "name", c.VisitorName)
+	case c.RequesterID != nil:
+		return i18n.Key("Member :name is waiting for a reply.", "name", c.VisitorName)
+	}
+	return i18n.Key("Visitor :name is waiting for a reply.", "name", c.VisitorName)
 }
 
 func reminderDue(ctx context.Context, id int64, side string) (bool, error) {

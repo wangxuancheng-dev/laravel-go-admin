@@ -9,6 +9,8 @@ export type About = {
     orders:
         | { number: string; status: string; amount: number; currency: string; product: string; created_at: string }[]
         | null;
+    /** A visitor who isn't signed in typed a member's email. */
+    email_of_member: boolean;
 };
 
 export type ChatFacts = {
@@ -64,6 +66,11 @@ export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts })
                 {t('Visitor')}
             </h3>
             <Facts rows={rows} />
+            {about.email_of_member ? (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                    {t('This email belongs to a member, but the visitor is not signed in. Check who they are first.')}
+                </p>
+            ) : null}
             {about.member ? (
                 <div className="space-y-2">
                     <h3 className="text-xs font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">

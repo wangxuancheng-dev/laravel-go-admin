@@ -1691,5 +1691,7 @@
     "Send code": "获取验证码",
     "Sign up with a text code": "用短信验证码注册",
     "Signing in with a new number creates your account.": "未注册的手机号验证后将自动创建账户。",
-    "or": "或"
+    "or": "或",
+    "support.queued": "客服会话排队",
+    "This email belongs to a member, but the visitor is not signed in. Check who they are first.": "该邮箱属于会员，但对方未登录，请先核实身份。"
 }

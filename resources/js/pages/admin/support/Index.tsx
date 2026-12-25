@@ -20,8 +20,8 @@ import { cn, useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
 import { AlertsMenu } from './AlertsMenu';
-import { ChatPanel, Initials } from './ChatPanel';
-import { isMember, statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
+import { ChatPanel, Initials, KindBadge } from './ChatPanel';
+import { statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
 import { QuickRepliesDialog } from './QuickRepliesDialog';
 import { VisitorAbout, type About } from './VisitorAbout';
 
@@ -288,7 +288,7 @@ function ConversationRow({
     const days = useChatDays();
     const awaiting = c.status === 'open' && c.awaiting_since !== null;
     const at = c.last_message_at;
-    const meta = [c.tenant?.name, isMember(c) ? t('Member') : '', c.visitor_language].filter(Boolean).join(' · ');
+    const meta = [c.tenant?.name, c.visitor_language].filter(Boolean).join(' · ');
     return (
         <li>
             <Link
@@ -312,7 +312,10 @@ function ConversationRow({
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-medium">{c.visitor_name}</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-medium">{c.visitor_name}</span>
+                            <KindBadge conversation={c} />
+                        </span>
                         {at ? (
                             <span className="shrink-0 text-[11px] text-zinc-400 dark:text-zinc-500">
                                 {days.dayOf(at) === days.dayOf(new Date().toISOString())

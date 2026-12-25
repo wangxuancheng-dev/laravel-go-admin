@@ -396,7 +396,7 @@ func TestOnlyThePlatformOffersOperationAlerts(t *testing.T) {
 	as := client.ActingAs(&admin)
 
 	as.Get(platformURL + "/platform/notifications/preferences").AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Count("preferences", 8)
+		props.Count("preferences", 9)
 		props.Equals("preferences.0.event", models.NotifyOperationFailed)
 		props.Etc()
 	})

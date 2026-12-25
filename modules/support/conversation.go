@@ -34,7 +34,7 @@ type Conversation struct {
 	VisitorLanguage string     `json:"visitor_language"`
 	AgentID         *int64     `json:"agent_id"`
 	TenantID        *int64     `json:"tenant_id"`
-	RequesterID     *int64     `json:"-"`
+	RequesterID     *int64     `json:"requester_id"`
 	Status          string     `json:"status"`
 	LastMessageAt   *time.Time `json:"last_message_at"`
 	// Tag is the category an agent filed the chat under, one of Settings'.

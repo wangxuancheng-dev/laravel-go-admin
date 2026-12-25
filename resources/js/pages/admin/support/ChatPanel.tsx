@@ -7,6 +7,7 @@ import { ChatSearch } from '@/components/chat-search';
 import { ChatReply, type QuickReply } from '@/components/chat-reply';
 import { ChatThread, type ChatJump, type ChatMessage, type Quoting } from '@/components/chat-thread';
 import { SelectField, TextareaField } from '@/components/form-fields';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -22,7 +23,7 @@ import { pushed } from '@/lib/poll';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
-import { statusLabels, type Agent, type Thread } from './desk';
+import { statusLabels, visitorKind, type Agent, type Conversation, type Thread } from './desk';
 
 // Radix gives an empty value to the placeholder, so "no category" needs a value of its own.
 const noTag = '__none__';
@@ -90,7 +91,10 @@ export function ChatPanel({
             <header className="flex items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
                 <Initials name={c.visitor_name} />
                 <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold">{c.visitor_name}</h2>
+                    <div className="flex items-center gap-1.5">
+                        <h2 className="truncate text-sm font-semibold">{c.visitor_name}</h2>
+                        <KindBadge conversation={c} />
+                    </div>
                     <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                         {open
                             ? c.agent
@@ -236,6 +240,17 @@ export function Initials({ name }: { name: string }) {
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-sm font-medium text-zinc-700 uppercase dark:bg-zinc-800 dark:text-zinc-200">
             {Array.from(name.trim())[0] ?? '?'}
         </span>
+    );
+}
+
+/** Tells a signed-in member from a visitor who typed a name. */
+export function KindBadge({ conversation }: { conversation: Conversation }) {
+    const t = useT();
+    const kind = visitorKind(conversation);
+    return (
+        <Badge variant={kind === 'Visitor' ? 'outline' : 'default'} className="shrink-0 px-1.5 py-0 text-[10px]">
+            {t(kind)}
+        </Badge>
     );
 }
 
