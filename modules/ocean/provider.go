@@ -2,8 +2,6 @@ package ocean
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"maps"
 
 	"go.laravel.com/db"
@@ -111,17 +109,14 @@ func payout(ctx context.Context, req module.PaymentPayout) (module.PaymentPayout
 	cfg := oceanplugin.ApplyParams(oceanplugin.DefaultConfig(), req.Params)
 	row, err := model.Find[payments.Payout](ctx, req.ID)
 	if err != nil {
-		return module.PaymentPayoutResult{}, fmt.Errorf("%w: %w", module.ErrPayoutRefused, err)
+		return module.PaymentPayoutResult{}, module.RefusedUnless(oceanplugin.ErrNoAnswer, err)
 	}
 	result, err := oceanplugin.Payout(ctx, cfg, oceanplugin.PayoutRequest{
 		ID: req.ID, CreatedAt: row.CreatedAt, Amount: req.Amount, Currency: req.Currency,
 		CallbackURL: req.CallbackURL, Params: req.Params,
 	})
 	if err != nil {
-		if !errors.Is(err, oceanplugin.ErrNoAnswer) {
-			err = fmt.Errorf("%w: %w", module.ErrPayoutRefused, err)
-		}
-		return module.PaymentPayoutResult{}, err
+		return module.PaymentPayoutResult{}, module.RefusedUnless(oceanplugin.ErrNoAnswer, err)
 	}
 	return module.PaymentPayoutResult{ProviderRef: result.ProviderRef, Raw: result.Raw}, nil
 }

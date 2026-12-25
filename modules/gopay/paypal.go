@@ -36,7 +36,7 @@ var paypalProvider = module.PaymentProvider{
 	Checkout:      paypalCheckout,
 	Notify:        paypalNotify,
 	Query:         paypalQuery,
-	Refund:        paypalRefund,
+	Refund:        paypalRefundOrRefuse,
 }
 
 func paypalCheckout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
@@ -143,6 +143,11 @@ func paypalQuery(ctx context.Context, req module.PaymentQuery) (module.PaymentQu
 		PaidAmount:  result.PaidAmount,
 		Raw:         result.Raw,
 	}, nil
+}
+
+func paypalRefundOrRefuse(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
+	result, err := paypalRefund(ctx, req)
+	return result, module.RefusedUnless(paypal.ErrNoAnswer, err)
 }
 
 func paypalRefund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {

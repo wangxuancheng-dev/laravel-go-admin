@@ -18,7 +18,7 @@ func scheduledTasks() []module.ScheduledTask {
 	return []module.ScheduledTask{
 		{
 			Name: "reconcile-pending-payments", Expression: "Every five minutes", Scope: module.TaskScopeTenants,
-			Description: "Asks each channel about collects and payouts still pending after 10 minutes and applies the answers.",
+			Description: "Asks each channel about collects, payouts and refunds still pending after 10 minutes and applies the answers.",
 			Run:         scheduleReconcilePending, Every: (*schedule.Task).EveryFiveMinutes,
 		},
 	}
@@ -65,20 +65,23 @@ func scheduleReconcilePending(ctx context.Context) error {
 	return nil
 }
 
-// reconcileAll asks about the bound database's collects, then its payouts.
+// reconcileAll asks about the bound database's collects, payouts and refunds.
 func reconcileAll(ctx context.Context) (ReconcileResult, error) {
 	const olderThan = 10 * time.Minute
 	const limit = 100
-	collects, err := ReconcilePending(ctx, olderThan, limit)
-	if err != nil {
-		return collects, err
+	var total ReconcileResult
+	for _, reconcile := range []func(context.Context, time.Duration, int) (ReconcileResult, error){
+		ReconcilePending, ReconcilePayouts, ReconcileRefunds,
+	} {
+		res, err := reconcile(ctx, olderThan, limit)
+		total.Checked += res.Checked
+		total.Updated += res.Updated
+		total.Failed += res.Failed
+		if err != nil {
+			return total, err
+		}
 	}
-	payouts, err := ReconcilePayouts(ctx, olderThan, limit)
-	return ReconcileResult{
-		Checked: collects.Checked + payouts.Checked,
-		Updated: collects.Updated + payouts.Updated,
-		Failed:  collects.Failed + payouts.Failed,
-	}, err
+	return total, nil
 }
 
 func reconciled(res ReconcileResult) i18n.Text {

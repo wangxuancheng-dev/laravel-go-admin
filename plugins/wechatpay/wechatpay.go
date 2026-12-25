@@ -366,6 +366,10 @@ type APIError struct {
 
 func (e *APIError) Error() string { return "wechatpay: " + e.Code + ": " + e.Message }
 
+// ErrNoAnswer means a request may have reached WeChat but its outcome is
+// unknown (a timeout, a server error).
+var ErrNoAnswer = errors.New("wechatpay: no answer")
+
 func call(ctx context.Context, cfg Config, method, path string, body any, out any) error {
 	var raw []byte
 	if body != nil {
@@ -378,7 +382,10 @@ func call(ctx context.Context, cfg Config, method, path string, body any, out an
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(res.Body, out)
+	if err := json.Unmarshal(res.Body, out); err != nil {
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	return nil
 }
 
 // send signs and sends one request. path is the request target (with query)
@@ -402,14 +409,19 @@ func send(ctx context.Context, cfg Config, method, endpoint, path string, raw []
 		res, err = client.Body(raw, "application/json").Post(ctx, endpoint)
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	if !res.Successful() {
 		var fail struct{ Code, Message string }
 		if json.Unmarshal(res.Body, &fail) == nil && fail.Code != "" {
-			return nil, &APIError{Code: fail.Code, Message: fail.Message}
+			err = &APIError{Code: fail.Code, Message: fail.Message}
+		} else {
+			err = fmt.Errorf("wechatpay: http %d: %s", res.Status, strings.TrimSpace(res.Text()))
 		}
-		return nil, fmt.Errorf("wechatpay: http %d: %s", res.Status, strings.TrimSpace(res.Text()))
+		if res.Status >= 500 || res.Status == http.StatusTooManyRequests {
+			err = fmt.Errorf("%w: %w", ErrNoAnswer, err)
+		}
+		return nil, err
 	}
 	return res, nil
 }

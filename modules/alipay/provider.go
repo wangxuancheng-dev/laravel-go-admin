@@ -42,7 +42,7 @@ var provider = module.PaymentProvider{
 	Checkout:      checkout,
 	Notify:        notify,
 	Query:         query,
-	Refund:        refund,
+	Refund:        refundOrRefuse,
 	Reconcile:     reconcile,
 }
 
@@ -108,6 +108,11 @@ func checkout(ctx context.Context, req module.PaymentCheckout) (module.PaymentCh
 }
 
 // refund returns money with the credential the payment was collected on.
+func refundOrRefuse(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
+	result, err := refund(ctx, req)
+	return result, module.RefusedUnless(alipayplugin.ErrNoAnswer, err)
+}
+
 func refund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefundResult, error) {
 	if c := strings.TrimSpace(req.Currency); c != "" && !strings.EqualFold(c, "cny") {
 		return module.PaymentRefundResult{}, fmt.Errorf("alipay: only CNY is supported, got %s", c)
@@ -126,7 +131,8 @@ func refund(ctx context.Context, req module.PaymentRefund) (module.PaymentRefund
 		Reason:       req.Reason,
 	})
 	if err != nil {
-		return module.PaymentRefundResult{}, err
+		// The number lets a callback find a refund that got no answer.
+		return module.PaymentRefundResult{ProviderRef: alipayplugin.RefundNo(req.RefundID, req.ProviderRef)}, err
 	}
 	return module.PaymentRefundResult{
 		ProviderRef: alipayplugin.RefundNo(req.RefundID, req.ProviderRef),

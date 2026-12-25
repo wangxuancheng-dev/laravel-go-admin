@@ -1,9 +1,11 @@
 package gopay_test
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
@@ -12,6 +14,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/internal/module"
+	"app/internal/tenancy"
 	"app/modules/payments"
 	"app/tests"
 	"plugins/gopay/apple"
@@ -37,7 +40,11 @@ func TestProvidersRegistered(t *testing.T) {
 // seedProduct adds an offered USD collect product on a credential.
 func seedProduct(t *testing.T, client *laraveltest.Client, provider, params string, config payments.CredentialConfig) payments.Product {
 	t.Helper()
-	ctx := client.Context()
+	return seedProductIn(t, client.Context(), provider, params, config)
+}
+
+func seedProductIn(t *testing.T, ctx context.Context, provider, params string, config payments.CredentialConfig) payments.Product {
+	t.Helper()
 	sealed, err := payments.SealConfig(ctx, config)
 	if err != nil {
 		t.Fatal(err)
@@ -161,5 +168,49 @@ func TestReconcileCapturesAnApprovedPayPalOrderAndItCanBeRefunded(t *testing.T) 
 	}
 	if refund.ProviderRef == nil || *refund.ProviderRef != "REF-1" {
 		t.Fatalf("refund = %+v", refund)
+	}
+	// What makes PayPal treat a repeat as the same refund.
+	last := fake.Sent()[len(fake.Sent())-1]
+	if id := last.Header.Get("PayPal-Request-Id"); id != "refund-"+strconv.FormatInt(refund.ID, 10)+"-CAP-1" {
+		t.Fatalf("request id = %q", id)
+	}
+}
+
+func TestAReceiptPaysOnceAcrossWorkspaces(t *testing.T) {
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	fake := httpclienttest.New(client)
+	real := apple.RoundTripper
+	apple.RoundTripper = fake.Transport(real)
+	t.Cleanup(func() { apple.RoundTripper = real })
+	fake.Respond("apple.test/verify", httpclienttest.JSON(map[string]any{"status": 0, "receipt": map[string]any{
+		"bundle_id": "com.example.app",
+		"in_app":    []any{map[string]any{"product_id": "gold", "transaction_id": "tx-1"}},
+	}}))
+	acme := tests.ProvisionAcme(t, client)
+	tenant, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another workspace on the same app already used the purchase.
+	if err := db.Table("apple_transactions").Insert(tenancy.Platform(client.Context()), db.Values{
+		"transaction_id": "tx-1", "owner": "other:1", "created_at": time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	product := seedProductIn(t, tenant, "apple", `{"product_id":"gold"}`, payments.CredentialConfig{
+		"api_secret": "sekrit", "app_id": "com.example.app", "gateway": "https://apple.test/verify",
+	})
+	payment, _, err := payments.CollectWithProduct(tenant, product.ID, payments.CreateInput{
+		Source: "collect", SourceID: "u1", Amount: 10, IdempotencyKey: "x-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.NewBrowser().PostJSON(tests.AcmeURL+"/payments/apple/notify", map[string]any{"payment_id": payment.ID, "receipt": "r"}).
+		AssertStatus(http.StatusBadRequest)
+	if payment, err = model.Find[payments.Payment](tenant, payment.ID); err != nil || payment.Status != payments.StatusPending {
+		t.Fatalf("payment = %+v, %v", payment, err)
 	}
 }

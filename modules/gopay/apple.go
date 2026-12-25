@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
-	"time"
 
-	"go.laravel.com/model"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
 	"go.laravel.com/web"
 
 	"app/internal/module"
@@ -106,40 +106,44 @@ func appleNotify(r *web.Request) (module.PaymentNotifyResult, error) {
 }
 
 // claimTransaction picks the receipt's purchase that pays for this payment:
-// the one it already has, else one no other payment used. The short claim in
-// the cache keeps two payments posted at once from taking the same one.
-// shortcut: workspaces selling through one shared Apple app don't see each
-// other's payments, give each its own bundle ID until claims are kept platform-wide.
+// one it already has, else one nobody used. Claims are kept in the platform
+// database, since workspaces may sell through the same app.
 func claimTransaction(ctx context.Context, settled apple.SettleResult) (string, error) {
-	payment, err := model.Find[payments.Payment](ctx, settled.PaymentID)
+	platform := tenancy.Platform(ctx)
+	owner := strconv.FormatInt(settled.PaymentID, 10)
+	if tenant := tenancy.From(ctx).Tenant; tenant != nil {
+		owner = tenant.Code + ":" + owner
+	}
+	// A retry finds its own claim first, however the receipt grew since.
+	mine, err := db.Table("apple_transactions").WhereEq("owner", owner).
+		WhereIn("transaction_id", settled.Transactions).Limit(1).Pluck[string](platform, "transaction_id")
 	if err != nil {
 		return "", err
 	}
-	if payment.ProviderRef != nil && slices.Contains(settled.Transactions, *payment.ProviderRef) {
-		return *payment.ProviderRef, nil
+	if len(mine) > 0 {
+		return mine[0], nil
 	}
 	for _, transaction := range settled.Transactions {
-		key := "apple:transaction:" + transaction
-		if _, err := tenancy.Cache(ctx).Add(ctx, key, settled.PaymentID, time.Minute); err != nil {
-			return "", err
-		}
-		owner, _, err := tenancy.Cache(ctx).Get[int64](ctx, key)
+		n, err := db.Table("apple_transactions").InsertOrIgnore(platform, db.Values{
+			"transaction_id": transaction, "owner": owner, "created_at": date.Now(ctx),
+		})
 		if err != nil {
 			return "", err
 		}
-		if owner != settled.PaymentID {
-			continue
-		}
-		used, err := model.Query[payments.Payment]().Where("provider", "=", appleName).
-			Where("provider_ref", "=", transaction).Where("id", "!=", settled.PaymentID).Exists(ctx)
-		if err != nil {
-			return "", err
-		}
-		if !used {
+		if n == 1 {
 			return transaction, nil
 		}
 	}
 	return "", errors.New("apple: the receipt's purchases already paid for other payments")
+}
+
+func createAppleTransactionsTable(ctx context.Context) error {
+	return schema.Create(ctx, "apple_transactions", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("transaction_id").Length(100).Unique()
+		table.String("owner").Length(100).Unique() // tenant code and payment id
+		table.Timestamp("created_at")
+	})
 }
 
 func appleNotifyValues(r *web.Request) (map[string]string, error) {

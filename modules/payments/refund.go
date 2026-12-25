@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -78,7 +79,9 @@ func RefundedAmount(ctx context.Context, paymentID int64) (int64, error) {
 }
 
 // RefundPayment returns money for a paid payment. A refund the provider
-// rejects is kept as a failed row, so it never counts against the balance.
+// rejects is kept as a failed row, so it never counts against the balance. One
+// without an answer comes back pending with Error set, and ReconcileRefunds
+// sends it again.
 func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 	reservation, err := db.TransactionValue(ctx, func(tx context.Context) (refundReservation, error) {
 		return reserveRefund(tx, in)
@@ -89,19 +92,8 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 	payment := reservation.Payment
 	refund := reservation.Refund
 	if reservation.Provider != nil {
-		ref := ""
-		if payment.ProviderRef != nil {
-			ref = *payment.ProviderRef
-		}
-		result, err := reservation.Provider.Refund(ctx, module.PaymentRefund{
-			PaymentID: payment.ID, RefundID: refund.ID, Provider: payment.Provider,
-			ProviderRef: ref, Amount: refund.Amount, Currency: payment.Currency,
-			Reason: refund.Reason, Metadata: decodeMeta(payment.Metadata),
-		})
-		if err == nil && result.Status == RefundFailed {
-			err = fmt.Errorf("payments: the channel refused refund %s", result.ProviderRef)
-		}
-		if err != nil {
+		result, err := sendRefund(ctx, reservation.Provider, payment, refund)
+		if errors.Is(err, module.ErrRefused) {
 			updateErr := model.Update(ctx, &refund, db.Values{"status": RefundFailed, "error": err.Error()})
 			refund.Status = RefundFailed
 			refund.Error = err.Error()
@@ -109,8 +101,12 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 			return refund, errors.Join(err, updateErr, syncErr)
 		}
 		vals := db.Values{"status": RefundSucceeded}
-		if result.Status == "pending" {
+		if err != nil || result.Status == RefundPending {
 			vals["status"] = RefundPending
+		}
+		if err != nil {
+			slog.WarnContext(ctx, "Refund outcome unknown; it will be sent again.", "refund", refund.ID, "provider", payment.Provider, "error", err)
+			vals["error"] = err.Error()
 		}
 		if result.ProviderRef != "" {
 			vals["provider_ref"] = result.ProviderRef
@@ -119,6 +115,9 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 			return refund, err
 		}
 		refund.Status = vals["status"].(string)
+		if msg, ok := vals["error"].(string); ok {
+			refund.Error = msg
+		}
 		if ref, ok := vals["provider_ref"].(string); ok {
 			refund.ProviderRef = &ref
 		}
@@ -133,6 +132,23 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 		return refund, err
 	}
 	return refund, nil
+}
+
+// sendRefund asks the channel for refund; sending one again is safe.
+func sendRefund(ctx context.Context, provider *module.PaymentProvider, payment Payment, refund Refund) (module.PaymentRefundResult, error) {
+	ref := ""
+	if payment.ProviderRef != nil {
+		ref = *payment.ProviderRef
+	}
+	result, err := provider.Refund(ctx, module.PaymentRefund{
+		PaymentID: payment.ID, RefundID: refund.ID, Provider: payment.Provider,
+		ProviderRef: ref, Amount: refund.Amount, Currency: payment.Currency,
+		Reason: refund.Reason, Metadata: decodeMeta(payment.Metadata),
+	})
+	if err == nil && result.Status == RefundFailed {
+		err = fmt.Errorf("payments: %w: refund %s", module.ErrRefused, result.ProviderRef)
+	}
+	return result, err
 }
 
 type refundReservation struct {

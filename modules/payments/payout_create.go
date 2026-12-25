@@ -38,7 +38,7 @@ type PayoutInput struct {
 
 // CreatePayout inserts a pending payout, asks the provider to create it, and
 // stores the provider reference. A refusal comes back as an error with the
-// payout failed; an unknown outcome (see module.ErrPayoutRefused) as a payout
+// payout failed; an unknown outcome (see module.ErrRefused) as a payout
 // still processing.
 func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPayoutResult, error) {
 	provider := module.PaymentProviderNamed(in.Provider)
@@ -121,7 +121,7 @@ func payoutPending(ctx context.Context, provider *module.PaymentProvider, payout
 		CallbackURL: cmp.Or(in.CallbackURL, tenancy.HostURL(ctx, PayoutNotifyURL("", payout.Provider))),
 		Params:      in.Params,
 	})
-	if errors.Is(err, module.ErrPayoutRefused) {
+	if errors.Is(err, module.ErrRefused) {
 		failed, markErr := markPayoutFailed(ctx, payout, module.PaymentUpdate{Metadata: map[string]string{"error_msg": err.Error()}})
 		if failed.ID == 0 {
 			failed = payout

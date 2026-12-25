@@ -168,7 +168,9 @@ type PaymentProvider struct {
 	PayoutQuery   func(ctx context.Context, req PaymentQuery) (PaymentQueryResult, error)
 	Balance       func(ctx context.Context) ([]PaymentBalance, error)
 	// Refund returns money for a paid collect. Nil when the channel has no
-	// refund API: the core then only records a manual refund.
+	// refund API: the core then only records a manual refund. A refund left
+	// without a final answer is sent again with the same RefundID, which must
+	// not pay twice; errors follow ErrRefused.
 	Refund func(ctx context.Context, req PaymentRefund) (PaymentRefundResult, error)
 	// Reconcile returns the channel's own statement of orders in a window.
 	Reconcile func(ctx context.Context, req PaymentReconcile) ([]PaymentReconcileItem, error)
@@ -282,11 +284,25 @@ type PaymentPayout struct {
 	Params      map[string]string // account_type, account_no, account_name, bank_code…
 }
 
-// ErrPayoutRefused marks a Payout error as the channel's definite no: nothing
-// was or will be paid, so the money goes back at once. Any other error (such
-// as a timeout) leaves the payout in progress until the channel's callback or
-// PayoutQuery settles it, since it may have been paid.
-var ErrPayoutRefused = errors.New("payout refused")
+// ErrRefused marks an error from Payout or Refund as a definite no: no money
+// moved or will. Any other error (such as a timeout) leaves the payout or
+// refund in progress, since it may have gone through: a payout until its
+// callback or PayoutQuery settles it, a refund until it is sent again.
+var ErrRefused = errors.New("refused by the channel")
+
+// RefusedUnless marks err with ErrRefused unless it is noAnswer, the channel
+// client's error for a request whose outcome is unknown.
+func RefusedUnless(noAnswer, err error) error {
+	if err == nil || errors.Is(err, noAnswer) {
+		return err
+	}
+	return refusedError{err}
+}
+
+type refusedError struct{ error }
+
+func (refusedError) Is(target error) bool { return target == ErrRefused }
+func (e refusedError) Unwrap() error      { return e.error }
 
 // PaymentPayoutResult is the channel's accept of a payout create.
 type PaymentPayoutResult struct {

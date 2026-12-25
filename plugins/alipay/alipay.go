@@ -311,7 +311,8 @@ func (r RefundResult) Status() string {
 	return "pending"
 }
 
-// Refund asks Alipay to return money for a paid trade.
+// Refund asks Alipay to return money for a paid trade. Alipay says "N" for a
+// refund it already made too, so one that changed nothing is looked up.
 func Refund(ctx context.Context, cfg Config, in RefundRequest) (RefundResult, error) {
 	if !cfg.Enabled() {
 		return RefundResult{}, errors.New("alipay: app credentials missing")
@@ -333,6 +334,16 @@ func Refund(ctx context.Context, cfg Config, in RefundRequest) (RefundResult, er
 	var out RefundResult
 	if err := call(ctx, cfg, "alipay.trade.refund", biz, "", &out); err != nil {
 		return RefundResult{}, err
+	}
+	if out.FundChange != "Y" {
+		var made struct {
+			Status string `json:"refund_status"`
+		}
+		query := map[string]any{"out_trade_no": in.OutTradeNo, "out_request_no": in.OutRequestNo}
+		// Accepted either way: without an answer it stays pending.
+		if err := call(ctx, cfg, "alipay.trade.fastpay.refund.query", query, "", &made); err == nil && made.Status == "REFUND_SUCCESS" {
+			out.FundChange = "Y"
+		}
 	}
 	return out, nil
 }
@@ -420,6 +431,10 @@ func (e *APIError) Error() string {
 	return "alipay: " + cmp.Or(e.SubCode, e.Code) + ": " + e.Message
 }
 
+// ErrNoAnswer means a request may have reached Alipay but its outcome is
+// unknown (a timeout, a system error, an answer that can't be trusted).
+var ErrNoAnswer = errors.New("alipay: no answer")
+
 // call posts a signed request and decodes the <method>_response node into out,
 // after checking Alipay's signature on it when the public key is configured.
 func call(ctx context.Context, cfg Config, method string, biz map[string]any, notifyURL string, out any) error {
@@ -435,28 +450,28 @@ func call(ctx context.Context, cfg Config, method string, biz map[string]any, no
 	}
 	res, err := withSafeTransport(httpclient.Form(form).Timeout(20*time.Second)).Post(ctx, cmp.Or(cfg.Gateway, defaultGateway))
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	if !res.Successful() {
-		return fmt.Errorf("alipay: http %d: %s", res.Status, strings.TrimSpace(res.Text()))
+		return fmt.Errorf("%w: http %d: %s", ErrNoAnswer, res.Status, strings.TrimSpace(res.Text()))
 	}
 	// RawMessage keeps the node's exact bytes, which is what Alipay signs.
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(res.Body, &envelope); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	node := envelope[strings.ReplaceAll(method, ".", "_")+"_response"]
 	if node == nil {
-		return errors.New("alipay: no response node")
+		return fmt.Errorf("%w: no response node", ErrNoAnswer)
 	}
 	if cfg.AlipayPublicKey != "" {
 		var sig string
 		_ = json.Unmarshal(envelope["sign"], &sig)
 		if sig == "" {
-			return errors.New("alipay: response is not signed")
+			return fmt.Errorf("%w: response is not signed", ErrNoAnswer)
 		}
 		if err := verify(cfg.AlipayPublicKey, string(node), sig); err != nil {
-			return err
+			return fmt.Errorf("%w: %w", ErrNoAnswer, err)
 		}
 	}
 	var status struct {
@@ -466,10 +481,14 @@ func call(ctx context.Context, cfg Config, method string, biz map[string]any, no
 		SubMsg  string `json:"sub_msg"`
 	}
 	if err := json.Unmarshal(node, &status); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	if status.Code != "10000" {
-		return &APIError{Code: status.Code, SubCode: status.SubCode, Message: cmp.Or(status.SubMsg, status.Msg)}
+		err := &APIError{Code: status.Code, SubCode: status.SubCode, Message: cmp.Or(status.SubMsg, status.Msg)}
+		if status.Code == "20000" || strings.HasSuffix(status.SubCode, "SYSTEM_ERROR") {
+			return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+		}
+		return err
 	}
 	return json.Unmarshal(node, out)
 }

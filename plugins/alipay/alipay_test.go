@@ -1,6 +1,7 @@
 package alipay_test
 
 import (
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -326,5 +327,38 @@ func TestVerifyNotifyFlagsARefundNotification(t *testing.T) {
 	tx, err := alipay.VerifyNotify(cfg, flat)
 	if err != nil || !tx.IsRefund() || tx.OutBizNo != "R3-P7T1" {
 		t.Fatalf("tx = %+v, err = %v", tx, err)
+	}
+}
+
+func TestARepeatedRefundIsLookedUp(t *testing.T) {
+	cfg, keys := config(t)
+	client, fake := app(t)
+	fake.Respond("openapi.alipay.com/*", httpclienttest.NewSequence(
+		httpclienttest.Text(string(keys.Response("alipay.trade.refund", map[string]any{"code": "10000", "fund_change": "N"}))),
+		httpclienttest.Text(string(keys.Response("alipay.trade.fastpay.refund.query", map[string]any{"code": "10000", "refund_status": "REFUND_SUCCESS"}))),
+	))
+	res, err := alipay.Refund(client.Context(), cfg, alipay.RefundRequest{OutTradeNo: "P7T1", OutRequestNo: "R3-P7T1", Amount: 100})
+	if err != nil || res.Status() != "refunded" {
+		t.Fatalf("res = %+v, %v", res, err)
+	}
+}
+
+func TestAnAnswerThatSettlesNothingIsNotARefusal(t *testing.T) {
+	cfg, keys := config(t)
+	in := alipay.RefundRequest{OutTradeNo: "P7T1", OutRequestNo: "R3-P7T1", Amount: 100}
+	for name, c := range map[string]struct {
+		answer  httpclienttest.Answer
+		unknown bool
+	}{
+		"gateway":      {httpclienttest.Status(502), true},
+		"system error": {httpclienttest.Text(string(keys.Response("alipay.trade.refund", map[string]any{"code": "40004", "sub_code": "ACQ.SYSTEM_ERROR"}))), true},
+		"refused":      {httpclienttest.Text(string(keys.Response("alipay.trade.refund", map[string]any{"code": "40004", "sub_code": "ACQ.SELLER_BALANCE_NOT_ENOUGH"}))), false},
+	} {
+		client, fake := app(t)
+		fake.Respond("openapi.alipay.com/*", c.answer)
+		_, err := alipay.Refund(client.Context(), cfg, in)
+		if err == nil || errors.Is(err, alipay.ErrNoAnswer) != c.unknown {
+			t.Errorf("%s: err = %v", name, err)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package paypal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -203,7 +204,10 @@ func RefundCapture(ctx context.Context, cfg Config, req RefundRequest) (RefundRe
 	if strings.TrimSpace(req.CaptureID) == "" {
 		return RefundResult{}, fmt.Errorf("paypal: capture id required")
 	}
-	client, err := newClient(cfg)
+	client, err := newClientWith(cfg, refundOnce{
+		id:   fmt.Sprintf("refund-%d-%s", req.RefundID, req.CaptureID),
+		next: RoundTripper,
+	})
 	if err != nil {
 		return RefundResult{}, err
 	}
@@ -226,7 +230,10 @@ func RefundCapture(ctx context.Context, cfg Config, req RefundRequest) (RefundRe
 
 	rsp, err := client.PaymentCaptureRefund(ctx, req.CaptureID, bm)
 	if err != nil {
-		return RefundResult{}, err
+		return RefundResult{}, fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	if rsp.Code >= 500 || rsp.Code == http.StatusTooManyRequests || rsp.Code == http.StatusConflict {
+		return RefundResult{}, fmt.Errorf("%w: http %d", ErrNoAnswer, rsp.Code)
 	}
 	if rsp.Code != pp.Success || rsp.Response == nil {
 		return RefundResult{}, fmt.Errorf("paypal: refund failed: %s", rsp.Error)
@@ -479,14 +486,38 @@ func approveURL(links []*pp.Link) string {
 	return ""
 }
 
-func newClient(cfg Config) (*pp.Client, error) {
+// ErrNoAnswer means a refund may have reached PayPal but its outcome is
+// unknown (a timeout, a server error).
+var ErrNoAnswer = errors.New("paypal: no answer")
+
+// refundOnce names a refund in the header that makes PayPal treat a repeat as
+// the same refund, which the SDK has no option for.
+type refundOnce struct {
+	id   string
+	next http.RoundTripper
+}
+
+func (t refundOnce) RoundTrip(req *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(req.URL.Path, "/refund") {
+		req = req.Clone(req.Context())
+		req.Header.Set("PayPal-Request-Id", t.id)
+	}
+	if t.next == nil {
+		return http.DefaultTransport.RoundTrip(req)
+	}
+	return t.next.RoundTrip(req)
+}
+
+func newClient(cfg Config) (*pp.Client, error) { return newClientWith(cfg, RoundTripper) }
+
+func newClientWith(cfg Config, transport http.RoundTripper) (*pp.Client, error) {
 	opts := []pp.Option{pp.WithoutAutoRefreshToken()}
 	if cfg.APIBase != "" {
 		opts = append(opts, pp.WithProxyUrl(cfg.APIBase, cfg.APIBase))
 	}
-	if RoundTripper != nil {
+	if transport != nil {
 		xc := xhttp.NewClient()
-		xc.SetTransport(RoundTripper)
+		xc.SetTransport(transport)
 		opts = append(opts, pp.WithHttpClient(xc))
 	}
 	return pp.NewClient(cfg.ClientID, cfg.Secret, !cfg.Sandbox, opts...)

@@ -555,3 +555,76 @@ func TestStatementOfADayWithoutOneIsEmpty(t *testing.T) {
 		t.Fatalf("items = %+v, err = %v", items, err)
 	}
 }
+
+func TestARefundWithoutAnAnswerIsSentAgainUnderTheSameNumber(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := wechatpaytest.NewKeys(t)
+	product := seedProduct(t, client, keys, mchID)
+	fake := fakeWeChat(client).Respond("api.mch.weixin.qq.com/v3/refund/domestic/refunds", httpclienttest.NewSequence(
+		httpclienttest.Status(http.StatusGatewayTimeout),
+		httpclienttest.Status(http.StatusGatewayTimeout),
+		httpclienttest.JSON(map[string]any{"refund_id": "50000", "status": "SUCCESS"}),
+		httpclienttest.Status(http.StatusGatewayTimeout),
+		httpclienttest.JSON(map[string]any{"code": "NOT_ENOUGH", "message": "balance low"}).WithStatus(http.StatusForbidden),
+	))
+	payment := collect(t, client, product)
+	deliver(t, client, keys, wechatpaytest.APIV3Key, map[string]any{
+		"mchid": mchID, "out_trade_no": *payment.ProviderRef, "trade_state": "SUCCESS",
+		"amount": map[string]any{"total": 1000, "payer_total": 1000, "currency": "CNY"},
+	}).AssertOK()
+	refundOf := func(amount int64) payments.Refund {
+		t.Helper()
+		refund, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: payment.ID, Amount: amount})
+		if err != nil || refund.Status != payments.RefundPending || refund.Error == "" {
+			t.Fatalf("refund = %+v, %v", refund, err)
+		}
+		return refund
+	}
+	reconcile := func(updated, failed int) {
+		t.Helper()
+		res, err := payments.ReconcileRefunds(client.Context(), 0, 10)
+		if err != nil || res.Checked != 1 || res.Updated != updated || res.Failed != failed {
+			t.Fatalf("reconcile = %+v, %v", res, err)
+		}
+	}
+
+	first := refundOf(400)
+	// It may have gone through, so its money can't be refunded again.
+	if _, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: payment.ID, Amount: 700}); err == nil {
+		t.Fatal("more than what is left was refunded")
+	}
+	reconcile(0, 1)
+	reconcile(1, 0)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": first.ID, "status": "succeeded", "error": ""})
+	numbers := map[any]bool{}
+	for _, req := range fake.Sent() {
+		if strings.HasSuffix(req.URL, "/refunds") {
+			numbers[req.Data()["out_refund_no"]] = true
+		}
+	}
+	if len(numbers) != 1 {
+		t.Fatalf("one refund went out as %v", numbers)
+	}
+
+	second := refundOf(600)
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "refunded"})
+	reconcile(1, 0)
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": second.ID, "status": "failed"})
+	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "paid"})
+}
+
+func TestAnAcceptedRefundIsNotFailedByALaterRefusal(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com")
+	keys := wechatpaytest.NewKeys(t)
+	_, refund := paidWithPendingRefund(t, client, keys, 400)
+	if _, err := db.Table("payment_credentials").Where("id", ">", 0).Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := payments.ReconcileRefunds(client.Context(), 0, 10); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("payment_refunds", db.Values{"id": refund.ID, "status": "pending"})
+}

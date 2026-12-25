@@ -26,11 +26,16 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 	if update.Amount > 0 && update.Amount != refund.Amount {
 		return Refund{}, fmt.Errorf("payments: channel refunded %d for a %d refund", update.Amount, refund.Amount)
 	}
+	return settleRefund(ctx, payment, refund, update)
+}
 
+// settleRefund gives a pending refund the final status in update, once.
+func settleRefund(ctx context.Context, payment Payment, refund Refund, update module.PaymentRefundUpdate) (Refund, error) {
 	vals := db.Values{}
 	switch update.Status {
 	case "refunded", RefundSucceeded:
 		vals["status"] = RefundSucceeded
+		vals["error"] = ""
 	case RefundFailed:
 		vals["status"] = RefundFailed
 		vals["error"] = strings.TrimSpace(update.Error)
@@ -50,6 +55,9 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 		return Refund{}, fmt.Errorf("payments: refund %d settled as %s, cannot settle as %s", refund.ID, refund.Status, target)
 	}
 	vals["updated_at"] = date.Now(ctx)
+	if update.ProviderRef != "" {
+		vals["provider_ref"] = update.ProviderRef
+	}
 
 	n, err := db.Table("payment_refunds").
 		WhereEq("id", refund.ID).
@@ -75,11 +83,15 @@ func ApplyRefundUpdate(ctx context.Context, update module.PaymentRefundUpdate) (
 		return refund, nil
 	}
 	refund.Status = target
+	if update.ProviderRef != "" {
+		refund.ProviderRef = &update.ProviderRef
+	}
 	if msg, ok := vals["error"].(string); ok {
 		refund.Error = msg
 	}
 
-	if payment, err = syncRefundedStatus(ctx, payment); err != nil {
+	payment, err = syncRefundedStatus(ctx, payment)
+	if err != nil {
 		return refund, err
 	}
 	events.Publish(ctx, Refunded{Payment: payment, Refund: refund})

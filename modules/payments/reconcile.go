@@ -2,6 +2,7 @@ package payments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -118,8 +119,73 @@ func ReconcilePayouts(ctx context.Context, olderThan time.Duration, limit int) (
 	return result, nil
 }
 
-// reconcileWindow is how long after checkout a payment is still asked about;
-// no channel keeps an unpaid order open that long.
+// ReconcileRefunds sends the channel refunds pending for olderThan again, which
+// answers with what became of them: a lost answer or callback would otherwise
+// leave them pending.
+func ReconcileRefunds(ctx context.Context, olderThan time.Duration, limit int) (ReconcileResult, error) {
+	var result ReconcileResult
+	now := date.Now(ctx)
+	rows, err := model.Query[Refund]().
+		Where("status", "=", RefundPending).
+		Where("mode", "=", RefundModeProvider).
+		Where("created_at", "<=", now.Add(-olderThan)).
+		Where("created_at", ">", now.Add(-reconcileWindow)).
+		OrderBy("updated_at").OrderBy("id").
+		Limit(limit).
+		Get(ctx)
+	if err != nil {
+		return result, err
+	}
+	for _, refund := range rows {
+		result.Checked++
+		if err := markChecked(ctx, "payment_refunds", refund.ID); err != nil {
+			return result, err
+		}
+		payment, err := model.Find[Payment](ctx, refund.PaymentID)
+		if err != nil {
+			return result, err
+		}
+		provider := module.PaymentProviderNamed(payment.Provider)
+		if provider == nil || provider.Refund == nil {
+			result.Failed++
+			continue
+		}
+		answer, err := sendRefund(ctx, provider, payment, refund)
+		update := module.PaymentRefundUpdate{ProviderRef: answer.ProviderRef, Status: answer.Status}
+		// Refusing a refund the channel had accepted says nothing about it.
+		if errors.Is(err, module.ErrRefused) && refund.unanswered() {
+			update.Status, update.Error = RefundFailed, err.Error()
+		} else if err != nil {
+			result.Failed++
+			continue
+		}
+		if update.Status == RefundPending {
+			if refund.unanswered() {
+				vals := db.Values{"error": ""}
+				if answer.ProviderRef != "" {
+					vals["provider_ref"] = answer.ProviderRef
+				}
+				if err := model.Update(ctx, &refund, vals); err != nil {
+					return result, err
+				}
+			}
+			continue
+		}
+		if _, err := settleRefund(ctx, payment, refund, update); err != nil {
+			result.Failed++
+			continue
+		}
+		result.Updated++
+	}
+	return result, nil
+}
+
+// unanswered reports whether the channel never accepted the pending refund.
+func (r Refund) unanswered() bool { return r.Error != "" || r.ProviderRef == nil }
+
+// reconcileWindow is how long after it was made a payment or refund is still
+// asked about: no channel keeps an unpaid order open that long, and PayPal
+// forgets which refunds are repeats after 45 days.
 const reconcileWindow = 30 * 24 * time.Hour
 
 // markChecked sends the row to the back of the line, so orders nobody will
