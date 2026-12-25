@@ -304,9 +304,9 @@ export type Article = {
     id: number;
     user_id: number;
     title: string;
-    slug: string;
     body?: string | null;
     published: boolean;
+    published_at?: string | null;
     watermark_images?: boolean;
     seo_title?: string;
     seo_description?: string;
@@ -322,7 +322,6 @@ export type Article = {
 export type ArticleCategory = {
     id: number;
     name: string;
-    slug: string;
     position: number;
     articles_count?: number;
 };

@@ -1,8 +1,10 @@
 package articles
 
 import (
+	"context"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -12,9 +14,11 @@ type Article struct {
 	ID        int64   `json:"id"`
 	UserID    int64   `json:"user_id"`
 	Title     string  `json:"title"`
-	Slug      string  `json:"slug"`
 	Body      *string `json:"body"`
 	Published bool    `json:"published"`
+	// PublishedAt is the date visitors see and the order they read in: when it
+	// was first published, unless someone set another time.
+	PublishedAt *time.Time `json:"published_at"`
 	// CategoryID is the one category the article is filed under, if any.
 	CategoryID *int64 `json:"category_id"`
 	// WatermarkImages serves the body's public images as stamped copies.
@@ -40,12 +44,23 @@ type Article struct {
 type ArticleCategory struct {
 	ID            int64     `json:"id"`
 	Name          string    `json:"name"`
-	Slug          string    `json:"slug"`
 	Position      int       `json:"position"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 	ArticlesCount *int      `json:"articles_count,omitzero" model:"count"`
 	Articles      []Article `json:"-" model:"has_many,foreign_key=category_id"`
+}
+
+func (a *Article) Creating(ctx context.Context) error {
+	a.stampPublished(ctx)
+	return nil
+}
+
+// stampPublished dates an article the first time it is published.
+func (a *Article) stampPublished(ctx context.Context) {
+	if a.Published && a.PublishedAt == nil {
+		a.PublishedAt = new(date.Now(ctx).UTC())
+	}
 }
 
 // Active keeps articles that have not been soft-deleted.

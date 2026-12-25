@@ -149,6 +149,11 @@ export function localInputToUTC(timezone: Timezone, local: string): string {
     return new Date(wall - offsetAt(timezone, guess)).toISOString();
 }
 
+/** The reverse of `localInputToUTC`, to the minute: the `YYYY-MM-DDTHH:mm` an instant shows in the zone. */
+export function utcToLocalInput(timezone: Timezone, instant: string): string {
+    return new Date(wallClock(timezone, Date.parse(instant))).toISOString().slice(0, 16);
+}
+
 function addCalendarDay(day: string): string {
     const [year, month, date] = day.split('-').map(Number);
     return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);

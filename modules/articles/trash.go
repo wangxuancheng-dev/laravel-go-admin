@@ -4,7 +4,6 @@ import (
 	"errors"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -21,10 +20,6 @@ func Restore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := softdelete.Restore(r, &article); err != nil {
-		if db.IsUniqueViolation(err) {
-			i18n.Flash(r, "error", "Can't restore: that slug is already in use.")
-			return web.Redirect(tenancy.Path(r, "/articles?trash=1"))
-		}
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Article restored.")

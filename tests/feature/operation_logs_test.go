@@ -150,7 +150,7 @@ func TestTenantRequestsAreLoggedInTheTenantDatabase(t *testing.T) {
 	acme := client.NewBrowser()
 	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
 		AssertRedirect(acmeURL + "/admin/dashboard")
-	acme.Post(acmeURL+"/admin/articles", url.Values{"title": {"Logged"}, "slug": {"logged"}}).
+	acme.Post(acmeURL+"/admin/articles", url.Values{"title": {"Logged"}}).
 		AssertRedirect(acmeURL + "/admin/articles")
 
 	client.AssertDatabaseCount("operation_logs", 0)

@@ -117,7 +117,7 @@
 | `GET` | `/api/v1/security-logs/export?…` | `security.view`（CSV，最多 5 000 行） |
 | `GET`/`PUT` | `/api/v1/settings` | `settings.view` / `settings.manage` |
 | `GET`/`PUT` | `/api/v1/settings/watermark` | `settings.view` / `settings.manage` + 计划功能 `media_protect` |
-| CRUD | `/api/v1/articles…` | `articles.*` + 计划功能 `articles`（仅租户；还需 `api`；列表游标分页，`?category=<slug>` 收窄；每篇文章带 `category`） |
+| CRUD | `/api/v1/articles…` | `articles.*` + 计划功能 `articles`（仅租户；还需 `api`；列表游标分页，`?category=<id>` 收窄；每篇文章带 `category`） |
 | `GET` | `/api/v1/article-categories` | `articles.view`（按顺序，含 `articles_count`） |
 | CRUD | `/api/v1/tasks…` | `tasks.*` + 计划功能 `tasks`（仅租户；还需 `api`；列表游标分页） |
 | `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/media…` | `media.view` / `media.manage`（`GET` 游标分页；见 changelog） |

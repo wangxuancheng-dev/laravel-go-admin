@@ -91,7 +91,7 @@ func TestCreatingArticleDispatchesWebhookJob(t *testing.T) {
 	}
 
 	client.ActingAs(&admin).Post("/admin/articles", url.Values{
-		"title": {"Hooked"}, "slug": {"hooked"}, "body": {"x"}, "published": {"true"},
+		"title": {"Hooked"}, "body": {"x"}, "published": {"true"},
 	}).AssertRedirect("/admin/articles")
 
 	queue.AssertPushed[jobs.DeliverWebhook]()

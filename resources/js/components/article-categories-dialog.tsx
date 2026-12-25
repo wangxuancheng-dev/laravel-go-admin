@@ -8,10 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
-import { slugify } from '@/lib/utils';
 import type { ArticleCategory } from '@/types';
-
-type Draft = { name: string; slug: string };
 
 /** Create, rename, order and delete article categories. */
 export function ArticleCategoriesDialog({
@@ -25,39 +22,30 @@ export function ArticleCategoriesDialog({
 }) {
     const t = useT();
     const confirm = useConfirm();
-    const form = useForm({ name: '', slug: '' });
-    // A new category's slug follows its name until the user edits the slug.
-    const [slugTouched, setSlugTouched] = useState(false);
-    const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+    const form = useForm({ name: '' });
+    const [drafts, setDrafts] = useState<Record<number, string>>({});
     const [errors, setErrors] = useState<Record<number, string>>({});
 
     function create(event: FormEvent) {
         event.preventDefault();
         form.post('/admin/article-categories', {
             preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                setSlugTouched(false);
-            },
+            onSuccess: () => form.reset(),
         });
-    }
-
-    function draftOf(category: ArticleCategory): Draft {
-        return drafts[category.id] ?? { name: category.name, slug: category.slug };
-    }
-
-    function edit(category: ArticleCategory, change: Partial<Draft>) {
-        setDrafts((prev) => ({ ...prev, [category.id]: { ...draftOf(category), ...change } }));
     }
 
     function save(category: ArticleCategory) {
-        const draft = drafts[category.id];
-        if (!draft || (draft.name === category.name && draft.slug === category.slug)) return;
-        router.put(`/admin/article-categories/${category.id}`, draft, {
-            preserveScroll: true,
-            onSuccess: () => setErrors((prev) => ({ ...prev, [category.id]: '' })),
-            onError: (errs) => setErrors((prev) => ({ ...prev, [category.id]: errs.name ?? errs.slug ?? '' })),
-        });
+        const name = drafts[category.id];
+        if (name === undefined || name === category.name) return;
+        router.put(
+            `/admin/article-categories/${category.id}`,
+            { name },
+            {
+                preserveScroll: true,
+                onSuccess: () => setErrors((prev) => ({ ...prev, [category.id]: '' })),
+                onError: (errs) => setErrors((prev) => ({ ...prev, [category.id]: errs.name ?? '' })),
+            },
+        );
     }
 
     function move(index: number, by: -1 | 1) {
@@ -91,35 +79,16 @@ export function ArticleCategoriesDialog({
                     <div className="flex gap-2">
                         <Input
                             value={form.data.name}
-                            onChange={(e) =>
-                                form.setData((data) => ({
-                                    name: e.target.value,
-                                    slug: slugTouched ? data.slug : slugify(e.target.value),
-                                }))
-                            }
+                            onChange={(e) => form.setData('name', e.target.value)}
                             placeholder={t('New category name')}
                             aria-label={t('New category name')}
                             maxLength={100}
                         />
-                        <Input
-                            value={form.data.slug}
-                            onChange={(e) => {
-                                setSlugTouched(true);
-                                form.setData('slug', e.target.value);
-                            }}
-                            placeholder="news"
-                            aria-label={t('Slug')}
-                            className="font-mono"
-                            maxLength={100}
-                        />
-                        <Button
-                            type="submit"
-                            disabled={form.processing || !form.data.name.trim() || !form.data.slug.trim()}
-                        >
+                        <Button type="submit" disabled={form.processing || !form.data.name.trim()}>
                             {t('Create')}
                         </Button>
                     </div>
-                    <FieldError message={form.errors.name ?? form.errors.slug} />
+                    <FieldError message={form.errors.name} />
                 </form>
                 {categories.length > 0 ? (
                     <ul className="max-h-80 space-y-2 overflow-y-auto">
@@ -127,20 +96,13 @@ export function ArticleCategoriesDialog({
                             <li key={category.id} className="space-y-1">
                                 <div className="flex items-center gap-1.5">
                                     <Input
-                                        value={draftOf(category).name}
-                                        onChange={(e) => edit(category, { name: e.target.value })}
+                                        value={drafts[category.id] ?? category.name}
+                                        onChange={(e) =>
+                                            setDrafts((prev) => ({ ...prev, [category.id]: e.target.value }))
+                                        }
                                         onBlur={() => save(category)}
                                         onKeyDown={submitOnEnter(category)}
                                         aria-label={t('Category name')}
-                                        maxLength={100}
-                                    />
-                                    <Input
-                                        value={draftOf(category).slug}
-                                        onChange={(e) => edit(category, { slug: e.target.value })}
-                                        onBlur={() => save(category)}
-                                        onKeyDown={submitOnEnter(category)}
-                                        aria-label={t('Slug')}
-                                        className="font-mono"
                                         maxLength={100}
                                     />
                                     <span className="w-16 shrink-0 text-right text-xs text-zinc-500 dark:text-zinc-400">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import { formatDateTime } from '@/lib/i18n';
-import { dayRangeUTC, lastLocalDay, localInputToUTC, type Timezone } from '@/lib/timezone';
+import { dayRangeUTC, lastLocalDay, localInputToUTC, utcToLocalInput, type Timezone } from '@/lib/timezone';
 
 describe('timezone conversion', () => {
     it('maps a UTC+8 local input to the UTC instant', () => {
@@ -42,5 +42,10 @@ describe('timezone conversion', () => {
             to: '2026-03-09T04:00:00.000Z',
         });
         expect(lastLocalDay(newYork, '2026-07-16T04:00:00Z')).toBe('2026-07-15');
+    });
+
+    it('shows an instant as the local input that picks it', () => {
+        expect(utcToLocalInput('Asia/Shanghai', '2026-12-31T16:05:30Z')).toBe('2027-01-01T00:05');
+        expect(localInputToUTC('Asia/Shanghai', '2027-01-01T00:05')).toBe('2026-12-31T16:05:00.000Z');
     });
 });

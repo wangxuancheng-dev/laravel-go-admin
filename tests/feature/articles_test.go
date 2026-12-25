@@ -4,10 +4,11 @@ import (
 	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
-	"go.laravel.com/factory"
+	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
@@ -24,12 +25,11 @@ func TestAdminCanCreateArticle(t *testing.T) {
 
 	client.ActingAs(&admin).Post("/admin/articles", url.Values{
 		"title":     {"Quality Base"},
-		"slug":      {"quality-base"},
 		"body":      {"Phase 0 article"},
 		"published": {"true"},
 	}).AssertRedirect("/admin/articles")
 
-	client.AssertDatabaseHas("articles", db.Values{"title": "Quality Base", "slug": "quality-base"})
+	client.AssertDatabaseHas("articles", db.Values{"title": "Quality Base"})
 }
 
 func TestArticlesIndexFilters(t *testing.T) {
@@ -42,34 +42,6 @@ func TestArticlesIndexFilters(t *testing.T) {
 			props.Equals("q", "hello")
 			props.Equals("published", "1")
 		})
-}
-
-func TestArticleSlugMustBeUnique(t *testing.T) {
-	t.Parallel()
-	client, admin := seeded(t, "admin@example.com")
-
-	client.ActingAs(&admin).Post("/admin/articles", url.Values{
-		"title": {"Hello again"},
-		"slug":  {"hello-laravel-go-admin"},
-	}).AssertInvalid("slug")
-}
-
-func TestArticleKeepsItsOwnSlugOnUpdate(t *testing.T) {
-	t.Parallel()
-	client, admin := seeded(t, "admin@example.com")
-
-	client.ActingAs(&admin).Put("/admin/articles/1", url.Values{
-		"title": {"Hello Laravel Go Admin"},
-		"slug":  {"hello-laravel-go-admin"},
-	}).AssertRedirect("/admin/articles")
-}
-
-func TestArticleSlugMustBeLowercaseWords(t *testing.T) {
-	t.Parallel()
-	client, admin := seeded(t, "admin@example.com")
-
-	client.ActingAs(&admin).Post("/admin/articles", url.Values{"title": {"你好"}}).AssertInvalid("slug")
-	client.ActingAs(&admin).Post("/admin/articles", url.Values{"title": {"你好"}, "slug": {"ni hao"}}).AssertInvalid("slug")
 }
 
 func TestEditorCannotDeleteArticles(t *testing.T) {
@@ -90,7 +62,7 @@ func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
 	as.Put("/admin/articles/1", url.Values{"title": {"Taken over"}}).AssertForbidden()
 
 	mine := client.Create(factories.Article.For(editor))
-	as.Put(articlePath(mine), url.Values{"title": {"My post"}, "slug": {"my-post"}}).AssertRedirect("/admin/articles")
+	as.Put(articlePath(mine), url.Values{"title": {"My post"}}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseHas("articles", db.Values{"id": mine.ID, "title": "My post"})
 }
 
@@ -103,21 +75,6 @@ func TestAdminChangesAnyonesArticle(t *testing.T) {
 	client.ActingAs(&admin).Delete(articlePath(theirs)).AssertRedirect("/admin/articles")
 	client.AssertDatabaseHas("articles", db.Values{"id": theirs.ID})
 	client.AssertDatabaseMissing("articles", db.Values{"id": theirs.ID, "deleted_at": nil})
-}
-
-func TestSoftDeletedArticleSlugCanBeReused(t *testing.T) {
-	t.Parallel()
-	client, admin := seeded(t, "admin@example.com")
-	article := client.Create(factories.Article.State(func(_ *factory.Faker, a *articles.Article) {
-		a.Slug = "reusable-slug"
-	}))
-
-	client.ActingAs(&admin).Delete(articlePath(article)).AssertRedirect("/admin/articles")
-	client.ActingAs(&admin).Post("/admin/articles", url.Values{
-		"title": {"Reused"},
-		"slug":  {"reusable-slug"},
-	}).AssertRedirect("/admin/articles")
-	client.AssertDatabaseHas("articles", db.Values{"slug": "reusable-slug", "title": "Reused"})
 }
 
 func TestArticleTrashRestoreAndForceDelete(t *testing.T) {
@@ -147,11 +104,11 @@ func TestArticleChangesPublishDomainEvents(t *testing.T) {
 	dispatched := eventtest.New(client, eventtest.Only(articles.Created{}, articles.Updated{}, articles.Deleted{}))
 	as := client.ActingAs(&admin)
 
-	as.Post("/admin/articles", url.Values{"title": {"Evented"}, "slug": {"evented"}}).AssertRedirect("/admin/articles")
-	as.Put(articlePath(article), url.Values{"title": {"Renamed"}, "slug": {"renamed"}}).AssertRedirect("/admin/articles")
+	as.Post("/admin/articles", url.Values{"title": {"Evented"}}).AssertRedirect("/admin/articles")
+	as.Put(articlePath(article), url.Values{"title": {"Renamed"}}).AssertRedirect("/admin/articles")
 	as.Delete(articlePath(article)).AssertRedirect("/admin/articles")
 
-	dispatched.AssertDispatched(func(e articles.Created) bool { return e.Article.Slug == "evented" })
+	dispatched.AssertDispatched(func(e articles.Created) bool { return e.Article.Title == "Evented" })
 	dispatched.AssertDispatched(func(e articles.Updated) bool { return e.Article.ID == article.ID && e.Article.Title == "Renamed" })
 	dispatched.AssertDispatched(func(e articles.Deleted) bool { return e.Article.ID == article.ID })
 }
@@ -164,7 +121,7 @@ func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	article := articles.Article{ID: 7, Title: "Hooked", Slug: "hooked"}
+	article := articles.Article{ID: 7, Title: "Hooked"}
 	if err := listeners.DeliverWebhooks(client.Context(), articles.Updated{Article: article}); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +131,7 @@ func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
 
 	queued.AssertPushedTimes[jobs.DeliverWebhook](1)
 	queued.AssertPushed(func(job queuetest.Job[jobs.DeliverWebhook]) bool {
-		return job.Job.Event == "article.updated" && job.Job.Payload["slug"] == "hooked"
+		return job.Job.Event == "article.updated" && job.Job.Payload["title"] == "Hooked"
 	})
 }
 
@@ -211,4 +168,50 @@ func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
 	as.PostJSON("/admin/articles/bulk-publish", map[string]any{"ids": []int64{theirs.ID}, "published": true}).
 		AssertFlash("error", "No matching articles to update.")
 	as.PostJSON("/admin/articles/bulk-destroy", map[string]any{"ids": []int64{mine.ID}}).AssertForbidden()
+}
+
+func TestArticlePublishTime(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	find := func(title string) articles.Article {
+		t.Helper()
+		a, err := model.Query[articles.Article]().Where("title", "=", title).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	save := func(a articles.Article, body map[string]any) articles.Article {
+		t.Helper()
+		body["title"] = a.Title
+		as.PutJSON(articlePath(a), body).AssertRedirect("/admin/articles")
+		return find(a.Title)
+	}
+
+	as.PostJSON("/admin/articles", map[string]any{"title": "Draft"}).AssertRedirect("/admin/articles")
+	draft := find("Draft")
+	if draft.PublishedAt != nil {
+		t.Fatalf("a draft has publish time %v", draft.PublishedAt)
+	}
+	first := save(draft, map[string]any{"published": true}).PublishedAt
+	if first == nil {
+		t.Fatal("publishing sets no publish time")
+	}
+	client.Travel(time.Hour)
+	save(draft, map[string]any{"published": false})
+	if again := save(draft, map[string]any{"published": true}).PublishedAt; !again.Equal(*first) {
+		t.Errorf("publishing again moved %v to %v", first, again)
+	}
+	if got := save(draft, map[string]any{"published": true, "published_at": "2020-05-01T10:00:00+08:00"}).PublishedAt; !got.Equal(time.Date(2020, 5, 1, 2, 0, 0, 0, time.UTC)) {
+		t.Errorf("publish time = %v", got)
+	}
+	as.PutJSON(articlePath(draft), map[string]any{"title": "Draft", "published": true, "published_at": time.Now().Add(24 * time.Hour).Format(time.RFC3339)}).
+		AssertInvalid("published_at")
+
+	as.PostJSON("/admin/articles", map[string]any{"title": "Second"}).AssertRedirect("/admin/articles")
+	as.PostJSON("/admin/articles/bulk-publish", map[string]any{"ids": []int64{draft.ID, find("Second").ID}, "published": true}).AssertFlash("status", "Articles updated.")
+	if find("Second").PublishedAt == nil || find("Draft").PublishedAt.Year() != 2020 {
+		t.Error("bulk publishing dates only articles without a publish time")
+	}
 }

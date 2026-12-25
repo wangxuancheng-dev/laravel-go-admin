@@ -1,14 +1,14 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { SelectField, SwitchField, TextareaField, TextField } from '@/components/form-fields';
+import { DateField, SelectField, SwitchField, TextareaField, TextField } from '@/components/form-fields';
 import { MarkdownField } from '@/components/markdown-field';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
-import { slugify } from '@/lib/utils';
+import { localInputToUTC, useTimezone, utcToLocalInput } from '@/lib/timezone';
 import type { Article, ArticleCategory } from '@/types';
 
 export default function ArticleForm({
@@ -24,12 +24,13 @@ export default function ArticleForm({
     watermarks?: boolean;
 }) {
     const t = useT();
+    const timezone = useTimezone();
     const title = article ? t('Edit article') : t('New article');
     const form = useForm({
         title: article?.title ?? '',
-        slug: article?.slug ?? '',
         body: article?.body ?? '',
         published: article?.published ?? false,
+        published_at: article?.published_at ?? '',
         watermark_images: article?.watermark_images ?? false,
         seo_title: article?.seo_title ?? '',
         seo_description: article?.seo_description ?? '',
@@ -38,15 +39,17 @@ export default function ArticleForm({
         category_id: article?.category_id ? String(article.category_id) : '',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
-    // A new article's slug follows its title until the user edits the slug.
-    const [slugTouched, setSlugTouched] = useState(Boolean(article));
     const [seoOpen, setSeoOpen] = useState(
         Boolean(article?.seo_title || article?.seo_description || article?.hide_from_search || article?.unlisted),
     );
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.transform((data) => ({ ...data, category_id: data.category_id ? Number(data.category_id) : null }));
+        form.transform((data) => ({
+            ...data,
+            category_id: data.category_id ? Number(data.category_id) : null,
+            published_at: data.published_at || null,
+        }));
         if (article) form.put(`/admin/articles/${article.id}`);
         else form.post('/admin/articles');
     }
@@ -61,26 +64,8 @@ export default function ArticleForm({
                             label={t('Title')}
                             required
                             value={form.data.title}
-                            onChange={(e) =>
-                                form.setData((data) => ({
-                                    ...data,
-                                    title: e.target.value,
-                                    slug: slugTouched ? data.slug : slugify(e.target.value),
-                                }))
-                            }
+                            onChange={(e) => form.setData('title', e.target.value)}
                             error={form.errors.title}
-                        />
-                        <TextField
-                            id="slug"
-                            label={t('Slug')}
-                            required
-                            placeholder="my-first-article"
-                            value={form.data.slug}
-                            onChange={(e) => {
-                                setSlugTouched(true);
-                                form.setData('slug', e.target.value);
-                            }}
-                            error={form.errors.slug}
                         />
                         {categories.length > 0 ? (
                             <SelectField
@@ -115,6 +100,24 @@ export default function ArticleForm({
                             />
                             {t('Published')}
                         </label>
+                        {form.data.published ? (
+                            <div className="max-w-xs">
+                                <DateField
+                                    id="published_at"
+                                    label={t('Publish time')}
+                                    time
+                                    required={Boolean(article?.published_at)}
+                                    placeholder={t('When saved')}
+                                    value={
+                                        form.data.published_at ? utcToLocalInput(timezone, form.data.published_at) : ''
+                                    }
+                                    onChange={(value) =>
+                                        form.setData('published_at', value ? localInputToUTC(timezone, value) : '')
+                                    }
+                                    error={form.errors.published_at}
+                                />
+                            </div>
+                        ) : null}
                         {watermarks ? (
                             <label className="flex items-center gap-2 text-sm">
                                 <input

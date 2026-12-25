@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { Combobox, MultiCombobox } from '@/components/combobox';
-import { DatePicker } from '@/components/date-picker';
+import { DatePicker, DateTimePicker } from '@/components/date-picker';
 import { FileUpload } from '@/components/file-upload';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -106,6 +106,7 @@ export function PasswordField({
     );
 }
 
+/** `time` picks a time of day too: the value is then `YYYY-MM-DDTHH:mm`. */
 export function DateField({
     id,
     label,
@@ -115,17 +116,23 @@ export function DateField({
     onChange,
     disabled,
     required,
+    time,
+    placeholder,
 }: FieldProps & {
+    time?: boolean;
+    placeholder?: string;
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
     required?: boolean;
 }) {
+    const Picker = time ? DateTimePicker : DatePicker;
     return (
         <div className="space-y-2">
             <Label htmlFor={id}>{label}</Label>
-            <DatePicker
+            <Picker
                 id={id}
+                placeholder={placeholder}
                 value={value}
                 onChange={onChange}
                 disabled={disabled}

@@ -8,14 +8,6 @@ export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
-/** Lowercase letters, digits and single dashes, as the server's slug rules expect. */
-export function slugify(value: string) {
-    return value
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-}
-
 /** The current console's path prefix: '/admin' for a tenant, '/platform' for the platform. */
 export function useBase() {
     return usePage<SharedProps>().props.base;

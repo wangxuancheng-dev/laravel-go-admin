@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { createColumnHelper, type RowSelectionState } from '@tanstack/react-table';
-import { FolderCog } from 'lucide-react';
+import { ExternalLink, FolderCog } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { ArticleCategoriesDialog } from '@/components/article-categories-dialog';
@@ -26,6 +26,7 @@ const noCategories: ArticleCategory[] = [];
 export default function ArticlesIndex({
     articles,
     manage_all: manageAll,
+    public_url: publicURL,
     trash = false,
     q = '',
     published = '',
@@ -34,6 +35,8 @@ export default function ArticlesIndex({
 }: {
     articles: Paginator<Article>;
     manage_all: boolean;
+    /** Where visitors read an article, ending before its id. */
+    public_url: string;
     trash?: boolean;
     q?: string;
     published?: string;
@@ -114,21 +117,34 @@ export default function ArticlesIndex({
                 header: t('Title'),
                 cell: ({ row }) => {
                     const mine = manageAll || row.original.user_id === userId;
-                    return canEdit && mine && !trash ? (
-                        <Link
-                            href={`/admin/articles/${row.original.id}/edit`}
-                            className="font-medium underline-offset-4 hover:underline"
-                        >
-                            {row.original.title}
-                        </Link>
-                    ) : (
-                        <span className="font-medium">{row.original.title}</span>
+                    const title =
+                        canEdit && mine && !trash ? (
+                            <Link
+                                href={`/admin/articles/${row.original.id}/edit`}
+                                className="font-medium underline-offset-4 hover:underline"
+                            >
+                                {row.original.title}
+                            </Link>
+                        ) : (
+                            <span className="font-medium">{row.original.title}</span>
+                        );
+                    if (!row.original.published || trash) return title;
+                    return (
+                        <span className="inline-flex items-center gap-1.5">
+                            {title}
+                            <a
+                                href={`${publicURL}${row.original.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={t('View on site')}
+                                aria-label={t('View on site')}
+                                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-50"
+                            >
+                                <ExternalLink className="size-3.5" />
+                            </a>
+                        </span>
                     );
                 },
-            }),
-            column.accessor('slug', {
-                header: t('Slug'),
-                cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
             }),
             column.accessor((row) => row.category?.name ?? '', {
                 id: 'category',
@@ -173,7 +189,7 @@ export default function ArticlesIndex({
                   ]
                 : []),
         ],
-        [t, formatDateTime, canEdit, canDelete, manageAll, userId, trash],
+        [t, formatDateTime, canEdit, canDelete, manageAll, userId, trash, publicURL],
     );
 
     return (
@@ -202,7 +218,7 @@ export default function ArticlesIndex({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Title or slug starts with…')}
+                    searchPlaceholder={t('Title starts with…')}
                     fields={{
                         published: {
                             label: t('Status'),

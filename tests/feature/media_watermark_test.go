@@ -148,7 +148,7 @@ func TestArticlesStampWithWorkspaceLogoWhenEnabled(t *testing.T) {
 	file := newestMedia(t, ctx)
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	article := map[string]any{
-		"title": "Logo stamp", "slug": "logo-stamp", "published": true, "watermark_images": true,
+		"title": "Logo stamp", "published": true, "watermark_images": true,
 		"body": "![photo](" + media.Ref(file.ID) + ")",
 	}
 	created := api.PostJSON("/api/v1/articles", article).AssertCreated().JSON[apiArticle]()
@@ -185,13 +185,13 @@ func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	plain := api.PostJSON("/api/v1/articles", map[string]any{
-		"title": "Plain", "slug": "plain", "published": true, "body": ref,
+		"title": "Plain", "published": true, "body": ref,
 	}).AssertCreated().JSON[apiArticle]()
 	if !servesPath(plain.Body, file.Path) || len(watermarkCopies(t, ctx, file.ID)) != 0 {
 		t.Fatalf("an article without watermarking serves the original, got %q", plain.Body)
 	}
 
-	article := map[string]any{"title": "Stamped", "slug": "stamped", "published": true, "watermark_images": true, "body": ref}
+	article := map[string]any{"title": "Stamped", "published": true, "watermark_images": true, "body": ref}
 	stamped := api.PostJSON("/api/v1/articles", article).AssertCreated().JSON[apiArticle]()
 	copies := watermarkCopies(t, ctx, file.ID)
 	if len(copies) != 1 {
@@ -223,7 +223,7 @@ func TestArticlesServeWatermarkedCopiesAndKeepOriginals(t *testing.T) {
 
 	// An API client sending back the body it read still uses the original.
 	api.PutJSON(articleURL, map[string]any{
-		"title": "Stamped", "slug": "stamped", "published": true, "watermark_images": true, "body": stamped.Body,
+		"title": "Stamped", "published": true, "watermark_images": true, "body": stamped.Body,
 	}).AssertOK()
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article", "usable_id": stamped.ID})
 
@@ -246,7 +246,7 @@ func TestTrashingAFileDropsItsCopies(t *testing.T) {
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	article := map[string]any{
-		"title": "Stamped", "slug": "stamped", "published": true, "watermark_images": true,
+		"title": "Stamped", "published": true, "watermark_images": true,
 		"body": "![photo](" + media.Ref(file.ID) + ")",
 	}
 	created := api.PostJSON("/api/v1/articles", article).AssertCreated().JSON[apiArticle]()
@@ -338,7 +338,7 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	created := api.PostJSON("/api/v1/articles", map[string]any{
-		"title": "Plan", "slug": "plan", "published": false, "body": "![plan](" + media.Ref(file.ID) + ")",
+		"title": "Plan", "published": false, "body": "![plan](" + media.Ref(file.ID) + ")",
 	}).AssertCreated().JSON[struct {
 		ID   int64  `json:"id"`
 		Body string `json:"body"`
@@ -349,7 +349,7 @@ func TestLinksToPrivateFilesCountAsUsages(t *testing.T) {
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
 
 	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), map[string]any{
-		"title": "Plan", "slug": "plan", "published": false, "body": created.Body,
+		"title": "Plan", "published": false, "body": created.Body,
 	}).AssertOK()
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
 }

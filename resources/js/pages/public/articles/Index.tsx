@@ -6,7 +6,8 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Paginator } from '@/types';
 
-import { ArticleMeta, type PublicArticle, type PublicCategory } from './ArticleMeta';
+import { ArticleList } from './ArticleList';
+import type { PublicArticle, PublicCategory } from './ArticleMeta';
 
 export default function ArticlesIndex({
     articles,
@@ -18,7 +19,7 @@ export default function ArticlesIndex({
     category: string;
 }) {
     const t = useT();
-    const tabs = [{ name: t('All'), slug: '' }, ...categories];
+    const tabs = [{ id: '', name: t('All') }, ...categories.map(({ id, name }) => ({ id: String(id), name }))];
     return (
         <SiteShell className="max-w-3xl">
             <h1 className="text-3xl font-semibold tracking-tight">{t('Articles')}</h1>
@@ -26,12 +27,12 @@ export default function ArticlesIndex({
                 <nav aria-label={t('Categories')} className="mt-5 flex flex-wrap gap-2">
                     {tabs.map((tab) => (
                         <Link
-                            key={tab.slug}
-                            href={tab.slug ? `/articles?category=${tab.slug}` : '/articles'}
-                            aria-current={tab.slug === category ? 'page' : undefined}
+                            key={tab.id}
+                            href={tab.id ? `/articles?category=${tab.id}` : '/articles'}
+                            aria-current={tab.id === category ? 'page' : undefined}
                             className={cn(
                                 'rounded-full px-3 py-1 text-sm transition-colors',
-                                tab.slug === category
+                                tab.id === category
                                     ? 'bg-primary text-primary-foreground'
                                     : 'bg-zinc-900/5 text-muted-foreground hover:text-foreground dark:bg-white/10',
                             )}
@@ -44,22 +45,8 @@ export default function ArticlesIndex({
             {articles.data.length === 0 ? (
                 <p className="mt-10 text-muted-foreground">{t('No articles.')}</p>
             ) : (
-                <div className="my-6 divide-y divide-zinc-200/70 dark:divide-white/10">
-                    {articles.data.map((article) => (
-                        <article key={article.slug} className="py-6">
-                            <h2 className="text-xl font-semibold tracking-tight">
-                                <Link href={`/articles/${article.slug}`} className="hover:underline">
-                                    {article.title}
-                                </Link>
-                            </h2>
-                            <ArticleMeta article={article} className="mt-1.5" />
-                            {article.excerpt ? (
-                                <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
-                                    {article.excerpt}
-                                </p>
-                            ) : null}
-                        </article>
-                    ))}
+                <div className="my-6">
+                    <ArticleList articles={articles.data} />
                 </div>
             )}
             <Pagination paginator={articles} />

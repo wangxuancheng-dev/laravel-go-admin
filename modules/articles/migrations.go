@@ -13,10 +13,10 @@ func createArticlesTable(ctx context.Context) error {
 		table.ID()
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.String("title")
-		table.String("slug")
 		table.Text("body").Nullable()
 		table.ForeignID("category_id").Nullable().References("article_categories").NullOnDelete()
 		table.Boolean("published").Default(false)
+		table.Timestamp("published_at").Nullable()
 		table.Boolean("watermark_images").Default(false)
 		table.String("seo_title").Default("")
 		table.String("seo_description").Default("")
@@ -27,20 +27,13 @@ func createArticlesTable(ctx context.Context) error {
 
 		table.Index("user_id")
 		table.Index("deleted_at", "id")
-		table.Index("published")
+		table.Index("published", "published_at")
 		table.Index("category_id")
 	})
 	if err != nil {
 		return err
 	}
-	if err := schemautil.UniqueAmongActive(ctx, "articles_slug_unique", "articles", "slug"); err != nil {
-		return err
-	}
-	if err := schemautil.SearchIndex(ctx, "articles", "title"); err != nil {
-		return err
-	}
-	_, err = schemautil.TrigramIndex(ctx, "articles", "slug")
-	return err
+	return schemautil.SearchIndex(ctx, "articles", "title")
 }
 
 // createArticleCategoriesTable is one level of categories, ordered by
@@ -49,12 +42,10 @@ func createArticleCategoriesTable(ctx context.Context) error {
 	return schema.Create(ctx, "article_categories", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("name")
-		table.String("slug")
 		table.Integer("position").Default(0)
 		table.Timestamps()
 
 		table.Unique("name")
-		table.Unique("slug")
 		table.Index("position")
 	})
 }

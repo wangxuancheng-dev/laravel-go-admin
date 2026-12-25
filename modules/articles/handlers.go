@@ -3,6 +3,7 @@ package articles
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -15,33 +16,30 @@ import (
 	"app/internal/i18n"
 	"app/internal/queryutil"
 	"app/internal/softdelete"
+	"app/internal/tenancy"
 	"app/modules/media"
 )
 
 type ArticleForm struct {
-	Title           string `json:"title"`
-	Slug            string `json:"slug" transform:"lowercase"`
-	Body            string `json:"body"`
-	Published       bool   `json:"published"`
-	WatermarkImages bool   `json:"watermark_images"`
-	SeoTitle        string `json:"seo_title"`
-	SeoDescription  string `json:"seo_description"`
-	HideFromSearch  bool   `json:"hide_from_search"`
-	Unlisted        bool   `json:"unlisted"`
-	CategoryID      *int64 `json:"category_id"`
-	articleID       int64
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	Published bool   `json:"published"`
+	// PublishedAt sets the date visitors see; null keeps the one the article has,
+	// or takes the moment it is first published.
+	PublishedAt     *time.Time `json:"published_at"`
+	WatermarkImages bool       `json:"watermark_images"`
+	SeoTitle        string     `json:"seo_title"`
+	SeoDescription  string     `json:"seo_description"`
+	HideFromSearch  bool       `json:"hide_from_search"`
+	Unlisted        bool       `json:"unlisted"`
+	CategoryID      *int64     `json:"category_id"`
 }
 
 func (f *ArticleForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Title, rule.Required, rule.Max(200)),
-		rule.Field(&f.Slug,
-			rule.Required,
-			rule.Max(200),
-			rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`),
-			softdelete.Unique[Article]().Ignore(f.articleID),
-		),
 		rule.Field(&f.Body, rule.Max(20000)),
+		rule.Field(&f.PublishedAt, rule.BeforeOrEqual(time.Now()).Message("The publish time can't be in the future.")),
 		rule.Field(&f.SeoTitle, rule.Max(200)),
 		rule.Field(&f.SeoDescription, rule.Max(250)),
 		rule.Field(&f.CategoryID, model.Exists[ArticleCategory]()),
@@ -51,9 +49,11 @@ func (f *ArticleForm) Rules() validation.Rules {
 func (f *ArticleForm) fill(article *Article) {
 	body := f.Body
 	article.Title = f.Title
-	article.Slug = f.Slug
 	article.Body = &body
 	article.Published = f.Published
+	if f.PublishedAt != nil {
+		article.PublishedAt = new(f.PublishedAt.UTC())
+	}
 	article.WatermarkImages = f.WatermarkImages
 	article.SeoTitle = f.SeoTitle
 	article.SeoDescription = f.SeoDescription
@@ -68,8 +68,6 @@ type IndexQuery struct {
 	Published string `json:"published"`
 	// Category is a category id, "none" for uncategorized articles, or "" for all.
 	Category string `json:"category"`
-	// categorySlug narrows to the category with that slug, for API readers.
-	categorySlug string
 }
 
 func (q *IndexQuery) Rules() validation.Rules {
@@ -98,6 +96,7 @@ func Index(r *web.Request) *web.Response {
 		"articles":   articles.WithQueryString(),
 		"manage_all": authz.Can(r, ManageAll),
 		"trash":      q.Trash,
+		"public_url": tenancy.VisitorURL(r, "/articles/"),
 		"q":          strings.TrimSpace(q.Q),
 		"published":  normalizePublished(q.Published),
 		"category":   q.Category,
@@ -113,7 +112,7 @@ func listArticles(r *web.Request, q IndexQuery) *model.Builder[Article] {
 	query := model.Query[Article]().Scope(scope).Scope(authz.Visible[Article](r, "user_id")).
 		With("user", "category").OrderByDesc("id")
 	if term := strings.TrimSpace(q.Q); term != "" {
-		query = queryutil.WhereStartsWith(r, query, term, "title", "slug")
+		query = queryutil.WhereStartsWith(r, query, term, "title")
 	}
 	switch strings.ToLower(strings.TrimSpace(q.Published)) {
 	case "1", "true":
@@ -122,10 +121,6 @@ func listArticles(r *web.Request, q IndexQuery) *model.Builder[Article] {
 		query = query.Where("published", "=", false)
 	}
 	switch {
-	case q.categorySlug != "":
-		query = query.HasWhere("category", func(c *model.Builder[ArticleCategory]) *model.Builder[ArticleCategory] {
-			return c.Where("slug", "=", q.categorySlug)
-		})
 	case q.Category == "none":
 		query = query.WhereNull("category_id")
 	case q.Category != "":
@@ -206,7 +201,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form := ArticleForm{articleID: article.ID}
+	form := ArticleForm{}
 	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}

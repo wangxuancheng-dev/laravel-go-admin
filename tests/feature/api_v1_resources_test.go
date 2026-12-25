@@ -27,7 +27,7 @@ func TestAPIListsUsersAndArticles(t *testing.T) {
 	api.GetJSON("/api/v1/articles").AssertOK()
 
 	created := api.PostJSON("/api/v1/articles", map[string]any{
-		"title": "API Post", "slug": "api-post", "body": "from api", "published": true,
+		"title": "API Post", "body": "from api", "published": true,
 	}).AssertCreated()
 	id := created.JSON[struct {
 		ID int64 `json:"id"`

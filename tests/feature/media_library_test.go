@@ -158,7 +158,7 @@ func TestEditingAFile(t *testing.T) {
 	})
 
 	as.Post("/admin/articles", url.Values{
-		"title": {"Spring"}, "slug": {"spring"}, "body": {"![x](" + media.Ref(file.ID) + ")"}, "published": {"1"},
+		"title": {"Spring"}, "body": {"![x](" + media.Ref(file.ID) + ")"}, "published": {"1"},
 	}).AssertRedirect("/admin/articles")
 	as.Put(mediaPath(file.ID, ""), url.Values{"visibility": {"private"}}).AssertInvalid("visibility")
 
@@ -219,7 +219,7 @@ func TestBulkActions(t *testing.T) {
 		ids = append(ids, newestMedia(t, ctx).ID)
 	}
 	as.Post("/admin/articles", url.Values{
-		"title": {"Uses c"}, "slug": {"uses-c"}, "body": {"[c](" + media.Ref(ids[2]) + ")"}, "published": {"0"},
+		"title": {"Uses c"}, "body": {"[c](" + media.Ref(ids[2]) + ")"}, "published": {"0"},
 	}).AssertRedirect("/admin/articles")
 
 	as.Post("/admin/media-folders", url.Values{"name": {"Docs"}}).AssertOK()
@@ -425,7 +425,7 @@ func TestReplacingAFileKeepsItsIDAndReferences(t *testing.T) {
 	file := newestMedia(t, ctx)
 	oldThumb, _ := thumbOf(t, ctx, file.ID)
 	as.Post("/admin/articles", url.Values{
-		"title": {"Banner"}, "slug": {"banner"}, "body": {"![b](" + media.Ref(file.ID) + ")"}, "published": {"1"},
+		"title": {"Banner"}, "body": {"![b](" + media.Ref(file.ID) + ")"}, "published": {"1"},
 	}).AssertRedirect("/admin/articles")
 
 	replacement := largePNG(t, 1500, 600)
@@ -574,7 +574,7 @@ func TestFindingAFileAmongOnesWithTheSameName(t *testing.T) {
 	cat := upload(client.ActingAs(&editor), largePNG(t, 50, 50))
 	as.Put(mediaPath(tulips.ID, ""), url.Values{"alt": {"Tulips in a field"}}).AssertOK()
 	as.Post("/admin/articles", url.Values{
-		"title": {"Summer at the beach"}, "slug": {"summer"}, "body": {"![b](" + media.Ref(beach.ID) + ")"}, "published": {"0"},
+		"title": {"Summer at the beach"}, "body": {"![b](" + media.Ref(beach.ID) + ")"}, "published": {"0"},
 	}).AssertRedirect("/admin/articles")
 
 	found := func(query string) []int64 {
@@ -653,7 +653,7 @@ func TestTheArticleAPIGivesTheSizeOfEachImage(t *testing.T) {
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	created := api.PostJSON("/api/v1/articles", map[string]any{
-		"title": "Sizes", "slug": "sizes", "published": true,
+		"title": "Sizes", "published": true,
 		"body": "![w](" + media.Ref(wide.ID) + ") ![s](" + media.Ref(small.ID) + ")",
 	}).AssertCreated().JSON[struct {
 		ID     int64             `json:"id"`
@@ -703,7 +703,7 @@ func TestArticlesShowTheLibrarysAltTextWhereTheyHaveNoneOfTheirOwn(t *testing.T)
 	body := "![](" + media.Ref(empty.ID) + ") ![beach](" + media.Ref(named.ID) + ") ![My caption](" +
 		media.Ref(captioned.ID) + ") ![bare](" + media.Ref(bare.ID) + ")"
 	api := apiToken(t, client, "admin@example.com", "Admin123")
-	shown := api.PostJSON("/api/v1/articles", map[string]any{"title": "Alts", "slug": "alts", "published": true, "body": body}).
+	shown := api.PostJSON("/api/v1/articles", map[string]any{"title": "Alts", "published": true, "body": body}).
 		AssertCreated().JSON[struct {
 		Body string `json:"body"`
 	}]().Body

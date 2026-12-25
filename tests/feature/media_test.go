@@ -119,7 +119,7 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 
 	body := "Intro\n\n![hero](" + media.Ref(file.ID) + ")"
 	as.Post("/admin/articles", url.Values{
-		"title": {"With image"}, "slug": {"with-image"}, "body": {body}, "published": {"1"},
+		"title": {"With image"}, "body": {body}, "published": {"1"},
 	}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseHas("media_usages", db.Values{
 		"media_file_id": file.ID, "usable_type": "article", "label": "With image",
@@ -136,12 +136,12 @@ func TestMediaSourceAndUsagesBlockDelete(t *testing.T) {
 		t.Fatal("in-use media must not be trashed")
 	}
 
-	article, err := model.Query[articles.Article]().Where("slug", "=", "with-image").First(client.Context())
+	article, err := model.Query[articles.Article]().Where("title", "=", "With image").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	as.Put("/admin/articles/"+strconv.FormatInt(article.ID, 10), url.Values{
-		"title": {"With image"}, "slug": {"with-image"}, "body": {"No image now."}, "published": {"1"},
+		"title": {"With image"}, "body": {"No image now."}, "published": {"1"},
 	}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseMissing("media_usages", db.Values{"media_file_id": file.ID})
 
@@ -164,7 +164,7 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	as.Post("/admin/articles", url.Values{
-		"title": {"Uses art"}, "slug": {"uses-art"}, "body": {"![x](" + media.Ref(art.ID) + ")"}, "published": {"0"},
+		"title": {"Uses art"}, "body": {"![x](" + media.Ref(art.ID) + ")"}, "published": {"0"},
 	}).AssertRedirect("/admin/articles")
 
 	as.Get("/admin/media?source=article").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
@@ -172,7 +172,7 @@ func TestMediaIndexFiltersBySourceAndUsage(t *testing.T) {
 			file.Equals("name", "art.png").Equals("source", "article").Etc()
 		})
 	})
-	article, err := model.Query[articles.Article]().Where("slug", "=", "uses-art").First(client.Context())
+	article, err := model.Query[articles.Article]().Where("title", "=", "Uses art").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,10 +302,10 @@ func TestArticleBodiesStoreStableMediaRefs(t *testing.T) {
 	ref := media.Ref(file.ID)
 	body := "Look:\n\n![hero](" + ref + ")"
 	as.Post("/admin/articles", url.Values{
-		"title": {"Stable ref"}, "slug": {"stable-ref"}, "body": {body}, "published": {"1"},
+		"title": {"Stable ref"}, "body": {body}, "published": {"1"},
 	}).AssertRedirect("/admin/articles")
 
-	article, err := model.Query[articles.Article]().Where("slug", "=", "stable-ref").First(client.Context())
+	article, err := model.Query[articles.Article]().Where("title", "=", "Stable ref").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +384,7 @@ func TestArticleBodiesWrittenBackByAPIKeepTheirMediaUsages(t *testing.T) {
 
 	api := apiToken(t, client, "admin@example.com", "Admin123")
 	created := api.PostJSON("/api/v1/articles", map[string]any{
-		"title": "Round trip", "slug": "round-trip", "published": true,
+		"title": "Round trip", "published": true,
 		"body": "![hero](" + media.Ref(file.ID) + ")",
 	}).AssertCreated().JSON[struct {
 		ID   int64  `json:"id"`
@@ -395,13 +395,13 @@ func TestArticleBodiesWrittenBackByAPIKeepTheirMediaUsages(t *testing.T) {
 	}
 
 	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), map[string]any{
-		"title": "Round trip", "slug": "round-trip", "published": true,
+		"title": "Round trip", "published": true,
 		"body": created.Body + " [docs](https://example.com/guide)",
 	}).AssertOK()
 	client.AssertDatabaseHas("media_usages", db.Values{"media_file_id": file.ID, "usable_type": "article"})
 
 	api.PutJSON("/api/v1/articles/"+strconv.FormatInt(created.ID, 10), map[string]any{
-		"title": "Round trip", "slug": "round-trip", "published": true,
+		"title": "Round trip", "published": true,
 		"body": "[docs](https://example.com/guide)",
 	}).AssertOK()
 	client.AssertDatabaseCount("media_usages", 0)

@@ -46,14 +46,13 @@ export function SiteBrand({ className, inverted = false }: { className?: string;
 
 function useSiteLinks() {
     const t = useT();
-    const { member_auth, support_page, articles_page } = usePage<SharedProps>().props;
+    const { member_auth, articles_page } = usePage<SharedProps>().props;
     const links: { href: string; label: string; icon: typeof UserRound }[] = [];
     if (articles_page) links.push({ href: '/articles', label: t('Articles'), icon: Newspaper });
     if (member_auth?.member) {
         links.push({ href: '/members/account', label: t('My account'), icon: UserRound });
         links.push({ href: '/members/orders', label: t('My orders'), icon: Package });
     }
-    if (support_page) links.push({ href: '/support', label: t('Support'), icon: MessageCircle });
     return links;
 }
 

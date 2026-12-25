@@ -27,20 +27,15 @@ func listCategories(ctx context.Context) ([]ArticleCategory, error) {
 
 type CategoryForm struct {
 	Name string `json:"name"`
-	Slug string `json:"slug" transform:"lowercase"`
 }
 
 func (f *CategoryForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100), rule.Regex(`\S`)),
-		rule.Field(&f.Slug, rule.Required, rule.Max(100), rule.Regex(`^[a-z0-9]+(-[a-z0-9]+)*$`)),
 	)
 }
 
-var (
-	errCategoryNameTaken = errors.New("articles: category name taken")
-	errCategorySlugTaken = errors.New("articles: category slug taken")
-)
+var errCategoryNameTaken = errors.New("articles: category name taken")
 
 // CategoryIndex lists categories as JSON, for API readers and the article pages.
 func CategoryIndex(r *web.Request) *web.Response {
@@ -60,7 +55,7 @@ func CategoryStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	category := ArticleCategory{Name: strings.TrimSpace(form.Name), Slug: form.Slug, Position: 1}
+	category := ArticleCategory{Name: strings.TrimSpace(form.Name), Position: 1}
 	if last != nil {
 		category.Position = *last + 1
 	}
@@ -80,7 +75,7 @@ func CategoryUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	values := db.Values{"name": strings.TrimSpace(form.Name), "slug": form.Slug}
+	values := db.Values{"name": strings.TrimSpace(form.Name)}
 	if failed := categoryFailure(r, saveCategory(r, &category, values)); failed != nil {
 		return failed
 	}
@@ -136,22 +131,15 @@ func CategoryOrderUpdate(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// saveCategory creates category, or with values changes it, keeping names
-// and slugs unique.
+// saveCategory creates category, or with values changes it, keeping names unique.
 func saveCategory(ctx context.Context, category *ArticleCategory, values db.Values) error {
-	name, slug := category.Name, category.Slug
+	name := category.Name
 	if values != nil {
 		name, _ = values["name"].(string)
-		slug, _ = values["slug"].(string)
 	}
-	others := func() *model.Builder[ArticleCategory] {
-		return model.Query[ArticleCategory]().Where("id", "!=", category.ID)
-	}
-	if taken, err := others().Where("name", "=", name).Exists(ctx); err != nil || taken {
+	taken, err := model.Query[ArticleCategory]().Where("id", "!=", category.ID).Where("name", "=", name).Exists(ctx)
+	if err != nil || taken {
 		return errors.Join(err, takenIf(taken, errCategoryNameTaken))
-	}
-	if taken, err := others().Where("slug", "=", slug).Exists(ctx); err != nil || taken {
-		return errors.Join(err, takenIf(taken, errCategorySlugTaken))
 	}
 	if values == nil {
 		return model.Create(ctx, category)
@@ -172,8 +160,6 @@ func categoryFailure(r *web.Request, err error) *web.Response {
 		return nil
 	case errors.Is(err, errCategoryNameTaken):
 		return i18n.Invalid(r, "name", "A category with this name already exists.")
-	case errors.Is(err, errCategorySlugTaken):
-		return i18n.Invalid(r, "slug", "A category with this slug already exists.")
 	default:
 		return web.Fail(err)
 	}

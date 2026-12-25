@@ -1,6 +1,9 @@
 package articles
 
 import (
+	"context"
+
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -45,11 +48,21 @@ func BulkPublish(r *web.Request) *web.Response {
 		return web.Back()
 	}
 
-	if _, err := model.Query[Article]().WhereIn("id", articleIDs(articles)).Update(r, db.Values{"published": form.Published}); err != nil {
+	err = db.Transaction(r, func(tx context.Context) error {
+		if form.Published {
+			if _, err := model.Query[Article]().WhereIn("id", articleIDs(articles)).WhereNull("published_at").Update(tx, db.Values{"published_at": date.Now(tx).UTC()}); err != nil {
+				return err
+			}
+		}
+		_, err := model.Query[Article]().WhereIn("id", articleIDs(articles)).Update(tx, db.Values{"published": form.Published})
+		return err
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	for _, article := range articles {
 		article.Published = form.Published
+		article.stampPublished(r)
 		events.Publish(r, Updated{Article: article})
 	}
 

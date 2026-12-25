@@ -182,7 +182,9 @@ API 还会把正文无自有 alt 的库图设为文件当前 alt：空 alt 或�
 
 列表按列开头匹配用 `queryutil.WhereStartsWith`（文章 title/slug，任务 title），列由 `schemautil.SearchIndex` 索引（已有普通索引的唯一 slug 等用 `TrigramIndex`），数十万行在 Postgres/MySQL 上仍快。
 
-文章可各归一个分类（`category_id`，可选）。分类一层，含名称、slug、位置；持 `articles.categories` 的用户在文章页创建、改名、排序与删除。删分类则文章变为未分类。API 读者在 `/api/v1/article-categories` 列出，用 `?category=<slug>` 筛文章。
+文章可各归一个分类（`category_id`，可选）。分类一层，含名称、位置；持 `articles.categories` 的用户在文章页创建、改名、排序与删除。删分类则文章变为未分类。API 读者在 `/api/v1/article-categories` 列出，用 `?category=<id>` 筛文章。
+
+访客看到的是文章的 `published_at`，并按它从新到旧排列。首次发布时自动记录，之后不变；可在表单或 API 里改成别的时间，但不能是未来。
 
 公告（`modules/announcements`）是工作区自有帖子：置顶优先，每用户有已读标记（`announcement_reads`），发布时按偏好（`announcement.published`）通知所有持 `announcements.view` 的人。应用内通知含短摘要与 `href` 到 `/announcements/{id}`（详情页渲染完整 Markdown 并标已读）。草稿对可创建/更新/删除的用户可见。平台控制台写入 `platform_announcements`（`platform.announcements.*` 权限）；保存已发布项会排队 `Broadcast`，复制到每个 ready 租户（`announcements.platform_id`），后续编辑、置顶与取消发布会更新副本，删除广播则移除。租户可删自己的副本且保持已删；不能编辑。平台广播正文为仅 https 图片链接的 Markdown：拒绝 `media:` 引用，因 media 仅租户侧。特性模块的队列任务列在 `bootstrap.scopedJobs`，因 `jobs` 不可导入它。
 

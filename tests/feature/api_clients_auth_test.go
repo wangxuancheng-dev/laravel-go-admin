@@ -30,7 +30,7 @@ func TestAPIClientKeyAuthenticatesWithScopes(t *testing.T) {
 
 	client.WithToken(key).GetJSON("/api/v1/articles").AssertOK()
 	client.WithToken(key).PostJSON("/api/v1/articles", map[string]any{
-		"title": "Nope", "slug": "nope", "body": "x",
+		"title": "Nope", "body": "x",
 	}).AssertForbidden()
 
 	api.GetJSON("/api/v1/clients").AssertOK()

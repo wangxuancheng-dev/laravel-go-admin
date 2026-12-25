@@ -38,6 +38,7 @@ func update(ctx context.Context, article *Article, form *ArticleForm) error {
 		return err
 	}
 	form.fill(article)
+	article.stampPublished(ctx)
 	return db.Transaction(ctx, func(tx context.Context) error {
 		if err := model.Save(tx, article); err != nil {
 			return err

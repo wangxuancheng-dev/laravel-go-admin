@@ -13,12 +13,12 @@ import (
 
 // APIQuery narrows the API's article list.
 type APIQuery struct {
-	// Category is a category's slug.
+	// Category is a category's id.
 	Category string `json:"category"`
 }
 
 func (q *APIQuery) Rules() validation.Rules {
-	return validation.For(q, rule.Field(&q.Category, rule.Max(100)))
+	return validation.For(q, rule.Field(&q.Category, rule.Max(18), rule.Regex(`^[0-9]*$`)))
 }
 
 func APIIndex(r *web.Request) *web.Response {
@@ -26,7 +26,7 @@ func APIIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	articles, err := listArticles(r, IndexQuery{categorySlug: q.Category}).CursorPaginate(r, r.Page(15))
+	articles, err := listArticles(r, IndexQuery{Category: q.Category}).CursorPaginate(r, r.Page(15))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -68,7 +68,7 @@ func APIUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form := ArticleForm{articleID: article.ID}
+	form := ArticleForm{}
 	if err := r.ValidateInto(&form); err != nil {
 		return web.Fail(err)
 	}

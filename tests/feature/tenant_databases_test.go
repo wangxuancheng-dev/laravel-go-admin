@@ -354,12 +354,12 @@ func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, br
 		}
 	}
 	for _, title := range []string{"Weekly Update", "weekly_notes", "Story"} {
-		if err := model.Create(acme, &articles.Article{UserID: owner.ID, Title: title, Slug: strings.ToLower(strings.ReplaceAll(title, "_", "-"))}); err != nil {
+		if err := model.Create(acme, &articles.Article{UserID: owner.ID, Title: title}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for q, want := range map[string]int{"WEEKLY": 2, "weekly_": 1, "weekly%": 0, "story": 1} {
-		got, err := queryutil.WhereStartsWith(acme, model.Query[articles.Article](), q, "title", "slug").Count(acme)
+		got, err := queryutil.WhereStartsWith(acme, model.Query[articles.Article](), q, "title").Count(acme)
 		if err != nil {
 			t.Fatal(err)
 		}
