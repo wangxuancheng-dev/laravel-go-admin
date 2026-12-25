@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { LogOut, MessageCircle, Package, UserRound } from 'lucide-react';
+import { LogOut, MessageCircle, Newspaper, Package, UserRound } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { LocaleSwitcher } from '@/components/locale-switcher';
@@ -46,8 +46,9 @@ export function SiteBrand({ className, inverted = false }: { className?: string;
 
 function useSiteLinks() {
     const t = useT();
-    const { member_auth, support_page } = usePage<SharedProps>().props;
+    const { member_auth, support_page, articles_page } = usePage<SharedProps>().props;
     const links: { href: string; label: string; icon: typeof UserRound }[] = [];
+    if (articles_page) links.push({ href: '/articles', label: t('Articles'), icon: Newspaper });
     if (member_auth?.member) {
         links.push({ href: '/members/account', label: t('My account'), icon: UserRound });
         links.push({ href: '/members/orders', label: t('My orders'), icon: Package });

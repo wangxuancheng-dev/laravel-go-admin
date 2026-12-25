@@ -28,6 +28,7 @@ type SettingsMap = {
     default_locale?: string;
     logo_media_id?: string;
     brand_color?: string;
+    search_indexing?: string;
 };
 
 function parseLogoID(raw?: string): number | null {
@@ -78,6 +79,7 @@ export default function SettingsEdit({
         default_locale: settings.default_locale || 'en',
         logo_media_id: parseLogoID(settings.logo_media_id),
         brand_color: settings.brand_color ?? '',
+        search_indexing: settings.search_indexing === '1',
     });
     useUnsavedChanges(form.isDirty && !form.processing);
     const editable = can('settings.manage');
@@ -325,6 +327,16 @@ export default function SettingsEdit({
                                 error={form.errors.default_locale}
                                 options={localeOptions.map((option) => ({ value: option.id, label: option.label }))}
                             />
+                            {brandingMedia ? (
+                                <SwitchField
+                                    id="search_indexing"
+                                    label={t('Let search engines list visitor pages')}
+                                    description={t('Sign-in, payment and account pages are never listed.')}
+                                    disabled={!editable}
+                                    checked={form.data.search_indexing}
+                                    onCheckedChange={(checked) => form.setData('search_indexing', checked)}
+                                />
+                            ) : null}
                         </CardContent>
                     </Card>
 

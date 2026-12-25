@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"strings"
-
 	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -17,9 +15,8 @@ import (
 // saved a default timezone shares it for members who haven't picked one in
 // the header switcher.
 func shareProps(r *web.Request) (inertia.Props, error) {
-	fallback := config.From(r).App.Name
 	props := inertia.Props{
-		"name":        fallback,
+		"name":        config.From(r).App.Name,
 		"logo_url":    "",
 		"brand_color": "",
 	}
@@ -29,13 +26,7 @@ func shareProps(r *web.Request) (inertia.Props, error) {
 	if tenancy.ScopeOf(r) != module.Tenant {
 		return props, nil
 	}
-	site, err := Get(r, KeySiteName, "")
-	if err != nil {
-		return props, nil
-	}
-	if site = strings.TrimSpace(site); site != "" {
-		props["name"] = site
-	}
+	props["name"] = SiteName(r)
 	props["logo_url"] = LogoURL(r)
 	if tz, err := Get(r, KeyDefaultTz, ""); err == nil && tz != "" {
 		props["default_timezone"] = tz

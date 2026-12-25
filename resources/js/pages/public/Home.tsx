@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,6 @@ export default function Home() {
 
     return (
         <SiteShell className="flex flex-col items-center justify-center text-center">
-            <Head title={t('Home')} />
             <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
                 {t('Welcome to {name}', { name })}
             </h1>

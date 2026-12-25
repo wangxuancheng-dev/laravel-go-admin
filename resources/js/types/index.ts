@@ -70,6 +70,8 @@ export type SharedProps = {
     unread_notifications?: number;
     auth: SharedAuth;
     member_auth?: SharedMemberAuth;
+    /** Whether the public /articles page has anything to read. */
+    articles_page?: boolean;
     /** Whether the public /support page leads anywhere. */
     support_page?: boolean;
     impersonating?: Impersonating | null;

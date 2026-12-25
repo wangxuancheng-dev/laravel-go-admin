@@ -28,6 +28,7 @@ const Feature = "articles"
 
 var Module = module.Module{
 	Name:     "articles",
+	Share:    shareProps,
 	Features: []module.Feature{{Slug: Feature, Name: "Articles", Tiers: []string{"free", "pro", "enterprise"}}},
 	APIScopes: []module.APIScope{
 		{Name: "articles:read", Permissions: []string{"articles.view"}},
@@ -51,6 +52,8 @@ var Module = module.Module{
 		},
 		Routes:        routes,
 		API:           apiRoutes,
+		Public:        publicRoutes,
+		Sitemap:       sitemap,
 		WebhookEvents: []string{Created{}.WebhookEvent(), Updated{}.WebhookEvent(), Deleted{}.WebhookEvent()},
 	},
 	Demo: demo,

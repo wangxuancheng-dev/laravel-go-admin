@@ -41,7 +41,7 @@ func TestEachConsolesPrefixOpensItsDashboard(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	client.NewBrowser().Get("/admin").AssertRedirect("/login")
 	client.ActingAs(&admin).Get("/admin").AssertRedirect("/admin/dashboard")
-	client.ActingAs(&admin).Get("/articles").AssertNotFound()
+	client.ActingAs(&admin).Get("/users").AssertNotFound()
 }
 
 func TestVisitorsPagesAreOutsideTheConsoles(t *testing.T) {

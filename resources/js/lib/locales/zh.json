@@ -644,6 +644,8 @@
     "Support email": "支持邮箱",
     "Default timezone": "默认时区",
     "Default language": "默认语言",
+    "Let search engines list visitor pages": "允许搜索引擎收录访客页面",
+    "Sign-in, payment and account pages are never listed.": "登录、支付和会员页面始终不收录。",
     "Used for group chat alerts, and for email to people who have not signed in yet.": "用于群聊提醒，以及发给尚未登录过的用户的邮件。",
     "View settings": "查看设置",
     "Manage settings": "管理设置",

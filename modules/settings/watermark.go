@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"go.laravel.com/config"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -66,10 +65,7 @@ func (wm Watermark) StampText(ctx context.Context) string {
 	if text := strings.TrimSpace(wm.Text); text != "" {
 		return text
 	}
-	if site, err := Get(ctx, KeySiteName, ""); err == nil && strings.TrimSpace(site) != "" {
-		return strings.TrimSpace(site)
-	}
-	return config.From(ctx).App.Name
+	return SiteName(ctx)
 }
 
 type WatermarkForm struct {

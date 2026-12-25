@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/authz"
+	"app/handlers/crawlers"
 	"app/handlers/impersonation"
 	"app/handlers/passwords"
 	"app/handlers/registrations"
@@ -28,10 +29,12 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	// Module OpenWeb: signed provider callbacks (web stack, outside IP allowlist).
 	module.MountOpenWeb(route)
-	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.RequirePurpose{Purpose: models.DomainPublic}, tenancy.ThrottlePerMinute(PublicPerMinute, "public")).
+	route.Middleware(tenancy.RequireScope{Scope: module.Tenant}, tenancy.RequirePurpose{Purpose: models.DomainPublic}, tenancy.ThrottlePerMinute(PublicPerMinute, "public"), appmw.SearchIndexing{}).
 		Group(module.MountPublic)
-	route.Middleware(tenancy.ThrottlePerMinute(PublicPerMinute, "public")).Group(func(route *routing.Router) {
+	route.Middleware(tenancy.ThrottlePerMinute(PublicPerMinute, "public"), appmw.SearchIndexing{}).Group(func(route *routing.Router) {
 		route.Get("/", welcome.Index).Name("home")
+		route.Get("/robots.txt", crawlers.Robots).Name("public.robots")
+		route.Get("/sitemap.xml", crawlers.Sitemap).Name("public.sitemap")
 		route.Middleware(tenancy.RequirePurpose{Purpose: models.DomainPublic}).Group(module.MountSharedPublic)
 	})
 

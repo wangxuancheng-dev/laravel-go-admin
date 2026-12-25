@@ -26,6 +26,7 @@ type Form struct {
 	DefaultLocale   string `json:"default_locale"`
 	LogoMediaID     *int64 `json:"logo_media_id"`
 	BrandColor      string `json:"brand_color"`
+	SearchIndexing  bool   `json:"search_indexing"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -40,17 +41,21 @@ func (f *Form) Rules() validation.Rules {
 }
 
 func (f *Form) values() map[string]string {
-	logo := ""
+	logo, indexing := "", "0"
+	if f.SearchIndexing {
+		indexing = "1"
+	}
 	if f.LogoMediaID != nil {
 		logo = strconv.FormatInt(*f.LogoMediaID, 10)
 	}
 	return map[string]string{
-		KeySiteName:      f.SiteName,
-		KeySupportEmail:  f.SupportEmail,
-		KeyDefaultTz:     f.DefaultTimezone,
-		KeyDefaultLocale: f.DefaultLocale,
-		KeyLogoMediaID:   logo,
-		KeyBrandColor:    f.BrandColor,
+		KeySiteName:       f.SiteName,
+		KeySupportEmail:   f.SupportEmail,
+		KeyDefaultTz:      f.DefaultTimezone,
+		KeyDefaultLocale:  f.DefaultLocale,
+		KeyLogoMediaID:    logo,
+		KeyBrandColor:     f.BrandColor,
+		KeySearchIndexing: indexing,
 	}
 }
 
@@ -120,9 +125,10 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		// The platform console has no media library, so no logo.
+		// The platform console has no media library, so no logo, and no visitors' pages.
 		values := form.values()
 		delete(values, KeyLogoMediaID)
+		delete(values, KeySearchIndexing)
 		if err := PutMany(r, values); err != nil {
 			return web.Fail(err)
 		}

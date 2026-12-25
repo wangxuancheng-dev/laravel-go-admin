@@ -23,6 +23,9 @@ const (
 	KeyLogoMediaID   = "logo_media_id"
 	// KeyBrandColor is one of BrandColors; empty is the neutral default.
 	KeyBrandColor = "brand_color"
+	// KeySearchIndexing is "1" once the workspace lets search engines list its
+	// pages for visitors.
+	KeySearchIndexing = "search_indexing"
 )
 
 // BrandColors are the accent presets the console offers. resources/css/app.css
@@ -33,12 +36,13 @@ var BrandColors = []string{"blue", "indigo", "violet", "emerald", "rose", "orang
 // as before it is first saved. Sections with their own forms (a plugin's, the
 // watermark) keep their keys out of it.
 var generalDefaults = map[string]string{
-	KeySiteName:      "",
-	KeySupportEmail:  "",
-	KeyDefaultTz:     "UTC",
-	KeyDefaultLocale: string(i18n.DefaultLocale),
-	KeyLogoMediaID:   "",
-	KeyBrandColor:    "",
+	KeySiteName:       "",
+	KeySupportEmail:   "",
+	KeyDefaultTz:      "UTC",
+	KeyDefaultLocale:  string(i18n.DefaultLocale),
+	KeyLogoMediaID:    "",
+	KeyBrandColor:     "",
+	KeySearchIndexing: "0",
 }
 
 // DefaultLocale is ctx's workspace language (KeyDefaultLocale), or

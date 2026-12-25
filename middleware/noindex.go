@@ -1,6 +1,10 @@
 package middleware
 
-import "go.laravel.com/web"
+import (
+	"go.laravel.com/web"
+
+	"app/modules/settings"
+)
 
 // NoIndex keeps the consoles, and visitors' payment and account pages, out of
 // search engines.
@@ -14,4 +18,15 @@ func (NoIndex) Handle(r *web.Request, next web.Next) *web.Response {
 		res.Header.Set("X-Robots-Tag", "noindex, nofollow")
 	}
 	return res
+}
+
+// SearchIndexing keeps visitors' pages out of search engines too, until their
+// workspace lets them be listed (settings.KeySearchIndexing).
+type SearchIndexing struct{}
+
+func (SearchIndexing) Handle(r *web.Request, next web.Next) *web.Response {
+	if settings.SearchIndexing(r) {
+		return next(r)
+	}
+	return NoIndex{}.Handle(r, next)
 }

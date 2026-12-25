@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -125,6 +126,9 @@ type Console struct {
 	// PublicAPI registers /api/public/v1 routes on the same terms. They need
 	// no token and don't count toward the plan's API quota. Tenant console only.
 	PublicAPI func(route *routing.Router)
+	// Sitemap lists the module's public pages for search engines, newest
+	// first; nothing while its feature is off. Tenant console only.
+	Sitemap func(ctx context.Context) ([]SitemapEntry, error)
 	// WebhookEvents names the outgoing webhook events the module publishes.
 	WebhookEvents []string
 	// Notifications are the notification event keys the module sends in this
@@ -415,6 +419,28 @@ func MountPublic(route *routing.Router) {
 			m.Tenant.Public(route)
 		}
 	}
+}
+
+// SitemapEntry is a public page, by its path on the visitors' host.
+type SitemapEntry struct {
+	Path      string
+	UpdatedAt time.Time
+}
+
+// Sitemap returns every module's public pages for ctx's tenant.
+func Sitemap(ctx context.Context) ([]SitemapEntry, error) {
+	var all []SitemapEntry
+	for _, m := range registered {
+		if m.Tenant.Sitemap == nil {
+			continue
+		}
+		entries, err := m.Tenant.Sitemap(ctx)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, entries...)
+	}
+	return all, nil
 }
 
 // MountChannels registers every module's broadcast channel authorizations.
