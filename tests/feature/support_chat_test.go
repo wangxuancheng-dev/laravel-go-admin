@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/broadcast"
 	"go.laravel.com/broadcasttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -105,6 +106,27 @@ func TestSupportTellsTheOtherSideSomeoneIsTyping(t *testing.T) {
 	})
 	broadcasts.AssertBroadcasted(func(e support.ChatTyping, b broadcasttest.Broadcast) bool {
 		return e.From == support.FromAgent && e.ConversationID == chat.ID
+	})
+}
+
+func TestSupportPushesChatChangesToTheVisitorAndTheDesk(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	broadcasts := broadcasttest.New(client)
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+	_, chat := visit(t, client, "Ann", "Hello")
+
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Hi"}}).AssertRedirect(desk(chat))
+	visitorChannel := "support.chats." + strconv.FormatInt(chat.ID, 10)
+	broadcasts.AssertBroadcasted(func(e support.ChatUpdated, b broadcasttest.Broadcast) bool {
+		var visitor, agents bool
+		for _, c := range e.Channels {
+			visitor = visitor || (c.Kind() == broadcast.PublicChannel && strings.HasSuffix(c.Name(), visitorChannel))
+			agents = agents || (c.Kind() == broadcast.PrivateChannel && strings.HasSuffix(c.Name(), "support.desk"))
+		}
+		return e.ConversationID == chat.ID && visitor && agents
 	})
 }
 
