@@ -19,6 +19,7 @@ This document describes what the admin ships with out of the box. It is not a pe
 | Security audit | Separate `security_logs` for login/logout/2FA/passkey/impersonation (default 365-day retention, configurable) |
 | Passwords | Strength rules on create/update; hashed at rest; optional HIBP breach check (`PASSWORD_BREACH_CHECK=hibp`) |
 | Production headers | `SecurityHeaders` middleware: `nosniff`, `SAMEORIGIN`, Referrer-Policy, Permissions-Policy; **HSTS + CSP** when `APP_ENV=production` |
+| Search engines | `NoIndex` middleware: `X-Robots-Tag: noindex, nofollow` on `/admin`, `/platform` and sign-in; visitors' pages can be indexed |
 | Trusted hosts | Custom tenant domains must be registered; unknown hosts 404 when tenancy is on |
 | Trusted proxies | `TRUSTED_PROXIES` (comma-separated CIDRs or `*`) so `r.IP()`, Secure cookies, and HTTPS URLs honour `X-Forwarded-*` only from those peers |
 | IP allowlist | Login security → IP allowlist (`ip_allowlist` plan feature). Empty list = open. With entries, console pages and `/api/v1` require a matching client IP/CIDR (403 otherwise). Visitor `/pay`, `/api/public/v1`, and provider notify callbacks stay outside the list |

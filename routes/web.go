@@ -35,7 +35,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Middleware(tenancy.RequirePurpose{Purpose: models.DomainPublic}).Group(module.MountSharedPublic)
 	})
 
-	route.Middleware(tenancy.RequirePurpose{Purpose: models.DomainConsole}, appmw.IPAllowlist{}).Group(func(route *routing.Router) {
+	route.Middleware(appmw.NoIndex{}, tenancy.RequirePurpose{Purpose: models.DomainConsole}, appmw.IPAllowlist{}).Group(func(route *routing.Router) {
 		route.Middleware(authz.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 			route.Get("/login", sessions.Create).Name("login")
 			route.Post("/login", sessions.Store)
