@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChartColumn, MessageSquareText, MessagesSquare, Settings } from 'lucide-react';
+import { ChartColumn, MessageSquareText, MessagesSquare, Settings, VolumeX } from 'lucide-react';
 import { useState } from 'react';
 
 import { type QuickReply } from '@/components/chat-reply';
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatDays } from '@/lib/chat-history';
 import { formatRelative, useLocale, useT } from '@/lib/i18n';
-import { useAlertPrefs, useMessageAlert } from '@/lib/chat-alerts';
+import { useAlertPrefs, useMessageAlert, useSoundBlocked } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase, useCan } from '@/lib/utils';
@@ -85,6 +85,7 @@ export default function SupportIndex({
     const alerts = (is_agent ? counts.awaiting : 0) + counts.queue;
     const [alertPrefs, setAlertPrefs] = useAlertPrefs();
     useMessageAlert(latest_ask, alertPrefs, t('Support'), t('A visitor sent a message.'));
+    const soundBlocked = useSoundBlocked(alertPrefs.sound);
 
     const tabs: [Tab, string, number | null][] = [
         ['mine', t('Mine'), counts.mine],
@@ -124,6 +125,12 @@ export default function SupportIndex({
         >
             {alerts > 0 ? <Head title={`(${alerts}) ${t('Support')}`} /> : null}
             <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
+            {soundBlocked ? (
+                <p className="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                    <VolumeX className="size-4 shrink-0" />
+                    {t('The browser is holding back alert sounds. Click anywhere on the page to allow them.')}
+                </p>
+            ) : null}
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <Tabs value={list.values.tab} onValueChange={(tab) => list.set({ tab })}>
                     <TabsList>

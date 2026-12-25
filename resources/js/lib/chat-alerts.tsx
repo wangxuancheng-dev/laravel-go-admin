@@ -61,21 +61,48 @@ export function useMessageAlert(latest: number, prefs: AlertPrefs, title: string
     }, [latest, prefs, title, body]);
 }
 
+// One context for the page: browsers start it suspended until the reader clicks or types, and resume it then.
+let audio: AudioContext | undefined;
+const sharedAudio = () => (audio ??= new AudioContext());
+
 function chime() {
     try {
-        const audio = new AudioContext();
-        const tone = audio.createOscillator();
-        const gain = audio.createGain();
+        const ctx = sharedAudio();
+        void ctx.resume().catch(() => undefined);
+        const tone = ctx.createOscillator();
+        const gain = ctx.createGain();
         tone.frequency.value = 880;
-        gain.gain.setValueAtTime(0.15, audio.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.4);
-        tone.connect(gain).connect(audio.destination);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        tone.connect(gain).connect(ctx.destination);
         tone.start();
-        tone.stop(audio.currentTime + 0.4);
-        tone.onended = () => void audio.close();
+        tone.stop(ctx.currentTime + 0.4);
     } catch {
-        // Browsers refuse sound before the page has been clicked; the title count still shows.
+        // No Web Audio; the title count still shows.
     }
+}
+
+/** Whether the browser is holding back sound until the reader first clicks or types on the page. */
+export function useSoundBlocked(enabled: boolean) {
+    const [blocked, setBlocked] = useState(false);
+    useEffect(() => {
+        if (!enabled || typeof AudioContext === 'undefined') return;
+        const ctx = sharedAudio();
+        const check = () => setBlocked(ctx.state !== 'running');
+        const unlock = () => void ctx.resume().then(check, check);
+        // Without a click, resume() just waits, so look at where it stands now too.
+        check();
+        unlock();
+        ctx.addEventListener('statechange', check);
+        window.addEventListener('pointerdown', unlock);
+        window.addEventListener('keydown', unlock);
+        return () => {
+            ctx.removeEventListener('statechange', check);
+            window.removeEventListener('pointerdown', unlock);
+            window.removeEventListener('keydown', unlock);
+        };
+    }, [enabled]);
+    return enabled && blocked;
 }
 
 /**

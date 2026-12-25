@@ -1646,5 +1646,6 @@
     "Sound": "提示音",
     "Desktop notifications": "桌面通知",
     "A visitor sent a message.": "访客发来新消息。",
-    "This browser blocks notifications for this site. Allow them in the browser's site settings.": "浏览器已禁止本站发送通知，请在浏览器的网站设置中允许。"
+    "This browser blocks notifications for this site. Allow them in the browser's site settings.": "浏览器已禁止本站发送通知，请在浏览器的网站设置中允许。",
+    "The browser is holding back alert sounds. Click anywhere on the page to allow them.": "提示音被浏览器拦截，请点击页面任意位置以允许播放声音。"
 }
