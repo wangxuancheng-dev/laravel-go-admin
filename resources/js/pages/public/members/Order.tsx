@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Check, ChevronLeft, Clock, MessageCircle } from 'lucide-react';
 
+import { CopyableSnippet } from '@/components/copy-button';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -65,7 +66,7 @@ export default function MemberOrder({ order }: { order: MemberOrder }) {
                     </div>
                     <dl className="divide-y divide-zinc-100 px-6 dark:divide-white/5">
                         <Detail label={t('Order number')}>
-                            <span className="font-mono text-xs">{order.number}</span>
+                            <CopyableSnippet value={order.number} />
                         </Detail>
                         <Detail label={t('Ordered at')}>{formatDateTime(order.created_at)}</Detail>
                         <Detail label={t('Paid at')}>{order.paid_at ? formatDateTime(order.paid_at) : '-'}</Detail>
@@ -89,7 +90,7 @@ export default function MemberOrder({ order }: { order: MemberOrder }) {
                     </SitePanel>
                     {support_page ? (
                         <Button asChild variant="outline" className="w-full">
-                            <a href={`/support?order=${encodeURIComponent(order.number)}`}>
+                            <a href="/support">
                                 <MessageCircle /> {t('Questions about this order?')}
                             </a>
                         </Button>

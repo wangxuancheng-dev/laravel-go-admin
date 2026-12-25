@@ -37,12 +37,6 @@ function fromPage() {
     return new URLSearchParams(window.location.search).get('from') ?? document.referrer;
 }
 
-/** The order a member asks about (`/support?order=…`), named in their message for them to finish; sending drops it from the URL. */
-function orderIn(url: string) {
-    const order = new URLSearchParams(url.split('?')[1]).get('order') ?? '';
-    return /^[\w-]{1,64}$/.test(order) ? order : '';
-}
-
 function browserLanguage() {
     const tag = typeof navigator === 'undefined' ? 'en' : navigator.language;
     const exact = languages.find((l) => l.value.toLowerCase() === tag.toLowerCase());
@@ -60,12 +54,9 @@ export default function Support({
     /** Visitors go to outside links, and every one of them is offline. */
     unavailable?: boolean;
 }) {
-    const { props, url } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
+    const { props } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
     const t = useT();
-    const order = orderIn(url);
-    const draft = order ? `${t('Order number')}: ${order}\n` : '';
-    // A question about an order starts a new chat when the last one ended.
-    const [fresh, setFresh] = useState(order !== '' && conversation?.status !== 'open');
+    const [fresh, setFresh] = useState(false);
     const member = props.member_auth?.member ?? null;
     usePollWhile(conversation?.status === 'open', ['conversation'], chatPollInterval);
     const title = props.name ? `${props.name} · ${t('Support')}` : t('Support');
@@ -87,7 +78,6 @@ export default function Support({
                         online={open}
                         className={frame}
                         onNew={() => setFresh(true)}
-                        draft={draft}
                     />
                 ) : (
                     <ChatWindow title={title} online={open} className={frame}>
@@ -105,7 +95,7 @@ export default function Support({
                                         </p>
                                     </div>
                                     {open ? null : <OfflineNotice />}
-                                    <StartForm member={member} draft={draft} onStarted={() => setFresh(false)} />
+                                    <StartForm member={member} onStarted={() => setFresh(false)} />
                                 </>
                             )}
                         </div>
@@ -117,13 +107,13 @@ export default function Support({
 }
 
 /** A signed-in member's name and email are theirs; the server takes them from the account. */
-function StartForm({ member, draft, onStarted }: { member: Member | null; draft: string; onStarted: () => void }) {
+function StartForm({ member, onStarted }: { member: Member | null; onStarted: () => void }) {
     const t = useT();
     const form = useForm({
         name: member?.name ?? '',
         email: member?.email ?? '',
         language: browserLanguage(),
-        body: draft,
+        body: '',
         page: fromPage(),
     });
 

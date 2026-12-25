@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeSwitcher } from '@/components/theme-switcher';
+import { Toaster } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -144,6 +145,7 @@ export function SiteShell({ children, className }: { children: ReactNode; classN
     const { name } = usePage<SharedProps>().props;
     return (
         <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+            <Toaster />
             <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/80">
                 <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4 sm:px-6">
                     <SiteBrand />

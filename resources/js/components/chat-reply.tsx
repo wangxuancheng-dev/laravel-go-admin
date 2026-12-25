@@ -44,7 +44,6 @@ export function ChatReply({
     onTyping,
     quote,
     onClearQuote,
-    draft = '',
 }: {
     url: string;
     disabled?: boolean;
@@ -55,12 +54,10 @@ export function ChatReply({
     /** The message the reply quotes, with a way to drop it. */
     quote?: Quoting | null;
     onClearQuote?: () => void;
-    /** What the box starts with, once. */
-    draft?: string;
 }) {
     const t = useT();
     const form = useForm<{ body: string; file: File | null; note: boolean }>({
-        body: draft,
+        body: '',
         file: null,
         note: notes === 'only',
     });
@@ -98,8 +95,7 @@ export function ChatReply({
             },
             onSuccess: () => {
                 onClearQuote?.();
-                // Not reset(), which would bring the draft back.
-                form.setData((data) => ({ ...data, body: '', file: null }));
+                form.reset('body', 'file');
                 if (picker.current) picker.current.value = '';
             },
         });
