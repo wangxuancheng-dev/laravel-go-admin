@@ -50,7 +50,6 @@ import (
 	"app/modules/gopay"
 	"app/modules/media"
 	"app/modules/members"
-	"app/modules/ocean"
 	"app/modules/oidc"
 	"app/modules/orders"
 	"app/modules/oss"
@@ -104,7 +103,6 @@ func init() {
 		stripe.Module,
 		wechatpay.Module,
 		alipay.Module,
-		ocean.Module,
 		gopay.Module,
 		sentry.Module,
 	)

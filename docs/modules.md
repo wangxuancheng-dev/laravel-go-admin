@@ -30,7 +30,7 @@ modules/
   stripe/               plugin module: Stripe Checkout / Portal / webhooks as a PaymentProvider
   wechatpay/            plugin module: WeChat Pay native / JSAPI / H5 collect as a PaymentProvider
   alipay/               plugin module: Alipay page / wap / QR collect as a PaymentProvider
-  ocean/                plugin module: Ocean / 海洋支付 collect + payout
+  ocean/                plugin module: Ocean / 海洋支付 collect + payout (reference for writing a payout channel; not installed)
 ```
 
 Platform and tenant each keep payment credentials and products. Platform grants products to a tenant (`tenant_payment_products`); the tenant enables collect methods in `collect_methods` (`source` = `platform` or `local`). Visitors list and pay via `/pay` and `/api/public/v1/payments/methods|collect` (collect only; channel payout stays internal for wallet/admin flows). Platform owns the bank-code catalogue (`payments.Banks`: VN and CNY lists for `/pay` selection). Channels that need a channel-specific code keep `MapBankCode` (Ocean maps `VN_*`; a CN payout driver maps `CN_*` when its API documents codes). Products with `requires_bank` require a catalogue pick; others may omit the bank or still choose from the list when the currency has one.

@@ -30,7 +30,7 @@ modules/
   stripe/               插件模块：Stripe Checkout / Portal / Webhook 作为 PaymentProvider
   wechatpay/            插件模块：微信支付 native / JSAPI / H5 收款作为 PaymentProvider
   alipay/               插件模块：支付宝 page / wap / QR 收款作为 PaymentProvider
-  ocean/                插件模块：Ocean / 海洋支付收款 + 代付
+  ocean/                插件模块：Ocean / 海洋支付收款 + 代付（编写打款渠道的参考，未安装）
 ```
 
 平台与租户各自保存支付凭证与产品。平台将产品授权给租户（`tenant_payment_products`）；租户在 `collect_methods` 中启用收款方式（`source` = `platform` 或 `local`）。访客经 `/pay` 与 `/api/public/v1/payments/methods|collect` 列出并支付（仅收款；渠道代付仍仅供钱包/管理端流程）。平台拥有银行代码目录（`payments.Banks`：供 `/pay` 选择的 VN 与 CNY 列表）。需要渠道专用代码的渠道保留 `MapBankCode`（Ocean 映射 `VN_*`；国内代付驱动在 API 有文档时对 `CN_*` 映射）。`requires_bank` 的产品须从目录中选择；其余可省略银行，或在币种有目录时仍可从列表选择。

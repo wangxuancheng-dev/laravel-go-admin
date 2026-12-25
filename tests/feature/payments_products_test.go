@@ -16,6 +16,7 @@ import (
 
 func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 	t.Parallel()
+	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
 
 	client.ActingAs(&admin).Get("/admin/payments/credentials").
@@ -23,31 +24,31 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 		AssertInertia("admin/payments/Credentials")
 
 	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
-		"name":     "Ocean USDT",
-		"provider": "ocean",
+		"name":     "Fake USDT",
+		"provider": fakePayProvider,
 		"currency": "USDT-TRC20",
 		"fields": map[string]string{
 			"merchant_sn": "M-TEST",
 			"api_secret":  "secret",
-			"gateway":     "https://ocean.test",
+			"gateway":     "https://pay.test",
 		},
 		"status": "active",
 	}).AssertRedirect("/admin/payments/credentials")
 
 	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
-		"name": "No secret", "provider": "ocean", "currency": "USDT-TRC20",
-		"fields": map[string]string{"merchant_sn": "M-TEST", "gateway": "https://ocean.test"},
+		"name": "No secret", "provider": fakePayProvider, "currency": "USDT-TRC20",
+		"fields": map[string]string{"merchant_sn": "M-TEST", "gateway": "https://pay.test"},
 	}).AssertInvalid("fields.api_secret")
 	client.ActingAs(&admin).PostJSON("/admin/payments/credentials", map[string]any{
-		"name": "Private gateway", "provider": "ocean", "currency": "USDT-TRC20",
+		"name": "Private gateway", "provider": fakePayProvider, "currency": "USDT-TRC20",
 		"fields": map[string]string{"merchant_sn": "M-TEST", "api_secret": "secret", "gateway": "http://169.254.169.254/"},
 	}).AssertInvalid("fields.gateway")
 
 	client.AssertDatabaseHas("payment_credentials", db.Values{
-		"name": "Ocean USDT", "provider": "ocean", "currency": "USDT-TRC20", "status": "active",
+		"name": "Fake USDT", "provider": fakePayProvider, "currency": "USDT-TRC20", "status": "active",
 	})
 
-	cred, err := model.Query[payments.Credential]().Where("name", "=", "Ocean USDT").First(client.Context())
+	cred, err := model.Query[payments.Credential]().Where("name", "=", "Fake USDT").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestAdminManagesPaymentCredentialsAndProducts(t *testing.T) {
 
 	form := url.Values{
 		"name":          {"USDT collect"},
-		"provider":      {"ocean"},
+		"provider":      {fakePayProvider},
 		"credential_id": {strconv.FormatInt(cred.ID, 10)},
 		"direction":     {"collect"},
 		"currency":      {"USDT-TRC20"},
@@ -98,12 +99,12 @@ func TestPaymentProductsFilter(t *testing.T) {
 	cred, _ := seedLocalCollectProduct(t, client)
 	prefix := "FilterProbe-" + strconv.FormatInt(cred.ID, 10)
 	active := payments.Product{
-		Name: prefix + "-active", Provider: "ocean", CredentialID: cred.ID,
+		Name: prefix + "-active", Provider: fakePayProvider, CredentialID: cred.ID,
 		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
 		ScopeUse: payments.ScopeBoth, AmountScale: 10000, Status: payments.ProductActive,
 	}
 	disabled := payments.Product{
-		Name: prefix + "-disabled", Provider: "ocean", CredentialID: cred.ID,
+		Name: prefix + "-disabled", Provider: fakePayProvider, CredentialID: cred.ID,
 		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
 		ScopeUse: payments.ScopeCollect, AmountScale: 10000, Status: payments.ProductDisabled,
 	}
@@ -247,15 +248,16 @@ func TestBanksPage(t *testing.T) {
 
 func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
 	t.Parallel()
+	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
 	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{
-		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://ocean.test",
+		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://pay.test",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cred := payments.Credential{
-		Name: "Ocean only", Provider: "ocean", Currency: "VND",
+		Name: "Fake only", Provider: fakePayProvider, Currency: "VND",
 		Config: sealed, Status: payments.CredentialActive,
 	}
 	if err := model.Create(client.Context(), &cred); err != nil {
@@ -285,21 +287,22 @@ func TestProductRejectsCredentialProviderMismatch(t *testing.T) {
 
 func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments.Credential, payments.Product) {
 	t.Helper()
+	registerFakePay()
 	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{
-		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://ocean.test",
+		"merchant_sn": "M-FAKE", "api_secret": "sekrit", "gateway": "https://pay.test",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cred := payments.Credential{
-		Name: "Ocean fake", Provider: "ocean", Currency: "VND",
+		Name: "Fake fake", Provider: fakePayProvider, Currency: "VND",
 		Config: sealed, Status: payments.CredentialActive,
 	}
 	if err := model.Create(client.Context(), &cred); err != nil {
 		t.Fatal(err)
 	}
 	product := payments.Product{
-		Name: "QR", Provider: "ocean", CredentialID: cred.ID,
+		Name: "QR", Provider: fakePayProvider, CredentialID: cred.ID,
 		Direction: payments.DirectionCollect, Currency: "VND", PayMethod: "QR",
 		ScopeUse: payments.ScopeBoth, AmountScale: 10000, Status: payments.ProductActive,
 	}
@@ -379,4 +382,25 @@ func TestVisitorCannotSetTheChannelFee(t *testing.T) {
 		"payment_id": {strconv.FormatInt(payment.ID, 10)}, "status": {payments.StatusPaid},
 	}).AssertOK()
 	client.AssertDatabaseHas("wallet_accounts", db.Values{"currency": "VND", "balance": 1000})
+}
+
+func TestProductsOfAChannelNoLongerInstalledAreNotOffered(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	product := enableFakePayCollectMethod(t, client)
+	methods := func() int {
+		t.Helper()
+		body := client.GetJSON("/api/public/v1/payments/methods").AssertOK().JSON[map[string]any]()
+		return len(body["methods"].([]any))
+	}
+	before := methods()
+	if err := model.Update(client.Context(), &product, db.Values{"provider": "removed"}); err != nil {
+		t.Fatal(err)
+	}
+	if after := methods(); after != before-1 {
+		t.Fatalf("%d methods offered, want %d", after, before-1)
+	}
+	client.PostJSON("/api/public/v1/payments/collect", map[string]any{
+		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
+	}).AssertUnprocessable()
 }

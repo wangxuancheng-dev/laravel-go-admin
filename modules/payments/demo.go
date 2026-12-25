@@ -6,28 +6,27 @@ import (
 	"go.laravel.com/model"
 )
 
-// SeedDemo fills one Ocean credential and VND collect/payout products when
-// the tables are empty. Placeholders must be replaced in Payments → Credentials.
+// SeedDemo fills one Alipay credential and a CNY collect product when the
+// tables are empty. Placeholders must be replaced in Payments → Credentials.
 func SeedDemo(ctx context.Context) error {
 	exists, err := model.Query[Credential]().Exists(ctx)
 	if err != nil || exists {
 		return err
 	}
 
-	cfg := CredentialConfig{
-		"merchant_sn": "DEMO_MERCHANT",
-		"api_secret":  "demo-secret-change-me",
-		"gateway":     "https://ocean.example.com",
-	}
-	sealed, err := SealConfig(ctx, cfg)
+	sealed, err := SealConfig(ctx, CredentialConfig{
+		"app_id":              "DEMO_APP",
+		"private_key":         "demo-key-change-me",
+		"platform_public_key": "demo-key-change-me",
+	})
 	if err != nil {
 		return err
 	}
 
 	cred := Credential{
-		Name:     "Ocean VN (demo)",
-		Provider: "ocean",
-		Currency: "VND",
+		Name:     "Alipay (demo)",
+		Provider: "alipay",
+		Currency: "CNY",
 		Config:   sealed,
 		Status:   CredentialActive,
 	}
@@ -36,30 +35,15 @@ func SeedDemo(ctx context.Context) error {
 	}
 
 	collect := Product{
-		Name: "VN QR collect", Provider: "ocean", CredentialID: cred.ID,
-		Direction: DirectionCollect, Currency: "VND", PayMethod: "QR",
-		ScopeUse: ScopeCollect, AmountScale: 10000, Status: ProductActive,
+		Name: "Alipay QR collect", Provider: "alipay", CredentialID: cred.ID,
+		Direction: DirectionCollect, Currency: "CNY", PayMethod: "qr",
+		ScopeUse: ScopeCollect, AmountScale: 100, Status: ProductActive,
 	}
 	if err := model.Create(ctx, &collect); err != nil {
 		return err
 	}
-	payout := Product{
-		Name: "VN bank payout", Provider: "ocean", CredentialID: cred.ID,
-		Direction: DirectionPayout, Currency: "VND", AccountType: "PERSONAL_BANK_ACCOUNT",
-		ScopeUse: ScopeCollect, AmountScale: 10000, RequiresBank: true, Status: ProductActive,
-	}
-	if err := model.Create(ctx, &payout); err != nil {
-		return err
-	}
-
-	if err := model.Create(ctx, &CollectMethod{
-		Source: CollectSourceLocal, SourceID: collect.ID,
-		Name: "Top up (VND QR)", Enabled: true, SortOrder: 10,
-	}); err != nil {
-		return err
-	}
 	return model.Create(ctx, &CollectMethod{
-		Source: CollectSourceLocal, SourceID: payout.ID,
-		Name: "Withdraw (VND)", Enabled: false, SortOrder: 20,
+		Source: CollectSourceLocal, SourceID: collect.ID,
+		Name: "Top up (Alipay)", Enabled: true, SortOrder: 10,
 	})
 }

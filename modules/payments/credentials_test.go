@@ -2,7 +2,10 @@ package payments
 
 import (
 	"strings"
+	"sync"
 	"testing"
+
+	"app/internal/module"
 )
 
 func TestValidateCredentialFieldsRejectsUnknownKeys(t *testing.T) {
@@ -15,11 +18,8 @@ func TestValidateCredentialFieldsRejectsUnknownKeys(t *testing.T) {
 
 func TestValidateCredentialFieldsRejectsPrivateGateways(t *testing.T) {
 	t.Parallel()
-	declared := ProviderCredentialFields("ocean")
-	if len(declared) == 0 {
-		t.Skip("ocean provider not registered in this test binary")
-	}
-	err := validateCredentialFields("ocean", map[string]string{
+	registerFieldsFake()
+	err := validateCredentialFields("fieldsfake", map[string]string{
 		"merchant_sn": "M1", "api_secret": "s", "gateway": "http://169.254.169.254/",
 	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "private") {
@@ -47,24 +47,33 @@ func TestPublicCredentialFieldsMasksSecrets(t *testing.T) {
 
 func TestValidateCredentialFieldsRequiredOnCreate(t *testing.T) {
 	t.Parallel()
-	declared := ProviderCredentialFields("ocean")
-	if len(declared) == 0 {
-		t.Skip("ocean provider not registered in this test binary")
-	}
-	err := validateCredentialFields("ocean", map[string]string{"merchant_sn": "M1", "gateway": "https://g"}, nil)
+	registerFieldsFake()
+	err := validateCredentialFields("fieldsfake", map[string]string{"merchant_sn": "M1", "gateway": "https://g"}, nil)
 	if err == nil {
 		t.Fatal("expected api_secret required")
 	}
-	err = validateCredentialFields("ocean", map[string]string{
+	err = validateCredentialFields("fieldsfake", map[string]string{
 		"merchant_sn": "M1", "api_secret": "s", "gateway": "https://g",
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = validateCredentialFields("ocean", map[string]string{
+	err = validateCredentialFields("fieldsfake", map[string]string{
 		"merchant_sn": "M1", "api_secret": "", "gateway": "https://g",
 	}, CredentialConfig{"api_secret": "kept"})
 	if err != nil {
 		t.Fatal(err)
 	}
 }
+
+// registerFieldsFake adds a channel with a required secret and a gateway.
+var registerFieldsFake = sync.OnceFunc(func() {
+	module.Register(module.Module{Name: "fieldsfake", PaymentProviders: []module.PaymentProvider{{
+		Name: "fieldsfake",
+		CredentialFields: []module.PaymentCredentialField{
+			{Key: "merchant_sn", Required: true},
+			{Key: "api_secret", Secret: true, Required: true},
+			{Key: "gateway", Required: true},
+		},
+	}}})
+})

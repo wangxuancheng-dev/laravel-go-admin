@@ -13,7 +13,8 @@ import (
 )
 
 // ErrProductUnavailable means the product can't take new payments now:
-// it or its credential is disabled, or it isn't offered here.
+// it or its credential is disabled, its channel isn't installed, or it isn't
+// offered here.
 var ErrProductUnavailable = errors.New("payments: product unavailable")
 
 // LoadProduct pulls an active product and its credential config.
@@ -24,6 +25,9 @@ func LoadProduct(ctx context.Context, id int64) (Product, Credential, Credential
 	}
 	if product.Status != ProductActive {
 		return Product{}, Credential{}, nil, fmt.Errorf("%w: product disabled", ErrProductUnavailable)
+	}
+	if module.PaymentProviderNamed(product.Provider) == nil {
+		return Product{}, Credential{}, nil, fmt.Errorf("%w: channel not installed", ErrProductUnavailable)
 	}
 	return product, cred, cfg, nil
 }

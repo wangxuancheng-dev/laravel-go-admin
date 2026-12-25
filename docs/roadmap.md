@@ -29,7 +29,7 @@
 - Telegram plugin: team and operators' chats under Settings; `TELEGRAM_API_URL` for a self-hosted Bot API server or relay
 - Group alerts by type: each alert carries its type (`Console.GroupAlerts`); Feishu / DingTalk / WeCom / Telegram / SMS route each type to its own destination or the default, for workspaces and operators (platform Settings); group alerts are queued
 - Shared payment core (`modules/payments`) with `Module.PaymentProviders`; Stripe extracted as `plugins/stripe` + `modules/stripe`; billing checkout/portal go through the core; `/payments/{provider}/notify` unified callback (legacy `/stripe/webhook` kept)
-- Ocean payment plugin (`plugins/ocean` + `modules/ocean`): collect, payout, query, balance, payout confirm; same independent shape as WeChat / Alipay / Stripe
+- Ocean payment plugin (`plugins/ocean` + `modules/ocean`): collect, payout, query, balance, payout confirm; same independent shape as WeChat / Alipay / Stripe (reference for writing a payout channel; not installed)
 - Payment credentials + products (platform and tenant), platform grants products to tenants (`tenant_payment_products`), tenant collect methods, platform bank codes (VN + CNY; Ocean maps `VN_*`; CN payout drivers add `CN_*` maps when needed); public `/pay` and `/api/public/v1/payments/*` for enabled methods
 
 - WeChat Pay and Alipay: collect, notify, query, refund; async refund notify (`payments.ApplyRefundUpdate`); statement download via `PaymentProvider.Reconcile` / `payments.Statement`

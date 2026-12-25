@@ -16,7 +16,7 @@
 | [stripe](../../plugins/stripe) | 支付 | 银行卡结账、门户、发票、税费 | 仅支付 → 凭证 |
 | [wechatpay](../../plugins/wechatpay) | 支付 | 微信支付收款、回调、退款、对账 | 仅支付 → 凭证 |
 | [alipay](../../plugins/alipay) | 支付 | 支付宝收款、回调、退款、对账 | 仅支付 → 凭证 |
-| [ocean](../../plugins/ocean) | 支付 | Ocean / 海洋支付收款、代付、查询、余额 | 仅支付 → 凭证 |
+| [ocean](../../plugins/ocean) | 支付 | Ocean / 海洋支付收款、代付、查询、余额（编写打款渠道的参考，未安装） | 仅支付 → 凭证 |
 | [gopay](../../plugins/gopay) | 支付工具包 | SDK 工具包（`github.com/go-pay/gopay`）：`paypal`、`apple` 等 | 仅支付 → 凭证 |
 | [oss](../../plugins/oss) | 存储 | 阿里云 OSS，S3 兼容磁盘 `oss` | 仅 env：`ALIYUN_OSS_*`（启动磁盘） |
 | [cos](../../plugins/cos) | 存储 | 腾讯云 COS，S3 兼容磁盘 `cos` | 仅 env：`TENCENT_COS_*`（启动磁盘） |

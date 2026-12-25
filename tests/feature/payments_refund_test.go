@@ -102,8 +102,9 @@ func paidPayment(t *testing.T, ctx context.Context, provider string, amount int6
 
 func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	t.Parallel()
+	registerFakePay()
 	client, admin := seeded(t, "admin@example.com")
-	p := paidPayment(t, client.Context(), "ocean", 100000)
+	p := paidPayment(t, client.Context(), fakePayProvider, 1000)
 	refundURL := fmt.Sprintf("/admin/payments/%d/refund", p.ID)
 
 	client.ActingAs(&admin).Get("/admin/payments").AssertOK().AssertInertia("admin/payments/Index").
@@ -113,12 +114,12 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 			props.Equals("payments.0.refund_on_api", false)
 		})
 
-	// 4 whole units of a 10-unit payment (ocean scales by 10000).
+	// 4 whole units of a 10-unit payment (fakepay scales by 100).
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{
 		"amount": 4, "reason": "late", "manual": true,
 	}).AssertRedirect("/admin/payments")
 	client.AssertDatabaseHas("payment_refunds", db.Values{
-		"payment_id": p.ID, "amount": int64(40000), "mode": "manual", "status": "succeeded", "reason": "late",
+		"payment_id": p.ID, "amount": int64(400), "mode": "manual", "status": "succeeded", "reason": "late",
 	})
 	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "paid"})
 
@@ -129,7 +130,7 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/admin/payments")
 	client.AssertDatabaseHas("payments", db.Values{"id": p.ID, "status": "refunded"})
 	got, err := payments.RefundedAmount(client.Context(), p.ID)
-	if err != nil || got != 100000 {
+	if err != nil || got != 1000 {
 		t.Fatalf("refunded %d, err %v", got, err)
 	}
 
@@ -143,11 +144,12 @@ func TestManualRefundsCanBePartialThenFinishThePayment(t *testing.T) {
 
 func TestChannelWithoutRefundAPIRefusesNonManualRefund(t *testing.T) {
 	t.Parallel()
+	registerFakePay()
 	client, _ := seeded(t, "admin@example.com")
-	p := paidPayment(t, client.Context(), "ocean", 50000)
+	p := paidPayment(t, client.Context(), fakePayProvider, 500)
 
 	if _, err := payments.RefundPayment(client.Context(), payments.RefundInput{PaymentID: p.ID}); err == nil {
-		t.Fatal("ocean has no refund API, want an error")
+		t.Fatal("fakepay has no refund API, want an error")
 	}
 	n, _ := model.Query[payments.Refund]().Count(client.Context())
 	if n != 0 {

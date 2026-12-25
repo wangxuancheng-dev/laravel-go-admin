@@ -47,7 +47,7 @@ func TestAPaidCollectCreditsTheWalletOnceAndTheFeeDebitsIt(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
 	p := payment(t, ctx, payments.Payment{
-		Provider: "ocean", Source: "order", SourceID: "1", Amount: 1000000, Currency: "vnd",
+		Provider: "alipay", Source: "order", SourceID: "1", Amount: 1000000, Currency: "vnd",
 		Metadata: `{"fee":"20000"}`,
 	})
 
@@ -65,7 +65,7 @@ func TestBillingPaymentsAreNotTheWorkspacesMoney(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
-	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "billing", SourceID: "pro", Amount: 50000, Currency: "vnd"})
+	p := payment(t, ctx, payments.Payment{Provider: "alipay", Source: "billing", SourceID: "pro", Amount: 50000, Currency: "vnd"})
 
 	events.Publish(ctx, payments.Paid{Payment: p})
 
@@ -76,10 +76,10 @@ func TestAFinishedPayoutAndARefundDebitTheWallet(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
-	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "2", Amount: 1000000, Currency: "vnd"})
+	p := payment(t, ctx, payments.Payment{Provider: "alipay", Source: "order", SourceID: "2", Amount: 1000000, Currency: "vnd"})
 	events.Publish(ctx, payments.Paid{Payment: p})
 	payout := payments.Payout{
-		ID: 7, Provider: "ocean", Source: "withdrawal", SourceID: "9",
+		ID: 7, Provider: "alipay", Source: "withdrawal", SourceID: "9",
 		Amount: 300000, AmountScale: p.AmountScale, Currency: "vnd",
 	}
 
@@ -97,7 +97,7 @@ func TestARefundIsRecordedAfterTheMoneyWasWithdrawn(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
-	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "2", Amount: 1000, Currency: "vnd"})
+	p := payment(t, ctx, payments.Payment{Provider: "alipay", Source: "order", SourceID: "2", Amount: 1000, Currency: "vnd"})
 	events.Publish(ctx, payments.Paid{Payment: p})
 	if _, err := wallet.Debit(ctx, wallet.Posting{Currency: "VND", Scale: p.AmountScale, Amount: 900, Key: "spent"}); err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	payout := payments.Payout{
-		ID: payoutID, Provider: "ocean", Source: "wallet_withdrawal",
+		ID: payoutID, Provider: "alipay", Source: "wallet_withdrawal",
 		SourceID: fmt.Sprint(row.ID), Amount: 40000, Currency: "VND",
 		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID),
 	}
@@ -242,7 +242,7 @@ func TestPlatformPayoutEventDebitsMetadataTenant(t *testing.T) {
 	}
 
 	events.Publish(tenancy.Platform(client.Context()), payments.PayoutSucceedEvent{Payout: payments.Payout{
-		ID: 73, Provider: "ocean", Source: "order", SourceID: "8",
+		ID: 73, Provider: "alipay", Source: "order", SourceID: "8",
 		Amount: 30000, AmountScale: 1, Currency: "VND",
 		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID),
 	}})
@@ -330,7 +330,7 @@ func TestWalletPageShowsBalancesForPeopleWithAccess(t *testing.T) {
 	t.Parallel()
 	client, admin := tests.Seeded(t, "admin@example.com")
 	ctx := client.Context()
-	p := payment(t, ctx, payments.Payment{Provider: "ocean", Source: "order", SourceID: "3", Amount: 250000, Currency: "vnd"})
+	p := payment(t, ctx, payments.Payment{Provider: "alipay", Source: "order", SourceID: "3", Amount: 250000, Currency: "vnd"})
 	events.Publish(ctx, payments.Paid{Payment: p})
 
 	client.ActingAs(&admin).Get("/admin/wallet").AssertOK().AssertInertia("admin/wallet/Index").

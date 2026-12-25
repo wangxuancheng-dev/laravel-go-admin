@@ -29,7 +29,7 @@
 - Telegram 插件：设置中的团队与运营会话；`TELEGRAM_API_URL` 用于自托管 Bot API 或中继
 - 按类型群告警：每条告警带类型（`Console.GroupAlerts`）；飞书 / 钉钉 / 企业微信 / Telegram / SMS 将各类型路由到独立目的地或默认，面向工作区与运营（平台设置）；群告警排队发送
 - 共享支付核心（`modules/payments`）与 `Module.PaymentProviders`；Stripe 拆为 `plugins/stripe` + `modules/stripe`；账单结账/门户走核心；统一回调 `/payments/{provider}/notify`（保留旧 `/stripe/webhook`）
-- Ocean 支付插件（`plugins/ocean` + `modules/ocean`）：收款、代付、查询、余额、代付确认；与微信 / 支付宝 / Stripe 相同的独立形态
+- Ocean 支付插件（`plugins/ocean` + `modules/ocean`）：收款、代付、查询、余额、代付确认；与微信 / 支付宝 / Stripe 相同的独立形态（编写打款渠道的参考，未安装）
 - 支付凭证 + 产品（平台与租户），平台向租户授予产品（`tenant_payment_products`），租户收款方式，平台银行代码（VN + CNY；Ocean 映射 `VN_*`；国内代付驱动按需加 `CN_*` 映射）；对已启用方式的公开 `/pay` 与 `/api/public/v1/payments/*`
 
 - 微信支付与支付宝：收款、回调、查询、退款；异步退款通知（`payments.ApplyRefundUpdate`）；对账单经 `PaymentProvider.Reconcile` / `payments.Statement` 下载

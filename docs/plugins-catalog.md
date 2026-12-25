@@ -16,7 +16,7 @@ Where each knob belongs (platform vs tenant vs env): [plugins.md — Where its s
 | [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | Payments → Credentials only |
 | [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | Payments → Credentials only |
 | [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | Payments → Credentials only |
-| [ocean](../plugins/ocean) | Payments | Ocean / 海洋支付 collect, payout, query, balance | Payments → Credentials only |
+| [ocean](../plugins/ocean) | Payments | Ocean / 海洋支付 collect, payout, query, balance (reference for writing a payout channel; not installed) | Payments → Credentials only |
 | [gopay](../plugins/gopay) | Payments kit | SDK kit (`github.com/go-pay/gopay`): providers `paypal`, `apple` | Payments → Credentials only |
 | [oss](../plugins/oss) | Storage | Aliyun OSS as an S3-compatible disk `oss` | Env only: `ALIYUN_OSS_*` (boot disk) |
 | [cos](../plugins/cos) | Storage | Tencent COS as an S3-compatible disk `cos` | Env only: `TENCENT_COS_*` (boot disk) |

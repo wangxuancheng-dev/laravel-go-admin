@@ -142,7 +142,7 @@ type PaymentCredentialField struct {
 type PaymentProvider struct {
 	Name         string
 	Capabilities []string
-	// AmountScale converts major units to the channel's minor unit (ocean=10000).
+	// AmountScale converts major units to the channel's minor unit (fen=100).
 	// Zero means 1 (no scaling).
 	AmountScale int64
 	// CatalogPriced marks a channel that charges a price it keeps itself

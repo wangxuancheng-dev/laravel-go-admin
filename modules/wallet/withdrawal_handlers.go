@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"slices"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -11,6 +12,7 @@ import (
 
 	"app/authz"
 	"app/internal/i18n"
+	"app/internal/module"
 	"app/internal/queryutil"
 	"app/internal/tenancy"
 	"app/modules/payments"
@@ -111,6 +113,10 @@ func WithdrawalIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	products = slices.DeleteFunc(products, func(p payments.Product) bool {
+		provider := module.PaymentProviderNamed(p.Provider)
+		return provider == nil || provider.Payout == nil
+	})
 	return inertia.Render("platform/wallet/Withdrawals", inertia.Props{
 		"items":           page.WithQueryString(),
 		"q":               strings.TrimSpace(q.Q),

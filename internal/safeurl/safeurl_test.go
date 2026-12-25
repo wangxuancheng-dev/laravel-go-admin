@@ -69,7 +69,7 @@ func TestCheckHTTPRejectsSharedAddressSpace(t *testing.T) {
 }
 
 func TestCheckHTTPHostAllowsUnresolvedPublicHostnames(t *testing.T) {
-	if err := safeurl.CheckHTTPHost("https://ocean.test/api"); err != nil {
+	if err := safeurl.CheckHTTPHost("https://pay.test/api"); err != nil {
 		t.Fatal(err)
 	}
 }

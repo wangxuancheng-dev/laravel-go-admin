@@ -31,6 +31,11 @@ func registerFakePay() {
 			PaymentProviders: []module.PaymentProvider{{
 				Name:        fakePayProvider,
 				AmountScale: 100,
+				CredentialFields: []module.PaymentCredentialField{
+					{Key: "merchant_sn", Label: "Merchant", Required: true},
+					{Key: "api_secret", Label: "Secret", Secret: true, Required: true},
+					{Key: "gateway", Label: "Gateway", Required: true},
+				},
 				Checkout: func(_ context.Context, req module.PaymentCheckout) (module.PaymentCheckoutResult, error) {
 					fakePayMu.Lock()
 					fakePayCheckouts[req.ID] = req
