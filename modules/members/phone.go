@@ -277,7 +277,9 @@ func AccountPhoneUpdate(r *web.Request) *web.Response {
 		return res
 	}
 	now := date.Now(r)
-	if err := model.Update(r, m, db.Values{"phone": phone, "phone_verified_at": now}); err != nil {
+	if err := model.Update(r, m, db.Values{"phone": phone, "phone_verified_at": now}); db.IsUniqueViolation(err) {
+		return i18n.Invalid(r, "phone", "That phone number is already in use.")
+	} else if err != nil {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Your phone number is now :phone.", "phone", phone)

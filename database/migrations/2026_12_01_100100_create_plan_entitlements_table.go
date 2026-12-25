@@ -17,6 +17,5 @@ func createPlanEntitlementsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("plan", "feature")
-		table.Index("plan")
 	})
 }

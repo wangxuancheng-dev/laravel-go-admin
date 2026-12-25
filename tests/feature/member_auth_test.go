@@ -337,3 +337,20 @@ func TestMemberAPIUpdateKeepsOwnEmail(t *testing.T) {
 		"name": "Fran Lee", "email": "fran@members.test",
 	})
 }
+
+// Two requests can both pass validation, so the database has the last word.
+func TestMemberEmailIsUniqueInTheDatabase(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	add := func(email string) error {
+		return model.Create(client.Context(), &members.Member{Name: "Kim", Email: email, Status: members.StatusActive})
+	}
+	for _, email := range []string{"", "", "kim@members.test"} {
+		if err := add(email); err != nil {
+			t.Fatalf("%q: %v", email, err)
+		}
+	}
+	if err := add("kim@members.test"); !db.IsUniqueViolation(err) {
+		t.Errorf("a second member took the email: %v", err)
+	}
+}

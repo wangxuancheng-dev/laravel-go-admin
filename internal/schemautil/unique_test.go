@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/db"
 )
 
-func TestCreateUniqueAmongActive(t *testing.T) {
+func TestCreateUniqueWhere(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
@@ -31,13 +31,13 @@ func TestCreateUniqueAmongActive(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		got := createUniqueAmongActive(tc.dialect, "users_email_unique", "users", "email")
+		got := createUniqueWhere(tc.dialect, "users_email_unique", "users", "deleted_at is null", "email")
 		if got != tc.want {
 			t.Fatalf("%s:\n got %s\nwant %s", tc.dialect, got, tc.want)
 		}
 	}
 
-	composite := createUniqueAmongActive(db.MySQL, "users_provider_provider_id_unique", "users", "provider", "provider_id")
+	composite := createUniqueWhere(db.MySQL, "users_provider_provider_id_unique", "users", "deleted_at is null", "provider", "provider_id")
 	wantComposite := "create unique index users_provider_provider_id_unique on users ((case when deleted_at is null then provider end), (case when deleted_at is null then provider_id end))"
 	if composite != wantComposite {
 		t.Fatalf("composite:\n got %s\nwant %s", composite, wantComposite)

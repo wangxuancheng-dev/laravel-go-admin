@@ -19,24 +19,29 @@ func Unique(ctx context.Context, name, table string, columns ...string) error {
 }
 
 // UniqueAmongActive creates a unique index that ignores soft-deleted rows.
-// Postgres and SQLite use a partial index; MySQL and MariaDB use a functional
-// unique index that is NULL when deleted_at is set (NULLs don't conflict).
 func UniqueAmongActive(ctx context.Context, name, table string, columns ...string) error {
-	_, err := db.Exec(ctx, createUniqueAmongActive(db.From(ctx).Dialect(), name, table, columns...))
+	return UniqueWhere(ctx, name, table, "deleted_at is null", columns...)
+}
+
+// UniqueWhere creates a unique index over the rows that meet condition, which
+// is SQL. Postgres and SQLite use a partial index; MySQL and MariaDB use a
+// functional unique index that is NULL for the others (NULLs don't conflict).
+func UniqueWhere(ctx context.Context, name, table, condition string, columns ...string) error {
+	_, err := db.Exec(ctx, createUniqueWhere(db.From(ctx).Dialect(), name, table, condition, columns...))
 	return err
 }
 
-func createUniqueAmongActive(dialect db.Dialect, name, table string, columns ...string) string {
+func createUniqueWhere(dialect db.Dialect, name, table, condition string, columns ...string) string {
 	switch dialect {
 	case db.Postgres, db.SQLite:
 		return fmt.Sprintf(
-			"create unique index %s on %s (%s) where deleted_at is null",
-			name, table, strings.Join(columns, ", "),
+			"create unique index %s on %s (%s) where %s",
+			name, table, strings.Join(columns, ", "), condition,
 		)
 	case db.MySQL, db.MariaDB:
 		parts := make([]string, len(columns))
 		for i, column := range columns {
-			parts[i] = fmt.Sprintf("(case when deleted_at is null then %s end)", column)
+			parts[i] = fmt.Sprintf("(case when %s then %s end)", condition, column)
 		}
 		return fmt.Sprintf("create unique index %s on %s (%s)", name, table, strings.Join(parts, ", "))
 	default:

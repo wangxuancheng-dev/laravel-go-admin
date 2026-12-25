@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"app/internal/quota"
 )
@@ -41,7 +43,16 @@ func create(ctx context.Context, form *Form) (Member, error) {
 		}
 		return model.Create(ctx, &row)
 	})
-	return row, err
+	return row, refuseTaken(err)
+}
+
+// refuseTaken turns the database's refusal of an email that another request
+// saved since validation into the form error for it.
+func refuseTaken(err error) error {
+	if db.IsUniqueViolation(err) {
+		return &web.InputError{Fields: validation.Errors{{Field: "email", Messages: []string{emailTaken}}}}
+	}
+	return err
 }
 
 func assertMemberQuota(ctx context.Context) error {
@@ -90,7 +101,7 @@ func update(ctx context.Context, row *Member, form *Form) error {
 		values["phone_verified_at"] = nil
 	}
 	if err := model.Update(ctx, row, values); err != nil {
-		return err
+		return refuseTaken(err)
 	}
 	if form.Password != "" {
 		return revokeTokens(ctx, row.ID)
@@ -108,7 +119,7 @@ func register(ctx context.Context, name, email, password string) (Member, error)
 		Name: name, Email: email, Password: hashed, Status: StatusActive,
 	}
 	err = createWithinQuota(ctx, &row)
-	return row, err
+	return row, refuseTaken(err)
 }
 
 // createWithinQuota saves a new member unless the plan's limit is reached (errLimit).
@@ -165,8 +176,10 @@ func updateAccount(ctx context.Context, row *Member, name, password string) erro
 	return nil
 }
 
+const emailTaken = "That email is already in use."
+
 func emailUnique(ignoreID int64) model.UniqueRule[Member] {
-	unique := model.Unique[Member]().Message("That email is already in use.")
+	unique := model.Unique[Member]().Message(emailTaken)
 	if ignoreID > 0 {
 		return unique.Ignore(ignoreID)
 	}
