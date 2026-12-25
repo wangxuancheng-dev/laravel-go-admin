@@ -365,3 +365,31 @@ func TestSupportAgentsFileChatsUnderCategories(t *testing.T) {
 	as.Put(desk(ann)+"/tag", url.Values{"tag": {""}}).AssertRedirect(desk(ann))
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "tag": nil})
 }
+
+func TestSupportDeskAlertsOnEachVisitorMessage(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	agent := userWith(t, client, "agent@example.com")
+	ownSupport(t, as, []models.User{agent}, nil)
+	helper := client.ActingAs(&agent)
+	helper.Get("/support/chats").AssertOK()
+
+	latest := func(c *laraveltest.Client) int64 {
+		var id int64
+		c.Get("/support/chats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Where("latest_ask", func(v float64) bool { id = int64(v); return true }).Etc()
+		})
+		return id
+	}
+	visitor, _ := visit(t, client, "Ann", "Hello")
+	first := latest(helper)
+	visitor.Post("/support/messages", url.Values{"body": {"Still there?"}}).AssertRedirect("/support")
+	if again := latest(helper); first == 0 || again <= first {
+		t.Fatalf("the agent's alert id went %d → %d, want it to grow", first, again)
+	}
+	// Someone else's chat, once taken, doesn't alert an overseer.
+	if id := latest(as); id != 0 {
+		t.Fatalf("overseer alerted for another agent's chat: %d", id)
+	}
+}

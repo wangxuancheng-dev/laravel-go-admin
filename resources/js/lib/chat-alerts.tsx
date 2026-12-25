@@ -1,10 +1,7 @@
 import { useEchoPublic, useEcho } from '@laravel/echo-react';
-import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { requestJSON } from '@/lib/http';
-import { useT } from '@/lib/i18n';
 
 /** Chimes when count goes up, such as a new chat waiting or a new message in one. */
 export function useChime(count: number) {
@@ -15,34 +12,53 @@ export function useChime(count: number) {
     }, [count]);
 }
 
-const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
+export const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
 
-/** A desktop notice when count goes up while the page is in the background, once the reader allowed them. */
-export function useDesktopAlert(count: number, title: string, body: string) {
-    const last = useRef(count);
-    useEffect(() => {
-        if (count > last.current && document.hidden && canNotify() && Notification.permission === 'granted') {
-            const notice = new Notification(title, { body, tag: 'support-desk' });
-            notice.onclick = () => {
-                window.focus();
-                notice.close();
-            };
-        }
-        last.current = count;
-    }, [count, title, body]);
+/** How the desk alerts this browser's reader: a chime, and a desktop notice while the page is in the background. */
+export type AlertPrefs = { sound: boolean; desktop: boolean };
+
+const alertsKey = 'support.alerts';
+
+function storedAlerts(): AlertPrefs {
+    try {
+        return { sound: true, desktop: false, ...JSON.parse(window.localStorage.getItem(alertsKey) ?? '{}') };
+    } catch {
+        return { sound: true, desktop: false };
+    }
 }
 
-/** Asks for desktop notices; gone once the browser has the reader's answer. */
-export function DesktopAlertsButton() {
-    const t = useT();
-    const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'denied'));
-    if (permission !== 'default') return null;
-    return (
-        <Button variant="outline" onClick={() => void Notification.requestPermission().then(setPermission)}>
-            <Bell className="size-4" />
-            {t('Desktop alerts')}
-        </Button>
-    );
+/** The reader's alert choices, kept in this browser. */
+export function useAlertPrefs(): [AlertPrefs, (prefs: AlertPrefs) => void] {
+    const [prefs, setPrefs] = useState(storedAlerts);
+    return [
+        prefs,
+        (next) => {
+            setPrefs(next);
+            try {
+                window.localStorage.setItem(alertsKey, JSON.stringify(next));
+            } catch {
+                // Private mode / quota: the choice lasts until the page closes.
+            }
+        },
+    ];
+}
+
+/** Alerts each time `latest` (the id of the newest message to hear about) grows, as `prefs` allow. */
+export function useMessageAlert(latest: number, prefs: AlertPrefs, title: string, body: string) {
+    const last = useRef(latest);
+    useEffect(() => {
+        if (latest > last.current) {
+            if (prefs.sound) chime();
+            if (prefs.desktop && document.hidden && canNotify() && Notification.permission === 'granted') {
+                const notice = new Notification(title, { body, tag: 'support-desk' });
+                notice.onclick = () => {
+                    window.focus();
+                    notice.close();
+                };
+            }
+        }
+        last.current = latest;
+    }, [latest, prefs, title, body]);
 }
 
 function chime() {

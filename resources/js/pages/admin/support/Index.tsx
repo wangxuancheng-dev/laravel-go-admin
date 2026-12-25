@@ -13,12 +13,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatDays } from '@/lib/chat-history';
 import { formatRelative, useLocale, useT } from '@/lib/i18n';
-import { DesktopAlertsButton, useChime, useDesktopAlert } from '@/lib/chat-alerts';
+import { useAlertPrefs, useMessageAlert } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase, useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+import { AlertsMenu } from './AlertsMenu';
 import { ChatPanel, Initials } from './ChatPanel';
 import { isMember, statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
 import { QuickRepliesDialog } from './QuickRepliesDialog';
@@ -42,6 +43,8 @@ type Props = {
     can_manage: boolean;
     quick_replies: QuickReply[];
     tags: string[];
+    /** The newest visitor message in the chats this reader hears about. */
+    latest_ask: number;
 };
 
 export default function SupportIndex({
@@ -59,12 +62,17 @@ export default function SupportIndex({
     can_manage,
     quick_replies,
     tags,
+    latest_ask,
 }: Props) {
     const t = useT();
     const base = useBase();
     const can = useCan();
     const [managing, setManaging] = useState(false);
-    usePollWhile(true, ['conversations', 'previews', 'conversation', 'counts', 'agents'], chatPollInterval);
+    usePollWhile(
+        true,
+        ['conversations', 'previews', 'conversation', 'counts', 'agents', 'latest_ask'],
+        chatPollInterval,
+    );
     const list = useListQuery(`${base}/support/chats`, {
         tab: filter.tab,
         q: filter.q,
@@ -75,8 +83,8 @@ export default function SupportIndex({
     const suffix = query.size > 0 ? `?${query}` : '';
     // Agents hear about their own unanswered chats and the queue; overseers about the queue.
     const alerts = (is_agent ? counts.awaiting : 0) + counts.queue;
-    useChime(alerts);
-    useDesktopAlert(alerts, t('Support'), t('A chat is waiting for a reply.'));
+    const [alertPrefs, setAlertPrefs] = useAlertPrefs();
+    useMessageAlert(latest_ask, alertPrefs, t('Support'), t('A visitor sent a message.'));
 
     const tabs: [Tab, string, number | null][] = [
         ['mine', t('Mine'), counts.mine],
@@ -90,7 +98,7 @@ export default function SupportIndex({
             title={t('Support')}
             actions={
                 <div className="flex items-center gap-2">
-                    <DesktopAlertsButton />
+                    <AlertsMenu prefs={alertPrefs} onChange={setAlertPrefs} />
                     {is_agent ? <StatusPicker status={my_status} /> : null}
                     {can_manage ? (
                         <Button variant="outline" asChild>

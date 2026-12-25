@@ -335,6 +335,26 @@ func tabCounts(ctx context.Context) (map[string]int, error) {
 	return counts, err
 }
 
+// latestAsk is the id of the newest visitor message in the open chats the
+// reader hears about: the queue, and their own while they take chats. The
+// desk alerts each time it grows.
+func latestAsk(ctx context.Context, me int64, agent bool) (int64, error) {
+	chats := db.Table("support_conversations").Select("id").WhereEq("status", StatusOpen).
+		WhereGroup(func(q *db.Query) *db.Query {
+			q = q.WhereNull("agent_id")
+			if agent {
+				q = q.OrWhereEq("agent_id", me)
+			}
+			return q
+		})
+	ids, err := model.Query[Message]().WhereEq("sender", FromVisitor).WhereIn("conversation_id", chats).
+		OrderByDesc("id").Limit(1).Pluck[int64](ctx, "id")
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	return ids[0], nil
+}
+
 func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	me := authz.User(r)
 	if err := markOnline(r, me.ID); err != nil {
@@ -382,8 +402,14 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	isAgent := slices.Contains(s.Agents, me.ID)
+	latest, err := latestAsk(r, me.ID, isAgent)
+	if err != nil {
+		return web.Fail(err)
+	}
 	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
+		"latest_ask":    liveOn(latest, desk),
 		"previews":      liveOn(said, desk),
 		"quick_replies": replies,
 		"conversations": liveOn(list, desk),
@@ -393,7 +419,7 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"agents":        everyone,
 		"me":            me.ID,
 		"desk_channel":  desk.Name(),
-		"is_agent":      slices.Contains(s.Agents, me.ID),
+		"is_agent":      isAgent,
 		"my_status":     status,
 		"filter":        filter,
 		"can_manage":    authz.Can(r, replyPermission(r)),

@@ -1641,7 +1641,10 @@
     "Add category": "添加分类",
     "Any category": "全部分类",
     "Share": "占比",
-    "Desktop alerts": "桌面通知",
-    "A chat is waiting for a reply.": "有会话在等待回复。",
-    "Deletes support chats, with their messages and files, that ended longer ago than Settings keep them, on the platform and in each tenant.": "删除平台及各租户中结束时间超过设置保留天数的客服会话，连同消息和文件。"
+    "Deletes support chats, with their messages and files, that ended longer ago than Settings keep them, on the platform and in each tenant.": "删除平台及各租户中结束时间超过设置保留天数的客服会话，连同消息和文件。",
+    "Alerts": "提醒",
+    "Sound": "提示音",
+    "Desktop notifications": "桌面通知",
+    "A visitor sent a message.": "访客发来新消息。",
+    "This browser blocks notifications for this site. Allow them in the browser's site settings.": "浏览器已禁止本站发送通知，请在浏览器的网站设置中允许。"
 }
