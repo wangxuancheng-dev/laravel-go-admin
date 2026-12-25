@@ -380,11 +380,11 @@ func copyFile(from, to string) error {
 // dropPostgresTables empties the schema before a dump is replayed: the dump
 // only replaces its own tables, and one a later version added would stop that
 // version's migration from creating it again. Extensions keep theirs.
-const dropPostgresTables = `DO $$ DECLARE t record; BEGIN
-	FOR t IN SELECT c.oid::regclass AS name FROM pg_class c
+const dropPostgresTables = `DO $$ DECLARE t text; BEGIN
+	FOR t IN SELECT format('%I.%I', current_schema(), c.relname) FROM pg_class c
 		WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p')
 		AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
-	LOOP EXECUTE 'DROP TABLE IF EXISTS ' || t.name || ' CASCADE'; END LOOP;
+	LOOP EXECUTE 'DROP TABLE IF EXISTS ' || t || ' CASCADE'; END LOOP;
 END $$`
 
 // postgresTool runs pg_dump or psql against dsn, passing the password through
