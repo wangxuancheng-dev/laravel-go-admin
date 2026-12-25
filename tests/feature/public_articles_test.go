@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -112,6 +113,57 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 	acmeDomain(t, client, tenant, "admin.acme.example", models.DomainConsole)
 	guest.Get("http://admin.acme.example/sitemap.xml").AssertNotFound()
 	guest.Get("http://admin.acme.example/articles").AssertNotFound()
+}
+
+func TestWorkspacesPublishApart(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	acme := provisionAcme(t, client)
+	const betaURL = "http://beta.tenants.test"
+	client.ActingAs(&admin).Post(platformURL+"/platform/tenants", url.Values{
+		"code": {"beta"}, "name": {"Beta"},
+		"admin_name": {"Owner"}, "admin_email": {"owner@beta.test"}, "admin_password": {"BetaSecret1"},
+	})
+	beta := findTenant(t, client, "beta")
+	publish := func(tenant models.Tenant, title string, values map[string]string) *articles.Article {
+		t.Helper()
+		ctx, err := tenancy.Enter(client.Context(), tenant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := settings.PutMany(ctx, values); err != nil {
+			t.Fatal(err)
+		}
+		author, err := model.Query[models.User]().First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return create(t, ctx, &articles.Article{UserID: author.ID, Title: title, Published: true})
+	}
+	ours := publish(acme, "Acme news", map[string]string{
+		settings.KeySiteName: "Acme", settings.KeySiteDescription: "All about Acme.",
+		settings.KeyDefaultLocale: "zh", settings.KeySearchIndexing: "1",
+	})
+	theirs := publish(beta, "Beta news", map[string]string{settings.KeySiteName: "Beta"})
+	if ours.ID != theirs.ID {
+		t.Fatalf("ids %d and %d: the test needs one address on both hosts", ours.ID, theirs.ID)
+	}
+
+	path := "/articles/" + id(ours.ID)
+	guest := client.NewBrowser()
+	guest.Get(acmeURL+path).AssertTitle("Acme news · Acme").AssertProp("locale", "zh").
+		AssertSee(`rel="canonical" href="` + acmeURL + path + `">`).AssertDontSee("Beta")
+	guest.Get(betaURL+path).AssertTitle("Beta news · Beta").AssertProp("locale", "en").
+		AssertSee(`rel="canonical" href="` + betaURL + path + `">`).AssertDontSee("Acme")
+
+	guest.Get(acmeURL + "/sitemap.xml").AssertOK().AssertSee("<loc>" + acmeURL + path + "</loc>").AssertDontSee(betaURL)
+	guest.Get(betaURL + "/sitemap.xml").AssertNotFound()
+	if got := guest.Get(acmeURL + path).Header.Get("X-Robots-Tag"); got != "" {
+		t.Errorf("acme: X-Robots-Tag = %q", got)
+	}
+	if got := guest.Get(betaURL + path).Header.Get("X-Robots-Tag"); got != "noindex, nofollow" {
+		t.Errorf("beta: X-Robots-Tag = %q", got)
+	}
 }
 
 func create[T any](t *testing.T, ctx context.Context, row *T) *T {
