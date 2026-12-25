@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { MessageSquareText, Paperclip, SendHorizontal, Smile, X } from 'lucide-react';
+import { MessageSquareText, Paperclip, RotateCw, SendHorizontal, Smile, X } from 'lucide-react';
 import {
     useEffect,
     useRef,
@@ -63,6 +63,8 @@ export function ChatReply({
     });
     const box = useRef<HTMLTextAreaElement>(null);
     const [dragging, setDragging] = useState(false);
+    // The message stays in the box when it doesn't go through, so trying again is one click.
+    const [failed, setFailed] = useState(false);
     const quoteId = quote?.id;
 
     useEffect(() => {
@@ -77,10 +79,20 @@ export function ChatReply({
     function submit(event?: FormEvent) {
         event?.preventDefault();
         if (empty || form.processing) return;
+        setFailed(false);
         form.transform((data) => ({ ...data, reply_to: quote?.id ?? 0 }));
         form.post(url, {
             preserveScroll: true,
             forceFormData: form.data.file !== null,
+            onNetworkError: () => {
+                setFailed(true);
+                return false;
+            },
+            onHttpException: (response) => {
+                if (response.status < 500) return;
+                setFailed(true);
+                return false;
+            },
             onSuccess: () => {
                 onClearQuote?.();
                 form.reset('body', 'file');
@@ -140,9 +152,11 @@ export function ChatReply({
                 className={cn(
                     'relative rounded-xl border bg-white shadow-xs transition-colors focus-within:border-zinc-400 dark:bg-zinc-950 dark:focus-within:border-zinc-600',
                     dragging && 'ring-2 ring-zinc-400 dark:ring-zinc-500',
-                    form.data.note
-                        ? 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/40'
-                        : 'border-zinc-200 dark:border-zinc-800',
+                    failed
+                        ? 'border-red-400 focus-within:border-red-400 dark:border-red-800 dark:focus-within:border-red-800'
+                        : form.data.note
+                          ? 'border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/40'
+                          : 'border-zinc-200 dark:border-zinc-800',
                 )}
             >
                 {matches.length > 0 ? (
@@ -289,6 +303,20 @@ export function ChatReply({
                     </Button>
                 </div>
             </div>
+            {failed ? (
+                <p className="mt-1.5 flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+                    {t('Not sent. Check your connection.')}
+                    <button
+                        type="button"
+                        onClick={() => submit()}
+                        disabled={form.processing}
+                        className="inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
+                    >
+                        <RotateCw className={cn('size-3', form.processing && 'animate-spin')} />
+                        {t('Try again')}
+                    </button>
+                </p>
+            ) : null}
             <FieldError message={form.errors.body ?? form.errors.file} />
         </form>
     );

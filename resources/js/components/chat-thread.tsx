@@ -114,6 +114,11 @@ export function ChatThread({
     const last = all.at(-1);
     const ownSide = (sender: string) => sender === mine || sender === 'note' || (mine === 'agent' && sender === 'bot');
     const lastOwn = all.findLast((m) => m.sender === mine);
+    // The dots last a few seconds past the other side's last keystroke; the message they were typing ends them.
+    const lastTheirs = all.findLast((m) => !ownSide(m.sender))?.id;
+    const [typingFrom, setTypingFrom] = useState({ typing, lastTheirs });
+    if (typingFrom.typing !== typing) setTypingFrom({ typing, lastTheirs });
+    const showTyping = typing && typingFrom.lastTheirs === lastTheirs;
     const unseen = awayAt === null ? 0 : all.filter((m) => m.id > awayAt && !ownSide(m.sender)).length;
 
     function toBottom() {
@@ -124,7 +129,7 @@ export function ChatThread({
     const follow = useEffectEvent(() => {
         if (awayAt === null || last?.sender === mine) toBottom();
     });
-    useLayoutEffect(() => follow(), [last?.id, typing]);
+    useLayoutEffect(() => follow(), [last?.id, showTyping]);
 
     // The box shrinks as the composer grows (a quote, a file); a reader at the bottom stays there.
     const keepBottom = useEffectEvent(() => {
@@ -303,7 +308,7 @@ export function ChatThread({
                             </Fragment>
                         );
                     })}
-                    {typing ? (
+                    {showTyping ? (
                         <div className="mt-4 flex w-fit items-center gap-1 rounded-2xl rounded-bl-md border border-zinc-200 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
                             <span className="sr-only">{t('Typing…')}</span>
                             {[0, 150, 300].map((delay) => (
