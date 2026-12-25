@@ -20,6 +20,8 @@ export type AccountMember = {
     created_at: string;
 };
 
+// Password fields here ask for new-password, the current one too: with any other value browsers
+// fill in a saved sign-in, and its email lands in the field above.
 function PanelForm({
     onSubmit,
     children,
@@ -84,6 +86,7 @@ export function EmailForm({ member }: { member: AccountMember }) {
                     id="new_email"
                     label={t('New email')}
                     type="email"
+                    autoComplete="off"
                     required
                     value={form.data.email}
                     onChange={(e) => form.setData('email', e.target.value)}
@@ -94,7 +97,7 @@ export function EmailForm({ member }: { member: AccountMember }) {
                     <PasswordField
                         id="email_current_password"
                         label={t('Current password')}
-                        autoComplete="current-password"
+                        autoComplete="new-password"
                         required
                         value={form.data.current_password}
                         onChange={(e) => form.setData('current_password', e.target.value)}
@@ -125,7 +128,7 @@ export function PasswordForm({ member }: { member: AccountMember }) {
                     <PasswordField
                         id="current_password"
                         label={t('Current password')}
-                        autoComplete="current-password"
+                        autoComplete="new-password"
                         required
                         value={form.data.current_password}
                         onChange={(e) => form.setData('current_password', e.target.value)}
