@@ -151,8 +151,10 @@ export default function SettingsEdit({
         }
     }
 
+    const workspaceLabel = brandingMedia ? t('Workspace') : t('Console');
     const jumps = [
         { id: 'settings-branding', label: t('Branding') },
+        { id: 'settings-workspace', label: workspaceLabel },
         ...(watermarkEnabled ? [{ id: 'settings-watermark', label: t('Image watermark') }] : []),
         ...sections.map((section) => ({
             id: moduleSectionId('settings', section.module),
@@ -294,9 +296,9 @@ export default function SettingsEdit({
                         </CardContent>
                     </Card>
 
-                    <Card>
+                    <Card id="settings-workspace">
                         <CardHeader>
-                            <CardTitle>{brandingMedia ? t('Workspace') : t('Console')}</CardTitle>
+                            <CardTitle>{workspaceLabel}</CardTitle>
                         </CardHeader>
                         <CardContent className="max-w-xl space-y-4">
                             <TextField
