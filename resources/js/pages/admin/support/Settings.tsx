@@ -62,11 +62,12 @@ export default function SupportSettingsPage({
         ai_key: '',
         hours: { ...support.hours, days: support.hours.days ?? [] },
     });
-    // The server forgets the key when the provider or its base URL changes.
+    // The server forgets the key when the provider, its base URL or Tencent's SecretId changes.
     const keySaved =
         hasKey &&
         form.data.ai_provider === support.ai_provider &&
-        (form.data.ai_provider !== 'openai_compatible' || form.data.ai_base_url === support.ai_base_url);
+        (form.data.ai_provider !== 'openai_compatible' || form.data.ai_base_url === support.ai_base_url) &&
+        (form.data.ai_provider !== 'tencent' || form.data.ai_key_id === support.ai_key_id);
 
     useEffect(() => {
         setHasKey(support.has_ai_key);

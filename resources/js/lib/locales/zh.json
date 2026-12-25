@@ -1630,5 +1630,8 @@
     "It is hidden from the chat, but agents can still see what it said.": "撤回后会话中不再显示，但客服仍可看到原话。",
     "Not sent. Check your connection.": "未发出，请检查网络。",
     "Try again": "重试",
-    "React": "表情回应"
+    "React": "表情回应",
+    "Translation provider": "翻译服务",
+    "Tencent Machine Translation": "腾讯机器翻译",
+    "A free API key ends in :fx and uses DeepL’s free API.": "以 :fx 结尾的是免费版密钥，会走 DeepL 免费接口。"
 }

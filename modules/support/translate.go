@@ -2,11 +2,9 @@ package support
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
-	"go.laravel.com/ai"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -45,19 +43,15 @@ func (j Translate) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	target, ok, err := translator(ctx)
+	translate, ok, err := translator(ctx)
 	if err != nil || !ok {
 		return err
 	}
-	res, err := ai.Prompt(m.Body).
-		Instructions(fmt.Sprintf(instructions, j.Language)).
-		Provider(target).
-		Timeout(time.Minute).
-		Run(ctx)
+	text, err := translate(ctx, m.Body, j.Language)
 	if err != nil {
 		return err
 	}
-	text := strings.TrimSpace(res.Text)
+	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil
 	}

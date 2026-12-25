@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -30,6 +31,9 @@ const (
 	keyLinks     = "support_links"
 	keyAIModel   = "support_ai_model"
 	keyAIBaseURL = "support_ai_base_url"
+	// keyAIKeyID is the key's ID where a service signs with a pair, such as
+	// Tencent's SecretId; the secret half is keyAIKey.
+	keyAIKeyID = "support_ai_key_id"
 	// keyAIKey holds the provider's API key encrypted with APP_KEY.
 	keyAIKey      = "support_ai_key"
 	keyAIProvider = "support_ai_provider"
@@ -78,9 +82,9 @@ const (
 // the server call any address, its own network included.
 func providers(ctx context.Context) []string {
 	if onPlatform(ctx) {
-		return []string{"anthropic", "openai", "gemini", ProviderCompatible}
+		return []string{"anthropic", "openai", "gemini", ProviderCompatible, ProviderDeepL, ProviderTencent}
 	}
-	return []string{"anthropic", "openai", "gemini"}
+	return []string{"anthropic", "openai", "gemini", ProviderDeepL, ProviderTencent}
 }
 
 // Link is an outside support page, such as a WeCom or WhatsApp chat link.
@@ -106,6 +110,7 @@ type Settings struct {
 	AIProvider  string  `json:"ai_provider"`
 	AIModel     string  `json:"ai_model"`
 	AIBaseURL   string  `json:"ai_base_url"`
+	AIKeyID     string  `json:"ai_key_id"`
 	HasAIKey    bool    `json:"has_ai_key"`
 	Agents      []int64 `json:"agents"`
 	Capacity    int     `json:"capacity"`
@@ -159,6 +164,7 @@ func storedSettings(ctx context.Context) (Settings, error) {
 		AIProvider: values[keyAIProvider],
 		AIModel:    values[keyAIModel],
 		AIBaseURL:  values[keyAIBaseURL],
+		AIKeyID:    values[keyAIKeyID],
 		HasAIKey:   values[keyAIKey] != "",
 		Agents:     []int64{},
 	}
@@ -205,28 +211,41 @@ func minutesOr(raw string, fallback int) int {
 func (s Settings) changes() map[string]any {
 	return map[string]any{
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
-		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
+		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, keyAIKeyID: s.AIKeyID, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
 		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyRecallMinutes: s.RecallMinutes, keyEditMinutes: s.EditMinutes,
 	}
 }
 
-// translator is the provider Settings name for translating, or ok false
-// while none is set.
-func translator(ctx context.Context) (target ai.ProviderTarget, ok bool, err error) {
+// translateFunc puts text into the language with BCP 47 tag language; ""
+// when the service doesn't translate into it.
+type translateFunc func(ctx context.Context, text, language string) (string, error)
+
+// translator translates with the service Settings name, or ok false while
+// none is set.
+func translator(ctx context.Context) (translate translateFunc, ok bool, err error) {
 	s, err := loadSettings(ctx)
 	if err != nil || s.AIProvider == "" {
-		return target, false, err
+		return nil, false, err
 	}
 	key := ""
 	if sealed, err := settings.Get(ctx, keyAIKey, ""); err != nil {
-		return target, false, err
+		return nil, false, err
 	} else if sealed != "" {
 		if key, err = crypt.DecryptString(ctx, sealed); err != nil {
-			return target, false, err
+			return nil, false, err
 		}
 	}
+	var target ai.ProviderTarget
 	switch s.AIProvider {
+	case ProviderDeepL:
+		return func(ctx context.Context, text, language string) (string, error) {
+			return deepl(ctx, key, text, language)
+		}, true, nil
+	case ProviderTencent:
+		return func(ctx context.Context, text, language string) (string, error) {
+			return tencent(ctx, s.AIKeyID, key, text, language)
+		}, true, nil
 	case "anthropic":
 		target = ai.Anthropic(key)
 	case "openai":
@@ -239,7 +258,13 @@ func translator(ctx context.Context) (target ai.ProviderTarget, ok bool, err err
 	if s.AIModel != "" {
 		target = target.WithModel(ai.ModelID(s.AIModel))
 	}
-	return target, true, nil
+	return func(ctx context.Context, text, language string) (string, error) {
+		res, err := ai.Prompt(text).Instructions(fmt.Sprintf(instructions, language)).Provider(target).Timeout(time.Minute).Run(ctx)
+		if err != nil {
+			return "", err
+		}
+		return res.Text, nil
+	}, true, nil
 }
 
 // SettingsForm leaves the saved API key alone when AIKey is empty, so the
@@ -251,6 +276,7 @@ type SettingsForm struct {
 	AIProvider      string  `json:"ai_provider"`
 	AIModel         string  `json:"ai_model"`
 	AIBaseURL       string  `json:"ai_base_url"`
+	AIKeyID         string  `json:"ai_key_id"`
 	AIKey           string  `json:"ai_key"`
 	Agents          []int64 `json:"agents"`
 	Capacity        int     `json:"capacity"`
@@ -272,6 +298,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.AIProvider, rule.Func(providerOffered)),
 		rule.Field(&f.AIModel, rule.Max(100)),
 		rule.Field(&f.AIBaseURL, rule.When(f.AIProvider == ProviderCompatible, rule.Required), rule.Max(500), rule.URL),
+		rule.Field(&f.AIKeyID, rule.When(f.AIProvider == ProviderTencent, rule.Required), rule.Max(100)),
 		rule.Field(&f.AIKey, rule.Max(500)),
 		rule.Field(&f.Agents, rule.Max(200), rule.Func(f.agentsAreStaff), rule.Func(f.withinPlan)),
 		rule.Field(&f.Capacity, rule.Min(0), rule.Max(100)),
@@ -350,13 +377,16 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyAIProvider:      f.AIProvider,
 		keyAIModel:         f.AIModel,
 		keyAIBaseURL:       f.AIBaseURL,
+		keyAIKeyID:         f.AIKeyID,
 	}
-	moved := f.AIProvider != before.AIProvider || (f.AIProvider == ProviderCompatible && f.AIBaseURL != before.AIBaseURL)
+	moved := f.AIProvider != before.AIProvider || (f.AIProvider == ProviderCompatible && f.AIBaseURL != before.AIBaseURL) ||
+		(f.AIProvider == ProviderTencent && f.AIKeyID != before.AIKeyID)
 	switch {
 	case f.AIProvider == "":
 		values[keyAIKey] = ""
 		values[keyAIModel] = ""
 		values[keyAIBaseURL] = ""
+		values[keyAIKeyID] = ""
 	case f.AIKey != "":
 		sealed, err := crypt.EncryptString(ctx, f.AIKey)
 		if err != nil {
@@ -380,7 +410,8 @@ func SettingsUpdate(r *web.Request) *web.Response {
 	}
 	// A self-hosted OpenAI-compatible server may take no key.
 	needsKey := form.AIProvider != "" && form.AIProvider != ProviderCompatible
-	if needsKey && form.AIKey == "" && (!before.HasAIKey || before.AIProvider != form.AIProvider) {
+	keyGone := !before.HasAIKey || before.AIProvider != form.AIProvider || (form.AIProvider == ProviderTencent && form.AIKeyID != before.AIKeyID)
+	if needsKey && form.AIKey == "" && keyGone {
 		return i18n.Invalid(r, "ai_key", "Enter the provider's API key.")
 	}
 	if err := saveSettings(r, &form, before); err != nil {

@@ -30,6 +30,7 @@ export type SupportSettings = {
     ai_provider: string;
     ai_model: string;
     ai_base_url: string;
+    ai_key_id: string;
     has_ai_key: boolean;
     agents: number[];
     capacity: number;
@@ -479,7 +480,7 @@ export function MessagesSection({ form, editable }: Props) {
     );
 }
 
-/** The AI provider that translates between the visitor's and the agent's languages. */
+/** The AI provider or translation service that translates between the visitor's and the agent's languages. */
 export function TranslationSection({
     form,
     editable,
@@ -487,11 +488,13 @@ export function TranslationSection({
     keySaved,
 }: Props & { providers: string[]; keySaved: boolean }) {
     const t = useT();
+    // Translation services take no model: they translate text alone.
+    const machine = form.data.ai_provider === 'deepl' || form.data.ai_provider === 'tencent';
     return (
         <Panel title={t('Translation')}>
             <SelectField
                 id="support_ai_provider"
-                label={t('AI provider')}
+                label={t('Translation provider')}
                 hint={t('Translates chats between the visitor’s and the agent’s languages.')}
                 disabled={!editable}
                 value={form.data.ai_provider}
@@ -503,6 +506,8 @@ export function TranslationSection({
                     { value: 'openai', label: 'OpenAI' },
                     { value: 'gemini', label: 'Google Gemini' },
                     { value: 'openai_compatible', label: t('OpenAI-compatible (DeepSeek, Qwen, …)') },
+                    { value: 'deepl', label: 'DeepL' },
+                    { value: 'tencent', label: t('Tencent Machine Translation') },
                 ].filter((o) => providers.includes(o.value))}
                 error={form.errors.ai_provider}
             />
@@ -519,21 +524,39 @@ export function TranslationSection({
                             error={form.errors.ai_base_url}
                         />
                     ) : null}
-                    <TextField
-                        id="support_ai_model"
-                        label={t('Model')}
-                        hint={t('Leave empty for the provider’s default model.')}
-                        disabled={!editable}
-                        value={form.data.ai_model}
-                        onChange={(e) => form.setData('ai_model', e.target.value)}
-                        error={form.errors.ai_model}
-                    />
+                    {machine ? null : (
+                        <TextField
+                            id="support_ai_model"
+                            label={t('Model')}
+                            hint={t('Leave empty for the provider’s default model.')}
+                            disabled={!editable}
+                            value={form.data.ai_model}
+                            onChange={(e) => form.setData('ai_model', e.target.value)}
+                            error={form.errors.ai_model}
+                        />
+                    )}
+                    {form.data.ai_provider === 'tencent' ? (
+                        <TextField
+                            id="support_ai_key_id"
+                            label="SecretId"
+                            disabled={!editable}
+                            value={form.data.ai_key_id}
+                            onChange={(e) => form.setData('ai_key_id', e.target.value)}
+                            error={form.errors.ai_key_id}
+                        />
+                    ) : null}
                     <PasswordField
                         id="support_ai_key"
-                        label={t('API key')}
+                        label={form.data.ai_provider === 'tencent' ? 'SecretKey' : t('API key')}
+                        hint={
+                            keySaved
+                                ? t('Set. Leave empty to keep it.')
+                                : form.data.ai_provider === 'deepl'
+                                  ? t('A free API key ends in :fx and uses DeepL’s free API.')
+                                  : undefined
+                        }
                         autoComplete="new-password"
                         saved={keySaved}
-                        hint={keySaved ? t('Set. Leave empty to keep it.') : undefined}
                         disabled={!editable}
                         value={form.data.ai_key}
                         onChange={(e) => form.setData('ai_key', e.target.value)}

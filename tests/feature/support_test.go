@@ -3,10 +3,12 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/aitest"
 	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -140,6 +142,58 @@ func TestSupportChatGoesToOnlineAgentsInTurnAndIsTranslated(t *testing.T) {
 	// The agent's reply goes back translated into the visitor's English.
 	helper.Post(chatPath(chat)+"/messages", url.Values{"body": {"马上处理"}}).AssertRedirect(deskPath(chat))
 	queued.AssertPushed(func(job queuetest.Job[support.Translate]) bool { return job.Job.Language == "en" })
+}
+
+func TestSupportTranslatesWithMachineTranslationServices(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", tenancyOn)
+	queued := queuetest.New(client, queuetest.Only(support.Translate{}))
+	services := httpclienttest.New(client).
+		Respond("api-free.deepl.com/v2/translate", httpclienttest.JSON(map[string]any{"translations": []map[string]string{{"text": "你好"}}})).
+		Respond("tmt.tencentcloudapi.com", httpclienttest.JSON(map[string]any{"Response": map[string]string{"TargetText": "您好"}}))
+	if _, err := db.Table("users").WhereEq("id", admin.ID).Update(client.Context(), db.Values{"locale": "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&admin)
+	agents := url.Values{"mode": {"own"}, "strategy": {"sequence"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)}}
+	with := func(extra url.Values) url.Values {
+		values := url.Values{}
+		for k, v := range agents {
+			values[k] = v
+		}
+		for k, v := range extra {
+			values[k] = v
+		}
+		return values
+	}
+	saveSupport(t, as, with(url.Values{"ai_provider": {support.ProviderDeepL}, "ai_key": {"deepl-key:fx"}}))
+	as.Get(platformURL + "/platform/support/chats").AssertOK()
+	startChat(client.NewBrowser(), "Ann", "en", "Hello")
+
+	var job support.Translate
+	queued.AssertPushed(func(j queuetest.Job[support.Translate]) bool {
+		job = j.Job
+		return j.Job.Language == "zh"
+	})
+	queuetest.Attempt(t, client.Context(), job).AssertSucceeded()
+	client.AssertDatabaseHas("support_translations", db.Values{"message_id": job.MessageID, "language": "zh", "body": "你好"})
+	services.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.Header.Get("Authorization") == "DeepL-Auth-Key deepl-key:fx" && strings.Contains(string(req.Body), `"target_lang":"ZH-HANS"`)
+	})
+
+	// Tencent signs with a SecretId and SecretKey pair.
+	as.Put(platformURL+"/platform/support/settings", with(url.Values{"ai_provider": {support.ProviderTencent}, "ai_key": {"secret"}})).
+		AssertInvalid("ai_key_id")
+	saveSupport(t, as, with(url.Values{"ai_provider": {support.ProviderTencent}, "ai_key_id": {"AKIDtest"}, "ai_key": {"secret"}}))
+	if _, err := model.Query[support.Translation]().WhereEq("message_id", job.MessageID).Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	queuetest.Attempt(t, client.Context(), job).AssertSucceeded()
+	client.AssertDatabaseHas("support_translations", db.Values{"message_id": job.MessageID, "language": "zh", "body": "您好"})
+	services.AssertSent(func(req *httpclienttest.Request) bool {
+		return strings.HasPrefix(req.Header.Get("Authorization"), "TC3-HMAC-SHA256 Credential=AKIDtest/") &&
+			req.Header.Get("X-TC-Action") == "TextTranslate" && strings.Contains(string(req.Body), `"Target":"zh"`)
+	})
 }
 
 func TestSupportChatWaitsWhenNoAgentIsOnlineAndCanBeHandedOver(t *testing.T) {
