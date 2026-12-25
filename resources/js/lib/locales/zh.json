@@ -1682,5 +1682,13 @@
     "We will email a link to the new address; the change takes effect once you open it.": "我们会向新邮箱发送确认链接，打开链接后才会生效。",
     "Welcome back. Sign in to see your orders and account.": "欢迎回来，登录后查看订单和账户。",
     "Welcome to {name}": "欢迎来到 {name}",
-    "Your orders, payments and support conversations, all in one place.": "订单、支付与客服会话，一站式查看。"
+    "Your orders, payments and support conversations, all in one place.": "订单、支付与客服会话，一站式查看。",
+    "Add phone number": "绑定手机号",
+    "Change phone number": "更换手机号",
+    "Have a phone?": "有手机号？",
+    "Phone number": "手机号",
+    "Resend": "重新发送",
+    "Send code": "获取验证码",
+    "Sign up with a text code": "用短信验证码注册",
+    "Signing in with a new number creates your account.": "未注册的手机号验证后将自动创建账户。"
 }

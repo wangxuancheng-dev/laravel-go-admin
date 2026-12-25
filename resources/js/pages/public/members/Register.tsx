@@ -25,6 +25,7 @@ type RegisterProps = SharedProps & {
     captcha_driver?: string;
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
+    phone_login?: boolean;
 };
 
 export default function MemberRegister() {
@@ -68,6 +69,12 @@ export default function MemberRegister() {
         >
             <Head title={t('Create account')} />
             <AuthNotice />
+            {props.phone_login ? (
+                <p className="mb-6 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-muted-foreground dark:bg-white/5">
+                    {t('Have a phone?')}{' '}
+                    <AuthLink href="/members/login?via=phone">{t('Sign up with a text code')}</AuthLink>
+                </p>
+            ) : null}
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField
                     id="name"

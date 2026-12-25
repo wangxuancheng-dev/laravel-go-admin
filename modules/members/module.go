@@ -54,6 +54,8 @@ func publicRoutes(route *routing.Router) {
 			route.Post("/members/forgot-password", ForgotStore).Name("public.members.password.email")
 			route.Get("/members/reset-password/{token}", ResetCreate).Name("public.members.password.reset")
 			route.Post("/members/reset-password", ResetStore).Name("public.members.password.update")
+			route.Post("/members/phone/code", PhoneCodeStore).Name("public.members.phone.code")
+			route.Post("/members/phone/login", PhoneLoginStore).Name("public.members.phone.login")
 		})
 		// Signed email link may be opened while logged out; still lands in a session after verify.
 		route.Get("/members/verify-email/{token}", VerifyEmail).Name("public.members.verification.verify")
@@ -66,6 +68,8 @@ func publicRoutes(route *routing.Router) {
 				route.Get("/members/account", AccountShow).Name("public.members.account")
 				route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
 				route.Put("/members/account/email", EmailUpdate).Name("public.members.email.update")
+				route.Post("/members/account/phone/code", AccountPhoneCodeStore).Name("public.members.account.phone.code")
+				route.Put("/members/account/phone", AccountPhoneUpdate).Name("public.members.account.phone.update")
 				route.Get("/members/orders", OrdersIndex).Name("public.members.orders")
 				route.Get("/members/orders/{number}", OrderShow).Name("public.members.orders.show")
 				route.Post("/members/orders", OrderStore).Name("public.members.orders.store")

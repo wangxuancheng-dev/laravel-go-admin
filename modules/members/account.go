@@ -39,8 +39,9 @@ func AccountShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("public/members/Account", inertia.Props{
-		"member": accountView(m),
-		"orders": recent,
+		"member":      accountView(m),
+		"orders":      recent,
+		"phone_login": phoneLoginEnabled(r),
 	})
 }
 

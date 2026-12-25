@@ -191,13 +191,15 @@ type Module struct {
 	// such as adding a storage disk: a package's Register can't, because
 	// the configuration is already final by then.
 	Configure func(cfg *config.Config, env *config.Env)
-	// GroupChannels, LoginProviders, WorkspaceMail, PlatformMail and
-	// PaymentProviders are hooks a plugin's module fills in; see hooks.go.
+	// GroupChannels, LoginProviders, WorkspaceMail, PlatformMail,
+	// PaymentProviders and PhoneCodes are hooks a plugin's module fills in;
+	// see hooks.go.
 	GroupChannels    []GroupChannel
 	LoginProviders   []LoginProvider
 	WorkspaceMail    WorkspaceMail
 	PlatformMail     PlatformMail
 	PaymentProviders []PaymentProvider
+	PhoneCodes       *PhoneCodes
 }
 
 func (m Module) console(scope Scope) Console {

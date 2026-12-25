@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 
 import { SitePanel } from './OrderParts';
+import { PhoneCodeForm } from './PhoneCodeForm';
 
 export type AccountMember = {
     id: number;
@@ -152,6 +153,23 @@ export function PasswordForm({ member }: { member: AccountMember }) {
                     />
                 </div>
             </PanelForm>
+        </SitePanel>
+    );
+}
+
+export function PhoneForm({ member }: { member: AccountMember }) {
+    const t = useT();
+    return (
+        <SitePanel title={member.phone_verified ? t('Change phone number') : t('Add phone number')}>
+            <div className="p-5">
+                <PhoneCodeForm
+                    codeUrl="/members/account/phone/code"
+                    submitUrl="/members/account/phone"
+                    method="put"
+                    submitLabel={t('Save')}
+                    busyLabel={t('Saving...')}
+                />
+            </div>
         </SitePanel>
     );
 }

@@ -21,6 +21,7 @@ import (
 
 func LoginCreate(r *web.Request) *web.Response {
 	props := inertia.Props(captcha.PageProps(r, services.From(r).Captcha()))
+	props["phone_login"] = phoneLoginEnabled(r)
 	return inertia.Render("public/members/Login", props)
 }
 

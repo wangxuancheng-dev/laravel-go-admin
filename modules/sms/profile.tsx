@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
-import { useCooldown } from './cooldown';
+import { useCooldown } from '@/lib/cooldown';
 
 type SmsPhone = { phone: string; has_phone: boolean; login: boolean };
 

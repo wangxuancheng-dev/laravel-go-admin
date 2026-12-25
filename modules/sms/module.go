@@ -36,6 +36,7 @@ var Module = module.Module{
 		Sections: []module.Section{loginSection, resetSection, profileSection, platformSettingsSection},
 	},
 	GroupChannels: []module.GroupChannel{alertChannel},
+	PhoneCodes:    phoneCodes,
 }
 
 func guestRoutes(route *routing.Router) {

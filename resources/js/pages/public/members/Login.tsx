@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
 import { AuthLink, SiteAuthShell } from '@/components/site-shell';
@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
+
+import { PhoneCodeForm, SignInMethod } from './PhoneCodeForm';
 
 type Form = {
     email: string;
@@ -23,6 +25,7 @@ type LoginProps = SharedProps & {
     captcha_driver?: string;
     captcha_site_key?: string;
     captcha_challenge?: AltchaChallenge;
+    phone_login?: boolean;
 };
 
 export default function MemberLogin() {
@@ -30,6 +33,9 @@ export default function MemberLogin() {
     const t = useT();
     const captchaRef = useRef<CaptchaWidgetHandle>(null);
     const solvingRef = useRef(false);
+    const [via, setVia] = useState(() =>
+        props.phone_login && new URLSearchParams(window.location.search).get('via') === 'phone' ? 'phone' : 'email',
+    );
     const form = useForm<Form>({
         email: '',
         password: '',
@@ -64,55 +70,71 @@ export default function MemberLogin() {
         >
             <Head title={t('Member sign in')} />
             <AuthNotice />
-            <form className="grid gap-4" onSubmit={submit} autoComplete="on">
-                <TextField
-                    id="email"
-                    label={t('Email')}
-                    type="email"
-                    autoComplete="username"
-                    required
-                    value={form.data.email}
-                    onChange={(e) => form.setData('email', e.target.value)}
-                    error={form.errors.email}
+            {props.phone_login ? <SignInMethod value={via} onChange={setVia} /> : null}
+            {via === 'phone' ? (
+                <PhoneCodeForm
+                    codeUrl="/members/phone/code"
+                    submitUrl="/members/phone/login"
+                    captcha={props}
+                    submitLabel={t('Sign in')}
+                    busyLabel={t('Signing in...')}
+                    footer={
+                        <p className="text-center text-xs text-muted-foreground">
+                            {t('Signing in with a new number creates your account.')}
+                        </p>
+                    }
                 />
-                <PasswordField
-                    id="password"
-                    label={t('Password')}
-                    autoComplete="current-password"
-                    required
-                    value={form.data.password}
-                    onChange={(e) => form.setData('password', e.target.value)}
-                    error={form.errors.password}
-                />
-                <Link
-                    href="/members/forgot-password"
-                    className="-mt-2 justify-self-end text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                    {t('Forgot password?')}
-                </Link>
-                <input
-                    type="text"
-                    name="website"
-                    value={form.data.website}
-                    onChange={(e) => form.setData('website', e.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    className="hidden"
-                    aria-hidden
-                />
-                {props.captcha_enabled ? (
-                    <CaptchaWidget
-                        ref={captchaRef}
-                        driver={props.captcha_driver}
-                        siteKey={props.captcha_site_key}
-                        challenge={props.captcha_challenge}
+            ) : (
+                <form className="grid gap-4" onSubmit={submit} autoComplete="on">
+                    <TextField
+                        id="email"
+                        label={t('Email')}
+                        type="email"
+                        autoComplete="username"
+                        required
+                        value={form.data.email}
+                        onChange={(e) => form.setData('email', e.target.value)}
+                        error={form.errors.email}
                     />
-                ) : null}
-                <FieldError message={form.errors.captcha_token} />
-                <Button type="submit" disabled={form.processing} className="w-full">
-                    {form.processing ? t('Signing in...') : t('Sign in')}
-                </Button>
-            </form>
+                    <PasswordField
+                        id="password"
+                        label={t('Password')}
+                        autoComplete="current-password"
+                        required
+                        value={form.data.password}
+                        onChange={(e) => form.setData('password', e.target.value)}
+                        error={form.errors.password}
+                    />
+                    <Link
+                        href="/members/forgot-password"
+                        className="-mt-2 justify-self-end text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                        {t('Forgot password?')}
+                    </Link>
+                    <input
+                        type="text"
+                        name="website"
+                        value={form.data.website}
+                        onChange={(e) => form.setData('website', e.target.value)}
+                        tabIndex={-1}
+                        autoComplete="off"
+                        className="hidden"
+                        aria-hidden
+                    />
+                    {props.captcha_enabled ? (
+                        <CaptchaWidget
+                            ref={captchaRef}
+                            driver={props.captcha_driver}
+                            siteKey={props.captcha_site_key}
+                            challenge={props.captcha_challenge}
+                        />
+                    ) : null}
+                    <FieldError message={form.errors.captcha_token} />
+                    <Button type="submit" disabled={form.processing} className="w-full">
+                        {form.processing ? t('Signing in...') : t('Sign in')}
+                    </Button>
+                </form>
+            )}
         </SiteAuthShell>
     );
 }

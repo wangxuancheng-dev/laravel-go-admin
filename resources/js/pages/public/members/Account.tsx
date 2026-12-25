@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { intlOf, useLocale, useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
-import { EmailForm, PasswordForm, ProfileForm, type AccountMember } from './AccountForms';
+import { EmailForm, PasswordForm, PhoneForm, ProfileForm, type AccountMember } from './AccountForms';
 import { OrderList, SitePanel, type MemberOrder } from './OrderParts';
 
 function Contact({ icon: Icon, value, verified }: { icon: typeof Mail; value: string; verified: boolean }) {
@@ -25,7 +25,15 @@ function Contact({ icon: Icon, value, verified }: { icon: typeof Mail; value: st
     );
 }
 
-export default function MemberAccount({ member, orders = [] }: { member: AccountMember; orders?: MemberOrder[] }) {
+export default function MemberAccount({
+    member,
+    orders = [],
+    phone_login = false,
+}: {
+    member: AccountMember;
+    orders?: MemberOrder[];
+    phone_login?: boolean;
+}) {
     const t = useT();
     const locale = useLocale();
     const { support_page } = usePage<SharedProps>().props;
@@ -69,6 +77,7 @@ export default function MemberAccount({ member, orders = [] }: { member: Account
                     </SitePanel>
                     <ProfileForm member={member} />
                     <EmailForm member={member} />
+                    {phone_login ? <PhoneForm member={member} /> : null}
                     <PasswordForm member={member} />
                 </div>
 

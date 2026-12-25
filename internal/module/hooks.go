@@ -96,6 +96,23 @@ type WorkspaceLogin struct {
 	User     func(r *web.Request) (*social.Profile, error)
 }
 
+// PhoneCodes texts one-time codes, so a feature can sign people in by phone
+// without naming the SMS plugin.
+type PhoneCodes struct {
+	// Ready reports whether the current workspace can text codes now.
+	Ready func(ctx context.Context) bool
+	// Normalize returns phone in E.164 form, or an error whose words reach
+	// people.
+	Normalize func(ctx context.Context, phone string) (string, error)
+	// Send texts phone a code for purpose, after the hook's own limits on
+	// how often a number and an address may ask; a non-nil response is the
+	// form error to answer with.
+	Send func(r *web.Request, purpose, phone string) *web.Response
+	// Check spends the code texted to phone for purpose: false when it is
+	// wrong or expired.
+	Check func(ctx context.Context, purpose, phone, code string) (bool, error)
+}
+
 // WorkspaceMail sends a workspace's email through a server of its own.
 // handled is false when the workspace has none (or its plan doesn't allow
 // one), and the platform's mailer sends the email instead.
@@ -437,6 +454,16 @@ func LoginProviderFor(provider string) *LoginProvider {
 	return nil
 }
 
+// PhoneTexter returns the installed phone code hook, or nil.
+func PhoneTexter() *PhoneCodes {
+	for _, m := range registered {
+		if m.PhoneCodes != nil {
+			return m.PhoneCodes
+		}
+	}
+	return nil
+}
+
 // WorkspaceMailer returns the installed workspace mail hook, or nil.
 func WorkspaceMailer() WorkspaceMail {
 	for _, m := range registered {
@@ -508,6 +535,9 @@ func checkHooks(m Module) {
 	}
 	if m.PlatformMail != nil && PlatformMailer() != nil {
 		panic(fmt.Sprintf("module: %q adds a second platform mailer", m.Name))
+	}
+	if m.PhoneCodes != nil && PhoneTexter() != nil {
+		panic(fmt.Sprintf("module: %q adds a second phone code sender", m.Name))
 	}
 	for _, hook := range m.LoginProviders {
 		for _, p := range hook.Providers {

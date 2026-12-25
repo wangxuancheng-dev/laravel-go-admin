@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
 
-import { useCooldown, type CaptchaProps } from './cooldown';
+import { useCooldown } from '@/lib/cooldown';
+
+import type { CaptchaProps } from './cooldown';
 
 export default function SmsPasswordReset({ captcha }: { captcha: CaptchaProps }) {
     const t = useT();
