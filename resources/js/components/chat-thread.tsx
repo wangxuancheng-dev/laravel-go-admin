@@ -1,8 +1,8 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, Copy, FileText, Pencil, Reply, Star, Undo2 } from 'lucide-react';
+import { ArrowDown, Copy, FileText, Pencil, Reply, Smile, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
-import { MessageMenu, type MessageAction } from '@/components/chat-message-menu';
+import { MessageMenu, reactionEmojis, type MessageAction } from '@/components/chat-message-menu';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useCopy } from '@/components/copy-button';
 import { FieldError } from '@/components/form-fields';
@@ -38,6 +38,8 @@ export type ChatMessage = {
     edited?: boolean;
     /** The agent who wrote it, shown to agents only. */
     user_id?: number;
+    /** Each emoji readers gave it, how many, and whether the reader did. */
+    reactions?: { emoji: string; count: number; mine: boolean }[];
     created_at: string;
 };
 
@@ -77,6 +79,7 @@ export function ChatThread({
     editUrl,
     editMinutes = 0,
     editsUrl,
+    reactUrl,
     className,
 }: {
     messages: ChatMessage[];
@@ -99,6 +102,8 @@ export function ChatThread({
     editMinutes?: number;
     /** Where an edited message's earlier words are listed, for readers who may see them. */
     editsUrl?: (message: ChatMessage) => string;
+    /** Where the reader gives a message their reaction, while they may. */
+    reactUrl?: (message: ChatMessage) => string | null;
     className?: string;
 }) {
     const t = useT();
@@ -167,6 +172,12 @@ export function ChatThread({
                 description: t('It is hidden from the chat, but agents can still see what it said.'),
                 confirmLabel: t('Recall'),
             }).then((yes) => yes && recall());
+    }
+
+    function reactFor(message: ChatMessage) {
+        const url = reactUrl?.(message);
+        if (!url) return undefined;
+        return (emoji: string) => router.post(url, { emoji }, { preserveScroll: true, preserveState: true });
     }
 
     function show(id: number) {
@@ -285,6 +296,7 @@ export function ChatThread({
                                                 : undefined
                                         }
                                         onRecall={recallFor(message)}
+                                        onReact={reactFor(message)}
                                         recallHint={
                                             mine === 'visitor'
                                                 ? t('Recall: hidden from the chat, agents can still see it')
@@ -357,6 +369,35 @@ function Linked({ text }: { text: string }) {
     );
 }
 
+function ReactPicker({ onReact }: { onReact: (emoji: string) => void }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <button type="button" aria-label={t('React')} title={t('React')} className={hoverAction}>
+                    <Smile className="size-3.5" />
+                </button>
+            </PopoverTrigger>
+            <PopoverContent className="flex w-auto gap-0.5 rounded-full p-1">
+                {reactionEmojis.map((emoji) => (
+                    <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                            setOpen(false);
+                            onReact(emoji);
+                        }}
+                        className="rounded-full p-1.5 text-lg leading-none transition-transform hover:scale-125 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                        {emoji}
+                    </button>
+                ))}
+            </PopoverContent>
+        </Popover>
+    );
+}
+
 // Touch screens never hover: there the same actions open on a long press (MessageMenu).
 const hoverAction =
     'shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 pointer-coarse:hidden transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
@@ -373,6 +414,7 @@ function Bubble({
     onShow,
     onQuote,
     onRecall,
+    onReact,
     recallHint,
     editUrl,
     editsUrl,
@@ -383,6 +425,7 @@ function Bubble({
     onShow: (id: number) => void;
     onQuote?: () => void;
     onRecall?: () => void;
+    onReact?: (emoji: string) => void;
     /** What recalling does, for the button's label. */
     recallHint: string;
     editUrl?: string;
@@ -452,6 +495,7 @@ function Bubble({
             <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
                 <MessageMenu
                     actions={actions}
+                    onReact={editing ? undefined : onReact}
                     align={own ? 'end' : 'start'}
                     className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}
                 >
@@ -484,6 +528,7 @@ function Bubble({
                         </div>
                     ) : null}
                 </MessageMenu>
+                {onReact ? <ReactPicker onReact={onReact} /> : null}
                 {onQuote ? (
                     <button
                         type="button"
@@ -518,6 +563,27 @@ function Bubble({
                     </button>
                 ) : null}
             </div>
+            {message.reactions?.length ? (
+                <div className="flex flex-wrap gap-1">
+                    {message.reactions.map((r) => (
+                        <button
+                            key={r.emoji}
+                            type="button"
+                            disabled={!onReact}
+                            onClick={() => onReact?.(r.emoji)}
+                            className={cn(
+                                'flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs leading-none tabular-nums disabled:cursor-default',
+                                r.mine
+                                    ? 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200'
+                                    : 'border-zinc-200 bg-white text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300',
+                            )}
+                        >
+                            <span>{r.emoji}</span>
+                            {r.count > 1 ? <span>{r.count}</span> : null}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
             {zoom ? (
                 <ImageLightbox
                     image={{ url: fileUrl(message.id), name: message.attachment_name ?? undefined }}

@@ -82,6 +82,7 @@ var Module = module.Module{
 			{Name: "2026_12_25_150000_add_recalled_at_to_support_messages_table", Run: addRecalledAtColumn},
 			{Name: "2026_12_25_160000_add_edited_at_to_support_messages_table", Run: addEditedAtColumn},
 			{Name: "2026_12_25_170000_create_support_message_edits_table", Run: createMessageEditsTable},
+			{Name: "2026_12_25_180000_create_support_message_reactions_table", Run: createMessageReactionsTable},
 		},
 		Routes:        tenantRoutes,
 		Notifications: []string{NotifyAssigned, NotifyMessage, NotifyReplied},
@@ -115,6 +116,7 @@ func tenantRoutes(route *routing.Router) {
 			route.Post("/help/messages", HelpMessageStore).Name("support.help.messages.store")
 			route.Put("/help/messages/{message}", HelpMessageUpdate).Name("support.help.messages.update")
 			route.Delete("/help/messages/{message}", HelpMessageDestroy).Name("support.help.messages.destroy")
+			route.Post("/help/messages/{message}/reactions", HelpMessageReactionStore).Name("support.help.messages.reactions.store")
 			route.Post("/help/rating", HelpRatingStore).Name("support.help.rating.store")
 		})
 	})
@@ -133,6 +135,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Get(path+"/support/chats/{conversation}/messages/{message}/edits", MessageEditIndex).Name(name + "support.chats.messages.edits.index")
 		route.Put(path+"/support/chats/{conversation}/messages/{message}", MessageUpdate).Name(name + "support.chats.messages.update")
 		route.Delete(path+"/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
+		route.Post(path+"/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
@@ -166,6 +169,7 @@ func publicRoutes(route *routing.Router) {
 		route.Post("/support/messages", VisitorMessageStore).Name("public.support.messages.store")
 		route.Put("/support/messages/{message}", VisitorMessageUpdate).Name("public.support.messages.update")
 		route.Delete("/support/messages/{message}", VisitorMessageDestroy).Name("public.support.messages.destroy")
+		route.Post("/support/messages/{message}/reactions", VisitorMessageReactionStore).Name("public.support.messages.reactions.store")
 		route.Post("/support/rating", VisitorRatingStore).Name("public.support.rating.store")
 	})
 }

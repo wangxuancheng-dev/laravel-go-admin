@@ -292,6 +292,45 @@ func TestSupportWritersRecallTheirOwnMessagesForTwoMinutes(t *testing.T) {
 		AssertFlash("error", "Messages can't be recalled.")
 }
 
+func TestSupportReadersReactToMessages(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, nil)
+	as.Get("/support/chats").AssertOK()
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Shipped today"}}).AssertRedirect(desk(chat))
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"VIP customer"}, "note": {"1"}}).AssertRedirect(desk(chat))
+	reply, err := model.Query[support.Message]().WhereEq("body", "Shipped today").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	note, err := model.Query[support.Message]().WhereEq("sender", support.FromNote).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(reply.ID, 10)
+
+	visitor.Post("/support/messages/"+id+"/reactions", url.Values{"emoji": {"💩"}}).AssertInvalid("emoji")
+	visitor.Post("/support/messages/"+id+"/reactions", url.Values{"emoji": {"👍"}}).AssertRedirect("/support")
+	as.Post(desk(chat)+"/messages/"+id+"/reactions", url.Values{"emoji": {"👍"}}).AssertRedirect(desk(chat))
+	visitor.GetJSON("/support/messages?q=Shipped").AssertOK().
+		AssertJSONPath("messages.0.reactions.0.emoji", "👍").
+		AssertJSONPath("messages.0.reactions.0.count", float64(2)).
+		AssertJSONPath("messages.0.reactions.0.mine", true)
+
+	// Picking another emoji replaces the reader's reaction; picking theirs again takes it back.
+	visitor.Post("/support/messages/"+id+"/reactions", url.Values{"emoji": {"❤️"}}).AssertRedirect("/support")
+	as.Post(desk(chat)+"/messages/"+id+"/reactions", url.Values{"emoji": {"👍"}}).AssertRedirect(desk(chat))
+	as.GetJSON(desk(chat)+"/messages?q=Shipped").AssertOK().
+		AssertJSONCount("messages.0.reactions", 1).
+		AssertJSONPath("messages.0.reactions.0.emoji", "❤️").
+		AssertJSONPath("messages.0.reactions.0.mine", false)
+
+	// Visitors never reach the agents' notes.
+	visitor.Post("/support/messages/"+strconv.FormatInt(note.ID, 10)+"/reactions", url.Values{"emoji": {"👍"}}).AssertNotFound()
+}
+
 func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")

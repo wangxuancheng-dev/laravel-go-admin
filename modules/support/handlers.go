@@ -28,11 +28,12 @@ type MessageView struct {
 	Translation string `json:"translation"`
 	// AttachmentName is set when the message carries an image, which the
 	// page loads from its own files route.
-	AttachmentName *string `json:"attachment_name"`
-	AttachmentType *string `json:"attachment_type"`
-	ReplyTo        *Quote  `json:"reply_to,omitempty"`
-	Recalled       bool    `json:"recalled"`
-	Edited         bool    `json:"edited"`
+	AttachmentName *string        `json:"attachment_name"`
+	AttachmentType *string        `json:"attachment_type"`
+	ReplyTo        *Quote         `json:"reply_to,omitempty"`
+	Reactions      []ReactionView `json:"reactions,omitempty"`
+	Recalled       bool           `json:"recalled"`
+	Edited         bool           `json:"edited"`
 	// UserID is the agent who wrote it, for agents only.
 	UserID    *int64    `json:"user_id,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -116,6 +117,14 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 	if err != nil {
 		return nil, false, err
 	}
+	reactor := visitorReactor
+	if notes {
+		reactor = agentReactor(authz.User(ctx).ID)
+	}
+	reactions, err := reactionsFor(ctx, messages, reactor)
+	if err != nil {
+		return nil, false, err
+	}
 	views := make([]MessageView, len(messages))
 	for i, m := range messages {
 		body := m.Body
@@ -132,6 +141,9 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 		}
 		if notes {
 			views[i].UserID = m.UserID
+		}
+		if m.RecalledAt == nil {
+			views[i].Reactions = reactions[m.ID]
 		}
 		if m.ReplyToID != nil {
 			if q, ok := quoted[*m.ReplyToID]; ok {

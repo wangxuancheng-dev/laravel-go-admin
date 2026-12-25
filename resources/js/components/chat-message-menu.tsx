@@ -9,6 +9,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
+// The server's reactionEmojis; it refuses any other.
+export const reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
 export type MessageAction = { label: string; icon: LucideIcon; onSelect: () => void; destructive?: boolean };
 
 const holdMs = 450;
@@ -19,11 +22,13 @@ const holdMs = 450;
  */
 export function MessageMenu({
     actions,
+    onReact,
     align,
     className,
     children,
 }: {
     actions: MessageAction[];
+    onReact?: (emoji: string) => void;
     align: 'start' | 'end';
     className?: string;
     children: ReactNode;
@@ -34,7 +39,7 @@ export function MessageMenu({
     const held = useRef(false);
 
     function show() {
-        if (actions.length > 0) setOpen(true);
+        if (actions.length > 0 || onReact) setOpen(true);
     }
 
     function release() {
@@ -76,6 +81,19 @@ export function MessageMenu({
                 </DropdownMenuTrigger>
             </div>
             <DropdownMenuContent align={align} onCloseAutoFocus={(event) => event.preventDefault()}>
+                {onReact ? (
+                    <div className="flex gap-0.5 border-b border-zinc-100 p-1 dark:border-zinc-800">
+                        {reactionEmojis.map((emoji) => (
+                            <DropdownMenuItem
+                                key={emoji}
+                                onSelect={() => onReact(emoji)}
+                                className="justify-center p-1.5 text-lg leading-none"
+                            >
+                                {emoji}
+                            </DropdownMenuItem>
+                        ))}
+                    </div>
+                ) : null}
                 {actions.map((action) => (
                     <DropdownMenuItem
                         key={action.label}

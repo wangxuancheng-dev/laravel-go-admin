@@ -103,6 +103,18 @@ func createMessageEditsTable(ctx context.Context) error {
 	})
 }
 
+func createMessageReactionsTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_message_reactions", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("message_id").References("support_messages").CascadeOnDelete()
+		table.String("reactor")
+		table.String("emoji")
+		table.Timestamps()
+
+		table.Unique("message_id", "reactor")
+	})
+}
+
 func createBlocksTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_blocks", func(table *schema.Blueprint) {
 		table.ID()
