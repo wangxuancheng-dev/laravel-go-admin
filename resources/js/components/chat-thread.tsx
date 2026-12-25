@@ -13,6 +13,7 @@ import { useFormatDateTime, useT } from '@/lib/i18n';
 import { ImageLightbox } from '@/components/image-lightbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { requestJSON } from '@/lib/http';
+import { linkParts } from '@/lib/linkify';
 import { cn } from '@/lib/utils';
 
 export type ChatMessage = {
@@ -337,6 +338,25 @@ export function ChatThread({
     );
 }
 
+/** Text with its web links clickable, opened in a new tab without telling the site where they came from. */
+function Linked({ text }: { text: string }) {
+    return linkParts(text).map((part, i) =>
+        part.href ? (
+            <a
+                key={i}
+                href={part.href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="break-all underline underline-offset-2"
+            >
+                {part.text}
+            </a>
+        ) : (
+            <Fragment key={i}>{part.text}</Fragment>
+        ),
+    );
+}
+
 // Touch screens never hover: there the same actions open on a long press (MessageMenu).
 const hoverAction =
     'shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 pointer-coarse:hidden transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
@@ -460,7 +480,7 @@ function Bubble({
                                       : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
                             )}
                         >
-                            {shown}
+                            <Linked text={shown} />
                         </div>
                     ) : null}
                 </MessageMenu>
