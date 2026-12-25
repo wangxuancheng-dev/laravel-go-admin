@@ -6,12 +6,19 @@ import (
 	"go.laravel.com/schema"
 )
 
+// ForeignID adds no index, and Postgres doesn't make one for a foreign key
+// either, so each key column a query or a cascade looks up gets its own.
+
 func createConversationsTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_conversations", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("visitor_name")
 		table.String("visitor_email")
 		table.String("visitor_language")
+		// Where the visitor wrote from, for the desk's visitor panel.
+		table.String("visitor_ip").Nullable()
+		table.Text("visitor_agent").Nullable()
+		table.Text("visitor_page").Nullable()
 		table.ForeignID("agent_id").Nullable().References("users").NullOnDelete()
 		// On the platform, a chat a tenant's user started from their console:
 		// the tenant, and the user's id in its database. In a tenant's database,
@@ -20,11 +27,24 @@ func createConversationsTable(ctx context.Context) error {
 		table.BigInteger("requester_id").Nullable()
 		table.String("status")
 		table.Timestamp("last_message_at").Nullable()
+		table.Timestamp("assigned_at").Nullable()
+		table.Timestamp("awaiting_since").Nullable()
+		table.Timestamp("first_response_at").Nullable()
+		table.Timestamp("closed_at").Nullable()
+		table.Timestamp("visitor_read_at").Nullable()
+		table.Timestamp("agent_read_at").Nullable()
+		table.Integer("rating").Nullable()
+		table.Text("rating_comment").Nullable()
+		table.Timestamp("rated_at").Nullable()
 		table.Timestamps()
 
+		// Open chats and history by latest message; an agent's own chats;
+		// a requester's chats; ended chats whose files are due to go; stats.
 		table.Index("status", "last_message_at")
-		table.Index("agent_id")
+		table.Index("agent_id", "status")
 		table.Index("tenant_id", "requester_id")
+		table.Index("status", "closed_at")
+		table.Index("created_at")
 	})
 }
 
@@ -35,9 +55,20 @@ func createMessagesTable(ctx context.Context) error {
 		table.String("sender")
 		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
 		table.Text("body")
+		// The earlier message of the chat this one quotes.
+		table.ForeignID("reply_to_id").Nullable().References("support_messages").NullOnDelete()
+		// A file on the private disk; its name is the sender's, its type
+		// detected from its bytes. The body may then be empty.
+		table.String("attachment_path").Nullable()
+		table.Text("attachment_name").Nullable()
+		table.String("attachment_type").Nullable()
+		table.Timestamp("edited_at").Nullable()
+		table.Timestamp("recalled_at").Nullable()
 		table.Timestamps()
 
 		table.Index("conversation_id", "id")
+		table.Index("user_id")
+		table.Index("reply_to_id")
 	})
 }
 
@@ -53,53 +84,16 @@ func createTranslationsTable(ctx context.Context) error {
 	})
 }
 
-// addAttachmentColumns lets a message carry an image, on the private disk;
-// its body may then be empty.
-func addAttachmentColumns(ctx context.Context) error {
-	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
-		table.String("attachment_path").Nullable()
-		table.String("attachment_name").Nullable()
-		table.String("attachment_type").Nullable()
-	})
-}
-
-func createQuickRepliesTable(ctx context.Context) error {
-	return schema.Create(ctx, "support_quick_replies", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("title")
-		table.Text("body")
-		table.Timestamps()
-	})
-}
-
-// addInsightColumns keeps what the desk shows about a chat and what stats
-// count: the visitor's rating, when an agent first answered and when it
-// ended, and where the visitor wrote from.
-// addReplyToColumn lets a message quote an earlier one of its chat.
-func addReplyToColumn(ctx context.Context) error {
-	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
-		table.ForeignID("reply_to_id").Nullable().References("support_messages").NullOnDelete()
-	})
-}
-
-func addRecalledAtColumn(ctx context.Context) error {
-	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
-		table.Timestamp("recalled_at").Nullable()
-	})
-}
-
-func addEditedAtColumn(ctx context.Context) error {
-	return schema.Alter(ctx, "support_messages", func(table *schema.Blueprint) {
-		table.Timestamp("edited_at").Nullable()
-	})
-}
-
+// createMessageEditsTable keeps the words a message had before each edit
+// and before a recall, for agents.
 func createMessageEditsTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_message_edits", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("message_id").References("support_messages").CascadeOnDelete()
 		table.Text("body")
 		table.Timestamps()
+
+		table.Index("message_id")
 	})
 }
 
@@ -115,6 +109,15 @@ func createMessageReactionsTable(ctx context.Context) error {
 	})
 }
 
+func createQuickRepliesTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_quick_replies", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("title")
+		table.Text("body")
+		table.Timestamps()
+	})
+}
+
 func createBlocksTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_blocks", func(table *schema.Blueprint) {
 		table.ID()
@@ -126,39 +129,5 @@ func createBlocksTable(ctx context.Context) error {
 
 		table.Index("visitor_ip")
 		table.Index("requester_id")
-	})
-}
-
-func addReadColumns(ctx context.Context) error {
-	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
-		table.Timestamp("visitor_read_at").Nullable()
-		table.Timestamp("agent_read_at").Nullable()
-	})
-}
-
-func addAssignedAtColumn(ctx context.Context) error {
-	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
-		table.Timestamp("assigned_at").Nullable()
-	})
-}
-
-func addAwaitingSinceColumn(ctx context.Context) error {
-	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
-		table.Timestamp("awaiting_since").Nullable()
-	})
-}
-
-func addInsightColumns(ctx context.Context) error {
-	return schema.Alter(ctx, "support_conversations", func(table *schema.Blueprint) {
-		table.Integer("rating").Nullable()
-		table.Text("rating_comment").Nullable()
-		table.Timestamp("rated_at").Nullable()
-		table.Timestamp("first_response_at").Nullable()
-		table.Timestamp("closed_at").Nullable()
-		table.String("visitor_ip").Nullable()
-		table.String("visitor_agent").Nullable()
-		table.String("visitor_page").Nullable()
-
-		table.Index("created_at")
 	})
 }
