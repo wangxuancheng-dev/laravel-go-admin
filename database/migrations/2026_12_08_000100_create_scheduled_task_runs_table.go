@@ -15,6 +15,7 @@ func createScheduledTaskRunsTable(ctx context.Context) error {
 		table.BigInteger("duration_ms").Default(0)
 		table.Boolean("success").Default(true)
 		table.Text("error").Nullable()
+		table.Text("output").Nullable()
 		table.String("trigger")
 		table.BigInteger("operator_id").Nullable()
 		table.Timestamps()

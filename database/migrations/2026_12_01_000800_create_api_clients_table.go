@@ -13,6 +13,7 @@ func createAPIClientsTable(ctx context.Context) error {
 		table.String("name")
 		table.String("key_hash").Unique()
 		table.String("scopes").Default("*")
+		table.String("allowed_ips").Length(1000).Default("")
 		table.Timestamp("last_used_at").Nullable()
 		table.Timestamps()
 	})

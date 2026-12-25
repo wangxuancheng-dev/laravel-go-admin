@@ -13,8 +13,10 @@ func createExportsTable(ctx context.Context) error {
 		table.String("kind")
 		table.String("status") // queued, running, ready, failed
 		table.String("path").Nullable()
-		table.String("error").Nullable()
+		table.Text("error").Nullable()
 		table.Integer("rows").Default(0)
+		table.Boolean("truncated").Default(false)
 		table.Timestamps()
+		table.Index("user_id", "id")
 	})
 }

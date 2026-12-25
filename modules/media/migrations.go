@@ -18,7 +18,7 @@ func createMediaFilesTable(ctx context.Context) error {
 		table.ForeignID("user_id").Constrained().CascadeOnDelete()
 		table.ForeignID("folder_id").Nullable().References("media_folders").NullOnDelete()
 		table.String("name")
-		table.String("alt").Default("")
+		table.String("alt").Length(500).Default("")
 		table.String("path")
 		table.String("mime")
 		table.BigInteger("size")

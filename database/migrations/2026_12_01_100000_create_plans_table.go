@@ -23,6 +23,7 @@ func createPlansTable(ctx context.Context) error {
 		table.BigInteger("pay_amount").Default(0)
 		table.String("pay_currency").Default("")
 		table.Integer("pay_days").Default(30)
+		table.String("pay_period_unit").Default("day")
 		table.Timestamps()
 	}); err != nil {
 		return err

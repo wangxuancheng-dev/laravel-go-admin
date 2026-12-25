@@ -14,5 +14,6 @@ func createRoleUserTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("role_id", "user_id")
+		table.Index("user_id")
 	})
 }

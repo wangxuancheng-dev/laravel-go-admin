@@ -15,8 +15,13 @@ func createNotificationsTable(ctx context.Context) error {
 		// each reader sees the notice in their own language.
 		table.Text("title")
 		table.Text("body")
+		table.String("href").Nullable()
 		table.Timestamp("read_at").Nullable()
 		table.Timestamps()
+		// A user's latest and unread notices; the daily prune by age.
+		table.Index("user_id", "id")
 		table.Index("user_id", "read_at")
+		table.Index("read_at")
+		table.Index("created_at")
 	})
 }

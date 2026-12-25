@@ -22,19 +22,12 @@ var tenant = []db.Migration{
 	{Name: "2026_12_01_001000_create_webhook_endpoints_table", Run: createWebhookEndpointsTable},
 	{Name: "2026_12_01_001100_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
 	{Name: "2026_12_01_001200_create_notifications_table", Run: createNotificationsTable},
-	{Name: "2026_12_08_180000_add_notification_href", Run: addNotificationHref},
 	{Name: "2026_12_01_001300_create_notification_preferences_table", Run: createNotificationPreferencesTable},
 	{Name: "2026_12_01_001400_create_exports_table", Run: createExportsTable},
 	{Name: "2026_12_01_001500_create_import_jobs_table", Run: createImportJobsTable},
 	{Name: "2026_12_01_001600_create_ip_allowlist_entries_table", Run: createIPAllowlistEntriesTable},
-	{Name: "2026_12_07_140000_rebuild_unique_among_active_indexes", Run: rebuildUniqueAmongActiveIndexes},
-	{Name: "2026_12_07_141000_users_email_unique_including_trashed", Run: usersEmailUniqueIncludingTrashed},
 	{Name: "2026_12_07_150000_create_departments_table", Run: createDepartmentsTable},
 	{Name: "2026_12_08_160000_create_tenant_identity_table", Run: createTenantIdentityTable},
-	{Name: "2026_12_13_100000_add_export_truncated", Run: addExportTruncated},
-	{Name: "2026_12_13_120000_add_user_display_preferences", Run: addUserDisplayPreferences},
-	{Name: "2026_12_13_130000_index_operation_logs_path", Run: indexOperationLogsPath},
-	{Name: "2026_12_14_100000_add_api_client_allowed_ips", Run: addAPIClientAllowedIPs},
 	{Name: "2026_12_14_120000_create_user_sessions_table", Run: createUserSessionsTable},
 	{Name: "2026_12_14_140000_create_known_devices_table", Run: createKnownDevicesTable},
 }
@@ -53,10 +46,7 @@ var platform = []db.Migration{
 	{Name: "2026_12_08_000100_create_scheduled_task_runs_table", Run: createScheduledTaskRunsTable},
 	{Name: "2026_12_08_100000_create_plan_addons_table", Run: createPlanAddonsTable},
 	{Name: "2026_12_08_100100_create_tenant_addons_table", Run: createTenantAddonsTable},
-	{Name: "2026_12_08_170000_add_plan_pay_period_unit", Run: addPlanPayPeriodUnit},
-	{Name: "2026_12_08_181000_add_scheduled_task_run_output", Run: addScheduledTaskRunOutput},
 	{Name: "2026_12_08_182000_create_scheduled_task_tenant_runs_table", Run: createScheduledTaskTenantRunsTable},
-	{Name: "2026_12_11_100000_add_tenant_domain_verification", Run: addTenantDomainVerification},
 }
 
 // Tenant is the schema of every tenant database, including registered modules' tables.

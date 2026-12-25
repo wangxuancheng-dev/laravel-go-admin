@@ -20,5 +20,6 @@ func createOperationLogsTable(ctx context.Context) error {
 
 		table.Index("user_id")
 		table.Index("created_at")
+		table.Index("path")
 	})
 }

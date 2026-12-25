@@ -14,5 +14,6 @@ func createPermissionRoleTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("permission_id", "role_id")
+		table.Index("role_id")
 	})
 }

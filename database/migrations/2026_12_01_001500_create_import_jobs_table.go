@@ -14,9 +14,10 @@ func createImportJobsTable(ctx context.Context) error {
 		table.String("status")
 		table.String("path").Nullable()
 		table.String("error_path").Nullable()
-		table.String("error").Nullable()
+		table.Text("error").Nullable()
 		table.Integer("rows").Default(0)
 		table.Integer("failed").Default(0)
 		table.Timestamps()
+		table.Index("user_id", "id")
 	})
 }

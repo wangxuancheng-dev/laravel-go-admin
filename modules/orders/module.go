@@ -39,7 +39,6 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_120000_create_orders_table", Run: createOrdersTable},
-			{Name: "2026_12_12_160000_add_member_id_to_orders_table", Run: addOrderMemberID},
 		},
 		Routes:        routes,
 		PublicAPI:     publicAPIRoutes,

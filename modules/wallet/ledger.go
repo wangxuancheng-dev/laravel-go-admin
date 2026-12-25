@@ -171,7 +171,7 @@ func createWalletTables(ctx context.Context) error {
 		table.BigInteger("amount")
 		table.BigInteger("balance_after").Default(0)
 		table.String("ref").Default("")
-		table.String("note").Default("")
+		table.String("note").Length(1000).Default("")
 		table.String("key")
 		table.Timestamp("created_at")
 

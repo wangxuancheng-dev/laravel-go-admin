@@ -36,8 +36,6 @@ var Module = module.Module{
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},
-			{Name: "2026_12_12_100000_add_password_to_members_table", Run: addMemberPassword},
-			{Name: "2026_12_12_170000_add_email_verified_at_to_members_table", Run: addMemberEmailVerifiedAt},
 		},
 		Routes: routes,
 		API:    apiRoutes,

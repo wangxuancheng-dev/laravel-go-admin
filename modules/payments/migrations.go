@@ -136,6 +136,5 @@ func createTenantPaymentProductsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("tenant_id", "payment_product_id")
-		table.Index("tenant_id")
 	})
 }

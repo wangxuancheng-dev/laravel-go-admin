@@ -22,5 +22,6 @@ func createKnownDevicesTable(ctx context.Context) error {
 	}
 	return schema.Alter(ctx, "user_sessions", func(table *schema.Blueprint) {
 		table.ForeignID("known_device_id").Nullable().Constrained().NullOnDelete()
+		table.Index("known_device_id")
 	})
 }

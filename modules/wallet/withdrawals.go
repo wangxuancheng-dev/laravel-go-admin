@@ -370,7 +370,7 @@ func createWithdrawalRequestsTable(ctx context.Context) error {
 		table.String("currency")
 		table.BigInteger("scale").Default(1)
 		table.BigInteger("amount")
-		table.String("note").Default("")
+		table.String("note").Length(500).Default("")
 		table.String("reference").Default("")
 		table.BigInteger("proof_media_id").Nullable()
 		table.BigInteger("payout_account_id").Nullable()
@@ -381,24 +381,13 @@ func createWithdrawalRequestsTable(ctx context.Context) error {
 		table.String("status")
 		table.BigInteger("payout_id").Nullable()
 		table.String("requester").Default("")
-		table.String("review_note").Default("")
+		table.String("review_note").Length(500).Default("")
 		table.String("reviewed_by").Default("")
 		table.Timestamp("reviewed_at").Nullable()
 		table.Timestamps()
 
 		table.Index("status", "id")
 		table.Index("tenant_id", "status")
-	})
-}
-
-// addWithdrawalPayoutID covers installs that created wallet_withdrawal_requests
-// before payout_id was folded into the create migration.
-func addWithdrawalPayoutID(ctx context.Context) error {
-	has, err := schema.HasColumn(ctx, "wallet_withdrawal_requests", "payout_id")
-	if err != nil || has {
-		return err
-	}
-	return schema.Alter(ctx, "wallet_withdrawal_requests", func(table *schema.Blueprint) {
-		table.BigInteger("payout_id").Nullable()
+		table.Index("payout_id")
 	})
 }

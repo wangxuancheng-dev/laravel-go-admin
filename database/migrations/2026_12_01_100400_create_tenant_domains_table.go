@@ -12,8 +12,12 @@ func createTenantDomainsTable(ctx context.Context) error {
 		table.ForeignID("tenant_id").Constrained().CascadeOnDelete()
 		table.String("host").Unique()
 		table.Boolean("is_primary").Default(false)
+		table.String("status").Default("verified")
+		table.String("verification_token").Default("")
+		table.Timestamp("verified_at").Nullable()
 		table.Timestamps()
 
 		table.Index("tenant_id")
+		table.Index("status")
 	})
 }

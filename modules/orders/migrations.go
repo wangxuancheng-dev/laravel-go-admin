@@ -28,14 +28,3 @@ func createOrdersTable(ctx context.Context) error {
 		table.Index("payment_id")
 	})
 }
-
-func addOrderMemberID(ctx context.Context) error {
-	has, err := schema.HasColumn(ctx, "orders", "member_id")
-	if err != nil || has {
-		return err
-	}
-	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
-		table.BigInteger("member_id").Nullable()
-		table.Index("member_id")
-	})
-}
