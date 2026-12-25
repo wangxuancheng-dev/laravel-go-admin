@@ -41,6 +41,8 @@ export type SupportSettings = {
     welcome: string;
     greeting: string;
     file_days: number;
+    chat_days: number;
+    tags: string[];
     recall_minutes: number;
     edit_minutes: number;
     hours: { enabled: boolean; days: number[] | null; start: string; end: string };
@@ -57,7 +59,7 @@ export type Account = { id: number; name: string; email: string };
 
 type Props = { form: SettingsForm; editable: boolean };
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Card>
             <CardHeader>
@@ -608,6 +610,18 @@ export function WebsiteSection({ form, editable, widgetUrl, blocks }: Props & { 
                             disabled={!editable}
                             error={form.errors.file_days}
                             onChange={(value) => form.setData('file_days', value)}
+                        />
+                        <ToggleNumber
+                            id="support_chat_days"
+                            label={t('Delete chats')}
+                            description={t('Counted from when the chat ended. Messages and files go with it.')}
+                            unit={t('days')}
+                            value={form.data.chat_days}
+                            start={365}
+                            max={3650}
+                            disabled={!editable}
+                            error={form.errors.chat_days}
+                            onChange={(value) => form.setData('chat_days', value)}
                         />
                     </Panel>
                     <BlockedVisitors blocks={blocks} editable={editable} />

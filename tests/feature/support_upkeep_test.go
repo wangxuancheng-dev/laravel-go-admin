@@ -80,3 +80,39 @@ func TestSupportDeletesFilesOfLongEndedChats(t *testing.T) {
 		t.Fatal("an open chat's file should stay")
 	}
 }
+
+func TestSupportDeletesLongEndedChats(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, url.Values{"chat_days": {"30"}})
+
+	ann, old := visit(t, client, "Ann", "Look")
+	ann.Upload("/support/messages", nil, webtest.File{Field: "file", Name: "old.png", Content: pngBytes}).AssertRedirect("/support")
+	as.Delete(desk(old)).AssertRedirect("/support/chats")
+	if _, err := db.Table("support_conversations").WhereEq("id", old.ID).
+		Update(client.Context(), db.Values{"closed_at": time.Now().AddDate(0, 0, -31)}); err != nil {
+		t.Fatal(err)
+	}
+	_, recent := visit(t, client, "Bob", "Hi")
+	as.Delete(desk(recent)).AssertRedirect("/support/chats")
+
+	file, err := model.Query[support.Message]().WhereEq("attachment_name", "old.png").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range support.Module.Schedule {
+		if task.Name == "purge-support-chats" {
+			if err := task.Run(client.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	client.AssertDatabaseMissing("support_conversations", db.Values{"id": old.ID})
+	client.AssertDatabaseMissing("support_messages", db.Values{"conversation_id": old.ID})
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": recent.ID})
+	if gone, err := tenancy.PrivateDisk(client.Context()).Missing(client.Context(), *file.AttachmentPath); err != nil || !gone {
+		t.Fatalf("old file still on disk (missing=%v err=%v)", gone, err)
+	}
+}

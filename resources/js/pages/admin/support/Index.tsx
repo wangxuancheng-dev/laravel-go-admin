@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatDays } from '@/lib/chat-history';
 import { formatRelative, useLocale, useT } from '@/lib/i18n';
-import { useChime } from '@/lib/chat-alerts';
+import { DesktopAlertsButton, useChime, useDesktopAlert } from '@/lib/chat-alerts';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase, useCan } from '@/lib/utils';
@@ -38,9 +38,10 @@ type Props = {
     desk_channel: string;
     is_agent: boolean;
     my_status: Status;
-    filter: { tab: Tab; q: string; agent: number };
+    filter: { tab: Tab; q: string; agent: number; tag: string };
     can_manage: boolean;
     quick_replies: QuickReply[];
+    tags: string[];
 };
 
 export default function SupportIndex({
@@ -57,6 +58,7 @@ export default function SupportIndex({
     filter,
     can_manage,
     quick_replies,
+    tags,
 }: Props) {
     const t = useT();
     const base = useBase();
@@ -67,12 +69,14 @@ export default function SupportIndex({
         tab: filter.tab,
         q: filter.q,
         agent: filter.agent ? String(filter.agent) : '',
+        tag: filter.tag,
     });
     const query = new URLSearchParams(Object.entries(list.values).filter(([, v]) => v) as [string, string][]);
     const suffix = query.size > 0 ? `?${query}` : '';
     // Agents hear about their own unanswered chats and the queue; overseers about the queue.
     const alerts = (is_agent ? counts.awaiting : 0) + counts.queue;
     useChime(alerts);
+    useDesktopAlert(alerts, t('Support'), t('A chat is waiting for a reply.'));
 
     const tabs: [Tab, string, number | null][] = [
         ['mine', t('Mine'), counts.mine],
@@ -86,6 +90,7 @@ export default function SupportIndex({
             title={t('Support')}
             actions={
                 <div className="flex items-center gap-2">
+                    <DesktopAlertsButton />
                     {is_agent ? <StatusPicker status={my_status} /> : null}
                     {can_manage ? (
                         <Button variant="outline" asChild>
@@ -135,8 +140,22 @@ export default function SupportIndex({
                             label: t('Agent'),
                             display: (v) => agents.find((a) => String(a.id) === v)?.name ?? v,
                         },
+                        tag: { label: t('Category') },
                     }}
                 >
+                    {tags.length > 0 ? (
+                        <FilterField id="tag" label={t('Category')}>
+                            <Combobox
+                                id="tag"
+                                className="h-8 min-h-8 w-full sm:w-36"
+                                clearable
+                                placeholder={t('Any category')}
+                                options={tags.map((tag) => ({ value: tag, label: tag }))}
+                                value={list.values.tag}
+                                onChange={(tag) => list.set({ tag })}
+                            />
+                        </FilterField>
+                    ) : null}
                     {list.values.tab === 'open' || list.values.tab === 'history' ? (
                         <FilterField id="agent" label={t('Agent')}>
                             <Combobox
@@ -179,6 +198,7 @@ export default function SupportIndex({
                         me={me}
                         quickReplies={quick_replies}
                         deskChannel={desk_channel}
+                        tags={tags}
                     />
                 ) : (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
@@ -303,6 +323,11 @@ function ConversationRow({
                                 {c.agent?.name}
                             </Badge>
                         )}
+                        {c.tag ? (
+                            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                                {c.tag}
+                            </Badge>
+                        ) : null}
                         {awaiting ? (
                             <span className="truncate text-red-600 dark:text-red-400">
                                 {t('Awaiting reply {since}', {

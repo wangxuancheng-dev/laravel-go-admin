@@ -26,6 +26,7 @@ func createConversationsTable(ctx context.Context) error {
 		table.BigInteger("tenant_id").Nullable()
 		table.BigInteger("requester_id").Nullable()
 		table.String("status")
+		table.String("tag").Nullable()
 		table.Timestamp("last_message_at").Nullable()
 		table.Timestamp("assigned_at").Nullable()
 		table.Timestamp("awaiting_since").Nullable()

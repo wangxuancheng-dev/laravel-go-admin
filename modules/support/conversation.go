@@ -37,6 +37,8 @@ type Conversation struct {
 	RequesterID     *int64     `json:"-"`
 	Status          string     `json:"status"`
 	LastMessageAt   *time.Time `json:"last_message_at"`
+	// Tag is the category an agent filed the chat under, one of Settings'.
+	Tag *string `json:"tag"`
 	// Rating (1–5) and RatingComment are the visitor's verdict once it ended.
 	Rating          *int       `json:"rating"`
 	RatingComment   *string    `json:"rating_comment"`

@@ -129,6 +129,7 @@ func deskRoutes(route *routing.Router, path, name, manage string) {
 		route.Delete(path+"/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
 		route.Post(path+"/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
 		route.Post(path+"/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
+		route.Put(path+"/support/chats/{conversation}/tag", TagUpdate).Name(name + "support.chats.tag.update")
 		route.Put(path+"/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
 		route.Delete(path+"/support/chats/{conversation}", Destroy).Name(name + "support.chats.destroy")
 		route.Post(path+"/support/chats/{conversation}/block", BlockStore).Name(name + "support.chats.block.store")

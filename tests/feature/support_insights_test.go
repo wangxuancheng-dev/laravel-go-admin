@@ -337,3 +337,31 @@ func TestSupportHandsUnansweredChatsToAnotherAgent(t *testing.T) {
 	client.ActingAs(&slow).Get("/support/chats").AssertOK()
 	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "agent_id": quick.ID})
 }
+
+func TestSupportAgentsFileChatsUnderCategories(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	ownSupport(t, as, []models.User{admin}, url.Values{"tags[0]": {"Sales"}, "tags[1]": {"Refund"}})
+	as.Get("/support/chats").AssertOK()
+
+	_, ann := visit(t, client, "Ann", "My money back")
+	visit(t, client, "Bob", "Hello")
+	as.Put(desk(ann)+"/tag", url.Values{"tag": {"Other"}}).AssertInvalid("tag")
+	as.Put(desk(ann)+"/tag", url.Values{"tag": {"Refund"}}).AssertRedirect(desk(ann))
+	as.Delete(desk(ann)).AssertRedirect("/support/chats")
+
+	as.Get("/support/chats?tab=history&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversations", 1).Equals("conversations.0.tag", "Refund").Equals("tags.1", "Refund").Etc()
+	})
+	as.Get("/support/chats?tab=open&tag=Refund").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversations", 0).Etc()
+	})
+	as.Get("/support/stats").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("tags", 2).Equals("tags.0.tag", "").Equals("tags.0.chats", 1).
+			Equals("tags.1.tag", "Refund").Equals("tags.1.chats", 1).Etc()
+	})
+	// Ended chats can still be filed, and unfiled.
+	as.Put(desk(ann)+"/tag", url.Values{"tag": {""}}).AssertRedirect(desk(ann))
+	client.AssertDatabaseHas("support_conversations", db.Values{"id": ann.ID, "tag": nil})
+}

@@ -25,6 +25,10 @@ func scheduledTasks() []module.ScheduledTask {
 		Name: "purge-support-files", Expression: "Daily", Scope: module.TaskScopeTenants,
 		Description: "Deletes the files of support chats that ended longer ago than Settings keep them, on the platform and in each tenant.",
 		Run:         schedulePurgeFiles, Every: (*schedule.Task).Daily,
+	}, {
+		Name: "purge-support-chats", Expression: "Daily", Scope: module.TaskScopeTenants,
+		Description: "Deletes support chats, with their messages and files, that ended longer ago than Settings keep them, on the platform and in each tenant.",
+		Run:         schedulePurgeChats, Every: (*schedule.Task).Daily,
 	}}
 }
 
@@ -62,6 +66,41 @@ func schedulePurgeFiles(ctx context.Context) error {
 	}
 	taskrun.Write(ctx, i18n.Key("Deleted :n support chat files.", "n", strconv.Itoa(total)))
 	return nil
+}
+
+func schedulePurgeChats(ctx context.Context) error {
+	total, err := eachConsole(ctx, purgeChats)
+	if err != nil {
+		return err
+	}
+	taskrun.Write(ctx, i18n.Key("Deleted :n support chats.", "n", strconv.Itoa(total)))
+	return nil
+}
+
+// purgeChats deletes the chats that ended more than Settings' ChatDays ago,
+// their files first; the database drops their messages with them.
+func purgeChats(ctx context.Context) (int, error) {
+	s, err := storedSettings(ctx)
+	if err != nil || s.ChatDays == 0 {
+		return 0, err
+	}
+	ended, err := model.Query[Conversation]().WhereEq("status", StatusClosed).
+		WhereLt("closed_at", date.Now(ctx).AddDate(0, 0, -s.ChatDays)).Limit(500).Pluck[int64](ctx, "id")
+	if err != nil || len(ended) == 0 {
+		return 0, err
+	}
+	files, err := model.Query[Message]().WhereNotNull("attachment_path").WhereIn("conversation_id", ended).Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+	disk := tenancy.PrivateDisk(ctx)
+	for _, f := range files {
+		if err := disk.Delete(ctx, *f.AttachmentPath); err != nil {
+			return 0, err
+		}
+	}
+	n, err := model.Query[Conversation]().WhereIn("id", ended).Delete(ctx)
+	return int(n), err
 }
 
 // purgeFiles deletes the files of chats that ended more than Settings'

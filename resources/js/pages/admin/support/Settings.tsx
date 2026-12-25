@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n';
 import { cn, useBase, useCan } from '@/lib/utils';
 
 import { type Block } from './BlockedVisitors';
+import { ChatTagsPanel } from './ChatTagsPanel';
 import {
     AutomationSection,
     MessagesSection,
@@ -25,9 +26,9 @@ type Section = 'reception' | 'automation' | 'messages' | 'translation' | 'websit
 const fieldSections: [RegExp, Section][] = [
     [/^(mode|strategy|links|agents|capacity)/, 'reception'],
     [/^(idle_minutes|reassign_minutes|hours)/, 'automation'],
-    [/^(welcome|greeting|recall_minutes|edit_minutes)/, 'messages'],
+    [/^(welcome|greeting|recall_minutes|edit_minutes|tags)/, 'messages'],
     [/^ai_/, 'translation'],
-    [/^file_days/, 'website'],
+    [/^(file_days|chat_days)/, 'website'],
 ];
 
 const sectionOf = (field: string) => fieldSections.find(([pattern]) => pattern.test(field))?.[1];
@@ -134,7 +135,10 @@ export default function SupportSettingsPage({
                     ) : current === 'automation' ? (
                         <AutomationSection form={form} editable={editable} />
                     ) : current === 'messages' ? (
-                        <MessagesSection form={form} editable={editable} />
+                        <>
+                            <MessagesSection form={form} editable={editable} />
+                            <ChatTagsPanel form={form} editable={editable} />
+                        </>
                     ) : current === 'translation' ? (
                         <TranslationSection form={form} editable={editable} providers={providers} keySaved={keySaved} />
                     ) : (

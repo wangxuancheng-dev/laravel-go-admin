@@ -1,7 +1,10 @@
 import { useEchoPublic, useEcho } from '@laravel/echo-react';
+import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { requestJSON } from '@/lib/http';
+import { useT } from '@/lib/i18n';
 
 /** Chimes when count goes up, such as a new chat waiting or a new message in one. */
 export function useChime(count: number) {
@@ -10,6 +13,36 @@ export function useChime(count: number) {
         if (count > last.current) chime();
         last.current = count;
     }, [count]);
+}
+
+const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
+
+/** A desktop notice when count goes up while the page is in the background, once the reader allowed them. */
+export function useDesktopAlert(count: number, title: string, body: string) {
+    const last = useRef(count);
+    useEffect(() => {
+        if (count > last.current && document.hidden && canNotify() && Notification.permission === 'granted') {
+            const notice = new Notification(title, { body, tag: 'support-desk' });
+            notice.onclick = () => {
+                window.focus();
+                notice.close();
+            };
+        }
+        last.current = count;
+    }, [count, title, body]);
+}
+
+/** Asks for desktop notices; gone once the browser has the reader's answer. */
+export function DesktopAlertsButton() {
+    const t = useT();
+    const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'denied'));
+    if (permission !== 'default') return null;
+    return (
+        <Button variant="outline" onClick={() => void Notification.requestPermission().then(setPermission)}>
+            <Bell className="size-4" />
+            {t('Desktop alerts')}
+        </Button>
+    );
 }
 
 function chime() {

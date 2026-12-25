@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
 import { TypingListener, useSendTyping } from '@/lib/chat-alerts';
 import { pushed } from '@/lib/poll';
@@ -23,6 +24,9 @@ import { useVisitLock } from '@/lib/visit-lock';
 
 import { statusLabels, type Agent, type Thread } from './desk';
 
+// Radix gives an empty value to the placeholder, so "no category" needs a value of its own.
+const noTag = '__none__';
+
 /** The open chat: its messages, the reply box, and handing it over or ending it. */
 export function ChatPanel({
     conversation: c,
@@ -30,6 +34,7 @@ export function ChatPanel({
     me,
     quickReplies,
     deskChannel,
+    tags,
 }: {
     conversation: Thread;
     agents: Agent[];
@@ -37,6 +42,8 @@ export function ChatPanel({
     quickReplies: QuickReply[];
     /** The private channel the visitor's typing arrives on. */
     deskChannel: string;
+    /** The categories Settings offer; the chat may keep one since removed. */
+    tags: string[];
 }) {
     const t = useT();
     const base = useBase();
@@ -92,6 +99,33 @@ export function ChatPanel({
                             : t('Ended')}
                     </p>
                 </div>
+                {tags.length > 0 || c.tag ? (
+                    <Select
+                        value={c.tag ?? noTag}
+                        disabled={busy}
+                        onValueChange={(tag) =>
+                            run((opts) =>
+                                router.put(
+                                    `${base}/support/chats/${c.id}/tag`,
+                                    { tag: tag === noTag ? '' : tag },
+                                    { ...opts, preserveScroll: true },
+                                ),
+                            )
+                        }
+                    >
+                        <SelectTrigger className="h-8 w-32 text-xs" aria-label={t('Category')}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value={noTag}>{t('Uncategorized')}</SelectItem>
+                            {[...new Set([...tags, ...(c.tag ? [c.tag] : [])])].map((tag) => (
+                                <SelectItem key={tag} value={tag}>
+                                    {tag}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                ) : null}
                 <Button
                     variant={searching ? 'outline' : 'ghost'}
                     size="icon"

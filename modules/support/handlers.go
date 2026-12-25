@@ -280,10 +280,11 @@ type DeskFilter struct {
 	Tab   string `json:"tab"`
 	Q     string `json:"q"`
 	Agent int64  `json:"agent"`
+	Tag   string `json:"tag"`
 }
 
 func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
-	q := tabQuery(ctx, f.Tab).WhereEqIf(f.Agent > 0, "agent_id", f.Agent)
+	q := tabQuery(ctx, f.Tab).WhereEqIf(f.Agent > 0, "agent_id", f.Agent).WhereEqIf(f.Tag != "", "tag", f.Tag)
 	if f.Q != "" {
 		said := db.Table("support_messages").
 			WhereColumn("support_messages.conversation_id", "=", "support_conversations.id").
@@ -396,6 +397,7 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"my_status":     status,
 		"filter":        filter,
 		"can_manage":    authz.Can(r, replyPermission(r)),
+		"tags":          s.Tags,
 	})
 }
 

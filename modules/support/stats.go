@@ -33,6 +33,30 @@ type Stats struct {
 	Rating        float64 `json:"rating"`
 }
 
+// TagCount is how many chats were filed under Tag; "" for none.
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Chats int    `json:"chats"`
+}
+
+// countTags is how many chats each category has, the most used first.
+func countTags(chats []Conversation) []TagCount {
+	by := map[string]int{}
+	for _, c := range chats {
+		tag := ""
+		if c.Tag != nil {
+			tag = *c.Tag
+		}
+		by[tag]++
+	}
+	rows := make([]TagCount, 0, len(by))
+	for tag, n := range by {
+		rows = append(rows, TagCount{Tag: tag, Chats: n})
+	}
+	slices.SortFunc(rows, func(a, b TagCount) int { return cmp.Or(cmp.Compare(b.Chats, a.Chats), cmp.Compare(a.Tag, b.Tag)) })
+	return rows
+}
+
 type AgentStats struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -127,7 +151,7 @@ func StatsIndex(r *web.Request) *web.Response {
 	}
 	slices.SortFunc(rows, func(a, b AgentStats) int { return cmp.Compare(b.Chats, a.Chats) })
 	return inertia.Render("admin/support/Stats", inertia.Props{
-		"filter": filter, "total": total, "agents": rows, "capped": len(chats) == 10000,
+		"filter": filter, "total": total, "agents": rows, "tags": countTags(chats), "capped": len(chats) == 10000,
 	})
 }
 

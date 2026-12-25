@@ -20,15 +20,19 @@ type Stats = {
 
 type AgentStats = Stats & { id: number; name: string };
 
+type TagCount = { tag: string; chats: number };
+
 export default function SupportStats({
     filter,
     total,
     agents,
+    tags,
     capped,
 }: {
     filter: { from: string; to: string };
     total: Stats;
     agents: AgentStats[];
+    tags: TagCount[];
     capped: boolean;
 }) {
     const t = useT();
@@ -103,6 +107,36 @@ export default function SupportStats({
                         )}
                     </CardContent>
                 </Card>
+                {tags.some((row) => row.tag !== '') ? (
+                    <Card>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>{t('Category')}</TableHead>
+                                        <TableHead>{t('Chats')}</TableHead>
+                                        <TableHead>{t('Share')}</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {tags.map((row) => (
+                                        <TableRow key={row.tag}>
+                                            <TableCell className="font-medium">
+                                                {row.tag || (
+                                                    <span className="text-zinc-500 dark:text-zinc-400">
+                                                        {t('Uncategorized')}
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>{row.chats}</TableCell>
+                                            <TableCell>{Math.round((row.chats / total.chats) * 100)}%</TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                ) : null}
             </div>
         </Page>
     );

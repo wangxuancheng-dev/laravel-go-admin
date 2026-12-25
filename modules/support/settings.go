@@ -53,6 +53,11 @@ const (
 	// keyFileDays deletes a chat's files that many days after it ends; 0
 	// keeps them.
 	keyFileDays = "support_file_days"
+	// keyChatDays deletes a chat, messages and files, that many days after
+	// it ends; 0 keeps it.
+	keyChatDays = "support_chat_days"
+	// keyTags lists, as JSON, the categories agents may file a chat under.
+	keyTags = "support_tags"
 	// keyRecallMinutes is how long after sending a message its writer may
 	// take it back; 0 never, unset defaultRecallMinutes.
 	keyRecallMinutes = "support_recall_minutes"
@@ -134,9 +139,11 @@ type Settings struct {
 	ReassignMinutes int    `json:"reassign_minutes"`
 	Welcome         string `json:"welcome"`
 	Greeting        string `json:"greeting"`
-	FileDays        int    `json:"file_days"`
-	RecallMinutes   int    `json:"recall_minutes"`
-	EditMinutes     int    `json:"edit_minutes"`
+	FileDays        int      `json:"file_days"`
+	ChatDays        int      `json:"chat_days"`
+	RecallMinutes   int      `json:"recall_minutes"`
+	EditMinutes     int      `json:"edit_minutes"`
+	Tags            []string `json:"tags"`
 }
 
 const (
@@ -180,6 +187,7 @@ func storedSettings(ctx context.Context) (Settings, error) {
 		AIKeyID:    values[keyAIKeyID],
 		HasAIKey:   values[keyAIKey] != "",
 		Agents:     []int64{},
+		Tags:       []string{},
 	}
 	if s.Mode == "" {
 		s.Mode = ModeOff
@@ -197,6 +205,11 @@ func storedSettings(ctx context.Context) (Settings, error) {
 			return Settings{}, err
 		}
 	}
+	if raw := values[keyTags]; raw != "" {
+		if err := json.Unmarshal([]byte(raw), &s.Tags); err != nil {
+			return Settings{}, err
+		}
+	}
 	if raw := values[keyHours]; raw != "" {
 		if err := json.Unmarshal([]byte(raw), &s.Hours); err != nil {
 			return Settings{}, err
@@ -206,6 +219,7 @@ func storedSettings(ctx context.Context) (Settings, error) {
 	s.IdleMinutes, _ = strconv.Atoi(values[keyIdleMinutes])
 	s.ReassignMinutes, _ = strconv.Atoi(values[keyReassignMinutes])
 	s.FileDays, _ = strconv.Atoi(values[keyFileDays])
+	s.ChatDays, _ = strconv.Atoi(values[keyChatDays])
 	s.RecallMinutes = minutesOr(values[keyRecallMinutes], defaultRecallMinutes)
 	s.EditMinutes = minutesOr(values[keyEditMinutes], defaultEditMinutes)
 	s.Welcome, s.Greeting = values[keyWelcome], values[keyGreeting]
@@ -226,7 +240,7 @@ func (s Settings) changes() map[string]any {
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
 		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, keyAIKeyID: s.AIKeyID, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
-		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyRecallMinutes: s.RecallMinutes, keyEditMinutes: s.EditMinutes,
+		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyChatDays: s.ChatDays, keyTags: s.Tags, keyRecallMinutes: s.RecallMinutes, keyEditMinutes: s.EditMinutes,
 	}
 }
 
@@ -298,9 +312,11 @@ type SettingsForm struct {
 	ReassignMinutes int     `json:"reassign_minutes"`
 	Welcome         string  `json:"welcome"`
 	Greeting        string  `json:"greeting"`
-	FileDays        int     `json:"file_days"`
-	RecallMinutes   int     `json:"recall_minutes"`
-	EditMinutes     int     `json:"edit_minutes"`
+	FileDays        int      `json:"file_days"`
+	ChatDays        int      `json:"chat_days"`
+	RecallMinutes   int      `json:"recall_minutes"`
+	EditMinutes     int      `json:"edit_minutes"`
+	Tags            []string `json:"tags"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -320,6 +336,8 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.Welcome, rule.Max(500)),
 		rule.Field(&f.Greeting, rule.Max(500)),
 		rule.Field(&f.FileDays, rule.Min(0), rule.Max(3650)),
+		rule.Field(&f.ChatDays, rule.Min(0), rule.Max(3650)),
+		rule.Field(&f.Tags, rule.Max(30), rule.Distinct, rule.Each(rule.Required, rule.Max(30)).Label("category #:position")),
 		rule.Field(&f.RecallMinutes, rule.Min(0), rule.Max(24*60)),
 		rule.Field(&f.EditMinutes, rule.Min(0), rule.Max(24*60)),
 		rule.Field(&f.Hours.Days, rule.When(f.Hours.Enabled, rule.Required), rule.Each(rule.Between(1, 7)).Label("day #:position")),
@@ -369,6 +387,10 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 	if err != nil {
 		return err
 	}
+	tags, err := json.Marshal(f.Tags)
+	if err != nil {
+		return err
+	}
 	hours, err := json.Marshal(f.Hours)
 	if err != nil {
 		return err
@@ -378,6 +400,8 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyIdleMinutes:     strconv.Itoa(f.IdleMinutes),
 		keyReassignMinutes: strconv.Itoa(f.ReassignMinutes),
 		keyFileDays:        strconv.Itoa(f.FileDays),
+		keyChatDays:        strconv.Itoa(f.ChatDays),
+		keyTags:            string(tags),
 		keyRecallMinutes:   strconv.Itoa(f.RecallMinutes),
 		keyEditMinutes:     strconv.Itoa(f.EditMinutes),
 		keyWelcome:         f.Welcome,

@@ -10,6 +10,7 @@ export type Conversation = ChatFacts & {
     visitor_language: string;
     agent_id: number | null;
     status: string;
+    tag: string | null;
     last_message_at: string | null;
     awaiting_since: string | null;
     visitor_read_at: string | null;
