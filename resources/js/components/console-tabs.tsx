@@ -24,7 +24,7 @@ import {
     useConsoleTabs,
     type ConsoleTab,
 } from '@/lib/console-tabs';
-import { useLocale, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { MenuItem } from '@/types';
 
@@ -43,7 +43,6 @@ const stripScrollClass = 'scrollbar-none min-w-0 flex-1 overflow-x-auto overscro
 
 export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Props) {
     const t = useT();
-    const locale = useLocale();
     const tabs = useConsoleTabs(consoleKey);
     const [menu, setMenu] = useState<TabMenuState | null>(null);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -53,18 +52,26 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
     const stripRef = useRef<HTMLDivElement>(null);
     const path = tabPath(url);
 
-    useEffect(() => {
-        for (const tab of getConsoleTabs(consoleKey)) {
-            const title = tabPath(tab.href) === homeHref ? homeTitle : tabTitleFor(tab.href, menus, t, tab.title);
-            touchConsoleTab(consoleKey, tab.href, title);
-        }
-        const existing = getConsoleTabs(consoleKey).find((tab) => sameTab(tab.href, path));
-        const title = path === homeHref ? homeTitle : tabTitleFor(path, menus, t, existing?.title);
-        touchConsoleTab(consoleKey, path === homeHref ? homeHref : url, title);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [consoleKey, homeHref, homeTitle, locale, url]);
+    /** Opens the tab, or refreshes its address; a page outside the menu has stored its own title. */
+    function keep(href: string) {
+        const stored = getConsoleTabs(consoleKey).find((tab) => sameTab(tab.href, href))?.title;
+        const fallback = stored ?? (tabPath(href) === homeHref ? 'Dashboard' : undefined);
+        touchConsoleTab(
+            consoleKey,
+            href,
+            tabTitleFor(href, menus, (key) => key, fallback),
+        );
+    }
 
-    const visible = tabs.length > 0 ? tabs : [{ href: homeHref, title: homeTitle }];
+    useEffect(() => {
+        keep(path === homeHref ? homeHref : url);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [consoleKey, homeHref, url]);
+
+    const visible = (tabs.length > 0 ? tabs : [{ href: homeHref, title: 'Dashboard' }]).map((tab) => ({
+        ...tab,
+        title: tabPath(tab.href) === homeHref ? homeTitle : tabTitleFor(tab.href, menus, t, t(tab.title)),
+    }));
     const tabKey = visible.map((tab) => tabPath(tab.href)).join('\0');
     const current = visible.find((tab) => sameTab(tab.href, url)) ?? visible[0];
     const menuHref = menu?.href ?? url;
@@ -330,9 +337,7 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
                             onSelect={() => {
-                                const title =
-                                    path === homeHref ? homeTitle : tabTitleFor(path, menus, t, current?.title);
-                                touchConsoleTab(consoleKey, url, title);
+                                keep(url);
                                 closeOtherConsoleTabs(consoleKey, url);
                             }}
                         >
@@ -345,7 +350,7 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                                     activate(homeHref);
                                     return;
                                 }
-                                touchConsoleTab(consoleKey, homeHref, homeTitle);
+                                keep(homeHref);
                             }}
                         >
                             {t('Close all')}
@@ -398,12 +403,7 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                     <DropdownMenuItem
                         disabled={visible.length <= 1}
                         onSelect={() => {
-                            const target = visible.find((tab) => sameTab(tab.href, menuHref));
-                            const title =
-                                tabPath(menuHref) === homeHref
-                                    ? homeTitle
-                                    : tabTitleFor(menuHref, menus, t, target?.title);
-                            touchConsoleTab(consoleKey, menuHref, title);
+                            keep(menuHref);
                             closeOtherConsoleTabs(consoleKey, menuHref);
                             if (!sameTab(menuHref, url)) activate(menuHref);
                         }}
@@ -417,7 +417,7 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
                                 activate(homeHref);
                                 return;
                             }
-                            touchConsoleTab(consoleKey, homeHref, homeTitle);
+                            keep(homeHref);
                         }}
                     >
                         {t('Close all')}

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { MenuItem } from '@/types';
 
+/** `title` is stored in English and translated when shown, so tabs follow the language. */
 export type ConsoleTab = { href: string; title: string };
 
 const maxTabs = 20;
@@ -87,7 +88,8 @@ export function tabTitleFor(
 }
 
 function ensureStorage(consoleKey: string) {
-    const key = `console-tabs:${consoleKey}`;
+    // v2: titles in English; v1 tabs also hold addresses from before the /admin prefix.
+    const key = `console-tabs:v2:${consoleKey}`;
     if (storageKey === key) return;
     storageKey = key;
     tabs = readStorage(key);

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { formatDuration, formatRelative, setLocale, translate, type Vars } from '@/lib/i18n';
+import { englishOf, formatDuration, formatRelative, setLocale, translate, type Vars } from '@/lib/i18n';
 
 // The test browser starts in English; fetch the Chinese dictionary once.
 beforeAll(() => setLocale('zh'));
@@ -20,6 +20,13 @@ describe('translate', () => {
 
     it('falls back to the English text', () => {
         expect(translate('zh', 'Something nobody translated')).toBe('Something nobody translated');
+    });
+});
+
+describe('englishOf', () => {
+    it('finds the English of a translated string and leaves other text alone', () => {
+        expect(englishOf('客服设置')).toBe('Support settings');
+        expect(englishOf('Acme 公司')).toBe('Acme 公司');
     });
 });
 

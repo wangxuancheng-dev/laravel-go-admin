@@ -125,6 +125,12 @@ export function translate(locale: Locale, text: string, vars?: Vars): string {
     return fill(text, vars);
 }
 
+/** The English of a UI string shown in the current language, to store it and translate it again later. Other text stays as it is. */
+export function englishOf(text: string): string {
+    const dictionary = dictionaries[current] ?? {};
+    return Object.keys(dictionary).find((key) => dictionary[key] === text) ?? text;
+}
+
 let rendered: Locale = defaultLocale;
 
 /**

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { OPEN_KEYBOARD_SHORTCUTS } from '@/components/keyboard-shortcuts';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { sameTab, useConsoleTabs } from '@/lib/console-tabs';
+import { sameTab, tabTitleFor, useConsoleTabs } from '@/lib/console-tabs';
 import { getLocale, localeOptions, useT } from '@/lib/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { getTheme, useTheme } from '@/lib/theme';
@@ -30,7 +30,8 @@ export function CommandPalette() {
     const recent = tabs
         .filter((tab) => !sameTab(tab.href, url))
         .slice(-8)
-        .reverse();
+        .reverse()
+        .map((tab) => ({ ...tab, title: tabTitleFor(tab.href, props.menus ?? [], t, t(tab.title)) }));
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {

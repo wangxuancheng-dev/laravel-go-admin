@@ -249,14 +249,14 @@ function StatusPicker({ status }: { status: Status }) {
                 run((opts) => router.put(`${base}/support/status`, { status: next }, { ...opts, preserveScroll: true }))
             }
         >
-            <SelectTrigger className="w-36" aria-label={t('My status')}>
+            <SelectTrigger className="w-auto whitespace-nowrap" aria-label={t('My status')}>
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
                 {Object.entries(statusLabels(t)).map(([value, label]) => (
                     <SelectItem key={value} value={value}>
                         <span className="flex items-center gap-2">
-                            <span className={cn('size-2 rounded-full', statusDots[value as Status])} />
+                            <span className={cn('size-2 shrink-0 rounded-full', statusDots[value as Status])} />
                             {label}
                         </span>
                     </SelectItem>
