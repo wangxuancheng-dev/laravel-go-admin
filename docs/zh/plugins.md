@@ -134,7 +134,9 @@ var Module = module.Module{
 
 两渠道退款均异步，`payments.RefundPayment` 记为 `pending` 直至渠道明确。同一 notify URL 回传答案，核心经 `payments.ApplyRefundUpdate`（`PaymentNotifyResult.Refunds` 项）结算：按渠道退款调用返回的 `provider_ref`（`R<refundID>-<订单号>`，亦为微信 `out_refund_no` 与支付宝 `out_request_no`）找退款，一次性 `pending` → `succeeded` / `failed`，支付随之（失败退款会重开被 pending 退款关闭的支付）。与行金额不符拒绝。微信发 `REFUND.SUCCESS`、`REFUND.ABNORMAL`、`REFUND.CLOSED`，签名加密同支付通知；ABNORMAL/CLOSED 使退款失败。支付宝无独立退款端点：应用开启退款通知时，交易通知再次携带 `refund_fee`、`gmt_refund`、`out_biz_no`（退款请求号），校验同其他通知，从不改支付自身状态。钱包流水在记录退款时扣款，故拒绝退款尚未由流水回滚。
 
-`payments.Statement` 经各 `PaymentProvider.Reconcile` 下载渠道自有对账单，北京时区 `From` 至 `To` 每日（最多 31；`Params` 传凭证或活跃 Credentials 行）。微信 `/v3/bill/tradebill` 链用商户签名拉取，仅 API 主机，校验 SHA1；支付宝 `alipay.data.dataservice.bill.downloadurl.query` 链为 GBK CSV zip，按表头读而非文件名。两者以我方订单与退款号给出收款 `paid` 与退款 `refunded`（微信还有 `pending` / `failed`），费用单位为分。无账单日为空，当日账单次晨才就绪。
+`payments.Statement` 经各 `PaymentProvider.Reconcile` 下载渠道自有对账单，北京时区 `From` 至 `To` 每日（最多 31；`Params` 传凭证或覆盖所有活跃 Credentials 行）。微信 `/v3/bill/tradebill` 链用商户签名拉取，仅 API 主机，校验 SHA1；支付宝 `alipay.data.dataservice.bill.downloadurl.query` 链为 GBK CSV zip，按表头读而非文件名。两者以我方订单与退款号给出收款 `paid` 与退款 `refunded`（微信还有 `pending` / `failed`），费用单位为分。无账单日为空，当日账单次晨才就绪。
+
+`match-daily-statements`（`modules/payments/daily_statement.go`）每天 04:00 UTC 核对昨天的对账单，每个工作区在 `tenant` 队列上一个任务。默认关闭，由工作区在「对账单」页开启「每日自动对账」；只核对工作区自有启用凭据的渠道，有差异或下载失败时提醒持有 `payments.manage` 的人和团队群（`payment.statement`）。
 
 首个存储插件在构建时添加对应钩子（媒体盘驱动）。无需求前勿提前加钩子。
 

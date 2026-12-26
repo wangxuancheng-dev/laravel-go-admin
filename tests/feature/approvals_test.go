@@ -61,7 +61,7 @@ func TestARefundWaitsForAnotherPerson(t *testing.T) {
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"amount": 11, "manual": true}).AssertInvalid("amount")
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true, "reason": "late"}).AssertRedirect("/admin/payments")
 	refunded(0)
-	client.AssertDatabaseHas("notifications", db.Values{"user_id": second.ID, "type": approvals.NotifyRequested})
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": second.ID, "type": approvals.NotifyRequested, "href": "/approvals"})
 
 	// One request at a time for a payment, and approvals stay on while it waits.
 	client.ActingAs(&second).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/admin/payments")
@@ -89,7 +89,7 @@ func TestARefundWaitsForAnotherPerson(t *testing.T) {
 	client.ActingAs(&second).PostJSON(path("/approval"), nil).AssertRedirect("/admin/approvals")
 	refunded(400)
 	client.AssertDatabaseHas("payment_refunds", db.Values{"payment_id": p.ID, "user_id": admin.ID, "amount": int64(400)})
-	client.AssertDatabaseHas("notifications", db.Values{"user_id": admin.ID, "type": approvals.NotifyDecided})
+	client.AssertDatabaseHas("notifications", db.Values{"user_id": admin.ID, "type": approvals.NotifyDecided, "href": "/approvals"})
 
 	// A request that can't be carried out says so instead of passing as done.
 	client.ActingAs(&admin).PostJSON(refundURL, map[string]any{"manual": true}).AssertRedirect("/admin/payments")

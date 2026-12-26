@@ -933,5 +933,9 @@
     "Take :amount from the wallet of :tenant": "从 :tenant 的钱包扣除 :amount",
     "Add :amount to the wallet of :tenant": "向 :tenant 的钱包增加 :amount",
     "Withdrawal #:id: :amount for :tenant": "提现 #:id：:tenant，:amount",
-    "Withdrawal #:id: pay out :amount for :tenant": "提现 #:id：:tenant，通过渠道打款 :amount"
+    "Withdrawal #:id: pay out :amount for :tenant": "提现 #:id：:tenant，通过渠道打款 :amount",
+    "The :provider statement of :day has differences": ":day 的 :provider 对账单有差异",
+    "Couldn't match the :provider statement of :day": "无法核对 :day 的 :provider 对账单",
+    "Rows to check: :n": "需核对的记录：:n 条",
+    "Open the statement to try again.": "打开对账单重试。"
 }

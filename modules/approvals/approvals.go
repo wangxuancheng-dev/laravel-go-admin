@@ -140,7 +140,7 @@ func Hold(r *web.Request, req Approval, payload any) (bool, error) {
 		Type:  NotifyRequested,
 		Title: i18n.Key("Approval needed: :action").With("action", req.Summary),
 		Body:  i18n.Key("Requested by :name.", "name", req.Requester),
-		Href:  tenancy.Path(r, "/approvals"),
+		Href:  "/approvals",
 	}); err != nil {
 		laravel.Report(r, err)
 	}
@@ -209,7 +209,7 @@ func notifyDecided(ctx context.Context, req Approval, done bool) {
 		Type:  NotifyDecided,
 		Title: title.With("action", req.Summary),
 		Body:  i18n.Key("Decided by :name.", "name", req.Decider),
-		Href:  tenancy.Path(ctx, "/approvals"),
+		Href:  "/approvals",
 	}); err != nil {
 		laravel.Report(ctx, err)
 	}

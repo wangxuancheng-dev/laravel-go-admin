@@ -1,16 +1,16 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, type FormEvent } from 'react';
 
 import { DataTable } from '@/components/data-table';
-import { DateField, SelectField } from '@/components/form-fields';
+import { DateField, SelectField, SwitchField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { PaymentsNav } from '@/components/payments-nav';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormatAmount } from '@/lib/amount';
 import { useT } from '@/lib/i18n';
-import { useBase } from '@/lib/utils';
+import { useBase, useCan } from '@/lib/utils';
 
 type MatchRow = {
     match: string;
@@ -44,17 +44,20 @@ export default function PaymentsStatement({
     providers = [],
     provider = '',
     day = '',
+    daily = false,
     result,
     scale = 100,
 }: {
     providers?: string[];
     provider?: string;
     day?: string;
+    daily?: boolean;
     result?: Result;
     scale?: number;
 }) {
     const t = useT();
     const base = useBase();
+    const can = useCan();
     const formatAmount = useFormatAmount();
     const form = useForm({ provider, day });
 
@@ -146,6 +149,21 @@ export default function PaymentsStatement({
                         <Button disabled={form.processing || !providers.length}>{t('Match statement')}</Button>
                     </div>
                 </form>
+
+                <div className="max-w-xl">
+                    <SwitchField
+                        id="daily_statements"
+                        label={t('Match every day')}
+                        description={t(
+                            "Checks yesterday's statements at 12:00 Beijing time and alerts whoever manages payments when something differs.",
+                        )}
+                        disabled={!can('payments.manage')}
+                        checked={daily}
+                        onCheckedChange={(enabled) =>
+                            router.put(`${base}/payments/statements/daily`, { enabled }, { preserveScroll: true })
+                        }
+                    />
+                </div>
 
                 {!providers.length ? (
                     <p className="text-sm text-zinc-600 dark:text-zinc-400">

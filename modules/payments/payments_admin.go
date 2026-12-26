@@ -235,7 +235,12 @@ func (f *statementForm) Rules() validation.Rules {
 func StatementShow(r *web.Request) *web.Response {
 	provider := strings.TrimSpace(r.URL.Query().Get("provider"))
 	day := strings.TrimSpace(r.URL.Query().Get("day"))
+	daily, err := DailyStatements(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := inertia.Props{
+		"daily":     daily,
 		"providers": StatementProviders(),
 		"provider":  provider,
 		"day":       day,

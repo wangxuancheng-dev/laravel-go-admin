@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -206,8 +207,8 @@ func providersWith(can func(module.PaymentProvider) bool) []string {
 }
 
 // Statement returns the provider's own list of orders in a window, for
-// channels that publish one. When Params is empty, the first active
-// credential for the provider is used.
+// channels that publish one. When Params is empty, it covers every active
+// credential for the provider.
 func Statement(ctx context.Context, providerName string, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
 	provider := module.PaymentProviderNamed(providerName)
 	if provider == nil || provider.Reconcile == nil {
@@ -216,14 +217,38 @@ func Statement(ctx context.Context, providerName string, req module.PaymentRecon
 	if !Enabled(ctx, providerName) {
 		return nil, fmt.Errorf("payments: provider %q is not configured", providerName)
 	}
-	if len(req.Params) == 0 {
-		params, err := ActiveProviderParams(ctx, providerName)
+	if len(req.Params) > 0 {
+		return provider.Reconcile(ctx, req)
+	}
+	accounts, err := ActiveCredentialParamsList(ctx, providerName)
+	if err != nil {
+		return nil, err
+	}
+	if len(accounts) <= 1 {
+		if len(accounts) == 1 {
+			req.Params = accounts[0]
+		}
+		return provider.Reconcile(ctx, req)
+	}
+	// Credentials of one merchant account (two apps, a rotated key) download
+	// the same rows: keep each from the first credential that has it.
+	var items []module.PaymentReconcileItem
+	from := map[module.PaymentReconcileItem]int{}
+	for i, params := range accounts {
+		req.Params = params
+		rows, err := provider.Reconcile(ctx, req)
 		if err != nil {
 			return nil, err
 		}
-		req.Params = params
+		for _, row := range rows {
+			if first, ok := from[row]; ok && first != i {
+				continue
+			}
+			from[row] = i
+			items = append(items, row)
+		}
 	}
-	return provider.Reconcile(ctx, req)
+	return items, nil
 }
 
 // Statement providers that expose Reconcile (bill download).
@@ -353,12 +378,36 @@ func MatchStatement(ctx context.Context, providerName string, req module.Payment
 		if err != nil {
 			return out, err
 		}
+		if len(locals) > 0 {
+			locals = dropOnPreviousDay(ctx, providerName, req, locals)
+		}
 		for _, m := range locals {
 			out.Counts[m.Match]++
 			out.Items = append(out.Items, m)
 		}
 	}
 	return out, nil
+}
+
+// dropOnPreviousDay leaves out payments that are on the statement of the day
+// before: paid just before midnight, with the callback after it. If that
+// statement can't be had they stay listed.
+func dropOnPreviousDay(ctx context.Context, provider string, req module.PaymentReconcile, locals []StatementMatch) []StatementMatch {
+	req.From = req.From.AddDate(0, 0, -1)
+	req.To = req.From
+	items, err := Statement(ctx, provider, req)
+	if err != nil {
+		return locals
+	}
+	listed := map[string]bool{}
+	for _, item := range items {
+		if item.Kind != "refund" {
+			listed[item.ProviderRef], listed[item.MerchantSn] = true, true
+		}
+	}
+	return slices.DeleteFunc(locals, func(m StatementMatch) bool {
+		return m.ProviderRef != "" && listed[m.ProviderRef]
+	})
 }
 
 func findPayment(byRef map[string]Payment, item module.PaymentReconcileItem) (Payment, bool) {
@@ -437,7 +486,8 @@ func unmatchedLocalPayments(ctx context.Context, provider string, req module.Pay
 	}
 	var out []StatementMatch
 	for _, p := range rows {
-		if seen[p.ID] {
+		// Collected on the platform's account, whose statement isn't the workspace's.
+		if seen[p.ID] || decodeMeta(p.Metadata)["product_source"] == CollectSourcePlatform {
 			continue
 		}
 		if p.ProviderRef != nil {

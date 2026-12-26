@@ -22,9 +22,10 @@ var Module = module.Module{
 		"payments/*/payout/notify",
 		"payments/*/payout/confirm",
 	},
-	OpenWeb:  openWebRoutes,
-	Share:    shareProps,
-	Schedule: scheduledTasks(),
+	OpenWeb:         openWebRoutes,
+	Share:           shareProps,
+	Schedule:        scheduledTasks(),
+	TenantSchedules: []module.TenantSchedule{dailyStatements},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "payments.view", Name: "View payments", Group: "Payments", Roles: []string{"editor"}},
@@ -45,9 +46,11 @@ var Module = module.Module{
 			{Name: "2026_12_08_100400_create_collect_methods_table", Run: createCollectMethodsTable},
 			{Name: "2026_12_08_110000_create_payment_refunds_table", Run: createPaymentRefundsTable},
 		},
-		Routes:    tenantRoutes,
-		Public:    publicRoutes,
-		PublicAPI: publicAPIRoutes,
+		Notifications: []string{NotifyStatement},
+		GroupAlerts:   []string{NotifyStatement},
+		Routes:        tenantRoutes,
+		Public:        publicRoutes,
+		PublicAPI:     publicAPIRoutes,
 	},
 	Platform: module.Console{
 		Permissions: []module.Permission{
@@ -79,6 +82,7 @@ func tenantRoutes(route *routing.Router) {
 		route.Post("/payments/{payment}/refund", RefundStore).Name("payments.refund")
 		route.Post("/payments/reconcile", ReconcileStore).Name("payments.reconcile")
 		route.Post("/payments/statements", StatementStore).Name("payments.statements.store")
+		route.Put("/payments/statements/daily", DailyStatementsUpdate).Name("payments.statements.daily")
 		route.Post("/payments/credentials", CredentialStore).Name("payments.credentials.store")
 		route.Put("/payments/credentials/{credential}", CredentialUpdate).Name("payments.credentials.update")
 		route.Delete("/payments/credentials/{credential}", CredentialDestroy).Name("payments.credentials.destroy")

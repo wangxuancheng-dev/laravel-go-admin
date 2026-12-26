@@ -40,6 +40,7 @@
 - 访客订单（控制台列表游标分页；匹配数延迟，首页计数后同筛选后续页复用）；账单续费经支付产品；退款管理 + 钱包流水（仅确认退款扣款）
 - 阿里云 OSS / 腾讯云 COS 盘；Reverb 文档；CSV 导出/导入进度经 `events.CsvJobUpdated`（live 属性 + 轮询回退；广播关闭也安全）；`openapi:sdk`；`plugin:install` / `remove` / `sign` / `verify` 及可选签名校验
 - 对账匹配 UI（`/admin/payments/statements`）：下载渠道日账单并将行与本地支付/退款配对（已匹配 / 金额或状态不一致 / 仅渠道 / 仅本地）
+- 每日自动对账：按工作区开启，默认关闭，差异提醒到人和群（`match-daily-statements`）
 - 静态插件目录（[plugins-catalog.md](plugins-catalog.md)）；无托管市场 / 公开 SDK
 - 租户会员管理 MVP（`modules/members`）：CRUD 姓名 / 手机 / 邮箱 / 备注 / 状态；计划功能 + 记录上限；尚无访客登录
 - 平台手动调整租户钱包（`/platform/tenants/{id}/wallet`）：带必填原因的加款/扣款；日常充值仍走支付渠道
@@ -61,10 +62,6 @@
 ## 下一步
 
 按优先级排序。市场：全球、CN（大陆）、intl（海外）。规模：S ≈ 1–2 天，M ≈ 3–5 天，L ≈ 1–2 周或更长。
-
-先发快赢（S）：
-
-- 自动对账（全球，S）：对账匹配仍手工，`reconcile-pending-payments` 仅处理待收；增加每日任务下载各渠道账单、跑现有匹配并将不一致发到群机器人
 
 基础：
 
