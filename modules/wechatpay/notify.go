@@ -67,8 +67,9 @@ func notify(r *web.Request) (module.PaymentNotifyResult, error) {
 		paidAmount = tx.Amount.Total
 	}
 	result := module.PaymentNotifyResult{Response: ack()}
-	// A settled payment ignores later notices (a closed trade after a paid one).
-	if status != payments.StatusPending && payment.Status == payments.StatusPending {
+	// A settled payment ignores a different answer (a closed trade after a paid
+	// one). The same one goes through again: the core then posts what it missed.
+	if status != payments.StatusPending && (payment.Status == payments.StatusPending || payment.Status == status) {
 		result.Updates = []module.PaymentUpdate{{
 			PaymentID:   payment.ID,
 			Provider:    providerName,

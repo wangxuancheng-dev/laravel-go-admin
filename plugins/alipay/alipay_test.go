@@ -211,7 +211,8 @@ func TestAmountsConvertExactly(t *testing.T) {
 
 func TestOutTradeNoRoundTripsThePaymentID(t *testing.T) {
 	sn := alipay.OutTradeNo(42, time.Unix(1700000000, 0))
-	if sn != "P42T1700000000" || alipay.PaymentID(sn) != 42 || alipay.PaymentID("X1") != 0 {
+	if !strings.HasPrefix(sn, "P42T1700000000") || len(sn) != 24 ||
+		sn == alipay.OutTradeNo(42, time.Unix(1700000000, 0)) || alipay.PaymentID(sn) != 42 || alipay.PaymentID("X1") != 0 {
 		t.Fatalf("sn = %s", sn)
 	}
 }

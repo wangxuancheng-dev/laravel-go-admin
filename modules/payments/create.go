@@ -31,7 +31,8 @@ type CreateInput struct {
 
 // Create inserts a pending payment, asks the provider to start checkout, and
 // stores the provider reference. Reusing IdempotencyKey returns the existing
-// row and starts checkout again only while it is still pending.
+// row and starts checkout again only while it is still pending, and is refused
+// for a payment that differs from it.
 func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {
 	provider := module.PaymentProviderNamed(in.Provider)
 	if provider == nil || provider.Checkout == nil {
@@ -63,6 +64,11 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 		if existing.Status != StatusPending {
 			return existing, module.PaymentCheckoutResult{}, fmt.Errorf("payments: idempotency key already finished")
 		}
+		if existing.Provider != in.Provider || existing.Amount != in.Amount || existing.AmountScale != in.AmountScale ||
+			!SameCurrency(existing.Currency, in.Currency) || existing.Source != in.Source || existing.SourceID != in.SourceID ||
+			!sameProduct(existing.Metadata, in.Metadata) {
+			return existing, module.PaymentCheckoutResult{}, inputError("idempotency_key", "This Idempotency-Key was already used for a different payment.")
+		}
 		return checkoutPending(ctx, provider, existing, in)
 	}
 	if !db.IsNotFound(err) {
@@ -84,6 +90,13 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 		return Payment{}, module.PaymentCheckoutResult{}, err
 	}
 	return checkoutPending(ctx, provider, payment, in)
+}
+
+// sameProduct reports whether a stored record was made with the product that
+// meta names; its credential is the one the channel's answers are checked with.
+func sameProduct(stored string, meta map[string]string) bool {
+	return MetaValue(stored, "product_id") == meta["product_id"] &&
+		MetaValue(stored, "product_source") == meta["product_source"]
 }
 
 func checkoutPending(ctx context.Context, provider *module.PaymentProvider, payment Payment, in CreateInput) (Payment, module.PaymentCheckoutResult, error) {

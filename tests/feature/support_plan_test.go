@@ -17,7 +17,7 @@ import (
 
 func TestTenantSupportChatFollowsThePlan(t *testing.T) {
 	t.Parallel()
-	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
 	acme := provisionAcme(t, client)
 	owner := acmeOwner(t, client)
 	ids := acmeStaff(t, client, acme, 2)
@@ -50,6 +50,17 @@ func TestTenantSupportChatFollowsThePlan(t *testing.T) {
 	})
 	owner.Get(acmeURL + "/admin/support/chats").AssertOK()
 	client.NewBrowser().Get(acmeURL + "/support").AssertOK()
+
+	// Chats are numbered per workspace and sessions share one store: the chat a
+	// browser started here is not the platform's chat of the same number.
+	saveSupport(t, client.ActingAs(&admin), url.Values{
+		"mode": {"own"}, "strategy": {"least"}, "agents[0]": {strconv.FormatInt(admin.ID, 10)},
+	})
+	startChat(client.NewBrowser(), "Ann", "en", "Platform secret")
+	visitor := client.NewBrowser()
+	visitor.Post(acmeURL+"/support", url.Values{"name": {"Bob"}, "language": {"en"}, "body": {"Hi"}}).AssertRedirect("/support")
+	visitor.Get(acmeURL + "/support").AssertSee("Bob")
+	visitor.Get(supportURL).AssertDontSee("Platform secret")
 
 	// Enterprise translates and has no cap.
 	onPlan(t, client, &acme, "enterprise")

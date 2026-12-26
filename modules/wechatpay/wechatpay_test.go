@@ -1,6 +1,7 @@
 package wechatpay_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -137,12 +138,17 @@ func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
 		t.Fatalf("metadata = %s", paid.Metadata)
 	}
 
-	// WeChat retries until it is answered; a repeat changes nothing.
+	// A repeat posts what failed after the payment was marked paid.
+	key := fmt.Sprintf("payment:%d:paid", payment.ID)
+	if n, err := db.Table("wallet_entries").WhereEq("key", key).Delete(client.Context()); err != nil || n != 1 {
+		t.Fatalf("deleted %d entries, %v", n, err)
+	}
 	deliver(t, client, keys, wechatpaytest.APIV3Key, map[string]any{
 		"mchid": mchID, "out_trade_no": *payment.ProviderRef, "transaction_id": "420000", "trade_state": "SUCCESS",
 		"amount": map[string]any{"total": 1000, "payer_total": 1000, "currency": "CNY"},
 	}).AssertOK()
 	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "paid"})
+	client.AssertDatabaseHas("wallet_entries", db.Values{"key": key})
 }
 
 func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {

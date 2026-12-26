@@ -189,7 +189,8 @@ func TestVerifyNotifyRefusesForgedOrMisaddressedNotifications(t *testing.T) {
 
 func TestOutTradeNoRoundTripsThePaymentID(t *testing.T) {
 	sn := wechatpay.OutTradeNo(42, time.Unix(1700000000, 0))
-	if sn != "P42T1700000000" || wechatpay.PaymentID(sn) != 42 {
+	if !strings.HasPrefix(sn, "P42T1700000000") || len(sn) != 24 ||
+		sn == wechatpay.OutTradeNo(42, time.Unix(1700000000, 0)) || wechatpay.PaymentID(sn) != 42 {
 		t.Fatalf("sn = %s id = %d", sn, wechatpay.PaymentID(sn))
 	}
 	if wechatpay.PaymentID("X42") != 0 || wechatpay.PaymentID("Pabc") != 0 {

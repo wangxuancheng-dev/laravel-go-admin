@@ -50,7 +50,7 @@ var listeners = []laravel.Listener{
 
 // debitRefund takes refunded money back out once the channel confirms the
 // refund. Pending and rejected refunds leave the ledger alone. Payments that
-// never credited the wallet (billing, or settled outside ApplyUpdate) skip.
+// never credited the wallet (see creditPaid) skip.
 func debitRefund(ctx context.Context, e payments.Refunded) error {
 	r := e.Refund
 	if r.Status != payments.RefundSucceeded {
@@ -75,9 +75,14 @@ func debitRefund(ctx context.Context, e payments.Refunded) error {
 }
 
 // creditPaid credits a paid collect, and debits the channel's fee when its
-// callback reported one. A workspace's own billing payments aren't its money.
+// callback reported one. A workspace's own billing payments aren't its money,
+// and what it collects on its own merchant account isn't money the platform
+// holds for it, so neither may renew a plan or be withdrawn.
 func creditPaid(ctx context.Context, p payments.Payment) error {
 	if p.Source == "billing" {
+		return nil
+	}
+	if tenancy.Enabled(ctx) && payments.MetaValue(p.Metadata, "product_source") != payments.CollectSourcePlatform {
 		return nil
 	}
 	scale := paymentScale(p.AmountScale, p.Provider)

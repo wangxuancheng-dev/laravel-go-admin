@@ -2,6 +2,7 @@ package alipay_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -177,11 +178,16 @@ func TestSignedNotificationMarksThePaymentPaid(t *testing.T) {
 		t.Fatalf("metadata = %s", paid.Metadata)
 	}
 
-	// Alipay repeats until it hears "success"; a repeat, or a close after the
-	// payment, changes nothing.
+	// A repeat posts what failed after the payment was marked paid; a close
+	// after the payment changes nothing.
+	key := fmt.Sprintf("payment:%d:paid", payment.ID)
+	if n, err := db.Table("wallet_entries").WhereEq("key", key).Delete(client.Context()); err != nil || n != 1 {
+		t.Fatalf("deleted %d entries, %v", n, err)
+	}
 	client.NewBrowser().Post("/payments/alipay/notify", notification(keys, payment, "TRADE_SUCCESS", "10.00")).AssertOK()
 	client.NewBrowser().Post("/payments/alipay/notify", notification(keys, payment, "TRADE_CLOSED", "10.00")).AssertOK().AssertSee("success")
 	client.AssertDatabaseHas("payments", db.Values{"id": payment.ID, "status": "paid"})
+	client.AssertDatabaseHas("wallet_entries", db.Values{"key": key})
 }
 
 func TestNotificationsThatDontMatchThePaymentAreRefused(t *testing.T) {

@@ -109,10 +109,12 @@ func (c Config) Enabled() bool {
 	return c.AppID != "" && c.MchID != "" && c.SerialNo != "" && c.PrivateKey != "" && c.APIV3Key != ""
 }
 
-// OutTradeNo is the merchant order number for payment id. The time suffix
-// keeps numbers unique when tenants on one merchant account reuse ids.
+// OutTradeNo is the merchant order number for payment id, at most 32
+// characters for ids of up to 10 digits. Tenants on one merchant account reuse ids, and
+// two orders sharing a number would both read as paid once either is, so the
+// suffix is random as well as timed.
 func OutTradeNo(id int64, now time.Time) string {
-	return "P" + strconv.FormatInt(id, 10) + "T" + strconv.FormatInt(now.Unix(), 10)
+	return "P" + strconv.FormatInt(id, 10) + "T" + strconv.FormatInt(now.Unix(), 10) + rand.Text()[:10]
 }
 
 // PaymentID returns the payment id inside an OutTradeNo, or 0.

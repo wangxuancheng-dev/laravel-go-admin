@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/internal/i18n"
 	"app/internal/module"
 	"app/internal/tenancy"
 )
@@ -70,6 +71,11 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 	if err == nil {
 		if existing.Status != PayoutPending && existing.Status != PayoutProcessing {
 			return existing, module.PaymentPayoutResult{}, fmt.Errorf("payments: idempotency key already finished")
+		}
+		// It may have reached the channel already: sending it through another
+		// one could pay twice.
+		if existing.Provider != in.Provider || existing.Amount != in.Amount || !sameProduct(existing.Metadata, in.Metadata) {
+			return existing, module.PaymentPayoutResult{}, i18n.NewError("This payout was already started through another payout product. Use that product again, or settle the payout first.")
 		}
 		if in.AfterInsert != nil {
 			if err := in.AfterInsert(ctx, existing); err != nil {

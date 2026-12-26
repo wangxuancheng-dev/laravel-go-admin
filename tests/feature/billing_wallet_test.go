@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/internal/features"
 	"app/internal/tenancy"
 	"app/modules/payments"
 	"app/modules/wallet"
@@ -64,7 +65,7 @@ func TestBillingRenewsThePlanFromWalletBalance(t *testing.T) {
 		t.Fatalf("balance = %d, want 10000", account.Balance)
 	}
 
-	payment, err := model.Query[payments.Payment]().Where("idempotency_key", "=", "billing-wallet:acme:wallet-renew-1").First(client.Context())
+	payment, err := model.Query[payments.Payment]().Where("idempotency_key", "=", "billing-wallet:acme:pro:wallet-renew-1").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +182,40 @@ func TestBillingWalletRenewStartsNowWhenSwitchingPlans(t *testing.T) {
 	want := date.Now(client.Context()).AddDate(0, 0, 30)
 	if !switched.PlanExpiresAt.Equal(want) {
 		t.Fatalf("expires %v, want %v (from now, not leftover enterprise time)", switched.PlanExpiresAt, want)
+	}
+}
+
+func TestAWalletRenewalKeyPaysForOnePlanOnly(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	tenant := provisionAcme(t, client)
+	onPlan(t, client, &tenant, "free")
+	priceProPlan(t, client, 1, "VND")
+	if _, err := db.Table("plans").Where("slug", "=", "enterprise").Update(client.Context(), db.Values{
+		"self_serve": true, "pay_amount": 100, "pay_currency": "VND", "pay_days": 30,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	features.Invalidate(client.Context())
+	tenantCtx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.Credit(tenantCtx, wallet.Posting{Currency: "VND", Scale: 1, Amount: 201, Key: "seed-one-plan"}); err != nil {
+		t.Fatal(err)
+	}
+
+	acme := acmeOwner(t, client).WithHeader("Idempotency-Key", "one-key")
+	for _, plan := range []string{"pro", "enterprise"} {
+		acme.PostJSON(acmeURL+"/admin/billing/checkout", map[string]any{"plan": plan, "wallet": true}).
+			AssertRedirect("/admin/billing")
+	}
+	account, err := model.Query[wallet.Account]().Where("currency", "=", "VND").First(tenantCtx)
+	if err != nil || account.Balance != 100 {
+		t.Fatalf("balance = %d, %v, want both plans paid", account.Balance, err)
+	}
+	if got := acmeTenant(t, client).Plan; got != "enterprise" {
+		t.Fatalf("plan = %s", got)
 	}
 }
 

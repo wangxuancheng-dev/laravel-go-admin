@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/i18n"
+	"app/internal/tenancy"
 	"app/modules/members"
 )
 
@@ -105,7 +106,7 @@ func VisitorStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Put(sessionConversation, strconv.FormatInt(c.ID, 10))
+	r.Session().Put(tenancy.Key(r, sessionConversation), strconv.FormatInt(c.ID, 10))
 	return web.RedirectRoute("public.support.show")
 }
 
@@ -147,7 +148,7 @@ func visitorConversation(r *web.Request) (*Conversation, error) {
 	if m := members.Current(r); m != nil {
 		return memberConversation(r, m.ID, false)
 	}
-	raw, _ := r.Session().Value[string](sessionConversation)
+	raw, _ := r.Session().Value[string](tenancy.Key(r, sessionConversation))
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
 		return nil, nil

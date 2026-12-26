@@ -79,6 +79,11 @@ func Index(r *web.Request) *web.Response {
 // topUpAvailable is true when the workspace has a payment channel installed,
 // since a top-up is a collect through the public pay page.
 func topUpAvailable(r *web.Request) bool {
+	if tenancy.Enabled(r) { // only what the platform collects tops up a workspace
+		n, err := model.Query[payments.CollectMethod]().
+			Where("source", "=", payments.CollectSourcePlatform).Where("enabled", "=", true).Count(r)
+		return err == nil && n > 0
+	}
 	for _, p := range module.PaymentProviders() {
 		if p.Checkout != nil && p.Name != "stripe" {
 			return true

@@ -89,8 +89,14 @@ func fakePayCheckout(t *testing.T, paymentID int64) module.PaymentCheckout {
 // (amounts are scaled by 100) with the given scope to client's database.
 func seedFakePayProduct(t *testing.T, client *laraveltest.Client, scope string) payments.Product {
 	t.Helper()
+	return seedFakePayProductOn(t, client.Context(), scope)
+}
+
+// seedFakePayProductOn is seedFakePayProduct on ctx's database.
+func seedFakePayProductOn(t *testing.T, ctx context.Context, scope string) payments.Product {
+	t.Helper()
 	registerFakePay()
-	sealed, err := payments.SealConfig(client.Context(), payments.CredentialConfig{"api_secret": "sekrit"})
+	sealed, err := payments.SealConfig(ctx, payments.CredentialConfig{"api_secret": "sekrit"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +104,7 @@ func seedFakePayProduct(t *testing.T, client *laraveltest.Client, scope string) 
 		Name: "Fake", Provider: fakePayProvider, Currency: "VND",
 		Config: sealed, Status: payments.CredentialActive,
 	}
-	if err := model.Create(client.Context(), &cred); err != nil {
+	if err := model.Create(ctx, &cred); err != nil {
 		t.Fatal(err)
 	}
 	product := payments.Product{
@@ -106,7 +112,7 @@ func seedFakePayProduct(t *testing.T, client *laraveltest.Client, scope string) 
 		Direction: payments.DirectionCollect, Currency: "VND",
 		ScopeUse: scope, AmountScale: 100, Status: payments.ProductActive,
 	}
-	if err := model.Create(client.Context(), &product); err != nil {
+	if err := model.Create(ctx, &product); err != nil {
 		t.Fatal(err)
 	}
 	return product

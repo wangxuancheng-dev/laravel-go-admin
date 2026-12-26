@@ -558,6 +558,8 @@
     "This password has appeared in a data breach. Please choose another.": "该密码曾出现在数据泄露中，请换一个。",
     "This password reset token is invalid.": "密码重置令牌无效。",
     "This payment method is not available.": "该支付方式不可用。",
+    "This Idempotency-Key was already used for a different payment.": "该 Idempotency-Key 已用于另一笔不同的支付。",
+    "This payout was already started through another payout product. Use that product again, or settle the payout first.": "该打款已通过另一个打款产品发起。请继续使用原产品，或先处理完该笔打款。",
     "This verification link is invalid.": "验证链接无效。",
     "This withdrawal request has already been handled.": "该提现申请已处理。",
     "This workspace has reached its plan's members limit.": "该工作区已达计划会员上限。",

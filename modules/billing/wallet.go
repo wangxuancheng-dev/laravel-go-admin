@@ -131,7 +131,9 @@ func checkoutWithWallet(r *web.Request, form CheckoutForm) *web.Response {
 	if idem == "" {
 		idem = uuid.NewString()
 	}
-	key := fmt.Sprintf("billing-wallet:%s:%s", tenant.Code, idem)
+	// The plan is part of the key, or the debit for a cheap plan would also
+	// pay for a dearer one asked for with the same Idempotency-Key.
+	key := fmt.Sprintf("billing-wallet:%s:%s:%s", tenant.Code, plan.Slug, idem)
 	// Debit from a tenant ctx entered off Platform (withdrawal-approve pattern).
 	platform := tenancy.Platform(r)
 	tenantCtx, err := tenancy.Enter(platform, *tenant)
