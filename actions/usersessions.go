@@ -182,12 +182,12 @@ func ListDevices(r *web.Request, userID int64) ([]DeviceSession, error) {
 }
 
 // PruneDevices deletes the rows of sign-ins older than the console's maximum
-// session age, as those browsers are signed out by then, and forgets browsers
-// unused for KnownDeviceKeep.
+// session age and its grace, as those browsers are signed out by then, and
+// forgets browsers unused for KnownDeviceKeep.
 func PruneDevices(ctx context.Context) (int64, error) {
 	now := date.Now(ctx)
 	sessions, err := model.Query[models.UserSession]().
-		Where("created_at", "<", now.Add(-loginsec.SessionMaxAge(ctx))).Delete(ctx)
+		Where("created_at", "<", now.Add(-loginsec.SessionMaxAge(ctx)-loginsec.SessionGrace)).Delete(ctx)
 	if err != nil {
 		return sessions, err
 	}

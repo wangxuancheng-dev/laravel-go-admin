@@ -10,6 +10,7 @@ import { NavUser } from '@/components/admin-shell/nav-user';
 import { CommandPalette } from '@/components/command-palette';
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { ConsoleTabs } from '@/components/console-tabs';
+import { SignInAgain } from '@/components/sign-in-again';
 import { Toaster } from '@/components/toaster';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -67,6 +68,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                 <Toaster />
                 <CommandPalette />
                 <div className="flex h-dvh flex-col overflow-hidden bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+                    <SignInAgain />
                     {impersonating ? (
                         <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
                             <div className="flex flex-wrap items-center justify-between gap-2">

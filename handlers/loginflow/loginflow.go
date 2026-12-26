@@ -11,6 +11,7 @@ import (
 	"app/authz"
 	"app/handlers/twofactor"
 	"app/internal/i18n"
+	"app/internal/loginsec"
 	"app/internal/tenancy"
 	"app/models"
 	"app/seclog"
@@ -51,6 +52,9 @@ func AfterCredential(r *web.Request, user *models.User, remember bool, via strin
 			home = link
 		} else if authz.HomeRoute(r) == "platform.dashboard" {
 			home = tenancy.Path(r, "/")
+		}
+		if intended, ok := r.Session().Pull[string](loginsec.IntendedKey); ok && intended != "" {
+			home = intended
 		}
 		return web.JSON(map[string]string{"redirect": home})
 	}

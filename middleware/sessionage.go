@@ -9,12 +9,14 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/cookie"
 	"go.laravel.com/date"
+	"go.laravel.com/inertia"
 	"go.laravel.com/session"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/internal/i18n"
 	"app/internal/loginsec"
+	"app/internal/module"
 )
 
 const (
@@ -26,9 +28,10 @@ const (
 )
 
 // EndAgedSessions signs out a session once its sign-in is older than the
-// console's maximum session age, however active it has been. It signs out
-// this browser only, so remember-me cookies on the user's other devices keep
-// working.
+// console's maximum session age and grace, however active it has been. The
+// request goes on as a guest's, so the login page leads back to the page it
+// was for. It signs out this browser only, so remember-me cookies on the
+// user's other devices keep working.
 type EndAgedSessions struct{}
 
 func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
@@ -41,13 +44,21 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 				actions.KeepSignedInAt(r, at)
 			}
 		}
-		if !ok || !date.Now(r).Before(at.Add(maxAge)) {
+		if !ok || !date.Now(r).Before(at.Add(maxAge+loginsec.SessionGrace)) {
 			actions.EndCurrentDevice(r)
 			if err := auth.LogoutCurrentDevice(r); err != nil {
 				return web.Fail(err)
 			}
+			inertia.ClearHistory(r)
 			i18n.Flash(r, "status", "Your sign-in has expired. Please sign in again.")
-			return web.RedirectRoute("login").WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
+			res := next(r)
+			// Only a page is worth coming back to, not a submit or the notification stream.
+			page := r.Header.Get("Referer")
+			if (r.Method != http.MethodGet || r.ExpectsJSON() || wantsStream(r)) &&
+				(strings.HasPrefix(page, r.Root()+module.Tenant.Path("/")) || strings.HasPrefix(page, r.Root()+module.Platform.Path("/"))) {
+				r.Session().Put(loginsec.IntendedKey, page)
+			}
+			return res.WithoutCookie(rememberCookie).WithoutCookie(signedInCookie)
 		}
 	}
 
@@ -56,6 +67,21 @@ func (EndAgedSessions) Handle(r *web.Request, next web.Next) *web.Response {
 		res.WithCookie(c)
 	}
 	return res
+}
+
+// RefuseGuestStreams keeps auth.Authenticate from taking the notification
+// stream, which every open tab reconnects, for the page a guest was headed for.
+type RefuseGuestStreams struct{}
+
+func (RefuseGuestStreams) Handle(r *web.Request, next web.Next) *web.Response {
+	if wantsStream(r) && !auth.Check(r) {
+		return web.Abort(http.StatusUnauthorized)
+	}
+	return next(r)
+}
+
+func wantsStream(r *web.Request) bool {
+	return strings.Contains(r.Header.Get("Accept"), "text/event-stream")
 }
 
 // sentSignedIn reads the browser's signed-in cookie, if it belongs to userID:

@@ -72,6 +72,8 @@ export type SharedProps = {
     unread_notifications?: number;
     auth: SharedAuth;
     member_auth?: SharedMemberAuth;
+    /** Whether the user is due to sign in again, from when, and when the grace after that ends (ms). */
+    sign_in?: { aged: boolean; until: number; ends: number };
     /** Whether the public /articles page has anything to read. */
     articles_page?: boolean;
     /** Whether the public /support page leads anywhere. */

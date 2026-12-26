@@ -747,7 +747,7 @@
     "Lockout attempts": "锁定尝试次数",
     "Lockout window (min)": "锁定窗口（分钟）",
     "Sign-in lasts (days)": "登录有效期（天）",
-    "Sign in again after this, even when active": "到期后即使一直在操作也需重新登录",
+    "Sign in again after this. The page asks, and leaves 30 minutes to finish": "到期后页面会提示重新登录，可以先用 30 分钟把手上的事做完",
     "Save policy": "保存策略",
     "IP allowlist": "IP 白名单",
     "Empty list allows every IP. When any entry exists, only matching IPs or CIDRs can open the console.": "列表为空时允许所有 IP；一旦有条目，仅匹配的 IP 或 CIDR 可访问控制台。",
@@ -1732,5 +1732,10 @@
     "approval.decided": "审批结果",
     "payment.statement": "对账单异常",
     "Match every day": "每日自动对账",
-    "Checks yesterday's statements at 12:00 Beijing time and alerts whoever manages payments when something differs.": "每天北京时间 12:00 核对昨天的对账单，有差异时提醒支付管理人员。"
+    "Checks yesterday's statements at 12:00 Beijing time and alerts whoever manages payments when something differs.": "每天北京时间 12:00 核对昨天的对账单，有差异时提醒支付管理人员。",
+    "Your sign-in ends in {minutes} min.": "登录将在 {minutes} 分钟后到期。",
+    "Sign in again": "重新登录",
+    "Your sign-in is about to end": "登录即将到期",
+    "Finish and save what you are doing, then sign in again: {minutes} min left. You will come back to this page.": "请先做完并保存手上的事再重新登录，还剩 {minutes} 分钟。登录后会回到当前页面。",
+    "Finish within {minutes} min, then open a new link from the platform console.": "请在 {minutes} 分钟内做完，之后到平台后台重新生成代登录链接。"
 }

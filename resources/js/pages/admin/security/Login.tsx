@@ -149,7 +149,7 @@ export default function LoginSecurity({
                                 value={String(form.data.session_max_days)}
                                 onChange={(e) => form.setData('session_max_days', Number(e.target.value) || 7)}
                                 error={form.errors.session_max_days}
-                                hint={t('Sign in again after this, even when active')}
+                                hint={t('Sign in again after this. The page asks, and leaves 30 minutes to finish')}
                             />
                             <TextField
                                 id="operation_days"

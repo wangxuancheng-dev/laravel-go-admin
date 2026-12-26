@@ -88,7 +88,12 @@ func Store(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); user != nil && user.HasTwoFactor() {
 		id := user.ID
 		remember := form.Remember
+		// Logging out empties the session; keep the page they were headed for.
+		intended := r.Session().Get(loginsec.IntendedKey)
 		_ = auth.LogoutCurrentDevice(r)
+		if intended != nil {
+			r.Session().Put(loginsec.IntendedKey, intended)
+		}
 		twofactor.StartChallenge(r, id, remember)
 		seclog.FromRequest(r, models.SecTwoFactorChallenge, &id, form.Email, nil)
 		return web.RedirectRoute("two-factor.challenge")
@@ -100,6 +105,21 @@ func Store(r *web.Request) *web.Response {
 	tenancy.BindSession(r)
 	actions.StampSession(r)
 	return auth.RedirectIntendedRoute(authz.HomeRoute(r))
+}
+
+// Again signs out a user due to sign in again and sends them back to the page
+// they were on, which leads a guest through the login page and back. Someone
+// who signed in again in another tab just gets their page.
+func Again(r *web.Request) *web.Response {
+	if user := models.CurrentUser(r); user != nil && actions.SignInAged(r) {
+		seclog.FromRequest(r, models.SecLogout, &user.ID, user.Email, map[string]any{"via": "sign_in_again"})
+		actions.EndCurrentDevice(r)
+		if err := auth.LogoutCurrentDevice(r); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
+	}
+	return web.Back()
 }
 
 func Destroy(r *web.Request) *web.Response {

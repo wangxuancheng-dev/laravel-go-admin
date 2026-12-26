@@ -11,6 +11,7 @@ This document describes what the admin ships with out of the box. It is not a pe
 | RBAC | `authz.Permission` middleware; menus filtered server-side |
 | Cross-tenant sessions | Session bound to console/tenant; cookies do not cross hosts |
 | Signed-in browsers | Each sign-in keeps a `user_sessions` row (IP, browser, last activity), on every session driver; the user (profile) or an administrator (user page) can sign out one browser, which ends on its next request, remember-me included |
+| Sign-in age | A sign-in lasts 7 days however active it is (login security, 1–90). The page then asks to sign in again and the session works for 30 more minutes to finish in; signing in, by any method, leads back to the page |
 | New-browser alert | A long-lived `known_device` cookie (only its SHA-256 is stored, per user) marks browsers the account has used; a sign-in on any other browser logs `login.new_device` and notifies the owner. Signing a browser out forgets it, and signing out everywhere or resetting the password forgets all but the browser doing it |
 | Login | Rate limited; honeypot field (`website`); captcha on by default (invisible self-hosted ALTCHA; Turnstile/hCaptcha or `off` via `CAPTCHA_*`); TOTP 2FA with recovery codes (password, social, and passkey), required for every account with `AUTH_REQUIRE_TWO_FACTOR=true` |
 | Email verification | Console modules and personal API tokens require a verified address; service accounts are exempt |

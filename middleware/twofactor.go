@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"net/http"
-	"strings"
 
 	"go.laravel.com/web"
 
@@ -33,7 +32,7 @@ func (RequireTwoFactor) Handle(r *web.Request, next web.Next) *web.Response {
 	// Only page visits are sent to the setup page. A background request (the
 	// header's notification stream, a fetch) would follow the redirect and
 	// render setup for nobody to see.
-	background := r.ExpectsJSON() || strings.Contains(r.Header.Get("Accept"), "text/event-stream")
+	background := r.ExpectsJSON() || wantsStream(r)
 	if background && r.Header.Get("X-Inertia") == "" {
 		return web.JSON(map[string]string{
 			"message": "Set up two-factor authentication to continue.",

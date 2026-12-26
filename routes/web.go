@@ -67,7 +67,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/impersonate/{code}", impersonation.ShowConfirm).Name("impersonation.consume")
 		route.Post("/impersonate/{code}", impersonation.Consume).Name("impersonation.consume.submit")
 
-		route.Middleware(auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
+		route.Post("/login/again", sessions.Again).Name("login.again")
+
+		route.Middleware(appmw.RefuseGuestStreams{}, auth.Authenticate{}, oplog.Middleware{}).Group(func(route *routing.Router) {
 			route.Post("/logout", sessions.Destroy).Name("logout")
 			route.Post("/impersonation/leave", impersonation.Leave).Name("impersonation.leave")
 

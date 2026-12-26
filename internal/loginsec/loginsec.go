@@ -72,7 +72,15 @@ func sessionMaxDays(ctx context.Context) int {
 	return 7
 }
 
-// SessionMaxAge is how long after signing in a session is signed out.
+// SessionGrace is how long past SessionMaxAge a session still works, for its
+// user to finish what they are doing before signing in again.
+const SessionGrace = 30 * time.Minute
+
+// IntendedKey is the session key auth.Authenticate keeps the page a guest was
+// headed for under, and auth.RedirectIntended reads it from.
+const IntendedKey = "url.intended"
+
+// SessionMaxAge is how long after signing in the user must sign in again.
 func SessionMaxAge(ctx context.Context) time.Duration {
 	return time.Duration(sessionMaxDays(ctx)) * 24 * time.Hour
 }

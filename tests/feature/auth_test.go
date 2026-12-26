@@ -5,11 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/factory"
 	"go.laravel.com/hash"
 	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
 
+	"app/actions"
 	"app/database/factories"
+	"app/internal/loginsec"
 	"app/models"
 	"app/tests"
 )
@@ -75,10 +79,80 @@ func TestARememberedSignInEndsAfterTheMaximumAgeEvenWhenActive(t *testing.T) {
 	client.Travel(6 * 24 * time.Hour)
 	client.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin)
 
-	client.Travel(24 * time.Hour)
+	client.Travel(24*time.Hour + loginsec.SessionGrace)
 	client.Get("/admin/dashboard").AssertRedirect("/login").AssertGuest().
 		AssertCookieExpired("remember_web").AssertCookieExpired("signed_in")
 	client.Get("/admin/dashboard").AssertRedirect("/login")
+}
+
+// agedSignIn is a browser that signed in as admin@example.com with password
+// past days ago, kept in use since.
+func agedSignIn(client *laraveltest.Client, past time.Duration) *laraveltest.Client {
+	browser := client.NewBrowser()
+	browser.Post("/login", url.Values{
+		"email": {"admin@example.com"}, "password": {"Admin123"}, "remember": {"1"},
+	}).AssertRedirect("/admin/dashboard")
+	client.Travel(7*24*time.Hour - time.Hour)
+	browser.Get("/admin/dashboard").AssertOK()
+	client.Travel(time.Hour + past)
+	return browser
+}
+
+func TestAnAgedSignInKeepsWorkingForAWhileThenLeadsBackToThePage(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
+	browser := agedSignIn(client, 20*time.Minute)
+
+	if _, err := actions.PruneDevices(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	browser.Get("/admin/dashboard").AssertOK().AssertAuthenticatedAs(&admin).AssertProp("sign_in.aged", true)
+	client.Travel(10 * time.Minute)
+	browser.Get("/admin/tasks?status=open").AssertRedirect("/login").AssertGuest().AssertCookieExpired("remember_web")
+	browser.Post("/login", login).AssertRedirect("/admin/tasks?status=open")
+	browser.Get("/admin/tasks").AssertOK().AssertProp("sign_in.aged", false)
+
+	// A submit or the notification stream leads back to the page it came from.
+	browser = agedSignIn(client, 31*time.Minute)
+	browser.WithHeader("Referer", "http://example.com/admin/tasks").WithHeader("Accept", "text/event-stream").
+		Get("/admin/notifications/stream").AssertUnauthorized().AssertGuest()
+	browser.Post("/login", login).AssertRedirect("/admin/tasks")
+	browser = agedSignIn(client, 31*time.Minute)
+	browser.WithHeader("Referer", "http://example.com/admin/tasks").Post("/admin/tasks", nil).AssertRedirect("/login").AssertGuest()
+	browser.Post("/login", login).AssertRedirect("/admin/tasks")
+}
+
+func TestSigningInAgainLeadsBackToThePageHoweverItIsDone(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	login := url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}
+	browser := agedSignIn(client, 5*time.Minute)
+	again := func() {
+		t.Helper()
+		browser.WithHeader("Referer", "http://example.com/admin/tasks").Post("/login/again", nil).AssertRedirect("/admin/tasks")
+	}
+
+	again()
+	browser.Get("/admin/tasks").AssertRedirect("/login").AssertGuest()
+	// Another tab's notification stream reconnects meanwhile.
+	browser.WithHeader("Accept", "text/event-stream").Get("/admin/notifications/stream").AssertUnauthorized()
+	browser.FakeSocial(social.Google, &social.Profile{
+		Provider: social.Google, ID: "google-admin", Email: "admin@example.com", EmailVerified: true,
+	}).Get("/auth/google/callback").AssertRedirect("/admin/tasks")
+	if rows := userSessions(t, client, admin.ID); len(rows) != 1 {
+		t.Fatalf("expected the new sign-in in place of the aged one, got %d rows", len(rows))
+	}
+
+	// Another tab still asking doesn't end the new sign-in.
+	again()
+	browser.Get("/admin/tasks").AssertOK().AssertAuthenticatedAs(&admin)
+
+	secret := enableTwoFactor(t, client, &admin)
+	browser = client.NewBrowser()
+	browser.Get("/admin/tasks").AssertRedirect("/login")
+	browser.Post("/login", login).AssertRedirect("/two-factor/challenge")
+	browser.Post("/two-factor/challenge", url.Values{"code": {totpNow(t, client, secret)}}).AssertRedirect("/admin/tasks")
 }
 
 func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {

@@ -25,6 +25,7 @@ import (
 	"app/internal/features"
 	"app/internal/i18n"
 	"app/internal/inappnotify"
+	"app/internal/loginsec"
 	"app/internal/metrics"
 	"app/internal/module"
 	_ "app/internal/oplogcfg"
@@ -310,6 +311,14 @@ func share(r *web.Request) (inertia.Props, error) {
 		},
 		"is_admin":    user.IsAdmin(),
 		"permissions": user.PermissionSlugs(),
+	}
+	if at, ok := actions.SignedInAt(r); ok {
+		until := at.Add(loginsec.SessionMaxAge(r))
+		props["sign_in"] = map[string]any{
+			"aged":  actions.SignInAged(r),
+			"until": until.UnixMilli(),
+			"ends":  until.Add(loginsec.SessionGrace).UnixMilli(),
+		}
 	}
 	if impersonating := r.Session().Get("impersonating"); impersonating != nil {
 		props["impersonating"] = impersonating

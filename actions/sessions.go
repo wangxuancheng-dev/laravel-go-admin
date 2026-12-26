@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/loginsec"
 	"app/models"
 )
 
@@ -71,6 +72,13 @@ func StampSession(r *web.Request) {
 func SignedInAt(r *web.Request) (time.Time, bool) {
 	at, ok := r.Session().Value[int64](signedInAtKey)
 	return time.Unix(at, 0), ok
+}
+
+// SignInAged reports whether the session is past the console's maximum age,
+// in the grace its user has to sign in again.
+func SignInAged(r *web.Request) bool {
+	at, ok := SignedInAt(r)
+	return ok && !date.Now(r).Before(at.Add(loginsec.SessionMaxAge(r)))
 }
 
 // KeepSignedInAt carries the original sign-in time into a session that a

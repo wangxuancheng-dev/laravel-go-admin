@@ -66,4 +66,10 @@ test('a passkey added in the profile signs in without typing anything', async ({
     await signOut(page, admin);
     // The sign-in page offers it by itself, and the virtual device accepts.
     await expect(page).toHaveURL(/\/platform\/dashboard$/);
+
+    // Back to the page that asked for the sign-in.
+    await page.context().clearCookies();
+    await page.goto('/platform/tenants');
+    await page.waitForURL(/\/login$/);
+    await expect(page).toHaveURL(/\/platform\/tenants$/);
 });
