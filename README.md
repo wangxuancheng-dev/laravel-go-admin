@@ -28,9 +28,9 @@ Production-minded **admin starter** for [Laravel Go](https://laravel.com/go/) �
 <p align="center">
   <img src="docs/screenshots/tenant.png" alt="Tenant console" width="48%" />
   &nbsp;
-  <img src="docs/screenshots/pay.png" alt="Public pay page" width="48%" />
+  <img src="docs/screenshots/support.png" alt="Support chat" width="48%" />
 </p>
-<p align="center"><sub>Tenant console · Visitor pay page</sub></p>
+<p align="center"><sub>Tenant console · Support chat</sub></p>
 
 ## Quick start
 

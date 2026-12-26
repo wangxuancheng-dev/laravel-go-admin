@@ -67,8 +67,8 @@ features:
     <figcaption>租户控制台</figcaption>
   </figure>
   <figure>
-    <img src="../screenshots/pay.png" alt="公开支付页" />
-    <figcaption>访客支付页</figcaption>
+    <img src="../screenshots/support.png" alt="客服聊天" />
+    <figcaption>客服聊天</figcaption>
   </figure>
 </div>
 

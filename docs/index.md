@@ -67,8 +67,8 @@ features:
     <figcaption>Tenant console</figcaption>
   </figure>
   <figure>
-    <img src="./screenshots/pay.png" alt="Public pay page" />
-    <figcaption>Visitor pay page</figcaption>
+    <img src="./screenshots/support.png" alt="Support chat" />
+    <figcaption>Support chat</figcaption>
   </figure>
 </div>
 
