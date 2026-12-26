@@ -46,7 +46,7 @@
 - Tenant deposit requests (`wallet_deposit_requests` on platform DB): tenant submits amount + optional bank ref; platform approves (credits once) or rejects; no fake payment row
 - Tenant withdrawal requests (`wallet_withdrawal_requests`): pick an existing balance currency; platform approves (debits once, balance-checked) or rejects; wallet Top up dialog unifies online pay vs review
 - Wallet requests accept proof from tenant media; platform reviewers can open the attachment and filter requests by tenant code prefix. Approval remains ledger-only.
-- Tenant payout bank accounts: save receiving details and a default per currency; each withdrawal keeps its own copy even if the account changes.
+- Tenant payout bank accounts: save receiving details and a default per currency; each withdrawal keeps its own copy even if the account changes. Account numbers are encrypted at rest and left out of operation logs.
 - USDT-TRC20 and USDT-ERC20 ledger currencies: deposit transaction hash and withdrawal address, without chain confirmation or on-chain payout.
 - Wallet + payment product min/max: reviewed deposits and withdrawals use workspace limits per currency and scale; channel collections and payouts use their product's limits.
 - Tenant schema currency: `schema_version` fingerprint, list/detail migration status, dashboard needs-migration count, `tenants:status`
@@ -82,7 +82,6 @@ Data protection and compliance:
 - Field masking and field permissions (global, M): only SMS alert numbers are masked today; mask phone, email, ID and bank numbers in lists and details by default, show them whole only with a permission, and log every reveal
 - Personal data export and account deletion (intl GDPR, CN PIPL; M): for users and members; self-service ZIP export, deletion after a cooling-off period by anonymizing
 - Audit log streaming and tamper evidence (intl, M): stream operation and security logs to a webhook / syslog / S3; each row carries the previous row's hash
-- Encrypt personal account numbers (global, S): payment credentials, tenant DB / storage secrets and 2FA secrets are already encrypted with `crypt`; payout account numbers (`wallet_payout_accounts.account_no`) and future ID numbers are still plain
 
 Productivity:
 

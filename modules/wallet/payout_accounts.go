@@ -2,9 +2,11 @@ package wallet
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -17,21 +19,29 @@ import (
 )
 
 type PayoutAccount struct {
-	ID              int64     `json:"id"`
-	Label           string    `json:"label"`
-	BankCode        string    `json:"bank_code"`
-	BankName        string    `json:"bank_name"`
-	AccountName     string    `json:"account_name"`
-	AccountNo       string    `json:"account_no"`
-	Currency        string    `json:"currency"`
-	AccountType     string    `json:"account_type"`
-	IsDefault       bool      `json:"is_default"`
-	DefaultCurrency *string   `json:"-"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              int64                   `json:"id"`
+	Label           string                  `json:"label"`
+	BankCode        string                  `json:"bank_code"`
+	BankName        string                  `json:"bank_name"`
+	AccountName     string                  `json:"account_name"`
+	AccountNo       crypt.Encrypted[string] `json:"-"`
+	Currency        string                  `json:"currency"`
+	AccountType     string                  `json:"account_type"`
+	IsDefault       bool                    `json:"is_default"`
+	DefaultCurrency *string                 `json:"-"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
 }
 
 func (PayoutAccount) TableName() string { return "wallet_payout_accounts" }
+
+func (a PayoutAccount) MarshalJSON() ([]byte, error) {
+	type account PayoutAccount
+	return json.Marshal(struct {
+		account
+		AccountNo string `json:"account_no"`
+	}{account(a), a.AccountNo.Value})
+}
 
 func createPayoutAccounts(ctx context.Context) error {
 	return schema.Create(ctx, "wallet_payout_accounts", func(t *schema.Blueprint) {
@@ -112,7 +122,7 @@ func savePayoutAccount(r *web.Request, account *PayoutAccount) *web.Response {
 	}
 	account.Label, account.Currency = strings.TrimSpace(f.Label), currency
 	account.BankName, account.BankCode = name, code
-	account.AccountName, account.AccountNo = strings.TrimSpace(f.AccountName), strings.TrimSpace(f.AccountNo)
+	account.AccountName, account.AccountNo = strings.TrimSpace(f.AccountName), crypt.NewEncrypted(strings.TrimSpace(f.AccountNo))
 	account.AccountType, account.IsDefault = strings.TrimSpace(f.AccountType), f.IsDefault
 	account.DefaultCurrency = nil
 	err = db.Transaction(r, func(tx context.Context) error {

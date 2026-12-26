@@ -26,6 +26,9 @@ var DefaultRedactKeys = []string{
 	"private_key",
 	"database_url",
 	"totp_secret",
+	// Where a wallet withdrawal is paid.
+	"account_no",
+	"reference",
 }
 
 // loadRedactKeys returns the effective redact key list for ctx. Bootstrap

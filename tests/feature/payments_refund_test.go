@@ -74,7 +74,12 @@ func registerFakeChannels() {
 				},
 				{
 					Name: "statementfake",
-					Reconcile: func(_ context.Context, _ module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+					Reconcile: func(_ context.Context, req module.PaymentReconcile) ([]module.PaymentReconcileItem, error) {
+						if req.From.Format(time.DateOnly) == "2026-12-05" {
+							return []module.PaymentReconcileItem{
+								{Kind: "refund", ProviderRef: "SF-refund", Status: "refunded", Amount: 100, Currency: "cny"},
+							}, nil
+						}
 						return []module.PaymentReconcileItem{
 							{Kind: "collect", ProviderRef: "SF-1", MerchantSn: "SF-1", Status: "paid", Amount: 1000, Currency: "cny"},
 							{Kind: "collect", ProviderRef: "SF-2", MerchantSn: "SF-2", Status: "paid", Amount: 500, Currency: "cny"},
@@ -273,6 +278,48 @@ func TestStatementMatchPairsChannelRowsWithLocalPayments(t *testing.T) {
 			props.Equals("result.counts.matched", float64(1))
 			props.Equals("result.counts.amount_mismatch", float64(1))
 			props.Equals("result.counts.unmatched_statement", float64(1))
+		})
+}
+
+func TestStatementListsEveryLocalPaymentOfItsDayMissingFromIt(t *testing.T) {
+	t.Parallel()
+	registerFakeChannels()
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	add := func(key string, paidAt time.Time) payments.Payment {
+		t.Helper()
+		p := payments.Payment{
+			Provider: "statementfake", Status: payments.StatusPaid, Source: "collect",
+			Amount: 1000, Currency: "cny", ProviderRef: &key, IdempotencyKey: key, PaidAt: &paidAt,
+		}
+		if err := model.Create(ctx, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// December 5 in Beijing, where the channels cut the day.
+	start := time.Date(2026, 12, 4, 16, 0, 0, 0, time.UTC)
+	add("before", start.Add(-time.Second))
+	add("after", start.Add(24*time.Hour))
+	add("last", start.Add(24*time.Hour-time.Second))
+	for i := range 500 {
+		add("in-"+strconv.Itoa(i), start)
+	}
+	// Its refund being on the statement doesn't put the payment there.
+	refunded := add("refunded", start)
+	ref := "SF-refund"
+	if err := model.Create(ctx, &payments.Refund{
+		PaymentID: refunded.ID, Amount: 100, Currency: "cny", Mode: payments.RefundModeProvider,
+		Status: payments.RefundSucceeded, ProviderRef: &ref,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&admin).Get("/admin/payments/statements?provider=statementfake&day=2026-12-05").
+		AssertOK().
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Equals("result.counts.matched", float64(1))
+			props.Equals("result.counts.unmatched_local", float64(502))
 		})
 }
 

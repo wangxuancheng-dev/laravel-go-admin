@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/lang"
 
-	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -186,7 +185,7 @@ func StatementShow(r *web.Request) *web.Response {
 	if provider == "" || day == "" {
 		return inertia.Render("admin/payments/Statement", props)
 	}
-	from, err := parseStatementDay(r, day)
+	from, err := parseStatementDay(day)
 	if err != nil {
 		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
 	}
@@ -210,16 +209,16 @@ func StatementStore(r *web.Request) *web.Response {
 	if module.PaymentProviderNamed(form.Provider) == nil {
 		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "provider", Messages: []string{"Unknown payment provider."}}}})
 	}
-	if _, err := parseStatementDay(r, form.Day); err != nil {
+	if _, err := parseStatementDay(form.Day); err != nil {
 		return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "day", Messages: []string{"Use a date like 2026-12-08."}}}})
 	}
 	return web.Redirect(tenancyPath(r, "/payments/statements?provider="+form.Provider+"&day="+form.Day))
 }
 
-func parseStatementDay(r *web.Request, day string) (time.Time, error) {
-	t, err := time.ParseInLocation("2006-01-02", day, date.Now(r).Location())
-	if err != nil {
-		return time.Time{}, err
-	}
-	return t, nil
+// statementZone is where the channels with a statement (Alipay, WeChat Pay)
+// start and end its day.
+var statementZone = time.FixedZone("CST", 8*3600)
+
+func parseStatementDay(day string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", day, statementZone)
 }

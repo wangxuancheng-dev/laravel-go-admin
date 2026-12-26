@@ -3,8 +3,10 @@ package wallet_test
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -106,8 +108,41 @@ func TestWithdrawalSnapshotsSavedReceivingAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if row.PayoutAccountID == nil || *row.PayoutAccountID != account.ID || row.BankCode != "VN_VCB" || row.AccountName != "Owner" || row.AccountNo != "00000123" || row.Reference != "Vietcombank · Owner · 00000123" {
+	if row.PayoutAccountID == nil || *row.PayoutAccountID != account.ID || row.BankCode != "VN_VCB" || row.AccountName != "Owner" || row.AccountNo.Value != "00000123" || row.Reference.Value != "Vietcombank · Owner · 00000123" {
 		t.Fatalf("withdrawal lost its original destination: %#v", row)
+	}
+	owner.Get(tests.AcmeURL + "/admin/wallet").AssertOK().AssertInertiaMatches(func(p *webtest.JSON) {
+		p.Equals("payout_accounts.0.account_no", "999").
+			Equals("withdrawals.0.account_no", "00000123").
+			Equals("withdrawals.0.reference", "Vietcombank · Owner · 00000123")
+	})
+}
+
+func TestReceivingAccountsAreEncryptedAtRest(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	ctx := client.Context()
+	id, err := db.Table("wallet_withdrawal_requests").InsertGetID(ctx, db.Values{
+		"tenant_id": 1, "tenant_code": "acme", "currency": "CNY", "amount": 10, "status": wallet.WithdrawalPending,
+		"account_no": "970436", "reference": "Bank · 970436", "created_at": date.Now(ctx), "updated_at": date.Now(ctx),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // running again leaves encrypted values alone
+		if err := wallet.EncryptWithdrawalAccounts(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, column := range []string{"account_no", "reference"} {
+		stored, err := db.Table("wallet_withdrawal_requests").WhereEq("id", id).Value[string](ctx, column)
+		if err != nil || stored == "" || strings.Contains(stored, "970436") {
+			t.Fatalf("%s is stored as %q, %v", column, stored, err)
+		}
+	}
+	row, err := model.Find[wallet.WithdrawalRequest](ctx, id)
+	if err != nil || row.AccountNo.Value != "970436" || row.Reference.Value != "Bank · 970436" {
+		t.Fatalf("read back %q, %q, %v", row.AccountNo.Value, row.Reference.Value, err)
 	}
 }
 

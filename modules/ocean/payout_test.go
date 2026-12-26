@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -49,7 +50,7 @@ func newWithdrawal(t *testing.T) withdrawal {
 	}
 	row := wallet.WithdrawalRequest{
 		TenantID: acme.ID, TenantCode: acme.Code, Currency: "VND", Scale: 1, Amount: 40,
-		BankCode: "VN_VCB", AccountName: "Owner", AccountNo: "970436", Status: wallet.WithdrawalPending,
+		BankCode: "VN_VCB", AccountName: "Owner", AccountNo: crypt.NewEncrypted("970436"), Status: wallet.WithdrawalPending,
 	}
 	if err := model.Create(w.platform, &row); err != nil {
 		t.Fatal(err)

@@ -137,3 +137,10 @@ func TestTruncateSliceKeepsStructuredItems(t *testing.T) {
 		t.Fatalf("structured item should stay a map: %#v", got)
 	}
 }
+
+func TestRedactReceivingAccounts(t *testing.T) {
+	got := RedactMap(map[string]any{"account_no": "970436", "reference": "Bank 970436"}, redactKeys(t.Context()))
+	if got["account_no"] != Redacted || got["reference"] != Redacted {
+		t.Fatalf("got = %#v", got)
+	}
+}

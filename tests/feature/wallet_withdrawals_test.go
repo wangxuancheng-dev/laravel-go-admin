@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"testing"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -222,7 +223,7 @@ func TestWithdrawalApprovedAgainAfterAFailedPayoutDebitsAgain(t *testing.T) {
 	platform := tenancy.Platform(client.Context())
 	row := wallet.WithdrawalRequest{
 		TenantID: acme.ID, TenantCode: acme.Code, Currency: "VND", Scale: 1, Amount: 40000,
-		BankCode: "VN_VCB", AccountName: "Owner", AccountNo: "970436", Status: wallet.WithdrawalPending,
+		BankCode: "VN_VCB", AccountName: "Owner", AccountNo: crypt.NewEncrypted("970436"), Status: wallet.WithdrawalPending,
 	}
 	if err := model.Create(platform, &row); err != nil {
 		t.Fatal(err)

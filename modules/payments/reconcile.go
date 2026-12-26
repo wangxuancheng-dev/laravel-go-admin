@@ -332,7 +332,6 @@ func MatchStatement(ctx context.Context, providerName string, req module.Payment
 			}
 			id, amount := r.ID, r.Amount
 			m.LocalID, m.LocalAmount, m.LocalStatus = &id, &amount, r.Status
-			seenLocal[r.PaymentID] = true
 			m.Match = compareRefund(item, r)
 		default:
 			p, ok := findPayment(paymentsByRef, item)
@@ -429,10 +428,9 @@ func unmatchedLocalPayments(ctx context.Context, provider string, req module.Pay
 	rows, err := model.Query[Payment]().
 		Where("provider", "=", provider).
 		WhereIn("status", []string{StatusPaid, StatusRefunded}).
-		Where("paid_at", ">=", req.From).
-		Where("paid_at", "<=", to.Add(24*time.Hour)).
+		Where("paid_at", ">=", req.From.UTC()).
+		Where("paid_at", "<", to.Add(24*time.Hour).UTC()).
 		OrderBy("id").
-		Limit(500).
 		Get(ctx)
 	if err != nil {
 		return nil, err

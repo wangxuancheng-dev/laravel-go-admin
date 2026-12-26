@@ -2,12 +2,14 @@ package wallet
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"strings"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -36,24 +38,34 @@ type WithdrawalRequest struct {
 	Amount     int64  `json:"amount"`
 	Note       string `json:"note" db:",default"`
 	// Reference is where the platform should pay (bank, account name, number).
-	Reference       string     `json:"reference" db:",default"`
-	ProofMediaID    *int64     `json:"proof_media_id"`
-	PayoutAccountID *int64     `json:"payout_account_id"`
-	BankCode        string     `json:"bank_code" db:",default"`
-	AccountName     string     `json:"account_name" db:",default"`
-	AccountNo       string     `json:"account_no" db:",default"`
-	Address         string     `json:"address" db:",default"`
-	Status          string     `json:"status"`
-	PayoutID        *int64     `json:"payout_id"`
-	Requester       string     `json:"requester" db:",default"`
-	ReviewNote      string     `json:"review_note" db:",default"`
-	ReviewedBy      string     `json:"reviewed_by" db:",default"`
-	ReviewedAt      *time.Time `json:"reviewed_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	Reference       crypt.Encrypted[string] `json:"-"`
+	ProofMediaID    *int64                  `json:"proof_media_id"`
+	PayoutAccountID *int64                  `json:"payout_account_id"`
+	BankCode        string                  `json:"bank_code" db:",default"`
+	AccountName     string                  `json:"account_name" db:",default"`
+	AccountNo       crypt.Encrypted[string] `json:"-"`
+	Address         string                  `json:"address" db:",default"`
+	Status          string                  `json:"status"`
+	PayoutID        *int64                  `json:"payout_id"`
+	Requester       string                  `json:"requester" db:",default"`
+	ReviewNote      string                  `json:"review_note" db:",default"`
+	ReviewedBy      string                  `json:"reviewed_by" db:",default"`
+	ReviewedAt      *time.Time              `json:"reviewed_at"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
 }
 
 func (WithdrawalRequest) TableName() string { return "wallet_withdrawal_requests" }
+
+// MarshalJSON shows the receiving account to the pages allowed to list requests.
+func (w WithdrawalRequest) MarshalJSON() ([]byte, error) {
+	type row WithdrawalRequest
+	return json.Marshal(struct {
+		row
+		Reference string `json:"reference"`
+		AccountNo string `json:"account_no"`
+	}{row(w), w.Reference.Value, w.AccountNo.Value})
+}
 
 // WithdrawalInput creates a pending withdrawal against an existing balance.
 type WithdrawalInput struct {
@@ -92,7 +104,7 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 	row := WithdrawalRequest{
 		TenantID: tenant.ID, TenantCode: tenant.Code,
 		Currency: currency, Scale: scale, Amount: in.Amount,
-		Note: strings.TrimSpace(in.Note), Reference: strings.TrimSpace(in.Reference),
+		Note: strings.TrimSpace(in.Note), Reference: crypt.NewEncrypted(strings.TrimSpace(in.Reference)),
 		ProofMediaID: in.ProofMediaID,
 		Status:       WithdrawalPending, Requester: strings.TrimSpace(in.Requester),
 		CreatedAt: now, UpdatedAt: now,
@@ -106,7 +118,7 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 		if in.PayoutAccountID != nil {
 			return WithdrawalRequest{}, inputError("payout_account_id", "Choose a bank account currency.")
 		}
-		row.Reference = row.Address
+		row.Reference.Value = row.Address
 	case in.PayoutAccountID != nil:
 		account, err := model.Find[PayoutAccount](ctx, *in.PayoutAccountID)
 		if db.IsNotFound(err) || err == nil && account.Currency != currency {
@@ -117,8 +129,8 @@ func RequestWithdrawal(ctx context.Context, in WithdrawalInput) (WithdrawalReque
 		}
 		row.PayoutAccountID, row.BankCode = &account.ID, account.BankCode
 		row.AccountName, row.AccountNo = account.AccountName, account.AccountNo
-		row.Reference = strings.Join([]string{account.BankName, account.AccountName, account.AccountNo}, " · ")
-	case row.Reference == "":
+		row.Reference.Value = strings.Join([]string{account.BankName, account.AccountName, account.AccountNo.Value}, " · ")
+	case row.Reference.Value == "":
 		return WithdrawalRequest{}, inputError("reference", "Enter the receiving account.")
 	}
 	if err := createWithProof(ctx, &row, &row.ID, withdrawalProofType, in.ProofMediaID); err != nil {
@@ -196,9 +208,6 @@ func ApproveWithdrawal(ctx context.Context, id int64, reviewer, reviewNote strin
 	reason := strings.TrimSpace(reviewNote)
 	if reason == "" {
 		reason = "Withdrawal approved"
-	}
-	if row.Reference != "" {
-		reason = reason + " · " + row.Reference
 	}
 	key, err := withdrawalHoldKey(tenantCtx, row.ID)
 	if err != nil {
@@ -314,7 +323,7 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 	if !strings.EqualFold(product.Currency, row.Currency) {
 		return payments.Payout{}, i18n.NewError("The payout product's currency must match the withdrawal.")
 	}
-	if strings.TrimSpace(row.AccountNo) == "" || strings.TrimSpace(row.AccountName) == "" {
+	if strings.TrimSpace(row.AccountNo.Value) == "" || strings.TrimSpace(row.AccountName) == "" {
 		return payments.Payout{}, i18n.NewError("A channel payout needs the receiving account name and number.")
 	}
 	banks, err := payments.BankParams(product, row.BankCode)
@@ -322,7 +331,7 @@ func createWithdrawalPayout(ctx context.Context, row WithdrawalRequest, productI
 		return payments.Payout{}, err
 	}
 	params := map[string]string{
-		"account_no":   strings.TrimSpace(row.AccountNo),
+		"account_no":   strings.TrimSpace(row.AccountNo.Value),
 		"account_name": strings.TrimSpace(row.AccountName),
 	}
 	maps.Copy(params, banks)
