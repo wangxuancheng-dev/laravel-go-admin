@@ -1,6 +1,28 @@
 package members
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/model"
+
+	"app/authz"
+	"app/internal/features"
+	"app/modules/privacy"
+)
+
+func init() {
+	privacy.Register(privacy.Source{
+		Type: "member",
+		Allow: func(ctx context.Context) bool {
+			return authz.Can(ctx, "members.view") && features.Enabled(ctx, Feature)
+		},
+		Fields: func(ctx context.Context, id int64) (map[string]string, error) {
+			m, err := model.Find[Member](ctx, id)
+			return map[string]string{"phone": m.Phone, "email": m.Email}, err
+		},
+	})
+}
 
 const (
 	StatusActive   = "active"
@@ -32,6 +54,12 @@ type Member struct {
 }
 
 func (Member) TableName() string { return "members" }
+
+// Masked is m as a reader under policy may see it.
+func (m Member) Masked(policy privacy.Policy) Member {
+	m.Phone, m.Email = policy.MaskPhone(m.Phone), policy.MaskEmail(m.Email)
+	return m
+}
 
 // maySignIn reports whether the member has any way to sign in: a password
 // with an email, a verified phone, or an outside account.

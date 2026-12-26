@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/i18n"
+	"app/modules/privacy"
 )
 
 func APIIndex(r *web.Request) *web.Response {
@@ -14,7 +15,8 @@ func APIIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(rows.WithQueryString())
+	policy := privacy.ForAPI(r)
+	return web.JSON(rows.WithQueryString().Map(func(m Member) Member { return m.Masked(policy) }))
 }
 
 func APIShow(r *web.Request) *web.Response {
@@ -22,7 +24,7 @@ func APIShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(row)
+	return web.JSON(row.Masked(privacy.ForAPI(r)))
 }
 
 func APIStore(r *web.Request) *web.Response {
@@ -37,7 +39,7 @@ func APIStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Created(row)
+	return web.Created(row.Masked(privacy.ForAPI(r)))
 }
 
 func APIUpdate(r *web.Request) *web.Response {
@@ -52,7 +54,7 @@ func APIUpdate(r *web.Request) *web.Response {
 	if err := update(r, &row, &form); err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(row)
+	return web.JSON(row.Masked(privacy.ForAPI(r)))
 }
 
 func APIDestroy(r *web.Request) *web.Response {

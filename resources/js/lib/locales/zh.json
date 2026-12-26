@@ -1739,5 +1739,15 @@
     "Finish and save what you are doing, then sign in again: {minutes} min left. You will come back to this page.": "请先做完并保存手上的事再重新登录，还剩 {minutes} 分钟。登录后会回到当前页面。",
     "Finish within {minutes} min, then open a new link from the platform console.": "请在 {minutes} 分钟内做完，之后到平台后台重新生成代登录链接。",
     "Add to home screen": "添加到主屏幕",
-    "Tap the Share button in your browser, choose “Add to Home Screen”, then tap Add.": "点浏览器的“分享”按钮，选择“添加到主屏幕”，再点“添加”。"
+    "Tap the Share button in your browser, choose “Add to Home Screen”, then tap Add.": "点浏览器的“分享”按钮，选择“添加到主屏幕”，再点“添加”。",
+    "Privacy": "隐私",
+    "View masked personal data": "查看完整敏感信息",
+    "Show in full": "查看完整内容",
+    "Name starts with…, or a whole phone or email": "姓名开头，或完整的手机号、邮箱",
+    "personal_data.revealed": "查看敏感信息",
+    "Hide part of customers’ phone numbers": "隐藏客户手机号的一部分",
+    "Hide part of customers’ emails": "隐藏客户邮箱的一部分",
+    "Hide part of customers’ bank accounts": "隐藏客户银行账号的一部分",
+    "People who always see everything": "始终显示完整内容的人员",
+    "Others see part of it. With the \"View masked personal data\" permission they can show one at a time, and each look goes to the security log.": "其他人只能看到一部分；有“查看完整敏感信息”权限的，可以逐条查看，每次都会记入安全日志。"
 }

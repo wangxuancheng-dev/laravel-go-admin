@@ -57,6 +57,7 @@ import (
 	"app/modules/oss"
 	"app/modules/payments"
 	"app/modules/platform"
+	"app/modules/privacy"
 	"app/modules/sentry"
 	"app/modules/settings"
 	"app/modules/sms"
@@ -84,6 +85,7 @@ func init() {
 		tasks.Module,
 		media.Module,
 		approvals.Module,
+		privacy.Module,
 		payments.Module,
 		orders.Module,
 		members.Module,

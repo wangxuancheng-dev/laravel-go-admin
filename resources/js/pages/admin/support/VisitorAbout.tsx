@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { SensitiveValue } from '@/components/sensitive-value';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 
 export type About = {
@@ -14,6 +15,7 @@ export type About = {
 };
 
 export type ChatFacts = {
+    id: number;
     visitor_email: string;
     visitor_language: string;
     visitor_ip: string | null;
@@ -29,10 +31,14 @@ export type ChatFacts = {
 export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
+    const contact = (field: string, value: string) =>
+        value ? (
+            <SensitiveValue key={`${chat.id}-${field}`} type="support_chat" id={chat.id} field={field} value={value} />
+        ) : null;
     const device = [about.device.browser, about.device.os].filter(Boolean).join(' · ');
     const rows: [string, ReactNode][] = [
         [t('Tenant'), chat.tenant?.name],
-        [t('Email'), chat.visitor_email],
+        [t('Email'), contact('visitor_email', chat.visitor_email)],
         [t('Language'), chat.visitor_language],
         [t('IP address'), chat.visitor_ip],
         [t('Device'), device],
@@ -79,8 +85,8 @@ export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts })
                     <Facts
                         rows={[
                             [t('Name'), about.member.name],
-                            [t('Email'), about.member.email],
-                            [t('Phone'), about.member.phone],
+                            [t('Email'), contact('member_email', about.member.email)],
+                            [t('Phone'), contact('member_phone', about.member.phone)],
                         ]}
                     />
                     {about.orders && about.orders.length > 0 ? (

@@ -15,6 +15,7 @@ import (
 	"app/internal/loginsec"
 	"app/internal/pwned"
 	"app/internal/queryutil"
+	"app/modules/privacy"
 )
 
 type IndexQuery struct {
@@ -66,13 +67,22 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	query := model.Query[Member]().OrderByDesc("id")
-	term := strings.TrimSpace(q.Q)
+	term, policy := strings.TrimSpace(q.Q), privacy.For(r)
 	if term != "" {
-		pattern := queryutil.EscapeLike(term) + "%"
+		exact := queryutil.EscapeLike(term)
+		pattern := exact + "%"
+		// Searching by prefix would spell out a masked value digit by digit.
+		phone, email := pattern, pattern
+		if policy.Phone {
+			phone = exact
+		}
+		if policy.Email {
+			email = exact
+		}
 		query = query.WhereGroup(func(g *model.Builder[Member]) *model.Builder[Member] {
 			return g.WhereLike("name", pattern, false).
-				OrWhereLike("phone", pattern, false).
-				OrWhereLike("email", pattern, false)
+				OrWhereLike("phone", phone, false).
+				OrWhereLike("email", email, false)
 		})
 	}
 	if q.Status != "" {
@@ -85,10 +95,11 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("admin/members/Index", inertia.Props{
 		"items": rows.WithQueryString().Map(func(m Member) Member {
 			m.CanSignIn = m.maySignIn()
-			return m
+			return m.Masked(policy)
 		}),
 		"q":      term,
 		"status": q.Status,
+		"masked": policy.Phone || policy.Email,
 	})
 }
 

@@ -76,7 +76,7 @@ Enterprise identity:
 
 Data protection and compliance:
 
-- Field masking and field permissions (global, M): only SMS alert numbers are masked today; mask phone, email, ID and bank numbers in lists and details by default, show them whole only with a permission, and log every reveal
+- Field masking and field permissions (global, M): `modules/privacy` masks customers' phones, emails and bank accounts per workspace; still to do: permissions per field, and ID numbers once something stores them
 - Personal data export and account deletion (intl GDPR, CN PIPL; M): for users and members; self-service ZIP export, deletion after a cooling-off period by anonymizing
 - Audit log streaming and tamper evidence (intl, M): stream operation and security logs to a webhook / syslog / S3; each row carries the previous row's hash
 

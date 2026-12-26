@@ -89,6 +89,7 @@ Modules declare their scopes (`Module.APIScopes`); the built-in ones:
 | `media:read` / `media:write` | `media.view` / `media.view`+`media.manage` |
 | `usage:read` | `usage.view` |
 | `settings:read` | `settings.view` |
+| `privacy:reveal` | `privacy.reveal` (whole phones and emails while the workspace masks them) |
 | `settings:write` | `settings.view`, `settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
 

@@ -22,6 +22,7 @@ const (
 	SecBackupDownloaded   = "backup.downloaded"
 	SecPlatformOpsRun     = "platform.ops.run"
 	SecAPIClientIPDenied  = "api_client.ip_denied"
+	SecDataRevealed       = "personal_data.revealed"
 )
 
 // SecEvents lists every Sec* event, in the order the security log filter
@@ -32,7 +33,7 @@ var SecEvents = []string{
 	SecPasskeyRegister, SecPasskeyLogin, SecPasskeyFailed,
 	SecSessionsRevoked, SecSessionRevoked, SecUserDisabled, SecUserEnabled,
 	SecImpersonation, SecBackupDownloaded, SecPlatformOpsRun,
-	SecAPIClientIPDenied,
+	SecAPIClientIPDenied, SecDataRevealed,
 }
 
 type SecurityLog struct {

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 
 import { DataTable } from '@/components/data-table';
 import { Page } from '@/components/page';
+import { SensitiveValue } from '@/components/sensitive-value';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -166,7 +167,16 @@ export default function WalletIndex({
                 cell: ({ row: { original: r } }) =>
                     r.tx_hash ||
                     r.address ||
-                    (r.bank_code ? [r.bank_code, r.account_name, r.account_no].join(' · ') : r.reference) ||
+                    (r.bank_code ? (
+                        <>
+                            {r.bank_code} · {r.account_name} ·{' '}
+                            <SensitiveValue type="withdrawal" id={r.id} field="account_no" value={r.account_no ?? ''} />
+                        </>
+                    ) : (
+                        r.reference && (
+                            <SensitiveValue type="withdrawal" id={r.id} field="reference" value={r.reference} />
+                        )
+                    )) ||
                     '—',
             }),
             requestColumns.accessor('proof_media_id', {

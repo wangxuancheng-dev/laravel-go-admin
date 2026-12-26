@@ -10,6 +10,7 @@ import (
 	"app/internal/tenancy"
 	"app/modules/media"
 	"app/modules/payments"
+	"app/modules/privacy"
 )
 
 const entryLimit = 100
@@ -40,6 +41,12 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	policy := privacy.For(r)
+	if policy.Account {
+		for i := range withdrawals {
+			withdrawals[i].mask()
+		}
+	}
 	canManage := tenancy.From(r).Tenant != nil && authz.Can(r, "wallet.manage")
 	props := inertia.Props{
 		"accounts":            accounts,
@@ -55,6 +62,9 @@ func Index(r *web.Request) *web.Response {
 		payouts, err := model.Query[PayoutAccount]().OrderBy("currency").OrderByDesc("is_default").OrderBy("label").OrderBy("id").Get(r)
 		if err != nil {
 			return web.Fail(err)
+		}
+		for i := range payouts {
+			payouts[i].AccountNo.Value = policy.MaskAccount(payouts[i].AccountNo.Value)
 		}
 		limits, err := model.Query[AmountLimit]().OrderBy("currency").OrderBy("scale").Get(r)
 		if err != nil {

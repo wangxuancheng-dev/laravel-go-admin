@@ -13,6 +13,7 @@ modules/
   announcements/        工作区公告（已读状态与置顶）；平台广播复制到每个租户
   media/                基础：上传、软删除、已注册 usable 的「被引用」链接
   approvals/            基础：控制台开启后，退款、钱包调账和提现须由第二人批准
+  privacy/              基础：工作区开启后，隐藏客户手机号、邮箱和银行账号的一部分
   payments/             基础：支付核心（创建 / 通知 / 门户 / 退款 / 对账）、凭证、产品、租户授权、收款方式、平台银行代码
   dictionaries/         代码/值字典 + 按 code 的缓存 API
   settings/             基础：工作区 + 平台设置（KV：站点名、支持邮箱、时区）
@@ -124,7 +125,7 @@ model.Query[Task]().Scope(authz.Visible[Task](r, "user_id"))
 
 | 种类 | 模块 | 处理器位置 | 谁可导入 |
 |------|---------|------------------|-------------------|
-| Foundation | `core`、`platform`、`settings`、`media`、`approvals`、`payments` | `handlers/`（除 core、platform 外自有） | 任何人：没有它们应用无法运行。登录安全、日志保留与仪表盘读 `settings`；嵌入文件用 `media`；收费经 `payments`。 |
+| Foundation | `core`、`platform`、`settings`、`media`、`approvals`、`payments`、`privacy` | `handlers/`（除 core、platform 外自有） | 任何人：没有它们应用无法运行。登录安全、日志保留与仪表盘读 `settings`；嵌入文件用 `media`；收费经 `payments`。 |
 | Feature | `articles`、`tasks`、`dictionaries`、`billing`、脚手架模块 | `modules/<name>` | 仅 `bootstrap/`（注册）与 `commands/`（调度其任务）。 |
 
 特性模块依赖 core（`models`、`authz`、`actions`）与基础模块，永不反向：core 不得导入特性模块或查其表。一个特性模块需要另一个时，在包注释中说明。
@@ -223,6 +224,14 @@ API 还会把正文无自有 alt 的库图设为文件当前 alt：空 alt 或�
 `modules/approvals` 让动用资金的操作必须由两个人完成。默认关闭，由同时拥有 `settings.manage` 和 `security.manage` 的人在**设置 → 审批**中开启，两个控制台各自设置：平台的开关管钱包调账和提现审批，工作区的开关管本工作区的退款。开启时，每种操作至少要有两名启用中的有权限人员；还有待审批的申请时不能关闭。
 
 模块在 `init` 中用 `approvals.RegisterAction` 注册操作（名称、控制台、权限、`Run`），处理器在执行前调用 `approvals.Hold`：返回 true 表示申请已保存，并已通知其他有权限的人。他们在 `/approvals` 处理；申请人只能取消自己的申请，以他人身份登录时不能审批。批准后只执行一次，失败时申请会保留错误，需要重新提交。停在“执行中”的申请是中途被打断的，重新提交前请先核实它做了什么。
+
+## 敏感信息脱敏
+
+`modules/privacy` 隐藏客户手机号、邮箱和银行账号的一部分。三类数据在本工作区的**设置 → 隐私**中各有开关，默认都关闭，由同时拥有 `settings.manage` 和 `security.manage` 的人开启；还可以指定始终显示完整内容的人员（管理员不在名单里也会脱敏）。范围包括会员、客服访客、收款账户和提现申请，控制台与 `/api/v1` 都生效；平台控制台始终能看到完整的提现账户，因为要据此打款。同事自己的邮箱、IP 地址、安全日志以及聊天内容不脱敏。
+
+其他人中，拥有 `privacy.reveal` 的人可以逐条查看完整内容，每次查看都以 `personal_data.revealed` 记入安全日志。API 密钥和令牌只看该权限（scope `privacy:reveal`），没有时只能拿到脱敏后的值，所有者在名单里也一样。搜索已脱敏的字段要输入完整的手机号或邮箱，新的操作日志不再记录已脱敏的手机号或邮箱。
+
+模块按读者的策略（`privacy.For(ctx)`，`/api/v1` 用 `privacy.ForAPI`）脱敏输出，用 `privacy.Register` 注册记录（谁能打开、完整值），页面用 `<SensitiveValue>` 显示。编辑表单里填的是脱敏值，保存时要经过 `privacy.Keep`：没改动的脱敏值会保留原值。
 
 ## 退款与钱包
 

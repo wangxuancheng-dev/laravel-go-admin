@@ -13,6 +13,7 @@ modules/
   announcements/        workspace announcements with read state and pinning; platform broadcasts copied into every tenant
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
   approvals/            foundation: a second person approves refunds, wallet adjustments and withdrawals, once a console turns it on
+  privacy/              foundation: masks customers' phones, emails and bank accounts in a workspace that turns it on
   payments/             foundation: payment core (create / notify / portal / refund / reconcile), credentials, products, tenant grants, collect methods, platform bank codes
   dictionaries/         code/value dictionaries + cached API by code
   settings/             foundation: workspace + platform settings (KV: site name, support email, timezone)
@@ -126,7 +127,7 @@ Nobody can widen their own reach: a role's scope can't be broader than the edito
 
 | Kind | Modules | Handlers live in | Who may import it |
 |------|---------|------------------|-------------------|
-| Foundation | `core`, `platform`, `settings`, `media`, `approvals`, `payments` | `handlers/` (all but core and platform keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`; charges go through `payments`. |
+| Foundation | `core`, `platform`, `settings`, `media`, `approvals`, `payments`, `privacy` | `handlers/` (all but core and platform keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`; charges go through `payments`. |
 | Feature | `articles`, `tasks`, `dictionaries`, `billing`, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
 
 Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment.
@@ -225,6 +226,14 @@ Tests assert the event with `eventtest.New(client, eventtest.Only(...))` and cal
 `modules/approvals` makes actions that move money take two people. It is off until someone with `settings.manage` and `security.manage` turns on **Settings → Approvals**, separately in each console: the platform's covers wallet adjustments and withdrawal approvals, a workspace's covers its refunds. Turning it on needs two active people with each action's permission; turning it off waits until no request is pending.
 
 A module registers its action with `approvals.RegisterAction` from `init` (name, console, permission, `Run`), and its handler calls `approvals.Hold` before acting: true means the request was saved and the others with the permission were notified. They decide on `/approvals`; whoever asked can only cancel, and nobody decides in an impersonated session. An approved request runs once. If it fails, the request keeps the error and has to be made again. One left "In progress" was cut short: check what it did before asking again.
+
+## Masking personal data
+
+`modules/privacy` hides part of customers' phone numbers, emails and bank accounts. Each has its own switch in a workspace's **Settings → Privacy**, all off until someone with `settings.manage` and `security.manage` turns them on; they also name the people who always see everything (an administrator is not left out of masking unless named). It covers members, support chats' visitors, payout accounts and withdrawal requests, in the console and `/api/v1`; the platform's console always sees whole withdrawal accounts, since it pays them. Colleagues' own emails, IP addresses, the security log and what people write in chats are not masked.
+
+For the others, `privacy.reveal` lets a person show one value at a time, each look recorded as `personal_data.revealed` in the security log. API keys and tokens get masked values unless they have it (scope `privacy:reveal`), whoever they belong to. Searches on masked fields need the whole phone or email, and new operation log entries leave out the phones or emails that are masked.
+
+A module masks what it shows with the reader's policy (`privacy.For(ctx)`, or `privacy.ForAPI` in `/api/v1`), registers the record with `privacy.Register` (who may open it, its whole values) and renders the value with `<SensitiveValue>`. An edit form is filled with the mask, so save through `privacy.Keep`: an untouched mask keeps the stored value.
 
 ## Refunds and the wallet
 

@@ -19,6 +19,7 @@ import (
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/payments"
+	"app/modules/privacy"
 )
 
 const (
@@ -65,6 +66,21 @@ func (w WithdrawalRequest) MarshalJSON() ([]byte, error) {
 		Reference string `json:"reference"`
 		AccountNo string `json:"account_no"`
 	}{row(w), w.Reference.Value, w.AccountNo.Value})
+}
+
+// mask hides the receiving bank account's number. A coin address is public,
+// and whoever asked has to be able to check it.
+func (w *WithdrawalRequest) mask() {
+	if IsCryptoCurrency(w.Currency) {
+		return
+	}
+	number := w.AccountNo.Value
+	w.AccountNo.Value = privacy.Account(number)
+	if number != "" {
+		w.Reference.Value = strings.ReplaceAll(w.Reference.Value, number, w.AccountNo.Value)
+		return
+	}
+	w.Reference.Value = privacy.Text(w.Reference.Value)
 }
 
 // WithdrawalInput creates a pending withdrawal against an existing balance.

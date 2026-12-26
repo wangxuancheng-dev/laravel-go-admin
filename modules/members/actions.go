@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/quota"
+	"app/modules/privacy"
 )
 
 func isMissing(err error) bool {
@@ -82,6 +83,8 @@ func count(ctx context.Context) (int64, error) {
 }
 
 func update(ctx context.Context, row *Member, form *Form) error {
+	form.Phone = privacy.Keep(form.Phone, row.Phone, privacy.Phone)
+	form.Email = privacy.Keep(form.Email, row.Email, privacy.Email)
 	values := db.Values{
 		"name": form.Name, "phone": form.Phone, "email": form.Email,
 		"note": form.Note, "status": form.Status,

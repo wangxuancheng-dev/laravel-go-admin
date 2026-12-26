@@ -14,8 +14,10 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/authz"
 	"app/internal/tenancy"
 	"app/modules/payments"
+	"app/modules/privacy"
 )
 
 type PayoutAccount struct {
@@ -57,6 +59,29 @@ func createPayoutAccounts(ctx context.Context) error {
 		t.String("default_currency").Nullable()
 		t.Unique("default_currency")
 		t.Timestamps()
+	})
+}
+
+func init() {
+	privacy.Register(privacy.Source{
+		Type:  "payout_account",
+		Allow: func(ctx context.Context) bool { return authz.Can(ctx, "wallet.manage") },
+		Fields: func(ctx context.Context, id int64) (map[string]string, error) {
+			account, err := model.Find[PayoutAccount](ctx, id)
+			return map[string]string{"account_no": account.AccountNo.Value}, err
+		},
+	})
+	privacy.Register(privacy.Source{
+		Type:  "withdrawal",
+		Allow: func(ctx context.Context) bool { return authz.Can(ctx, "wallet.view") },
+		Fields: func(ctx context.Context, id int64) (map[string]string, error) {
+			tenant := tenancy.From(ctx).Tenant
+			if tenant == nil {
+				return nil, nil
+			}
+			row, err := model.Query[WithdrawalRequest]().Where("tenant_id", "=", tenant.ID).Find(tenancy.Platform(ctx), id)
+			return map[string]string{"account_no": row.AccountNo.Value, "reference": row.Reference.Value}, err
+		},
 	})
 }
 
@@ -122,7 +147,8 @@ func savePayoutAccount(r *web.Request, account *PayoutAccount) *web.Response {
 	}
 	account.Label, account.Currency = strings.TrimSpace(f.Label), currency
 	account.BankName, account.BankCode = name, code
-	account.AccountName, account.AccountNo = strings.TrimSpace(f.AccountName), crypt.NewEncrypted(strings.TrimSpace(f.AccountNo))
+	number := privacy.Keep(strings.TrimSpace(f.AccountNo), account.AccountNo.Value, privacy.Account)
+	account.AccountName, account.AccountNo = strings.TrimSpace(f.AccountName), crypt.NewEncrypted(number)
 	account.AccountType, account.IsDefault = strings.TrimSpace(f.AccountType), f.IsDefault
 	account.DefaultCurrency = nil
 	err = db.Transaction(r, func(tx context.Context) error {

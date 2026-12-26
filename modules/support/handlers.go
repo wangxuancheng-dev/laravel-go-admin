@@ -17,6 +17,8 @@ import (
 
 	"app/authz"
 	"app/internal/i18n"
+	"app/internal/queryutil"
+	"app/modules/privacy"
 )
 
 // MessageView is a message as a page shows it: Translation is its Body in
@@ -292,6 +294,10 @@ func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
 		q = q.WhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
 			return b.WhereContains("visitor_name", f.Q).
 				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
+					if privacy.For(ctx).Email {
+						// Part of an email would spell out the masked rest.
+						return b.WhereLike("visitor_email", queryutil.EscapeLike(f.Q), false)
+					}
 					return b.WhereContains("visitor_email", f.Q)
 				}).
 				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] { return b.WhereExists(said) })
@@ -407,6 +413,7 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	maskPeople(privacy.For(r), list, selected, about)
 	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
 		"latest_ask":    liveOn(latest, desk),

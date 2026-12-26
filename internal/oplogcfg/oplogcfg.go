@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 
+	"app/modules/privacy"
 	"app/modules/settings"
 	"app/oplog"
 )
@@ -15,9 +16,17 @@ func init() {
 	oplog.ConfigureRedactKeys(Keys)
 }
 
-// Keys returns default redact fields plus any extras stored in settings.
+// Keys returns default redact fields plus any extras stored in settings, and
+// contact details in a workspace that masks them.
 func Keys(ctx context.Context) []string {
 	keys := append([]string(nil), oplog.DefaultRedactKeys...)
+	masked := privacy.Workspace(ctx)
+	if masked.Phone {
+		keys = append(keys, "phone")
+	}
+	if masked.Email {
+		keys = append(keys, "email")
+	}
 	raw, err := settings.Get(ctx, KeyRedactKeys, "")
 	if err != nil || strings.TrimSpace(raw) == "" {
 		return keys

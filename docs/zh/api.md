@@ -73,6 +73,7 @@
 | `media:read` / `media:write` | `media.view` / `media.view`+`media.manage` |
 | `usage:read` | `usage.view` |
 | `settings:read` | `settings.view` |
+| `privacy:reveal` | `privacy.reveal`（工作区开启脱敏时仍返回完整手机号和邮箱） |
 | `settings:write` | `settings.view`、`settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
 

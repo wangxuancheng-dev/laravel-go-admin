@@ -141,3 +141,25 @@ test('Chrome can install the workspace’s site', async ({ page }) => {
     // Every test runs in an incognito window, which never installs anything.
     expect(installabilityErrors.map((error) => error.errorId).filter((id) => id !== 'in-incognito')).toEqual([]);
 });
+
+test('a workspace masks its members’ phones, and shows one to who may see it', async ({ page }) => {
+    await signIn(page, owner, tenantURL);
+    await page.goto(`${tenantURL}/admin/members`);
+    await page.getByRole('button', { name: 'Add member' }).click();
+    await page.locator('#name').fill('Jane');
+    await page.locator('#phone').fill('13812345678');
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    const row = page.getByRole('row', { name: /Jane/ });
+    await expect(row).toContainText('13812345678');
+
+    await page.goto(`${tenantURL}/admin/settings`);
+    const mask = page.locator('#mask_phone');
+    await mask.click();
+    await page.locator('form', { has: mask }).getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Settings saved.')).toBeVisible();
+
+    await page.goto(`${tenantURL}/admin/members`);
+    await expect(row).toContainText('138****5678');
+    await row.getByRole('button', { name: 'Show in full' }).click();
+    await expect(row).toContainText('13812345678');
+});

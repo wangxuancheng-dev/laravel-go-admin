@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import { SelectField, SwitchField, TextField } from '@/components/form-fields';
+import { SensitiveValue } from '@/components/sensitive-value';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
@@ -62,7 +63,10 @@ export function PayoutAccounts({
                             {a.is_default ? ` · ${t('Default account')}` : ''}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {[a.bank_name, a.account_name, a.account_no, a.account_type].filter(Boolean).join(' · ')}
+                            {[a.bank_name, a.account_name].filter(Boolean).join(' · ')}
+                            {' · '}
+                            <SensitiveValue type="payout_account" id={a.id} field="account_no" value={a.account_no} />
+                            {a.account_type ? ` · ${a.account_type}` : ''}
                         </p>
                     </div>
                     <div className="flex gap-2">

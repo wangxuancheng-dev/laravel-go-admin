@@ -5,6 +5,7 @@
 First release in preparation; everything below is new.
 
 ### Added
+- Settings → Privacy (off by default, per workspace) masks members', support visitors' and payout accounts' phones, emails and bank account numbers, each with its own switch, in the console and `/api/v1`; the people it names see everything in the console, and "View masked personal data" (`privacy.reveal`, API scope `privacy:reveal`) shows one value at a time, logged as `personal_data.revealed`
 - Visitors can add a workspace's site to their home screen (`/manifest.webmanifest`), under its own name and logo, from their browser's menu or a button on the home and account pages; needs HTTPS. No offline use or push yet
 - Browser titles carry the workspace's name; until a workspace sets a site name, its pages, email and image watermarks use the tenant's name instead of the app's
 - Workspace logo in tenant settings (crop on upload/library pick); login page and sidebar show it; optional logo overlay on image watermarks

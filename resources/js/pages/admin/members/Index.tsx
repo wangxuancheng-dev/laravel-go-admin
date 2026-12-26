@@ -8,6 +8,7 @@ import { Combobox } from '@/components/combobox';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { SensitiveValue } from '@/components/sensitive-value';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
@@ -35,10 +36,12 @@ export default function Index({
     items,
     q = '',
     status = '',
+    masked = false,
 }: {
     items: Paginator<Member>;
     q?: string;
     status?: string;
+    masked?: boolean;
 }) {
     const t = useT();
     const canManage = useCan()('members.manage');
@@ -97,11 +100,13 @@ export default function Index({
             column.accessor('name', { header: t('Name') }),
             column.accessor('phone', {
                 header: t('Phone'),
-                cell: (info) => info.getValue() || '—',
+                cell: ({ row: { original: m } }) =>
+                    m.phone ? <SensitiveValue type="member" id={m.id} field="phone" value={m.phone} /> : '—',
             }),
             column.accessor('email', {
                 header: t('Email'),
-                cell: (info) => info.getValue() || '—',
+                cell: ({ row: { original: m } }) =>
+                    m.email ? <SensitiveValue type="member" id={m.id} field="email" value={m.email} /> : '—',
             }),
             column.accessor('status', {
                 header: t('Status'),
@@ -171,7 +176,11 @@ export default function Index({
                 <ListFilters
                     list={list}
                     search="q"
-                    searchPlaceholder={t('Name, phone or email starts with…')}
+                    searchPlaceholder={
+                        masked
+                            ? t('Name starts with…, or a whole phone or email')
+                            : t('Name, phone or email starts with…')
+                    }
                     fields={{
                         status: {
                             label: t('Status'),
