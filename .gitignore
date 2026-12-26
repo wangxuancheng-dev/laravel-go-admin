@@ -16,3 +16,4 @@ docker/observability/secrets/
 /docs/.vitepress/cache
 /docs/.vitepress/dist
 /docs/.vitepress/.temp
+/storage/e2e

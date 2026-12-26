@@ -233,10 +233,39 @@ jobs:
             - name: Build
               run: npm run build:ssr
 
+    # Main flows in a real browser (the runner's own Chrome) against the built app.
+    e2e:
+        needs: changes
+        if: needs.changes.outputs.go == 'true' || needs.changes.outputs.frontend == 'true'
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Browser tests
+              run: npm run test:e2e
+
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: e2e-results
+                  path: storage/e2e/results
+
     # Required check for branch protection. Jobs skip when their path filter
     # is false (Go-only → no frontend; frontend/docs-only → no Go).
     ci:
-        needs: [changes, go-lint, go, go-tenant, frontend]
+        needs: [changes, go-lint, go, go-tenant, frontend, e2e]
         if: always()
         runs-on: ubuntu-24.04
         steps:
@@ -246,7 +275,8 @@ jobs:
                   go_result='${{ needs.go.result }}'
                   tenant_result='${{ needs.go-tenant.result }}'
                   frontend_result='${{ needs.frontend.result }}'
-                  echo "go-lint=$lint_result go=$go_result go-tenant=$tenant_result frontend=$frontend_result"
+                  e2e_result='${{ needs.e2e.result }}'
+                  echo "go-lint=$lint_result go=$go_result go-tenant=$tenant_result frontend=$frontend_result e2e=$e2e_result"
                   if [ "$lint_result" != success ] && [ "$lint_result" != skipped ]; then
                     exit 1
                   fi
@@ -257,5 +287,8 @@ jobs:
                     exit 1
                   fi
                   if [ "$frontend_result" != success ] && [ "$frontend_result" != skipped ]; then
+                    exit 1
+                  fi
+                  if [ "$e2e_result" != success ] && [ "$e2e_result" != skipped ]; then
                     exit 1
                   fi

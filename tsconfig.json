@@ -20,6 +20,8 @@
         "resources/js/**/*.tsx",
         "modules/**/*.ts",
         "modules/**/*.tsx",
+        "tests/e2e/**/*.ts",
+        "playwright.config.ts",
         "vite.config.ts"
     ]
 }

@@ -86,7 +86,6 @@ Productivity:
 - Field-driven `make:module` (CN especially, M): generate migration, model, rules, list filters, CSV export, API routes and page from a field list
 - Positions (CN, S): alongside departments; approval steps can target a position
 - Scheduled report mail (global, S): weekly / monthly usage, orders and wallet summary to workspace admins as a `mails.Letter`
-- Browser end-to-end tests (internal, M): Playwright over sign-in, 2FA, passkeys, the pay page and tenant creation
 - More payment plugins as customers need them (Ocean stays without native refund until that API is documented)
 
 ## Later (only if needed)
