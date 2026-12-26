@@ -1,8 +1,9 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { AuthShell } from '@/components/auth-shell';
 import { PasswordField, TextField } from '@/components/form-fields';
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -25,7 +26,7 @@ export default function ResetPassword({ token, email }: { token: string; email: 
 
     return (
         <>
-            <Head title={t('Reset password')} />
+            <PageTitle title={t('Reset password')} />
             <AuthShell showTimezone>
                 <Card>
                     <CardHeader>

@@ -224,7 +224,7 @@ func StoreChatTest(r *web.Request) *web.Response {
 		i18n.Flash(r, "error", "Save a Telegram chat first.")
 		return redirectSettings(r)
 	}
-	site, _ := settings.Get(r, settings.KeySiteName, "")
+	site := settings.SiteName(r)
 	notice := notifications.GroupNotice{Message: chatMessage("Test message", strings.TrimSpace(site+" can post to this chat."))}
 	for _, route := range chats {
 		if err := notification.Send(r, notice, notification.Routes{telegramplugin.ChannelName: route}); err != nil {

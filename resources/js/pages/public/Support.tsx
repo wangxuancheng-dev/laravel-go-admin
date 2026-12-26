@@ -1,10 +1,11 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import { OfflineNotice } from '@/components/chat-thread';
 import { ConfirmProvider } from '@/components/confirm-dialog';
 import { SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { PageTitle } from '@/components/page-title';
 import { ChatWindow, VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { Button } from '@/components/ui/button';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
@@ -65,7 +66,7 @@ export default function Support({
 
     return (
         <ConfirmProvider>
-            <Head title={t('Support')} />
+            <PageTitle title={t('Support')} />
             <div className="flex min-h-dvh items-center justify-center bg-zinc-100 text-zinc-900 sm:p-6 dark:bg-zinc-900 dark:text-zinc-50">
                 {conversation && !fresh ? (
                     <VisitorChat

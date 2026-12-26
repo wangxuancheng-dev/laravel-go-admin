@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/authz"
 	"app/internal/features"
@@ -13,8 +14,9 @@ import (
 )
 
 var Module = module.Module{
-	Name:  "settings",
-	Share: shareProps,
+	Name:          "settings",
+	WebMiddleware: []web.Middleware{siteTitle{}},
+	Share:         shareProps,
 	APIScopes: []module.APIScope{
 		{Name: "settings:read", Permissions: []string{"settings.view"}},
 		{Name: "settings:write", Permissions: []string{"settings.view", "settings.manage"}},
@@ -32,6 +34,7 @@ var Module = module.Module{
 		},
 		Routes: routes,
 		API:    apiRoutes,
+		Public: publicRoutes,
 	},
 	Platform: module.Console{
 		Permissions: []module.Permission{

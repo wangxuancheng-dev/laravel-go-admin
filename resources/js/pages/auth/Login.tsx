@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -7,6 +7,7 @@ import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField, FieldError } from '@/components/form-fields';
 import { ModuleSections, type Section } from '@/components/module-sections';
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import type { AltchaChallenge } from '@/lib/altcha';
 import { useT } from '@/lib/i18n';
@@ -90,7 +91,7 @@ export default function Login() {
 
     return (
         <>
-            <Head title={t('Sign in')} />
+            <PageTitle title={t('Sign in')} />
             <AuthShell>
                 <div className="flex flex-col gap-10">
                     <header className="flex flex-col items-center gap-4 text-center">

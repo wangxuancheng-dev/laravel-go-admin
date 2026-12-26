@@ -134,7 +134,7 @@ func StoreBotTest(r *web.Request) *web.Response {
 		i18n.Flash(r, "error", "Save a WeCom group webhook first.")
 		return redirectSettings(r)
 	}
-	site, _ := settings.Get(r, settings.KeySiteName, "")
+	site := settings.SiteName(r)
 	notice := notifications.GroupNotice{Message: botMessage("Test message", strings.TrimSpace(site+" can post to this group."))}
 	for _, route := range groups {
 		if err := notification.Send(r, notice, notification.Routes{wecomplugin.BotChannelName: route}); err != nil {

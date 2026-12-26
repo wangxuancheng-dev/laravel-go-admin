@@ -480,7 +480,7 @@ func StoreServerTest(r *web.Request) *web.Response {
 	}
 	server := servers[form.Index]
 	user := authz.User(r)
-	site, _ := settings.Get(r, settings.KeySiteName, "")
+	site := settings.WorkspaceName(r)
 	email, err := mail.To(user).Render(r, mail.Message{
 		Subject: lang.Get(r, "Test email"),
 		Text:    lang.Get(r, "Your workspace can send email through :host.", "host", server.Host),

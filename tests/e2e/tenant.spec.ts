@@ -129,3 +129,15 @@ test('a visitor pays by a method the workspace set up and is sent to Alipay', as
     await page.goto(`${tenantURL}/admin/payments`);
     await expect(page.getByRole('row', { name: /alipay/i }).filter({ hasText: '12' })).toBeVisible();
 });
+
+test('Chrome can install the workspace’s site', async ({ page }) => {
+    await page.goto(`${tenantURL}/members/login`);
+    await expect(page).toHaveTitle('Member sign in · Acme');
+    const chrome = await page.context().newCDPSession(page);
+    const { url, errors } = await chrome.send('Page.getAppManifest');
+    expect(url).toBe(`${tenantURL}/manifest.webmanifest`);
+    expect(errors).toEqual([]);
+    const { installabilityErrors } = await chrome.send('Page.getInstallabilityErrors');
+    // Every test runs in an incognito window, which never installs anything.
+    expect(installabilityErrors.map((error) => error.errorId).filter((id) => id !== 'in-incognito')).toEqual([]);
+});

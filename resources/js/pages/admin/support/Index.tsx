@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { ChartColumn, MessageSquareText, MessagesSquare, Settings, VolumeX } from 'lucide-react';
 import { useState } from 'react';
 
@@ -7,6 +7,7 @@ import { Combobox } from '@/components/combobox';
 import { EmptyState } from '@/components/empty-state';
 import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
+import { PageTitle } from '@/components/page-title';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -123,7 +124,7 @@ export default function SupportIndex({
                 </div>
             }
         >
-            {alerts > 0 ? <Head title={`(${alerts}) ${t('Support')}`} /> : null}
+            {alerts > 0 ? <PageTitle title={`(${alerts}) ${t('Support')}`} /> : null}
             <QuickRepliesDialog replies={quick_replies} open={managing} onOpenChange={setManaging} />
             {soundBlocked ? (
                 <p className="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">

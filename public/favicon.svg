@@ -5,7 +5,7 @@
   <!-- sidebar -->
   <path d="M7 10.5C7 8.57 8.57 7 10.5 7H12.5v18H10.5C8.57 25 7 23.43 7 21.5V10.5Z" fill="#27272a"/>
   <!-- header -->
-  <path d="M12.5 7H22.5C24.43 7 26 8.57 26 10.5V11.5H12.5V7Z" fill="#3f3f46"/>
+  <path d="M12.5 7H21.5C23.43 7 25 8.57 25 10.5V11.5H12.5V7Z" fill="#3f3f46"/>
   <!-- status chip -->
   <rect x="21.25" y="8.35" width="2.4" height="2.4" rx="0.55" fill="#e4e4e7"/>
   <!-- content bars -->

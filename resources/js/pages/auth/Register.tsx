@@ -1,10 +1,11 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
 import { AuthShell } from '@/components/auth-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField, FieldError } from '@/components/form-fields';
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AltchaChallenge } from '@/lib/altcha';
@@ -48,7 +49,7 @@ export default function Register() {
 
     return (
         <>
-            <Head title={t('Create account')} />
+            <PageTitle title={t('Create account')} />
             <AuthShell>
                 <Card>
                     <CardHeader>

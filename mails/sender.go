@@ -25,7 +25,7 @@ type Sender struct {
 }
 
 // SenderFor returns the sender of ctx's workspace. Platform email, and a
-// workspace that set neither field, keep the defaults.
+// workspace with neither a name nor a support email, keep the defaults.
 func SenderFor(ctx context.Context) Sender {
 	if !tenancy.OnTenantDatabase(ctx) {
 		return Sender{}
@@ -35,7 +35,7 @@ func SenderFor(ctx context.Context) Sender {
 		return Sender{}
 	}
 
-	name := headerSafe(values[settings.KeySiteName])
+	name := headerSafe(settings.WorkspaceName(ctx))
 	support := strings.TrimSpace(values[settings.KeySupportEmail])
 	var s Sender
 	if name != "" {

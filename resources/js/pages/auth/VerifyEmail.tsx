@@ -1,9 +1,10 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
 import { AuthShell } from '@/components/auth-shell';
 import { TextField } from '@/components/form-fields';
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -27,7 +28,7 @@ export default function VerifyEmail({ email }: { email: string }) {
 
     return (
         <>
-            <Head title={t('Verify email')} />
+            <PageTitle title={t('Verify email')} />
             <AuthShell>
                 <Card>
                     <CardHeader>

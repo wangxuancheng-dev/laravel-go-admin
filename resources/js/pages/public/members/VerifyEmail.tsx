@@ -1,8 +1,9 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { MailCheck } from 'lucide-react';
 import type { FormEvent } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { PageTitle } from '@/components/page-title';
 import { SiteAuthShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -25,7 +26,7 @@ export default function MemberVerifyEmail({ email }: { email: string }) {
                 </>
             }
         >
-            <Head title={t('Verify email')} />
+            <PageTitle title={t('Verify email')} />
             <div className="mb-6 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <MailCheck className="size-6" />
             </div>

@@ -1,7 +1,8 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Check, ChevronLeft, Clock, MessageCircle } from 'lucide-react';
 
 import { CopyableSnippet } from '@/components/copy-button';
+import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -46,7 +47,7 @@ export default function MemberOrder({ order }: { order: MemberOrder }) {
 
     return (
         <SiteShell>
-            <Head title={order.number} />
+            <PageTitle title={order.number} />
             <Link
                 href="/members/orders"
                 className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

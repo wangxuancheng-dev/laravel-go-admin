@@ -1,7 +1,8 @@
-import { Head, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { useEffect, type PropsWithChildren, type ReactNode } from 'react';
 
 import { PageHeader, type Crumb } from '@/components/page-header';
+import { PageTitle } from '@/components/page-title';
 import { matchMenu, touchConsoleTab } from '@/lib/console-tabs';
 import { englishOf } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
@@ -27,7 +28,7 @@ export function Page({
 
     return (
         <>
-            <Head title={title} />
+            <PageTitle title={title} />
             <PageHeader title={title} actions={actions} breadcrumbs={breadcrumbs} />
             <div className="min-w-0 w-full">{children}</div>
         </>

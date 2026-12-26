@@ -6,6 +6,7 @@
         <script src="/theme.js"></script>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="icon" href="/favicon.ico" sizes="any">
+        {{if and (eq (printf "%.7s" .Component) "public/") (eq (print .Props.console) "tenant")}}<link rel="manifest" href="/manifest.webmanifest">{{end}}
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
         {{viteReactRefresh}}

@@ -1,8 +1,9 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { PageTitle } from '@/components/page-title';
 import { AuthLink, SiteAuthShell } from '@/components/site-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { TextField, FieldError } from '@/components/form-fields';
@@ -43,7 +44,7 @@ export default function MemberForgotPassword() {
             description={t('Enter your email and we will send you a link to choose a new password.')}
             footer={<AuthLink href="/members/login">{t('Back to sign in')}</AuthLink>}
         >
-            <Head title={t('Forgot password')} />
+            <PageTitle title={t('Forgot password')} />
             <AuthNotice />
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField

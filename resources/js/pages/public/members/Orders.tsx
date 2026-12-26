@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -19,7 +20,7 @@ export default function MemberOrders({
     const t = useT();
     return (
         <SiteShell>
-            <Head title={t('My orders')} />
+            <PageTitle title={t('My orders')} />
             <h1 className="mb-6 text-2xl font-semibold tracking-tight">{t('My orders')}</h1>
             <SitePanel>
                 <OrderList orders={orders} />

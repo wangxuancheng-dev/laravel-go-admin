@@ -100,6 +100,11 @@ func TestOnlyTenantEmailCarriesTheTenantsName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Until it sets a site name, a workspace goes by its tenant's name.
+	client.Get(acmeURL+"/login").AssertProp("name", tenant.Name).AssertTitle(tenant.Name)
+	if from := mails.SenderFor(acmeCtx).From; from.Name != tenant.Name {
+		t.Errorf("an unnamed workspace's email is from %+v", from)
+	}
 	if err := settings.PutMany(acmeCtx, map[string]string{settings.KeySiteName: "Acme Brand"}); err != nil {
 		t.Fatal(err)
 	}

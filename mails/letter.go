@@ -61,13 +61,11 @@ func (l Letter) Build(ctx context.Context) mail.Message {
 	return mail.Message{Subject: v.Heading, View: "mails.letter", Data: v}
 }
 
-// Brand is the name ctx's email goes out under: the workspace's site name, or
-// the app's name on the platform and before a workspace sets one.
+// Brand is the name ctx's email goes out under: the workspace's
+// (settings.SiteName), or the app's on the platform.
 func Brand(ctx context.Context) string {
 	if tenancy.OnTenantDatabase(ctx) {
-		if name, err := settings.Get(ctx, settings.KeySiteName, ""); err == nil && strings.TrimSpace(name) != "" {
-			return headerSafe(name)
-		}
+		return headerSafe(settings.SiteName(ctx))
 	}
 	return config.From(ctx).App.Name
 }

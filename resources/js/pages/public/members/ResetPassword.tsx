@@ -1,6 +1,7 @@
-import { Head, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { PageTitle } from '@/components/page-title';
 import { SiteAuthShell } from '@/components/site-shell';
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ export default function MemberResetPassword({ token, email }: { token: string; e
 
     return (
         <SiteAuthShell title={t('Reset password')} description={t('Choose a new password for your account.')}>
-            <Head title={t('Reset password')} />
+            <PageTitle title={t('Reset password')} />
             <form className="grid gap-4" onSubmit={submit} autoComplete="on">
                 <TextField
                     id="email"

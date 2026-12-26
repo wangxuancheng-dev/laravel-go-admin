@@ -169,7 +169,7 @@ func StoreAlertTest(r *web.Request) *web.Response {
 		i18n.Flash(r, "error", "Save an SMS alert number first.")
 		return redirectSettings(r)
 	}
-	site, _ := settings.Get(r, settings.KeySiteName, "")
+	site := settings.SiteName(r)
 	notice := notifications.GroupNotice{Message: smsplugin.Alert("Test message", site)}
 	for _, route := range phones {
 		if err := notification.Send(r, notice, notification.Routes{smsplugin.ChannelName: route}); err != nil {

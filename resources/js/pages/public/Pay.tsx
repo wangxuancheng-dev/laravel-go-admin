@@ -1,6 +1,6 @@
-import { Head } from '@inertiajs/react';
 import { useMemo, useState, type FormEvent } from 'react';
 
+import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { FieldError, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
@@ -75,7 +75,7 @@ export default function Pay({ methods, banks }: { methods: Method[]; banks: Bank
 
     return (
         <SiteShell className="grid p-0 sm:p-0">
-            <Head title={t('Pay')} />
+            <PageTitle title={t('Pay')} />
             <CollectCheckout methods={collectMethods} banks={banks} />
         </SiteShell>
     );

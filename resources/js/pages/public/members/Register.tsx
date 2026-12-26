@@ -1,8 +1,9 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { PageTitle } from '@/components/page-title';
 import { AuthLink, SiteAuthShell } from '@/components/site-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField, FieldError } from '@/components/form-fields';
@@ -70,7 +71,7 @@ export default function MemberRegister() {
                 </>
             }
         >
-            <Head title={t('Create account')} />
+            <PageTitle title={t('Create account')} />
             <AuthNotice />
             {props.phone_login ? (
                 <p className="mb-6 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-muted-foreground dark:bg-white/5">

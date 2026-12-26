@@ -1,10 +1,11 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
 import { AuthShell } from '@/components/auth-shell';
 import { TextField } from '@/components/form-fields';
 import { ModuleSections, type Section } from '@/components/module-sections';
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '@/lib/i18n';
@@ -20,7 +21,7 @@ export default function ForgotPassword({ sections = [] }: { sections?: Section[]
 
     return (
         <>
-            <Head title={t('Forgot password')} />
+            <PageTitle title={t('Forgot password')} />
             <AuthShell showTimezone>
                 <Card>
                     <CardHeader>

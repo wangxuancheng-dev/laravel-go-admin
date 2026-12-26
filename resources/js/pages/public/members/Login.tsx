@@ -1,8 +1,9 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
 
 import { AuthNotice } from '@/components/auth-notice';
+import { PageTitle } from '@/components/page-title';
 import { AuthLink, SiteAuthShell } from '@/components/site-shell';
 import { CaptchaWidget, type CaptchaWidgetHandle } from '@/components/captcha-widget';
 import { PasswordField, TextField, FieldError } from '@/components/form-fields';
@@ -70,7 +71,7 @@ export default function MemberLogin() {
                 </>
             }
         >
-            <Head title={t('Member sign in')} />
+            <PageTitle title={t('Member sign in')} />
             <AuthNotice />
             {props.phone_login ? <SignInMethod value={via} onChange={setVia} /> : null}
             {via === 'phone' ? (

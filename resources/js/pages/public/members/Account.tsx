@@ -1,6 +1,7 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { BadgeCheck, Mail, MessageCircle, Phone } from 'lucide-react';
 
+import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { intlOf, useLocale, useT } from '@/lib/i18n';
@@ -39,7 +40,7 @@ export default function MemberAccount({
 
     return (
         <SiteShell>
-            <Head title={t('My account')} />
+            <PageTitle title={t('My account')} />
             <div className="mb-8 flex items-center gap-4">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-sm">
                     {(member.name.trim()[0] ?? '?').toUpperCase()}

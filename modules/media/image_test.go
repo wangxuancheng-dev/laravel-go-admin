@@ -157,3 +157,18 @@ func TestStripMetadataDropsWebPMetadataChunks(t *testing.T) {
 		t.Fatalf("VP8X still flags metadata: %#x", flags)
 	}
 }
+
+func TestSquareIconCentresTheLogoOnWhite(t *testing.T) {
+	for _, logo := range []image.Image{solid(40, 10), solid(1000, 250), solid(10, 40)} {
+		icon := squareIcon(logo, 100)
+		if b := icon.Bounds(); b.Dx() != 100 || b.Dy() != 100 {
+			t.Fatalf("icon is %v", b)
+		}
+		if got := color.RGBAModel.Convert(icon.At(5, 5)); got != (color.RGBA{255, 255, 255, 255}) {
+			t.Errorf("corner = %v, want white", got)
+		}
+		if got := color.RGBAModel.Convert(icon.At(50, 50)); got == (color.RGBA{255, 255, 255, 255}) {
+			t.Error("the logo is missing from the middle")
+		}
+	}
+}

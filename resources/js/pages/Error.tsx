@@ -1,6 +1,7 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
+import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -60,7 +61,7 @@ export default function Error({ error }: Props) {
 
     return (
         <>
-            <Head title={String(error.status)} />
+            <PageTitle title={String(error.status)} />
             <div
                 className={cn(
                     'flex items-center justify-center px-6',

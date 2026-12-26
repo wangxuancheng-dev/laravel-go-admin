@@ -1,9 +1,10 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { CheckCircle2, Globe, Star, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { DomainPurposeSelect } from '@/components/domain-purpose';
 import { PageHeader } from '@/components/page-header';
 import { FieldError } from '@/components/form-fields';
+import { PageTitle } from '@/components/page-title';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,7 +36,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
 
     return (
         <AdminLayout>
-            <Head title={t('Custom domains')} />
+            <PageTitle title={t('Custom domains')} />
             <PageHeader title={t('Custom domains')} />
 
             <div className="space-y-6">
