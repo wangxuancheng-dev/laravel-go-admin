@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BadgeCheck, Mail, MessageCircle, Phone } from 'lucide-react';
 
+import { InstallAppButton } from '@/components/install-app-button';
 import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
@@ -41,11 +42,11 @@ export default function MemberAccount({
     return (
         <SiteShell>
             <PageTitle title={t('My account')} />
-            <div className="mb-8 flex items-center gap-4">
+            <div className="mb-8 flex flex-wrap items-center gap-4">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-sm">
                     {(member.name.trim()[0] ?? '?').toUpperCase()}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     <h1 className="truncate text-2xl font-semibold tracking-tight">
                         {t('Hi, {name}', { name: member.name })}
                     </h1>
@@ -55,6 +56,7 @@ export default function MemberAccount({
                         })}
                     </p>
                 </div>
+                <InstallAppButton size="sm" />
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">

@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
+import '@/lib/install-app';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 

@@ -5,7 +5,7 @@
 First release in preparation; everything below is new.
 
 ### Added
-- Visitors can add a workspace's site to their home screen (`/manifest.webmanifest`), under its own name and logo; needs HTTPS. No offline use or push yet
+- Visitors can add a workspace's site to their home screen (`/manifest.webmanifest`), under its own name and logo, from their browser's menu or a button on the home and account pages; needs HTTPS. No offline use or push yet
 - Browser titles carry the workspace's name; until a workspace sets a site name, its pages, email and image watermarks use the tenant's name instead of the app's
 - Workspace logo in tenant settings (crop on upload/library pick); login page and sidebar show it; optional logo overlay on image watermarks
 - Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)

@@ -1737,5 +1737,7 @@
     "Sign in again": "重新登录",
     "Your sign-in is about to end": "登录即将到期",
     "Finish and save what you are doing, then sign in again: {minutes} min left. You will come back to this page.": "请先做完并保存手上的事再重新登录，还剩 {minutes} 分钟。登录后会回到当前页面。",
-    "Finish within {minutes} min, then open a new link from the platform console.": "请在 {minutes} 分钟内做完，之后到平台后台重新生成代登录链接。"
+    "Finish within {minutes} min, then open a new link from the platform console.": "请在 {minutes} 分钟内做完，之后到平台后台重新生成代登录链接。",
+    "Add to home screen": "添加到主屏幕",
+    "Tap the Share button in your browser, choose “Add to Home Screen”, then tap Add.": "点浏览器的“分享”按钮，选择“添加到主屏幕”，再点“添加”。"
 }

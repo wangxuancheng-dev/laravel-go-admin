@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 
+import { InstallAppButton } from '@/components/install-app-button';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
@@ -31,6 +32,7 @@ export default function Home({ latest_articles: articles = [] }: { latest_articl
                         <Link href={href}>{label}</Link>
                     </Button>
                 ))}
+                <InstallAppButton size="lg" />
             </div>
             {articles.length > 0 ? (
                 <section className="mt-16 w-full max-w-3xl">
