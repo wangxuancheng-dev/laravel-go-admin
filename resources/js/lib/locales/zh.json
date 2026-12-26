@@ -1714,5 +1714,20 @@
     "Signing in with a new number creates your account.": "未注册的手机号验证后将自动创建账户。",
     "or": "或",
     "support.queued": "客服会话排队",
-    "This email belongs to a member, but the visitor is not signed in. Check who they are first.": "该邮箱属于会员，但对方未登录，请先核实身份。"
+    "This email belongs to a member, but the visitor is not signed in. Check who they are first.": "该邮箱属于会员，但对方未登录，请先核实身份。",
+    "Approvals": "审批",
+    "Require a second person": "需要第二人复核",
+    "Wallet adjustments and withdrawals wait until another operator approves them.": "钱包调账和提现须由另一名平台管理员批准后才执行。",
+    "Refunds wait until another person approves them.": "退款须由另一人批准后才执行。",
+    "Waiting for approval": "待审批",
+    "In progress": "执行中",
+    "Approve this request?": "批准此申请？",
+    "Reject this request?": "拒绝此申请？",
+    "Cancel this request?": "取消此申请？",
+    "Decided by": "处理人",
+    "Request": "申请内容",
+    "Action": "操作",
+    "No requests yet.": "暂无申请。",
+    "approval.requested": "有新的审批申请",
+    "approval.decided": "审批结果"
 }

@@ -68,7 +68,7 @@ Quick wins first (S):
 
 Foundation:
 
-- Approval flows (global, L): today only wallet deposit and withdrawal requests have a single review step. Generalize to multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawal payouts become maker-checker (the approver is never the requester)
+- Approval flows (global, L): today every request has a single review step. Generalize to multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawals already take a second person (`modules/approvals`)
 
 Enterprise identity:
 

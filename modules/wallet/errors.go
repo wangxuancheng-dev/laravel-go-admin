@@ -23,6 +23,15 @@ func balanceError(err error) error {
 	return err
 }
 
+// refused is balanceError for a request already sent for approval, which has
+// no form to put the error on.
+func refused(err error) error {
+	if errors.Is(err, ErrInsufficientBalance) {
+		return i18n.NewError("Amount exceeds the available balance.")
+	}
+	return err
+}
+
 // flashFailure shows a refusal (an *i18n.Error: a request the person can see
 // and act on, such as one already handled) as its own message, and anything
 // else, such as a payout channel error, inside the fallback key's {detail}.

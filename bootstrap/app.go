@@ -40,6 +40,7 @@ import (
 	"app/models"
 	"app/modules/alipay"
 	"app/modules/announcements"
+	"app/modules/approvals"
 	"app/modules/articles"
 	"app/modules/billing"
 	"app/modules/core"
@@ -81,6 +82,7 @@ func init() {
 		announcements.Module,
 		tasks.Module,
 		media.Module,
+		approvals.Module,
 		payments.Module,
 		orders.Module,
 		members.Module,

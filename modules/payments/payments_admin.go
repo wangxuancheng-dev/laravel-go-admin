@@ -1,7 +1,9 @@
 package payments
 
 import (
+	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 	"app/authz"
 	"app/internal/i18n"
 	"app/internal/module"
+	"app/modules/approvals"
 )
 
 const paymentListLimit = 100
@@ -115,16 +118,20 @@ func RefundStore(r *web.Request) *web.Response {
 	if user := authz.User(r); user != nil {
 		in.UserID = user.ID
 	}
-	refund, err := RefundPayment(r, in)
+	held, err := holdRefund(r, payment, in)
+	if held {
+		i18n.Flash(r, "status", "Sent for approval by someone else.")
+		return web.Redirect(tenancyPath(r, "/payments"))
+	}
+	var refund Refund
+	if err == nil {
+		refund, err = RefundPayment(r, in)
+	}
 	if err != nil {
 		if errors.Is(err, ErrRefundAmount) {
 			return web.Fail(&web.InputError{Fields: validation.Errors{{Field: "amount", Messages: []string{lang.Get(r, "Enter an amount up to what is left to refund.")}}}})
 		}
-		message := "Refund failed: :detail"
-		if refund.Status == RefundSucceeded || refund.Status == RefundPending {
-			message = "The refund went through, so don't repeat it, but recording it failed: :detail"
-		}
-		i18n.Flash(r, "error", message, "detail", err.Error())
+		i18n.FlashText(r, "error", refundFailure(refund, err))
 		return web.Redirect(tenancyPath(r, "/payments"))
 	}
 	if refund.Status == RefundPending && refund.Error != "" {
@@ -133,6 +140,57 @@ func RefundStore(r *web.Request) *web.Response {
 	}
 	i18n.Flash(r, "status", "Refund recorded.")
 	return web.Redirect(tenancyPath(r, "/payments"))
+}
+
+// refundFailure words err for whoever asked for refund.
+func refundFailure(refund Refund, err error) i18n.Text {
+	message := i18n.Key("Refund failed: :detail")
+	if refund.Status == RefundSucceeded || refund.Status == RefundPending {
+		message = i18n.Key("The refund went through, so don't repeat it, but recording it failed: :detail")
+	}
+	return message.With("detail", i18n.TextOf(err))
+}
+
+const actionRefund = "payments.refund"
+
+func init() {
+	approvals.RegisterAction(approvals.Action{
+		Name: actionRefund, Label: i18n.Key("Refund"), Scope: module.Tenant, Permission: "payments.manage",
+		Run: func(ctx context.Context, req approvals.Approval) error {
+			var in RefundInput
+			if err := req.Decode(&in); err != nil {
+				return err
+			}
+			refund, err := RefundPayment(ctx, in)
+			if err != nil {
+				return &i18n.Error{Text: refundFailure(refund, err)}
+			}
+			return nil
+		},
+	})
+}
+
+// holdRefund keeps a refund for a second person when the workspace asks for
+// one. The amount is settled now, so they approve what they see.
+func holdRefund(r *web.Request, payment Payment, in RefundInput) (bool, error) {
+	amount, err := refundAmount(r, payment, in.Amount)
+	if err != nil {
+		return false, err
+	}
+	in.Amount = amount
+	summary := i18n.Key("Refund :amount of payment #:id", "amount", wholeAmount(amount, paymentAmountScale(payment), payment.Currency), "id", formatInt64(payment.ID))
+	if in.Manual {
+		summary = i18n.Key("Record a refund of :amount already sent for payment #:id", "amount", wholeAmount(amount, paymentAmountScale(payment), payment.Currency), "id", formatInt64(payment.ID))
+	}
+	return approvals.Hold(r, approvals.Approval{
+		Action: actionRefund, Subject: "payment:" + formatInt64(payment.ID),
+		Summary: summary, Reason: in.Reason, Href: tenancyPath(r, "/payments"),
+	}, in)
+}
+
+// wholeAmount shows a channel-unit amount in whole currency units.
+func wholeAmount(amount, scale int64, currency string) string {
+	return strconv.FormatFloat(float64(amount)/float64(max(scale, 1)), 'f', -1, 64) + " " + strings.ToUpper(currency)
 }
 
 func paymentAmountScale(payment Payment) int64 {

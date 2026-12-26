@@ -15,6 +15,7 @@ import (
 	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
+	"app/modules/approvals"
 )
 
 // TenantShow shows one tenant's wallet balances and recent entries for platform ops.
@@ -81,6 +82,13 @@ func (f *adjustForm) Rules() validation.Rules {
 	)
 }
 
+func (f adjustForm) input(actor, key string) AdjustInput {
+	return AdjustInput{
+		Kind: f.Kind, Currency: f.Currency, Scale: f.Scale,
+		Amount: f.Amount, Reason: f.Reason, Actor: actor, Key: key,
+	}
+}
+
 // TenantAdjustStore posts a manual credit or debit on the tenant's wallet.
 func TenantAdjustStore(r *web.Request) *web.Response {
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
@@ -96,6 +104,16 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	held, err := approvals.Hold(r, approvals.Approval{
+		Action: actionAdjust, Summary: adjustSummary(tenant, form), Reason: form.Reason, Href: path,
+	}, adjustPayload{TenantID: tenant.ID, Form: form})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if held {
+		i18n.Flash(r, "status", "Sent for approval by someone else.")
+		return web.Redirect(path)
+	}
 	ctx, err := tenancy.Enter(r, tenant)
 	if err != nil {
 		i18n.Flash(r, "error", "Could not open the tenant database.")
@@ -108,10 +126,7 @@ func TenantAdjustStore(r *web.Request) *web.Response {
 			actor = strings.TrimSpace(user.Name)
 		}
 	}
-	if _, err := Adjust(ctx, AdjustInput{
-		Kind: form.Kind, Currency: form.Currency, Scale: form.Scale,
-		Amount: form.Amount, Reason: form.Reason, Actor: actor,
-	}); err != nil {
+	if _, err := Adjust(ctx, form.input(actor, "")); err != nil {
 		return web.Fail(balanceError(err))
 	}
 	i18n.Flash(r, "status", "Wallet adjusted.")

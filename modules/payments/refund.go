@@ -162,20 +162,9 @@ func reserveRefund(ctx context.Context, in RefundInput) (refundReservation, erro
 	if err != nil {
 		return refundReservation{}, err
 	}
-	if payment.Status != StatusPaid {
-		return refundReservation{}, fmt.Errorf("payments: cannot refund %s payment %d", payment.Status, payment.ID)
-	}
-	already, err := RefundedAmount(ctx, payment.ID)
+	amount, err := refundAmount(ctx, payment, in.Amount)
 	if err != nil {
 		return refundReservation{}, err
-	}
-	remaining := payment.Amount - already
-	amount := in.Amount
-	if amount <= 0 {
-		amount = remaining
-	}
-	if amount <= 0 || amount > remaining {
-		return refundReservation{}, ErrRefundAmount
 	}
 
 	mode := RefundModeProvider
@@ -210,6 +199,26 @@ func reserveRefund(ctx context.Context, in RefundInput) (refundReservation, erro
 		return refundReservation{}, err
 	}
 	return refundReservation{Payment: payment, Refund: refund, Provider: provider}, nil
+}
+
+// refundAmount is what refunding asked of payment returns: zero is all that is
+// left.
+func refundAmount(ctx context.Context, payment Payment, asked int64) (int64, error) {
+	if payment.Status != StatusPaid {
+		return 0, fmt.Errorf("payments: cannot refund %s payment %d", payment.Status, payment.ID)
+	}
+	already, err := RefundedAmount(ctx, payment.ID)
+	if err != nil {
+		return 0, err
+	}
+	remaining := payment.Amount - already
+	if asked <= 0 {
+		asked = remaining
+	}
+	if asked <= 0 || asked > remaining {
+		return 0, ErrRefundAmount
+	}
+	return asked, nil
 }
 
 // RefundsFor lists a payment's refunds, newest first.

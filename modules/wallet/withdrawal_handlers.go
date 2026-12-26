@@ -154,6 +154,15 @@ func reviewWithdrawal(r *web.Request, approve bool) *web.Response {
 	path := tenancy.Path(r, "/wallet/withdrawals")
 	var reviewErr error
 	if approve {
+		held, err := holdWithdrawal(r, row, form)
+		if held {
+			i18n.Flash(r, "status", "Sent for approval by someone else.")
+			return web.Redirect(path)
+		}
+		if err != nil {
+			flashFailure(r, err, "Review failed: :detail")
+			return web.Redirect(path)
+		}
 		reviewErr = ApproveWithdrawal(r, row.ID, reviewer, form.ReviewNote, form.PayoutProductID)
 	} else {
 		reviewErr = RejectWithdrawal(r, row.ID, reviewer, form.ReviewNote)
