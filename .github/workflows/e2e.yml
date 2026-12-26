@@ -1,0 +1,57 @@
+name: e2e
+
+# Slow, so a push runs it only for frontend changes; the nightly run catches
+# what a Go change broke in a page.
+on:
+    push:
+        branches: [main]
+        paths:
+            - 'resources/**'
+            - 'tests/e2e/**'
+            - 'package.json'
+            - 'package-lock.json'
+            - 'vite.config.ts'
+            - 'playwright.config.ts'
+            - '.github/workflows/e2e.yml'
+    pull_request:
+        paths-ignore:
+            - 'docs/**'
+            - '**/*.md'
+    schedule:
+        - cron: '0 19 * * *' # 03:00 in China
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    # Main flows in a real browser (the runner's own Chrome) against the built app.
+    e2e:
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-go@v7
+              with:
+                  go-version-file: go.mod
+                  cache: true
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Browser tests
+              run: npm run test:e2e
+
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: e2e-results
+                  path: storage/e2e/results
