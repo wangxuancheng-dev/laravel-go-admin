@@ -1,0 +1,60 @@
+package {{.Package}}
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+
+	"app/internal/queryutil"
+)
+
+// Filter is shared by the list, its CSV download and the API list.
+type Filter struct {
+	Q string `json:"q"`
+{{- range .Filters}}
+	{{.GoName}} string `json:"{{.Name}}"`
+{{- end}}
+}
+
+func (f *Filter) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Q, rule.Max(100)),
+{{- range .Filters}}
+{{- if eq .Kind "enum"}}
+		rule.Field(&f.{{.GoName}}, rule.In({{.OptionsVar}}...)),
+{{- else}}
+		rule.Field(&f.{{.GoName}}, rule.In("1", "0")),
+{{- end}}
+{{- end}}
+	)
+}
+
+func (f Filter) Query(ctx context.Context) *model.Builder[{{.Type}}] {
+	query := model.Query[{{.Type}}]().OrderByDesc("id")
+	if term := strings.TrimSpace(f.Q); term != "" {
+		query = queryutil.WhereStartsWith(ctx, query, term, "{{.First.Name}}")
+	}
+{{- range .Filters}}
+	if f.{{.GoName}} != "" {
+		query = query.Where("{{.Name}}", "=", f.{{.GoName}}{{if eq .Kind "bool"}} == "1"{{end}})
+	}
+{{- end}}
+	return query
+}
+
+var csvHeader = []string{"id", {{range .Fields}}"{{.Name}}", {{end}}"updated_at"}
+
+func csvRow(row {{.Type}}) []string {
+	return []string{
+		strconv.FormatInt(row.ID, 10),
+{{- range .Fields}}
+		{{.CSV}},
+{{- end}}
+		row.UpdatedAt.UTC().Format(time.DateTime),
+	}
+}

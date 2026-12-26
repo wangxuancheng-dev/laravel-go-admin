@@ -1,0 +1,78 @@
+package feature_test
+
+import (
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"app/database/factories"
+	"app/modules/{{.Package}}"
+)
+
+func {{.LowerType}}Input(name string) url.Values {
+	return url.Values{
+		"{{.First.Name}}": {name},
+{{- range .Rest}}
+		"{{.Name}}": {"{{.Sample}}"},
+{{- end}}
+	}
+}
+
+func Test{{.Type}}IsCreatedListedExportedChangedAndDeleted(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+
+	as.Post("/admin/{{.Package}}", {{.LowerType}}Input("Alpha")).AssertRedirect("/admin/{{.Package}}")
+	as.Post("/admin/{{.Package}}", {{.LowerType}}Input("Zulu")).AssertRedirect("/admin/{{.Package}}")
+	row, err := model.Query[{{.Package}}.{{.Type}}]().Where("{{.First.Name}}", "=", "Alpha").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	filters := "?q=alp{{range .Filters}}&{{.Name}}={{.Sample}}{{end}}"
+	as.Get("/admin/{{.Package}}" + filters).AssertOK().AssertInertia("admin/{{.Package}}/Index").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Count("items.data", 1).Etc()
+		})
+	csv := as.Get("/admin/{{.Package}}/export" + filters).AssertOK().Body
+	if !strings.Contains(csv, "Alpha") || strings.Contains(csv, "Zulu") {
+		t.Fatalf("export doesn't follow the list's filters: %s", csv)
+	}
+
+	path := "/admin/{{.Package}}/" + strconv.FormatInt(row.ID, 10)
+	as.Get(path + "/edit").AssertOK().AssertInertia("admin/{{.Package}}/Form")
+	as.Put(path, {{.LowerType}}Input("Beta")).AssertRedirect("/admin/{{.Package}}")
+	client.AssertDatabaseHas("{{.Package}}", db.Values{"id": row.ID, "{{.First.Name}}": "Beta"})
+	as.Delete(path).AssertRedirect("/admin/{{.Package}}")
+	client.AssertDatabaseCount("{{.Package}}", 1)
+}
+
+func Test{{.Type}}NeedsAPermission(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	user := client.Create(factories.User)
+	as := client.ActingAs(&user)
+
+	as.Get("/admin/{{.Package}}").AssertForbidden()
+	as.Get("/admin/{{.Package}}/export").AssertForbidden()
+	as.Post("/admin/{{.Package}}", {{.LowerType}}Input("Alpha")).AssertForbidden()
+	client.AssertDatabaseCount("{{.Package}}", 0)
+}
+
+func Test{{.Type}}OptionalFieldsMayBeBlank(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+
+	client.ActingAs(&admin).PostJSON("/admin/{{.Package}}", map[string]any{
+		"{{.First.Name}}": "Alpha",
+{{- range .Rest}}
+		"{{.Name}}": {{if eq .Kind "bool"}}false{{else if eq .Kind "enum"}}"{{.Sample}}"{{else}}""{{end}},
+{{- end}}
+	}).AssertRedirect("/admin/{{.Package}}")
+}

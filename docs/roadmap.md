@@ -18,7 +18,7 @@
 - Release quality: `VERSION`, `upgrade:check`, CI migrate+seed smoke, tag release workflow
 - Async operation-log exports honor `day`/`tz` filters
 - Impersonation banner + exit; post-create tenant name/domains edit
-- `make:module` scaffold CLI; webhook/API-client secret rotation
+- `make:module` scaffold CLI, with fields (`--fields`): migration, model, rules, list filters, CSV export, API routes, pages, translations and a feature test; webhook/API-client secret rotation
 - Queued security-log exports; configurable log retention; editable API quotas
 - Platform: re-point a suspended tenant's database, plan trial/expiry dates, retry failed operations with a full history, tenant notes and tags, cross-tenant API usage top 10, Stripe customer links, database probes, tenant list CSV export, alerts on failed tenant operations, plan-ending filter and reminders
 - Plan feature gates declared by modules (`Module.Features`) hide menus and block routes; plan limits, API scopes and notification events declared by modules too (`Module.Limits`, `Module.APIScopes`, `Console.Notifications`); list empty-state helper; dictionary item actions via `RecordActions`
@@ -83,7 +83,6 @@ Data protection and compliance:
 Productivity:
 
 - Command palette record search (global, S–M): modules provide results through `Module.Search`, filtered by `authz.Visible`
-- Field-driven `make:module` (CN especially, M): generate migration, model, rules, list filters, CSV export, API routes and page from a field list
 - Positions (CN, S): alongside departments; approval steps can target a position
 - Scheduled report mail (global, S): weekly / monthly usage, orders and wallet summary to workspace admins as a `mails.Letter`
 - More payment plugins as customers need them (Ocean stays without native refund until that API is documented)

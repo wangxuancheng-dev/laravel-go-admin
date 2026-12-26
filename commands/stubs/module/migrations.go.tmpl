@@ -1,0 +1,23 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+
+	"app/internal/schemautil"
+)
+
+func create{{.Type}}Table(ctx context.Context) error {
+	err := schema.Create(ctx, "{{.Package}}", func(table *schema.Blueprint) {
+		table.ID()
+{{- range .Fields}}
+		table.{{.Column}}
+{{- end}}
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+	return schemautil.SearchIndex(ctx, "{{.Package}}", "{{.First.Name}}")
+}

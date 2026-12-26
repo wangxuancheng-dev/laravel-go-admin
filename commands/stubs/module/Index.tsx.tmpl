@@ -1,0 +1,157 @@
+import { Link, router } from '@inertiajs/react';
+import { createColumnHelper } from '@tanstack/react-table';
+import { useMemo } from 'react';
+
+{{if .Filters}}import { Combobox } from '@/components/combobox';
+{{end}}import { DataTable } from '@/components/data-table';
+import { {{if .Filters}}FilterField, {{end}}ListFilters } from '@/components/list-filters';
+import { Page } from '@/components/page';
+import { Pagination } from '@/components/pagination';
+import { Button } from '@/components/ui/button';
+import { useFormatDateTime, useT } from '@/lib/i18n';
+import { listEmptyMessage, useListQuery } from '@/lib/list-query';
+import { useCan } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
+import type { Paginator } from '@/types';
+
+type Item = {
+    id: number;
+{{- range .Fields}}
+    {{.Name}}: {{.TSType}};
+{{- end}}
+    updated_at: string;
+};
+
+type Filters = { q: string{{range .Filters}}; {{.Name}}: string{{end}} };
+
+const column = createColumnHelper<Item>();
+
+export default function Index({ items, filters }: { items: Paginator<Item>; filters: Filters }) {
+    const t = useT();
+    const formatDateTime = useFormatDateTime();
+    const { busy, confirmThen } = useVisitLock();
+    const canManage = useCan()('{{.Package}}.manage');
+    const list = useListQuery('/admin/{{.Package}}', filters);
+    const exportQuery = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+
+    const columns = useMemo(
+        () => [
+            column.accessor('id', { header: t('ID') }),
+{{- range .Fields}}
+{{- if eq .Kind "enum"}}
+            column.accessor('{{.Name}}', { header: t('{{.Label}}'), cell: (info) => t(info.getValue()) }),
+{{- else if eq .Kind "bool"}}
+            column.accessor('{{.Name}}', {
+                header: t('{{.Label}}'),
+                cell: (info) => (info.getValue() ? t('Yes') : t('No')),
+            }),
+{{- else if ne .Kind "text"}}
+            column.accessor('{{.Name}}', { header: t('{{.Label}}') }),
+{{- end}}
+{{- end}}
+            column.accessor('updated_at', {
+                header: t('Updated'),
+                cell: (info) => formatDateTime(info.getValue()),
+            }),
+            ...(canManage
+                ? [
+                      column.display({
+                          id: 'actions',
+                          header: t('Actions'),
+                          cell: ({ row }) => (
+                              <div className="flex gap-2">
+                                  <Button asChild size="sm" variant="outline">
+                                      <Link href={`/admin/{{.Package}}/${row.original.id}/edit`}>{t('Edit')}</Link>
+                                  </Button>
+                                  <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={busy}
+                                      onClick={() =>
+                                          confirmThen(
+                                              {
+                                                  title: t('Delete "{name}"?', { name: row.original.{{.First.Name}} }),
+                                                  description: t("This can't be undone."),
+                                                  confirmLabel: t('Delete'),
+                                                  destructive: true,
+                                              },
+                                              (opts) => router.delete(`/admin/{{.Package}}/${row.original.id}`, opts),
+                                          )
+                                      }
+                                  >
+                                      {t('Delete')}
+                                  </Button>
+                              </div>
+                          ),
+                      }),
+                  ]
+                : []),
+        ],
+        [t, formatDateTime, canManage, busy, confirmThen],
+    );
+
+    return (
+        <Page
+            title={t('{{.Title}}')}
+            actions={
+                <>
+                    <Button asChild variant="outline">
+                        <a href={`/admin/{{.Package}}/export${exportQuery ? `?${exportQuery}` : ''}`}>{t('Export CSV')}</a>
+                    </Button>
+                    {canManage ? (
+                        <Button asChild>
+                            <Link href="/admin/{{.Package}}/create">{t('Create')}</Link>
+                        </Button>
+                    ) : null}
+                </>
+            }
+        >
+            <div className="space-y-2">
+                <ListFilters
+                    list={list}
+                    search="q"
+                    searchPlaceholder={t('Name starts with…')}
+{{- if .Filters}}
+                    fields={{"{{"}}
+{{- range .Filters}}
+                        {{.Name}}: {
+                            label: t('{{.Label}}'),
+                            display: (value) => {{if eq .Kind "bool"}}(value === '1' ? t('Yes') : t('No')){{else}}t(value){{end}},
+                        },
+{{- end}}
+                    {{"}}"}}
+{{- end}}
+                >
+{{- range .Filters}}
+                    <FilterField id="{{.Name}}" label={t('{{.Label}}')}>
+                        <Combobox
+                            id="{{.Name}}"
+                            className="h-8 min-h-8 w-full sm:w-40"
+                            clearable
+                            placeholder={t('All')}
+                            options={[
+{{- if eq .Kind "bool"}}
+                                { value: '1', label: t('Yes') },
+                                { value: '0', label: t('No') },
+{{- end}}
+{{- range .Options}}
+                                { value: '{{.Value}}', label: t('{{.Value}}') },
+{{- end}}
+                            ]}
+                            value={list.values.{{.Name}}}
+                            onChange={(value) => list.set({ {{.Name}}: value })}
+                        />
+                    </FilterField>
+{{- end}}
+                </ListFilters>
+                <DataTable
+                    columns={columns}
+                    data={items.data}
+                    getRowId={(row) => String(row.id)}
+                    empty={listEmptyMessage(t, list, { empty: t('No results.') })}
+                />
+                <Pagination paginator={items} />
+            </div>
+        </Page>
+    );
+}

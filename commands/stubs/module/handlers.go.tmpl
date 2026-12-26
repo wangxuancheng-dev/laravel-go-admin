@@ -1,0 +1,124 @@
+package {{.Package}}
+
+import (
+	"errors"
+	"io"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+{{- if .Has "decimal"}}
+	"go.laravel.com/numeric"
+{{- end}}
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/internal/csvsafe"
+	"app/internal/i18n"
+	"app/internal/queryutil"
+)
+
+type Form struct {
+{{- range .Fields}}
+	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`
+{{- end}}
+}
+
+func (f *Form) Rules() validation.Rules {
+	return validation.For(f,
+{{- range $i, $f := .Fields}}
+		rule.Field(&f.{{.GoName}}{{if eq $i 0}}, rule.Required{{end}}{{with .Rules}}, {{.}}{{end}}),
+{{- end}}
+	)
+}
+
+func (f *Form) fill(row *{{.Type}}) {
+{{- range .Fields}}
+	row.{{.GoName}} = f.{{.GoName}}
+{{- end}}
+}
+
+func Index(r *web.Request) *web.Response {
+	filter, err := r.Query[Filter]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, err := filter.Query(r).Paginate(r, queryutil.Page(r, 15))
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/{{.Package}}/Index", inertia.Props{
+		"items":   rows.WithQueryString(),
+		"filters": filter,
+	})
+}
+
+func Export(r *web.Request) *web.Response {
+	filter, err := r.Query[Filter]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	rows, err := filter.Query(r).Limit(5000).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.StreamDownload("{{.Name}}.csv", func(w io.Writer) error {
+		return csvsafe.Write(w, csvHeader, rows, csvRow)
+	})
+}
+
+func Create(_ *web.Request) *web.Response {
+	return inertia.Render("admin/{{.Package}}/Form", inertia.Props{"item": nil})
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	row, err := create(r, &form)
+	if errors.Is(err, errLimit) {
+		return i18n.Invalid(r, "{{.First.Name}}", "Your plan's limit is reached. Upgrade to add more.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	i18n.Flash(r, "status", ":name created.", "name", row.{{.First.GoName}})
+	return web.RedirectRoute("{{.Package}}.index")
+}
+
+func Edit(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("admin/{{.Package}}/Form", inertia.Props{"item": row})
+}
+
+func Update(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[Form]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := update(r, &row, &form); err != nil {
+		return web.Fail(err)
+	}
+	i18n.Flash(r, "status", ":name updated.", "name", row.{{.First.GoName}})
+	return web.RedirectRoute("{{.Package}}.index")
+}
+
+func Destroy(r *web.Request) *web.Response {
+	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := destroy(r, &row); err != nil {
+		return web.Fail(err)
+	}
+	i18n.Flash(r, "status", ":name deleted.", "name", row.{{.First.GoName}})
+	return web.RedirectRoute("{{.Package}}.index")
+}

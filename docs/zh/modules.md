@@ -96,12 +96,20 @@ var Module = module.Module{
 go run . make:module --name=notes
 ```
 
-会生成 `modules/<name>/`（含 Web/API 路由、在 `actions.go` 的 `create` 中强制租户记录数限制的示例套餐 limit、Web/API 处理器、迁移、模型）以及基于 DataTable 的 `resources/js/pages/admin/<name>/Index.tsx`（搜索/排序、确认删除、`form-fields`）。然后：
+或直接带上字段：
 
-1. 在 `bootstrap/app.go` 注册——通常只改这一行 `Register`（菜单顺序 = 列表顺序；命令会打印 import/register 行）。任务、cron、CSRF 例外、开放 Webhook、访客会话与共享属性放在 `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share`——不要再改 `Middleware`、`share`、`jobs.All`、`commands/schedule.go` 或 `routes/web.go`。它声明的套餐特性与限制在所有套餐上从默认值开始，即使平台已保存权益矩阵；在那里修改。
+```shell
+go run . make:module --name=assets --zh=资产 --fields "name:string:名称,price:decimal:单价,bought_on:date:购买日期,status:enum(in_use=使用中|retired=已报废):状态"
+```
+
+字段写作 `名称:类型`，后面可再加冒号和中文标签。类型有 `string`、`text`、`int`、`decimal`（两位小数）、`bool`、`date`（`YYYY-MM-DD` 固定日期）和 `enum(open=进行中|done=完成)`（第一个选项为默认值）。第一个字段是记录的名称，必须是 `string` 且必填；不写 `--fields` 时只有 `title`。时间点、关联和其他类型请手动添加。
+
+会生成 `modules/<name>/`（含 Web/API 路由、在 `actions.go` 的 `create` 中强制租户记录数限制的示例套餐 limit、Web/API 处理器、迁移、模型，以及列表、CSV 下载与 API 列表共用的 `Filter`）、`resources/js/pages/admin/<name>/` 下的列表页和表单页、一个特性测试，并把给出的中文写入 `modules/<name>/zh.json` 和 `lang/zh.json`。命令会列出还没翻译的文案；字段标签未写入 `lang/zh.json` 前 `go test ./tests/lint` 会失败。运行 `npm run check:fix` 格式化页面。然后：
+
+1. 命令已在 `bootstrap/app.go` 注册——通常只需这一行 `Register`。任务、cron、CSRF 例外、开放 Webhook、访客会话与共享属性放在 `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share`——不要再改 `Middleware`、`share`、`jobs.All`、`commands/schedule.go` 或 `routes/web.go`。它声明的套餐特性与限制在所有套餐上从默认值开始，即使平台已保存权益矩阵；在那里修改。
 2. 运行 `laravel migrate`（或 `go run . migrate`）；既有租户在平台控制台用**运行迁移**拾取表与权限。
 3. JSON 路由已在 `apiRoutes`；客户端需按名申请时声明 `APIScopes`。
-4. 英文 UI 字符串用键（中文在 `resources/js/lib/locales/zh.json`）；在 `tests/feature` 覆盖成功路径与禁止情况。新语言在 `locales/catalog.ts` 注册一次。
+4. 英文 UI 字符串用键（中文在 `modules/<name>/zh.json`）；在生成的特性测试里补上模块自己的规则。新语言在 `locales/catalog.ts` 注册一次。
 
 或参照 `modules/articles` / `modules/tasks` 手写包。
 

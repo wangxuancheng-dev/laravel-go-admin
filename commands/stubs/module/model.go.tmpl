@@ -1,0 +1,23 @@
+package {{.Package}}
+
+import (
+	"time"
+{{- if .Has "decimal"}}
+
+	"go.laravel.com/numeric"
+{{- end}}
+)
+
+type {{.Type}} struct {
+	ID int64 `json:"id"`
+{{- range .Fields}}
+	{{.GoName}} {{.GoType}} `json:"{{.Name}}"`
+{{- end}}
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func ({{.Type}}) TableName() string { return "{{.Package}}" }
+{{range .Fields}}{{if eq .Kind "enum"}}
+var {{.OptionsVar}} = []string{ {{- range $i, $o := .Options}}{{if $i}}, {{end}}"{{$o.Value}}"{{end -}} }
+{{end}}{{end}}

@@ -18,7 +18,7 @@
 - 发布质量：`VERSION`、`upgrade:check`、CI 迁移+Seed 冒烟、标签发布工作流
 - 异步操作日志导出遵循 `day`/`tz` 筛选
 - 模拟横幅 + 退出；创建后编辑租户名称/域名
-- `make:module` 脚手架 CLI；Webhook/API 客户端密钥轮换
+- `make:module` 脚手架 CLI，可带字段（`--fields`）生成迁移、模型、规则、列表筛选、CSV 导出、API 路由、页面、翻译与特性测试；Webhook/API 客户端密钥轮换
 - 排队安全日志导出；可配置日志保留；可编辑 API 配额
 - 平台：重定向已挂起租户的数据库、计划试用/到期日、失败操作全历史重试、租户备注与标签、跨租户 API 用量 Top 10、Stripe 客户链接、数据库探测、租户列表 CSV 导出、租户操作失败告警、计划即将结束筛选与提醒
 - 计划功能门控由模块声明（`Module.Features`）隐藏菜单并阻断路由；计划限制、API 作用域与通知事件也由模块声明（`Module.Limits`、`Module.APIScopes`、`Console.Notifications`）；列表空状态辅助；字典项操作经 `RecordActions`
@@ -83,7 +83,6 @@
 效率：
 
 - 命令面板记录搜索（全球，S–M）：模块经 `Module.Search` 提供结果，经 `authz.Visible` 过滤
-- 字段驱动 `make:module`（CN 尤甚，M）：从字段列表生成迁移、模型、规则、列表筛选、CSV 导出、API 路由与页面
 - 岗位（CN，S）：与部门并列；审批步骤可指向岗位
 - 定时报告邮件（全球，S）：周/月用量、订单与钱包摘要以 `mails.Letter` 发给工作区管理员
 - 按客户需要更多支付插件（Ocean 在该 API 文档化前仍无原生退款）

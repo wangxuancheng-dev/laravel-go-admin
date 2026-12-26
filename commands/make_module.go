@@ -1,11 +1,17 @@
 package commands
 
 import (
+	"bytes"
 	"context"
+	"embed"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"go/format"
+	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -14,18 +20,26 @@ import (
 	"go.laravel.com/console"
 )
 
-// MakeModule scaffolds a tenant console sample module under modules/<name>.
+//go:embed stubs/module
+var moduleStubs embed.FS
+
+// MakeModule scaffolds a tenant console module under modules/<name>.
 type MakeModule struct {
-	name string
+	name   string
+	fields string
+	zh     string
 }
 
 func (*MakeModule) Name() string { return "make:module" }
 func (*MakeModule) Description() string {
-	return "Scaffold a tenant module (handlers, migration, model, Inertia stub)"
+	return "Scaffold a tenant module (list, form, CSV, API, migration, translations, feature test)"
 }
 
 func (m *MakeModule) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.name, "name", "", "Module `name` (lowercase slug, e.g. notes)")
+	flags.StringVar(&m.fields, "fields", defaultModuleFields,
+		"Comma-separated `fields`, name:type[:中文]; types: "+strings.Join(fieldKinds, ", ")+" (an enum as status:enum(open|done))")
+	flags.StringVar(&m.zh, "zh", "", "The module's Chinese `title`")
 }
 
 func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
@@ -35,14 +49,16 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 			return err
 		}
 	}
-	pkg, err := scaffoldModule(m.name)
+	made, err := scaffoldModule(m.name, m.zh, m.fields)
 	if err != nil {
 		return err
 	}
 
-	c.Info(fmt.Sprintf("Created modules/%s and resources/js/pages/admin/%s/Index.tsx", pkg, pkg))
+	for _, file := range made.files {
+		c.Info("Created " + filepath.ToSlash(file))
+	}
 	if changed, err := editBootstrap(".", func(src string) (string, error) {
-		return addModule(src, pkg)
+		return addModule(src, made.pkg)
 	}); err != nil {
 		return fmt.Errorf("scaffold ok, but registering in bootstrap/app.go failed: %w", err)
 	} else if changed {
@@ -50,67 +66,175 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	} else {
 		c.Info("Already registered in bootstrap/app.go")
 	}
-	c.Info("Add UI strings in resources/js/lib/locales/ (see catalog.ts), then: go run . migrate")
+	if len(made.untranslated) > 0 {
+		c.Warn("Still to translate: " + strings.Join(made.untranslated, "; "))
+	}
+	c.Info("Next: npm run check:fix, then go run . migrate and go test ./tests/...")
 	return nil
 }
 
-// scaffoldModule writes modules/<pkg> and its Inertia page under the working
-// directory and returns the package name.
-func scaffoldModule(rawName string) (string, error) {
-	name := strings.ToLower(strings.TrimSpace(rawName))
-	if !isModuleSlug(name) {
-		return "", fmt.Errorf("name must be a lowercase slug like notes or team-notes")
+type scaffolded struct {
+	pkg          string
+	files        []string
+	untranslated []string // copy left without a Chinese translation
+}
+
+// moduleStub is what the templates in stubs/module read.
+type moduleStub struct {
+	Package, Name, Title, Type, Migration string
+	Fields                                []moduleField
+}
+
+func (s moduleStub) Param() string       { return "{" + s.Package + "}" }
+func (s moduleStub) LowerType() string   { return strings.ToLower(s.Type[:1]) + s.Type[1:] }
+func (s moduleStub) First() moduleField  { return s.Fields[0] }
+func (s moduleStub) Rest() []moduleField { return s.Fields[1:] }
+
+// Filters are the fields the list filters by, besides its search.
+func (s moduleStub) Filters() []moduleField {
+	return slices.DeleteFunc(slices.Clone(s.Fields), func(f moduleField) bool { return f.Kind != "enum" && f.Kind != "bool" })
+}
+
+func (s moduleStub) Has(kind string) bool {
+	return slices.ContainsFunc(s.Fields, func(f moduleField) bool { return f.Kind == kind })
+}
+
+// FormImports are the form-fields components the form page uses.
+func (s moduleStub) FormImports() string {
+	names := []string{"TextField"}
+	for kind, name := range map[string]string{"date": "DateField", "enum": "SelectField", "bool": "SwitchField", "text": "TextareaField"} {
+		if s.Has(kind) {
+			names = append(names, name)
+		}
 	}
+	slices.Sort(names)
+	return strings.Join(names, ", ")
+}
+
+// scaffoldModule writes the module, its pages, translations and feature test
+// under the working directory.
+func scaffoldModule(rawName, zh, fieldSpec string) (scaffolded, error) {
+	fields, err := parseFields(fieldSpec)
+	if err != nil {
+		return scaffolded{}, err
+	}
+	name := strings.ToLower(strings.TrimSpace(rawName))
 	pkg := strings.ReplaceAll(name, "-", "")
-	title := titleCaseSlug(name)
+	if !isModuleSlug(name) || !token.IsIdentifier(pkg) {
+		return scaffolded{}, fmt.Errorf("name must be a lowercase slug like notes or team-notes")
+	}
 	singular := strings.TrimSuffix(pkg, "s")
 	if singular == pkg {
 		singular = pkg + "Item"
 	}
-	typeName := exportIdent(singular)
+	data := moduleStub{
+		Package:   pkg,
+		Name:      name,
+		Title:     titleCaseSlug(name),
+		Type:      exportIdent(singular),
+		Migration: time.Now().UTC().Format("2006_01_02_150405") + "_create_" + pkg + "_table",
+		Fields:    fields,
+	}
+
 	dir := filepath.Join("modules", pkg)
-	if _, err := os.Stat(dir); err == nil {
-		return "", fmt.Errorf("modules/%s already exists", pkg)
-	} else if !os.IsNotExist(err) {
-		return "", err
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-
-	stamp := time.Now().UTC().Format("2006_01_02_150405")
-	data := map[string]string{
-		"Package":    pkg,
-		"Name":       name,
-		"Title":      title,
-		"Type":       typeName,
-		"Table":      pkg,
-		"Migration":  stamp + "_create_" + pkg + "_table",
-		"RouteBase":  "/" + pkg,
-		"Param":      "{" + pkg + "}",
-		"Permission": pkg,
-		"Page":       "admin/" + pkg + "/Index",
-	}
-
-	files := map[string]string{
-		"module.go":     moduleTpl,
-		"actions.go":    actionsTpl,
-		"handlers.go":   handlersTpl,
-		"api.go":        apiTpl,
-		"migrations.go": migrationsTpl,
-		pkg + ".go":     modelTpl,
-	}
-	for file, body := range files {
-		if err := writeTemplate(filepath.Join(dir, file), body, data); err != nil {
-			return "", err
+	pageDir := filepath.Join("resources", "js", "pages", "admin", pkg)
+	test := filepath.Join("tests", "feature", pkg+"_test.go")
+	for _, path := range []string{dir, pageDir, test} {
+		if _, err := os.Stat(path); err == nil {
+			return scaffolded{}, fmt.Errorf("%s already exists", filepath.ToSlash(path))
+		} else if !os.IsNotExist(err) {
+			return scaffolded{}, err
 		}
 	}
 
-	pageDir := filepath.Join("resources", "js", "pages", "admin", pkg)
-	if err := os.MkdirAll(pageDir, 0o755); err != nil {
-		return "", err
+	made := scaffolded{pkg: pkg}
+	for _, file := range []struct{ stub, path string }{
+		{"module.go", filepath.Join(dir, "module.go")},
+		{"actions.go", filepath.Join(dir, "actions.go")},
+		{"handlers.go", filepath.Join(dir, "handlers.go")},
+		{"filter.go", filepath.Join(dir, "filter.go")},
+		{"api.go", filepath.Join(dir, "api.go")},
+		{"migrations.go", filepath.Join(dir, "migrations.go")},
+		{"model.go", filepath.Join(dir, pkg+".go")},
+		{"feature_test.go", test},
+		{"Index.tsx", filepath.Join(pageDir, "Index.tsx")},
+		{"Form.tsx", filepath.Join(pageDir, "Form.tsx")},
+	} {
+		if err := writeStub(file.stub, file.path, data); err != nil {
+			return made, err
+		}
+		made.files = append(made.files, file.path)
 	}
-	return pkg, writeTemplate(filepath.Join(pageDir, "Index.tsx"), pageTpl, data)
+	err = made.translate(data, zh)
+	return made, err
+}
+
+// translate writes the module's Chinese: page copy beside its Go code and
+// field names for validation messages in lang/zh.json. It skips what the app
+// already translates.
+func (made *scaffolded) translate(data moduleStub, zh string) error {
+	page := []moduleOption{{data.Title, zh}, {"View " + data.Title, ""}, {"Manage " + data.Title, ""}, {data.Title + " records", ""}}
+	if zh != "" {
+		page[1].Zh, page[2].Zh, page[3].Zh = "查看"+zh, "管理"+zh, zh+"记录数"
+	}
+	var labels []moduleOption
+	for _, f := range data.Fields {
+		page = append(append(page, moduleOption{f.Label(), f.Zh}), f.Options...)
+		labels = append(labels, moduleOption{strings.ReplaceAll(f.Name, "_", " "), f.Zh})
+	}
+
+	file := filepath.Join("modules", data.Package, "zh.json")
+	shared := filepath.Join("resources", "js", "lib", "locales", "zh.json")
+	lines, err := made.missing(shared, file, page)
+	if err != nil {
+		return err
+	}
+	if len(lines) > 0 {
+		if err := os.WriteFile(file, []byte("{\n"+strings.Join(lines, ",\n")+"\n}\n"), 0o644); err != nil {
+			return err
+		}
+		made.files = append(made.files, file)
+	}
+
+	server := filepath.Join("lang", "zh.json")
+	lines, err = made.missing(server, server, labels)
+	if err != nil || len(lines) == 0 {
+		return err
+	}
+	src, err := os.ReadFile(server)
+	if err != nil {
+		return err
+	}
+	body := strings.TrimRight(strings.TrimSuffix(strings.TrimSpace(string(src)), "}"), " \r\n")
+	return os.WriteFile(server, []byte(body+",\n"+strings.Join(lines, ",\n")+"\n}\n"), 0o644)
+}
+
+// missing returns JSON lines for the texts the catalog lacks, and notes the
+// ones that came without Chinese, which belong in dest.
+func (made *scaffolded) missing(catalog, dest string, texts []moduleOption) ([]string, error) {
+	src, err := os.ReadFile(catalog)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]any{}
+	if err := json.Unmarshal(src, &known); err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.ToSlash(catalog), err)
+	}
+	var lines []string
+	for _, text := range texts {
+		if _, ok := known[text.Value]; ok {
+			continue
+		}
+		known[text.Value] = text.Zh
+		if text.Zh == "" {
+			made.untranslated = append(made.untranslated, fmt.Sprintf("%q in %s", text.Value, filepath.ToSlash(dest)))
+			continue
+		}
+		key, _ := json.Marshal(text.Value)
+		value, _ := json.Marshal(text.Zh)
+		lines = append(lines, "    "+string(key)+": "+string(value))
+	}
+	return lines, nil
 }
 
 func isModuleSlug(s string) bool {
@@ -148,423 +272,23 @@ func exportIdent(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func writeTemplate(path, body string, data map[string]string) error {
-	tpl, err := template.New(path).Parse(body)
+func writeStub(stub, path string, data moduleStub) error {
+	tpl, err := template.ParseFS(moduleStubs, "stubs/module/"+stub+".tmpl")
 	if err != nil {
 		return err
 	}
-	f, err := os.Create(path)
-	if err != nil {
+	var out bytes.Buffer
+	if err := tpl.Execute(&out, data); err != nil {
 		return err
 	}
-	defer f.Close()
-	return tpl.Execute(f, data)
-}
-
-const moduleTpl = `package {{.Package}}
-
-import (
-	"go.laravel.com/db"
-	"go.laravel.com/routing"
-
-	"app/authz"
-	"app/internal/features"
-	"app/internal/module"
-)
-
-// Feature is the plan entitlement that turns the module on for a tenant.
-const Feature = "{{.Name}}"
-
-// Limit caps how many records a tenant's plan allows; create enforces it. A
-// per-period cap (calls a day, orders a month) counts that period in Used and
-// says so in Name. Drop it if the module needs no limit.
-const Limit = "{{.Name}}_records"
-
-var Module = module.Module{
-	Name:     "{{.Name}}",
-	Features: []module.Feature{{"{{"}}Slug: Feature, Name: "{{.Title}}", Tiers: []string{"free", "pro", "enterprise"}}},
-	Limits: []module.Limit{
-		{Slug: Limit, Name: "{{.Title}} records", Tiers: map[string]int{"free": 100, "pro": 10_000}, Used: count},
-	},
-	Tenant: module.Console{
-		Permissions: []module.Permission{
-			{Slug: "{{.Permission}}.view", Name: "View {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
-			{Slug: "{{.Permission}}.manage", Name: "Manage {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
-		},
-		Menus: []module.MenuItem{
-			{Title: "{{.Title}}", Href: "{{.RouteBase}}", Icon: "Layers", Permission: "{{.Permission}}.view", Feature: Feature, Section: "Content", Order: 250},
-		},
-		Migrations: []db.Migration{
-			{Name: "{{.Migration}}", Run: create{{.Type}}Table},
-		},
-		Routes: routes,
-		API:    apiRoutes,
-	},
-}
-
-func routes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: Feature}).Group(webRoutes)
-}
-
-func webRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "{{.Permission}}.view"}).
-		Get("{{.RouteBase}}", Index).Name("{{.Package}}.index")
-	route.Middleware(authz.Permission{Slug: "{{.Permission}}.manage"}).Group(func(route *routing.Router) {
-		route.Post("{{.RouteBase}}", Store).Name("{{.Package}}.store")
-		route.Put("{{.RouteBase}}/{{.Param}}", Update).Name("{{.Package}}.update")
-		route.Delete("{{.RouteBase}}/{{.Param}}", Destroy).Name("{{.Package}}.destroy")
-	})
-}
-
-func apiRoutes(route *routing.Router) {
-	route.Middleware(features.Require{Flag: Feature}).Group(featureAPIRoutes)
-}
-
-func featureAPIRoutes(route *routing.Router) {
-	route.Middleware(authz.Permission{Slug: "{{.Permission}}.view"}).Group(func(route *routing.Router) {
-		route.Get("{{.RouteBase}}", APIIndex)
-		route.Get("{{.RouteBase}}/{{.Param}}", APIShow)
-	})
-	route.Middleware(authz.Permission{Slug: "{{.Permission}}.manage"}).Group(func(route *routing.Router) {
-		route.Post("{{.RouteBase}}", APIStore)
-		route.Put("{{.RouteBase}}/{{.Param}}", APIUpdate)
-		route.Delete("{{.RouteBase}}/{{.Param}}", APIDestroy)
-	})
-}
-`
-
-const actionsTpl = `package {{.Package}}
-
-import (
-	"context"
-	"errors"
-
-	"go.laravel.com/model"
-
-	"app/internal/quota"
-)
-
-// The web and API handlers both go through these, so a side effect added here
-// reaches every entry point.
-
-var errLimit = errors.New("the plan's {{.Title}} limit is reached")
-
-func create(ctx context.Context, form *Form) ({{.Type}}, error) {
-	used, err := count(ctx)
-	if err != nil {
-		return {{.Type}}{}, err
+	src := out.Bytes()
+	if strings.HasSuffix(path, ".go") {
+		if src, err = format.Source(src); err != nil {
+			return fmt.Errorf("%s: %w", stub, err)
+		}
 	}
-	if quota.Reached(ctx, Limit, used) {
-		return {{.Type}}{}, errLimit
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
 	}
-	row := {{.Type}}{Title: form.Title}
-	return row, model.Create(ctx, &row)
+	return os.WriteFile(path, src, 0o644)
 }
-
-// count is what the tenant uses of Limit.
-func count(ctx context.Context) (int64, error) {
-	n, err := model.Query[{{.Type}}]().Count(ctx)
-	return int64(n), err
-}
-
-func update(ctx context.Context, row *{{.Type}}, form *Form) error {
-	row.Title = form.Title
-	return model.Save(ctx, row)
-}
-
-func destroy(ctx context.Context, row *{{.Type}}) error {
-	return model.Delete(ctx, row)
-}
-`
-
-const handlersTpl = `package {{.Package}}
-
-import (
-	"errors"
-	"strings"
-
-	"go.laravel.com/inertia"
-	"go.laravel.com/model"
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
-	"go.laravel.com/web"
-
-	"app/internal/i18n"
-	"app/internal/queryutil"
-)
-
-type IndexQuery struct {
-	Q string ` + "`" + `json:"q"` + "`" + `
-}
-
-func (q *IndexQuery) Rules() validation.Rules {
-	return validation.For(q, rule.Field(&q.Q, rule.Max(100)))
-}
-
-type Form struct {
-	Title string ` + "`" + `json:"title"` + "`" + `
-}
-
-func (f *Form) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Title, rule.Required, rule.Max(200)))
-}
-
-func Index(r *web.Request) *web.Response {
-	q, err := r.Query[IndexQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	query := model.Query[{{.Type}}]().OrderByDesc("id")
-	if term := strings.TrimSpace(q.Q); term != "" {
-		query = query.WhereLike("title", queryutil.EscapeLike(term)+"%", false)
-	}
-	rows, err := query.Paginate(r, queryutil.Page(r, 15))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return inertia.Render("{{.Page}}", inertia.Props{
-		"items": rows.WithQueryString(),
-		"q":     q.Q,
-	})
-}
-
-func Store(r *web.Request) *web.Response {
-	form, err := r.Validate[Form]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if _, err := create(r, &form); errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "title", "Your plan's limit is reached. Upgrade to add more.")
-	} else if err != nil {
-		return web.Fail(err)
-	}
-	i18n.Flash(r, "status", ":name created.", "name", "{{.Title}}")
-	return web.RedirectRoute("{{.Package}}.index")
-}
-
-func Update(r *web.Request) *web.Response {
-	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[Form]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := update(r, &row, &form); err != nil {
-		return web.Fail(err)
-	}
-	i18n.Flash(r, "status", ":name updated.", "name", "{{.Title}}")
-	return web.RedirectRoute("{{.Package}}.index")
-}
-
-func Destroy(r *web.Request) *web.Response {
-	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := destroy(r, &row); err != nil {
-		return web.Fail(err)
-	}
-	i18n.Flash(r, "status", ":name deleted.", "name", "{{.Title}}")
-	return web.RedirectRoute("{{.Package}}.index")
-}
-`
-
-const apiTpl = `package {{.Package}}
-
-import (
-	"errors"
-
-	"go.laravel.com/model"
-	"go.laravel.com/web"
-
-	"app/internal/i18n"
-)
-
-func APIIndex(r *web.Request) *web.Response {
-	rows, err := model.Query[{{.Type}}]().OrderByDesc("id").CursorPaginate(r, r.Page(15))
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(rows.WithQueryString())
-}
-
-func APIShow(r *web.Request) *web.Response {
-	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(row)
-}
-
-func APIStore(r *web.Request) *web.Response {
-	form, err := r.Validate[Form]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	row, err := create(r, &form)
-	if errors.Is(err, errLimit) {
-		return i18n.Invalid(r, "title", "Your plan's limit is reached. Upgrade to add more.")
-	}
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.Created(row)
-}
-
-func APIUpdate(r *web.Request) *web.Response {
-	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[Form]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := update(r, &row, &form); err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(row)
-}
-
-func APIDestroy(r *web.Request) *web.Response {
-	row, err := model.FromRoute[{{.Type}}](r, "{{.Package}}")
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := destroy(r, &row); err != nil {
-		return web.Fail(err)
-	}
-	return web.NoContent()
-}
-`
-
-const migrationsTpl = `package {{.Package}}
-
-import (
-	"context"
-
-	"go.laravel.com/schema"
-)
-
-func create{{.Type}}Table(ctx context.Context) error {
-	return schema.Create(ctx, "{{.Table}}", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("title")
-		table.Timestamps()
-	})
-}
-`
-
-const modelTpl = `package {{.Package}}
-
-import "time"
-
-type {{.Type}} struct {
-	ID        int64     ` + "`" + `json:"id"` + "`" + `
-	Title     string    ` + "`" + `json:"title"` + "`" + `
-	CreatedAt time.Time ` + "`" + `json:"created_at"` + "`" + `
-	UpdatedAt time.Time ` + "`" + `json:"updated_at"` + "`" + `
-}
-
-func ({{.Type}}) TableName() string { return "{{.Table}}" }
-`
-
-const pageTpl = `import { router, useForm } from '@inertiajs/react';
-import { createColumnHelper } from '@tanstack/react-table';
-import type { FormEvent } from 'react';
-import { useMemo } from 'react';
-
-import { useConfirm } from '@/components/confirm-dialog';
-import { DataTable } from '@/components/data-table';
-import { TextField } from '@/components/form-fields';
-import { ListFilters } from '@/components/list-filters';
-import { Page } from '@/components/page';
-import { Pagination } from '@/components/pagination';
-import { Button } from '@/components/ui/button';
-import { useT } from '@/lib/i18n';
-import { listEmptyMessage, useListQuery } from '@/lib/list-query';
-import { useCan } from '@/lib/utils';
-import type { Paginator } from '@/types';
-
-type Item = { id: number; title: string; updated_at: string };
-
-const column = createColumnHelper<Item>();
-
-export default function Index({
-    items,
-    q = '',
-}: {
-    items: Paginator<Item>;
-    q?: string;
-}) {
-    const t = useT();
-    const confirm = useConfirm();
-    const can = useCan();
-    const canManage = can('{{.Permission}}.manage');
-    const form = useForm({ title: '' });
-    const list = useListQuery('/admin{{.RouteBase}}', { q });
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.post('/admin{{.RouteBase}}', { onSuccess: () => form.reset() });
-    }
-
-    const columns = useMemo(
-        () => [
-            column.accessor('id', { header: t('ID') }),
-            column.accessor('title', { header: t('Title') }),
-            column.display({
-                id: 'actions',
-                header: '',
-                cell: ({ row }) =>
-                    canManage ? (
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={async () => {
-                                const ok = await confirm({
-                                    title: t('Delete "{name}"?', { name: row.original.title }),
-                                    confirmLabel: t('Delete'),
-                                    destructive: true,
-                                });
-                                if (ok) router.delete(` + "`" + `/admin{{.RouteBase}}/${row.original.id}` + "`" + `);
-                            }}
-                        >
-                            {t('Delete')}
-                        </Button>
-                    ) : null,
-            }),
-        ],
-        [canManage, confirm, t],
-    );
-
-    return (
-        <Page title={t('{{.Title}}')}>
-            <div className="space-y-4">
-                {canManage ? (
-                    <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-                        <TextField
-                            id="title"
-                            label={t('Title')}
-                            value={form.data.title}
-                            onChange={(e) => form.setData('title', e.target.value)}
-                            error={form.errors.title}
-                            className="w-64"
-                        />
-                        <Button disabled={form.processing}>{t('Create')}</Button>
-                    </form>
-                ) : null}
-                <ListFilters list={list} search="q" searchPlaceholder={t('Name starts with…')} />
-                <DataTable
-                    columns={columns}
-                    data={items.data}
-                    empty={listEmptyMessage(t, list, { empty: t('No results.') })}
-                />
-                <Pagination paginator={items} />
-            </div>
-        </Page>
-    );
-}
-`

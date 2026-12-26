@@ -1587,6 +1587,8 @@
     "Delete chat files after (days)": "会话文件保留天数",
     "Counted from when the chat ended. 0 to keep them.": "从会话结束起计算，0 表示一直保留。",
     "Today": "今天",
+    "Yes": "是",
+    "No": "否",
     "Yesterday": "昨天",
     "Loading…": "加载中…",
     "Load earlier messages": "查看更早的消息",

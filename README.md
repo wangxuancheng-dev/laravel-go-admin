@@ -135,7 +135,7 @@ Production turns on HSTS + CSP via `SecurityHeaders`. Webhooks are SSRF-checked;
 - In-process plugins: permissions, menus, migrations, and routes per console
 - Samples: articles, tasks, settings, media, billing, dictionaries
 - Workspace Settings (site name, support email, timezone) — web + `/api/v1`
-- `laravel make:module` scaffold; plan feature gates hide menus and block routes
+- `laravel make:module` scaffold from a field list (list, form, CSV, API, translations, test); plan feature gates hide menus and block routes
 
 ### Tenancy
 
@@ -170,7 +170,7 @@ Browse as a site (VitePress, English / 简体中文): first time `cd docs; npm i
 | AG Grid (optional) | [docs/ag-grid.md](docs/ag-grid.md) — per-page complex grids; default lists stay on `DataTable` |
 | Observability | [docs/observability.md](docs/observability.md) (local Jaeger/Prometheus/Grafana + production) |
 | Roadmap | [docs/roadmap.md](docs/roadmap.md) |
-| Upgrade | [UPGRADING.md](UPGRADING.md) |
+| Upgrade, and products built on this app | [UPGRADING.md](UPGRADING.md) |
 | Changelog | [CHANGELOG.md](CHANGELOG.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Framework | [laravel.com/go/docs](https://laravel.com/go/docs) |

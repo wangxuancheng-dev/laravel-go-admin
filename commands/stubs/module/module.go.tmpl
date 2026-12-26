@@ -1,0 +1,74 @@
+package {{.Package}}
+
+import (
+	"go.laravel.com/db"
+	"go.laravel.com/routing"
+
+	"app/authz"
+	"app/internal/features"
+	"app/internal/module"
+)
+
+// Feature is the plan entitlement that turns the module on for a tenant.
+const Feature = "{{.Name}}"
+
+// Limit caps how many records a tenant's plan allows; create enforces it. A
+// per-period cap (calls a day, orders a month) counts that period in Used and
+// says so in Name. Drop it if the module needs no limit.
+const Limit = "{{.Name}}_records"
+
+var Module = module.Module{
+	Name:     "{{.Name}}",
+	Features: []module.Feature{{"{{"}}Slug: Feature, Name: "{{.Title}}", Tiers: []string{"free", "pro", "enterprise"}}},
+	Limits: []module.Limit{
+		{Slug: Limit, Name: "{{.Title}} records", Tiers: map[string]int{"free": 100, "pro": 10_000}, Used: count},
+	},
+	Tenant: module.Console{
+		Permissions: []module.Permission{
+			{Slug: "{{.Package}}.view", Name: "View {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
+			{Slug: "{{.Package}}.manage", Name: "Manage {{.Title}}", Group: "{{.Title}}", Roles: []string{"editor"}},
+		},
+		Menus: []module.MenuItem{
+			{Title: "{{.Title}}", Href: "/{{.Package}}", Icon: "Layers", Permission: "{{.Package}}.view", Feature: Feature, Section: "Content", Order: 250},
+		},
+		Migrations: []db.Migration{
+			{Name: "{{.Migration}}", Run: create{{.Type}}Table},
+		},
+		Routes: routes,
+		API:    apiRoutes,
+	},
+}
+
+func routes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(webRoutes)
+}
+
+func webRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "{{.Package}}.view"}).Group(func(route *routing.Router) {
+		route.Get("/{{.Package}}", Index).Name("{{.Package}}.index")
+		route.Get("/{{.Package}}/export", Export).Name("{{.Package}}.export")
+	})
+	route.Middleware(authz.Permission{Slug: "{{.Package}}.manage"}).Group(func(route *routing.Router) {
+		route.Get("/{{.Package}}/create", Create).Name("{{.Package}}.create")
+		route.Post("/{{.Package}}", Store).Name("{{.Package}}.store")
+		route.Get("/{{.Package}}/{{.Param}}/edit", Edit).Name("{{.Package}}.edit")
+		route.Put("/{{.Package}}/{{.Param}}", Update).Name("{{.Package}}.update")
+		route.Delete("/{{.Package}}/{{.Param}}", Destroy).Name("{{.Package}}.destroy")
+	})
+}
+
+func apiRoutes(route *routing.Router) {
+	route.Middleware(features.Require{Flag: Feature}).Group(featureAPIRoutes)
+}
+
+func featureAPIRoutes(route *routing.Router) {
+	route.Middleware(authz.Permission{Slug: "{{.Package}}.view"}).Group(func(route *routing.Router) {
+		route.Get("/{{.Package}}", APIIndex)
+		route.Get("/{{.Package}}/{{.Param}}", APIShow)
+	})
+	route.Middleware(authz.Permission{Slug: "{{.Package}}.manage"}).Group(func(route *routing.Router) {
+		route.Post("/{{.Package}}", APIStore)
+		route.Put("/{{.Package}}/{{.Param}}", APIUpdate)
+		route.Delete("/{{.Package}}/{{.Param}}", APIDestroy)
+	})
+}

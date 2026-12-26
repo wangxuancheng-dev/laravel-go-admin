@@ -97,13 +97,21 @@ Scaffold a starter with:
 go run . make:module --name=notes
 ```
 
-That writes `modules/<name>/` (module with web and API routes, a sample plan limit on how many records a tenant keeps, enforced in `actions.go`'s `create`, web and API handlers, migration, model) and a DataTable-based `resources/js/pages/admin/<name>/Index.tsx` (search/sort, confirm delete, `form-fields`). Then:
+or with its fields:
 
-1. Register it in `bootstrap/app.go` — that one `Register` line is the usual app.go change (menu order = list order; the command prints the import/register lines). Jobs, cron, CSRF exceptions, open webhooks, visitor sessions and shared props go on `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share` — not more edits in `Middleware`, `share`, `jobs.All`, `commands/schedule.go`, or `routes/web.go`.
+```shell
+go run . make:module --name=assets --zh=资产 --fields "name:string:名称,price:decimal:单价,bought_on:date:购买日期,status:enum(in_use=使用中|retired=已报废):状态"
+```
+
+A field is `name:type`, with an optional Chinese label after another colon. The types are `string`, `text`, `int`, `decimal` (two places), `bool`, `date` (a `YYYY-MM-DD` wall-clock value) and `enum(open=进行中|done=完成)`, whose first option is the default. The first field names the record, so it is a required `string`; without `--fields` there is only a `title`. Add instants, relations and other types by hand.
+
+That writes `modules/<name>/` (module with web and API routes, a sample plan limit on how many records a tenant keeps, enforced in `actions.go`'s `create`, web and API handlers, migration, model, and one `Filter` that the list, its CSV download and the API list share), the list and form pages in `resources/js/pages/admin/<name>/`, a feature test, and the Chinese it was given in `modules/<name>/zh.json` and `lang/zh.json`. It lists what still needs translating; `go test ./tests/lint` fails until the field labels are in `lang/zh.json`. Run `npm run check:fix` to format the pages. Then:
+
+1. The command registers it in `bootstrap/app.go` — that one `Register` line is the usual app.go change. Jobs, cron, CSRF exceptions, open webhooks, visitor sessions and shared props go on `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share` — not more edits in `Middleware`, `share`, `jobs.All`, `commands/schedule.go`, or `routes/web.go`.
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
 3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.
-4. Add English UI strings as keys (and Chinese in `resources/js/lib/locales/zh.json`); cover happy-path + forbidden cases in `tests/feature`. New languages register once in `locales/catalog.ts`.
+4. Add English UI strings as keys (and Chinese in `modules/<name>/zh.json`); extend the feature test with the module's own rules. New languages register once in `locales/catalog.ts`.
 
 Or create the package by hand from `modules/articles` / `modules/tasks`.
 

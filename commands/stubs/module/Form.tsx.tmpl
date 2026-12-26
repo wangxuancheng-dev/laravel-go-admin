@@ -1,0 +1,98 @@
+import { Link, useForm } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+
+import { {{.FormImports}} } from '@/components/form-fields';
+import { Page } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
+import { useT } from '@/lib/i18n';
+
+type Item = {
+    id: number;
+{{- range .Fields}}
+    {{.Name}}: {{.TSType}};
+{{- end}}
+};
+
+export default function Form({ item }: { item: Item | null }) {
+    const t = useT();
+    const form = useForm({
+{{- range .Fields}}
+        {{.Name}}: {{.TSInitial}},
+{{- end}}
+    });
+    useUnsavedChanges(form.isDirty && !form.processing);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        if (item) form.put(`/admin/{{.Package}}/${item.id}`);
+        else form.post('/admin/{{.Package}}');
+    }
+
+    return (
+        <Page title={item ? t('Edit') : t('Create')}>
+            <Card>
+                <CardContent className="p-6">
+                    <form className="max-w-2xl space-y-4" onSubmit={submit}>
+{{- range $i, $f := .Fields}}
+{{- if eq .Kind "bool"}}
+                        <SwitchField
+                            id="{{.Name}}"
+                            label={t('{{.Label}}')}
+                            checked={form.data.{{.Name}}}
+                            onCheckedChange={(checked) => form.setData('{{.Name}}', checked)}
+                        />
+{{- else if eq .Kind "enum"}}
+                        <SelectField
+                            id="{{.Name}}"
+                            label={t('{{.Label}}')}
+                            value={form.data.{{.Name}}}
+                            onChange={(value) => form.setData('{{.Name}}', value)}
+                            options={[
+{{- range .Options}}
+                                { value: '{{.Value}}', label: t('{{.Value}}') },
+{{- end}}
+                            ]}
+                            error={form.errors.{{.Name}}}
+                        />
+{{- else if eq .Kind "date"}}
+                        <DateField
+                            id="{{.Name}}"
+                            label={t('{{.Label}}')}
+                            value={form.data.{{.Name}}}
+                            onChange={(value) => form.setData('{{.Name}}', value)}
+                            error={form.errors.{{.Name}}}
+                        />
+{{- else}}
+                        <{{if eq .Kind "text"}}TextareaField{{else}}TextField{{end}}
+                            id="{{.Name}}"
+                            label={t('{{.Label}}')}
+{{- if eq $i 0}}
+                            required
+{{- end}}
+{{- if eq .Kind "text"}}
+                            rows={6}
+{{- else if eq .Kind "int"}}
+                            type="number"
+{{- else if eq .Kind "decimal"}}
+                            inputMode="decimal"
+{{- end}}
+                            value={form.data.{{.Name}}}
+                            onChange={(e) => form.setData('{{.Name}}', e.target.value)}
+                            error={form.errors.{{.Name}}}
+                        />
+{{- end}}
+{{- end}}
+                        <div className="flex gap-2">
+                            <Button disabled={form.processing}>{form.processing ? t('Saving...') : t('Save')}</Button>
+                            <Button asChild variant="outline">
+                                <Link href="/admin/{{.Package}}">{t('Cancel')}</Link>
+                            </Button>
+                        </div>
+                    </form>
+                </CardContent>
+            </Card>
+        </Page>
+    );
+}
