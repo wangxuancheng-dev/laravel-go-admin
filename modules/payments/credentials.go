@@ -55,11 +55,24 @@ func CredentialIndex(r *web.Request) *web.Response {
 }
 
 type credentialForm struct {
-	Name     string            `json:"name"`
-	Provider string            `json:"provider" transform:"lowercase"`
-	Currency string            `json:"currency" transform:"uppercase"`
-	Fields   map[string]string `json:"fields"`
-	Status   string            `json:"status" transform:"lowercase"`
+	Name     string `json:"name"`
+	Provider string `json:"provider" transform:"lowercase"`
+	Currency string `json:"currency" transform:"uppercase"`
+	// Fields left blank arrive as null.
+	Fields map[string]*string `json:"fields"`
+	Status string             `json:"status" transform:"lowercase"`
+}
+
+func (f *credentialForm) fields() map[string]string {
+	fields := make(map[string]string, len(f.Fields))
+	for key, value := range f.Fields {
+		if value != nil {
+			fields[key] = *value
+		} else {
+			fields[key] = ""
+		}
+	}
+	return fields
 }
 
 func (f *credentialForm) Rules() validation.Rules {
@@ -109,7 +122,7 @@ func CredentialStore(r *web.Request) *web.Response {
 	if form.Status == "" {
 		form.Status = CredentialActive
 	}
-	if err := validateCredentialFields(form.Provider, form.Fields, nil); err != nil {
+	if err := validateCredentialFields(form.Provider, form.fields(), nil); err != nil {
 		return web.Fail(err)
 	}
 	sealed, err := sealForm(r, form, nil)
@@ -143,7 +156,7 @@ func CredentialUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := validateCredentialFields(form.Provider, form.Fields, existing); err != nil {
+	if err := validateCredentialFields(form.Provider, form.fields(), existing); err != nil {
 		return web.Fail(err)
 	}
 	sealed, err := sealForm(r, form, existing)
@@ -279,10 +292,7 @@ func sealForm(ctx context.Context, form credentialForm, existing CredentialConfi
 			delete(cfg, k)
 		}
 	}
-	submitted := form.Fields
-	if submitted == nil {
-		submitted = map[string]string{}
-	}
+	submitted := form.fields()
 	for _, f := range declared {
 		raw, ok := submitted[f.Key]
 		if !ok {

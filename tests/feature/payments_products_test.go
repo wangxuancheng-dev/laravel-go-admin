@@ -404,3 +404,32 @@ func TestProductsOfAChannelNoLongerInstalledAreNotOffered(t *testing.T) {
 		"source": "local", "source_id": product.ID, "amount": 10, "user_id": "u1",
 	}).AssertUnprocessable()
 }
+
+func TestCredentialFieldsLeftBlankAreOptionalOrKept(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	as := client.ActingAs(&admin)
+	fields := map[string]any{"app_id": "app-1", "private_key": "key-1", "platform_public_key": "pub-1", "gateway": "", "seller_id": ""}
+	body := map[string]any{"name": "Blank gateway", "provider": "alipay", "currency": "", "status": "active", "fields": fields}
+	as.PostJSON("/admin/payments/credentials", body).AssertRedirect("/admin/payments/credentials")
+
+	cred, err := model.Query[payments.Credential]().Where("name", "=", "Blank gateway").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields["app_id"], fields["private_key"] = "app-2", ""
+	as.PutJSON("/admin/payments/credentials/"+strconv.FormatInt(cred.ID, 10), body).AssertRedirect("/admin/payments/credentials")
+	if cred, err = model.Find[payments.Credential](client.Context(), cred.ID); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := payments.OpenConfig(client.Context(), cred.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg["app_id"] != "app-2" || cfg["private_key"] != "key-1" {
+		t.Fatalf("app_id = %q, private_key = %q", cfg["app_id"], cfg["private_key"])
+	}
+
+	fields["app_id"] = ""
+	as.PutJSON("/admin/payments/credentials/"+strconv.FormatInt(cred.ID, 10), body).AssertInvalid("fields.app_id")
+}
