@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -41,8 +42,10 @@ type DepositRequest struct {
 	ReviewNote   string     `json:"review_note" db:",default"`
 	ReviewedBy   string     `json:"reviewed_by" db:",default"`
 	ReviewedAt   *time.Time `json:"reviewed_at"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// CreditDue is set by the approval and cleared once the wallet is credited.
+	CreditDue bool      `json:"-" db:",default"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func (DepositRequest) TableName() string { return "wallet_deposit_requests" }
@@ -146,6 +149,7 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		Update(platform, db.Values{
 			"status": DepositApproved, "review_note": strings.TrimSpace(reviewNote),
 			"reviewed_by": strings.TrimSpace(reviewer), "reviewed_at": now, "updated_at": now,
+			"credit_due": true,
 		})
 	if err != nil {
 		return err
@@ -154,7 +158,25 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 		return i18n.NewError("This deposit request has already been handled.")
 	}
 
-	reason := strings.TrimSpace(reviewNote)
+	row.ReviewNote, row.ReviewedBy = strings.TrimSpace(reviewNote), reviewer
+	if err := creditDeposit(platform, tenantCtx, row); err != nil {
+		// Claim won but credit failed: return to pending so ops can retry.
+		_, reopenErr := db.Table("wallet_deposit_requests").
+			WhereEq("id", row.ID).
+			WhereEq("status", DepositApproved).
+			WhereEq("credit_due", true).
+			Update(platform, db.Values{
+				"status": DepositPending, "review_note": "", "reviewed_by": "",
+				"reviewed_at": nil, "credit_due": false, "updated_at": date.Now(ctx),
+			})
+		return errors.Join(err, reopenErr)
+	}
+	return nil
+}
+
+// creditDeposit credits an approved deposit once.
+func creditDeposit(platform, tenantCtx context.Context, row DepositRequest) error {
+	reason := row.ReviewNote
 	if reason == "" {
 		reason = "Deposit approved"
 	}
@@ -163,21 +185,52 @@ func ApproveDeposit(ctx context.Context, id int64, reviewer, reviewNote string) 
 	}
 	if _, err := Adjust(tenantCtx, AdjustInput{
 		Kind: KindCredit, Currency: row.Currency, Scale: row.Scale, Amount: row.Amount,
-		Reason: reason, Actor: reviewer,
+		Reason: reason, Actor: row.ReviewedBy,
 		Key: fmt.Sprintf("deposit:%d", row.ID),
 		Ref: fmt.Sprintf("deposit:%d", row.ID),
 	}); err != nil {
-		// Claim won but credit failed: return to pending so ops can retry.
-		_, reopenErr := db.Table("wallet_deposit_requests").
-			WhereEq("id", row.ID).
-			WhereEq("status", DepositApproved).
-			Update(platform, db.Values{
-				"status": DepositPending, "review_note": "", "reviewed_by": "",
-				"reviewed_at": nil, "updated_at": date.Now(ctx),
-			})
-		return errors.Join(err, reopenErr)
+		return err
+	}
+	// The credit is posted: an error here must not reopen the request, and the
+	// next CreditApprovedDeposits clears the mark.
+	if _, err := db.Table("wallet_deposit_requests").WhereEq("id", row.ID).
+		Update(platform, db.Values{"credit_due": false}); err != nil {
+		slog.WarnContext(platform, "Deposit credited but still marked as due.", "deposit", row.ID, "error", err)
 	}
 	return nil
+}
+
+// CreditApprovedDeposits credits deposits whose approval was cut short before
+// the wallet was credited, ten minutes on.
+func CreditApprovedDeposits(ctx context.Context) error {
+	platform := tenancy.Platform(ctx)
+	if !tenancy.Enabled(ctx) {
+		return nil // requests come from tenants
+	}
+	rows, err := model.Query[DepositRequest]().
+		Where("status", "=", DepositApproved).Where("credit_due", "=", true).
+		Where("updated_at", "<=", date.Now(ctx).Add(-10*time.Minute)).
+		OrderBy("id").Get(platform)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, row := range rows {
+		tenantCtx, err := enterTenant(ctx, row.TenantID)
+		if err == nil {
+			err = creditDeposit(platform, tenantCtx, row)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("deposit %d: %w", row.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func addDepositCreditDue(ctx context.Context) error {
+	return schema.Alter(ctx, "wallet_deposit_requests", func(table *schema.Blueprint) {
+		table.Boolean("credit_due").Default(false)
+	})
 }
 
 // RejectDeposit marks a pending request rejected without touching the ledger.

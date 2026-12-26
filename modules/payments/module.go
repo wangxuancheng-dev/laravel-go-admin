@@ -45,6 +45,7 @@ var Module = module.Module{
 			{Name: "2026_12_08_100300_create_payment_products_table", Run: createPaymentProductsTable},
 			{Name: "2026_12_08_100400_create_collect_methods_table", Run: createCollectMethodsTable},
 			{Name: "2026_12_08_110000_create_payment_refunds_table", Run: createPaymentRefundsTable},
+			{Name: "2026_12_27_120000_add_hooks_due_to_payments", Run: addHooksDue},
 		},
 		Notifications: []string{NotifyStatement},
 		GroupAlerts:   []string{NotifyStatement},

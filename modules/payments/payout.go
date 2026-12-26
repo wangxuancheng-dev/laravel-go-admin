@@ -23,6 +23,7 @@ type Payout struct {
 	Metadata       string     `json:"metadata" db:",default"`
 	IdempotencyKey string     `json:"idempotency_key"`
 	FinishedAt     *time.Time `json:"finished_at"`
+	HooksDue       bool       `json:"-" db:",default"` // see hooks.go
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }

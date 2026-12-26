@@ -35,6 +35,7 @@ func settleRefund(ctx context.Context, payment Payment, refund Refund, update mo
 	switch update.Status {
 	case "refunded", RefundSucceeded:
 		vals["status"] = RefundSucceeded
+		vals["hooks_due"] = true
 		vals["error"] = ""
 	case RefundFailed:
 		vals["status"] = RefundFailed

@@ -204,6 +204,7 @@ func settleWalletRenew(platform context.Context, tenant models.Tenant, plan mode
 		Amount: minor, AmountScale: scale,
 		Currency: strings.ToLower(strings.TrimSpace(plan.PayCurrency)),
 		Metadata: string(meta), IdempotencyKey: key, PaidAt: &now,
+		HooksDue: true, // the money is debited: a renewal cut short is retried
 	}
 	if err := model.Create(platform, &payment); err != nil {
 		return fmt.Errorf("billing: create wallet payment: %w", err)

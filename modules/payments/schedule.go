@@ -18,7 +18,7 @@ func scheduledTasks() []module.ScheduledTask {
 	return []module.ScheduledTask{
 		{
 			Name: "reconcile-pending-payments", Expression: "Every five minutes", Scope: module.TaskScopeTenants,
-			Description: "Asks each channel about collects, payouts and refunds still pending after 10 minutes and applies the answers.",
+			Description: "Asks each channel about collects, payouts and refunds still pending after 10 minutes and applies the answers, then retries what settled ones still owe the wallet, orders and plans.",
 			Run:         scheduleReconcilePending, Every: (*schedule.Task).EveryFiveMinutes,
 		},
 	}
@@ -65,13 +65,14 @@ func scheduleReconcilePending(ctx context.Context) error {
 	return nil
 }
 
-// reconcileAll asks about the bound database's collects, payouts and refunds.
+// reconcileAll asks about the bound database's collects, payouts and refunds,
+// and finishes the work settled ones still owe.
 func reconcileAll(ctx context.Context) (ReconcileResult, error) {
 	const olderThan = 10 * time.Minute
 	const limit = 100
 	var total ReconcileResult
 	for _, reconcile := range []func(context.Context, time.Duration, int) (ReconcileResult, error){
-		ReconcilePending, ReconcilePayouts, ReconcileRefunds,
+		ReconcilePending, ReconcilePayouts, ReconcileRefunds, RetryHooks,
 	} {
 		res, err := reconcile(ctx, olderThan, limit)
 		total.Checked += res.Checked

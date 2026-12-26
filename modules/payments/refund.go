@@ -40,6 +40,7 @@ type Refund struct {
 	Reason      string    `json:"reason" db:",default"`
 	Error       string    `json:"error" db:",default"`
 	UserID      *int64    `json:"user_id"`
+	HooksDue    bool      `json:"-" db:",default"` // see hooks.go
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -104,6 +105,7 @@ func RefundPayment(ctx context.Context, in RefundInput) (Refund, error) {
 		if err != nil || result.Status == RefundPending {
 			vals["status"] = RefundPending
 		}
+		vals["hooks_due"] = vals["status"] == RefundSucceeded
 		if err != nil {
 			slog.WarnContext(ctx, "Refund outcome unknown; it will be sent again.", "refund", refund.ID, "provider", payment.Provider, "error", err)
 			vals["error"] = err.Error()
@@ -193,7 +195,7 @@ func reserveRefund(ctx context.Context, in RefundInput) (refundReservation, erro
 		refund.UserID = &in.UserID
 	}
 	if mode == RefundModeManual {
-		refund.Status = RefundSucceeded
+		refund.Status, refund.HooksDue = RefundSucceeded, true
 	}
 	if err := model.Create(ctx, &refund); err != nil {
 		return refundReservation{}, err

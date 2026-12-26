@@ -489,6 +489,8 @@
     "Run": "执行",
     "Tenant results": "租户明细",
     "Every five minutes": "每 5 分钟",
+    "Asks each channel about collects, payouts and refunds still pending after 10 minutes and applies the answers, then retries what settled ones still owe the wallet, orders and plans.": "向各渠道查询 10 分钟后仍未完成的收款、打款和退款并更新结果，再补做已完成的记录尚未处理的钱包、订单和套餐更新。",
+    "Credits approved deposits whose approval was cut short before the wallet was credited.": "为批准后因中断而未到账的充值补入钱包。",
     "Show more": "展开",
     "Show less": "收起",
     "Writes one lightweight ping line per ready tenant so operators can verify per-tenant run history.": "为每个就绪租户写一行轻量 ping，便于核对租户级执行历史。",

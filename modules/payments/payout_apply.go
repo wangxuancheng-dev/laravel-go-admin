@@ -64,7 +64,7 @@ func markPayoutSucceed(ctx context.Context, payout Payout, update module.Payment
 		return Payout{}, fmt.Errorf("payments: cannot succeed %s payout %d", payout.Status, payout.ID)
 	}
 	now := date.Now(ctx)
-	vals := db.Values{"status": PayoutSucceed, "finished_at": now, "updated_at": now}
+	vals := db.Values{"status": PayoutSucceed, "finished_at": now, "hooks_due": true, "updated_at": now}
 	if update.ProviderRef != "" && (payout.ProviderRef == nil || *payout.ProviderRef == "") {
 		vals["provider_ref"] = update.ProviderRef
 	}
@@ -114,7 +114,7 @@ func markPayoutFailed(ctx context.Context, payout Payout, update module.PaymentU
 		return Payout{}, fmt.Errorf("payments: cannot fail %s payout %d", payout.Status, payout.ID)
 	}
 	now := date.Now(ctx)
-	vals := db.Values{"status": PayoutFailed, "finished_at": now, "updated_at": now}
+	vals := db.Values{"status": PayoutFailed, "finished_at": now, "hooks_due": true, "updated_at": now}
 	if meta := mergeMeta(payout.Metadata, update.Metadata); meta != payout.Metadata {
 		vals["metadata"] = meta
 	}

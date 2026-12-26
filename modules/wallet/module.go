@@ -9,6 +9,7 @@ package wallet
 import (
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
+	"go.laravel.com/schedule"
 
 	"app/authz"
 	"app/internal/module"
@@ -17,6 +18,11 @@ import (
 var Module = module.Module{
 	Name:      "wallet",
 	Listeners: listeners,
+	Schedule: []module.ScheduledTask{{
+		Name: "credit-approved-deposits", Expression: "Every five minutes", Scope: module.TaskScopePlatform,
+		Description: "Credits approved deposits whose approval was cut short before the wallet was credited.",
+		Run:         CreditApprovedDeposits, Every: (*schedule.Task).EveryFiveMinutes,
+	}},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "wallet.view", Name: "View wallet", Group: "Billing", Roles: []string{"editor"}},
@@ -46,6 +52,7 @@ var Module = module.Module{
 			{Name: "2026_12_08_130000_create_wallet_deposit_requests_table", Run: createDepositRequestsTable},
 			{Name: "2026_12_08_140000_create_wallet_withdrawal_requests_table", Run: createWithdrawalRequestsTable},
 			{Name: "2026_12_26_120100_encrypt_wallet_withdrawal_accounts", Run: encryptWithdrawalAccounts},
+			{Name: "2026_12_27_120100_add_credit_due_to_wallet_deposit_requests", Run: addDepositCreditDue},
 		},
 		Routes: platformRoutes,
 	},

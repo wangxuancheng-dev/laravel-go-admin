@@ -138,3 +138,15 @@ func createTenantPaymentProductsTable(ctx context.Context) error {
 		table.Unique("tenant_id", "payment_product_id")
 	})
 }
+
+func addHooksDue(ctx context.Context) error {
+	for _, table := range []string{"payments", "payment_refunds", "payouts"} {
+		if err := schema.Alter(ctx, table, func(t *schema.Blueprint) {
+			t.Boolean("hooks_due").Default(false)
+			t.Index("hooks_due")
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

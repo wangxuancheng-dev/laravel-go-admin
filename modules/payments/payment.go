@@ -31,6 +31,7 @@ type Payment struct {
 	IdempotencyKey   string     `json:"idempotency_key"`
 	PaidAt           *time.Time `json:"paid_at"`
 	BillingAppliedAt *time.Time `json:"billing_applied_at"`
+	HooksDue         bool       `json:"-" db:",default"` // see hooks.go
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 }

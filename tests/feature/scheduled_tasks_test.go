@@ -41,7 +41,7 @@ func TestScheduleRegistersEveryTask(t *testing.T) {
 	}
 	for _, name := range []string{
 		"prune-abandoned-media-chunks", "purge-media-trash", "prune-orphan-media",
-		"remind-ending-plans", "reconcile-pending-payments",
+		"remind-ending-plans", "reconcile-pending-payments", "credit-approved-deposits",
 	} {
 		if _, ok := commands.TaskByName(name); !ok {
 			t.Fatalf("%s (Module.Schedule) is not in the registry", name)

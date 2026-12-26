@@ -76,6 +76,7 @@ func markPaid(ctx context.Context, payment Payment, update module.PaymentUpdate)
 	vals := db.Values{
 		"status":     StatusPaid,
 		"paid_at":    now,
+		"hooks_due":  true,
 		"updated_at": now,
 	}
 	if update.ProviderRef != "" && (payment.ProviderRef == nil || *payment.ProviderRef == "") {
@@ -127,7 +128,7 @@ func markFailed(ctx context.Context, payment Payment, update module.PaymentUpdat
 		return Payment{}, fmt.Errorf("payments: cannot fail %s payment %d", payment.Status, payment.ID)
 	}
 	now := date.Now(ctx)
-	vals := db.Values{"status": StatusFailed, "updated_at": now}
+	vals := db.Values{"status": StatusFailed, "hooks_due": true, "updated_at": now}
 	if meta := mergeMeta(payment.Metadata, update.Metadata); meta != payment.Metadata {
 		vals["metadata"] = meta
 	}
