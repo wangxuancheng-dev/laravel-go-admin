@@ -35,8 +35,11 @@ export async function signIn(page: Page, account: { email: string; password: str
 
 export async function signOut(page: Page, account: { email: string }) {
     await page.getByRole('button', { name: account.email }).click();
-    await page.getByRole('menuitem', { name: 'Log out' }).click();
-    await page.waitForURL(/\/login$/);
+    // Wait from before the click: a passkey may leave the sign-in page at once.
+    await Promise.all([
+        page.waitForURL(/\/login$/, { waitUntil: 'commit' }),
+        page.getByRole('menuitem', { name: 'Log out' }).click(),
+    ]);
 }
 
 /** Picks an option of a select field in form by its label. */

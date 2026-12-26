@@ -68,8 +68,11 @@ test('a passkey added in the profile signs in without typing anything', async ({
     await expect(page).toHaveURL(/\/platform\/dashboard$/);
 
     // Back to the page that asked for the sign-in.
+    // Leave first: a dashboard request still under way would bring the session cookie back.
+    await page.goto('about:blank');
     await page.context().clearCookies();
-    await page.goto('/platform/tenants');
-    await page.waitForURL(/\/login$/);
+    // The passkey may leave the sign-in page before its address can be checked.
+    const landed = await page.goto('/platform/tenants');
+    expect(landed?.url()).toMatch(/\/login$/);
     await expect(page).toHaveURL(/\/platform\/tenants$/);
 });
