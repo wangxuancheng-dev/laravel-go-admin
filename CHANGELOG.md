@@ -7,7 +7,7 @@ First release in preparation; everything below is new.
 ### Added
 - Workspace logo in tenant settings (crop on upload/library pick); login page and sidebar show it; optional logo overlay on image watermarks
 - Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)
-- A sign-in at its maximum age asks to sign in again, now or within 30 minutes, instead of ending at once; every sign-in method then returns to the page the user was on
+- A sign-in at its maximum age asks to sign in again, now or within 30 minutes, instead of ending at once; every sign-in method then returns to the page the user was on. `laravel login:expire` brings local sign-ins close to their end to try it
 - Login security console (password/lockout policy settings + IP allowlist middleware)
 - Per-key IP allowlist for API clients (`allowed_ips`); refused calls go to the security log (`api_client.ip_denied`, once a minute per key and address) and the client list shows the latest refused address with one-click allow
 - Async CSV user import task center

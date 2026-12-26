@@ -14,7 +14,9 @@ import (
 	"app/actions"
 	"app/database/factories"
 	"app/internal/loginsec"
+	"app/internal/tenancy"
 	"app/models"
+	"app/modules/settings"
 	"app/tests"
 )
 
@@ -153,6 +155,46 @@ func TestSigningInAgainLeadsBackToThePageHoweverItIsDone(t *testing.T) {
 	browser.Get("/admin/tasks").AssertRedirect("/login")
 	browser.Post("/login", login).AssertRedirect("/two-factor/challenge")
 	browser.Post("/two-factor/challenge", url.Values{"code": {totpNow(t, client, secret)}}).AssertRedirect("/admin/tasks")
+}
+
+func TestLoginExpireBringsSignInsCloseToTheirEnd(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t),
+		laraveltest.Env(map[string]string{"APP_ENV": "local", "SESSION_DRIVER": "database"}))
+	t.Cleanup(func() { _ = tenancy.PoolFrom(client.Context()).CloseAll() })
+	tenant := tests.ProvisionAcme(t, client)
+	ctx, err := tenancy.Enter(client.Context(), tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A workspace's sign-ins end by its own maximum age, not the platform's 7 days.
+	if err := settings.Put(ctx, loginsec.KeySessionMaxDays, "1"); err != nil {
+		t.Fatal(err)
+	}
+
+	platform, acme := client.NewBrowser(), client.NewBrowser()
+	platform.Post(platformURL+"/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).
+		AssertRedirect(platformURL + "/platform/dashboard")
+	acme.Post(acmeURL+"/login", url.Values{"email": {"owner@acme.test"}, "password": {"AcmeSecret1"}}).
+		AssertRedirect(acmeURL + "/admin/dashboard")
+	acme.Get(acmeURL+"/admin/dashboard").AssertProp("sign_in.aged", false)
+
+	client.Command("login:expire").AssertSuccessful()
+	platform.Get(platformURL+"/platform/dashboard").AssertOK().AssertProp("sign_in.aged", true)
+	acme.Get(acmeURL+"/admin/dashboard").AssertOK().AssertProp("sign_in.aged", true)
+	client.Command("login:expire --minutes=0").AssertSuccessful()
+	platform.Get(platformURL + "/platform/dashboard").AssertRedirect(platformURL + "/login")
+	acme.Get(acmeURL + "/admin/dashboard").AssertRedirect(acmeURL + "/login")
+
+	tests.New(t).Command("login:expire").AssertFailed()
+}
+
+func TestLoginExpireWorksWithTenancyOff(t *testing.T) {
+	t.Parallel()
+	browser, _ := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"APP_ENV": "local", "SESSION_DRIVER": "database"}))
+	browser.Post("/login", url.Values{"email": {"admin@example.com"}, "password": {"Admin123"}}).AssertRedirect("/admin/dashboard")
+	browser.Command("login:expire").AssertSuccessful()
+	browser.Get("/admin/dashboard").AssertOK().AssertProp("sign_in.aged", true)
 }
 
 func TestARememberMeCookieWithoutItsSignInTimeIsTurnedAway(t *testing.T) {
