@@ -5,7 +5,7 @@ go 1.27.5
 ignore ./node_modules
 
 require (
-	github.com/gabriel-vasile/mimetype v1.4.16
+	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/google/uuid v1.6.0
 	github.com/prometheus/client_golang v1.25.0
