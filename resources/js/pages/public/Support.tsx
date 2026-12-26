@@ -67,20 +67,18 @@ export default function Support({
         <ConfirmProvider>
             <Head title={t('Support')} />
             <div className="flex min-h-dvh items-center justify-center bg-zinc-100 text-zinc-900 sm:p-6 dark:bg-zinc-900 dark:text-zinc-50">
-                <div className="absolute top-3 right-3 z-10 sm:top-4 sm:right-5">
-                    <LocaleSwitcher />
-                </div>
                 {conversation && !fresh ? (
                     <VisitorChat
                         conversation={conversation}
                         path="/support"
                         title={title}
                         online={open}
+                        actions={<LocaleSwitcher />}
                         className={frame}
                         onNew={() => setFresh(true)}
                     />
                 ) : (
-                    <ChatWindow title={title} online={open} className={frame}>
+                    <ChatWindow title={title} online={open} actions={<LocaleSwitcher />} className={frame}>
                         <div className="flex-1 space-y-5 overflow-y-auto p-5">
                             {unavailable ? (
                                 <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">

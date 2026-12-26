@@ -58,7 +58,7 @@ export function ChatWindow({
                         {online ? t('Online') : t('Away')}
                     </p>
                 </div>
-                {actions}
+                {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
             </header>
             {children}
         </div>
@@ -75,6 +75,7 @@ export function VisitorChat({
     path,
     title,
     online,
+    actions,
     className,
     onNew,
 }: {
@@ -82,6 +83,8 @@ export function VisitorChat({
     path: string;
     title: string;
     online: boolean;
+    /** Shown in the header after the search button. */
+    actions?: ReactNode;
     className?: string;
     onNew: () => void;
 }) {
@@ -107,15 +110,18 @@ export function VisitorChat({
             online={online}
             className={className}
             actions={
-                <Button
-                    variant={searching ? 'outline' : 'ghost'}
-                    size="icon"
-                    className="size-8"
-                    aria-label={t('Search this chat')}
-                    onClick={() => setSearching(!searching)}
-                >
-                    <Search className="size-4" />
-                </Button>
+                <>
+                    <Button
+                        variant={searching ? 'outline' : 'ghost'}
+                        size="icon"
+                        className="size-8"
+                        aria-label={t('Search this chat')}
+                        onClick={() => setSearching(!searching)}
+                    >
+                        <Search className="size-4" />
+                    </Button>
+                    {actions}
+                </>
             }
         >
             {unseen > 0 ? <Head title={`(${unseen}) ${title}`} /> : null}
