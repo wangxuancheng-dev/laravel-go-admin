@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, Copy, FileText, Pencil, Reply, Smile, Star, Undo2 } from 'lucide-react';
+import { ArrowDown, Copy, FileText, Pencil, Quote, Smile, Star, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { MessageMenu, reactionEmojis, type MessageAction } from '@/components/chat-message-menu';
@@ -449,7 +449,7 @@ function Bubble({
     const actions: MessageAction[] = editing
         ? []
         : [
-              ...(onQuote ? [{ label: t('Quote'), icon: Reply, onSelect: onQuote }] : []),
+              ...(onQuote ? [{ label: t('Quote'), icon: Quote, onSelect: onQuote }] : []),
               ...(shown ? [{ label: t('Copy'), icon: Copy, onSelect: () => void copy(shown) }] : []),
               ...(editUrl ? [{ label: t('Edit'), icon: Pencil, onSelect: () => setEditing(true) }] : []),
               ...(onRecall ? [{ label: t('Recall'), icon: Undo2, onSelect: onRecall, destructive: true }] : []),
@@ -537,7 +537,7 @@ function Bubble({
                         onClick={onQuote}
                         className={hoverAction}
                     >
-                        <Reply className="size-3.5" />
+                        <Quote className="size-3.5" />
                     </button>
                 ) : null}
                 {editUrl && !editing ? (
