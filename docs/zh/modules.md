@@ -126,7 +126,7 @@ model.Query[Task]().Scope(authz.Visible[Task](r, "user_id"))
 | 种类 | 模块 | 处理器位置 | 谁可导入 |
 |------|---------|------------------|-------------------|
 | Foundation | `core`、`platform`、`settings`、`media`、`approvals`、`payments`、`privacy` | `handlers/`（除 core、platform 外自有） | 任何人：没有它们应用无法运行。登录安全、日志保留与仪表盘读 `settings`；嵌入文件用 `media`；收费经 `payments`。 |
-| Feature | `articles`、`tasks`、`dictionaries`、`billing`、脚手架模块 | `modules/<name>` | 仅 `bootstrap/`（注册）与 `commands/`（调度其任务）。 |
+| Feature | `articles`、`announcements`、`tasks`、`dictionaries`、`orders`、`members`、`wallet`、`billing`、`support`、插件的模块、脚手架模块 | `modules/<name>` | 仅 `bootstrap/`（注册）与 `commands/`（调度其任务）。 |
 
 特性模块依赖 core（`models`、`authz`、`actions`）与基础模块，永不反向：core 不得导入特性模块或查其表。一个特性模块需要另一个时，在包注释中说明。
 

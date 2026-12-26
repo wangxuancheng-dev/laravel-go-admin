@@ -128,9 +128,9 @@ Nobody can widen their own reach: a role's scope can't be broader than the edito
 | Kind | Modules | Handlers live in | Who may import it |
 |------|---------|------------------|-------------------|
 | Foundation | `core`, `platform`, `settings`, `media`, `approvals`, `payments`, `privacy` | `handlers/` (all but core and platform keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`; charges go through `payments`. |
-| Feature | `articles`, `tasks`, `dictionaries`, `billing`, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
+| Feature | `articles`, `announcements`, `tasks`, `dictionaries`, `orders`, `members`, `wallet`, `billing`, `support`, plugins' modules, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
 
-Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment.
+Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment. `go test ./tests/lint` checks this.
 
 A foundation module never imports the modules that use it; they register with it instead. Media is the example: settings registers its watermark loader and the workspace logo usable with `media.SetWatermarkLoader` / `media.RegisterUsable`, so media never imports settings.
 

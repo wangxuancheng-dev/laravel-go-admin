@@ -26,7 +26,7 @@ Laravel Go 将包放在仓库根目录（不在 `app/` 下）；Go 模块名为 
 | `services/` | 进程级服务：租户配置与租户连接池 |
 | `database/migrations/` | 核心迁移；`Tenant()` / `All()` 追加模块迁移 |
 | `database/seeders/` | `database` Seeder：权限、演示账号、模块演示数据 |
-| `database/factories/` | 测试工厂（`User`、`Article`） |
+| `database/factories/` | 测试工厂（`User`）；功能模块自己的工厂放在它的测试里 |
 | `resources/js/lib/` | `i18n.ts` + `locales/catalog.ts`（语言注册表）+ `locales/*.json`（UI 字符串以英文为键，按语言拉取）、`timezone.ts`（支持的显示时区 — 须与 `clocktz.Supported` 一致 — 以及筛选边界；见 [时间与时区](./timezone.md)）、`utils.ts`（`useCan`、`useBase`） |
 | `commands/` | `admin:create`、`tenants:migrate`、`workflow:demo`，以及调度（每租户每日日志裁剪） |
 | `jobs/` | 队列任务，各嵌入 `tenancy.Job` 或 `tenancy.PlatformJob`；`RunTenantOperation` 在租户上执行平台操作 |

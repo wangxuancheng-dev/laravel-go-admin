@@ -26,7 +26,7 @@ Laravel Go keeps packages at the repo root (not under `app/`); the Go module is 
 | `services/` | Process-wide services: tenancy config and the tenant connection pool |
 | `database/migrations/` | Core migrations; `Tenant()` / `All()` add module migrations |
 | `database/seeders/` | `database` seeder: permissions, demo accounts, module demo data |
-| `database/factories/` | Test factories (`User`, `Article`) |
+| `database/factories/` | Test factories (`User`); a feature module's own go in its tests |
 | `resources/js/lib/` | `i18n.ts` + `locales/catalog.ts` (locale registry) + `locales/*.json` (UI strings are English keys, fetched per language), `timezone.ts` (supported display zones — must match `clocktz.Supported` — and filter bounds; see [timezone](./timezone.md)), `utils.ts` (`useCan`, `useBase`) |
 | `commands/` | `admin:create`, `tenants:migrate`, `workflow:demo`, and the schedule (daily log pruning per tenant) |
 | `jobs/` | Queued jobs, each embedding `tenancy.Job` or `tenancy.PlatformJob`; `RunTenantOperation` performs platform operations on a tenant |

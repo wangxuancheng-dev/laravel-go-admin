@@ -14,13 +14,21 @@ import (
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
 
-	"app/database/factories"
 	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/announcements"
 	"app/modules/media"
 )
+
+// announcementFactory makes a published workspace announcement.
+var announcementFactory = factory.New(func(fake *factory.Faker) announcements.Announcement {
+	return announcements.Announcement{
+		Title:       fake.Sentence(),
+		Body:        fake.Paragraph(),
+		PublishedAt: new(time.Now()),
+	}
+})
 
 func announcementPath(a announcements.Announcement) string {
 	return "/admin/announcements/" + strconv.FormatInt(a.ID, 10)
@@ -85,12 +93,12 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pinned := client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) {
+	pinned := client.Create(announcementFactory.State(func(_ *factory.Faker, a *announcements.Announcement) {
 		a.Title = "Pinned"
 		a.PinnedAt = a.PublishedAt
 	}))
-	client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) { a.Title = "Newest" }))
-	client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) {
+	client.Create(announcementFactory.State(func(_ *factory.Faker, a *announcements.Announcement) { a.Title = "Newest" }))
+	client.Create(announcementFactory.State(func(_ *factory.Faker, a *announcements.Announcement) {
 		a.Title = "Hidden draft"
 		a.PublishedAt = nil
 	}))
@@ -132,7 +140,7 @@ func TestAnnouncementsListPinnedFirstWithReadState(t *testing.T) {
 func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	draft := client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) { a.PublishedAt = nil }))
+	draft := client.Create(announcementFactory.State(func(_ *factory.Faker, a *announcements.Announcement) { a.PublishedAt = nil }))
 	as := client.ActingAs(&admin).From("/admin/announcements")
 
 	as.Get("/admin/announcements").AssertInertiaMatches(func(props *webtest.JSON) {
@@ -140,7 +148,7 @@ func TestManagersSeeDraftsAndPinAnnouncements(t *testing.T) {
 	})
 
 	platformID := int64(42)
-	client.Create(factories.Announcement.State(func(_ *factory.Faker, a *announcements.Announcement) {
+	client.Create(announcementFactory.State(func(_ *factory.Faker, a *announcements.Announcement) {
 		a.Title = "From platform"
 		a.PlatformID = &platformID
 	}))
@@ -180,7 +188,7 @@ func TestReadersCannotWriteAnnouncements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := client.Create(factories.Announcement)
+	a := client.Create(announcementFactory)
 	as := client.ActingAs(&editor)
 
 	as.Get("/admin/announcements").AssertOK()

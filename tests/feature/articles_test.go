@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
+	"go.laravel.com/factory"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
@@ -18,6 +19,14 @@ import (
 	"app/listeners"
 	"app/modules/articles"
 )
+
+var articleFactory = factory.New(func(fake *factory.Faker) articles.Article {
+	return articles.Article{
+		Title:     fake.Sentence(),
+		Body:      new(fake.Paragraph()),
+		Published: fake.Boolean(50),
+	}
+}).For(factories.User)
 
 func TestAdminCanCreateArticle(t *testing.T) {
 	t.Parallel()
@@ -61,7 +70,7 @@ func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
 	as.Get("/admin/articles/1/edit").AssertForbidden()
 	as.Put("/admin/articles/1", url.Values{"title": {"Taken over"}}).AssertForbidden()
 
-	mine := client.Create(factories.Article.For(editor))
+	mine := client.Create(articleFactory.For(editor))
 	as.Put(articlePath(mine), url.Values{"title": {"My post"}}).AssertRedirect("/admin/articles")
 	client.AssertDatabaseHas("articles", db.Values{"id": mine.ID, "title": "My post"})
 }
@@ -69,7 +78,7 @@ func TestEditorChangesOnlyTheirOwnArticles(t *testing.T) {
 func TestAdminChangesAnyonesArticle(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	theirs := client.Create(factories.Article)
+	theirs := client.Create(articleFactory)
 
 	client.ActingAs(&admin).Get("/admin/articles").AssertInertiaMatches(func(props *webtest.JSON) { props.Equals("manage_all", true) })
 	client.ActingAs(&admin).Delete(articlePath(theirs)).AssertRedirect("/admin/articles")
@@ -80,7 +89,7 @@ func TestAdminChangesAnyonesArticle(t *testing.T) {
 func TestArticleTrashRestoreAndForceDelete(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	article := client.Create(factories.Article)
+	article := client.Create(articleFactory)
 	path := articlePath(article)
 
 	client.ActingAs(&admin).Delete(path).AssertRedirect("/admin/articles")
@@ -100,7 +109,7 @@ func articlePath(article articles.Article) string {
 func TestArticleChangesPublishDomainEvents(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	article := client.Create(factories.Article)
+	article := client.Create(articleFactory)
 	dispatched := eventtest.New(client, eventtest.Only(articles.Created{}, articles.Updated{}, articles.Deleted{}))
 	as := client.ActingAs(&admin)
 
@@ -138,8 +147,8 @@ func TestArticleEventsQueueWebhookDeliveries(t *testing.T) {
 func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	a := client.Create(factories.Article)
-	b := client.Create(factories.Article)
+	a := client.Create(articleFactory)
+	b := client.Create(articleFactory)
 	as := client.ActingAs(&admin).From("/admin/articles?q=x")
 
 	as.PostJSON("/admin/articles/bulk-publish", map[string]any{"ids": []int64{a.ID, b.ID}, "published": false}).
@@ -156,8 +165,8 @@ func TestAdminBulkPublishesAndTrashesArticles(t *testing.T) {
 func TestEditorBulkPublishesOnlyTheirOwnArticles(t *testing.T) {
 	t.Parallel()
 	client, editor := seeded(t, "demo@example.com")
-	mine := client.Create(factories.Article.For(editor))
-	theirs := client.Create(factories.Article)
+	mine := client.Create(articleFactory.For(editor))
+	theirs := client.Create(articleFactory)
 	as := client.ActingAs(&editor).From("/admin/articles")
 
 	as.PostJSON("/admin/articles/bulk-publish", map[string]any{"ids": []int64{mine.ID, theirs.ID}, "published": !theirs.Published}).
