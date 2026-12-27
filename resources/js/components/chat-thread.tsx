@@ -234,7 +234,11 @@ export function ChatThread({
 
     return (
         <div className={cn('relative min-h-0', className)}>
-            <div ref={box} onScroll={onScroll} className="relative h-full overflow-y-auto overscroll-contain px-4">
+            <div
+                ref={box}
+                onScroll={onScroll}
+                className="@container relative h-full overflow-y-auto overscroll-contain px-4"
+            >
                 <div className="flex flex-col py-4">
                     {more ? (
                         <Button
@@ -528,7 +532,8 @@ function Bubble({
                             <img
                                 src={fileUrl(message.id)}
                                 alt={message.attachment_name}
-                                className="max-h-60 max-w-60 cursor-zoom-in rounded-xl border border-zinc-200 dark:border-zinc-800"
+                                // The bubble is 75% of the thread; a mouse also needs room for the three buttons beside it.
+                                className="max-h-60 max-w-[min(15rem,75cqw-6rem)] cursor-zoom-in rounded-xl pointer-coarse:max-w-[min(15rem,75cqw)] border border-zinc-200 dark:border-zinc-800"
                             />
                         </button>
                     ) : message.attachment_name ? (
