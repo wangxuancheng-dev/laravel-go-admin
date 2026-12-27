@@ -172,7 +172,8 @@ func TestSupportChatsCarryImagesOnlyTheirSidesCanOpen(t *testing.T) {
 		t.Fatalf("message=%+v err=%v", m, err)
 	}
 	id := strconv.FormatInt(m.ID, 10)
-	visitor.Get("/support/files/"+id).AssertOK().AssertHeader("Content-Type", "image/png")
+	visitor.Get("/support/files/"+id).AssertOK().AssertHeader("Content-Type", "image/png").
+		AssertHeader("Content-Disposition", "inline; filename=shot.png")
 	client.NewBrowser().Get("/support/files/" + id).AssertNotFound()
 	as.Get("/admin/support/chats/" + strconv.FormatInt(chat.ID, 10) + "/files/" + id).AssertOK()
 }

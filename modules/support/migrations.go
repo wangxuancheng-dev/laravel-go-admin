@@ -110,6 +110,17 @@ func createMessageReactionsTable(ctx context.Context) error {
 	})
 }
 
+func createMessageHidesTable(ctx context.Context) error {
+	return schema.Create(ctx, "support_message_hides", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("message_id").References("support_messages").CascadeOnDelete()
+		table.String("reader")
+		table.Timestamps()
+
+		table.Unique("message_id", "reader")
+	})
+}
+
 func createQuickRepliesTable(ctx context.Context) error {
 	return schema.Create(ctx, "support_quick_replies", func(table *schema.Blueprint) {
 		table.ID()

@@ -76,6 +76,7 @@ var Module = module.Module{
 			{Name: "2026_12_24_120400_create_support_message_reactions_table", Run: createMessageReactionsTable},
 			{Name: "2026_12_24_120500_create_support_quick_replies_table", Run: createQuickRepliesTable},
 			{Name: "2026_12_24_120600_create_support_blocks_table", Run: createBlocksTable},
+			{Name: "2026_12_27_120000_create_support_message_hides_table", Run: createMessageHidesTable},
 		},
 		Routes:        tenantRoutes,
 		Notifications: []string{NotifyAssigned, NotifyQueued, NotifyMessage, NotifyReplied},
@@ -110,6 +111,7 @@ func tenantRoutes(route *routing.Router) {
 			route.Put("/help/messages/{message}", HelpMessageUpdate).Name("support.help.messages.update")
 			route.Delete("/help/messages/{message}", HelpMessageDestroy).Name("support.help.messages.destroy")
 			route.Post("/help/messages/{message}/reactions", HelpMessageReactionStore).Name("support.help.messages.reactions.store")
+			route.Post("/help/messages/{message}/hides", HelpMessageHideStore).Name("support.help.messages.hides.store")
 			route.Post("/help/rating", HelpRatingStore).Name("support.help.rating.store")
 		})
 	})
@@ -129,6 +131,7 @@ func deskRoutes(route *routing.Router, name, manage string) {
 		route.Put("/support/chats/{conversation}/messages/{message}", MessageUpdate).Name(name + "support.chats.messages.update")
 		route.Delete("/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
 		route.Post("/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
+		route.Post("/support/chats/{conversation}/messages/{message}/hides", MessageHideStore).Name(name + "support.chats.messages.hides.store")
 		route.Post("/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put("/support/chats/{conversation}/tag", TagUpdate).Name(name + "support.chats.tag.update")
 		route.Put("/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
@@ -164,6 +167,7 @@ func publicRoutes(route *routing.Router) {
 		route.Put("/support/messages/{message}", VisitorMessageUpdate).Name("public.support.messages.update")
 		route.Delete("/support/messages/{message}", VisitorMessageDestroy).Name("public.support.messages.destroy")
 		route.Post("/support/messages/{message}/reactions", VisitorMessageReactionStore).Name("public.support.messages.reactions.store")
+		route.Post("/support/messages/{message}/hides", VisitorMessageHideStore).Name("public.support.messages.hides.store")
 		route.Post("/support/rating", VisitorRatingStore).Name("public.support.rating.store")
 	})
 }

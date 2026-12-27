@@ -42,6 +42,13 @@ type ReactionView struct {
 
 const visitorReactor = "visitor"
 
+// visitorSees and agentSees are the senders whose messages each side may
+// react to or hide.
+var (
+	visitorSees = []string{FromVisitor, FromAgent, FromBot}
+	agentSees   = []string{FromVisitor, FromAgent, FromBot, FromNote}
+)
+
 func agentReactor(id int64) string { return "user:" + strconv.FormatInt(id, 10) }
 
 // ReactionForm is the emoji a reader picks for a message.
@@ -131,8 +138,7 @@ func MessageReactionStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	senders := []string{FromVisitor, FromAgent, FromBot, FromNote}
-	if err := react(r, c, id, senders, agentReactor(authz.User(r).ID), form.Emoji); err != nil {
+	if err := react(r, c, id, agentSees, agentReactor(authz.User(r).ID), form.Emoji); err != nil {
 		return web.Fail(err)
 	}
 	return backTo(r, c)
@@ -184,7 +190,7 @@ func visitorReact(r *web.Request, ctx context.Context, c Conversation, emoji str
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := react(ctx, c, id, []string{FromVisitor, FromAgent, FromBot}, visitorReactor, emoji); err != nil {
+	if err := react(ctx, c, id, visitorSees, visitorReactor, emoji); err != nil {
 		return web.Fail(err)
 	}
 	return back

@@ -1,12 +1,13 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, Copy, FileText, Pencil, Quote, Smile, Star, Undo2 } from 'lucide-react';
+import { ArrowDown, Copy, FileText, Info, MessageSquareX, Pencil, Smile, Star, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
-import { MessageMenu, reactionEmojis, type MessageAction } from '@/components/chat-message-menu';
+import { MessageMenu, MoreMenu, reactionEmojis, type MessageAction } from '@/components/chat-message-menu';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useCopy } from '@/components/copy-button';
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useChatDays, useChatHistory } from '@/lib/chat-history';
 import { useFormatDateTime, useT } from '@/lib/i18n';
@@ -80,6 +81,7 @@ export function ChatThread({
     editMinutes = 0,
     editsUrl,
     reactUrl,
+    hideUrl,
     className,
 }: {
     messages: ChatMessage[];
@@ -104,13 +106,15 @@ export function ChatThread({
     editsUrl?: (message: ChatMessage) => string;
     /** Where the reader gives a message their reaction, while they may. */
     reactUrl?: (message: ChatMessage) => string | null;
+    /** Where the reader deletes a message for themselves alone. */
+    hideUrl: (message: ChatMessage) => string;
     className?: string;
 }) {
     const t = useT();
     const confirm = useConfirm();
     const days = useChatDays();
     const senderLabel = useSenderLabel();
-    const { all, more, loading, loadOlder, loadUntil } = useChatHistory(messages, hasOlder, historyUrl);
+    const { all, more, loading, loadOlder, loadUntil, drop } = useChatHistory(messages, hasOlder, historyUrl);
     const box = useRef<HTMLDivElement>(null);
     // The box's height before earlier messages were added above, to keep the reader's place.
     const heightBefore = useRef<number | null>(null);
@@ -165,13 +169,28 @@ export function ChatThread({
         if (!url || !within(message, recallMinutes)) return undefined;
         const recall = () => router.delete(url, { preserveScroll: true, preserveState: true });
         if (mine !== 'visitor') return recall;
-        // The title tooltip never shows on phones, so visitors hear it before they recall.
+        // Agents still see what it said, so visitors hear it before they recall.
         return () =>
             void confirm({
                 title: t('Recall this message?'),
                 description: t('It is hidden from the chat, but agents can still see what it said.'),
                 confirmLabel: t('Recall'),
             }).then((yes) => yes && recall());
+    }
+
+    async function hide(message: ChatMessage) {
+        const yes = await confirm({
+            title: t('Delete this message?'),
+            description: t('Only you stop seeing it. Everyone else in the chat still does.'),
+            confirmLabel: t('Delete'),
+            destructive: true,
+        });
+        if (!yes) return;
+        router.post(
+            hideUrl(message),
+            {},
+            { preserveScroll: true, preserveState: true, onSuccess: () => drop(message.id) },
+        );
     }
 
     function reactFor(message: ChatMessage) {
@@ -297,11 +316,7 @@ export function ChatThread({
                                         }
                                         onRecall={recallFor(message)}
                                         onReact={reactFor(message)}
-                                        recallHint={
-                                            mine === 'visitor'
-                                                ? t('Recall: hidden from the chat, agents can still see it')
-                                                : t('Recall')
-                                        }
+                                        onHide={() => void hide(message)}
                                         editsUrl={message.edited ? editsUrl?.(message) : undefined}
                                         editUrl={
                                             (message.body !== '' &&
@@ -400,7 +415,10 @@ function ReactPicker({ onReact }: { onReact: (emoji: string) => void }) {
 
 // Touch screens never hover: there the same actions open on a long press (MessageMenu).
 const hoverAction =
-    'shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 pointer-coarse:hidden transition-opacity group-hover/bubble:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
+    'shrink-0 rounded-full p-1.5 text-zinc-400 opacity-0 pointer-coarse:hidden transition-opacity group-hover/bubble:opacity-100 data-[state=open]:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200';
+
+/** Whether text is folded in its bubble. Judged by length, not by measuring, so it holds before layout. */
+const isLong = (text: string) => text.length > 300 || text.split('\n').length > 10;
 
 /** One message; `withPrevious` and `withNext` say it sits in a block with its neighbours, which squares the corners it shares with them. */
 function Bubble({
@@ -415,7 +433,7 @@ function Bubble({
     onQuote,
     onRecall,
     onReact,
-    recallHint,
+    onHide,
     editUrl,
     editsUrl,
     receipt,
@@ -426,8 +444,7 @@ function Bubble({
     onQuote?: () => void;
     onRecall?: () => void;
     onReact?: (emoji: string) => void;
-    /** What recalling does, for the button's label. */
-    recallHint: string;
+    onHide: () => void;
     editUrl?: string;
     editsUrl?: string;
     withPrevious: boolean;
@@ -443,17 +460,24 @@ function Bubble({
     const [original, setOriginal] = useState(false);
     const [zoom, setZoom] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [info, setInfo] = useState(false);
     const copy = useCopy();
     const translated = !own && message.translation !== '';
     const shown = translated && !original ? message.translation : message.body;
-    const actions: MessageAction[] = editing
+    const long = isLong(shown);
+    const menu: MessageAction[] = editing
         ? []
         : [
-              ...(onQuote ? [{ label: t('Quote'), icon: Quote, onSelect: onQuote }] : []),
-              ...(shown ? [{ label: t('Copy'), icon: Copy, onSelect: () => void copy(shown) }] : []),
+              ...(shown ? [{ label: t('Copy text'), icon: Copy, onSelect: () => void copy(shown) }] : []),
+              ...(onRecall
+                  ? [{ label: t('Recall'), icon: MessageSquareX, onSelect: onRecall, destructive: true }]
+                  : []),
               ...(editUrl ? [{ label: t('Edit'), icon: Pencil, onSelect: () => setEditing(true) }] : []),
-              ...(onRecall ? [{ label: t('Recall'), icon: Undo2, onSelect: onRecall, destructive: true }] : []),
+              { label: t('Delete'), icon: Trash2, onSelect: onHide, destructive: true },
+              ...(shown ? [{ label: t('Info'), icon: Info, onSelect: () => setInfo(true) }] : []),
           ];
+    // On a long press there is no quote button beside the message, so the menu has it too.
+    const touchMenu = onQuote && !editing ? [{ label: t('Quote'), icon: Undo2, onSelect: onQuote }, ...menu] : menu;
     const quoted = message.reply_to;
     const note = message.sender === 'note';
     const corners = own
@@ -494,7 +518,7 @@ function Bubble({
             ) : null}
             <div className={cn('group/bubble flex max-w-full items-center gap-1', own && 'flex-row-reverse')}>
                 <MessageMenu
-                    actions={actions}
+                    actions={touchMenu}
                     onReact={editing ? undefined : onReact}
                     align={own ? 'end' : 'start'}
                     className={cn('flex min-w-0 flex-col gap-1', own ? 'items-end' : 'items-start')}
@@ -524,7 +548,18 @@ function Bubble({
                                       : 'border border-zinc-200 bg-white text-zinc-900 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
                             )}
                         >
-                            <Linked text={shown} />
+                            <div className={cn(long && 'line-clamp-10')}>
+                                <Linked text={shown} />
+                            </div>
+                            {long ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setInfo(true)}
+                                    className="mt-1 text-xs font-medium underline underline-offset-2 opacity-70 hover:opacity-100"
+                                >
+                                    {t('View full text')}
+                                </button>
+                            ) : null}
                         </div>
                     ) : null}
                 </MessageMenu>
@@ -537,31 +572,10 @@ function Bubble({
                         onClick={onQuote}
                         className={hoverAction}
                     >
-                        <Quote className="size-3.5" />
-                    </button>
-                ) : null}
-                {editUrl && !editing ? (
-                    <button
-                        type="button"
-                        aria-label={t('Edit')}
-                        title={t('Edit')}
-                        onClick={() => setEditing(true)}
-                        className={hoverAction}
-                    >
-                        <Pencil className="size-3.5" />
-                    </button>
-                ) : null}
-                {onRecall ? (
-                    <button
-                        type="button"
-                        aria-label={recallHint}
-                        title={recallHint}
-                        onClick={onRecall}
-                        className={hoverAction}
-                    >
                         <Undo2 className="size-3.5" />
                     </button>
                 ) : null}
+                {menu.length > 0 ? <MoreMenu actions={menu} className={hoverAction} /> : null}
             </div>
             {message.reactions?.length ? (
                 <div className="flex flex-wrap gap-1">
@@ -587,8 +601,28 @@ function Bubble({
             {zoom ? (
                 <ImageLightbox
                     image={{ url: fileUrl(message.id), name: message.attachment_name ?? undefined }}
+                    downloadable
                     onClose={() => setZoom(false)}
                 />
+            ) : null}
+            {info ? (
+                <Dialog open onOpenChange={setInfo}>
+                    <DialogContent className="flex max-h-[85vh] max-w-lg flex-col gap-3" aria-describedby={undefined}>
+                        <DialogTitle>{senderLabel(message.sender)}</DialogTitle>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">{formatDateTime(message.created_at)}</p>
+                        <div className="min-h-0 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">
+                            <Linked text={shown} />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="outline" onClick={() => void copy(shown)}>
+                                {t('Copy text')}
+                            </Button>
+                            <Button type="button" onClick={() => setInfo(false)}>
+                                {t('Close')}
+                            </Button>
+                        </div>
+                    </DialogContent>
+                </Dialog>
             ) : null}
             {translated || message.edited || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">

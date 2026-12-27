@@ -395,3 +395,64 @@ func TestSupportAgentsEditTheirOwnMessages(t *testing.T) {
 	visitor.Put(own, url.Values{"body": {"Order 12347"}}).AssertRedirect("/support").
 		AssertFlash("error", "Messages can't be edited.")
 }
+
+func TestSupportReadersDeleteMessagesForThemselvesOnly(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	other := userWith(t, client, "agent@example.com")
+	as, colleague := client.ActingAs(&admin), client.ActingAs(&other)
+	ownSupport(t, as, []models.User{admin, other}, nil)
+	as.Get("/admin/support/chats").AssertOK()
+	visitor, chat := visit(t, client, "Ann", "Hello")
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Shipped today"}}).AssertRedirect(desk(chat))
+	reply, err := model.Query[support.Message]().WhereEq("body", "Shipped today").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(reply.ID, 10)
+	visitor.Post("/support/messages", url.Values{"body": {"Great"}, "reply_to": {id}}).AssertRedirect("/support")
+	as.Post(desk(chat)+"/messages", url.Values{"body": {"Secret"}, "note": {"1"}}).AssertRedirect(desk(chat))
+	note, err := model.Query[support.Message]().WhereEq("sender", support.FromNote).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := func(reader *laraveltest.Client, path string, want int) {
+		t.Helper()
+		reader.GetJSON(path+"/messages?q=Shipped").AssertOK().AssertJSONCount("messages", want)
+	}
+
+	// The agent's copy goes, twice over at no harm; their colleague and the visitor keep theirs.
+	as.Post(desk(chat)+"/messages/"+id+"/hides", nil).AssertRedirect(desk(chat))
+	as.Post(desk(chat)+"/messages/"+id+"/hides", nil).AssertRedirect(desk(chat))
+	seen(as, desk(chat), 0)
+	seen(colleague, desk(chat), 1)
+	seen(visitor, "/support", 1)
+	as.Get("/admin/support/chats?tab=open&q=Shipped").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Count("conversations", 0).Etc()
+	})
+
+	// A reply that quotes it no longer repeats it to who deleted it.
+	as.GetJSON(desk(chat) + "/messages?q=Great").AssertOK().AssertJSONMissingPath("messages.0.reply_to")
+	colleague.GetJSON(desk(chat)+"/messages?q=Great").AssertOK().AssertJSONPath("messages.0.reply_to.body", "Shipped today")
+
+	// The desk's preview skips what the agent deleted.
+	great, err := model.Query[support.Message]().WhereEq("body", "Great").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Post(desk(chat)+"/messages/"+strconv.FormatInt(great.ID, 10)+"/hides", nil).AssertRedirect(desk(chat))
+	preview := "previews." + strconv.FormatInt(chat.ID, 10)
+	as.Get("/admin/support/chats?tab=open").AssertOK().AssertInertiaMatches(func(props *webtest.JSON) {
+		props.Equals(preview, "Hello").Etc()
+	})
+
+	// Visitors can't reach notes or others' chats, and may still tidy an ended chat.
+	visitor.Post("/support/messages/"+strconv.FormatInt(note.ID, 10)+"/hides", nil).AssertNotFound()
+	stranger := client.NewBrowser()
+	startChat(stranger, "Bob", "en", "Hi")
+	stranger.Post("/support/messages/"+id+"/hides", nil).AssertNotFound()
+	as.Delete(desk(chat)).AssertRedirect("/admin/support/chats")
+	visitor.Post("/support/messages/"+id+"/hides", nil).AssertRedirect("/support")
+	seen(visitor, "/support", 0)
+	seen(colleague, desk(chat), 1)
+}

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/lib/i18n';
@@ -10,7 +10,16 @@ export type LightboxImage = {
 };
 
 /** Full-viewport image preview opened from thumbnails or Markdown images. */
-export function ImageLightbox({ image, onClose }: { image: LightboxImage | null; onClose: () => void }) {
+export function ImageLightbox({
+    image,
+    downloadable = false,
+    onClose,
+}: {
+    image: LightboxImage | null;
+    /** Offers to save the image; only for one this site serves, as browsers open others instead. */
+    downloadable?: boolean;
+    onClose: () => void;
+}) {
     const t = useT();
     const open = Boolean(image);
 
@@ -26,6 +35,17 @@ export function ImageLightbox({ image, onClose }: { image: LightboxImage | null;
                     <DialogTitle className="truncate text-sm font-medium text-zinc-100">
                         {image?.name || t('Preview')}
                     </DialogTitle>
+                    {image && downloadable ? (
+                        <a
+                            href={image.url}
+                            download={image.name ?? ''}
+                            className="ml-auto rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                            aria-label={t('Download')}
+                            title={t('Download')}
+                        >
+                            <Download className="h-4 w-4" />
+                        </a>
+                    ) : null}
                     <DialogClose asChild>
                         <button
                             type="button"

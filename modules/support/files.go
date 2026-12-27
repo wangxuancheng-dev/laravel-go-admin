@@ -2,6 +2,7 @@ package support
 
 import (
 	"context"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -57,7 +58,10 @@ func serveFile(r *web.Request, ctx context.Context, c *Conversation) *web.Respon
 	if !strings.HasPrefix(*m.AttachmentType, "image/") {
 		return web.DiskDownload(disk, *m.AttachmentPath, *m.AttachmentName)
 	}
-	return web.DiskFile(disk, *m.AttachmentPath).WithHeader("Content-Type", *m.AttachmentType)
+	// Named as sent, so saving the image doesn't use the stored file's random name.
+	return web.DiskFile(disk, *m.AttachmentPath).
+		WithHeader("Content-Type", *m.AttachmentType).
+		WithHeader("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": *m.AttachmentName}))
 }
 
 // FileShow serves a chat's file to the console's agents.

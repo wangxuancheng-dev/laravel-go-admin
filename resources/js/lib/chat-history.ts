@@ -24,6 +24,8 @@ export function useChatHistory(messages: ChatMessage[], hasOlder: boolean, url: 
     const [given, setGiven] = useState(messages);
     const [more, setMore] = useState(hasOlder);
     const [loading, setLoading] = useState(false);
+    // Earlier pages stay in all, so what the reader hid is left out here rather than by the server alone.
+    const [hidden, setHidden] = useState<number[]>([]);
     const busy = useRef(false);
     if (messages !== given) {
         setGiven(messages);
@@ -69,7 +71,14 @@ export function useChatHistory(messages: ChatMessage[], hasOlder: boolean, url: 
         });
     }
 
-    return { all, more, loading, loadOlder, loadUntil };
+    return {
+        all: all.filter((m) => !hidden.includes(m.id)),
+        more,
+        loading,
+        loadOlder,
+        loadUntil,
+        drop: (id: number) => setHidden((ids) => [...ids, id]),
+    };
 }
 
 /** A message's day on the reader's clock, and how to name it: "Today", "Yesterday", or the date. */

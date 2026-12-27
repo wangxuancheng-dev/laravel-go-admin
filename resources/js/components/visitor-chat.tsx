@@ -143,6 +143,7 @@ export function VisitorChat({
                 editMinutes={c.edit_minutes}
                 editUrl={ownMessageUrl}
                 reactUrl={(m) => (open ? `${path}/messages/${m.id}/reactions` : null)}
+                hideUrl={(m) => `${path}/messages/${m.id}/hides`}
                 readAt={c.agent_read_at}
                 typing={open && typing}
                 jump={jump}

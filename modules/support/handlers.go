@@ -86,7 +86,11 @@ func thread(ctx context.Context, c Conversation, language string, notes bool) (T
 // messagePage is the pageSize latest messages of c that page asks for,
 // oldest first, and whether there are earlier ones.
 func messagePage(ctx context.Context, c Conversation, language string, notes bool, page HistoryQuery) ([]MessageView, bool, error) {
-	q := model.Query[Message]().Where("conversation_id", "=", c.ID)
+	reader := visitorReactor
+	if notes {
+		reader = agentReactor(authz.User(ctx).ID)
+	}
+	q := model.Query[Message]().Where("conversation_id", "=", c.ID).WhereNotExists(hiddenBy(reader))
 	if page.Before > 0 {
 		q = q.WhereLt("id", page.Before)
 	}
@@ -115,15 +119,11 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 	if err != nil {
 		return nil, false, err
 	}
-	quoted, err := quotes(ctx, messages, language, notes)
+	quoted, err := quotes(ctx, messages, language, notes, reader)
 	if err != nil {
 		return nil, false, err
 	}
-	reactor := visitorReactor
-	if notes {
-		reactor = agentReactor(authz.User(ctx).ID)
-	}
-	reactions, err := reactionsFor(ctx, messages, reactor)
+	reactions, err := reactionsFor(ctx, messages, reader)
 	if err != nil {
 		return nil, false, err
 	}
@@ -157,8 +157,8 @@ func messagePage(ctx context.Context, c Conversation, language string, notes boo
 }
 
 // quotes are the messages that messages quote, by id; a reader without
-// notes gets none of the notes.
-func quotes(ctx context.Context, messages []Message, language string, notes bool) (map[int64]Quote, error) {
+// notes gets none of the notes, and nobody those they hid.
+func quotes(ctx context.Context, messages []Message, language string, notes bool, reader string) (map[int64]Quote, error) {
 	out := map[int64]Quote{}
 	var ids []int64
 	for _, m := range messages {
@@ -169,7 +169,7 @@ func quotes(ctx context.Context, messages []Message, language string, notes bool
 	if len(ids) == 0 {
 		return out, nil
 	}
-	q := model.Query[Message]().WhereIn("id", ids)
+	q := model.Query[Message]().WhereIn("id", ids).WhereNotExists(hiddenBy(reader))
 	if !notes {
 		q = q.WhereNe("sender", FromNote)
 	}
@@ -290,7 +290,8 @@ func (f DeskFilter) Query(ctx context.Context) *model.Builder[Conversation] {
 	if f.Q != "" {
 		said := db.Table("support_messages").
 			WhereColumn("support_messages.conversation_id", "=", "support_conversations.id").
-			WhereIn("sender", []string{FromVisitor, FromAgent}).WhereContains("body", f.Q)
+			WhereIn("sender", []string{FromVisitor, FromAgent}).WhereContains("body", f.Q).
+			WhereNotExists(hiddenBy(agentReactor(authz.User(ctx).ID)))
 		q = q.WhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
 			return b.WhereContains("visitor_name", f.Q).
 				OrWhereGroup(func(b *model.Builder[Conversation]) *model.Builder[Conversation] {
@@ -435,7 +436,7 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 }
 
 // previews is the last thing the visitor or an agent said in each chat of
-// list, by chat id, in language when it was translated.
+// list that the reader kept, by chat id, in language when it was translated.
 func previews(ctx context.Context, list []Conversation, language string) (map[int64]string, error) {
 	out := map[int64]string{}
 	if len(list) == 0 {
@@ -446,7 +447,8 @@ func previews(ctx context.Context, list []Conversation, language string) (map[in
 		ids[i] = c.ID
 	}
 	latest := db.Table("support_messages").SelectRaw("MAX(id)").WhereIn("conversation_id", ids).
-		WhereIn("sender", []string{FromVisitor, FromAgent}).WhereNull("recalled_at").GroupBy("conversation_id")
+		WhereIn("sender", []string{FromVisitor, FromAgent}).WhereNull("recalled_at").
+		WhereNotExists(hiddenBy(agentReactor(authz.User(ctx).ID))).GroupBy("conversation_id")
 	messages, err := model.Query[Message]().WhereIn("id", latest).Get(ctx)
 	if err != nil {
 		return nil, err

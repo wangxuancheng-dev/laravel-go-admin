@@ -186,6 +186,7 @@ export function ChatPanel({
                 editsUrl={(m) => `${messagesUrl}/${m.id}/edits`}
                 editUrl={ownMessageUrl}
                 reactUrl={(m) => (open ? `${messagesUrl}/${m.id}/reactions` : null)}
+                hideUrl={(m) => `${messagesUrl}/${m.id}/hides`}
                 readAt={c.visitor_read_at}
                 typing={open && typing}
                 jump={jump}
