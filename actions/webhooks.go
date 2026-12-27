@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -23,7 +24,7 @@ func CreateWebhook(ctx context.Context, rawURL, events string) (models.WebhookEn
 	secret := "whsec_" + str.Random(32)
 	endpoint := models.WebhookEndpoint{
 		URL:    rawURL,
-		Secret: secret,
+		Secret: crypt.NewEncrypted(secret),
 		Events: events,
 		Active: true,
 	}
@@ -88,9 +89,8 @@ func RotateWebhookSecret(ctx context.Context, id int64) (models.WebhookEndpoint,
 		return models.WebhookEndpoint{}, "", err
 	}
 	secret := "whsec_" + str.Random(32)
-	if err := model.Update(ctx, &endpoint, db.Values{"secret": secret}); err != nil {
+	if err := model.Update(ctx, &endpoint, db.Values{"secret": crypt.NewEncrypted(secret)}); err != nil {
 		return models.WebhookEndpoint{}, "", err
 	}
-	endpoint.Secret = secret
 	return endpoint, secret, nil
 }

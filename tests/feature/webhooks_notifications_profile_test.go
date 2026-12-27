@@ -41,14 +41,18 @@ func TestWebhookEndpointsCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldSecret := endpoint.Secret
+	oldSecret := endpoint.Secret.Value
+	stored, err := db.Table("webhook_endpoints").Value[string](client.Context(), "secret")
+	if err != nil || strings.Contains(stored, "whsec_") {
+		t.Fatalf("the secret is stored as %q, %v", stored, err)
+	}
 	client.ActingAs(&admin).Post("/admin/webhooks/"+strconv.FormatInt(endpoint.ID, 10)+"/rotate-secret", url.Values{}).
 		AssertRedirect("/admin/webhooks")
 	fresh, err := model.Query[models.WebhookEndpoint]().Find(client.Context(), endpoint.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fresh.Secret == "" || fresh.Secret == oldSecret {
+	if !strings.HasPrefix(fresh.Secret.Value, "whsec_") || fresh.Secret.Value == oldSecret {
 		t.Fatal("expected rotated webhook secret")
 	}
 	client.ActingAs(&admin).Delete("/admin/webhooks/" + strconv.FormatInt(endpoint.ID, 10)).

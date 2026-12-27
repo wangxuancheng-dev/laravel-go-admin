@@ -14,7 +14,7 @@ func createAPIClientsTable(ctx context.Context) error {
 		table.ForeignID("user_id").Nullable().Constrained().CascadeOnDelete()
 		table.String("name")
 		table.String("key_hash").Unique()
-		table.String("scopes").Default("*")
+		table.String("scopes").Length(1000).Default("*")
 		table.String("allowed_ips").Length(1000).Default("")
 		table.Timestamp("last_used_at").Nullable()
 		table.Timestamps()

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/schema"
 
 	"app/internal/i18n"
+	"app/internal/schemautil"
 	"app/internal/tenancy"
 	"app/models"
 )
@@ -79,9 +81,9 @@ func RequestDeposit(ctx context.Context, in DepositInput) (DepositRequest, error
 	if err := AssertRequestAmount(ctx, "deposit", currency, scale, in.Amount); err != nil {
 		return DepositRequest{}, err
 	}
-	txHash := strings.TrimSpace(in.TxHash)
-	if IsCryptoCurrency(currency) && txHash == "" {
-		return DepositRequest{}, inputError("tx_hash", "Enter the transaction hash.")
+	txHash, err := transactionHash(currency, in.TxHash)
+	if err != nil {
+		return DepositRequest{}, err
 	}
 	now := date.Now(ctx)
 	row := DepositRequest{
@@ -92,10 +94,40 @@ func RequestDeposit(ctx context.Context, in DepositInput) (DepositRequest, error
 		Status: DepositPending, Requester: strings.TrimSpace(in.Requester),
 		CreatedAt: now, UpdatedAt: now,
 	}
-	if err := createWithProof(ctx, &row, &row.ID, depositProofType, in.ProofMediaID); err != nil {
+	err = createWithProof(ctx, &row, &row.ID, depositProofType, in.ProofMediaID)
+	if db.IsUniqueViolation(err) {
+		return DepositRequest{}, inputError("tx_hash", "A deposit request with this transaction hash already exists.")
+	}
+	if err != nil {
 		return DepositRequest{}, err
 	}
 	return row, nil
+}
+
+var hexHash = regexp.MustCompile(`^(0x)?[0-9a-f]{64}$`)
+
+// transactionHash writes a transfer's hash the one way its network does, so
+// the unique index sees the same transfer however it was typed.
+func transactionHash(currency, raw string) (string, error) {
+	hash := strings.TrimSpace(raw)
+	if !IsCryptoCurrency(currency) {
+		return hash, nil
+	}
+	if hash == "" {
+		return "", inputError("tx_hash", "Enter the transaction hash.")
+	}
+	prefix := ""
+	switch {
+	case strings.HasSuffix(currency, "-ERC20"):
+		prefix = "0x"
+	case !strings.HasSuffix(currency, "-TRC20"):
+		return hash, nil
+	}
+	hash = strings.ToLower(hash)
+	if !hexHash.MatchString(hash) {
+		return "", inputError("tx_hash", "Enter the transaction hash as 64 hexadecimal characters.")
+	}
+	return prefix + strings.TrimPrefix(hash, "0x"), nil
 }
 
 // CancelDeposit lets the tenant drop its own pending request.
@@ -255,7 +287,7 @@ func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) e
 }
 
 func createDepositRequestsTable(ctx context.Context) error {
-	return schema.Create(ctx, "wallet_deposit_requests", func(table *schema.Blueprint) {
+	err := schema.Create(ctx, "wallet_deposit_requests", func(table *schema.Blueprint) {
 		table.ID()
 		table.BigInteger("tenant_id")
 		table.String("tenant_code")
@@ -277,4 +309,11 @@ func createDepositRequestsTable(ctx context.Context) error {
 		table.Index("status", "id")
 		table.Index("tenant_id", "status")
 	})
+	if err != nil {
+		return err
+	}
+	// One transfer can't be credited twice; a rejected or cancelled request
+	// frees its hash to be sent again.
+	return schemautil.UniqueWhere(ctx, "wallet_deposit_requests_tx_hash_unique", "wallet_deposit_requests",
+		"status in ('pending', 'approved') and tx_hash <> ''", "currency", "tx_hash")
 }

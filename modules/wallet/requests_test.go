@@ -157,15 +157,16 @@ func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	txHash := strings.Repeat("ab", 32)
 	form := map[string]any{"currency": "USDT-TRC20", "scale": 1000000, "amount": 2, "proof_media_id": file.ID}
 	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertInvalid("tx_hash")
-	form["tx_hash"], form["proof_media_id"] = "hash-123", file.ID+1
+	form["tx_hash"], form["proof_media_id"] = txHash, file.ID+1
 	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertInvalid("proof_media_id")
 	client.AssertDatabaseCount("wallet_deposit_requests", 0)
 	form["proof_media_id"] = file.ID
 	owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", form).AssertRedirect("/admin/wallet")
 	deposit, err := model.Query[wallet.DepositRequest]().First(client.Context())
-	if err != nil || deposit.TxHash != "hash-123" || deposit.ProofMediaID == nil || *deposit.ProofMediaID != file.ID {
+	if err != nil || deposit.TxHash != txHash || deposit.ProofMediaID == nil || *deposit.ProofMediaID != file.ID {
 		t.Fatalf("deposit: %#v, %v", deposit, err)
 	}
 	ops := client.ActingAs(&admin)
@@ -186,6 +187,39 @@ func TestCryptoRequestsRecordTenantProofAndPlatformCanReviewIt(t *testing.T) {
 			t.Fatalf("proof usage: %#v, %v", usage, err)
 		}
 	}
+}
+
+func TestATransferCanBackOnlyOneDepositRequest(t *testing.T) {
+	t.Parallel()
+	client, admin := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
+	tests.ProvisionAcme(t, client)
+	owner, ops := tests.AcmeOwner(t, client), client.ActingAs(&admin)
+	hash := strings.Repeat("ab", 32)
+	deposit := func(currency, txHash string) *webtest.Response {
+		return owner.PostJSON(tests.AcmeURL+"/admin/wallet/deposits", map[string]any{
+			"currency": currency, "scale": 1000000, "amount": 2, "tx_hash": txHash,
+		})
+	}
+	review := func(action string) {
+		t.Helper()
+		row, err := model.Query[wallet.DepositRequest]().Where("status", "=", wallet.DepositPending).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		ops.PostJSON(fmt.Sprintf("%s/platform/wallet/deposits/%d/%s", tests.PlatformURL, row.ID, action), map[string]any{}).
+			AssertRedirect("/platform/wallet/deposits")
+	}
+
+	deposit("USDT-ERC20", "https://etherscan.io/tx/0x"+hash).AssertInvalid("tx_hash")
+	deposit("USDT-ERC20", "0x"+hash).AssertRedirect("/admin/wallet")
+	deposit("USDT-ERC20", strings.ToUpper(hash)).AssertInvalid("tx_hash")
+	review("rejection")
+	deposit("USDT-ERC20", hash).AssertRedirect("/admin/wallet")
+	review("approval")
+	deposit("USDT-ERC20", "0x"+hash).AssertInvalid("tx_hash")
+
+	client.AssertDatabaseCount("wallet_deposit_requests", 2)
+	client.AssertDatabaseHas("wallet_deposit_requests", db.Values{"tx_hash": "0x" + hash, "status": wallet.DepositApproved})
 }
 
 func TestPlatformRequestQueuesFilterTenantPrefixAndStatus(t *testing.T) {

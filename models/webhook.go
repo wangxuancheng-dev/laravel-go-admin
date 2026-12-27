@@ -1,15 +1,19 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/crypt"
+)
 
 type WebhookEndpoint struct {
-	ID        int64     `json:"id"`
-	URL       string    `json:"url"`
-	Secret    string    `json:"-"`
-	Events    string    `json:"events"` // comma-separated event names or *
-	Active    bool      `json:"active" db:",default"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64                   `json:"id"`
+	URL       string                  `json:"url"`
+	Secret    crypt.Encrypted[string] `json:"-"`
+	Events    string                  `json:"events"` // comma-separated event names or *
+	Active    bool                    `json:"active" db:",default"`
+	CreatedAt time.Time               `json:"created_at"`
+	UpdatedAt time.Time               `json:"updated_at"`
 }
 
 type WebhookDelivery struct {

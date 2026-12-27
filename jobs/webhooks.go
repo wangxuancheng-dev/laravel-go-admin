@@ -69,7 +69,7 @@ func (j DeliverWebhook) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	mac := hmac.New(sha256.New, []byte(endpoint.Secret))
+	mac := hmac.New(sha256.New, []byte(endpoint.Secret.Value))
 	_, _ = mac.Write(raw)
 	sig := hex.EncodeToString(mac.Sum(nil))
 

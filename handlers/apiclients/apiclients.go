@@ -33,7 +33,7 @@ type Issue struct {
 func (f *Issue) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Scopes, rule.Max(255), rule.Func(knownScopes)),
+		rule.Field(&f.Scopes, rule.Max(1000), rule.Func(knownScopes)),
 		rule.Field(&f.AllowedIPs, rule.Max(1000), rule.Func(validIPs)),
 	)
 }
