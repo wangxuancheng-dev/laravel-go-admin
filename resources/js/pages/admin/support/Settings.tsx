@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n';
 import { cn, useBase, useCan } from '@/lib/utils';
 
 import { type Block } from './BlockedVisitors';
+import type { TranslationProblem } from './desk';
 import { ChatTagsPanel } from './ChatTagsPanel';
 import {
     AutomationSection,
@@ -41,6 +42,7 @@ export default function SupportSettingsPage({
     translation,
     max_agents,
     blocks,
+    translation_problem,
 }: {
     support: SupportSettings;
     providers: string[];
@@ -51,6 +53,8 @@ export default function SupportSettingsPage({
     /** How many agents the plan allows; 0 for no limit. */
     max_agents: number;
     blocks: Block[];
+    /** Why the latest translation failed, until one works. */
+    translation_problem: TranslationProblem | null;
 }) {
     const t = useT();
     const base = useBase();
@@ -140,7 +144,13 @@ export default function SupportSettingsPage({
                             <ChatTagsPanel form={form} editable={editable} />
                         </>
                     ) : current === 'translation' ? (
-                        <TranslationSection form={form} editable={editable} providers={providers} keySaved={keySaved} />
+                        <TranslationSection
+                            form={form}
+                            editable={editable}
+                            providers={providers}
+                            keySaved={keySaved}
+                            problem={translation_problem}
+                        />
                     ) : (
                         <WebsiteSection form={form} editable={editable} widgetUrl={widget_url} blocks={blocks} />
                     )}

@@ -8,29 +8,12 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { PageTitle } from '@/components/page-title';
 import { ChatWindow, VisitorChat, type VisitorConversation } from '@/components/visitor-chat';
 import { Button } from '@/components/ui/button';
+import { chatLanguages, findLanguage } from '@/lib/chat-languages';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
 type Member = { name: string; email: string };
-
-// Each in its own language, so a visitor finds theirs whatever the page is shown in.
-const languages = [
-    { value: 'en', label: 'English' },
-    { value: 'zh-CN', label: '简体中文' },
-    { value: 'zh-TW', label: '繁體中文' },
-    { value: 'ja', label: '日本語' },
-    { value: 'ko', label: '한국어' },
-    { value: 'es', label: 'Español' },
-    { value: 'fr', label: 'Français' },
-    { value: 'de', label: 'Deutsch' },
-    { value: 'pt', label: 'Português' },
-    { value: 'ru', label: 'Русский' },
-    { value: 'ar', label: 'العربية' },
-    { value: 'vi', label: 'Tiếng Việt' },
-    { value: 'th', label: 'ไทย' },
-    { value: 'id', label: 'Bahasa Indonesia' },
-];
 
 /** Where the visitor opened support from: the widget passes its page, a link leaves a referrer. */
 function fromPage() {
@@ -40,9 +23,7 @@ function fromPage() {
 
 function browserLanguage() {
     const tag = typeof navigator === 'undefined' ? 'en' : navigator.language;
-    const exact = languages.find((l) => l.value.toLowerCase() === tag.toLowerCase());
-    const base = languages.find((l) => l.value.split('-')[0] === tag.split('-')[0]);
-    return (exact ?? base)?.value ?? 'en';
+    return findLanguage(chatLanguages, tag)?.value ?? 'en';
 }
 
 export default function Support({
@@ -153,7 +134,7 @@ function StartForm({ member, onStarted }: { member: Member | null; onStarted: ()
                 label={t('Your language')}
                 value={form.data.language}
                 onChange={(value) => form.setData('language', value)}
-                options={languages}
+                options={chatLanguages}
                 error={form.errors.language}
             />
             <TextareaField

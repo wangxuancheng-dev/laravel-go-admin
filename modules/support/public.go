@@ -66,7 +66,7 @@ func (f *StartForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(60)),
 		rule.Field(&f.Email, rule.Max(200), rule.Email),
-		rule.Field(&f.Language, rule.Required, rule.Regex(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$`)),
+		rule.Field(&f.Language, rule.Required, rule.Regex(languagePattern)),
 		rule.Field(&f.Body, rule.Required, rule.Max(2000)),
 		rule.Field(&f.Page, rule.Max(2000)),
 	)

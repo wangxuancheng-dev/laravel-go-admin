@@ -1,8 +1,21 @@
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, Copy, FileText, Info, MessageSquareX, Pencil, Smile, Star, Trash2, Undo2 } from 'lucide-react';
+import {
+    ArrowDown,
+    Copy,
+    FileText,
+    Info,
+    Languages,
+    MessageSquareX,
+    Pencil,
+    Smile,
+    Star,
+    Trash2,
+    Undo2,
+} from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { MessageMenu, MoreMenu, reactionEmojis, type MessageAction } from '@/components/chat-message-menu';
+import { LanguagePicker, useMessageTranslation } from '@/components/chat-translate';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useCopy } from '@/components/copy-button';
 import { FieldError } from '@/components/form-fields';
@@ -82,6 +95,7 @@ export function ChatThread({
     editsUrl,
     reactUrl,
     hideUrl,
+    translate,
     className,
 }: {
     messages: ChatMessage[];
@@ -108,6 +122,8 @@ export function ChatThread({
     reactUrl?: (message: ChatMessage) => string | null;
     /** Where the reader deletes a message for themselves alone. */
     hideUrl: (message: ChatMessage) => string;
+    /** Where the reader has a message translated, and the language they read, when they may. */
+    translate?: { url: (message: ChatMessage) => string; language: string };
     className?: string;
 }) {
     const t = useT();
@@ -321,6 +337,7 @@ export function ChatThread({
                                         onRecall={recallFor(message)}
                                         onReact={reactFor(message)}
                                         onHide={() => void hide(message)}
+                                        translate={translate}
                                         editsUrl={message.edited ? editsUrl?.(message) : undefined}
                                         editUrl={
                                             (message.body !== '' &&
@@ -438,6 +455,7 @@ function Bubble({
     onRecall,
     onReact,
     onHide,
+    translate,
     editUrl,
     editsUrl,
     receipt,
@@ -449,6 +467,7 @@ function Bubble({
     onRecall?: () => void;
     onReact?: (emoji: string) => void;
     onHide: () => void;
+    translate?: { url: (message: ChatMessage) => string; language: string };
     editUrl?: string;
     editsUrl?: string;
     withPrevious: boolean;
@@ -466,13 +485,27 @@ function Bubble({
     const [editing, setEditing] = useState(false);
     const [info, setInfo] = useState(false);
     const copy = useCopy();
-    const translated = !own && message.translation !== '';
-    const shown = translated && !original ? message.translation : message.body;
+    const asked = useMessageTranslation(translate?.url(message) ?? '', message.body, translate?.language ?? '');
+    const translation = asked.text || (own ? '' : message.translation);
+    const translated = translation !== '';
+    const shown = translated && !original ? translation : message.body;
     const long = isLong(shown);
     const menu: MessageAction[] = editing
         ? []
         : [
               ...(shown ? [{ label: t('Copy text'), icon: Copy, onSelect: () => void copy(shown) }] : []),
+              ...(translate && message.body
+                  ? [
+                        {
+                            label: t('Translate'),
+                            icon: Languages,
+                            onSelect: () => {
+                                setOriginal(false);
+                                void asked.run();
+                            },
+                        },
+                    ]
+                  : []),
               ...(onRecall
                   ? [{ label: t('Recall'), icon: MessageSquareX, onSelect: onRecall, destructive: true }]
                   : []),
@@ -629,7 +662,7 @@ function Bubble({
                     </DialogContent>
                 </Dialog>
             ) : null}
-            {translated || message.edited || !withNext ? (
+            {translated || asked.busy || message.edited || !withNext ? (
                 <div className="flex items-center gap-1.5 px-1 text-[11px] text-zinc-400 dark:text-zinc-500">
                     {!withNext ? <span title={formatDateTime(message.created_at)}>{time}</span> : null}
                     {message.edited ? <EditedMark url={editsUrl} label={t('(edited)')} /> : null}
@@ -642,6 +675,18 @@ function Bubble({
                         >
                             {original ? t('Show translation') : t('Show original')}
                         </button>
+                    ) : null}
+                    {asked.busy ? <span>{t('Translating…')}</span> : null}
+                    {asked.language && translate ? (
+                        <LanguagePicker
+                            language={asked.language}
+                            ownLanguage={translate.language}
+                            disabled={asked.busy}
+                            onPick={(language) => {
+                                setOriginal(false);
+                                void asked.run(language);
+                            }}
+                        />
                     ) : null}
                 </div>
             ) : null}

@@ -22,7 +22,7 @@ import { useVisitLock } from '@/lib/visit-lock';
 
 import { AlertsMenu } from './AlertsMenu';
 import { ChatPanel, Initials, KindBadge } from './ChatPanel';
-import { statusLabels, type Agent, type Conversation, type Status, type Thread } from './desk';
+import { statusLabels, type Agent, type Conversation, type Status, type Thread, type TranslationProblem } from './desk';
 import { QuickRepliesDialog } from './QuickRepliesDialog';
 import { VisitorAbout, type About } from './VisitorAbout';
 
@@ -46,6 +46,11 @@ type Props = {
     tags: string[];
     /** The newest visitor message in the chats this reader hears about. */
     latest_ask: number;
+    /** Whether a provider is set to translate messages with. */
+    can_translate: boolean;
+    /** The language this reader has messages translated into. */
+    language: string;
+    translation_problem: TranslationProblem | null;
 };
 
 export default function SupportIndex({
@@ -64,6 +69,9 @@ export default function SupportIndex({
     quick_replies,
     tags,
     latest_ask,
+    can_translate,
+    language,
+    translation_problem,
 }: Props) {
     const t = useT();
     const base = useBase();
@@ -71,7 +79,7 @@ export default function SupportIndex({
     const [managing, setManaging] = useState(false);
     usePollWhile(
         true,
-        ['conversations', 'previews', 'conversation', 'counts', 'agents', 'latest_ask'],
+        ['conversations', 'previews', 'conversation', 'counts', 'agents', 'latest_ask', 'translation_problem'],
         chatPollInterval,
     );
     const list = useListQuery(`${base}/support/chats`, {
@@ -215,6 +223,8 @@ export default function SupportIndex({
                         quickReplies={quick_replies}
                         deskChannel={desk_channel}
                         tags={tags}
+                        language={can_translate ? language : null}
+                        translationProblem={translation_problem}
                     />
                 ) : (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">

@@ -1,8 +1,12 @@
+import { router } from '@inertiajs/react';
 import { Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { LanguagePicker } from '@/components/chat-translate';
 import { SensitiveValue } from '@/components/sensitive-value';
 import { useFormatDateTime, useT } from '@/lib/i18n';
+import { useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
 export type About = {
     device: { browser: string; os: string };
@@ -18,6 +22,7 @@ export type ChatFacts = {
     id: number;
     visitor_email: string;
     visitor_language: string;
+    status: string;
     visitor_ip: string | null;
     visitor_page: string | null;
     created_at: string;
@@ -31,6 +36,8 @@ export type ChatFacts = {
 export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
+    const base = useBase();
+    const { busy, run } = useVisitLock();
     const contact = (field: string, value: string) =>
         value ? (
             <SensitiveValue key={`${chat.id}-${field}`} type="support_chat" id={chat.id} field={field} value={value} />
@@ -39,7 +46,27 @@ export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts })
     const rows: [string, ReactNode][] = [
         [t('Tenant'), chat.tenant?.name],
         [t('Email'), contact('visitor_email', chat.visitor_email)],
-        [t('Language'), chat.visitor_language],
+        [
+            t('Language'),
+            chat.status === 'open' ? (
+                <LanguagePicker
+                    language={chat.visitor_language}
+                    ownLanguage={chat.visitor_language}
+                    disabled={busy}
+                    onPick={(language) =>
+                        run((opts) =>
+                            router.put(
+                                `${base}/support/chats/${chat.id}/language`,
+                                { language },
+                                { ...opts, preserveScroll: true, preserveState: true },
+                            ),
+                        )
+                    }
+                />
+            ) : (
+                chat.visitor_language
+            ),
+        ],
         [t('IP address'), chat.visitor_ip],
         [t('Device'), device],
         [

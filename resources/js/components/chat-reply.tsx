@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { MessageSquareText, Paperclip, RotateCw, SendHorizontal, Smile, X } from 'lucide-react';
+import { Languages, MessageSquareText, Paperclip, RotateCw, SendHorizontal, Smile, X } from 'lucide-react';
 import {
     useEffect,
     useRef,
@@ -11,6 +11,7 @@ import {
     type ReactNode,
 } from 'react';
 
+import { ReplyTranslationBox, useReplyTranslation } from '@/components/chat-translate';
 import { FieldError } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -44,6 +45,7 @@ export function ChatReply({
     onTyping,
     quote,
     onClearQuote,
+    translate,
 }: {
     url: string;
     disabled?: boolean;
@@ -54,6 +56,8 @@ export function ChatReply({
     /** The message the reply quotes, with a way to drop it. */
     quote?: Quoting | null;
     onClearQuote?: () => void;
+    /** Where a reply is translated before it is sent, and the visitor's language, when the reader may. */
+    translate?: { url: string; language: string };
 }) {
     const t = useT();
     const form = useForm<{ body: string; file: File | null; note: boolean }>({
@@ -72,15 +76,23 @@ export function ChatReply({
     }, [quoteId]);
     const picker = useRef<HTMLInputElement>(null);
     const empty = form.data.body.trim() === '' && form.data.file === null;
+    const translation = useReplyTranslation(translate?.url ?? '', form.data.body, translate?.language ?? '');
+    const translated = form.data.note || form.data.body.trim() === '' ? null : translation.draft;
+    // A translation that no longer matches the reply never goes out with it.
+    const unsendable = empty || (translated !== null && (translation.stale || translation.busy));
     const search = form.data.body.startsWith('/') ? form.data.body.slice(1).toLowerCase() : null;
     const matches =
         search === null ? [] : (quickReplies ?? []).filter((r) => r.title.toLowerCase().includes(search)).slice(0, 6);
 
     function submit(event?: FormEvent) {
         event?.preventDefault();
-        if (empty || form.processing) return;
+        if (unsendable || form.processing) return;
         setFailed(false);
-        form.transform((data) => ({ ...data, reply_to: quote?.id ?? 0 }));
+        form.transform((data) => ({
+            ...data,
+            reply_to: quote?.id ?? 0,
+            ...(translated ? { translation: translated.text, language: translated.language } : {}),
+        }));
         form.post(url, {
             preserveScroll: true,
             forceFormData: form.data.file !== null,
@@ -96,6 +108,7 @@ export function ChatReply({
             onSuccess: () => {
                 onClearQuote?.();
                 form.reset('body', 'file');
+                translation.setDraft(null);
                 if (picker.current) picker.current.value = '';
             },
         });
@@ -104,7 +117,7 @@ export function ChatReply({
     function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            if (matches.length > 0) form.setData('body', matches[0].body);
+            if (matches.length > 0 && event.currentTarget === box.current) form.setData('body', matches[0].body);
             else submit();
         }
     }
@@ -225,6 +238,13 @@ export function ChatReply({
                         </button>
                     </div>
                 ) : null}
+                {translated && translate ? (
+                    <ReplyTranslationBox
+                        translation={translation}
+                        visitorLanguage={translate.language}
+                        onKeyDown={onKeyDown}
+                    />
+                ) : null}
                 <Textarea
                     ref={box}
                     aria-label={t('Message')}
@@ -296,8 +316,22 @@ export function ChatReply({
                                 </ul>
                             </ToolPopover>
                         ) : null}
+                        {translate && !form.data.note ? (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                aria-label={t('Translate')}
+                                title={t('Translate')}
+                                disabled={disabled || translation.busy || form.data.body.trim() === ''}
+                                onClick={() => void translation.run()}
+                            >
+                                <Languages className={cn('size-4', translation.busy && 'animate-pulse')} />
+                            </Button>
+                        ) : null}
                     </div>
-                    <Button size="sm" disabled={disabled || form.processing || empty}>
+                    <Button size="sm" disabled={disabled || form.processing || unsendable}>
                         {form.data.note ? t('Add note') : t('Send')}
                         <SendHorizontal className="size-3.5" />
                     </Button>

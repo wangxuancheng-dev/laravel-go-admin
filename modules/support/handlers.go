@@ -414,6 +414,10 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	problem, err := currentProblem(r, s)
+	if err != nil {
+		return web.Fail(err)
+	}
 	maskPeople(privacy.For(r), list, selected, about)
 	desk := deskChannel(r)
 	return inertia.Render("admin/support/Index", inertia.Props{
@@ -432,6 +436,10 @@ func desk(r *web.Request, selected *ThreadView, about *About) *web.Response {
 		"filter":        filter,
 		"can_manage":    authz.Can(r, replyPermission(r)),
 		"tags":          s.Tags,
+		"can_translate": s.AIProvider != "",
+		// Those made in the background fail unseen otherwise.
+		"translation_problem": problem,
+		"language":            agentLanguage(r, me.ID),
 	})
 }
 
@@ -478,6 +486,10 @@ type ReplyForm struct {
 	Note bool `json:"note"`
 	// ReplyTo is the message of the chat it quotes.
 	ReplyTo int64 `json:"reply_to"`
+	// Translation is the reply in Language as the agent checked it, for the
+	// visitor to read (desk only).
+	Translation string `json:"translation"`
+	Language    string `json:"language"`
 }
 
 func (f *ReplyForm) Rules() validation.Rules {
@@ -485,6 +497,8 @@ func (f *ReplyForm) Rules() validation.Rules {
 		rule.Field(&f.Body, rule.When(f.File == nil, rule.Required), rule.Max(2000)),
 		rule.Field(&f.File, rule.File, rule.Max(maxFileKB), rule.Mimes(fileTypes...)),
 		rule.Field(&f.ReplyTo, rule.Min(0)),
+		rule.Field(&f.Translation, rule.Max(5000)),
+		rule.Field(&f.Language, rule.When(f.Translation != "", rule.Required), rule.Regex(languagePattern)),
 	)
 }
 
@@ -542,7 +556,12 @@ func MessageStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := post(r, c, m); err != nil {
+	if form.Translation != "" && form.Body != "" {
+		err = sendTranslated(r, c, m, form.Translation, form.Language)
+	} else {
+		_, err = post(r, c, m)
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 	return backTo(r, c)

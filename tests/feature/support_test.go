@@ -102,7 +102,7 @@ func TestSupportChatGoesToOnlineAgentsInTurnAndIsTranslated(t *testing.T) {
 	as := client.ActingAs(&admin)
 	saveSupport(t, as, url.Values{
 		"mode": {"own"}, "strategy": {"sequence"},
-		"ai_provider": {"anthropic"}, "ai_key": {"sk-ant-test"},
+		"ai_provider": {"anthropic"}, "ai_key": {"sk-ant-test"}, "ai_visitors": {"1"}, "ai_replies": {"1"},
 	})
 	sealed, err := settings.Get(client.Context(), "support_ai_key", "")
 	if err != nil || sealed == "" || sealed == "sk-ant-test" {
@@ -114,7 +114,7 @@ func TestSupportChatGoesToOnlineAgentsInTurnAndIsTranslated(t *testing.T) {
 		t.Fatal(err)
 	}
 	saveSupport(t, as, url.Values{
-		"mode": {"own"}, "strategy": {"sequence"}, "ai_provider": {"anthropic"},
+		"mode": {"own"}, "strategy": {"sequence"}, "ai_provider": {"anthropic"}, "ai_visitors": {"1"}, "ai_replies": {"1"},
 		"agents[0]": {strconv.FormatInt(admin.ID, 10)}, "agents[1]": {strconv.FormatInt(agent.ID, 10)},
 	})
 	helper := client.ActingAs(&agent)
@@ -182,7 +182,7 @@ func TestSupportTranslatesWithMachineTranslationServices(t *testing.T) {
 		}
 		return values
 	}
-	saveSupport(t, as, with(url.Values{"ai_provider": {support.ProviderDeepL}, "ai_key": {"deepl-key:fx"}}))
+	saveSupport(t, as, with(url.Values{"ai_provider": {support.ProviderDeepL}, "ai_key": {"deepl-key:fx"}, "ai_visitors": {"1"}, "ai_replies": {"1"}}))
 	as.Get(platformURL + "/platform/support/chats").AssertOK()
 	startChat(client.NewBrowser(), "Ann", "en", "Hello")
 

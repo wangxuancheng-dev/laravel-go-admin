@@ -32,10 +32,6 @@ func (Translate) JobOptions() queue.Options {
 }
 
 func (j Translate) Handle(ctx context.Context) error {
-	done, err := model.Query[Translation]().Where("message_id", "=", j.MessageID).Where("language", "=", j.Language).Exists(ctx)
-	if err != nil || done {
-		return err
-	}
 	m, err := model.Query[Message]().Find(ctx, j.MessageID)
 	if db.IsNotFound(err) {
 		return nil
@@ -43,22 +39,41 @@ func (j Translate) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	_, err = translateMessage(ctx, m, j.Language)
+	return err
+}
+
+// translateMessage is m's words in language, from the stored translation or
+// else the provider, whose answer is stored; "" when Settings name no
+// provider or it doesn't translate into language.
+func translateMessage(ctx context.Context, m Message, language string) (string, error) {
+	stored, err := translations(ctx, []Message{m}, language)
+	if err != nil || stored[m.ID] != "" {
+		return stored[m.ID], err
+	}
+	text, err := translateText(ctx, m.Body, language)
+	if err != nil || text == "" {
+		return "", err
+	}
+	// Edited or recalled while the provider answered: these are no longer its words.
+	if same, err := model.Query[Message]().WhereEq("id", m.ID).WhereEq("body", m.Body).Exists(ctx); err != nil || !same {
+		return text, err
+	}
+	if _, _, err := model.FirstOrCreate[Translation](ctx, db.Values{"message_id": m.ID, "language": language}, db.Values{"body": text}); err != nil {
+		return "", err
+	}
+	return text, announce(ctx, m.ConversationID)
+}
+
+// translateText is text in language, stored nowhere.
+func translateText(ctx context.Context, text, language string) (string, error) {
 	translate, ok, err := translator(ctx)
-	if err != nil || !ok {
-		return err
+	if err != nil || !ok || text == "" {
+		return "", err
 	}
-	text, err := translate(ctx, m.Body, j.Language)
-	if err != nil {
-		return err
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
-	}
-	if err := model.Create(ctx, &Translation{MessageID: m.ID, Language: j.Language, Body: text}); err != nil {
-		return err
-	}
-	return announce(ctx, m.ConversationID)
+	text, err = translate(ctx, text, language)
+	noteTranslation(ctx, err)
+	return strings.TrimSpace(text), err
 }
 
 // translations maps each of messages to its Body in language, where one is

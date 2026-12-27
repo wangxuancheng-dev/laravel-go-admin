@@ -1,4 +1,4 @@
-import type { InertiaFormProps } from '@inertiajs/react';
+import { router, type InertiaFormProps } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -13,14 +13,17 @@ import {
     TextareaField,
     TextField,
 } from '@/components/form-fields';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useT } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { useFormatDateTime, useT } from '@/lib/i18n';
+import { cn, useBase } from '@/lib/utils';
+import { useVisitLock } from '@/lib/visit-lock';
 
+import type { TranslationProblem } from './desk';
 import { BlockedVisitors, type Block } from './BlockedVisitors';
 
 type Link = { name: string; url: string; offline?: boolean };
@@ -30,6 +33,8 @@ export type SupportSettings = {
     strategy: string;
     links: Link[];
     ai_provider: string;
+    ai_visitors: boolean;
+    ai_replies: boolean;
     ai_model: string;
     ai_base_url: string;
     ai_key_id: string;
@@ -503,8 +508,12 @@ export function TranslationSection({
     editable,
     providers,
     keySaved,
-}: Props & { providers: string[]; keySaved: boolean }) {
+    problem,
+}: Props & { providers: string[]; keySaved: boolean; problem: TranslationProblem | null }) {
     const t = useT();
+    const base = useBase();
+    const formatDateTime = useFormatDateTime();
+    const { busy, run } = useVisitLock();
     // Translation services take no model: they translate text alone.
     const machine = form.data.ai_provider === 'deepl' || form.data.ai_provider === 'tencent';
     return (
@@ -512,7 +521,7 @@ export function TranslationSection({
             <SelectField
                 id="support_ai_provider"
                 label={t('Translation provider')}
-                hint={t('Translates chats between the visitor’s and the agent’s languages.')}
+                hint={t('Agents can have messages and their replies translated.')}
                 disabled={!editable}
                 value={form.data.ai_provider}
                 allowEmpty
@@ -530,6 +539,22 @@ export function TranslationSection({
             />
             {form.data.ai_provider !== '' ? (
                 <>
+                    <SwitchField
+                        id="support_ai_replies"
+                        label={t('Translate agents’ replies automatically')}
+                        description={t('Only when the visitor uses another language.')}
+                        checked={form.data.ai_replies}
+                        disabled={!editable}
+                        onCheckedChange={(checked) => form.setData('ai_replies', checked)}
+                    />
+                    <SwitchField
+                        id="support_ai_visitors"
+                        label={t('Translate visitors’ messages automatically')}
+                        description={t('Each message is charged by the provider, however many a visitor sends.')}
+                        checked={form.data.ai_visitors}
+                        disabled={!editable}
+                        onCheckedChange={(checked) => form.setData('ai_visitors', checked)}
+                    />
                     {form.data.ai_provider === 'openai_compatible' ? (
                         <TextField
                             id="support_ai_base_url"
@@ -579,6 +604,39 @@ export function TranslationSection({
                         onChange={(e) => form.setData('ai_key', e.target.value)}
                         error={form.errors.ai_key}
                     />
+                    {problem ? (
+                        <Alert variant="destructive">
+                            <AlertTitle>
+                                {t('The last translation failed ({time})', { time: formatDateTime(problem.at) })}
+                            </AlertTitle>
+                            <AlertDescription>{problem.reason}</AlertDescription>
+                        </Alert>
+                    ) : null}
+                    {editable ? (
+                        <div className="flex items-center gap-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={busy || form.isDirty}
+                                onClick={() =>
+                                    run((opts) =>
+                                        router.post(
+                                            `${base}/support/settings/translation-tests`,
+                                            {},
+                                            { ...opts, preserveScroll: true, preserveState: true },
+                                        ),
+                                    )
+                                }
+                            >
+                                {busy ? t('Testing…') : t('Test translation')}
+                            </Button>
+                            {form.isDirty ? (
+                                <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                                    {t('Save first: the test uses the saved settings.')}
+                                </span>
+                            ) : null}
+                        </div>
+                    ) : null}
                 </>
             ) : null}
         </Panel>

@@ -28,6 +28,9 @@ export type Thread = Conversation & {
     edit_minutes: number;
 };
 
+/** Why the console's latest translation failed. */
+export type TranslationProblem = { reason: string; at: string };
+
 export type Status = 'available' | 'busy' | 'offline';
 
 export type Agent = { id: number; name: string; online: boolean; status: Status; open: number };

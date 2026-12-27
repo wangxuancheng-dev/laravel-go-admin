@@ -1,6 +1,7 @@
 package support
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strconv"
@@ -154,7 +155,11 @@ func remindTenantUser(ctx context.Context, c Conversation) error {
 // mailVisitor emails the agent's reply m to c's visitor, in their language,
 // with a link back to the chat.
 func mailVisitor(ctx context.Context, c Conversation, m Message) error {
-	text := i18n.Literal(m.Body)
+	translated, err := translations(ctx, []Message{m}, c.VisitorLanguage)
+	if err != nil {
+		return err
+	}
+	text := i18n.Literal(cmp.Or(translated[m.ID], m.Body))
 	if m.Body == "" {
 		text = i18n.Key("(an image)")
 	}

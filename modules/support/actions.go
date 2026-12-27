@@ -128,7 +128,7 @@ func post(ctx context.Context, c Conversation, m Message) (Message, error) {
 }
 
 // translateLater queues m's translation for the other side of c, when they
-// read another language and a provider is set.
+// read another language and Settings translate its side's messages.
 func translateLater(ctx context.Context, c Conversation, m Message) error {
 	from, to := c.VisitorLanguage, ""
 	switch {
@@ -137,7 +137,7 @@ func translateLater(ctx context.Context, c Conversation, m Message) error {
 	case c.AgentID != nil:
 		to = agentLanguage(ctx, *c.AgentID)
 	}
-	if m.Sender == FromNote || m.Body == "" || to == "" || sameLanguage(from, to) || !translating(ctx) {
+	if m.Sender == FromNote || m.Body == "" || to == "" || sameLanguage(from, to) || !translating(ctx, m.Sender) {
 		return nil
 	}
 	return translateAfterCommit(ctx, Translate{MessageID: m.ID, Language: to})
@@ -177,17 +177,8 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 		if err := announce(tx, c.ID); err != nil {
 			return err
 		}
-		if lang := agentLanguage(tx, agentID); !sameLanguage(c.VisitorLanguage, lang) && translating(tx) {
-			ids, err := model.Query[Message]().Where("conversation_id", "=", c.ID).Where("sender", "=", FromVisitor).
-				OrderByDesc("id").Limit(backfill).Pluck[int64](tx, "id")
-			if err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := translateAfterCommit(tx, Translate{MessageID: id, Language: lang}); err != nil {
-					return err
-				}
-			}
+		if err := translateRecent(tx, *c); err != nil {
+			return err
 		}
 		if agentID == byID {
 			return nil
@@ -196,10 +187,71 @@ func assign(ctx context.Context, c *Conversation, agentID, byID int64) error {
 	})
 }
 
-// translating reports whether Settings name a provider to translate with.
-func translating(ctx context.Context) bool {
+// translateRecent queues c's latest visitor messages for translation into
+// its agent's language, when they read another one and Settings translate
+// what visitors send.
+func translateRecent(tx context.Context, c Conversation) error {
+	if c.AgentID == nil || !translating(tx, FromVisitor) {
+		return nil
+	}
+	lang := agentLanguage(tx, *c.AgentID)
+	if sameLanguage(c.VisitorLanguage, lang) {
+		return nil
+	}
+	ids, err := model.Query[Message]().Where("conversation_id", "=", c.ID).Where("sender", "=", FromVisitor).
+		OrderByDesc("id").Limit(backfill).Pluck[int64](tx, "id")
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := translateAfterCommit(tx, Translate{MessageID: id, Language: lang}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// setLanguage records that c's visitor reads and writes language.
+func setLanguage(ctx context.Context, c *Conversation, language string) error {
+	if c.VisitorLanguage == language {
+		return nil
+	}
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := model.Update(tx, c, db.Values{"visitor_language": language}); err != nil {
+			return err
+		}
+		c.VisitorLanguage = language
+		if err := translateRecent(tx, *c); err != nil {
+			return err
+		}
+		return announce(tx, c.ID)
+	})
+}
+
+// sendTranslated posts the agent's message m with the translation they
+// checked, which the visitor reads in its place; language becomes the
+// chat's.
+func sendTranslated(ctx context.Context, c Conversation, m Message, translation, language string) error {
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := setLanguage(tx, &c, language); err != nil {
+			return err
+		}
+		m, err := post(tx, c, m)
+		if err != nil {
+			return err
+		}
+		return model.Create(tx, &Translation{MessageID: m.ID, Language: language, Body: translation})
+	})
+}
+
+// translating reports whether Settings translate every message from sender,
+// the visitor or an agent, as it arrives.
+func translating(ctx context.Context, sender string) bool {
 	s, err := loadSettings(ctx)
-	return err == nil && s.AIProvider != ""
+	if err != nil || s.AIProvider == "" {
+		return false
+	}
+	return sender == FromVisitor && s.AIVisitors || sender == FromAgent && s.AIReplies
 }
 
 // closeConversation ends c, telling both sides why.

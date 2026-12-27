@@ -43,6 +43,11 @@ func editMessage(ctx context.Context, c Conversation, id int64, w writer, body s
 		return i18n.NewError("Messages can only be edited within :minutes minutes.", "minutes", strconv.Itoa(s.EditMinutes))
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
+		// The visitor was reading this reply translated, so its new words are too.
+		had, err := translations(tx, []Message{m}, c.VisitorLanguage)
+		if err != nil {
+			return err
+		}
 		if _, err := model.Query[Translation]().WhereEq("message_id", m.ID).Delete(tx); err != nil {
 			return err
 		}
@@ -55,6 +60,9 @@ func editMessage(ctx context.Context, c Conversation, id int64, w writer, body s
 		m.Body = body
 		if err := announce(tx, c.ID); err != nil {
 			return err
+		}
+		if m.Sender == FromAgent && had[m.ID] != "" {
+			return translateAfterCommit(tx, Translate{MessageID: m.ID, Language: c.VisitorLanguage})
 		}
 		return translateLater(tx, c, m)
 	})

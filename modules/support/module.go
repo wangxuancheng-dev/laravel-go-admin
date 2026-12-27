@@ -132,6 +132,12 @@ func deskRoutes(route *routing.Router, name, manage string) {
 		route.Delete("/support/chats/{conversation}/messages/{message}", MessageDestroy).Name(name + "support.chats.messages.destroy")
 		route.Post("/support/chats/{conversation}/messages/{message}/reactions", MessageReactionStore).Name(name + "support.chats.messages.reactions.store")
 		route.Post("/support/chats/{conversation}/messages/{message}/hides", MessageHideStore).Name(name + "support.chats.messages.hides.store")
+		route.Put("/support/chats/{conversation}/language", LanguageUpdate).Name(name + "support.chats.language.update")
+		// Each call may cost the console a translation.
+		route.Middleware(tenancy.ThrottlePerMinute(30, "support-translate")).Group(func(route *routing.Router) {
+			route.Post("/support/chats/{conversation}/translations", TranslationStore).Name(name + "support.chats.translations.store")
+			route.Post("/support/chats/{conversation}/messages/{message}/translations", MessageTranslationStore).Name(name + "support.chats.messages.translations.store")
+		})
 		route.Post("/support/chats/{conversation}/typing", TypingStore).Name(name + "support.chats.typing.store")
 		route.Put("/support/chats/{conversation}/tag", TagUpdate).Name(name + "support.chats.tag.update")
 		route.Put("/support/chats/{conversation}/agent", AgentUpdate).Name(name + "support.chats.agent.update")
@@ -148,6 +154,8 @@ func deskRoutes(route *routing.Router, name, manage string) {
 		Get("/support/settings", SettingsEdit).Name(name + "support.settings.edit")
 	route.Middleware(authz.Permission{Slug: "settings.manage"}).Group(func(route *routing.Router) {
 		route.Put("/support/settings", SettingsUpdate).Name(name + "support.settings.update")
+		route.Middleware(tenancy.ThrottlePerMinute(10, "support-translate-test")).
+			Post("/support/settings/translation-tests", TranslationTestStore).Name(name + "support.settings.translation-tests.store")
 		route.Delete("/support/blocks/{block}", BlockDestroy).Name(name + "support.blocks.destroy")
 	})
 }

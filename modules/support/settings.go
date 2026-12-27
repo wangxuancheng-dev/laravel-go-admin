@@ -37,6 +37,12 @@ const (
 	// keyAIKey holds the provider's API key encrypted with APP_KEY.
 	keyAIKey      = "support_ai_key"
 	keyAIProvider = "support_ai_provider"
+	// keyAIVisitors translates every visitor message as it arrives; unset it
+	// doesn't, since each one costs and a visitor may send any number.
+	keyAIVisitors = "support_ai_visitors"
+	// keyAIReplies translates every agent's reply; unset it does, so a
+	// visitor is never left with one they can't read.
+	keyAIReplies = "support_ai_replies"
 	// keyAgents lists, as JSON user ids, the accounts new chats go to.
 	keyAgents = "support_agents"
 	// keyCapacity caps each agent's open chats; 0 leaves it open.
@@ -126,6 +132,8 @@ type Settings struct {
 	Strategy    string  `json:"strategy"`
 	Links       []Link  `json:"links"`
 	AIProvider  string  `json:"ai_provider"`
+	AIVisitors  bool    `json:"ai_visitors"`
+	AIReplies   bool    `json:"ai_replies"`
 	AIModel     string  `json:"ai_model"`
 	AIBaseURL   string  `json:"ai_base_url"`
 	AIKeyID     string  `json:"ai_key_id"`
@@ -182,6 +190,8 @@ func storedSettings(ctx context.Context) (Settings, error) {
 		Strategy:   values[keyStrategy],
 		Links:      []Link{},
 		AIProvider: values[keyAIProvider],
+		AIVisitors: values[keyAIVisitors] == "true",
+		AIReplies:  values[keyAIReplies] != "false",
 		AIModel:    values[keyAIModel],
 		AIBaseURL:  values[keyAIBaseURL],
 		AIKeyID:    values[keyAIKeyID],
@@ -238,7 +248,7 @@ func minutesOr(raw string, fallback int) int {
 func (s Settings) changes() map[string]any {
 	return map[string]any{
 		keyMode: s.Mode, keyStrategy: s.Strategy, keyLinks: s.Links,
-		keyAIProvider: s.AIProvider, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, keyAIKeyID: s.AIKeyID, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
+		keyAIProvider: s.AIProvider, keyAIVisitors: s.AIVisitors, keyAIReplies: s.AIReplies, keyAIModel: s.AIModel, keyAIBaseURL: s.AIBaseURL, keyAIKeyID: s.AIKeyID, "support_ai_key_set": s.HasAIKey, keyAgents: s.Agents,
 		keyCapacity: s.Capacity, keyIdleMinutes: s.IdleMinutes, keyHours: s.Hours, keyReassignMinutes: s.ReassignMinutes,
 		keyWelcome: s.Welcome, keyGreeting: s.Greeting, keyFileDays: s.FileDays, keyChatDays: s.ChatDays, keyTags: s.Tags, keyRecallMinutes: s.RecallMinutes, keyEditMinutes: s.EditMinutes,
 	}
@@ -301,6 +311,8 @@ type SettingsForm struct {
 	Strategy        string   `json:"strategy"`
 	Links           []Link   `json:"links"`
 	AIProvider      string   `json:"ai_provider"`
+	AIVisitors      bool     `json:"ai_visitors"`
+	AIReplies       bool     `json:"ai_replies"`
 	AIModel         string   `json:"ai_model"`
 	AIBaseURL       string   `json:"ai_base_url"`
 	AIKeyID         string   `json:"ai_key_id"`
@@ -412,6 +424,8 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 		keyLinks:           string(links),
 		keyAgents:          string(agents),
 		keyAIProvider:      f.AIProvider,
+		keyAIVisitors:      strconv.FormatBool(f.AIVisitors),
+		keyAIReplies:       strconv.FormatBool(f.AIReplies),
 		keyAIModel:         f.AIModel,
 		keyAIBaseURL:       f.AIBaseURL,
 		keyAIKeyID:         f.AIKeyID,
@@ -433,7 +447,12 @@ func saveSettings(ctx context.Context, f *SettingsForm, before Settings) error {
 	case moved:
 		values[keyAIKey] = ""
 	}
-	return settings.PutMany(ctx, values)
+	if err := settings.PutMany(ctx, values); err != nil {
+		return err
+	}
+	// What failed before may be what was just fixed.
+	noteTranslation(ctx, nil)
+	return nil
 }
 
 func SettingsUpdate(r *web.Request) *web.Response {
@@ -484,8 +503,13 @@ func SettingsEdit(r *web.Request) *web.Response {
 	for i, u := range users {
 		accounts[i] = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
 	}
+	problem, err := currentProblem(r, s)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("admin/support/Settings", inertia.Props{
-		"support": s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
+		"translation_problem": problem,
+		"support":             s, "providers": providers(r), "widget_url": widget, "accounts": accounts,
 		"translation": features.Enabled(r, FeatureAI), "max_agents": quota.Current(r)[LimitAgents],
 		"blocks": blocks,
 	})
