@@ -259,8 +259,13 @@ func ProductDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &product); err != nil {
+	n, err := model.Query[Product]().Where("id", "=", product.ID).Where("used", "=", false).Delete(r)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if n == 0 {
+		i18n.Flash(r, "error", "This product has payments or payouts and can't be deleted. Disable it instead.")
+		return web.Redirect(tenancyPath(r, "/payments/products"))
 	}
 	i18n.Flash(r, "status", "Product deleted.")
 	return web.Redirect(tenancyPath(r, "/payments/products"))

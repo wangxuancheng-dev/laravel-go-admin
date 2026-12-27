@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/internal/tenancy"
 	"app/modules/payments"
 )
 
@@ -217,6 +218,58 @@ func TestCheckoutEnforcesProductLimitsBeforeScaling(t *testing.T) {
 	client.AssertDatabaseMissing("payouts", db.Values{"idempotency_key": "high-payout"})
 }
 
+func TestCredentialsAndProductsInUseCannotBeDeleted(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	cred, product := seedLocalCollectProduct(t, client)
+	unused := product
+	unused.ID, unused.Name = 0, "Never used"
+	create(t, ctx, &unused)
+	if _, _, err := payments.CollectWithProduct(ctx, product.ID, payments.CreateInput{Amount: 10, IdempotencyKey: "keeps-product"}); err != nil {
+		t.Fatal(err)
+	}
+
+	as := client.ActingAs(&admin)
+	products, credentials := "/admin/payments/products", "/admin/payments/credentials"
+	as.Delete(products+"/"+strconv.FormatInt(product.ID, 10)).AssertRedirect(products).
+		AssertFlash("error", "This product has payments or payouts and can't be deleted. Disable it instead.")
+	as.Delete(products+"/"+strconv.FormatInt(unused.ID, 10)).AssertRedirect(products).AssertFlash("status", "Product deleted.")
+	as.Delete(credentials+"/"+strconv.FormatInt(cred.ID, 10)).AssertRedirect(credentials).
+		AssertFlash("error", "This credential has payment products and can't be deleted.")
+
+	client.AssertDatabaseHas("payment_products", db.Values{"id": product.ID})
+	client.AssertDatabaseMissing("payment_products", db.Values{"id": unused.ID})
+	client.AssertDatabaseHas("payment_credentials", db.Values{"id": cred.ID})
+}
+
+func TestAPlatformProductATenantPaidWithCannotBeDeleted(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
+	_, product := seedLocalCollectProduct(t, client)
+	acme := provisionAcme(t, client)
+	as := client.ActingAs(&admin)
+	grants := "/platform/payments/tenants/" + strconv.FormatInt(acme.ID, 10) + "/products"
+	as.PutJSON(platformURL+grants, map[string]any{"product_ids": []int64{product.ID, 9999}}).AssertRedirect(grants)
+	client.AssertDatabaseCount("tenant_payment_products", 1)
+
+	tenantCtx, err := tenancy.Enter(client.Context(), acme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := payments.CreateInput{
+		Provider: product.Provider, Source: "order", SourceID: "1", Amount: 10, Currency: "VND", IdempotencyKey: "tenant-paid",
+		Metadata: map[string]string{"product_id": strconv.FormatInt(product.ID, 10), "product_source": payments.CollectSourcePlatform},
+	}
+	if _, _, err := payments.Create(tenantCtx, in); err != nil {
+		t.Fatal(err)
+	}
+
+	as.Delete(platformURL+"/platform/payments/products/"+strconv.FormatInt(product.ID, 10)).
+		AssertFlash("error", "This product has payments or payouts and can't be deleted. Disable it instead.")
+	client.AssertDatabaseHas("payment_products", db.Values{"id": product.ID})
+}
+
 func TestPlatformGrantsTenantProducts(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com", tenancyOn, tenantStorage(t))
@@ -312,7 +365,7 @@ func seedLocalCollectProduct(t *testing.T, client *laraveltest.Client) (payments
 	return cred, product
 }
 
-func TestDisabledProductStopsNewPaymentsOnly(t *testing.T) {
+func TestDisabledProductOrCredentialStopsNewPaymentsOnly(t *testing.T) {
 	t.Parallel()
 	client, _ := seeded(t, "admin@example.com")
 	product := enableFakePayCollectMethod(t, client)
@@ -347,11 +400,15 @@ func TestDisabledProductStopsNewPaymentsOnly(t *testing.T) {
 	if err := model.Update(ctx, &product, db.Values{"status": payments.ProductDisabled}); err != nil {
 		t.Fatal(err)
 	}
-	unavailable()
-	params, err := payments.CredentialParamsForPaymentID(ctx, inFlight.ID, fakePayProvider)
-	if err != nil || params == nil {
-		t.Fatalf("params of a payment already started = %v, %v", params, err)
+	settles := func() {
+		t.Helper()
+		params, err := payments.CredentialParamsForPaymentID(ctx, inFlight.ID, fakePayProvider)
+		if err != nil || params == nil {
+			t.Fatalf("params of a payment already started = %v, %v", params, err)
+		}
 	}
+	unavailable()
+	settles()
 
 	if err := model.Update(ctx, &product, db.Values{"status": payments.ProductActive}); err != nil {
 		t.Fatal(err)
@@ -361,6 +418,7 @@ func TestDisabledProductStopsNewPaymentsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	unavailable()
+	settles()
 
 	collect["source_id"] = product.ID + 1000
 	client.PostJSON("/api/public/v1/payments/collect", collect).AssertInvalid("source_id")

@@ -17,6 +17,7 @@ func createUsersTable(ctx context.Context) error {
 		table.String("email")
 		table.Timestamp("email_verified_at").Nullable()
 		table.String("password")
+		table.ForeignID("department_id").Nullable().Constrained().NullOnDelete()
 		table.String("avatar").Nullable()
 		table.String("locale").Length(16).Nullable()
 		table.String("theme").Length(10).Nullable()
@@ -36,6 +37,7 @@ func createUsersTable(ctx context.Context) error {
 
 		table.Index("deleted_at", "id")
 		table.Index("name")
+		table.Index("department_id")
 		table.Index("last_active_at")
 		table.Index("disabled_at")
 	})

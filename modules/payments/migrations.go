@@ -21,19 +21,21 @@ func createPaymentsTable(ctx context.Context) error {
 		table.String("idempotency_key")
 		table.Timestamp("paid_at").Nullable()
 		table.Timestamp("billing_applied_at").Nullable()
+		table.Boolean("hooks_due").Default(false)
 		table.Timestamps()
 
 		table.Unique("idempotency_key")
 		table.Index("provider", "provider_ref")
 		table.Index("source", "source_id")
 		table.Index("status")
+		table.Index("hooks_due")
 	})
 }
 
 func createPaymentRefundsTable(ctx context.Context) error {
 	return schema.Create(ctx, "payment_refunds", func(table *schema.Blueprint) {
 		table.ID()
-		table.BigInteger("payment_id")
+		table.ForeignID("payment_id").Constrained().RestrictOnDelete()
 		table.BigInteger("amount").Default(0)
 		table.String("currency").Default("")
 		table.String("mode")
@@ -41,11 +43,14 @@ func createPaymentRefundsTable(ctx context.Context) error {
 		table.String("provider_ref").Nullable()
 		table.Text("reason").Default("")
 		table.Text("error").Default("")
-		table.BigInteger("user_id").Nullable()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
+		table.Boolean("hooks_due").Default(false)
 		table.Timestamps()
 
 		table.Index("payment_id")
+		table.Index("user_id")
 		table.Index("status")
+		table.Index("hooks_due")
 	})
 }
 
@@ -63,12 +68,14 @@ func createPayoutsTable(ctx context.Context) error {
 		table.Text("metadata").Default("{}")
 		table.String("idempotency_key")
 		table.Timestamp("finished_at").Nullable()
+		table.Boolean("hooks_due").Default(false)
 		table.Timestamps()
 
 		table.Unique("idempotency_key")
 		table.Index("provider", "provider_ref")
 		table.Index("source", "source_id")
 		table.Index("status")
+		table.Index("hooks_due")
 	})
 }
 
@@ -92,7 +99,7 @@ func createPaymentProductsTable(ctx context.Context) error {
 		table.ID()
 		table.String("name")
 		table.String("provider")
-		table.ForeignID("credential_id").References("payment_credentials").CascadeOnDelete()
+		table.ForeignID("credential_id").References("payment_credentials").RestrictOnDelete()
 		table.String("direction")
 		table.String("currency")
 		table.String("pay_method").Default("")
@@ -104,8 +111,10 @@ func createPaymentProductsTable(ctx context.Context) error {
 		table.BigInteger("min_amount").Default(0)
 		table.BigInteger("max_amount").Default(0)
 		table.String("status").Default(ProductActive)
+		table.Boolean("used").Default(false)
 		table.Timestamps()
 
+		table.Index("credential_id")
 		table.Index("provider", "direction")
 		table.Index("status")
 		table.Index("scope_use")
@@ -130,23 +139,12 @@ func createCollectMethodsTable(ctx context.Context) error {
 func createTenantPaymentProductsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tenant_payment_products", func(table *schema.Blueprint) {
 		table.ID()
-		table.BigInteger("tenant_id")
-		table.BigInteger("payment_product_id")
+		table.ForeignID("tenant_id").Constrained().CascadeOnDelete()
+		table.ForeignID("payment_product_id").Constrained().CascadeOnDelete()
 		table.Boolean("enabled").Default(true)
 		table.Timestamps()
 
 		table.Unique("tenant_id", "payment_product_id")
+		table.Index("payment_product_id")
 	})
-}
-
-func addHooksDue(ctx context.Context) error {
-	for _, table := range []string{"payments", "payment_refunds", "payouts"} {
-		if err := schema.Alter(ctx, table, func(t *schema.Blueprint) {
-			t.Boolean("hooks_due").Default(false)
-			t.Index("hooks_due")
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
 }

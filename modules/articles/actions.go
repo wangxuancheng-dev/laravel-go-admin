@@ -16,7 +16,7 @@ import (
 // or leaves a file it uses looking unused.
 
 func create(ctx context.Context, authorID int64, form *ArticleForm) (Article, error) {
-	article := Article{UserID: authorID}
+	article := Article{UserID: &authorID}
 	form.fill(&article)
 	if err := prepareArticleMedia(ctx, form); err != nil {
 		return article, err

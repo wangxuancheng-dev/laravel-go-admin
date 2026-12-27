@@ -86,6 +86,9 @@ func Create(ctx context.Context, in CreateInput) (Payment, module.PaymentCheckou
 		Metadata:       string(meta),
 		IdempotencyKey: in.IdempotencyKey,
 	}
+	if err := markProductUsed(ctx, in.Metadata); err != nil {
+		return Payment{}, module.PaymentCheckoutResult{}, err
+	}
 	if err := model.Create(ctx, &payment); err != nil {
 		return Payment{}, module.PaymentCheckoutResult{}, err
 	}

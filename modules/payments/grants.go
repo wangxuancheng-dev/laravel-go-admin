@@ -69,9 +69,14 @@ func TenantGrantUpdate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// A product deleted since the page was opened is left out.
+	products, err := model.Query[Product]().WhereIn("id", form.ProductIDs).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	want := map[int64]bool{}
-	for _, id := range form.ProductIDs {
-		want[id] = true
+	for _, p := range products {
+		want[p.ID] = true
 	}
 	existing, err := model.Query[TenantProductGrant]().Where("tenant_id", "=", tenant.ID).Get(r)
 	if err != nil {

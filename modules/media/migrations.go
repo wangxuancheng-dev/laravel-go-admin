@@ -15,7 +15,7 @@ import (
 func createMediaFilesTable(ctx context.Context) error {
 	err := schema.Create(ctx, "media_files", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.ForeignID("folder_id").Nullable().References("media_folders").NullOnDelete()
 		table.String("name")
 		table.String("alt").Length(500).Default("")
@@ -72,6 +72,7 @@ func createMediaSharesTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("token_hash")
+		table.Index("user_id")
 		table.Index("media_file_id")
 	})
 }

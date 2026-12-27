@@ -138,18 +138,6 @@ func UpdateUser(ctx context.Context, user *models.User, in UserInput) error {
 	})
 }
 
-// ForceDeleteUser removes a user for good. Their API clients go first: the
-// api_clients foreign key nulls user_id on delete, which would turn each
-// client into a service account that keeps its scopes with no user behind it.
-func ForceDeleteUser(ctx context.Context, user *models.User) error {
-	return db.Transaction(ctx, func(tx context.Context) error {
-		if _, err := model.Query[models.APIClient]().Where("user_id", "=", user.ID).Delete(tx); err != nil {
-			return err
-		}
-		return model.Delete(tx, user)
-	})
-}
-
 // SetUserDisabled marks the account disabled or clears the flag. Callers that
 // disable should also RevokeSessions so open browsers and API keys die now.
 func SetUserDisabled(ctx context.Context, user *models.User, disabled bool) error {

@@ -195,7 +195,7 @@ func memberOf(t *testing.T, client *laraveltest.Client, email string, department
 
 func taskFor(t *testing.T, client *laraveltest.Client, user models.User, title string) tasks.Task {
 	t.Helper()
-	task := tasks.Task{UserID: user.ID, Title: title, Status: "open"}
+	task := tasks.Task{UserID: &user.ID, Title: title, Status: "open"}
 	if err := model.Create(client.Context(), &task); err != nil {
 		t.Fatal(err)
 	}

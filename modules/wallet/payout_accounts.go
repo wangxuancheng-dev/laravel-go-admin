@@ -52,7 +52,7 @@ func createPayoutAccounts(ctx context.Context) error {
 		t.String("bank_code")
 		t.String("bank_name")
 		t.String("account_name")
-		t.String("account_no")
+		t.Text("account_no") // encrypted
 		t.String("currency")
 		t.String("account_type")
 		t.Boolean("is_default").Default(false)

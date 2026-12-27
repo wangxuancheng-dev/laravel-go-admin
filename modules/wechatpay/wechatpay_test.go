@@ -625,6 +625,9 @@ func TestAnAcceptedRefundIsNotFailedByALaterRefusal(t *testing.T) {
 	client, _ := tests.Seeded(t, "admin@example.com")
 	keys := wechatpaytest.NewKeys(t)
 	_, refund := paidWithPendingRefund(t, client, keys, 400)
+	if _, err := db.Table("payment_products").Where("id", ">", 0).Delete(client.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Table("payment_credentials").Where("id", ">", 0).Delete(client.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 func createTasksTable(ctx context.Context) error {
 	err := schema.Create(ctx, "tasks", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.String("title")
 		table.Text("description").Nullable()
 		table.String("status").Default("open")

@@ -11,14 +11,14 @@ func createOrdersTable(ctx context.Context) error {
 		table.ID()
 		table.String("number").Unique()
 		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
-		// member_id is nullable without an FK: members may migrate after orders.
+		// Without a foreign key: the members module may not be installed.
 		table.BigInteger("member_id").Nullable()
 		table.BigInteger("amount").Default(0)
 		table.String("currency").Default("")
 		table.String("status").Default(StatusPending)
 		table.Text("product").Default("{}")
 		table.Text("metadata").Default("{}")
-		table.BigInteger("payment_id").Nullable()
+		table.ForeignID("payment_id").Nullable().Constrained().RestrictOnDelete()
 		table.Timestamp("paid_at").Nullable()
 		table.Timestamps()
 

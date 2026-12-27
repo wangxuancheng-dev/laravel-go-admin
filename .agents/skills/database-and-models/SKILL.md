@@ -58,7 +58,7 @@ import (
 func createPostsTable(ctx context.Context) error {
 	return schema.Create(ctx, "posts", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.String("title")
 		table.Timestamp("published_at").Nullable()
 		table.Timestamps()

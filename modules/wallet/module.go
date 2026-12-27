@@ -35,7 +35,6 @@ var Module = module.Module{
 			{Name: "2026_12_08_120000_create_wallet_tables", Run: createWalletTables},
 			{Name: "2026_12_08_150000_create_wallet_amount_limits", Run: createAmountLimits},
 			{Name: "2026_12_08_151000_create_wallet_payout_accounts", Run: createPayoutAccounts},
-			{Name: "2026_12_26_120000_encrypt_wallet_payout_accounts", Run: encryptPayoutAccounts},
 		},
 		Routes: tenantRoutes,
 	},
@@ -51,8 +50,6 @@ var Module = module.Module{
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_130000_create_wallet_deposit_requests_table", Run: createDepositRequestsTable},
 			{Name: "2026_12_08_140000_create_wallet_withdrawal_requests_table", Run: createWithdrawalRequestsTable},
-			{Name: "2026_12_26_120100_encrypt_wallet_withdrawal_accounts", Run: encryptWithdrawalAccounts},
-			{Name: "2026_12_27_120100_add_credit_due_to_wallet_deposit_requests", Run: addDepositCreditDue},
 		},
 		Routes: platformRoutes,
 	},

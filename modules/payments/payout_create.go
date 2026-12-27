@@ -102,6 +102,9 @@ func CreatePayout(ctx context.Context, in PayoutInput) (Payout, module.PaymentPa
 		Metadata:       string(meta),
 		IdempotencyKey: in.IdempotencyKey,
 	}
+	if err := markProductUsed(ctx, in.Metadata); err != nil {
+		return Payout{}, module.PaymentPayoutResult{}, err
+	}
 	if err := model.Create(ctx, &payout); err != nil {
 		return Payout{}, module.PaymentPayoutResult{}, err
 	}

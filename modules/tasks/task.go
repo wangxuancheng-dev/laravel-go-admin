@@ -7,8 +7,9 @@ import (
 )
 
 type Task struct {
-	ID          int64        `json:"id"`
-	UserID      int64        `json:"user_id"`
+	ID int64 `json:"id"`
+	// UserID is who created the task, nil once their account is deleted for good.
+	UserID      *int64       `json:"user_id"`
 	Title       string       `json:"title"`
 	Description *string      `json:"description"`
 	Status      string       `json:"status"`

@@ -117,9 +117,10 @@ func AuthorID(ctx context.Context) (int64, error) {
 	return user.ID, nil
 }
 
-// Owns reports whether the actor may change a record owned by ownerID.
+// Owns reports whether the actor may change a record owned by ownerID,
+// which is nil when its owner's account is gone: only a manager may change it.
 // Service accounts skip ownership and rely on the route's permission middleware.
-func Owns(ctx context.Context, ownerID int64, manageSlug string) error {
+func Owns(ctx context.Context, ownerID *int64, manageSlug string) error {
 	if IsService(ctx) {
 		return nil
 	}
@@ -127,7 +128,7 @@ func Owns(ctx context.Context, ownerID int64, manageSlug string) error {
 	if user == nil {
 		return auth.ErrUnauthenticated
 	}
-	if ownerID != user.ID && !Can(ctx, manageSlug) {
+	if (ownerID == nil || *ownerID != user.ID) && !Can(ctx, manageSlug) {
 		return auth.Deny("You can only change your own records.")
 	}
 	return nil

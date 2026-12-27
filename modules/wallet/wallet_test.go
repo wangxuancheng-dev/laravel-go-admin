@@ -127,6 +127,20 @@ func TestAccountsKeepChannelUnitsApart(t *testing.T) {
 	client.AssertDatabaseHas("wallet_accounts", db.Values{"currency": "CNY", "scale": int64(100), "balance": int64(500)})
 }
 
+func TestAnAccountWithEntriesCannotBeDeleted(t *testing.T) {
+	t.Parallel()
+	client, _ := tests.Seeded(t, "admin@example.com")
+	ctx := client.Context()
+	if _, err := wallet.Credit(ctx, wallet.Posting{Currency: "CNY", Scale: 100, Amount: 500, Key: "a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Table("wallet_accounts").WhereEq("currency", "CNY").Delete(ctx); err == nil {
+		t.Fatal("deleting the account must fail while it has entries")
+	}
+	client.AssertDatabaseCount("wallet_entries", 1)
+}
+
 func TestDebitRefusesInsufficientBalance(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com")
@@ -192,21 +206,23 @@ func TestWalletWithdrawalPayoutDebitsTenantOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	payoutID := int64(71)
+	platform := tenancy.Platform(client.Context())
+	payout := payments.Payout{
+		Provider: "alipay", Source: "wallet_withdrawal", Amount: 40000, Currency: "VND",
+		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID), IdempotencyKey: "payout",
+	}
+	if err := model.Create(platform, &payout); err != nil {
+		t.Fatal(err)
+	}
 	row := wallet.WithdrawalRequest{
 		TenantID: acme.ID, TenantCode: acme.Code,
 		Currency: "VND", Scale: 1, Amount: 40000,
-		Status: wallet.WithdrawalApproved, PayoutID: &payoutID,
+		Status: wallet.WithdrawalApproved, PayoutID: &payout.ID,
 	}
-	platform := tenancy.Platform(client.Context())
 	if err := model.Create(platform, &row); err != nil {
 		t.Fatal(err)
 	}
-	payout := payments.Payout{
-		ID: payoutID, Provider: "alipay", Source: "wallet_withdrawal",
-		SourceID: fmt.Sprint(row.ID), Amount: 40000, Currency: "VND",
-		Metadata: fmt.Sprintf(`{"tenant_id":"%d"}`, acme.ID),
-	}
+	payout.SourceID = fmt.Sprint(row.ID)
 
 	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
 	events.Publish(platform, payments.PayoutSucceedEvent{Payout: payout})
@@ -260,21 +276,23 @@ func TestFailedWalletWithdrawalPayoutReturnsRequestToPending(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	acme := tests.ProvisionAcme(t, client)
-	payoutID := int64(72)
+	platform := tenancy.Platform(client.Context())
+	payout := payments.Payout{Provider: "alipay", Source: "wallet_withdrawal", Amount: 40000, Currency: "VND", IdempotencyKey: "payout"}
+	if err := model.Create(platform, &payout); err != nil {
+		t.Fatal(err)
+	}
 	row := wallet.WithdrawalRequest{
 		TenantID: acme.ID, TenantCode: acme.Code,
 		Currency: "VND", Scale: 1, Amount: 40000,
-		Status: wallet.WithdrawalApproved, PayoutID: &payoutID,
+		Status: wallet.WithdrawalApproved, PayoutID: &payout.ID,
 		ReviewedBy: "ops@example.com", ReviewNote: "sent",
 	}
-	platform := tenancy.Platform(client.Context())
 	if err := model.Create(platform, &row); err != nil {
 		t.Fatal(err)
 	}
 
-	events.Publish(platform, payments.PayoutFailedEvent{Payout: payments.Payout{
-		ID: payoutID, Source: "wallet_withdrawal", SourceID: fmt.Sprint(row.ID),
-	}})
+	payout.SourceID = fmt.Sprint(row.ID)
+	events.Publish(platform, payments.PayoutFailedEvent{Payout: payout})
 
 	row, err := model.Find[wallet.WithdrawalRequest](platform, row.ID)
 	if err != nil {

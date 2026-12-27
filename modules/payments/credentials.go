@@ -178,6 +178,14 @@ func CredentialDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	inUse, err := model.Query[Product]().Where("credential_id", "=", cred.ID).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if inUse {
+		i18n.Flash(r, "error", "This credential has payment products and can't be deleted.")
+		return web.Redirect(tenancyPath(r, "/payments/credentials"))
+	}
 	if err := model.Delete(r, &cred); err != nil {
 		return web.Fail(err)
 	}

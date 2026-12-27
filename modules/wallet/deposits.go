@@ -227,12 +227,6 @@ func CreditApprovedDeposits(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func addDepositCreditDue(ctx context.Context) error {
-	return schema.Alter(ctx, "wallet_deposit_requests", func(table *schema.Blueprint) {
-		table.Boolean("credit_due").Default(false)
-	})
-}
-
 // RejectDeposit marks a pending request rejected without touching the ledger.
 func RejectDeposit(ctx context.Context, id int64, reviewer, reviewNote string) error {
 	platform := tenancy.Platform(ctx)
@@ -277,6 +271,7 @@ func createDepositRequestsTable(ctx context.Context) error {
 		table.String("review_note").Length(500).Default("")
 		table.String("reviewed_by").Default("")
 		table.Timestamp("reviewed_at").Nullable()
+		table.Boolean("credit_due").Default(false)
 		table.Timestamps()
 
 		table.Index("status", "id")

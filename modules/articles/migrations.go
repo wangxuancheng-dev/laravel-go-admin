@@ -11,7 +11,7 @@ import (
 func createArticlesTable(ctx context.Context) error {
 	err := schema.Create(ctx, "articles", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
 		table.String("title")
 		table.Text("body").Nullable()
 		table.ForeignID("category_id").Nullable().References("article_categories").NullOnDelete()

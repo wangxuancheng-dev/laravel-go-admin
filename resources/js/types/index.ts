@@ -304,7 +304,7 @@ export type BackupPolicy = {
 
 export type Article = {
     id: number;
-    user_id: number;
+    user_id: number | null;
     title: string;
     body?: string | null;
     published: boolean;
@@ -345,7 +345,7 @@ export type Announcement = {
 
 export type Task = {
     id: number;
-    user_id: number;
+    user_id: number | null;
     title: string;
     description?: string | null;
     status: string;

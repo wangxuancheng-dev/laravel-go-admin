@@ -21,6 +21,9 @@ import (
 	"app/listeners"
 	"app/mails"
 	"app/models"
+	"app/modules/articles"
+	"app/modules/media"
+	"app/modules/tasks"
 )
 
 func TestAdminCanCreateUserWithRole(t *testing.T) {
@@ -371,6 +374,34 @@ func TestForceDeletingAUserRevokesTheirAPIClients(t *testing.T) {
 
 	client.AssertDatabaseCount("api_clients", 0)
 	client.NewBrowser().WithToken(key).GetJSON("/api/v1/users").AssertUnauthorized()
+}
+
+func TestForceDeletingAUserKeepsTheirArticlesFilesAndTasks(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+	ctx := client.Context()
+	author := userWith(t, client, "author@example.com", "articles.view")
+	article := create(t, ctx, &articles.Article{UserID: &author.ID, Title: "Still here"})
+	file := create(t, ctx, &media.MediaFile{UserID: &author.ID, Name: "logo.png", Path: "media/logo.png", Mime: "image/png", Size: 1})
+	task := create(t, ctx, &tasks.Task{UserID: &author.ID, Title: "Unfinished", Status: tasks.StatusOpen})
+
+	path := "/admin/users/" + strconv.FormatInt(author.ID, 10)
+	as := client.ActingAs(&admin)
+	as.Delete(path).AssertRedirect("/admin/users")
+	as.Delete(path + "/force").AssertRedirect("/admin/users?trash=1")
+
+	client.AssertDatabaseMissing("users", db.Values{"id": author.ID})
+	client.AssertDatabaseHas("articles", db.Values{"id": article.ID, "user_id": nil})
+	client.AssertDatabaseHas("media_files", db.Values{"id": file.ID, "user_id": nil})
+	client.AssertDatabaseHas("tasks", db.Values{"id": task.ID, "user_id": nil})
+	as.Get("/admin/articles").AssertOK()
+	as.Get("/admin/tasks").AssertOK()
+	as.Get("/admin/media").AssertOK()
+
+	editor := userWith(t, client, "editor@example.com", "articles.view", "articles.update")
+	edit := "/admin/articles/" + strconv.FormatInt(article.ID, 10) + "/edit"
+	client.NewBrowser().ActingAs(&editor).Get(edit).AssertForbidden()
+	as.Get(edit).AssertOK()
 }
 
 func TestConfiguredMinimumPasswordLengthIsEnforced(t *testing.T) {

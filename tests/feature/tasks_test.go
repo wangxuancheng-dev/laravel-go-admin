@@ -39,8 +39,8 @@ func TestTasksIndexFiltersByPrefix(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	first := tasks.Task{UserID: admin.ID, Title: "Alpha task", Status: "open"}
-	second := tasks.Task{UserID: admin.ID, Title: "Zulu task", Status: "open"}
+	first := tasks.Task{UserID: &admin.ID, Title: "Alpha task", Status: "open"}
+	second := tasks.Task{UserID: &admin.ID, Title: "Zulu task", Status: "open"}
 	if err := model.Create(client.Context(), &first); err != nil {
 		t.Fatal(err)
 	}
@@ -63,8 +63,8 @@ func TestAdminCanBulkUpdateAndDeleteTasks(t *testing.T) {
 	client, admin := seeded(t, "admin@example.com")
 	as := client.ActingAs(&admin)
 
-	a := tasks.Task{UserID: admin.ID, Title: "Bulk A", Status: "open"}
-	b := tasks.Task{UserID: admin.ID, Title: "Bulk B", Status: "open"}
+	a := tasks.Task{UserID: &admin.ID, Title: "Bulk A", Status: "open"}
+	b := tasks.Task{UserID: &admin.ID, Title: "Bulk B", Status: "open"}
 	if err := model.Create(client.Context(), &a); err != nil {
 		t.Fatal(err)
 	}
@@ -93,8 +93,8 @@ func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	own := tasks.Task{UserID: editor.ID, Title: "Mine", Status: "open"}
-	theirs := tasks.Task{UserID: admin.ID, Title: "Theirs", Status: "open"}
+	own := tasks.Task{UserID: &editor.ID, Title: "Mine", Status: "open"}
+	theirs := tasks.Task{UserID: &admin.ID, Title: "Theirs", Status: "open"}
 	if err := model.Create(client.Context(), &own); err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +113,8 @@ func TestEditorBulkActionsOnlyOwnTasks(t *testing.T) {
 func TestTasksIndexFiltersByStatus(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	open := tasks.Task{UserID: admin.ID, Title: "Open one", Status: "open"}
-	done := tasks.Task{UserID: admin.ID, Title: "Done one", Status: "done"}
+	open := tasks.Task{UserID: &admin.ID, Title: "Open one", Status: "open"}
+	done := tasks.Task{UserID: &admin.ID, Title: "Done one", Status: "done"}
 	if err := model.Create(client.Context(), &open); err != nil {
 		t.Fatal(err)
 	}
@@ -167,8 +167,8 @@ func TestBadTaskDueDateIsAValidationError(t *testing.T) {
 func TestBulkTaskActionsPublishAnEventPerTask(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")
-	a := tasks.Task{UserID: admin.ID, Title: "Bulk A", Status: "open"}
-	b := tasks.Task{UserID: admin.ID, Title: "Bulk B", Status: "open"}
+	a := tasks.Task{UserID: &admin.ID, Title: "Bulk A", Status: "open"}
+	b := tasks.Task{UserID: &admin.ID, Title: "Bulk B", Status: "open"}
 	for _, task := range []*tasks.Task{&a, &b} {
 		if err := model.Create(client.Context(), task); err != nil {
 			t.Fatal(err)

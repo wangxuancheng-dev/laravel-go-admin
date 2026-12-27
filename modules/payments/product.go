@@ -41,10 +41,14 @@ type Product struct {
 	// Params is JSON object of extra driver fields (channel-specific).
 	Params string `json:"params" db:",default"`
 	// RequiresBank: payout needs a unified bank code (VN yes, CN often no).
-	RequiresBank bool      `json:"requires_bank" db:",default"`
-	Status       string    `json:"status" db:",default"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	RequiresBank bool   `json:"requires_bank" db:",default"`
+	Status       string `json:"status" db:",default"`
+	// Used is set by the product's first payment or payout, which finds its
+	// credential through the product from then on. A platform product's payments
+	// may be in any tenant's database, so they can't be counted instead.
+	Used      bool      `json:"-" db:",default"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func (Product) TableName() string { return "payment_products" }

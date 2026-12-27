@@ -93,13 +93,7 @@ func RecordScheduledTaskRun(ctx context.Context, name string, started, finished 
 		keep = scheduledTaskRunKeepDefault
 	}
 	cutoff := finished.Add(-keep)
-	if _, err := model.Query[models.ScheduledTaskRun]().
-		Where("task_name", "=", name).
-		Where("finished_at", "<", cutoff).
-		Delete(platform); err != nil {
-		return err
-	}
-	_, err := model.Query[models.ScheduledTaskTenantRun]().
+	_, err := model.Query[models.ScheduledTaskRun]().
 		Where("task_name", "=", name).
 		Where("finished_at", "<", cutoff).
 		Delete(platform)

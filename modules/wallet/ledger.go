@@ -172,7 +172,7 @@ func createWalletTables(ctx context.Context) error {
 	}
 	return schema.Create(ctx, "wallet_entries", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("account_id").References("wallet_accounts").CascadeOnDelete()
+		table.ForeignID("account_id").References("wallet_accounts").RestrictOnDelete()
 		table.String("kind")
 		table.BigInteger("amount")
 		table.BigInteger("balance_after").Default(0)

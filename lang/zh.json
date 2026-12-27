@@ -549,6 +549,8 @@
     "This field must be empty.": "请勿填写该字段。",
     "This file is already in the library.": "该文件已在媒体库中。",
     "This file is in use, so it can't be made private.": "该文件正在使用，无法改为私有。",
+    "This credential has payment products and can't be deleted.": "该凭据下还有支付产品，无法删除。",
+    "This product has payments or payouts and can't be deleted. Disable it instead.": "该产品已有收款或出款记录，无法删除，请改为停用。",
     "This file is still in use and can't be moved to trash.": "该文件仍在使用中，无法移至回收站。",
     "This file is still in use and can't be permanently deleted.": "该文件仍在使用中，无法永久删除。",
     "This file type is not allowed.": "不允许该文件类型。",

@@ -79,7 +79,7 @@ func demo(ctx context.Context) error {
 	}
 	desc := "A sample task from the tasks module."
 	return model.Create(ctx, &Task{
-		UserID:      author.ID,
+		UserID:      &author.ID,
 		Title:       "Welcome task",
 		Description: &desc,
 		Status:      StatusOpen,

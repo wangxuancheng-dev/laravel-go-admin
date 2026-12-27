@@ -80,7 +80,7 @@ func saveContents(r *web.Request, src io.ReadSeeker, name, extension, mime strin
 		removeObjects(r, file)
 		return MediaFile{}, false, err
 	}
-	file.UserID = userID
+	file.UserID = &userID
 	if file.Mime == "" {
 		file.Mime = "application/octet-stream"
 	}

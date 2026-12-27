@@ -38,8 +38,8 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := "# Launch\n\nWe **shipped** [it](https://example.com). ![x](/admin/media/7/file) ![Our team](/storage/y.png)"
-	launched := create(t, ctx, &articles.Article{UserID: author.ID, Title: "We launched", Body: &body, Published: true, CategoryID: &news.ID})
-	unfinished := create(t, ctx, &articles.Article{UserID: author.ID, Title: "Unfinished", Body: &body, CategoryID: &drafts.ID})
+	launched := create(t, ctx, &articles.Article{UserID: &author.ID, Title: "We launched", Body: &body, Published: true, CategoryID: &news.ID})
+	unfinished := create(t, ctx, &articles.Article{UserID: &author.ID, Title: "Unfinished", Body: &body, CategoryID: &drafts.ID})
 
 	guest.Get(acmeURL+"/").AssertProp("articles_page", true).AssertTitle("Acme")
 	guest.Get(acmeURL + "/").AssertMetaMissing("description").AssertMetaMissing("og:image")
@@ -68,9 +68,9 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 		t.Errorf("body = %q", got)
 	}
 
-	terms := create(t, ctx, &articles.Article{UserID: author.ID, Title: "Terms", Body: &body, Published: true, Unlisted: true,
+	terms := create(t, ctx, &articles.Article{UserID: &author.ID, Title: "Terms", Body: &body, Published: true, Unlisted: true,
 		SeoTitle: "Terms of use", SeoDescription: "What you agree to."})
-	party := create(t, ctx, &articles.Article{UserID: author.ID, Title: "Staff party", Published: true, HideFromSearch: true})
+	party := create(t, ctx, &articles.Article{UserID: &author.ID, Title: "Staff party", Published: true, HideFromSearch: true})
 	guest.Get(acmeURL+"/articles").AssertPropCount("articles.data", 2).AssertDontSee("Terms")
 	guest.Get(acmeURL+"/").AssertPropCount("latest_articles", 2).AssertDontSee("Terms").AssertDontSee("Unfinished")
 	guest.Get(acmeURL+"/articles/"+id(terms.ID)).AssertOK().AssertTitle("Terms of use · Acme").
@@ -138,7 +138,7 @@ func TestWorkspacesPublishApart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return create(t, ctx, &articles.Article{UserID: author.ID, Title: title, Published: true})
+		return create(t, ctx, &articles.Article{UserID: &author.ID, Title: title, Published: true})
 	}
 	ours := publish(acme, "Acme news", map[string]string{
 		settings.KeySiteName: "Acme", settings.KeySiteDescription: "All about Acme.",

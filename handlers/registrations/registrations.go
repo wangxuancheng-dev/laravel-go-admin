@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -86,11 +87,11 @@ func Store(r *web.Request) *web.Response {
 	if tenancy.Enabled(r) && tenancy.ScopeOf(r) == module.Tenant && form.Invite != "" {
 		ok, inviteErr := consumeInvite(r, form.Invite)
 		if inviteErr != nil {
-			_ = actions.ForceDeleteUser(r, &user)
+			_ = model.Delete(r, &user)
 			return web.Fail(inviteErr)
 		}
 		if !ok && needInvite {
-			_ = actions.ForceDeleteUser(r, &user)
+			_ = model.Delete(r, &user)
 			return i18n.Invalid(r, "invite", "A valid invite is required.")
 		}
 	}

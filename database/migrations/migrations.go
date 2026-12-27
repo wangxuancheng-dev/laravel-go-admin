@@ -7,6 +7,7 @@ import (
 )
 
 var tenant = []db.Migration{
+	{Name: "0001_01_01_000000_create_departments_table", Run: createDepartmentsTable},
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
 	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
@@ -26,10 +27,9 @@ var tenant = []db.Migration{
 	{Name: "2026_12_01_001400_create_exports_table", Run: createExportsTable},
 	{Name: "2026_12_01_001500_create_import_jobs_table", Run: createImportJobsTable},
 	{Name: "2026_12_01_001600_create_ip_allowlist_entries_table", Run: createIPAllowlistEntriesTable},
-	{Name: "2026_12_07_150000_create_departments_table", Run: createDepartmentsTable},
 	{Name: "2026_12_08_160000_create_tenant_identity_table", Run: createTenantIdentityTable},
-	{Name: "2026_12_14_120000_create_user_sessions_table", Run: createUserSessionsTable},
-	{Name: "2026_12_14_140000_create_known_devices_table", Run: createKnownDevicesTable},
+	{Name: "2026_12_14_120000_create_known_devices_table", Run: createKnownDevicesTable},
+	{Name: "2026_12_14_140000_create_user_sessions_table", Run: createUserSessionsTable},
 }
 
 var platform = []db.Migration{

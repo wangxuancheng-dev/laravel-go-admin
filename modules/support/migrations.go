@@ -130,5 +130,6 @@ func createBlocksTable(ctx context.Context) error {
 
 		table.Index("visitor_ip")
 		table.Index("requester_id")
+		table.Index("user_id")
 	})
 }

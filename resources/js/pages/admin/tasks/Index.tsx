@@ -18,7 +18,7 @@ import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator, SharedProps } from '@/types';
 type Task = {
     id: number;
-    user_id: number;
+    user_id: number | null;
     title: string;
     description?: string | null;
     status: string;

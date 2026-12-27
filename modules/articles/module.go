@@ -103,7 +103,7 @@ func demo(ctx context.Context) error {
 
 	body := "Welcome to Laravel Go Admin. This is a sample article."
 	return model.Create(ctx, &Article{
-		UserID:    author.ID,
+		UserID:    &author.ID,
 		Title:     "Hello Laravel Go Admin",
 		Body:      &body,
 		Published: true,

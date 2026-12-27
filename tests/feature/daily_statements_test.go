@@ -50,6 +50,9 @@ func yesterdayInBeijing(offset int) string {
 func addDailyAccount(t *testing.T, ctx context.Context, account string) {
 	t.Helper()
 	// The demo data's Alipay credential would send the test to Alipay.
+	if _, err := db.Table("payment_products").WhereEq("provider", "alipay").Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Table("payment_credentials").WhereEq("provider", "alipay").Delete(ctx); err != nil {
 		t.Fatal(err)
 	}

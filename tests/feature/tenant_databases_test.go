@@ -331,7 +331,7 @@ func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, br
 	}
 	var ids []int64
 	for _, alt := range []string{"", "Summer beach", ""} {
-		file := media.MediaFile{UserID: owner.ID, Name: "image.png", Alt: alt, Path: "media/x.png", Mime: "image/png", Size: 1}
+		file := media.MediaFile{UserID: &owner.ID, Name: "image.png", Alt: alt, Path: "media/x.png", Mime: "image/png", Size: 1}
 		if err := model.Create(acme, &file); err != nil {
 			t.Fatal(err)
 		}
@@ -366,7 +366,7 @@ func searchesMediaIn(t *testing.T, ctx context.Context, tenant models.Tenant, br
 		}
 	}
 	for _, title := range []string{"Weekly Update", "weekly_notes", "Story"} {
-		if err := model.Create(acme, &articles.Article{UserID: owner.ID, Title: title}); err != nil {
+		if err := model.Create(acme, &articles.Article{UserID: &owner.ID, Title: title}); err != nil {
 			t.Fatal(err)
 		}
 	}

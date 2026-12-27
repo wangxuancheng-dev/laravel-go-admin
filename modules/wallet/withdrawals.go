@@ -436,15 +436,15 @@ func createWithdrawalRequestsTable(ctx context.Context) error {
 		table.BigInteger("scale").Default(1)
 		table.BigInteger("amount")
 		table.String("note").Length(500).Default("")
-		table.String("reference").Default("")
+		table.Text("reference") // encrypted
 		table.BigInteger("proof_media_id").Nullable()
 		table.BigInteger("payout_account_id").Nullable()
 		table.String("bank_code").Default("")
 		table.String("account_name").Default("")
-		table.String("account_no").Default("")
+		table.Text("account_no") // encrypted
 		table.String("address").Default("")
 		table.String("status")
-		table.BigInteger("payout_id").Nullable()
+		table.ForeignID("payout_id").Nullable().Constrained().RestrictOnDelete()
 		table.String("requester").Default("")
 		table.String("review_note").Length(500).Default("")
 		table.String("reviewed_by").Default("")

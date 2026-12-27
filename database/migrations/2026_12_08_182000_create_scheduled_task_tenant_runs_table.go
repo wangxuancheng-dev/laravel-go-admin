@@ -9,7 +9,7 @@ import (
 func createScheduledTaskTenantRunsTable(ctx context.Context) error {
 	return schema.Create(ctx, "scheduled_task_tenant_runs", func(table *schema.Blueprint) {
 		table.ID()
-		table.BigInteger("run_id").Nullable().Index()
+		table.ForeignID("run_id").Nullable().References("scheduled_task_runs").CascadeOnDelete()
 		table.String("task_name")
 		table.BigInteger("tenant_id").Index()
 		table.String("tenant_code")
@@ -21,6 +21,7 @@ func createScheduledTaskTenantRunsTable(ctx context.Context) error {
 		table.Text("output").Nullable()
 		table.Timestamps()
 
+		table.Index("run_id")
 		table.Index("task_name", "id")
 		table.Index("task_name", "tenant_code")
 	})

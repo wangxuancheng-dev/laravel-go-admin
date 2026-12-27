@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.laravel.com/date"
+	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -122,18 +122,14 @@ func TestReceivingAccountsAreEncryptedAtRest(t *testing.T) {
 	t.Parallel()
 	client, _ := tests.Seeded(t, "admin@example.com", tests.TenancyOn, tests.TenantStorage(t))
 	ctx := client.Context()
-	id, err := db.Table("wallet_withdrawal_requests").InsertGetID(ctx, db.Values{
-		"tenant_id": 1, "tenant_code": "acme", "currency": "CNY", "amount": 10, "status": wallet.WithdrawalPending,
-		"account_no": "970436", "reference": "Bank · 970436", "created_at": date.Now(ctx), "updated_at": date.Now(ctx),
-	})
-	if err != nil {
+	row := wallet.WithdrawalRequest{
+		TenantID: 1, TenantCode: "acme", Currency: "CNY", Amount: 10, Status: wallet.WithdrawalPending,
+		AccountNo: crypt.NewEncrypted("970436"), Reference: crypt.NewEncrypted("Bank · 970436"),
+	}
+	if err := model.Create(ctx, &row); err != nil {
 		t.Fatal(err)
 	}
-	for range 2 { // running again leaves encrypted values alone
-		if err := wallet.EncryptWithdrawalAccounts(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
+	id := row.ID
 	for _, column := range []string{"account_no", "reference"} {
 		stored, err := db.Table("wallet_withdrawal_requests").WhereEq("id", id).Value[string](ctx, column)
 		if err != nil || stored == "" || strings.Contains(stored, "970436") {

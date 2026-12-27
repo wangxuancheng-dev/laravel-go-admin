@@ -31,5 +31,6 @@ func createTenantAddonsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("tenant_id", "addon_id")
+		table.Index("addon_id")
 	})
 }

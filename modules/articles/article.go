@@ -11,8 +11,9 @@ import (
 )
 
 type Article struct {
-	ID        int64   `json:"id"`
-	UserID    int64   `json:"user_id"`
+	ID int64 `json:"id"`
+	// UserID is the author, nil once their account is deleted for good.
+	UserID    *int64  `json:"user_id"`
 	Title     string  `json:"title"`
 	Body      *string `json:"body"`
 	Published bool    `json:"published"`

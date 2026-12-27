@@ -26,6 +26,9 @@ func LoadProduct(ctx context.Context, id int64) (Product, Credential, Credential
 	if product.Status != ProductActive {
 		return Product{}, Credential{}, nil, fmt.Errorf("%w: product disabled", ErrProductUnavailable)
 	}
+	if cred.Status != CredentialActive {
+		return Product{}, Credential{}, nil, fmt.Errorf("%w: credential disabled", ErrProductUnavailable)
+	}
 	if module.PaymentProviderNamed(product.Provider) == nil {
 		return Product{}, Credential{}, nil, fmt.Errorf("%w: channel not installed", ErrProductUnavailable)
 	}
@@ -33,7 +36,7 @@ func LoadProduct(ctx context.Context, id int64) (Product, Credential, Credential
 }
 
 // loadAnyProduct is LoadProduct for payments already made, which must still
-// settle and refund after their product is disabled.
+// settle and refund after their product or its credential is disabled.
 func loadAnyProduct(ctx context.Context, id int64) (Product, Credential, CredentialConfig, error) {
 	product, err := model.Find[Product](ctx, id)
 	if err != nil {
@@ -42,9 +45,6 @@ func loadAnyProduct(ctx context.Context, id int64) (Product, Credential, Credent
 	cred, err := model.Find[Credential](ctx, product.CredentialID)
 	if err != nil {
 		return Product{}, Credential{}, nil, err
-	}
-	if cred.Status != CredentialActive {
-		return Product{}, Credential{}, nil, fmt.Errorf("%w: credential disabled", ErrProductUnavailable)
 	}
 	cfg, err := OpenConfig(ctx, cred.Config)
 	if err != nil {

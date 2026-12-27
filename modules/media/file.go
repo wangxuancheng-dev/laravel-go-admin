@@ -21,8 +21,9 @@ const (
 )
 
 type MediaFile struct {
-	ID       int64  `json:"id"`
-	UserID   int64  `json:"user_id"`
+	ID int64 `json:"id"`
+	// UserID is the uploader, nil once their account is deleted for good.
+	UserID   *int64 `json:"user_id"`
 	FolderID *int64 `json:"folder_id"`
 	Name     string `json:"name"`
 	// Alt describes an image for readers who can't see it.
