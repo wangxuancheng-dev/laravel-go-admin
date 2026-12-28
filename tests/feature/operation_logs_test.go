@@ -49,6 +49,16 @@ func TestMutatingRequestsAreLogged(t *testing.T) {
 	}
 }
 
+func TestLargeUploadsPassThroughTheOperationLog(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com")
+
+	pdf := []byte("%PDF-1.7 " + strings.Repeat("x", 3<<20))
+	client.ActingAs(&admin).Upload("/admin/media", url.Values{"visibility": {"private"}}, webtest.File{Field: "file", Name: "large.pdf", Content: pdf}).
+		AssertRedirect("/admin/media")
+	client.AssertDatabaseHas("media_files", db.Values{"name": "large.pdf"})
+}
+
 func TestOperationLogsRedactSensitiveInput(t *testing.T) {
 	t.Parallel()
 	client, admin := seeded(t, "admin@example.com")

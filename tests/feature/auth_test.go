@@ -239,6 +239,19 @@ func TestTheMaximumSignInAgeIsBounded(t *testing.T) {
 	}
 }
 
+func TestLoginFollowsALooserLockoutPolicy(t *testing.T) {
+	t.Parallel()
+	client, _ := seeded(t, "admin@example.com")
+	if err := settings.Put(client.Context(), loginsec.KeyLockoutAttempts, "7"); err != nil {
+		t.Fatal(err)
+	}
+	guess := map[string]any{"email": "admin@example.com", "password": "wrong-guess"}
+	for range 7 {
+		client.PostJSON("/login", guess).AssertInvalidMessage("email", "These credentials do not match our records.")
+	}
+	client.PostJSON("/login", guess).AssertInvalidMessage("email", "Too many login attempts. Please try again later.")
+}
+
 func TestPermissionMiddlewareDeniesArticlesWithoutPermission(t *testing.T) {
 	t.Parallel()
 	client := tests.New(t)

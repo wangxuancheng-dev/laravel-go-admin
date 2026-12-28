@@ -117,7 +117,7 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 
 ### 反向代理
 
-在 nginx / Caddy / ALB / Ingress 终止 TLS。将 `APP_URL` 设为对外 HTTPS 源，`TRUSTED_PROXIES` 设为代理网段（本应用在 `bootstrap/app.go` 里映射到 `m.Proxies`），这样 `r.IP()`、Secure Cookie、白名单与限流才能看到真实客户端。
+在 nginx / Caddy / ALB / Ingress 终止 TLS。将 `APP_URL` 设为对外 HTTPS 源，`TRUSTED_PROXIES` 设为代理网段（本应用在 `bootstrap/app.go` 里映射到 `m.TrustedProxies`），这样 `r.IP()`、Secure Cookie、白名单与限流才能看到真实客户端。
 
 - 后台和访客分用域名、在 CDN 上给后台加 IP 白名单：见 [tenancy.md](tenancy.md#后台与访客分用域名)。
 - 除非控制台必须共享 Cookie，否则保持 `SESSION_DOMAIN` 为空。

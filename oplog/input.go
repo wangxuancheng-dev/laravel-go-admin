@@ -34,7 +34,15 @@ const maxLoggedInputBytes = 32 << 10 // 32 KiB
 // stashInput reads and rewinds the body before the handler so multipart
 // ParseInput can still consume it, and stores a redacted, size-capped copy.
 func stashInput(r *web.Request) *web.Request {
+	limits := r.Limits()
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType == "multipart/form-data" {
+		// Reading the body directly is held to Limits.Body, below what an upload may be.
+		upload := limits
+		upload.Body = limits.Uploads
+		r.SetLimits(upload)
+	}
 	input := captureInput(r)
+	r.SetLimits(limits)
 	if len(input) == 0 {
 		return r
 	}

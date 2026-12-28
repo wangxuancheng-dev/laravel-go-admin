@@ -7,6 +7,8 @@ package i18n
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -35,7 +37,31 @@ func Detect(r *web.Request) Locale {
 	if c, err := r.Cookie(CookieName); err == nil && c.Value != "" {
 		return Parse(c.Value)
 	}
-	return Parse(r.PreferredLocale())
+	return Parse(preferred(r).PreferredLocale())
+}
+
+// preferred lets every Chinese tag fall back to zh, as Parse does: the
+// framework gives zh-TW and zh-HK no zh fallback.
+func preferred(r *web.Request) *web.Request {
+	header := strings.Join(r.Header.Values("Accept-Language"), ",")
+	if slices.Contains(locales, "zh-hant") || !strings.Contains(strings.ToLower(header), "zh") {
+		return r
+	}
+	entries := strings.Split(header, ",")
+	for i, entry := range entries {
+		tag, params, weighted := strings.Cut(entry, ";")
+		tag = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(tag)), "_", "-")
+		if strings.HasPrefix(tag, "zh-") && !slices.Contains(locales, Locale(tag)) {
+			entries[i] = string(Chinese)
+			if weighted {
+				entries[i] += ";" + params
+			}
+		}
+	}
+	copied := r.WithContext(r.Context())
+	copied.Header = r.Header.Clone()
+	copied.Header.Set("Accept-Language", strings.Join(entries, ","))
+	return copied
 }
 
 // Invalid is web.Invalid with text translated (and :placeholders filled).

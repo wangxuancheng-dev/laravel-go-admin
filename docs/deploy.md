@@ -117,7 +117,7 @@ With tenancy off there is no per-tenant database — one `migrate` covers everyt
 
 ### Reverse proxy
 
-Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTPS origin and `TRUSTED_PROXIES` to the proxy network (this app maps that env into `m.Proxies` in `bootstrap/app.go`) so `r.IP()`, Secure cookies, allowlists, and rate limits see the client.
+Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTPS origin and `TRUSTED_PROXIES` to the proxy network (this app maps that env into `m.TrustedProxies` in `bootstrap/app.go`) so `r.IP()`, Secure cookies, allowlists, and rate limits see the client.
 
 - Separate domains for staff and visitors, with an IP allowlist at the CDN: [tenancy.md](tenancy.md#one-domain-for-staff-another-for-visitors).
 - Keep `SESSION_DOMAIN` empty unless consoles must share cookies.

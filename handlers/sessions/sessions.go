@@ -77,7 +77,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
+	// The framework's own counter is shared by every tenant; throttle above is the one that applies.
+	if err := auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerSecond(1_000_000)); err != nil {
 		throttle.Failed(r)
 		seclog.FromRequest(r, models.SecLoginFailed, nil, form.Email, map[string]any{"reason": "credentials"})
 		return web.Fail(err)

@@ -118,7 +118,6 @@ func Options() laravel.Options {
 	packages := module.Packages()
 
 	// Captured in Configure (which sees .env / test Env) before Middleware runs.
-	// os.Getenv alone misses .env until App.Run exports it — too late for Proxies.
 	var trustedProxies []string
 
 	return laravel.Options{
@@ -161,7 +160,7 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Behind nginx/ALB: TRUSTED_PROXIES so r.IP() and HTTPS cookies use
 			// X-Forwarded-* from those peers only (comma-separated CIDRs, or *).
-			m.Proxies = trustedProxies
+			m.TrustedProxies = trustedProxies
 			for i, mw := range m.Global {
 				if _, ok := mw.(middleware.TrustHosts); ok {
 					m.Global[i] = tenancy.TrustHosts{}

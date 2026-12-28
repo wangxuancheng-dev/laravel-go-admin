@@ -101,6 +101,7 @@ func TestVisitorsReadPublishedArticles(t *testing.T) {
 	}
 	client.NewBrowser().Get(acmeURL+"/articles").AssertProp("locale", "zh").AssertTitle("文章 · Acme")
 	client.NewBrowser().WithHeader("Accept-Language", "en").Get(acmeURL+"/articles").AssertProp("locale", "en")
+	client.NewBrowser().WithHeader("Accept-Language", "zh-TW,en;q=0.8").Get(acmeURL+"/articles").AssertProp("locale", "zh")
 	guest.Get(platformURL + "/sitemap.xml").AssertNotFound()
 	guest.Get(platformURL + "/robots.txt").AssertOK().AssertDontSee("Sitemap")
 
