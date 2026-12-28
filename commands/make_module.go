@@ -32,7 +32,7 @@ type MakeModule struct {
 
 func (*MakeModule) Name() string { return "make:module" }
 func (*MakeModule) Description() string {
-	return "Scaffold a tenant module (list, form, CSV, API, migration, translations, feature test)"
+	return "Scaffold a tenant module (list, form, CSV, documented API, migration, translations, feature test)"
 }
 
 func (m *MakeModule) Flags(flags *flag.FlagSet) {
@@ -57,6 +57,7 @@ func (m *MakeModule) Run(ctx context.Context, c *console.Console) error {
 	for _, file := range made.files {
 		c.Info("Created " + filepath.ToSlash(file))
 	}
+	c.Info("Documented its API in " + filepath.ToSlash(openAPIFile))
 	if changed, err := editBootstrap(".", func(src string) (string, error) {
 		return addModule(src, made.pkg)
 	}); err != nil {
@@ -147,6 +148,11 @@ func scaffoldModule(rawName, zh, fieldSpec string) (scaffolded, error) {
 		}
 	}
 
+	documented, err := documentModule(data)
+	if err != nil {
+		return scaffolded{}, err
+	}
+
 	made := scaffolded{pkg: pkg}
 	for _, file := range []struct{ stub, path string }{
 		{"module.go", filepath.Join(dir, "module.go")},
@@ -165,8 +171,43 @@ func scaffoldModule(rawName, zh, fieldSpec string) (scaffolded, error) {
 		}
 		made.files = append(made.files, file.path)
 	}
+	if err := os.WriteFile(openAPIFile, documented, 0o644); err != nil {
+		return made, err
+	}
 	err = made.translate(data, zh)
 	return made, err
+}
+
+var openAPIFile = filepath.Join("handlers", "openapi", "openapi.yaml")
+
+// documentModule returns the OpenAPI document with the module's operations
+// and schemas added.
+func documentModule(data moduleStub) ([]byte, error) {
+	src, err := os.ReadFile(openAPIFile)
+	if err != nil {
+		return nil, err
+	}
+	doc := string(src)
+	for _, taken := range []string{"    /" + data.Package, "        " + data.Type, "        " + data.Type + "Page", "        " + data.Type + "Input"} {
+		if strings.Contains(doc, "\n"+taken+":") {
+			return nil, fmt.Errorf("%s already documents %s", filepath.ToSlash(openAPIFile), strings.TrimSpace(taken))
+		}
+	}
+	for _, part := range []struct{ stub, before string }{
+		{"openapi_paths.yaml", "\ncomponents:"},
+		{"openapi_schemas.yaml", "\n    securitySchemes:"},
+	} {
+		added, err := renderStub(part.stub, data)
+		if err != nil {
+			return nil, err
+		}
+		at := strings.Index(doc, part.before)
+		if at < 0 {
+			return nil, fmt.Errorf("%s has no %q line", filepath.ToSlash(openAPIFile), strings.TrimSpace(part.before))
+		}
+		doc = doc[:at+1] + string(added) + doc[at+1:]
+	}
+	return []byte(doc), nil
 }
 
 // translate writes the module's Chinese: page copy beside its Go code and
@@ -272,16 +313,21 @@ func exportIdent(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-func writeStub(stub, path string, data moduleStub) error {
+func renderStub(stub string, data moduleStub) ([]byte, error) {
 	tpl, err := template.ParseFS(moduleStubs, "stubs/module/"+stub+".tmpl")
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	err = tpl.Execute(&out, data)
+	return out.Bytes(), err
+}
+
+func writeStub(stub, path string, data moduleStub) error {
+	src, err := renderStub(stub, data)
 	if err != nil {
 		return err
 	}
-	var out bytes.Buffer
-	if err := tpl.Execute(&out, data); err != nil {
-		return err
-	}
-	src := out.Bytes()
 	if strings.HasSuffix(path, ".go") {
 		if src, err = format.Source(src); err != nil {
 			return fmt.Errorf("%s: %w", stub, err)

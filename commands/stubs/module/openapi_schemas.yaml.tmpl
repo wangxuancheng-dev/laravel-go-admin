@@ -1,0 +1,22 @@
+        {{.Type}}:
+            type: object
+            properties:
+                id: { type: integer }
+{{- range .Fields}}
+                {{.Name}}: {{.OpenAPI}}
+{{- end}}
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        {{.Type}}Page:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/{{.Type}}' } }
+        {{.Type}}Input:
+            type: object
+            required: [{{.First.Name}}{{range .Rest}}{{if eq .Kind "enum"}}, {{.Name}}{{end}}{{end}}]
+            properties:
+{{- range .Fields}}
+                {{.Name}}: {{.OpenAPI}}
+{{- end}}

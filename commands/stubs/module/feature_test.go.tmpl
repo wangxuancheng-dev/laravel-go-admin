@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -75,4 +76,20 @@ func Test{{.Type}}OptionalFieldsMayBeBlank(t *testing.T) {
 		"{{.Name}}": {{if eq .Kind "bool"}}false{{else if eq .Kind "enum"}}"{{.Sample}}"{{else}}""{{end}},
 {{- end}}
 	}).AssertRedirect("/admin/{{.Package}}")
+}
+
+// Adds the module to TestOpenAPIMatchesTheAPI.
+func init() {
+	moduleContracts = append(moduleContracts, func(c *contract, api *laraveltest.Client) {
+		input := map[string]any{
+{{- range .Fields}}
+			"{{.Name}}": {{.SampleJSON}},
+{{- end}}
+		}
+		id := c.create(api, "/{{.Package}}", {{.Package}}.Form{}, input)
+		c.get(api, "/{{.Package}}", {{.Package}}.Filter{})
+		c.show(api, "/{{.Package}}/{{.Param}}", id)
+		c.update(api, "/{{.Package}}/{{.Param}}", id, {{.Package}}.Form{}, input)
+		c.destroy(api, "/{{.Package}}/{{.Param}}", id)
+	})
 }

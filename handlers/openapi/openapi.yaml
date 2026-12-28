@@ -34,7 +34,21 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Token' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        { type: array, items: { $ref: '#/components/schemas/Token' } },
+                                                },
+                                        },
+                                },
+                        }
     /tokens/current:
         delete:
             summary: Revoke the current token
@@ -84,7 +98,24 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/Notification' },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
     /notifications/{notification}/read:
         post:
             summary: Mark one notification read
@@ -121,7 +152,18 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Role' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                { data: { type: array, items: { $ref: '#/components/schemas/Role' } } },
+                                        },
+                                },
+                        }
     /roles/{role}:
         get:
             summary: Show role
@@ -137,7 +179,27 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Client' } }, scopes: { type: array, description: Every scope a key may be limited to, items: { type: string } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        { type: array, items: { $ref: '#/components/schemas/Client' } },
+                                                    scopes:
+                                                        {
+                                                            type: array,
+                                                            description: Every scope a key may be limited to,
+                                                            items: { type: string },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
         post:
             summary: Create API client
             requestBody:
@@ -158,7 +220,17 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { id: { type: integer }, allowed_ips: { type: string } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties: { id: { type: integer }, allowed_ips: { type: string } },
+                                        },
+                                },
+                        }
         delete:
             summary: Revoke API client
             parameters:
@@ -169,12 +241,35 @@ paths:
         get:
             summary: List webhook endpoints
             parameters:
-                - { in: query, name: status, schema: { type: string, enum: [success, failed] }, description: 'Keeps deliveries with this result' }
+                - {
+                      in: query,
+                      name: status,
+                      schema: { type: string, enum: [success, failed] },
+                      description: 'Keeps deliveries with this result',
+                  }
                 - $ref: '#/components/parameters/Cursor'
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Webhook' } }, deliveries: { $ref: '#/components/schemas/WebhookDeliveryPage' } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/Webhook' },
+                                                        },
+                                                    deliveries: { $ref: '#/components/schemas/WebhookDeliveryPage' },
+                                                },
+                                        },
+                                },
+                        }
         post:
             summary: Create webhook endpoint
             requestBody:
@@ -295,7 +390,32 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { days: { type: array, items: { type: object, properties: { day: { type: string, format: date }, api: { type: integer } } } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    days:
+                                                        {
+                                                            type: array,
+                                                            items:
+                                                                {
+                                                                    type: object,
+                                                                    properties:
+                                                                        {
+                                                                            day: { type: string, format: date },
+                                                                            api: { type: integer },
+                                                                        },
+                                                                },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
     /settings:
         get:
             summary: Workspace settings
@@ -339,7 +459,11 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DictionaryItem' } } } }
+                    content:
+                        {
+                            application/json:
+                                { schema: { type: array, items: { $ref: '#/components/schemas/DictionaryItem' } } },
+                        }
     /articles:
         get:
             summary: List articles
@@ -391,7 +515,24 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/ArticleCategory' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/ArticleCategory' },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
     /tasks:
         get:
             summary: List tasks
@@ -444,8 +585,13 @@ paths:
                 - { in: query, name: kind, schema: { type: string } }
                 - { in: query, name: source, schema: { type: string } }
                 - { in: query, name: used, schema: { type: string } }
-                - { in: query, name: folder, schema: { type: string }, description: 'A folder id, or none for files in no folder' }
-                - { in: query, name: mine, schema: { type: boolean }, description: 'Only the caller''s uploads' }
+                - {
+                      in: query,
+                      name: folder,
+                      schema: { type: string },
+                      description: 'A folder id, or none for files in no folder',
+                  }
+                - { in: query, name: mine, schema: { type: boolean }, description: "Only the caller's uploads" }
                 - { in: query, name: ids, schema: { type: string }, description: 'Comma-separated file ids' }
                 - $ref: '#/components/parameters/Cursor'
             responses:
@@ -521,7 +667,24 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MediaFolder' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/MediaFolder' },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
     /members:
         get:
             summary: List members
@@ -699,7 +862,7 @@ components:
                 id: { type: integer }
                 parent_id: { type: integer, nullable: true }
                 name: { type: string }
-                path: { type: string, description: "Ids from the root down, such as /1/4/" }
+                path: { type: string, description: 'Ids from the root down, such as /1/4/' }
                 position: { type: integer }
                 created_at: { type: string, format: date-time }
                 updated_at: { type: string, format: date-time }
@@ -714,7 +877,13 @@ components:
                 last_used_at: { type: string, format: date-time, nullable: true }
                 created_at: { type: string, format: date-time }
                 updated_at: { type: string, format: date-time }
-                last_denied: { type: object, nullable: true, description: The latest refused address, properties: { ip: { type: string }, at: { type: string, format: date-time } } }
+                last_denied:
+                    {
+                        type: object,
+                        nullable: true,
+                        description: The latest refused address,
+                        properties: { ip: { type: string }, at: { type: string, format: date-time } },
+                    }
         ClientInput:
             type: object
             required: [name]
@@ -828,7 +997,7 @@ components:
                 default_locale: { type: string }
                 logo_media_id: { type: string, description: A media file id; empty when there is no logo }
                 brand_color: { type: string }
-                search_indexing: { type: string, enum: ["0", "1"] }
+                search_indexing: { type: string, enum: ['0', '1'] }
         SettingsInput:
             type: object
             required: [site_name, default_timezone, default_locale]
@@ -907,9 +1076,15 @@ components:
             required: [title]
             properties:
                 title: { type: string }
-                body: { type: string, description: "Markdown; library images as media:{id}" }
+                body: { type: string, description: 'Markdown; library images as media:{id}' }
                 published: { type: boolean }
-                published_at: { type: string, format: date-time, nullable: true, description: "Null keeps the current date, or takes the moment of first publishing" }
+                published_at:
+                    {
+                        type: string,
+                        format: date-time,
+                        nullable: true,
+                        description: 'Null keeps the current date, or takes the moment of first publishing',
+                    }
                 category_id: { type: integer, nullable: true }
                 watermark_images: { type: boolean }
                 seo_title: { type: string }
@@ -971,7 +1146,7 @@ components:
                 user: { $ref: '#/components/schemas/User' }
                 usages_count: { type: integer, description: Only in the file list }
                 url: { type: string }
-                ref: { type: string, description: "What a Markdown body refers to the file by, such as media:12" }
+                ref: { type: string, description: 'What a Markdown body refers to the file by, such as media:12' }
                 in_use: { type: boolean }
                 usage_count: { type: integer }
                 usages: { type: array, items: { $ref: '#/components/schemas/MediaUsage' } }

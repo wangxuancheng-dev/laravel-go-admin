@@ -108,7 +108,7 @@ go run . make:module --name=assets --zh=资产 --fields "name:string:名称,pric
 
 1. 命令已在 `bootstrap/app.go` 注册——通常只需这一行 `Register`。任务、cron、CSRF 例外、开放 Webhook、访客会话与共享属性放在 `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share`——不要再改 `Middleware`、`share`、`jobs.All`、`commands/schedule.go` 或 `routes/web.go`。它声明的套餐特性与限制在所有套餐上从默认值开始，即使平台已保存权益矩阵；在那里修改。
 2. 运行 `laravel migrate`（或 `go run . migrate`）；既有租户在平台控制台用**运行迁移**拾取表与权限。
-3. JSON 路由已在 `apiRoutes`；客户端需按名申请时声明 `APIScopes`。
+3. JSON 路由已在 `apiRoutes`，写入了 `handlers/openapi/openapi.yaml`，并由模块的测试文件（`moduleContracts`）与文档比对：改字段、筛选或路由时两处一起改，否则 `TestOpenAPIMatchesTheAPI` 失败；客户端需按名申请时声明 `APIScopes`。
 4. 英文 UI 字符串用键（中文在 `modules/<name>/zh.json`）；在生成的特性测试里补上模块自己的规则。新语言在 `locales/catalog.ts` 注册一次。
 
 或参照 `modules/articles` / `modules/tasks` 手写包。

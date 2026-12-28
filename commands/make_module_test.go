@@ -44,7 +44,7 @@ func TestScaffoldedModuleBuildsAndPassesItsTests(t *testing.T) {
 	}
 	replace := map[string]string{}
 	err = filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
-		if err == nil && strings.HasSuffix(path, ".go") {
+		if err == nil && (strings.HasSuffix(path, ".go") || path == openAPIFile) {
 			replace[filepath.Join(root, path)] = filepath.Join(here, path)
 		}
 		return err
@@ -60,10 +60,10 @@ func TestScaffoldedModuleBuildsAndPassesItsTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmd := exec.Command("go", "test", "-v", "-vet=off", "-overlay", filepath.Join(here, "overlay.json"), "-run", "^TestTeamasset", "./tests/feature")
+	cmd := exec.Command("go", "test", "-v", "-vet=off", "-overlay", filepath.Join(here, "overlay.json"), "-run", "^(TestTeamasset.*|TestOpenAPIMatchesTheAPI)$", "./tests/feature")
 	cmd.Dir = root
 	out, err := cmd.CombinedOutput()
-	if err != nil || strings.Count(string(out), "--- PASS: TestTeamasset") != 3 {
+	if err != nil || strings.Count(string(out), "--- PASS: Test") != 4 {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
@@ -113,6 +113,9 @@ func TestScaffoldRefusesBadInput(t *testing.T) {
 			t.Errorf("name %q accepted", name)
 		}
 	}
+	if _, err := scaffoldModule("tasks", "", defaultModuleFields); err == nil {
+		t.Error("a module took names the API document already has")
+	}
 	if _, err := scaffoldModule("notes", "", defaultModuleFields); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +133,7 @@ func chdirScaffold(t *testing.T) string {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for _, path := range []string{"bootstrap/app.go", "lang/zh.json", "resources/js/lib/locales/zh.json"} {
+	for _, path := range []string{"bootstrap/app.go", "lang/zh.json", "resources/js/lib/locales/zh.json", "handlers/openapi/openapi.yaml"} {
 		to := filepath.Join(dir, path)
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			t.Fatal(err)

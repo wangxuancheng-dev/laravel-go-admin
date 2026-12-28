@@ -166,6 +166,28 @@ func (f moduleField) TSType() string {
 	return "string"
 }
 
+// OpenAPI is the field's schema in the API document. Option values are quoted
+// because YAML reads some words, such as true, as other types.
+func (f moduleField) OpenAPI() string {
+	switch f.Kind {
+	case "int":
+		return "{ type: integer }"
+	case "decimal":
+		return "{ type: string, description: A decimal number }"
+	case "bool":
+		return "{ type: boolean }"
+	case "date":
+		return "{ type: string, description: YYYY-MM-DD or empty }"
+	case "enum":
+		var values []string
+		for _, option := range f.Options {
+			values = append(values, "'"+option.Value+"'")
+		}
+		return "{ type: string, enum: [" + strings.Join(values, ", ") + "] }"
+	}
+	return "{ type: string }"
+}
+
 func (f moduleField) TSInitial() string {
 	switch f.Kind {
 	case "int", "decimal":
@@ -193,4 +215,15 @@ func (f moduleField) Sample() string {
 		return f.Options[0].Value
 	}
 	return "Sample"
+}
+
+// SampleJSON is Sample as a Go value for a JSON body.
+func (f moduleField) SampleJSON() string {
+	switch f.Kind {
+	case "int":
+		return "3"
+	case "bool":
+		return "true"
+	}
+	return strconv.Quote(f.Sample())
 }

@@ -110,7 +110,7 @@ That writes `modules/<name>/` (module with web and API routes, a sample plan lim
 1. The command registers it in `bootstrap/app.go` — that one `Register` line is the usual app.go change. Jobs, cron, CSRF exceptions, open webhooks, visitor sessions and shared props go on `Module.Jobs` / `Schedule` / `TenantSchedules` / `CSRFExcept` / `OpenWeb` / `WebMiddleware` / `Share` — not more edits in `Middleware`, `share`, `jobs.All`, `commands/schedule.go`, or `routes/web.go`.
    Plan features and limits it declares start at their defaults on every plan, even after the platform has saved the Entitlements matrix; change them there.
 2. Run `laravel migrate` (or `go run . migrate`); existing tenants pick up the table and permissions with **Run migrations** on the platform console.
-3. The JSON routes are already in `apiRoutes`; declare `APIScopes` when clients should request them by name.
+3. The JSON routes are already in `apiRoutes`, documented in `handlers/openapi/openapi.yaml` and compared with it by the module's test file (`moduleContracts`): when you change a field, a filter or a route, change both, or `TestOpenAPIMatchesTheAPI` fails; declare `APIScopes` when clients should request them by name.
 4. Add English UI strings as keys (and Chinese in `modules/<name>/zh.json`); extend the feature test with the module's own rules. New languages register once in `locales/catalog.ts`.
 
 Or create the package by hand from `modules/articles` / `modules/tasks`.

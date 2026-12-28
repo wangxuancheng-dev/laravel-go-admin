@@ -45,6 +45,10 @@ import (
 	"app/seclog"
 )
 
+// moduleContracts are the calls that modules made by make:module add from
+// their own test files.
+var moduleContracts []func(c *contract, api *laraveltest.Client)
+
 // TestOpenAPIMatchesTheAPI calls every /api/v1 operation and compares what it
 // takes and answers with handlers/openapi/openapi.yaml, field by field. A field
 // added to or dropped from a form, a query or a response fails here until the
@@ -200,6 +204,10 @@ func TestOpenAPIMatchesTheAPI(t *testing.T) {
 	c.destroy(api, "/members/{member}", memberID)
 	unused := upload("/media", []byte("plain notes")).AssertCreated().JSON[map[string]any]()["id"].(float64)
 	c.destroy(api, "/media/{mediaFile}", int64(unused))
+
+	for _, check := range moduleContracts {
+		check(c, api)
+	}
 
 	// Last: resetting the password ends every token.
 	c.required("POST /forgot-password", guest.PostJSON("/api/v1/forgot-password", map[string]any{}))

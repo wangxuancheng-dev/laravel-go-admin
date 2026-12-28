@@ -1,0 +1,48 @@
+    /{{.Package}}:
+        get:
+            summary: List {{.Title}}
+            parameters:
+                - { in: query, name: q, schema: { type: string }, description: {{.First.Label}} starts with }
+{{- range .Filters}}
+                - { in: query, name: {{.Name}}, schema: {{if eq .Kind "bool"}}{ type: string, enum: ['1', '0'] }{{else}}{{.OpenAPI}}{{end}} }
+{{- end}}
+                - $ref: '#/components/parameters/Cursor'
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}Page' } } }
+        post:
+            summary: Create {{.Title}} record
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}Input' } } }
+            responses:
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}' } } }
+    /{{.Package}}/{{.Param}}:
+        get:
+            summary: Show {{.Title}} record
+            parameters:
+                - { in: path, name: {{.Package}}, required: true, schema: { type: integer } }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}' } } }
+        put:
+            summary: Update {{.Title}} record
+            parameters:
+                - { in: path, name: {{.Package}}, required: true, schema: { type: integer } }
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}Input' } } }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/{{.Type}}' } } }
+        delete:
+            summary: Delete {{.Title}} record
+            parameters:
+                - { in: path, name: {{.Package}}, required: true, schema: { type: integer } }
+            responses:
+                '204': { description: Deleted }

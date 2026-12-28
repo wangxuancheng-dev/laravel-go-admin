@@ -23,12 +23,34 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    methods:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/PaymentMethod' },
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
     /payments/collect:
         post:
             summary: Start a payment
             parameters:
-                - { in: header, name: Idempotency-Key, schema: { type: string }, description: Repeating a request with the same key does not start a second payment }
+                - {
+                      in: header,
+                      name: Idempotency-Key,
+                      schema: { type: string },
+                      description: Repeating a request with the same key does not start a second payment,
+                  }
             requestBody:
                 required: true
                 content: { application/json: { schema: { $ref: '#/components/schemas/CollectInput' } } }
@@ -54,7 +76,14 @@ paths:
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { order: { $ref: '#/components/schemas/Order' } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        { type: object, properties: { order: { $ref: '#/components/schemas/Order' } } },
+                                },
+                        }
     /members/tokens:
         post:
             summary: Sign a member in with email and password
@@ -126,11 +155,39 @@ paths:
             security:
                 - memberToken: []
             parameters:
-                - { in: query, name: before, schema: { type: integer }, description: Keeps orders older than the one with this id }
+                - {
+                      in: query,
+                      name: before,
+                      schema: { type: integer },
+                      description: Keeps orders older than the one with this id,
+                  }
             responses:
                 '200':
                     description: OK
-                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MemberOrder' } }, next_before: { type: integer, nullable: true, description: Pass as before for the next page; null on the last } } } } }
+                    content:
+                        {
+                            application/json:
+                                {
+                                    schema:
+                                        {
+                                            type: object,
+                                            properties:
+                                                {
+                                                    data:
+                                                        {
+                                                            type: array,
+                                                            items: { $ref: '#/components/schemas/MemberOrder' },
+                                                        },
+                                                    next_before:
+                                                        {
+                                                            type: integer,
+                                                            nullable: true,
+                                                            description: Pass as before for the next page; null on the last,
+                                                        },
+                                                },
+                                        },
+                                },
+                        }
                 '403':
                     description: The member has verified neither an email nor a phone
                     content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } }
@@ -206,11 +263,22 @@ components:
         Payment:
             type: object
             properties:
-                kind: { type: string, enum: [redirect, qrcode, params], description: Which of url, qrcode and params to use }
+                kind:
+                    {
+                        type: string,
+                        enum: [redirect, qrcode, params],
+                        description: Which of url,
+                        qrcode and params to use,
+                    }
                 url: { type: string }
                 qrcode: { type: string }
                 params: { type: object, nullable: true, additionalProperties: { type: string } }
-                metadata: { type: object, additionalProperties: { type: string }, description: The metadata sent; not on a member order }
+                metadata:
+                    {
+                        type: object,
+                        additionalProperties: { type: string },
+                        description: The metadata sent; not on a member order,
+                    }
         Order:
             type: object
             properties:
