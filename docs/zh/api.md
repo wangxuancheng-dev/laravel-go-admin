@@ -33,6 +33,7 @@
 |------|------|
 | `GET /api/version` | 框架 + 应用（`VERSION` 文件）探测（无版本号） |
 | `GET /api/v1/openapi.json` | OpenAPI 3 文档（无需认证；单一来源 `handlers/openapi/openapi.yaml`） |
+| `GET /api/public/v1/openapi.json` | 访客 API 的 OpenAPI 3 文档，在租户域名上（`handlers/openapi/public.yaml`） |
 | `/api/v1/*` | 带版本的应用 API |
 
 每个 `/api/v1` 响应包含 `X-API-Version: v1` 与 `X-API-Changelog: /docs/api-changelog.md`。见 [api-changelog.md](api-changelog.md)。
@@ -100,7 +101,7 @@
 
 ## 受保护资源
 
-按资源概览。完整操作列表及参数见 `GET /api/v1/openapi.json`（`handlers/openapi/openapi.yaml`）；已注册 `/api/v1` 路由若未出现在 OpenAPI 中，特性测试会失败。
+按资源概览。完整操作列表及参数见 `GET /api/v1/openapi.json`（`handlers/openapi/openapi.yaml`）；已注册 `/api/v1` 路由若未出现在 OpenAPI 中，或文档的查询、请求体、响应字段与应用实际读取和返回的不一致，特性测试会失败（`tests/feature/openapi_contract_test.go`；新增接口要加进该测试）。
 
 | 方法 | 路径 | 权限 |
 |--------|------|------------|

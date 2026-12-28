@@ -34,7 +34,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	// Visitors' API: no token, no plan quota, outside the IP allowlist.
 	route.Prefix("/public/v1").
 		Middleware(appmw.APIVersionHeaders{}, tenancy.RequireScope{Scope: module.Tenant}, tenancy.RequirePurpose{Purpose: models.DomainPublic}, tenancy.ThrottlePerMinute(PublicPerMinute, "public-api")).
-		Group(module.MountPublicAPI)
+		Group(func(route *routing.Router) {
+			route.Get("/openapi.json", openapi.PublicJSON)
+			module.MountPublicAPI(route)
+		})
 
 	route.Prefix("/v1").Middleware(appmw.APIVersionHeaders{}, tenancy.RequirePurpose{Purpose: models.DomainConsole}, appmw.IPAllowlist{}).Group(func(route *routing.Router) {
 		route.Get("/openapi.json", openapi.JSON)

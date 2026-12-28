@@ -94,7 +94,7 @@ Shared cache keys, rate-limit keys, and storage paths are **not** automatically 
 - Operation logs are pruned daily on the platform and every tenant (see scheduled commands). Defaults: 90 days for operation logs, 365 for security logs; both are editable under Login security.
 - Security audit logs can also be queued as async CSV exports (same pattern as operation logs).
 - CSV export of operation / security logs is capped (currently 5 000 sync rows; queued operation-log exports up to 50 000) and requires `logs.view` / `security.view`.
-- Queued operation-log exports honor the same `day`/`tz` filters as the sync download.
+- Queued operation-log exports honor the same `from`/`to`/`tz` filters as the sync download.
 
 ## Reporting
 

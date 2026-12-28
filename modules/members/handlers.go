@@ -94,7 +94,6 @@ func Index(r *web.Request) *web.Response {
 	}
 	return inertia.Render("admin/members/Index", inertia.Props{
 		"items": rows.WithQueryString().Map(func(m Member) Member {
-			m.CanSignIn = m.maySignIn()
 			return m.Masked(policy)
 		}),
 		"q":      term,

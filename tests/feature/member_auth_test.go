@@ -350,8 +350,10 @@ func TestMemberAPIUpdateKeepsOwnEmail(t *testing.T) {
 	api.PutJSON("/api/v1/members/"+strconv.FormatInt(created.ID, 10), map[string]any{
 		"name": "Fran Lee", "email": "fran@members.test", "status": "active",
 	}).AssertOK().AssertJSON(map[string]any{
-		"name": "Fran Lee", "email": "fran@members.test",
+		"name": "Fran Lee", "email": "fran@members.test", "can_sign_in": true,
 	})
+	api.PostJSON("/api/v1/members", map[string]any{"name": "Gus", "status": "active"}).
+		AssertCreated().AssertJSONPath("can_sign_in", false)
 }
 
 // Two requests can both pass validation, so the database has the last word.

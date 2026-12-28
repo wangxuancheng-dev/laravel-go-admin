@@ -49,14 +49,15 @@ type Member struct {
 	ProviderID *string   `json:"-"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
-	// CanSignIn is filled for admin list props; not a column.
+	// CanSignIn is filled by Masked; not a column.
 	CanSignIn bool `json:"can_sign_in" db:"-"`
 }
 
 func (Member) TableName() string { return "members" }
 
-// Masked is m as a reader under policy may see it.
+// Masked is m as a reader under policy may see it, with CanSignIn filled.
 func (m Member) Masked(policy privacy.Policy) Member {
+	m.CanSignIn = m.maySignIn()
 	m.Phone, m.Email = policy.MaskPhone(m.Phone), policy.MaskEmail(m.Email)
 	return m
 }

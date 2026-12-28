@@ -49,6 +49,7 @@ Apps, H5 and mini programs sign members in under `/api/public/v1/members` (tenan
 |------|------|
 | `GET /api/version` | Framework + app (`VERSION` file) probe (unversioned) |
 | `GET /api/v1/openapi.json` | OpenAPI 3 document (unauthenticated; single source `handlers/openapi/openapi.yaml`) |
+| `GET /api/public/v1/openapi.json` | The same for the visitors' API, on the tenant host (`handlers/openapi/public.yaml`) |
 | `/api/v1/*` | Versioned application API |
 
 Every `/api/v1` response includes `X-API-Version: v1` and `X-API-Changelog: /docs/api-changelog.md`. See [api-changelog.md](api-changelog.md).
@@ -116,7 +117,7 @@ Limits on authenticated `/api/v1` calls (429 when exceeded), set per plan in Pla
 
 ## Protected resources
 
-An overview by resource. The complete list of operations, with their parameters, is the OpenAPI document at `GET /api/v1/openapi.json` (`handlers/openapi/openapi.yaml`); a feature test fails when a registered `/api/v1` route is missing from it.
+An overview by resource. The complete list of operations, with their parameters, is the OpenAPI document at `GET /api/v1/openapi.json` (`handlers/openapi/openapi.yaml`); feature tests fail when a registered `/api/v1` route is missing from it, or when its query, body or response fields differ from what the app reads and answers (`tests/feature/openapi_contract_test.go`; a new operation is added to that test).
 
 | Method | Path | Permission |
 |--------|------|------------|

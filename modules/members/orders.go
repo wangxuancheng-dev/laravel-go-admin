@@ -10,14 +10,14 @@ import (
 	"app/modules/payments"
 )
 
-type memberOrderForm struct {
+type OrderForm struct {
 	Source   string            `json:"source"`
 	SourceID int64             `json:"source_id"`
 	Amount   int64             `json:"amount"`
 	Metadata map[string]string `json:"metadata"`
 }
 
-func (f *memberOrderForm) Rules() validation.Rules {
+func (f *OrderForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Source, rule.Required, rule.In(payments.CollectSourceLocal, payments.CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required),
@@ -40,7 +40,7 @@ func OrderStore(r *web.Request) *web.Response {
 // and how to pay, for the web page and the app API alike.
 func placeOrder(r *web.Request) (map[string]any, *web.Response) {
 	m := Current(r)
-	form, err := r.Validate[memberOrderForm]()
+	form, err := r.Validate[OrderForm]()
 	if err != nil {
 		return nil, web.Fail(err)
 	}

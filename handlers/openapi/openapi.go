@@ -11,21 +11,34 @@ import (
 //go:embed openapi.yaml
 var raw []byte
 
+//go:embed public.yaml
+var publicRaw []byte
+
 var (
-	once sync.Once
-	doc  map[string]any
-	err  error
+	document       = parsed(raw)
+	publicDocument = parsed(publicRaw)
 )
 
-func JSON(r *web.Request) *web.Response {
-	once.Do(func() {
-		err = yaml.Unmarshal(raw, &doc)
+func parsed(raw []byte) func() (map[string]any, error) {
+	return sync.OnceValues(func() (map[string]any, error) {
+		var doc map[string]any
+		err := yaml.Unmarshal(raw, &doc)
+		return doc, err
 	})
+}
+
+// JSON serves the document of the staff API, /api/v1.
+func JSON(*web.Request) *web.Response { return serve(document()) }
+
+// PublicJSON serves the document of the visitors' API, /api/public/v1.
+func PublicJSON(*web.Request) *web.Response { return serve(publicDocument()) }
+
+func serve(doc map[string]any, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(doc)
 }
 
-// Spec is the OpenAPI document as written, for tools that generate from it.
+// Spec is the staff API's document as written, for tools that generate from it.
 func Spec() []byte { return raw }

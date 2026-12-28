@@ -28,13 +28,13 @@ func issued(r *web.Request, m *Member, device string) *web.Response {
 	return web.Created(map[string]any{"token": token, "token_type": "Bearer", "member": accountView(m)})
 }
 
-type appLoginForm struct {
+type AppLoginForm struct {
 	Email      string `json:"email" transform:"lowercase"`
 	Password   string `json:"password"`
 	DeviceName string `json:"device_name"`
 }
 
-func (f *appLoginForm) Rules() validation.Rules {
+func (f *AppLoginForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email.")),
 		rule.Field(&f.Password, rule.Required.Message("Password is required.")),
@@ -44,7 +44,7 @@ func (f *appLoginForm) Rules() validation.Rules {
 
 // AppTokenStore signs a member in with email and password.
 func AppTokenStore(r *web.Request) *web.Response {
-	form, err := r.Validate[appLoginForm]()
+	form, err := r.Validate[AppLoginForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -55,14 +55,14 @@ func AppTokenStore(r *web.Request) *web.Response {
 	return issued(r, member, form.DeviceName)
 }
 
-type appRegisterForm struct {
+type AppRegisterForm struct {
 	Name       string `json:"name"`
 	Email      string `json:"email" transform:"lowercase"`
 	Password   string `json:"password"`
 	DeviceName string `json:"device_name"`
 }
 
-func (f *appRegisterForm) Rules() validation.Rules {
+func (f *AppRegisterForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required.Message("Name is required."), rule.Max(120).Message("Name must not be greater than 120 characters.")),
 		rule.Field(&f.Email, rule.Required.Message("Email is required."), rule.Email.Message("Enter a valid email."),
@@ -75,7 +75,7 @@ func (f *appRegisterForm) Rules() validation.Rules {
 // AppRegisterStore creates a member and signs them in; until they open the
 // emailed link, /me says so and orders are refused.
 func AppRegisterStore(r *web.Request) *web.Response {
-	form, err := r.Validate[appRegisterForm]()
+	form, err := r.Validate[AppRegisterForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -92,7 +92,7 @@ func AppPhoneCodeStore(r *web.Request) *web.Response {
 	if texter == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	form, err := r.Validate[phoneBindCodeForm]()
+	form, err := r.Validate[PhoneBindCodeForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -102,13 +102,13 @@ func AppPhoneCodeStore(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-type appPhoneLoginForm struct {
+type AppPhoneLoginForm struct {
 	Phone      string `json:"phone"`
 	Code       string `json:"code"`
 	DeviceName string `json:"device_name"`
 }
 
-func (f *appPhoneLoginForm) Rules() validation.Rules {
+func (f *AppPhoneLoginForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Phone, rule.Required.Message("Phone number is required."), rule.Max(32)),
 		rule.Field(&f.Code, rule.Required.Message("Enter the code we texted you."), rule.Max(12)),
@@ -122,7 +122,7 @@ func AppPhoneTokenStore(r *web.Request) *web.Response {
 	if texter == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	form, err := r.Validate[appPhoneLoginForm]()
+	form, err := r.Validate[AppPhoneLoginForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -147,17 +147,17 @@ func AppMeShow(r *web.Request) *web.Response {
 	return web.JSON(accountView(Current(r)))
 }
 
-type appProfileForm struct {
+type AppProfileForm struct {
 	Name string `json:"name"`
 }
 
-func (f *appProfileForm) Rules() validation.Rules {
+func (f *AppProfileForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Name, rule.Required.Message("Name is required."), rule.Max(120).Message("Name must not be greater than 120 characters.")))
 }
 
 func AppMeUpdate(r *web.Request) *web.Response {
 	m := Current(r)
-	form, err := r.Validate[appProfileForm]()
+	form, err := r.Validate[AppProfileForm]()
 	if err != nil {
 		return web.Fail(err)
 	}

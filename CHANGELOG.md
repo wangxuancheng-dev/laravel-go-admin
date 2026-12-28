@@ -19,7 +19,7 @@ First release in preparation; everything below is new.
 - Editable plan entitlements matrix (platform) and tenant “My plan” page
 - Social / OIDC sign-in (`GOOGLE_*` / `GITHUB_*` / `MICROSOFT_*` / `OIDC_*`)
 - Security audit logs (login/logout/2FA/passkey/impersonation) with 365-day prune, day/event/email filters, and CSV export
-- OpenAPI 3 document at `/api/v1/openapi.json` covering mounted `/api/v1` routes
+- OpenAPI 3 documents at `/api/v1/openapi.json` and, for visitors and member apps, `/api/public/v1/openapi.json`, with every request and response field; tests compare them with what the API reads and answers
 - WebAuthn passkeys (profile register + login)
 - `VERSION`, `laravel upgrade:check`, CI migrate/seed smoke, GitHub Release on `v*` tags
 - TOTP two-factor authentication with recovery codes (web challenge + API token `otp`); `AUTH_REQUIRE_TWO_FACTOR` makes it mandatory

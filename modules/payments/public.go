@@ -52,7 +52,7 @@ func PublicMethodIndex(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"methods": methods})
 }
 
-type publicCollectForm struct {
+type PublicCollectForm struct {
 	Source          string            `json:"source"`
 	SourceID        int64             `json:"source_id"`
 	Amount          int64             `json:"amount"`
@@ -61,7 +61,7 @@ type publicCollectForm struct {
 	Metadata        map[string]string `json:"metadata"`
 }
 
-func (f *publicCollectForm) Rules() validation.Rules {
+func (f *PublicCollectForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Source, rule.Required, rule.In(CollectSourceLocal, CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required),
@@ -71,7 +71,7 @@ func (f *publicCollectForm) Rules() validation.Rules {
 }
 
 func PublicCollectStore(r *web.Request) *web.Response {
-	form, err := r.Validate[publicCollectForm]()
+	form, err := r.Validate[PublicCollectForm]()
 	if err != nil {
 		return web.Fail(err)
 	}

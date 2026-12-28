@@ -54,7 +54,7 @@ func accountView(m *Member) map[string]any {
 	}
 }
 
-type ordersQuery struct {
+type OrdersQuery struct {
 	Before int64 `query:"before"`
 }
 
@@ -69,8 +69,8 @@ func OrdersIndex(r *web.Request) *web.Response {
 
 // orderPage is one page of the member's orders, newest first, and the id
 // to ask for the next (older) page with, nil on the last.
-func orderPage(r *web.Request) ([]orders.MemberOrder, *int64, ordersQuery, error) {
-	q, err := r.Query[ordersQuery]()
+func orderPage(r *web.Request) ([]orders.MemberOrder, *int64, OrdersQuery, error) {
+	q, err := r.Query[OrdersQuery]()
 	if err != nil {
 		return nil, nil, q, err
 	}

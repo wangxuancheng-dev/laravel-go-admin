@@ -206,11 +206,11 @@ func bindPurpose(memberID int64) string {
 	return "member-bind:" + strconv.FormatInt(memberID, 10)
 }
 
-type phoneBindCodeForm struct {
+type PhoneBindCodeForm struct {
 	Phone string `json:"phone"`
 }
 
-func (f *phoneBindCodeForm) Rules() validation.Rules {
+func (f *PhoneBindCodeForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Phone, rule.Required.Message("Phone number is required."), rule.Max(32)))
 }
 
@@ -221,7 +221,7 @@ func AccountPhoneCodeStore(r *web.Request) *web.Response {
 	if texter == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	form, err := r.Validate[phoneBindCodeForm]()
+	form, err := r.Validate[PhoneBindCodeForm]()
 	if err != nil {
 		return web.Fail(err)
 	}

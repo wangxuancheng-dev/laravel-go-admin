@@ -1,0 +1,287 @@
+openapi: 3.0.3
+info:
+    title: Laravel Go Admin visitors' API
+    version: '1.0.0'
+    description: |
+        JSON API under `/api/public/v1` for a workspace's visitors, members and their apps,
+        on the workspace's own host. It needs no staff credential and is limited per IP.
+        Member operations take the token of `POST /members/tokens` as `Authorization: Bearer …`.
+servers:
+    - url: /api/public/v1
+security: []
+paths:
+    /openapi.json:
+        get:
+            summary: OpenAPI document (JSON)
+            responses:
+                '200':
+                    description: OpenAPI 3 document
+                    content: { application/json: { schema: { type: object, additionalProperties: true } } }
+    /payments/methods:
+        get:
+            summary: List the payment methods a visitor can use
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } } } } } }
+    /payments/collect:
+        post:
+            summary: Start a payment
+            parameters:
+                - { in: header, name: Idempotency-Key, schema: { type: string }, description: Repeating a request with the same key does not start a second payment }
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/CollectInput' } } }
+            responses:
+                '200':
+                    description: How to pay
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } }
+    /orders:
+        post:
+            summary: Place an order and start its payment
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/OrderInput' } } }
+            responses:
+                '200':
+                    description: The order and how to pay
+                    content: { application/json: { schema: { $ref: '#/components/schemas/PlacedOrder' } } }
+    /orders/{number}:
+        get:
+            summary: Show an order's status
+            parameters:
+                - { in: path, name: number, required: true, schema: { type: string } }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { order: { $ref: '#/components/schemas/Order' } } } } }
+    /members/tokens:
+        post:
+            summary: Sign a member in with email and password
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/LoginInput' } } }
+            responses:
+                '201':
+                    description: Signed in
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedToken' } } }
+    /members/register:
+        post:
+            summary: Register a member and sign them in
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/RegisterInput' } } }
+            responses:
+                '201':
+                    description: Registered; a verification link is mailed
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedToken' } } }
+    /members/phone/code:
+        post:
+            summary: Text a sign-in code (404 without an SMS gateway)
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PhoneCodeInput' } } }
+            responses:
+                '204': { description: Sent }
+    /members/phone/tokens:
+        post:
+            summary: Sign in with a texted code; a new number creates the member
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/PhoneLoginInput' } } }
+            responses:
+                '201':
+                    description: Signed in
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedToken' } } }
+    /members/tokens/current:
+        delete:
+            summary: Sign out
+            security:
+                - memberToken: []
+            responses:
+                '204': { description: Signed out }
+    /members/me:
+        get:
+            summary: Show the signed-in member
+            security:
+                - memberToken: []
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
+        put:
+            summary: Update the member's name
+            security:
+                - memberToken: []
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ProfileInput' } } }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
+    /members/me/orders:
+        get:
+            summary: List the member's orders, newest first, 20 a page
+            security:
+                - memberToken: []
+            parameters:
+                - { in: query, name: before, schema: { type: integer }, description: Keeps orders older than the one with this id }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MemberOrder' } }, next_before: { type: integer, nullable: true, description: Pass as before for the next page; null on the last } } } } }
+                '403':
+                    description: The member has verified neither an email nor a phone
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } }
+        post:
+            summary: Place an order for the member
+            security:
+                - memberToken: []
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/OrderInput' } } }
+            responses:
+                '201':
+                    description: The order and how to pay
+                    content: { application/json: { schema: { $ref: '#/components/schemas/PlacedOrder' } } }
+                '403':
+                    description: The member has verified neither an email nor a phone
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } }
+    /members/me/orders/{number}:
+        get:
+            summary: Show one of the member's orders
+            security:
+                - memberToken: []
+            parameters:
+                - { in: path, name: number, required: true, schema: { type: string } }
+            responses:
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MemberOrder' } } }
+                '403':
+                    description: The member has verified neither an email nor a phone
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } }
+components:
+    securitySchemes:
+        memberToken:
+            type: http
+            scheme: bearer
+            description: A member's token; it lapses after 90 days unused
+    schemas:
+        Message:
+            type: object
+            properties:
+                message: { type: string }
+        PaymentMethod:
+            type: object
+            properties:
+                source: { type: string }
+                source_id: { type: integer }
+                name: { type: string }
+                direction: { type: string }
+                currency: { type: string }
+                min_amount: { type: integer, description: Whole currency units; 0 for no limit }
+                max_amount: { type: integer, description: Whole currency units; 0 for no limit }
+                provider: { type: string }
+                requires_bank: { type: boolean, description: The payment needs unified_bank_code }
+        CollectInput:
+            type: object
+            required: [source, source_id, amount]
+            properties:
+                source: { type: string, enum: [local, platform], description: From the payment method }
+                source_id: { type: integer }
+                amount: { type: integer, minimum: 1, description: Whole currency units }
+                user_id: { type: string, description: The payer's id in your system }
+                unified_bank_code: { type: string }
+                metadata: { type: object, additionalProperties: { type: string } }
+        OrderInput:
+            type: object
+            required: [source, source_id, amount]
+            properties:
+                source: { type: string, enum: [local, platform], description: From the payment method }
+                source_id: { type: integer }
+                amount: { type: integer, minimum: 1, description: Whole currency units }
+                metadata: { type: object, additionalProperties: { type: string } }
+        Payment:
+            type: object
+            properties:
+                kind: { type: string, enum: [redirect, qrcode, params], description: Which of url, qrcode and params to use }
+                url: { type: string }
+                qrcode: { type: string }
+                params: { type: object, nullable: true, additionalProperties: { type: string } }
+                metadata: { type: object, additionalProperties: { type: string }, description: The metadata sent; not on a member order }
+        Order:
+            type: object
+            properties:
+                number: { type: string }
+                status: { type: string, enum: [pending, paid, failed, cancelled] }
+                amount: { type: integer, description: 'In the unit the payment channel charges in, such as cents' }
+                currency: { type: string }
+        PlacedOrder:
+            type: object
+            properties:
+                order: { $ref: '#/components/schemas/Order' }
+                payment: { $ref: '#/components/schemas/Payment' }
+        LoginInput:
+            type: object
+            required: [email, password]
+            properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                device_name: { type: string, description: Names the token, such as the phone's model }
+        RegisterInput:
+            type: object
+            required: [name, email, password]
+            properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string }
+                device_name: { type: string, description: Names the token, such as the phone's model }
+        PhoneCodeInput:
+            type: object
+            required: [phone]
+            properties:
+                phone: { type: string }
+        PhoneLoginInput:
+            type: object
+            required: [phone, code]
+            properties:
+                phone: { type: string }
+                code: { type: string }
+                device_name: { type: string, description: Names the token, such as the phone's model }
+        ProfileInput:
+            type: object
+            required: [name]
+            properties:
+                name: { type: string }
+        IssuedToken:
+            type: object
+            properties:
+                token: { type: string }
+                token_type: { type: string }
+                member: { $ref: '#/components/schemas/Member' }
+        Member:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: string }
+                phone: { type: string }
+                email_verified: { type: boolean }
+                phone_verified: { type: boolean }
+                has_password: { type: boolean }
+                provider: { type: string, nullable: true, description: The outside account they sign in with }
+                created_at: { type: string, format: date-time }
+        MemberOrder:
+            type: object
+            properties:
+                id: { type: integer }
+                number: { type: string }
+                status: { type: string, enum: [pending, paid, failed, cancelled] }
+                amount: { type: integer, description: 'In the unit the payment channel charges in, such as cents' }
+                currency: { type: string }
+                product: { type: string }
+                paid_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+                provider: { type: string, description: The payment channel; only on a single order }

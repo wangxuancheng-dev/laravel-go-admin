@@ -13,7 +13,7 @@ import (
 	"app/modules/payments"
 )
 
-type publicOrderForm struct {
+type PublicOrderForm struct {
 	Source   string `json:"source"`
 	SourceID int64  `json:"source_id"`
 	// Amount is in whole currency units of the payment method.
@@ -21,7 +21,7 @@ type publicOrderForm struct {
 	Metadata map[string]string `json:"metadata"`
 }
 
-func (f *publicOrderForm) Rules() validation.Rules {
+func (f *PublicOrderForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Source, rule.Required, rule.In(payments.CollectSourceLocal, payments.CollectSourcePlatform)),
 		rule.Field(&f.SourceID, rule.Required, rule.Func(f.methodOK)),
@@ -30,7 +30,7 @@ func (f *publicOrderForm) Rules() validation.Rules {
 	)
 }
 
-func (f *publicOrderForm) methodOK(ctx context.Context, field validation.Field) error {
+func (f *PublicOrderForm) methodOK(ctx context.Context, field validation.Field) error {
 	if f.Source == "" {
 		return nil
 	}
@@ -53,7 +53,7 @@ func publicView(o Order) publicOrder {
 
 // PublicStore creates an order and starts its payment.
 func PublicStore(r *web.Request) *web.Response {
-	form, err := r.Validate[publicOrderForm]()
+	form, err := r.Validate[PublicOrderForm]()
 	if err != nil {
 		return web.Fail(err)
 	}

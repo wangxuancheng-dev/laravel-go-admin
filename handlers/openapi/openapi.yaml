@@ -17,35 +17,31 @@ paths:
             responses:
                 '200':
                     description: OpenAPI 3 document
+                    content: { application/json: { schema: { type: object, additionalProperties: true } } }
     /tokens:
         post:
             summary: Issue a personal access token
             security: []
             requestBody:
                 required: true
-                content:
-                    application/json:
-                        schema:
-                            type: object
-                            required: [email, password]
-                            properties:
-                                email: { type: string, format: email }
-                                password: { type: string }
-                                name: { type: string }
-                                expires_in: { type: integer, description: Seconds; 0 = never }
-                                otp: { type: string, description: Required when 2FA is enabled }
+                content: { application/json: { schema: { $ref: '#/components/schemas/TokenInput' } } }
             responses:
                 '200':
                     description: Token issued
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedToken' } } }
         get:
             summary: List personal access tokens
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Token' } } } } } }
     /tokens/current:
         delete:
             summary: Revoke the current token
             responses:
-                '204': { description: Revoked }
+                '200':
+                    description: Revoked
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } }
     /tokens/{token}:
         delete:
             summary: Revoke a personal access token by id
@@ -57,87 +53,112 @@ paths:
         post:
             summary: Send password reset link
             security: []
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ForgotPasswordInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } }
     /reset-password:
         post:
             summary: Reset password with token
             security: []
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ResetPasswordInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } }
     /me:
         get:
             summary: Current user or service account
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } }
     /notifications:
         get:
             summary: List notifications
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } } } } } }
     /notifications/{notification}/read:
         post:
             summary: Mark one notification read
             parameters:
                 - $ref: '#/components/parameters/NotificationId'
             responses:
-                '200': { description: OK }
+                '204': { description: Marked read }
     /notifications/read-all:
         post:
             summary: Mark all notifications read
             responses:
-                '200': { description: OK }
+                '204': { description: Marked read }
     /users:
         get:
             summary: List users
             parameters:
-                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/UserPage' } } }
     /users/{user}:
         get:
             summary: Show user
             parameters:
                 - $ref: '#/components/parameters/UserId'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
     /roles:
         get:
             summary: List roles
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Role' } } } } } }
     /roles/{role}:
         get:
             summary: Show role
             parameters:
                 - $ref: '#/components/parameters/RoleId'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Role' } } }
     /clients:
         get:
             summary: List API clients
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Client' } }, scopes: { type: array, description: Every scope a key may be limited to, items: { type: string } } } } } }
         post:
             summary: Create API client
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ClientInput' } } }
             responses:
-                '201': { description: Created }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedClient' } } }
     /clients/{client}:
         put:
             summary: Set the IPs an API client key may be used from
             parameters:
                 - $ref: '#/components/parameters/ClientId'
             requestBody:
-                content:
-                    application/json:
-                        schema:
-                            type: object
-                            properties:
-                                allowed_ips:
-                                    type: string
-                                    description: Comma-separated IPs or CIDR ranges; empty allows any address
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ClientIPsInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { id: { type: integer }, allowed_ips: { type: string } } } } }
         delete:
             summary: Revoke API client
             parameters:
@@ -147,12 +168,22 @@ paths:
     /webhooks:
         get:
             summary: List webhook endpoints
+            parameters:
+                - { in: query, name: status, schema: { type: string, enum: [success, failed] }, description: 'Keeps deliveries with this result' }
+                - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Webhook' } }, deliveries: { $ref: '#/components/schemas/WebhookDeliveryPage' } } } } }
         post:
             summary: Create webhook endpoint
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/WebhookInput' } } }
             responses:
-                '201': { description: Created }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/IssuedWebhook' } } }
     /webhooks/{webhook}:
         delete:
             summary: Delete webhook endpoint
@@ -168,7 +199,6 @@ paths:
                 - $ref: '#/components/parameters/Cursor'
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
-                - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
                   name: method
@@ -188,16 +218,13 @@ paths:
             responses:
                 '200':
                     description: A page of logs
-                    content:
-                        application/json:
-                            schema: { $ref: '#/components/schemas/CursorPage' }
+                    content: { application/json: { schema: { $ref: '#/components/schemas/OperationLogPage' } } }
     /operation-logs/export:
         get:
             summary: Download operation logs as CSV
             parameters:
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
-                - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
                   name: method
@@ -227,7 +254,6 @@ paths:
                 - $ref: '#/components/parameters/Cursor'
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
-                - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
                   name: event
@@ -241,16 +267,13 @@ paths:
             responses:
                 '200':
                     description: A page of logs
-                    content:
-                        application/json:
-                            schema: { $ref: '#/components/schemas/CursorPage' }
+                    content: { application/json: { schema: { $ref: '#/components/schemas/SecurityLogPage' } } }
     /security-logs/export:
         get:
             summary: Download security audit logs as CSV
             parameters:
                 - $ref: '#/components/parameters/From'
                 - $ref: '#/components/parameters/To'
-                - $ref: '#/components/parameters/Day'
                 - $ref: '#/components/parameters/Tz'
                 - in: query
                   name: event
@@ -270,36 +293,41 @@ paths:
         get:
             summary: Usage metering snapshot
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { days: { type: array, items: { type: object, properties: { day: { type: string, format: date }, api: { type: integer } } } } } } } }
     /settings:
         get:
             summary: Workspace settings
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } }
         put:
             summary: Update workspace settings
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/SettingsInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Settings' } } }
     /settings/watermark:
         get:
             summary: Media watermark settings (needs the media protection plan feature)
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Watermark' } } }
         put:
             summary: Update media watermark settings
             requestBody:
-                content:
-                    application/json:
-                        schema:
-                            type: object
-                            properties:
-                                text: { type: string }
-                                position: { type: string }
-                                opacity: { type: integer }
-                                viewer: { type: boolean, description: Stamp files shown in the viewer }
-                                logo: { type: boolean, description: Stamp the workspace logo }
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/WatermarkInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Watermark' } } }
     /dictionaries/{code}:
         get:
             summary: Dictionary items by code
@@ -309,31 +337,48 @@ paths:
                   required: true
                   schema: { type: string }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/DictionaryItem' } } } }
     /articles:
         get:
             summary: List articles
             parameters:
-                - $ref: '#/components/parameters/Page'
+                - { in: query, name: category, schema: { type: integer }, description: 'Category id' }
+                - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/ArticlePage' } } }
         post:
             summary: Create article
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ArticleInput' } } }
             responses:
-                '201': { description: Created }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } }
     /articles/{article}:
         get:
             summary: Show article
             parameters:
                 - $ref: '#/components/parameters/ArticleId'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } }
         put:
             summary: Update article
             parameters:
                 - $ref: '#/components/parameters/ArticleId'
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/ArticleInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Article' } } }
         delete:
             summary: Delete article
             parameters:
@@ -344,31 +389,47 @@ paths:
         get:
             summary: List article categories
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/ArticleCategory' } } } } } }
     /tasks:
         get:
             summary: List tasks
             parameters:
-                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/TaskPage' } } }
         post:
             summary: Create task
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/TaskInput' } } }
             responses:
-                '201': { description: Created }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
     /tasks/{task}:
         get:
             summary: Show task
             parameters:
                 - $ref: '#/components/parameters/TaskId'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
         put:
             summary: Update task
             parameters:
                 - $ref: '#/components/parameters/TaskId'
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/TaskInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
         delete:
             summary: Delete task
             parameters:
@@ -378,12 +439,31 @@ paths:
     /media:
         get:
             summary: List media files
+            parameters:
+                - { in: query, name: q, schema: { type: string } }
+                - { in: query, name: kind, schema: { type: string } }
+                - { in: query, name: source, schema: { type: string } }
+                - { in: query, name: used, schema: { type: string } }
+                - { in: query, name: folder, schema: { type: string }, description: 'A folder id, or none for files in no folder' }
+                - { in: query, name: mine, schema: { type: boolean }, description: 'Only the caller''s uploads' }
+                - { in: query, name: ids, schema: { type: string }, description: 'Comma-separated file ids' }
+                - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MediaFilePage' } } }
         post:
             summary: Upload a media file
+            requestBody:
+                required: true
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/MediaInput' } } }
             responses:
-                '201': { description: Created }
+                '200':
+                    description: The library already holds an identical file, returned with `existing`
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MediaFile' } } }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MediaFile' } } }
     /media/{mediaFile}:
         delete:
             summary: Delete media file
@@ -396,17 +476,12 @@ paths:
             parameters:
                 - $ref: '#/components/parameters/MediaFileId'
             requestBody:
-                content:
-                    application/json:
-                        schema:
-                            type: object
-                            properties:
-                                name: { type: string }
-                                alt: { type: string }
-                                folder_id: { type: integer, nullable: true }
-                                visibility: { type: string, enum: [public, private] }
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/MediaUpdateInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MediaFile' } } }
     /media/{mediaFile}/replacement:
         post:
             summary: Replace a media file's contents, keeping its id and references
@@ -414,15 +489,11 @@ paths:
                 - $ref: '#/components/parameters/MediaFileId'
             requestBody:
                 required: true
-                content:
-                    multipart/form-data:
-                        schema:
-                            type: object
-                            required: [file]
-                            properties:
-                                file: { type: string, format: binary }
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/MediaReplacementInput' } } }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MediaFile' } } }
     /media/{mediaFile}/file:
         get:
             summary: Download the original file
@@ -448,14 +519,18 @@ paths:
         get:
             summary: List media folders
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/MediaFolder' } } } } } }
     /members:
         get:
             summary: List members
             parameters:
                 - $ref: '#/components/parameters/Cursor'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/MemberPage' } } }
         post:
             summary: Create member
             requestBody:
@@ -464,14 +539,18 @@ paths:
                     application/json:
                         schema: { $ref: '#/components/schemas/MemberInput' }
             responses:
-                '201': { description: Created }
+                '201':
+                    description: Created
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
     /members/{member}:
         get:
             summary: Show member
             parameters:
                 - $ref: '#/components/parameters/MemberId'
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
         put:
             summary: Update member
             parameters:
@@ -482,7 +561,9 @@ paths:
                     application/json:
                         schema: { $ref: '#/components/schemas/MemberInput' }
             responses:
-                '200': { description: OK }
+                '200':
+                    description: OK
+                    content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
         delete:
             summary: Delete member
             parameters:
@@ -501,8 +582,478 @@ components:
                 next_page_url: { type: string, nullable: true }
                 prev_cursor: { type: string, nullable: true }
                 prev_page_url: { type: string, nullable: true }
+        Status:
+            type: object
+            properties:
+                status: { type: string }
+        TokenInput:
+            type: object
+            required: [email, password]
+            properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                name: { type: string }
+                expires_in: { type: integer, description: Seconds; 0 = never }
+                otp: { type: string, description: Required when 2FA is enabled }
+        IssuedToken:
+            type: object
+            properties:
+                token: { type: string, description: Shown once }
+                token_type: { type: string }
+                name: { type: string }
+                expires_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+        Token:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer }
+                name: { type: string }
+                last_used_at: { type: string, format: date-time, nullable: true }
+                expires_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        ForgotPasswordInput:
+            type: object
+            required: [email]
+            properties:
+                email: { type: string, format: email }
+        ResetPasswordInput:
+            type: object
+            required: [token, email, password]
+            properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string }
+                password_confirmation: { type: string }
+        Me:
+            type: object
+            description: A service key answers only `service`, `name` and `scopes`
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: string }
+                avatar: { type: string, nullable: true }
+                avatar_url: { type: string }
+                is_admin: { type: boolean }
+                permissions: { type: array, items: { type: string } }
+                scopes: { type: array, nullable: true, items: { type: string } }
+                service: { type: boolean }
+        Notification:
+            type: object
+            properties:
+                id: { type: integer }
+                type: { type: string }
+                title: { type: string }
+                body: { type: string }
+                href: { type: string, nullable: true }
+                read_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+        User:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: string }
+                avatar: { type: string, nullable: true }
+                email_verified_at: { type: string, format: date-time, nullable: true }
+                two_factor_confirmed_at: { type: string, format: date-time, nullable: true }
+                last_active_at: { type: string, format: date-time, nullable: true }
+                disabled_at: { type: string, format: date-time, description: Only when disabled }
+                department_id: { type: integer, nullable: true }
+                provider: { type: string, description: Only for accounts that sign in with an outside provider }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                deleted_at: { type: string, format: date-time, description: Only when deleted }
+                roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+                department: { $ref: '#/components/schemas/Department' }
+        UserPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/User' } }
+        Role:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                slug: { type: string }
+                description: { type: string, nullable: true }
+                data_scope: { type: string, enum: [self, department, department_tree, all] }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        Permission:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                slug: { type: string }
+                group: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        Department:
+            type: object
+            properties:
+                id: { type: integer }
+                parent_id: { type: integer, nullable: true }
+                name: { type: string }
+                path: { type: string, description: "Ids from the root down, such as /1/4/" }
+                position: { type: integer }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        Client:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true, description: Null for a service key }
+                name: { type: string }
+                scopes: { type: string }
+                allowed_ips: { type: string }
+                last_used_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                last_denied: { type: object, nullable: true, description: The latest refused address, properties: { ip: { type: string }, at: { type: string, format: date-time } } }
+        ClientInput:
+            type: object
+            required: [name]
+            properties:
+                name: { type: string }
+                scopes: { type: string, description: Comma-separated scopes; empty or * allows everything }
+                service: { type: boolean, description: Act as the workspace instead of the caller }
+                allowed_ips: { type: string, description: Comma-separated IPs or CIDR ranges; empty allows any address }
+        ClientIPsInput:
+            type: object
+            properties:
+                allowed_ips: { type: string, description: Comma-separated IPs or CIDR ranges; empty allows any address }
+        IssuedClient:
+            type: object
+            properties:
+                key: { type: string, description: Shown once }
+                id: { type: integer }
+                name: { type: string }
+                scopes: { type: string }
+                service: { type: boolean }
+                allowed_ips: { type: string }
+                created_at: { type: string, format: date-time }
+        Webhook:
+            type: object
+            properties:
+                id: { type: integer }
+                url: { type: string }
+                events: { type: string, description: Comma-separated event names or * }
+                active: { type: boolean }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        WebhookInput:
+            type: object
+            required: [url]
+            properties:
+                url: { type: string }
+                events: { type: string, description: Comma-separated event names or * }
+        IssuedWebhook:
+            type: object
+            properties:
+                id: { type: integer }
+                url: { type: string }
+                events: { type: string }
+                secret: { type: string, description: Signing secret; shown once }
+        WebhookDelivery:
+            type: object
+            properties:
+                id: { type: integer }
+                webhook_endpoint_id: { type: integer }
+                event: { type: string }
+                payload: { type: string }
+                status: { type: string, enum: [success, failed] }
+                attempt: { type: integer }
+                response_status: { type: integer, nullable: true }
+                error: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                endpoint: { $ref: '#/components/schemas/Webhook' }
+        WebhookDeliveryPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/WebhookDelivery' } }
+        OperationLog:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true }
+                method: { type: string }
+                path: { type: string }
+                ip: { type: string, nullable: true }
+                user_agent: { type: string, nullable: true }
+                status: { type: integer, description: HTTP status }
+                changes: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                user: { $ref: '#/components/schemas/User' }
+        OperationLogPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/OperationLog' } }
+        SecurityLog:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true }
+                email: { type: string, nullable: true }
+                event: { type: string }
+                ip: { type: string, nullable: true }
+                user_agent: { type: string, nullable: true }
+                meta: { type: string, nullable: true, description: JSON text }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                user: { $ref: '#/components/schemas/User' }
+        SecurityLogPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/SecurityLog' } }
+        Settings:
+            type: object
+            properties:
+                site_name: { type: string }
+                site_description: { type: string }
+                support_email: { type: string }
+                default_timezone: { type: string }
+                default_locale: { type: string }
+                logo_media_id: { type: string, description: A media file id; empty when there is no logo }
+                brand_color: { type: string }
+                search_indexing: { type: string, enum: ["0", "1"] }
+        SettingsInput:
+            type: object
+            required: [site_name, default_timezone, default_locale]
+            properties:
+                site_name: { type: string }
+                site_description: { type: string }
+                support_email: { type: string }
+                default_timezone: { type: string }
+                default_locale: { type: string }
+                logo_media_id: { type: integer, nullable: true }
+                brand_color: { type: string }
+                search_indexing: { type: boolean }
+        Watermark:
+            type: object
+            properties:
+                text: { type: string }
+                position: { type: string, enum: [bottom-right, tiled] }
+                opacity: { type: integer, minimum: 10, maximum: 90 }
+                viewer: { type: boolean, description: Stamp files shown in the viewer }
+                logo: { type: boolean, description: Stamp the workspace logo }
+        WatermarkInput:
+            type: object
+            required: [position, opacity]
+            properties:
+                text: { type: string }
+                position: { type: string, enum: [bottom-right, tiled] }
+                opacity: { type: integer, minimum: 10, maximum: 90 }
+                viewer: { type: boolean, description: Stamp files shown in the viewer }
+                logo: { type: boolean, description: Stamp the workspace logo }
+        DictionaryItem:
+            type: object
+            properties:
+                id: { type: integer }
+                dictionary_id: { type: integer }
+                label: { type: string }
+                value: { type: string }
+                sort: { type: integer }
+                enabled: { type: boolean }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+        Article:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true }
+                title: { type: string }
+                body: { type: string, nullable: true }
+                published: { type: boolean }
+                published_at: { type: string, format: date-time, nullable: true }
+                category_id: { type: integer, nullable: true }
+                watermark_images: { type: boolean }
+                seo_title: { type: string }
+                seo_description: { type: string }
+                hide_from_search: { type: boolean }
+                unlisted: { type: boolean }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                user: { $ref: '#/components/schemas/User' }
+                category: { $ref: '#/components/schemas/ArticleCategory' }
+                images: { type: array, items: { $ref: '#/components/schemas/BodyImage' } }
+        ArticlePage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Article' } }
+        BodyImage:
+            type: object
+            properties:
+                url: { type: string }
+                width: { type: integer }
+                height: { type: integer }
+                srcset: { type: string, description: Only when the image has a smaller copy }
+        ArticleInput:
+            type: object
+            required: [title]
+            properties:
+                title: { type: string }
+                body: { type: string, description: "Markdown; library images as media:{id}" }
+                published: { type: boolean }
+                published_at: { type: string, format: date-time, nullable: true, description: "Null keeps the current date, or takes the moment of first publishing" }
+                category_id: { type: integer, nullable: true }
+                watermark_images: { type: boolean }
+                seo_title: { type: string }
+                seo_description: { type: string }
+                hide_from_search: { type: boolean }
+                unlisted: { type: boolean }
+        ArticleCategory:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                position: { type: integer }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                articles_count: { type: integer, description: Only in the category list }
+        Task:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true }
+                title: { type: string }
+                description: { type: string, nullable: true }
+                status: { type: string, enum: [open, doing, done] }
+                due_at: { type: string, format: date-time, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                user: { $ref: '#/components/schemas/User' }
+        TaskPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        TaskInput:
+            type: object
+            required: [title, status]
+            properties:
+                title: { type: string }
+                description: { type: string }
+                status: { type: string, enum: [open, doing, done] }
+                due_at: { type: string, description: YYYY-MM-DD or an RFC 3339 time; empty for none }
+        MediaFile:
+            type: object
+            properties:
+                id: { type: integer }
+                user_id: { type: integer, nullable: true }
+                folder_id: { type: integer, nullable: true }
+                name: { type: string }
+                alt: { type: string }
+                mime: { type: string }
+                size: { type: integer }
+                width: { type: integer, nullable: true }
+                height: { type: integer, nullable: true }
+                source: { type: string }
+                visibility: { type: string, enum: [public, private] }
+                upload_id: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                user: { $ref: '#/components/schemas/User' }
+                usages_count: { type: integer, description: Only in the file list }
+                url: { type: string }
+                ref: { type: string, description: "What a Markdown body refers to the file by, such as media:12" }
+                in_use: { type: boolean }
+                usage_count: { type: integer }
+                usages: { type: array, items: { $ref: '#/components/schemas/MediaUsage' } }
+                thumb_url: { type: string, description: Only for images with a thumbnail }
+                medium_url: { type: string, description: Only for large images }
+                variants: { type: array, items: { $ref: '#/components/schemas/MediaVariant' } }
+                existing: { type: boolean, description: Only on an upload answered with a file already stored }
+        MediaFilePage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/MediaFile' } }
+        MediaUsage:
+            type: object
+            properties:
+                type: { type: string }
+                kind: { type: string }
+                id: { type: integer }
+                label: { type: string }
+                href: { type: string }
+        MediaVariant:
+            type: object
+            properties:
+                kind: { type: string }
+                url: { type: string }
+                created_at: { type: string, format: date-time }
+        MediaInput:
+            type: object
+            required: [file]
+            properties:
+                file: { type: string, format: binary }
+                source: { type: string }
+                alt: { type: string }
+                visibility: { type: string, enum: [public, private] }
+                folder_id: { type: integer, nullable: true }
+        MediaUpdateInput:
+            type: object
+            description: Fields left out keep their value
+            properties:
+                name: { type: string }
+                alt: { type: string }
+                folder_id: { type: integer, nullable: true }
+                visibility: { type: string, enum: [public, private] }
+        MediaReplacementInput:
+            type: object
+            required: [file]
+            properties:
+                file: { type: string, format: binary }
+        MediaFolder:
+            type: object
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                files_count: { type: integer }
+        Member:
+            type: object
+            description: '`phone` and `email` are masked where the workspace masks them'
+            properties:
+                id: { type: integer }
+                name: { type: string }
+                phone: { type: string }
+                email: { type: string }
+                note: { type: string }
+                status: { type: string, enum: [active, disabled] }
+                email_verified_at: { type: string, format: date-time, nullable: true }
+                phone_verified_at: { type: string, format: date-time, nullable: true }
+                provider: { type: string, nullable: true }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+                can_sign_in: { type: boolean, description: Active and has a way to sign in }
+        MemberPage:
+            allOf:
+                - $ref: '#/components/schemas/CursorPage'
+                - type: object
+                  properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Member' } }
         MemberInput:
             type: object
+            required: [name, status]
             properties:
                 name: { type: string }
                 phone: { type: string }
@@ -521,11 +1072,6 @@ components:
             name: cursor
             schema: { type: string }
             description: Opaque position from `next_cursor` or `prev_cursor`
-        Page:
-            in: query
-            name: page
-            schema: { type: integer, minimum: 1 }
-            description: Pages past the first 10,000 rows return the last reachable page; narrow the filters to reach older rows
         From:
             in: query
             name: from
@@ -536,11 +1082,6 @@ components:
             name: to
             schema: { type: string }
             description: Inclusive local end (YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS])
-        Day:
-            in: query
-            name: day
-            schema: { type: string, format: date }
-            description: Legacy single-day filter when from/to are empty
         Tz:
             in: query
             name: tz
