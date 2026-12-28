@@ -14,6 +14,8 @@ const (
 	NotifyAnnouncementPublished = "announcement.published"
 	// NotifyOperationFailed reaches platform operators only.
 	NotifyOperationFailed = "tenant_operation.failed"
+	// NotifyServerProblem reaches platform operators only.
+	NotifyServerProblem = "server.problem"
 )
 
 type NotificationPreference struct {

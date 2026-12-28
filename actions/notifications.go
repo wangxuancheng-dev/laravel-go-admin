@@ -100,6 +100,23 @@ func MarkAllNotificationsRead(ctx context.Context, userID int64) error {
 	return err
 }
 
+type withoutQueue struct{}
+
+// WithoutQueue makes the notices sent from ctx go out at once, so they arrive
+// even when no worker is running. The caller waits for the mail server and
+// chat services, and nothing retries a notice they refuse.
+func WithoutQueue(ctx context.Context) context.Context {
+	return context.WithValue(ctx, withoutQueue{}, true)
+}
+
+// noticeConnection is the queue connection for ctx's notices; empty is the default.
+func noticeConnection(ctx context.Context) string {
+	if ctx.Value(withoutQueue{}) != nil {
+		return "sync"
+	}
+	return ""
+}
+
 func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, inApp bool) error {
 	if !mailOn && !inApp {
 		return nil
@@ -122,7 +139,9 @@ func notify(ctx context.Context, userID int64, n notifications.Notice, mailOn, i
 		// The mailer writes in the user's saved language, or else in ctx's:
 		// the workspace's, not that of whoever caused the notice.
 		inWorkspace := i18n.WithLocale(ctx, settings.DefaultLocale(ctx))
-		errs = append(errs, mails.SenderFor(ctx).Queue(inWorkspace, &user, noticeMail(ctx, n)))
+		sender := mails.SenderFor(ctx)
+		sender.Connection = noticeConnection(ctx)
+		errs = append(errs, sender.Queue(inWorkspace, &user, noticeMail(ctx, n)))
 	}
 	if inApp {
 		errs = append(errs, notification.Send(ctx, n, &user))
@@ -215,7 +234,7 @@ func notifyGroup(ctx context.Context, channel module.GroupChannel, route any, ti
 		return
 	}
 	notice := notifications.GroupNotice{Message: channel.Message(title, body)}
-	if err := notification.Queue(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
+	if err := notification.OnConnection(noticeConnection(ctx)).Queue(ctx, notice, notification.Routes{channel.Channel: route}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }

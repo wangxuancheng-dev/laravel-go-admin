@@ -10,6 +10,7 @@ First release in preparation; everything below is new.
 - Visitors can add a workspace's site to their home screen (`/manifest.webmanifest`), under its own name and logo, from their browser's menu or a button on the home and account pages; needs HTTPS. No offline use or push yet
 - Browser titles carry the workspace's name; until a workspace sets a site name, its pages, email and image watermarks use the tenant's name instead of the app's
 - Workspace logo in tenant settings (crop on upload/library pick); login page and sidebar show it; optional logo overlay on image watermarks
+- Server monitor on the platform's Maintenance page, off by default: every web, worker and scheduler process on every server reports its state, and operators are notified when one stops, a queue has no worker or a backlog, or memory or a disk fills up
 - Data dictionaries module (CRUD + cached `GET /api/v1/dictionaries/{code}`)
 - A sign-in at its maximum age asks to sign in again, now or within 30 minutes, instead of ending at once; every sign-in method then returns to the page the user was on. `laravel login:expire` brings local sign-ins close to their end to try it
 - Login security console (password/lockout policy settings + IP allowlist middleware)

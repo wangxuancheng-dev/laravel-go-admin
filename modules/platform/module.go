@@ -14,6 +14,7 @@ import (
 	"app/handlers/platformdashboard"
 	"app/handlers/platformops"
 	"app/handlers/scheduledtasks"
+	"app/handlers/servermonitor"
 	"app/handlers/tenantbackups"
 	"app/handlers/tenantdatabases"
 	"app/handlers/tenantdomains"
@@ -31,8 +32,8 @@ import (
 var Module = module.Module{
 	Name: "platform",
 	Platform: module.Console{
-		Notifications: []string{models.NotifyOperationFailed},
-		GroupAlerts:   []string{models.NotifyOperationFailed},
+		Notifications: []string{models.NotifyOperationFailed, models.NotifyServerProblem},
+		GroupAlerts:   []string{models.NotifyOperationFailed, models.NotifyServerProblem},
 		Permissions: []module.Permission{
 			{Slug: "platform.tenants.view", Name: "View tenants", Group: "Tenants", Roles: []string{"viewer"}},
 			{Slug: "platform.tenants.manage", Name: "Manage tenants", Group: "Tenants"},
@@ -64,6 +65,7 @@ func routes(route *routing.Router) {
 
 	route.Middleware(authz.Permission{Slug: "platform.tenants.manage"}).Group(func(route *routing.Router) {
 		route.Post("/ops/self-check", platformops.SelfCheck).Name("platform.ops.self-check")
+		route.Put("/ops/servers", servermonitor.Update).Name("platform.ops.servers.update")
 		route.Post("/ops/{action}", platformops.Run).Name("platform.ops.run")
 
 		route.Get("/entitlements", entitlements.Edit).Name("platform.entitlements.edit")

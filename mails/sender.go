@@ -22,6 +22,8 @@ import (
 type Sender struct {
 	From    mail.Address
 	ReplyTo []mail.Address
+	// Connection is the queue connection Queue uses instead of the default.
+	Connection string
 }
 
 // SenderFor returns the sender of ctx's workspace. Platform email, and a
@@ -51,7 +53,7 @@ func SenderFor(ctx context.Context) Sender {
 // auth emails), to to from s. It renders the email and sets the sender on
 // it, rather than wrapping mailable, so the queued email keeps mailable's type.
 func (s Sender) Queue(ctx context.Context, to mail.Recipient, mailable mail.Mailable) error {
-	mailer := Mailer(ctx).To(to)
+	mailer := Mailer(ctx).OnConnection(s.Connection).To(to)
 	email, err := mailer.Render(ctx, mailable)
 	if err != nil {
 		return err

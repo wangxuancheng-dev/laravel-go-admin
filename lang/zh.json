@@ -960,5 +960,16 @@
     "The :provider statement of :day has differences": ":day 的 :provider 对账单有差异",
     "Couldn't match the :provider statement of :day": "无法核对 :day 的 :provider 对账单",
     "Rows to check: :n": "需核对的记录：:n 条",
-    "Open the statement to try again.": "打开对账单重试。"
+    "Open the statement to try again.": "打开对账单重试。",
+    "Server problem": "服务器异常",
+    "Server problem resolved": "服务器异常已恢复",
+    "The disk of server :host is :percent% full": "服务器 :host 的磁盘已用 :percent%",
+    "Server :host uses :percent% of its memory": "服务器 :host 的内存已用 :percent%",
+    "No web server is running": "没有在线的 Web 服务器",
+    "The scheduler isn't running, so scheduled tasks don't run": "调度器没有运行，定时任务不会执行",
+    "The queue can't be reached": "无法连接队列",
+    "No worker takes jobs from these queues: :queues": "以下队列没有在线的 Worker 处理：:queues",
+    "Jobs are piling up: :queues": "任务积压：:queues",
+    "The queue worker on server :host (:queues) stopped reporting": "服务器 :host 上的队列 Worker（:queues）已停止上报",
+    "The web process on server :host stopped reporting": "服务器 :host 上的 Web 进程已停止上报"
 }

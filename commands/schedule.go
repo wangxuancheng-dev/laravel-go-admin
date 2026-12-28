@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/schedule"
 
 	"app/actions"
+	"app/actions/servers"
 	"app/actions/tenants"
 	"app/internal/i18n"
 	"app/internal/loginsec"
@@ -105,6 +106,9 @@ func RunTask(ctx context.Context, def TaskDef, trigger string, operator *models.
 }
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
+	// Not in Tasks: every scheduler reports itself, and a run a minute isn't
+	// worth keeping in the run history.
+	s.Call("server-report", servers.ReportScheduler).EveryMinute()
 	for _, task := range Tasks() {
 		def := task
 		if def.every == nil {

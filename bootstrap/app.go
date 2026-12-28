@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/actions/servers"
 	"app/authz"
 	"app/commands"
 	"app/database/migrations"
@@ -222,7 +223,7 @@ func Options() laravel.Options {
 
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
-		Ticks:     []laravel.Tick{metrics.Tick},
+		Ticks:     append([]laravel.Tick{metrics.Tick}, servers.Ticks...),
 		Listeners: append(append(slices.Clone(listeners.All), module.Listeners()...), metrics.Listeners()...),
 		Jobs:      scopedJobs(),
 		Workflows: workflows.All,

@@ -30,8 +30,8 @@ func TestScheduleRegistersEveryTask(t *testing.T) {
 	if err := s.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(s.Tasks()), len(commands.Tasks()); got != want {
-		t.Fatalf("scheduled %d tasks, registry has %d", got, want)
+	if got, want := len(s.Tasks()), len(commands.Tasks())+1; got != want {
+		t.Fatalf("scheduled %d tasks, want %d: the registry's and the scheduler's own report", got, want)
 	}
 	if _, ok := commands.TaskByName("backup-tenants"); !ok {
 		t.Fatal("backup-tenants is not in the registry")

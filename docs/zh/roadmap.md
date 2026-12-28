@@ -98,5 +98,5 @@
 
 ## 不计划
 
-- 控制台内运维监控（CPU、内存、队列积压、DB 池）：`/metrics` 已供 Grafana 仪表盘，平台运维页有系统检查；控制台仪表盘保持产品 UI（见 [observability.md](observability.md)）
+- 控制台内的监控曲线与历史：服务器监控（维护 → 服务器）只显示当前状态；`/metrics` 已供 Grafana 仪表盘（见 [observability.md](observability.md)）
 - 在线表单、报表或仪表盘设计器：体量庞大，与代码优先的自包含模块理念冲突；客户需要时嵌入现有 BI 工具

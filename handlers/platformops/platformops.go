@@ -71,7 +71,12 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	serverView, err := serverStatus(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return inertia.Render("platform/ops/Index", inertia.Props{
+		"servers": serverView,
 		"actions": []actionDef{
 			{
 				ID:          actionCacheClear,

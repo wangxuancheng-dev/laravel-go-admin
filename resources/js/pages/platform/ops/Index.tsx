@@ -12,6 +12,8 @@ import { formatDuration, useFormatDateTime, useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
+import { ServersTab, type ServerStatus } from './ServersTab';
+
 type OpsAction = {
     id: string;
     title: string;
@@ -64,12 +66,14 @@ export default function PlatformOpsIndex({
     runs = [],
     migrations,
     self_check: selfCheck = null,
+    servers,
 }: {
     actions: OpsAction[];
     cache_store: string;
     runs?: OpsRun[];
     migrations: MigrationRow[];
     self_check?: SelfCheckReport | null;
+    servers: ServerStatus;
 }) {
     const t = useT();
     const formatDateTime = useFormatDateTime();
@@ -230,6 +234,14 @@ export default function PlatformOpsIndex({
             <Tabs value={tab} onValueChange={setTab}>
                 <TabsList>
                     <TabsTrigger value="actions">{t('Safe actions')}</TabsTrigger>
+                    <TabsTrigger value="servers" className="gap-1.5">
+                        {t('Servers')}
+                        {servers.alerts.length > 0 ? (
+                            <Badge className="border-transparent bg-red-100 px-1.5 py-0 text-[11px] text-red-800">
+                                {servers.alerts.length}
+                            </Badge>
+                        ) : null}
+                    </TabsTrigger>
                     <TabsTrigger value="checks">{t('System check')}</TabsTrigger>
                     <TabsTrigger value="runs" className="gap-1.5">
                         {t('Recent runs')}
@@ -277,6 +289,10 @@ export default function PlatformOpsIndex({
                             </div>
                         ))}
                     </div>
+                </TabsContent>
+
+                <TabsContent value="servers">
+                    <ServersTab servers={servers} />
                 </TabsContent>
 
                 <TabsContent value="checks" className="space-y-4">

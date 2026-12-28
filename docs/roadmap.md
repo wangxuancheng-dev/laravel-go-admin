@@ -98,5 +98,5 @@ Productivity:
 
 ## Not planned
 
-- In-console ops monitor (CPU, memory, queue backlog, DB pool): `/metrics` already feeds a provisioned Grafana dashboard and the platform ops page has the system check; console dashboards stay product UI (see [observability.md](observability.md))
+- Charts and history in the console: the server monitor (Maintenance → Servers) shows only the present; `/metrics` already feeds a provisioned Grafana dashboard (see [observability.md](observability.md))
 - Online form, report or dashboard designers: large, and at odds with code-first self-contained modules; embed an existing BI tool if a customer needs one

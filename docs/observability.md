@@ -245,6 +245,31 @@ server process.
 
 Outside console auth and IP allowlists. See `.env.example`.
 
+### Server monitor (without Prometheus)
+
+Platform **Maintenance → Servers** lists every process of the app on every
+server: role and queues, CPU, memory, disk, database connections, version and
+last report. It is off until an operator turns it on there; it needs tenancy,
+since it lives in the platform console. With Prometheus and Alertmanager running
+you don't need it.
+
+Each web and `queue:work` process writes its row to the platform database every
+30 seconds, and the scheduler every minute. Operators who can manage tenants,
+and the platform's group chats, hear once when a problem lasts and once when it
+is over: a web or worker process silent for 90 seconds, no web server, no
+scheduler for 3 minutes, a queue no worker takes jobs from, more than 100
+pending jobs on a queue for 5 minutes, memory 90% used for 5 minutes, or a disk
+90% full. These notices are
+sent directly rather than queued, so they arrive when no worker runs.
+
+- Give each server its own hostname (`hostname:` in Compose, else the container
+  id shows), and keep the servers' clocks in sync (NTP).
+- Identical workers on one server share a row, online while any of them runs.
+- Memory follows the container's limit (cgroup v2); CPU is the host's.
+- Servers that don't run the app (database, Redis) aren't covered, and nothing
+  can report when every server or the platform database is down: probe `/readyz`
+  from another machine too.
+
 ### Sizing
 
 Defaults target a **minimal 2C4G** host (web + `queue:work` + scheduler; Postgres
