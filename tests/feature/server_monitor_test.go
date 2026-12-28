@@ -246,3 +246,22 @@ func TestAProblemNobodyCanSeeAnymoreIsNotCalledResolved(t *testing.T) {
 	client.AssertDatabaseHas("server_alerts", db.Values{"key": "backlog"})
 	client.AssertDatabaseHas("server_alerts", db.Values{"key": "queue"})
 }
+
+func TestAProblemIsToldAsItIsNow(t *testing.T) {
+	t.Parallel()
+	client, admin, _ := monitored(t)
+	report(t, client, models.ServerWeb)
+	report(t, client, models.ServerScheduler)
+	checkServers(t, client) // the worker is yet to report
+	for range 2 {
+		client.Travel(time.Minute)
+		report(t, client, models.ServerWeb)
+		report(t, client, models.ServerScheduler)
+		report(t, client, models.ServerWorker, "slow", "default")
+		checkServers(t, client)
+	}
+	got := serverNotices(t, client, admin)
+	if len(got) != 1 || !strings.HasSuffix(got[0], "from these queues: fast, tenant") {
+		t.Fatalf("notices = %v, want only the queues without a worker now", got)
+	}
+}

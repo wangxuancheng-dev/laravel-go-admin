@@ -127,6 +127,11 @@ func Check(ctx context.Context) error {
 		for _, p := range found {
 			alert, known := open[p.key]
 			delete(open, p.key)
+			if known && alert.Problem.String() != p.text.String() {
+				// Such as other queues now, or a fuller disk.
+				_, err := db.Table("server_alerts").WhereEq("id", alert.ID).Update(ctx, db.Values{"problem": p.text})
+				errs = append(errs, err)
+			}
 			switch {
 			case !known:
 				_, err := db.Table("server_alerts").InsertOrIgnore(ctx, db.Values{"key": p.key, "problem": p.text, "started_at": now})
@@ -136,7 +141,7 @@ func Check(ctx context.Context) error {
 					Update(ctx, db.Values{"notified_at": now})
 				errs = append(errs, err)
 				if n > 0 {
-					errs = append(errs, notify(ctx, i18n.Key("Server problem"), alert.Problem))
+					errs = append(errs, notify(ctx, i18n.Key("Server problem"), p.text))
 				}
 			}
 		}

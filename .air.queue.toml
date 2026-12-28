@@ -7,7 +7,7 @@ exclude_dir = ["bootstrap/ssr", "node_modules", "public", "resources", "storage"
 delay = 300
 send_interrupt = true
 kill_delay = "20s"
-args_bin = ["queue:work", "--queue=slow,default"]
+args_bin = ["queue:work", "--queue=fast,tenant,slow,default"]
 
 [log]
 main_only = true
