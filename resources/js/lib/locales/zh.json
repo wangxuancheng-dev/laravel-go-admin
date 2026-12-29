@@ -1,4 +1,9 @@
 {
+    "Delete account": "注销账号",
+    "Your profile, sign-ins and support chats are erased for good. Past orders are kept as records, no longer linked to you.": "你的资料、登录信息和客服聊天记录将被永久删除。历史订单会作为记录保留，但不再与你关联。",
+    "Privacy policy": "隐私政策",
+    "Privacy policy URL": "隐私政策网址",
+    "Linked from every visitor page. App stores require one; an article works.": "显示在所有访客页面。应用商店要求提供，可以填一篇文章的地址。",
     "Admin": "管理后台",
     "Platform": "平台",
     "Log out": "退出登录",
@@ -1790,5 +1795,13 @@
     "since {time}": "自 {time} 起",
     "No server has reported yet.": "还没有服务器上报。",
     "The queue can't be reached.": "无法连接队列。",
-    "Failed jobs, all workspaces: {count}": "失败任务（所有工作区）：{count}"
+    "Failed jobs, all workspaces: {count}": "失败任务（所有工作区）：{count}",
+    "Member app": "会员 App",
+    "Visitors see a download button once a store has a link. Raise a build number only after that store has published it: phones with an older build are asked to update.": "填写商店链接后，访客会看到下载按钮。请在商店上架新版本后再调高构建号：使用旧版的手机会收到更新提示。",
+    "{store} link": "{store} 链接",
+    "Newest build": "最新构建号",
+    "Android in mainland China": "安卓（中国大陆）",
+    "Download the app": "下载 App",
+    "A new version of the app is available.": "App 有新版本可用。",
+    "Update": "更新"
 }

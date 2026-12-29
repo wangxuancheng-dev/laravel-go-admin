@@ -1,4 +1,5 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { House } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { OfflineNotice } from '@/components/chat-thread';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { chatLanguages, findLanguage } from '@/lib/chat-languages';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { useT } from '@/lib/i18n';
+import { useMemberApp } from '@/lib/member-app';
 import type { SharedProps } from '@/types';
 
 type Member = { name: string; email: string };
@@ -39,6 +41,20 @@ export default function Support({
     const { props } = usePage<SharedProps & { member_auth?: { member: Member | null } }>();
     const t = useT();
     const [fresh, setFresh] = useState(false);
+    const inApp = useMemberApp();
+    const actions = (
+        <>
+            {/* An app has no tab to close or browser's Back button. */}
+            {inApp ? (
+                <Button asChild variant="ghost" size="icon" aria-label={t('Home')}>
+                    <Link href="/">
+                        <House />
+                    </Link>
+                </Button>
+            ) : null}
+            <LocaleSwitcher />
+        </>
+    );
     const member = props.member_auth?.member ?? null;
     usePollWhile(conversation?.status === 'open', ['conversation'], chatPollInterval);
     const title = props.name ? `${props.name} · ${t('Support')}` : t('Support');
@@ -55,12 +71,12 @@ export default function Support({
                         path="/support"
                         title={title}
                         online={open}
-                        actions={<LocaleSwitcher />}
+                        actions={actions}
                         className={frame}
                         onNew={() => setFresh(true)}
                     />
                 ) : (
-                    <ChatWindow title={title} online={open} actions={<LocaleSwitcher />} className={frame}>
+                    <ChatWindow title={title} online={open} actions={actions} className={frame}>
                         <div className="flex-1 space-y-5 overflow-y-auto p-5">
                             {unavailable ? (
                                 <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">

@@ -114,6 +114,28 @@ type PhoneCodes struct {
 	Check func(ctx context.Context, purpose, phone, code string) (bool, error)
 }
 
+// MemberPush sends notifications to members' phones, so a feature can reach
+// them without naming the push plugin.
+type MemberPush struct {
+	// Providers are the services devices may register with.
+	Providers []string
+	// Send delivers m to one device, and does nothing when the current
+	// workspace hasn't set provider up. It returns ErrPushGone once the device
+	// takes no more notifications (the app was removed, say).
+	Send func(ctx context.Context, provider, token string, m PushMessage) error
+}
+
+// ErrPushGone reports a device token that will never work again.
+var ErrPushGone = errors.New("module: the device takes no more notifications")
+
+// PushMessage is a notification in the language its reader gets it in. Path is
+// the visitors' page tapping it opens.
+type PushMessage struct {
+	Title string
+	Body  string
+	Path  string
+}
+
 // WorkspaceMail sends a workspace's email through a server of its own.
 // handled is false when the workspace has none (or its plan doesn't allow
 // one), and the platform's mailer sends the email instead.
@@ -487,6 +509,16 @@ func PhoneTexter() *PhoneCodes {
 	return nil
 }
 
+// MemberPusher returns the installed member push hook, or nil.
+func MemberPusher() *MemberPush {
+	for _, m := range registered {
+		if m.MemberPush != nil {
+			return m.MemberPush
+		}
+	}
+	return nil
+}
+
 // WorkspaceMailer returns the installed workspace mail hook, or nil.
 func WorkspaceMailer() WorkspaceMail {
 	for _, m := range registered {
@@ -561,6 +593,9 @@ func checkHooks(m Module) {
 	}
 	if m.PhoneCodes != nil && PhoneTexter() != nil {
 		panic(fmt.Sprintf("module: %q adds a second phone code sender", m.Name))
+	}
+	if m.MemberPush != nil && MemberPusher() != nil {
+		panic(fmt.Sprintf("module: %q adds a second member push sender", m.Name))
 	}
 	for _, hook := range m.LoginProviders {
 		for _, p := range hook.Providers {

@@ -9,6 +9,7 @@ import { intlOf, useLocale, useT } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
 
 import { EmailForm, PasswordForm, PhoneForm, ProfileForm, type AccountMember } from './AccountForms';
+import { DeleteAccount } from './DeleteAccount';
 import { OrderList, SitePanel, type MemberOrder } from './OrderParts';
 
 function Contact({ icon: Icon, value, verified }: { icon: typeof Mail; value: string; verified: boolean }) {
@@ -106,6 +107,7 @@ export default function MemberAccount({
                             </Button>
                         </div>
                     ) : null}
+                    <DeleteAccount hasPassword={member.has_password} className="text-muted-foreground" />
                 </aside>
             </div>
         </SiteShell>

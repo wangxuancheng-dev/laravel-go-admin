@@ -13,6 +13,7 @@ Where each knob belongs (platform vs tenant vs env): [plugins.md — Where its s
 | [smtp](../plugins/smtp) | Mail | Platform / workspace SMTP pools | Settings pools only; `MAIL_MAILER` / `SMTP_*` = install mailer |
 | [sms](../plugins/sms) | SMS | Aliyun, Tencent, or Twilio; login / reset codes and alerts | Platform Settings = gateway; both consoles = alert phones |
 | [sentry](../plugins/sentry) | Observability | Errors and error logs to Sentry | Env only: `SENTRY_DSN` (empty = off); traces use `OTEL_*` |
+| [push](../plugins/push) | Member app push | APNs, FCM and JPush notifications to members' phones | Each workspace's Settings |
 | [stripe](../plugins/stripe) | Payments | Card checkout, portal, invoices, tax | Payments → Credentials only |
 | [wechatpay](../plugins/wechatpay) | Payments | WeChat Pay collect, notify, refund, statements | Payments → Credentials only |
 | [alipay](../plugins/alipay) | Payments | Alipay collect, notify, refund, statements | Payments → Credentials only |

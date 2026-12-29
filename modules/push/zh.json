@@ -1,0 +1,13 @@
+{
+    "App push": "App 推送",
+    "Accounts for notifications to members on your own app. Fill in only the stores it is in; clear the first field to remove an account.": "用于向会员手机上的自有 App 发送通知。只需填写已上架的商店；清空第一项即可删除对应账号。",
+    "iOS (Apple APNs)": "iOS（苹果 APNs）",
+    "Bundle ID": "Bundle ID",
+    "Team ID": "Team ID",
+    "Key ID": "Key ID",
+    "APNs key (.p8)": "APNs 密钥（.p8）",
+    "Google Play (Firebase)": "Google Play（Firebase）",
+    "Project ID": "项目 ID",
+    "Service account (JSON)": "服务账号（JSON）",
+    "Android in mainland China (JPush)": "国内安卓（极光推送）"
+}

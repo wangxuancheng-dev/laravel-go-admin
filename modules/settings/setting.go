@@ -17,8 +17,10 @@ const (
 	// KeySiteDescription is what search results and link previews say of a
 	// visitors' page without a description of its own.
 	KeySiteDescription = "site_description"
-	KeySupportEmail    = "support_email"
-	KeyDefaultTz       = "default_timezone"
+	// KeyPrivacyURL is the privacy policy visitors' pages link to.
+	KeyPrivacyURL   = "privacy_url"
+	KeySupportEmail = "support_email"
+	KeyDefaultTz    = "default_timezone"
 	// KeyDefaultLocale is the language of what the workspace's team reads
 	// together (group chat alerts) and of mail to someone who hasn't used the
 	// console yet.
@@ -41,6 +43,7 @@ var BrandColors = []string{"blue", "indigo", "violet", "emerald", "rose", "orang
 var generalDefaults = map[string]string{
 	KeySiteName:        "",
 	KeySiteDescription: "",
+	KeyPrivacyURL:      "",
 	KeySupportEmail:    "",
 	KeyDefaultTz:       "UTC",
 	KeyDefaultLocale:   string(i18n.DefaultLocale),

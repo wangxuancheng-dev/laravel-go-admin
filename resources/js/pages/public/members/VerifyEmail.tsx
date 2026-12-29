@@ -8,6 +8,8 @@ import { SiteAuthShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 
+import { DeleteAccount } from './DeleteAccount';
+
 export default function MemberVerifyEmail({ email }: { email: string }) {
     const t = useT();
     const form = useForm({});
@@ -39,6 +41,8 @@ export default function MemberVerifyEmail({ email }: { email: string }) {
                     {t('Sign out')}
                 </Button>
             </form>
+            {/* Only a member who signed up with an email and password waits here. */}
+            <DeleteAccount hasPassword className="mt-3 w-full text-muted-foreground" />
         </SiteAuthShell>
     );
 }

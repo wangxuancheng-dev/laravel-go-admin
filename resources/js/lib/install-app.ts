@@ -1,8 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
+import type { AppStore } from '@/types';
+
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 /** How this browser installs the site: by its own prompt, or by hand on iOS, which has none. */
 type InstallMethod = 'prompt' | 'manual' | null;
+
+const iosStores: AppStore[] = ['ios'];
+const androidStores: AppStore[] = ['google', 'china'];
+const allStores: AppStore[] = [...iosStores, ...androidStores];
 
 let prompt: InstallPrompt | null = null;
 const listeners = new Set<() => void>();
@@ -19,13 +25,26 @@ if (typeof window !== 'undefined') {
     window.addEventListener('appinstalled', () => setPrompt(null));
 }
 
+function isIOS(): boolean {
+    const { userAgent, maxTouchPoints } = navigator;
+    // iPads call themselves Macs.
+    return /iPhone|iPad/.test(userAgent) || (userAgent.includes('Macintosh') && maxTouchPoints > 1);
+}
+
+/** The stores whose apps this device can install; a computer shows all of them. Null on the server. */
+export function useDeviceStores(): AppStore[] | null {
+    return useSyncExternalStore(
+        () => () => {},
+        () => (isIOS() ? iosStores : navigator.userAgent.includes('Android') ? androidStores : allStores),
+        () => null,
+    );
+}
+
 function installMethod(): InstallMethod {
     if (prompt) return 'prompt';
-    const { userAgent, maxTouchPoints } = navigator;
-    // iPads call themselves Macs. Browsers inside apps such as WeChat leave out "Safari/" and can't install.
-    const ios = /iPhone|iPad/.test(userAgent) || (userAgent.includes('Macintosh') && maxTouchPoints > 1);
     const installed = window.matchMedia?.('(display-mode: standalone)').matches;
-    return ios && userAgent.includes('Safari/') && !installed ? 'manual' : null;
+    // Browsers inside apps such as WeChat leave out "Safari/" and can't install.
+    return isIOS() && navigator.userAgent.includes('Safari/') && !installed ? 'manual' : null;
 }
 
 function subscribe(listener: () => void) {

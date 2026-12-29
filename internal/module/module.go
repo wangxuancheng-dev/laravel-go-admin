@@ -208,7 +208,7 @@ type Module struct {
 	// the configuration is already final by then.
 	Configure func(cfg *config.Config, env *config.Env)
 	// GroupChannels, LoginProviders, WorkspaceMail, PlatformMail,
-	// PaymentProviders and PhoneCodes are hooks a plugin's module fills in;
+	// PaymentProviders, PhoneCodes and MemberPush are hooks a plugin's module fills in;
 	// see hooks.go.
 	GroupChannels    []GroupChannel
 	LoginProviders   []LoginProvider
@@ -216,6 +216,7 @@ type Module struct {
 	PlatformMail     PlatformMail
 	PaymentProviders []PaymentProvider
 	PhoneCodes       *PhoneCodes
+	MemberPush       *MemberPush
 }
 
 func (m Module) console(scope Scope) Console {

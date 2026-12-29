@@ -17,6 +17,7 @@ import (
 	"app/internal/tenancy"
 	"app/mails"
 	"app/models"
+	"app/modules/members"
 	"app/notifications"
 )
 
@@ -54,7 +55,7 @@ func remindAfterCommit(tx context.Context, c Conversation, m Message) error {
 // away and weren't reminded in the last remindEvery: the agent by a notice
 // (every agent while the chat waits for one),
 // a tenant's user by a notice in their console, a visitor by email if they
-// left an address.
+// left an address and, a member, on the phones they are signed in on.
 func remind(ctx context.Context, c Conversation, m Message) error {
 	cache := tenancy.Cache(ctx)
 	if m.Sender == FromVisitor {
@@ -74,7 +75,7 @@ func remind(ctx context.Context, c Conversation, m Message) error {
 			Href:  deskHref(c),
 		})
 	}
-	if c.TenantID == nil && c.VisitorEmail == "" {
+	if c.TenantID == nil && c.RequesterID == nil && c.VisitorEmail == "" {
 		return nil
 	}
 	if online, err := cache.Has(ctx, visitorKey(c.ID)); err != nil || online {
@@ -86,7 +87,7 @@ func remind(ctx context.Context, c Conversation, m Message) error {
 	if c.TenantID != nil {
 		return remindTenantUser(ctx, c)
 	}
-	return mailVisitor(ctx, c, m)
+	return tellVisitor(ctx, c, m)
 }
 
 // remindQueue tells the agents who are away that c waits for any of them, or
@@ -152,9 +153,9 @@ func remindTenantUser(ctx context.Context, c Conversation) error {
 	})
 }
 
-// mailVisitor emails the agent's reply m to c's visitor, in their language,
+// tellVisitor sends the agent's reply m to c's visitor, in their language,
 // with a link back to the chat.
-func mailVisitor(ctx context.Context, c Conversation, m Message) error {
+func tellVisitor(ctx context.Context, c Conversation, m Message) error {
 	translated, err := translations(ctx, []Message{m}, c.VisitorLanguage)
 	if err != nil {
 		return err
@@ -163,12 +164,21 @@ func mailVisitor(ctx context.Context, c Conversation, m Message) error {
 	if m.Body == "" {
 		text = i18n.Key("(an image)")
 	}
+	subject := i18n.Key("You have a new reply from support")
+	inTheirs := i18n.WithLocale(ctx, i18n.Parse(c.VisitorLanguage))
+	if c.RequesterID != nil {
+		if err := members.Push(inTheirs, *c.RequesterID, subject, text, "/support"); err != nil {
+			laravel.Report(ctx, err)
+		}
+	}
+	if c.VisitorEmail == "" {
+		return nil
+	}
 	letter := mails.Letter{
-		Subject: i18n.Key("You have a new reply from support"),
+		Subject: subject,
 		Lines:   []i18n.Text{text},
 		Action:  i18n.Key("Open the chat"),
 		URL:     tenancy.VisitorURL(ctx, "/support"),
 	}
-	inTheirs := i18n.WithLocale(ctx, i18n.Parse(c.VisitorLanguage))
 	return mails.SenderFor(ctx).Queue(inTheirs, mail.Addr(c.VisitorEmail), letter)
 }

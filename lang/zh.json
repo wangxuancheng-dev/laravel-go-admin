@@ -1,4 +1,22 @@
 {
+    "Enter the key of this account.": "请填写该账号的密钥。",
+    "Paste the service account of the new project.": "请粘贴新项目的服务账号。",
+    "App push accounts saved.": "App 推送账号已保存。",
+    "Paste the whole .p8 file Apple gave you, its BEGIN and END lines included.": "请粘贴苹果提供的完整 .p8 文件内容，包括 BEGIN 和 END 两行。",
+    "Paste the whole JSON file of a Firebase service account.": "请粘贴 Firebase 服务账号的完整 JSON 文件内容。",
+    "This service account belongs to another Firebase project.": "该服务账号属于另一个 Firebase 项目。",
+    "apns bundle id": "Bundle ID",
+    "apns team id": "Team ID",
+    "apns key id": "Key ID",
+    "apns private key": "APNs 密钥",
+    "fcm project id": "Firebase 项目 ID",
+    "fcm private key": "Firebase 服务账号",
+    "jpush app key": "极光 AppKey",
+    "jpush secret": "极光 Master Secret",
+    "Payment received": "已收到付款",
+    "Your order :number is paid.": "你的订单 :number 已支付。",
+    "Your account has been deleted.": "你的账号已注销。",
+    "privacy url": "隐私政策网址",
     "\":entry\" is not an IP address or a CIDR range such as 203.0.113.0/24.": "“:entry”不是 IP 地址或 CIDR 网段（如 203.0.113.0/24）。",
     "(an image)": "（一张图片）",
     "(and :count more errors)": {
@@ -971,5 +989,11 @@
     "No worker takes jobs from these queues: :queues": "以下队列没有在线的 Worker 处理：:queues",
     "Jobs are piling up: :queues": "任务积压：:queues",
     "The queue worker on server :host (:queues) stopped reporting": "服务器 :host 上的队列 Worker（:queues）已停止上报",
-    "The web process on server :host stopped reporting": "服务器 :host 上的 Web 进程已停止上报"
+    "The web process on server :host stopped reporting": "服务器 :host 上的 Web 进程已停止上报",
+    "ios url": "App Store 链接",
+    "ios build": "App Store 最新构建号",
+    "google url": "Google Play 链接",
+    "google build": "Google Play 最新构建号",
+    "china url": "安卓（中国大陆）链接",
+    "china build": "安卓（中国大陆）最新构建号"
 }

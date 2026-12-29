@@ -3,6 +3,7 @@
 package members
 
 import (
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -28,6 +29,8 @@ var Module = module.Module{
 	},
 	WebMiddleware: []web.Middleware{LoadSession{}},
 	Share:         shareProps,
+	Jobs:          []any{SendPush{}},
+	Listeners:     []laravel.Listener{laravel.Listen(pushOrderPaid)},
 	Tenant: module.Console{
 		Permissions: []module.Permission{
 			{Slug: "members.view", Name: "View members", Group: "Members", Roles: []string{"editor"}},
@@ -39,8 +42,10 @@ var Module = module.Module{
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},
 			{Name: "2026_12_08_140100_create_member_tokens_table", Run: createMemberTokensTable},
+			{Name: "2026_12_29_120000_add_push_to_member_tokens_table", Run: addPushToMemberTokens},
 		},
 		Routes:    routes,
+		Sections:  []module.Section{appStoresSection},
 		API:       apiRoutes,
 		Public:    publicRoutes,
 		PublicAPI: appAPIRoutes,
@@ -70,6 +75,8 @@ func publicRoutes(route *routing.Router) {
 			route.Get("/members/verify-email", VerifyNotice).Name("public.members.verification.notice")
 			route.Post("/members/verify-email", VerifyResend).Name("public.members.verification.send")
 			route.Post("/members/logout", LogoutStore).Name("public.members.logout")
+			route.Delete("/members/account", AccountDestroy).Name("public.members.account.destroy")
+			route.Put("/members/device", DeviceUpdate).Name("public.members.device.update")
 			route.Middleware(RequireVerified{}).Group(func(route *routing.Router) {
 				route.Get("/members/account", AccountShow).Name("public.members.account")
 				route.Put("/members/account", AccountUpdate).Name("public.members.account.update")
@@ -86,6 +93,8 @@ func publicRoutes(route *routing.Router) {
 
 func routes(route *routing.Router) {
 	route.Middleware(features.Require{Flag: Feature}).Group(webRoutes)
+	route.Middleware(features.Require{Flag: Feature}, authz.Permission{Slug: "settings.manage"}).
+		Put("/settings/member-app", UpdateAppStores).Name("members.app_stores.update")
 }
 
 func webRoutes(route *routing.Router) {
@@ -127,6 +136,8 @@ func appAPIRoutes(route *routing.Router) {
 			route.Delete("/members/tokens/current", AppTokenDestroy).Name("public.members.app.tokens.destroy")
 			route.Get("/members/me", AppMeShow).Name("public.members.app.me")
 			route.Put("/members/me", AppMeUpdate).Name("public.members.app.me.update")
+			route.Delete("/members/me", AppMeDestroy).Name("public.members.app.me.destroy")
+			route.Put("/members/me/device", AppDeviceUpdate).Name("public.members.app.device.update")
 			route.Middleware(AppRequireVerified{}).Group(func(route *routing.Router) {
 				route.Get("/members/me/orders", AppOrderIndex).Name("public.members.app.orders")
 				route.Get("/members/me/orders/{number}", AppOrderShow).Name("public.members.app.orders.show")

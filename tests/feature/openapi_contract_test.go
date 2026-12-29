@@ -288,8 +288,16 @@ func TestOpenAPIMatchesTheVisitorsAPI(t *testing.T) {
 	c.call("GET /members/me/orders/{number}", nil, nil, func() *webtest.Response {
 		return app.GetJSON(appAPI + "/me/orders/" + mine.Order.Number)
 	})
+	c.call("PUT /members/me/device", nil, members.DeviceForm{}, func() *webtest.Response {
+		return app.PutJSON(appAPI+"/me/device", map[string]any{"provider": "jpush", "token": "reg"})
+	})
 	c.call("DELETE /members/tokens/current", nil, nil, func() *webtest.Response {
 		return app.DeleteJSON(appAPI + "/tokens/current")
+	})
+	again := client.NewBrowser().PostJSON(appAPI+"/tokens", map[string]any{"email": "rae@members.test", "password": "Password123"}).
+		AssertCreated().JSON[appToken]()
+	c.call("DELETE /members/me", nil, members.CloseForm{}, func() *webtest.Response {
+		return client.NewBrowser().WithToken(again.Token).DeleteJSON(appAPI+"/me", map[string]any{"current_password": "Password123"})
 	})
 
 	c.finish()

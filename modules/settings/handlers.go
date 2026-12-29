@@ -23,6 +23,7 @@ import (
 type Form struct {
 	SiteName        string `json:"site_name"`
 	SiteDescription string `json:"site_description"`
+	PrivacyURL      string `json:"privacy_url"`
 	SupportEmail    string `json:"support_email" transform:"lowercase"`
 	DefaultTimezone string `json:"default_timezone"`
 	DefaultLocale   string `json:"default_locale"`
@@ -35,6 +36,7 @@ func (f *Form) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.SiteName, rule.Required, rule.Max(100)),
 		rule.Field(&f.SiteDescription, rule.Max(250)),
+		rule.Field(&f.PrivacyURL, rule.URLSchemes("https", "http"), rule.Max(500)),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(150)),
 		rule.Field(&f.DefaultTimezone, rule.Required, rule.In(clocktz.Names()...)),
 		rule.Field(&f.DefaultLocale, rule.Required, rule.In(i18n.Codes()...)),
@@ -54,6 +56,7 @@ func (f *Form) values() map[string]string {
 	return map[string]string{
 		KeySiteName:        f.SiteName,
 		KeySiteDescription: str.Squish(f.SiteDescription),
+		KeyPrivacyURL:      f.PrivacyURL,
 		KeySupportEmail:    f.SupportEmail,
 		KeyDefaultTz:       f.DefaultTimezone,
 		KeyDefaultLocale:   f.DefaultLocale,
@@ -134,6 +137,7 @@ func Update(r *web.Request) *web.Response {
 		delete(values, KeyLogoMediaID)
 		delete(values, KeySearchIndexing)
 		delete(values, KeySiteDescription)
+		delete(values, KeyPrivacyURL)
 		if err := PutMany(r, values); err != nil {
 			return web.Fail(err)
 		}

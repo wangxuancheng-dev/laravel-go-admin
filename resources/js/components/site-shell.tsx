@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, MessageCircle, Newspaper, Package, UserRound } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { AppUpdateNotice } from '@/components/app-update-notice';
 import { LocaleSwitcher } from '@/components/locale-switcher';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Toaster } from '@/components/toaster';
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useT } from '@/lib/i18n';
 import '@/lib/install-app';
+import { useMemberApp, useMemberPush } from '@/lib/member-app';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
@@ -149,6 +151,7 @@ function SupportButton() {
     const t = useT();
     const { component, props } = usePage<SharedProps>();
     const [unread, setUnread] = useState(0);
+    const inApp = useMemberApp();
     useEffect(() => {
         const onMessage = (event: MessageEvent) => {
             if (event.origin === window.location.origin && event.data?.type === 'support-unread') {
@@ -169,15 +172,12 @@ function SupportButton() {
                     ? `${t('Contact support')} (${t('{count} unread', { count: unread })})`
                     : t('Contact support')
             }
-            onClick={() =>
-                window
-                    .open(
-                        `/support?from=${encodeURIComponent(window.location.href)}`,
-                        'support-chat',
-                        'width=420,height=680',
-                    )
-                    ?.focus()
-            }
+            onClick={() => {
+                const url = `/support?from=${encodeURIComponent(window.location.href)}`;
+                // An app hands new windows to the browser, where nobody is signed in.
+                if (inApp) window.location.assign(url);
+                else window.open(url, 'support-chat', 'width=420,height=680')?.focus();
+            }}
             className="fixed right-5 bottom-5 z-40 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
             <MessageCircle className="size-6" />
@@ -190,12 +190,26 @@ function SupportButton() {
     );
 }
 
+/** The workspace's privacy policy, which app stores require an app to show; absent until Settings name one. */
+function PrivacyLink() {
+    const t = useT();
+    const { privacy_url } = usePage<SharedProps>().props;
+    if (!privacy_url) return null;
+    return (
+        <a href={privacy_url} className="underline-offset-4 hover:underline">
+            {t('Privacy policy')}
+        </a>
+    );
+}
+
 /** The page frame for a workspace's visitors and members: header, navigation and footer. */
 export function SiteShell({ children, className }: { children: ReactNode; className?: string }) {
-    const { name } = usePage<SharedProps>().props;
+    const { name, member_auth } = usePage<SharedProps>().props;
+    useMemberPush(member_auth?.member?.id);
     return (
         <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
             <Toaster />
+            <AppUpdateNotice />
             <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/80">
                 <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4 sm:px-6">
                     <Link href="/" className="min-w-0">
@@ -214,7 +228,12 @@ export function SiteShell({ children, className }: { children: ReactNode; classN
                 {children}
             </main>
             <footer className="border-t border-zinc-200/70 py-6 text-center text-xs text-muted-foreground dark:border-white/10">
-                © {new Date().getFullYear()} {name}
+                <div className="flex justify-center gap-4">
+                    <span>
+                        © {new Date().getFullYear()} {name}
+                    </span>
+                    <PrivacyLink />
+                </div>
             </footer>
             <SupportButton />
         </div>
@@ -281,6 +300,9 @@ export function SiteAuthShell({
                         {description ? <div className="mt-1.5 text-sm text-muted-foreground">{description}</div> : null}
                         <div className="mt-8">{children}</div>
                         {footer ? <div className="mt-8 text-center text-sm text-muted-foreground">{footer}</div> : null}
+                        <div className="mt-6 text-center text-xs text-muted-foreground">
+                            <PrivacyLink />
+                        </div>
                     </div>
                 </div>
             </section>

@@ -17,9 +17,13 @@ import (
 // has a default in public/app-icon-<size>.png.
 var appIconSizes = []int{192, 512}
 
+// storeIconSize is the icon app stores ask for; the workspace's own app is
+// built with it.
+const storeIconSize = 1024
+
 func publicRoutes(route *routing.Router) {
 	route.Get("/manifest.webmanifest", WebManifest).Name("public.manifest")
-	for _, size := range appIconSizes {
+	for _, size := range append(appIconSizes, storeIconSize) {
 		route.Get(fmt.Sprintf("/app-icon/%d.png", size), appIcon(size)).Name(fmt.Sprintf("public.app-icon.%d", size))
 	}
 }
@@ -70,6 +74,9 @@ func appIcon(size int) web.Handler {
 			}
 		}
 		if icon == nil {
+			if size == storeIconSize {
+				return web.Abort(http.StatusNotFound)
+			}
 			return web.Redirect(fmt.Sprintf("/app-icon-%d.png", size)).WithStatus(http.StatusFound)
 		}
 		return web.Text(string(icon)).

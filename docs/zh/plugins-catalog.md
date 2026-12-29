@@ -13,6 +13,7 @@
 | [smtp](../../plugins/smtp) | 邮件 | 平台 / 工作区 SMTP 池 | 仅设置中的邮件池；`MAIL_MAILER` / `SMTP_*` = 安装邮件驱动 |
 | [sms](../../plugins/sms) | 短信 | 阿里云、腾讯云或 Twilio；登录/重置验证码与告警 | 平台设置 = 网关；两侧控制台 = 告警手机号 |
 | [sentry](../../plugins/sentry) | 可观测性 | 错误与错误日志到 Sentry | 仅 env：`SENTRY_DSN`（空 = 关闭）；追踪用 `OTEL_*` |
+| [push](../../plugins/push) | 会员 App 推送 | 经 APNs、FCM、极光向会员手机发通知 | 各工作区的设置 |
 | [stripe](../../plugins/stripe) | 支付 | 银行卡结账、门户、发票、税费 | 仅支付 → 凭证 |
 | [wechatpay](../../plugins/wechatpay) | 支付 | 微信支付收款、回调、退款、对账 | 仅支付 → 凭证 |
 | [alipay](../../plugins/alipay) | 支付 | 支付宝收款、回调、退款、对账 | 仅支付 → 凭证 |

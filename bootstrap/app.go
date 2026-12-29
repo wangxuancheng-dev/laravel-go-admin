@@ -59,6 +59,7 @@ import (
 	"app/modules/payments"
 	"app/modules/platform"
 	"app/modules/privacy"
+	"app/modules/push"
 	"app/modules/sentry"
 	"app/modules/settings"
 	"app/modules/sms"
@@ -105,6 +106,7 @@ func init() {
 		oss.Module,
 		cos.Module,
 		telegram.Module,
+		push.Module,
 		sms.Module,
 		stripe.Module,
 		wechatpay.Module,

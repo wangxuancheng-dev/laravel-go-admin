@@ -28,6 +28,9 @@ func shareProps(r *web.Request) (inertia.Props, error) {
 	}
 	props["name"] = SiteName(r)
 	props["logo_url"] = LogoURL(r)
+	if link, err := Get(r, KeyPrivacyURL, ""); err == nil {
+		props["privacy_url"] = link
+	}
 	if tz, err := Get(r, KeyDefaultTz, ""); err == nil && tz != "" {
 		props["default_timezone"] = tz
 	}

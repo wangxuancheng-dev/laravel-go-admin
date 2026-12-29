@@ -39,9 +39,13 @@ Apps, H5 and mini programs sign members in under `/api/public/v1/members` (tenan
 | Phone sign-in | `POST /members/phone/tokens` | `phone`, `code`; a new number creates the member |
 | Sign out | `DELETE /members/tokens/current` | `204` |
 | Profile | `GET` / `PUT /members/me` | `PUT` takes `name` |
+| Delete the account | `DELETE /members/me` | `current_password` when the member has one; `204`. Orders are kept without the member; support chats and their files go |
+| Push to this phone | `PUT /members/me/device` | `provider` (`apns`, `fcm`, `jpush`) and the phone's `token`; `204`. Paid orders and support replies are then pushed; signing out stops it |
 | Orders | `GET /members/me/orders?before=<id>` | `{data, next_before}`, 20 a page; `403` until verified |
 | Order | `GET /members/me/orders/{number}` | includes `provider` |
 | Place order | `POST /members/me/orders` | as `POST /api/public/v1/orders`, tied to the member |
+
+A workspace's own app can also be a shell around its site: members then sign in on the web pages, and the site registers the phone itself (`PUT /members/device`). The shell is a project of its own, `laravel-go-admin-app`, and names itself in its user agent (`resources/js/lib/member-app.ts`).
 
 ## Versioning
 

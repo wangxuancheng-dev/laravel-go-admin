@@ -22,6 +22,7 @@ require (
 	plugins/gopay v0.0.0
 	plugins/ocean v0.0.0
 	plugins/oss v0.0.0
+	plugins/push v0.0.0
 	plugins/sentry v0.0.0
 	plugins/sms v0.0.0
 	plugins/smtp v0.0.0
@@ -122,6 +123,8 @@ replace plugins/wechatpay => ./plugins/wechatpay
 replace plugins/alipay => ./plugins/alipay
 
 replace plugins/telegram => ./plugins/telegram
+
+replace plugins/push => ./plugins/push
 
 replace plugins/sentry => ./plugins/sentry
 

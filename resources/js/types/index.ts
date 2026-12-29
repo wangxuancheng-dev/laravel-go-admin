@@ -74,12 +74,19 @@ export type SharedProps = {
     member_auth?: SharedMemberAuth;
     /** Whether the user is due to sign in again, from when, and when the grace after that ends (ms). */
     sign_in?: { aged: boolean; until: number; ends: number };
+    /** The workspace's privacy policy, when Settings name one. */
+    privacy_url?: string;
+    /** The stores that have the workspace's own app, and the newest build in each. */
+    app_stores?: Partial<Record<AppStore, { url: string; build: number }>>;
     /** Whether the public /articles page has anything to read. */
     articles_page?: boolean;
     /** Whether the public /support page leads anywhere. */
     support_page?: boolean;
     impersonating?: Impersonating | null;
 };
+
+/** Where the shell builds the workspace's own app for. */
+export type AppStore = 'ios' | 'google' | 'china';
 
 export type PaginatorLink = {
     url: string | null;

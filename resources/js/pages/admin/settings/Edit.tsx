@@ -24,6 +24,7 @@ import type { SharedProps } from '@/types';
 type SettingsMap = {
     site_name: string;
     site_description?: string;
+    privacy_url?: string;
     support_email: string;
     default_timezone: string;
     default_locale?: string;
@@ -76,6 +77,7 @@ export default function SettingsEdit({
     const form = useForm({
         site_name: settings.site_name || props.name || '',
         site_description: settings.site_description ?? '',
+        privacy_url: settings.privacy_url ?? '',
         support_email: settings.support_email ?? '',
         default_timezone: coerceTimezone(settings.default_timezone),
         default_locale: settings.default_locale || 'en',
@@ -343,6 +345,19 @@ export default function SettingsEdit({
                                         value={form.data.site_description}
                                         onChange={(e) => form.setData('site_description', e.target.value)}
                                         error={form.errors.site_description}
+                                    />
+                                    <TextField
+                                        id="privacy_url"
+                                        type="url"
+                                        label={t('Privacy policy URL')}
+                                        hint={t(
+                                            'Linked from every visitor page. App stores require one; an article works.',
+                                        )}
+                                        placeholder="https://"
+                                        disabled={!editable}
+                                        value={form.data.privacy_url}
+                                        onChange={(e) => form.setData('privacy_url', e.target.value)}
+                                        error={form.errors.privacy_url}
                                     />
                                     <SwitchField
                                         id="search_indexing"

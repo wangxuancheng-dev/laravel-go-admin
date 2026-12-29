@@ -149,6 +149,30 @@ paths:
                 '200':
                     description: OK
                     content: { application/json: { schema: { $ref: '#/components/schemas/Member' } } }
+        delete:
+            summary: Delete the member's account
+            description: |
+                Erases the profile, every sign-in and the support chats for good, and answers no
+                token afterwards. Orders stay as records.
+            security:
+                - memberToken: []
+            requestBody:
+                content: { application/json: { schema: { $ref: '#/components/schemas/CloseInput' } } }
+            responses:
+                '204':
+                    description: Deleted
+    /members/me/device:
+        put:
+            summary: Register the phone for notifications
+            description: Kept with the token that signs the app in, and dropped when that token ends.
+            security:
+                - memberToken: []
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/DeviceInput' } } }
+            responses:
+                '204':
+                    description: Registered
     /members/me/orders:
         get:
             summary: List the member's orders, newest first, 20 a page
@@ -318,6 +342,16 @@ components:
                 phone: { type: string }
                 code: { type: string }
                 device_name: { type: string, description: Names the token, such as the phone's model }
+        CloseInput:
+            type: object
+            properties:
+                current_password: { type: string, description: Required when the member has a password }
+        DeviceInput:
+            type: object
+            required: [provider, token]
+            properties:
+                provider: { type: string, enum: [apns, fcm, jpush] }
+                token: { type: string, description: The device token the push service gave the app }
         ProfileInput:
             type: object
             required: [name]

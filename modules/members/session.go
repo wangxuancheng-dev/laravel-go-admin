@@ -4,10 +4,15 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/cookie"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/internal/features"
+	"app/internal/module"
 	"app/internal/tenancy"
 )
 
@@ -30,8 +35,55 @@ func Current(ctx context.Context) *Member {
 	return m
 }
 
-// Login starts a visitor member session on this tenant host.
+// rememberChange is what the response does to the browser's remember cookie:
+// set token, or forget it.
+type rememberChange struct {
+	token  string
+	forget bool
+}
+
+type rememberKey struct{}
+
+// rememberCookie holds a Token that signs the browser back in once its session
+// lapses, so an app that only wraps this site stays signed in like any other.
+// It is named after the workspace: hosts sharing SESSION_DOMAIN share cookies.
+func rememberCookie(r *web.Request) string {
+	return "member_remember_" + strings.ReplaceAll(tenancy.Binding(r), ":", "_")
+}
+
+// remember issues the browser a token of its own, replacing the one it had.
+func remember(r *web.Request, m *Member) {
+	change, ok := r.Context().Value(rememberKey{}).(*rememberChange)
+	if !ok {
+		return
+	}
+	forgetToken(r)
+	token, err := issueToken(r, m, "web")
+	if err != nil {
+		// The member is signed in all the same, until the session lapses.
+		laravel.Report(r, err)
+		return
+	}
+	*change = rememberChange{token: token}
+}
+
+// forgetToken ends the token in the browser's cookie, if any.
+func forgetToken(r *web.Request) {
+	if plain := r.CookieValue(rememberCookie(r)); plain != "" {
+		if _, err := model.Query[Token]().Where("hash", "=", tokenHash(plain)).Delete(r); err != nil {
+			laravel.Report(r, err)
+		}
+	}
+}
+
+// Login starts a visitor member session on this tenant host, and keeps the
+// browser signed in after it lapses.
 func Login(r *web.Request, m *Member) {
+	startSession(r, m)
+	remember(r, m)
+}
+
+func startSession(r *web.Request, m *Member) {
 	r.Session().Regenerate()
 	r.Session().Put(sessionMemberID, strconv.FormatInt(m.ID, 10))
 	r.Session().Put(sessionMemberConsole, tenancy.Binding(r))
@@ -39,39 +91,94 @@ func Login(r *web.Request, m *Member) {
 	r.Session().Put(sessionMemberIn, "1")
 }
 
-// Logout ends the visitor member session without touching a staff sign-in.
+// Logout signs the member out of this browser without touching a staff sign-in.
 func Logout(r *web.Request) {
+	endSession(r)
+	forgetToken(r)
+	if change, ok := r.Context().Value(rememberKey{}).(*rememberChange); ok {
+		*change = rememberChange{forget: true}
+	}
+}
+
+func endSession(r *web.Request) {
 	r.Session().Forget(sessionMemberID, sessionMemberConsole, sessionMemberFP, sessionMemberIn)
 }
 
-// LoadSession loads an active member from the session into the request context.
+// LoadSession loads the member the session, or else the remember cookie, signs
+// in into the request context.
 type LoadSession struct{}
 
 func (LoadSession) Handle(r *web.Request, next web.Next) *web.Response {
+	change := &rememberChange{}
+	r = r.WithContext(context.WithValue(r.Context(), rememberKey{}, change))
+	m, err := sessionMember(r)
+	if m == nil && err == nil {
+		m, err = rememberedMember(r, change)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if m != nil {
+		r = r.WithContext(context.WithValue(r.Context(), contextKey{}, m))
+	}
+	res := next(r)
+	switch {
+	case res == nil:
+	case change.token != "":
+		res.WithCookie(cookie.New(rememberCookie(r), change.token, memberTokenLifetime))
+	case change.forget:
+		res.WithoutCookie(rememberCookie(r))
+	}
+	return res
+}
+
+// sessionMember is the member the session signs in, nil without one; a session
+// that no longer may is ended.
+func sessionMember(r *web.Request) (*Member, error) {
 	id, ok := r.Session().Value[string](sessionMemberID)
 	if !ok || id == "" {
-		return next(r)
+		return nil, nil
 	}
 	bound, _ := r.Session().Value[string](sessionMemberConsole)
 	if bound != tenancy.Binding(r) {
-		Logout(r)
-		return next(r)
+		endSession(r)
+		return nil, nil
 	}
 	row, err := model.Query[Member]().Where("status", "=", StatusActive).Find(r, id)
 	if err != nil {
 		if isMissing(err) {
-			Logout(r)
-			return next(r)
+			endSession(r)
+			return nil, nil
 		}
-		return web.Fail(err)
+		return nil, err
 	}
 	fp, _ := r.Session().Value[string](sessionMemberFP)
 	in, _ := r.Session().Value[string](sessionMemberIn)
 	if in == "" || fp != row.Password || !row.maySignIn() {
-		Logout(r)
-		return next(r)
+		endSession(r)
+		return nil, nil
 	}
-	return next(r.WithContext(context.WithValue(r.Context(), contextKey{}, &row)))
+	return &row, nil
+}
+
+// rememberedMember starts a session for the member the remember cookie signs
+// in, and pushes the cookie's end back as it does the token's.
+func rememberedMember(r *web.Request, change *rememberChange) (*Member, error) {
+	plain := r.CookieValue(rememberCookie(r))
+	if plain == "" || tenancy.ScopeOf(r) != module.Tenant || !features.Enabled(r, Feature) {
+		return nil, nil
+	}
+	m, _, err := tokenMember(r, plain)
+	if err != nil {
+		return nil, err
+	}
+	if m == nil {
+		change.forget = true
+		return nil, nil
+	}
+	startSession(r, m)
+	change.token = plain
+	return m, nil
 }
 
 // Authenticate sends guests to the member login page.

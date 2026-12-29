@@ -992,6 +992,7 @@ components:
             properties:
                 site_name: { type: string }
                 site_description: { type: string }
+                privacy_url: { type: string }
                 support_email: { type: string }
                 default_timezone: { type: string }
                 default_locale: { type: string }
@@ -1004,6 +1005,7 @@ components:
             properties:
                 site_name: { type: string }
                 site_description: { type: string }
+                privacy_url: { type: string }
                 support_email: { type: string }
                 default_timezone: { type: string }
                 default_locale: { type: string }

@@ -87,7 +87,7 @@ var Module = module.Module{
 | `Module.OpenWeb` | Web routes registered before the IP allowlist (provider webhooks that still need `tenancy.Resolve`). Not the same as `routes.Bare` (no session / no tenancy). |
 | `Sections` | Parts the module adds to a console page (Settings, Login security), rendered from `modules/<module>/<page>.tsx`. |
 | `GroupAlerts` | Alert types (notification event keys) the module posts to group chats in this console, which plugins can send to a group per type. |
-| `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels. See [plugins.md](plugins.md#hooks). |
+| `Module.Packages`, `GroupChannels`, `LoginProviders`, `WorkspaceMail`, `PaymentProviders`, `MemberPush` | Plugin hooks: the framework packages to install, group chats for team alerts, per-workspace login apps, a workspace's own mail server, payment channels, notifications to members' phones. See [plugins.md](plugins.md#hooks). |
 
 ## Adding a module
 
