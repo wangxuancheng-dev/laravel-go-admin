@@ -136,33 +136,17 @@ On the servers:
 - Back up both the platform database and `APP_KEY`, apart from each other. Apps' signing keys are in the database, encrypted with `APP_KEY`; without either, no app can be updated in its store. Also download each app's key from its page after its first build.
 - Create one API client per build computer (`/platform/api-clients`): a service account with only the scope `app-builds:run`, limited to the computer's IP. It can read every app's signing key. Add that IP to the console's allowlist, if there is one.
 
-On each build computer, install Git, Node 24, JDK 21 and the Android SDK, then:
+On each build computer (x86-64, with Docker):
 
 ```shell
 git clone https://github.com/wangxuancheng-dev/laravel-go-admin-app.git /opt/laravel-go-admin-app
-cd /opt/laravel-go-admin-app && npm ci
-cp agent.env.example agent.env   # platform address, API client key, SDK folder
+cd /opt/laravel-go-admin-app
+cp agent.env.example agent.env   # platform address and API client key
 chmod 600 agent.env
+docker compose up -d --build
 ```
 
-```ini
-# /etc/systemd/system/app-builds.service — on Windows, a scheduled task at startup that runs `npm run agent`
-[Unit]
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-User=builder
-WorkingDirectory=/opt/laravel-go-admin-app
-ExecStart=/usr/bin/npm run agent
-Restart=always
-RestartSec=30
-
-[Install]
-WantedBy=multi-user.target
-```
-
-The user needs to own the folder. Run one agent per folder; each builds one app at a time, and an app's own builds run one after another. A build whose computer stops counts as failed after an hour; queue it again. To update: `git pull && npm ci`, then restart the service.
+It comes back after a reboot and uses up to 4 GB of memory and 2 CPUs; give a server that also runs the site room for both. The image and the first build download a lot from Google. Each computer builds one app at a time, and an app's own builds run one after another. A build whose computer stops counts as failed after an hour; queue it again. To update: `git pull && docker compose up -d --build`.
 
 ### Checklist
 

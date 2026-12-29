@@ -136,33 +136,17 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 - 平台数据库和 `APP_KEY` 都要备份，并分开存放。App 的签名密钥存在数据库中，用 `APP_KEY` 加密；缺任何一个，App 都无法再在商店更新。每个 App 第一次打包后，另从其页面下载一份密钥。
 - 每台打包机建一个 API 客户端（`/platform/api-clients`）：服务账户，作用域只填 `app-builds:run`，并限制为该机器的 IP。它能读取所有 App 的签名密钥。控制台开了 IP 白名单时，也要加入该 IP。
 
-每台打包机安装 Git、Node 24、JDK 21 和 Android SDK，然后：
+每台打包机（x86-64，已装 Docker）：
 
 ```shell
 git clone https://github.com/wangxuancheng-dev/laravel-go-admin-app.git /opt/laravel-go-admin-app
-cd /opt/laravel-go-admin-app && npm ci
-cp agent.env.example agent.env   # 平台地址、API 客户端密钥、SDK 目录
+cd /opt/laravel-go-admin-app
+cp agent.env.example agent.env   # 平台地址与 API 客户端密钥
 chmod 600 agent.env
+docker compose up -d --build
 ```
 
-```ini
-# /etc/systemd/system/app-builds.service — Windows 上改用开机启动的计划任务，运行 `npm run agent`
-[Unit]
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-User=builder
-WorkingDirectory=/opt/laravel-go-admin-app
-ExecStart=/usr/bin/npm run agent
-Restart=always
-RestartSec=30
-
-[Install]
-WantedBy=multi-user.target
-```
-
-该用户须拥有此目录。每个目录只运行一个打包程序；每台一次打一个包，同一个 App 的任务依次进行。打包机中途停止时，任务满一小时后记为失败，需重新提交。更新时执行 `git pull && npm ci`，再重启服务。
+重启后会自动运行，最多使用 4 GB 内存和 2 个 CPU；与网站同机时，要给两者都留足内存。构建镜像和第一次打包要从 Google 下载较多内容。每台一次打一个包，同一个 App 的任务依次进行。打包机中途停止时，任务满一小时后记为失败，需重新提交。更新时执行 `git pull && docker compose up -d --build`。
 
 ### 检查清单
 
