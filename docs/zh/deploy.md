@@ -125,6 +125,45 @@ DATABASE_URL=postgres://… # 或 mysql:// / mariadb://
 - 框架健康路由：`/up`。本应用另有 `/healthz`（存活）与 `/readyz`（含依赖检查的就绪）。
 - `SIGTERM` 会排空进行中的请求（默认约 20s；可用 `SERVER_SHUTDOWN_TIMEOUT` 覆盖）。
 
+### 会员 App 打包
+
+运营人员在平台控制台的租户页面打包安卓 App，由一台或多台独立的打包机完成。打包机通过 HTTPS 主动向平台领取任务，不需要公网地址，也不用在本应用里登记。
+
+服务器上：
+
+- 让反向代理放行安装包：nginx 默认拒绝超过 1 MB 的请求，需设 `client_max_body_size 200m;`。
+- 有多台 Web 服务器时，把 `FILES_DISK` 指向共享存储，安装包存在那里。
+- 平台数据库和 `APP_KEY` 都要备份，并分开存放。App 的签名密钥存在数据库中，用 `APP_KEY` 加密；缺任何一个，App 都无法再在商店更新。每个 App 第一次打包后，另从其页面下载一份密钥。
+- 每台打包机建一个 API 客户端（`/platform/api-clients`）：服务账户，作用域只填 `app-builds:run`，并限制为该机器的 IP。它能读取所有 App 的签名密钥。控制台开了 IP 白名单时，也要加入该 IP。
+
+每台打包机安装 Git、Node 24、JDK 21 和 Android SDK，然后：
+
+```shell
+git clone https://github.com/wangxuancheng-dev/laravel-go-admin-app.git /opt/laravel-go-admin-app
+cd /opt/laravel-go-admin-app && npm ci
+cp agent.env.example agent.env   # 平台地址、API 客户端密钥、SDK 目录
+chmod 600 agent.env
+```
+
+```ini
+# /etc/systemd/system/app-builds.service — Windows 上改用开机启动的计划任务，运行 `npm run agent`
+[Unit]
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=builder
+WorkingDirectory=/opt/laravel-go-admin-app
+ExecStart=/usr/bin/npm run agent
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+该用户须拥有此目录。每个目录只运行一个打包程序；每台一次打一个包，同一个 App 的任务依次进行。打包机中途停止时，任务满一小时后记为失败，需重新提交。更新时执行 `git pull && npm ci`，再重启服务。
+
 ### 检查清单
 
 - [ ] `APP_ENV=production`、`APP_DEBUG=false`、强 `APP_KEY`、HTTPS `APP_URL`

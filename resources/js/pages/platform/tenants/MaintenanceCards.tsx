@@ -103,7 +103,9 @@ export function DangerZoneCard({
         await confirmThen(
             {
                 title: t('Delete "{name}"?', { name: tenant.name }),
-                description: t('The tenant, its domains and its database are removed. A final backup is kept.'),
+                description: t(
+                    "The tenant, its domains and its database are removed. A final backup is kept. The backup does not hold its member app's signing key: download that first, or the app can never be updated.",
+                ),
                 confirmLabel: t('Delete tenant'),
                 destructive: true,
                 requireText: tenant.code,

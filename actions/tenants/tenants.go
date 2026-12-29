@@ -17,6 +17,7 @@ import (
 
 	"app/actions"
 	"app/database/migrations"
+	"app/events"
 	"app/internal/module"
 	"app/internal/softdelete"
 	"app/internal/tenancy"
@@ -252,6 +253,8 @@ func Delete(ctx context.Context, tenant *models.Tenant) (string, error) {
 	if err := RetireBackups(ctx, code, id); err != nil {
 		slog.WarnContext(ctx, "Tenant backups couldn't be retired.", "tenant", code, "error", err)
 	}
+
+	events.Publish(ctx, events.TenantDeleted{TenantID: id})
 
 	path, ok := sqlitePath(dsn)
 	switch {

@@ -428,7 +428,7 @@
     "Its users lose access until you resume it. Queued jobs wait.": "暂停期间该租户的用户无法访问，队列任务会延后执行。",
     "Restore {backup}?": "确定恢复备份 {backup} 吗？",
     "All of {name}'s current data is replaced by this backup.": "「{name}」当前的全部数据将被该备份替换。",
-    "The tenant, its domains and its database are removed. A final backup is kept.": "将删除租户、域名及其数据库，删除前会保留一份最终备份。",
+    "The tenant, its domains and its database are removed. A final backup is kept. The backup does not hold its member app's signing key: download that first, or the app can never be updated.": "将删除租户、域名及其数据库，删除前会保留一份最终备份。备份不含会员 App 的签名密钥：请先下载，否则 App 将永远无法更新。",
     "Scheduled tasks": "计划任务",
     "Safe actions": "安全操作",
     "System check": "系统自检",

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/actions/tenants"
 	"app/internal/tenancy"
 	"app/models"
 	"app/modules/appbuilds"
@@ -173,6 +174,42 @@ func TestABuildWhoseComputerDisappearsFailsAndCanBeRetried(t *testing.T) {
 	b.queue("china").AssertRedirect(b.page)
 	if again := b.claim(); again.ID == work.ID {
 		t.Fatal("the lost build ran again under its old number")
+	}
+}
+
+func TestAnAppsBuildsRunOneAfterAnother(t *testing.T) {
+	t.Parallel()
+	b := startAppBuilds(t)
+	b.queue("china").AssertRedirect(b.page)
+	b.queue("google").AssertRedirect(b.page)
+	first := b.claim()
+	b.agent.PostJSON(buildsAPI+"/claim", nil).AssertNoContent()
+	b.agent.PostJSON(buildsAPI+"/"+strconv.FormatInt(first.ID, 10)+"/failure", map[string]any{"error": "no luck"}).AssertNoContent()
+	if next := b.claim(); next.Target != "google" {
+		t.Fatalf("claimed %+v after the first build ended", next)
+	}
+}
+
+func TestDeletingATenantDeletesItsPackages(t *testing.T) {
+	t.Parallel()
+	b := startAppBuilds(t)
+	b.queue("china")
+	b.send(buildsAPI+"/"+strconv.FormatInt(b.claim().ID, 10), androidFile).AssertNoContent()
+	ctx := b.client.Context()
+	build, err := model.Query[appbuilds.Build]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disk := tenancy.SharedPrivateDisk()
+	if stored, err := disk.Exists(ctx, *build.Path); err != nil || !stored {
+		t.Fatalf("the package is not stored (err %v)", err)
+	}
+	tenant := findTenant(t, b.client, "acme")
+	if _, err := tenants.Delete(ctx, &tenant); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := disk.Exists(ctx, *build.Path); err != nil || stored {
+		t.Fatalf("the package outlived its tenant (err %v)", err)
 	}
 }
 

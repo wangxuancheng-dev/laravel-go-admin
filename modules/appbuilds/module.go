@@ -5,6 +5,7 @@
 package appbuilds
 
 import (
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -23,6 +24,7 @@ const maxPackage = 200 << 20
 
 var Module = module.Module{
 	Name:      "appbuilds",
+	Listeners: []laravel.Listener{laravel.Listen(deletePackages)},
 	APIScopes: []module.APIScope{{Name: "app-builds:run", Permissions: []string{permRun}}},
 	Platform: module.Console{
 		Permissions: []module.Permission{

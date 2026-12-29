@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/events"
 	"app/internal/i18n"
 	"app/internal/tenancy"
 	"app/models"
@@ -188,30 +189,59 @@ func request(ctx context.Context, tenant models.Tenant, target string, userID in
 	return build, err
 }
 
-// claim gives the oldest queued build to the computer asking, or nil.
+// claim gives the oldest queued build to the computer asking, or nil. An app
+// has one build running at a time: two first builds at once would each make a
+// signing key.
 func claim(ctx context.Context) (*Build, error) {
 	if err := expire(ctx); err != nil {
 		return nil, err
 	}
 	for {
-		build, err := model.Query[Build]().Where("status", "=", StatusQueued).OrderBy("id").First(ctx)
+		busy, err := model.Query[Build]().Where("status", "=", StatusRunning).Pluck[int64](ctx, "member_app_id")
+		if err != nil {
+			return nil, err
+		}
+		build, err := model.Query[Build]().Where("status", "=", StatusQueued).WhereNotIn("member_app_id", busy).OrderBy("id").First(ctx)
 		if db.IsNotFound(err) {
 			return nil, nil
 		}
 		if err != nil {
 			return nil, err
 		}
-		now := date.Now(ctx).UTC()
-		moved, err := model.Query[Build]().Where("id", "=", build.ID).Where("status", "=", StatusQueued).
-			Update(ctx, db.Values{"status": StatusRunning, "started_at": now})
+		started, err := start(ctx, &build)
 		if err != nil {
 			return nil, err
 		}
-		if moved == 1 {
-			build.Status, build.StartedAt = StatusRunning, &now
+		if started {
 			return &build, nil
 		}
 	}
+}
+
+// start moves a queued build to running; false when another computer took it or
+// another build of the same app first.
+func start(ctx context.Context, build *Build) (bool, error) {
+	now := date.Now(ctx).UTC()
+	started := false
+	err := db.Transaction(ctx, func(tx context.Context) error {
+		// The update locks the app's row, so its builds start one after another.
+		if _, err := model.Query[App]().Where("id", "=", build.MemberAppID).Update(tx, db.Values{"updated_at": now}); err != nil {
+			return err
+		}
+		busy, err := model.Query[Build]().Where("member_app_id", "=", build.MemberAppID).Where("status", "=", StatusRunning).Exists(tx)
+		if err != nil || busy {
+			return err
+		}
+		moved, err := model.Query[Build]().Where("id", "=", build.ID).Where("status", "=", StatusQueued).
+			Update(tx, db.Values{"status": StatusRunning, "started_at": now})
+		started = moved == 1
+		return err
+	})
+	if err != nil || !started {
+		return false, err
+	}
+	build.Status, build.StartedAt = StatusRunning, &now
+	return true, nil
 }
 
 // expire fails builds whose computer stopped answering; they have no error of their own.
@@ -233,19 +263,42 @@ func finish(ctx context.Context, build Build, values db.Values) (bool, error) {
 // already ended.
 func keepPackage(ctx context.Context, build Build, in io.Reader, size int64) (bool, error) {
 	disk := tenancy.SharedPrivateDisk()
-	path := fmt.Sprintf("app-builds/%d/%d.%s", build.MemberAppID, build.ID, build.extension())
+	app, err := model.Find[App](ctx, build.MemberAppID)
+	if err != nil {
+		return false, err
+	}
+	path := fmt.Sprintf("%s/%d.%s", packageDir(app.TenantID), build.ID, build.extension())
 	// tenancy:shared
 	if err := disk.WriteStream(ctx, path, in); err != nil {
 		return false, err
 	}
 	done, err := finish(ctx, build, db.Values{"status": StatusSucceeded, "path": path, "size": size})
-	if err != nil || !done {
-		return done, err
+	if err != nil {
+		return false, err
+	}
+	if !done {
+		// The build timed out or its tenant was deleted meanwhile; a package sent twice stays.
+		kept, err := model.Query[Build]().Where("id", "=", build.ID).Where("path", "=", path).Exists(ctx)
+		if err != nil || kept {
+			return false, err
+		}
+		// tenancy:shared
+		return false, disk.Delete(ctx, path)
 	}
 	if err := prune(ctx, build.MemberAppID); err != nil {
 		slog.WarnContext(ctx, "Old app packages were not deleted.", "error", err)
 	}
 	return true, nil
+}
+
+func packageDir(tenantID int64) string {
+	return fmt.Sprintf("app-builds/%d", tenantID)
+}
+
+// deletePackages removes a deleted tenant's packages; its rows went with the tenant.
+func deletePackages(ctx context.Context, e events.TenantDeleted) error {
+	// tenancy:shared
+	return tenancy.SharedPrivateDisk().DeleteDirectory(ctx, packageDir(e.TenantID))
 }
 
 func prune(ctx context.Context, appID int64) error {
