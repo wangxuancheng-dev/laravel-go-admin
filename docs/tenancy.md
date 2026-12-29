@@ -244,6 +244,7 @@ Set domains aside when a CDN should let only known IPs reach the console:
 - With tenancy off, name the hosts in `CONSOLE_HOSTS` and `PUBLIC_HOSTS` instead.
 - Passkeys belong to the host they were added on.
 - Let the origin accept only the CDN's IPs, or the allowlist can be bypassed, and set `TRUSTED_PROXIES` to the CDN's ranges.
+- Let the CDN follow the origin's `Cache-Control`, and never force it to cache pages. Built assets (`/build/assets/`) are cached for a year under hashed names; everything else that sets no header of its own answers `private, no-cache` (`middleware/cache.go`), so a release needs no purge.
 
 In code, `tenancy.RequirePurpose` guards the route groups, `tenancy.ConsoleURL` links to the console, `tenancy.HostURL` to visitors' pages, and `tenancy.VisitorURL` does the same for a link made in a request.
 

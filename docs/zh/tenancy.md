@@ -244,6 +244,7 @@ AWS_ENDPOINT=https://<account>.r2.cloudflarestorage.com   # R2 / MinIO
 - 未开多租户时，改用 `CONSOLE_HOSTS` 和 `PUBLIC_HOSTS` 指定。
 - 通行密钥只在添加它的域名上有效。
 - 源站只放行 CDN 的 IP，否则白名单可以被绕过；`TRUSTED_PROXIES` 设为 CDN 的网段。
+- CDN 要遵循源站的 `Cache-Control`，不要强制缓存页面。构建产物（`/build/assets/`）文件名带哈希，缓存一年；其余没有自带缓存头的响应都是 `private, no-cache`（`middleware/cache.go`），所以发版不用清缓存。
 
 代码里，`tenancy.RequirePurpose` 限制路由组，`tenancy.ConsoleURL` 生成后台链接，`tenancy.HostURL` 生成访客页链接；在请求里生成给访客的链接用 `tenancy.VisitorURL`。
 

@@ -166,6 +166,8 @@ func Options() laravel.Options {
 					m.Global[i] = tenancy.TrustHosts{}
 				}
 			}
+			// Global, because static files skip the Web and API groups.
+			m.Global.Prepend(appmw.CacheControl{})
 			// Modules list signed callback paths on CSRFExcept (no session token).
 			except := module.CSRFExcept()
 			if except == nil {
