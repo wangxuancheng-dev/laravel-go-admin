@@ -63,6 +63,12 @@
 
 Ordered by priority. Markets: global, CN (mainland), intl (overseas). Size: S ≈ 1–2 days, M ≈ 3–5 days, L ≈ 1–2 weeks or more.
 
+Member app (start once one tenant's app has passed sign-in, payment and notification checks on real phones):
+
+- Build requests from tenants (global, M): a tenant fills in its app and asks for it in its own console; the platform reviews the first one, later updates build without a review, up to a daily limit; the package is downloaded from the same page and only the platform holds the signing key. A plan feature (`Module.Features`): when the plan ends, the listed app keeps working but can't be built again, and its key is kept. Builds by operators ignore the plan
+- App overview (global, S): one platform page with every tenant's app, version and build status, and a button that rebuilds them all after the shell project changes
+- Depending on the phone tests: WeChat in-app payment and phone makers' push channels (CN); iOS builds (need a Mac)
+
 Foundation:
 
 - Approval flows (global, L): today every request has a single review step. Generalize to multi-step, all/any-of approvers, hand over, reject, remind; modules declare approvable actions (`Module.Approvals`). Wallet adjust, refunds and withdrawals already take a second person (`modules/approvals`)
