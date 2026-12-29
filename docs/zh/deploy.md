@@ -215,6 +215,8 @@ Compose 会注入 `CACHE_STORE` / `QUEUE_CONNECTION` / `SESSION_DRIVER=redis`，
 
 - 单机共享 `app_storage` 卷适合试用。多个 app 副本时把文件迁到 S3 类磁盘（见多租户生产说明）。
 - 镜像默认 `APP_ENV=production`、`SERVER_HOST=0.0.0.0`。
+- 镜像自带 Postgres 16 客户端，供租户备份使用。数据库是其他版本时，把 Dockerfile 里的 `postgresql-client-16` 改成对应版本；MySQL / MariaDB 租户需自行加上 `mysqldump` 和 `mysql`。
+- Postgres 和 Redis 只发布在 127.0.0.1；从别的机器访问请走 SSH 隧道。
 - 可观测栈另起：`docker compose -f docker-compose.observability.yml up -d` — [observability.md](observability.md)。
 
 ---

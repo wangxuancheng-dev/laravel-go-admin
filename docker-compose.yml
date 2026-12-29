@@ -8,6 +8,7 @@ x-logging: &logging
 services:
     app:
         logging: *logging
+        restart: unless-stopped
         build: .
         ports:
             - '8000:8000'
@@ -46,6 +47,7 @@ services:
 
     queue:
         logging: *logging
+        restart: unless-stopped
         build: .
         command: ['/app/laravel-go-admin', 'queue:work', '--queue=fast,tenant,slow,default']
         env_file:
@@ -63,6 +65,7 @@ services:
 
     scheduler:
         logging: *logging
+        restart: unless-stopped
         build: .
         command: ['/app/laravel-go-admin', 'schedule:work']
         env_file:
@@ -80,13 +83,15 @@ services:
 
     postgres:
         logging: *logging
+        restart: unless-stopped
         image: postgres:16-alpine
         environment:
             POSTGRES_USER: postgres
             POSTGRES_PASSWORD: postgres
             POSTGRES_DB: laravel_go_admin
         ports:
-            - '5432:5432'
+            # This machine only: Docker's published ports bypass ufw.
+            - '127.0.0.1:5432:5432'
         volumes:
             - pgdata:/var/lib/postgresql/data
             - ./docker/postgres/init-tenants.sql:/docker-entrypoint-initdb.d/init-tenants.sql:ro
@@ -98,9 +103,10 @@ services:
 
     redis:
         logging: *logging
+        restart: unless-stopped
         image: redis:7-alpine
         ports:
-            - '6379:6379'
+            - '127.0.0.1:6379:6379'
 
 volumes:
     pgdata:

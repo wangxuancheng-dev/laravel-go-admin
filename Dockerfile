@@ -25,7 +25,13 @@ EXPOSE 13714
 CMD ["node", "bootstrap/ssr/app.js"]
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl fonts-wqy-microhei && rm -rf /var/lib/apt/lists/*
+# Tenant backups run pg_dump and psql, which must match the server's major version
+# (postgres:16 in docker-compose.yml); Debian's own package is 15.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl fonts-wqy-microhei \
+    && curl -fsSL -o /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /out/laravel-go-admin /app/laravel-go-admin
 COPY --from=frontend /src/public /app/public

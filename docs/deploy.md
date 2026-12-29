@@ -215,6 +215,8 @@ Notes:
 
 - One host sharing the `app_storage` volume is fine for trials. For several app replicas, move files to S3-style disks (see tenancy production notes).
 - Image default `APP_ENV=production` and `SERVER_HOST=0.0.0.0`.
+- The image carries the Postgres 16 client for tenant backups. With another server version, change `postgresql-client-16` in the Dockerfile to match; MySQL / MariaDB tenants need `mysqldump` and `mysql` added.
+- Postgres and Redis are published on 127.0.0.1 only; reach them from elsewhere through an SSH tunnel.
 - Observability stack is separate: `docker compose -f docker-compose.observability.yml up -d` — [observability.md](observability.md).
 
 ---
