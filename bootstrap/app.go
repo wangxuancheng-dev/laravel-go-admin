@@ -42,6 +42,7 @@ import (
 	"app/models"
 	"app/modules/alipay"
 	"app/modules/announcements"
+	"app/modules/appbuilds"
 	"app/modules/approvals"
 	"app/modules/articles"
 	"app/modules/billing"
@@ -82,6 +83,7 @@ func init() {
 	module.Register(
 		platform.Module,
 		core.Module,
+		appbuilds.Module,
 		articles.Module,
 		announcements.Module,
 		tasks.Module,

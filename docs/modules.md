@@ -11,6 +11,7 @@ modules/
   articles/             sample business module (plan feature: articles)
   tasks/                second sample module (sortable list + bulk actions)
   announcements/        workspace announcements with read state and pinning; platform broadcasts copied into every tenant
+  appbuilds/            platform: builds a workspace's Android app on a build computer (`laravel-go-admin-app`), keeps its signing key and packages
   media/                foundation: uploads, soft-delete, "used by" links for registered usables
   approvals/            foundation: a second person approves refunds, wallet adjustments and withdrawals, once a console turns it on
   privacy/              foundation: masks customers' phones, emails and bank accounts in a workspace that turns it on
@@ -136,7 +137,7 @@ Nobody can widen their own reach: a role's scope can't be broader than the edito
 | Kind | Modules | Handlers live in | Who may import it |
 |------|---------|------------------|-------------------|
 | Foundation | `core`, `platform`, `settings`, `media`, `approvals`, `payments`, `privacy` | `handlers/` (all but core and platform keep their own) | Anyone: the app doesn't run without them. Login security, log retention and the dashboard read `settings`; anything that embeds files uses `media`; charges go through `payments`. |
-| Feature | `articles`, `announcements`, `tasks`, `dictionaries`, `orders`, `members`, `wallet`, `billing`, `support`, plugins' modules, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
+| Feature | `articles`, `announcements`, `tasks`, `dictionaries`, `orders`, `members`, `wallet`, `billing`, `support`, `appbuilds`, plugins' modules, scaffolded modules | `modules/<name>` | Only `bootstrap/` (registration) and `commands/` (scheduling their jobs). |
 
 Feature modules depend on core (`models`, `authz`, `actions`) and foundation modules, never the reverse: core code must not import a feature module or query its tables. When one feature module needs another, say so in its package comment. `go test ./tests/lint` checks this.
 

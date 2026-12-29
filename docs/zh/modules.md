@@ -11,6 +11,7 @@ modules/
   articles/             示例业务模块（套餐功能：articles）
   tasks/                第二个示例模块（可排序列表 + 批量操作）
   announcements/        工作区公告（已读状态与置顶）；平台广播复制到每个租户
+  appbuilds/            平台：由打包机（`laravel-go-admin-app`）打包工作区的安卓 App，并保存其签名密钥与安装包
   media/                基础：上传、软删除、已注册 usable 的「被引用」链接
   approvals/            基础：控制台开启后，退款、钱包调账和提现须由第二人批准
   privacy/              基础：工作区开启后，隐藏客户手机号、邮箱和银行账号的一部分
@@ -134,7 +135,7 @@ model.Query[Task]().Scope(authz.Visible[Task](r, "user_id"))
 | 种类 | 模块 | 处理器位置 | 谁可导入 |
 |------|---------|------------------|-------------------|
 | Foundation | `core`、`platform`、`settings`、`media`、`approvals`、`payments`、`privacy` | `handlers/`（除 core、platform 外自有） | 任何人：没有它们应用无法运行。登录安全、日志保留与仪表盘读 `settings`；嵌入文件用 `media`；收费经 `payments`。 |
-| Feature | `articles`、`announcements`、`tasks`、`dictionaries`、`orders`、`members`、`wallet`、`billing`、`support`、插件的模块、脚手架模块 | `modules/<name>` | 仅 `bootstrap/`（注册）与 `commands/`（调度其任务）。 |
+| Feature | `articles`、`announcements`、`tasks`、`dictionaries`、`orders`、`members`、`wallet`、`billing`、`support`、`appbuilds`、插件的模块、脚手架模块 | `modules/<name>` | 仅 `bootstrap/`（注册）与 `commands/`（调度其任务）。 |
 
 特性模块依赖 core（`models`、`authz`、`actions`）与基础模块，永不反向：core 不得导入特性模块或查其表。一个特性模块需要另一个时，在包注释中说明。
 

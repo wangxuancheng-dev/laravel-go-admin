@@ -114,6 +114,9 @@ export default function TenantShow({
                             href={`/platform/payments/tenants/${tenant.id}/products`}
                             label={t('Grant payment products')}
                         />
+                        {can('platform.app_builds.manage') ? (
+                            <LinkCard title={t('Member app')} href={`${page.path}/app`} label={t('Build the app')} />
+                        ) : null}
                         <LinkCard title={t('Wallet')} href={`${page.path}/wallet`} label={t('Adjust wallet')} />
                         <PlanCard page={page} plans={plans} />
                         <AccessCard
@@ -161,6 +164,8 @@ const tenantHistoryLabels: HistoryLabels = {
     'POST /domains/{id}/verify': 'Verified a domain',
     'PUT /domains/{id}': 'Changed what a domain serves',
     'POST /wallet/adjustments': 'Adjusted wallet balance',
+    'PUT /app': 'Changed the member app',
+    'POST /app/builds': 'Queued an app build',
     // Connection checks change nothing.
     'POST /probe': null,
     'POST /storage/probe': null,

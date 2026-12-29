@@ -464,6 +464,47 @@ paths:
                             application/json:
                                 { schema: { type: array, items: { $ref: '#/components/schemas/DictionaryItem' } } },
                         }
+    /app-builds/claim:
+        post:
+            summary: Take the oldest queued member app build (platform host, for the build computer)
+            responses:
+                '200':
+                    description: The build to run
+                    content: { application/json: { schema: { $ref: '#/components/schemas/AppBuildWork' } } }
+                '204': { description: Nothing to build }
+    /app-builds/{build}/signing-key:
+        post:
+            summary: Save the signing key made for an app's first build
+            parameters:
+                - $ref: '#/components/parameters/AppBuildId'
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/AppSigningKeyInput' } } }
+            responses:
+                '204': { description: Saved }
+                '409': { description: The app already has one }
+    /app-builds/{build}/package:
+        post:
+            summary: Send back a finished build's package
+            parameters:
+                - $ref: '#/components/parameters/AppBuildId'
+            requestBody:
+                required: true
+                content: { multipart/form-data: { schema: { $ref: '#/components/schemas/AppPackageInput' } } }
+            responses:
+                '204': { description: Saved }
+                '409': { description: The build had already ended }
+    /app-builds/{build}/failure:
+        post:
+            summary: Report a failed build
+            parameters:
+                - $ref: '#/components/parameters/AppBuildId'
+            requestBody:
+                required: true
+                content: { application/json: { schema: { $ref: '#/components/schemas/AppBuildFailureInput' } } }
+            responses:
+                '204': { description: Saved }
+                '409': { description: The build had already ended }
     /articles:
         get:
             summary: List articles
@@ -735,6 +776,46 @@ paths:
                 '204': { description: Deleted }
 components:
     schemas:
+        AppBuildWork:
+            type: object
+            properties:
+                id: { type: integer }
+                target: { type: string, enum: [china, google] }
+                app:
+                    type: object
+                    description: The shell project's app.json
+                    properties:
+                        name: { type: string }
+                        siteUrl: { type: string }
+                        privacyUrl: { type: string }
+                        appId: { type: string }
+                        version: { type: string }
+                        build: { type: integer }
+                        jpushAppKey: { type: string }
+                google_services: { type: string, nullable: true, description: google-services.json }
+                signing_key:
+                    type: object
+                    nullable: true
+                    description: Null for an app's first build, which makes one and saves it
+                    properties:
+                        keystore: { type: string, description: Base64 }
+                        password: { type: string }
+        AppSigningKeyInput:
+            type: object
+            required: [keystore_secret, password]
+            properties:
+                keystore_secret: { type: string, description: Base64 }
+                password: { type: string }
+        AppPackageInput:
+            type: object
+            required: [package]
+            properties:
+                package: { type: string, format: binary }
+        AppBuildFailureInput:
+            type: object
+            required: [error]
+            properties:
+                error: { type: string }
         CursorPage:
             type: object
             properties:
@@ -1244,6 +1325,11 @@ components:
             scheme: bearer
             description: Personal access token or API client key (`ck_…`)
     parameters:
+        AppBuildId:
+            in: path
+            name: build
+            required: true
+            schema: { type: integer }
         Cursor:
             in: query
             name: cursor
