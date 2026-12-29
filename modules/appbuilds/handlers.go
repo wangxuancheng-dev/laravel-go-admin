@@ -67,8 +67,24 @@ func (f *Form) forThisApp(_ context.Context, field validation.Field) error {
 	return field.Fail("Paste the google-services.json Firebase gave you for this package name.")
 }
 
-func Show(r *web.Request) *web.Response {
+// tenantOf is the route's tenant; nil with tenancy off, where the site is the only one.
+func tenantOf(r *web.Request) (*models.Tenant, error) {
+	if singleSite(r) {
+		return nil, nil
+	}
 	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
+	return &tenant, err
+}
+
+func backToApp(r *web.Request, tenant *models.Tenant) *web.Response {
+	if tenant == nil {
+		return web.Redirect(tenancy.Path(r, "/app"))
+	}
+	return web.RedirectRoute("platform.tenants.app.show", "tenant", tenant.ID)
+}
+
+func Show(r *web.Request) *web.Response {
+	tenant, err := tenantOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -102,8 +118,12 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var owner any // a nil map would reach the page as {}
+	if tenant != nil {
+		owner = map[string]any{"id": tenant.ID, "name": tenant.Name}
+	}
 	return inertia.Render("platform/tenants/App", inertia.Props{
-		"tenant":          map[string]any{"id": tenant.ID, "name": tenant.Name},
+		"tenant":          owner,
 		"app":             app,
 		"has_signing_key": app != nil && app.Keystore != nil,
 		"site":            s,
@@ -119,7 +139,7 @@ type buildRow struct {
 }
 
 func Update(r *web.Request) *web.Response {
-	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
+	tenant, err := tenantOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -136,8 +156,12 @@ func Update(r *web.Request) *web.Response {
 		services = &form.GoogleServices
 	}
 	if app == nil {
+		var tenantID *int64
+		if tenant != nil {
+			tenantID = &tenant.ID
+		}
 		err = model.Create(r, &App{
-			TenantID: tenant.ID, Name: form.Name, AppID: form.AppID, Version: form.Version,
+			TenantID: tenantID, Name: form.Name, AppID: form.AppID, Version: form.Version,
 			JPushAppKey: form.JPushAppKey, GoogleServices: services,
 		})
 	} else {
@@ -153,7 +177,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "App saved.")
-	return web.RedirectRoute("platform.tenants.app.show", "tenant", tenant.ID)
+	return backToApp(r, tenant)
 }
 
 type buildForm struct {
@@ -165,7 +189,7 @@ func (f *buildForm) Rules() validation.Rules {
 }
 
 func BuildStore(r *web.Request) *web.Response {
-	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
+	tenant, err := tenantOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -180,7 +204,7 @@ func BuildStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	i18n.Flash(r, "status", "Build queued.")
-	return web.RedirectRoute("platform.tenants.app.show", "tenant", tenant.ID)
+	return backToApp(r, tenant)
 }
 
 func PackageShow(r *web.Request) *web.Response {
@@ -202,7 +226,7 @@ func PackageShow(r *web.Request) *web.Response {
 // SigningKeyShow downloads the key and its password for a backup elsewhere:
 // without them the app can never be updated in a store.
 func SigningKeyShow(r *web.Request) *web.Response {
-	tenant, err := model.FromRoute[models.Tenant](r, "tenant")
+	tenant, err := tenantOf(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -235,6 +259,10 @@ func SigningKeyShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	user := authz.User(r)
-	seclog.FromRequest(r, models.SecSigningKeyDownloaded, &user.ID, user.Email, map[string]any{"tenant": tenant.Code, "app": app.AppID})
+	details := map[string]any{"app": app.AppID}
+	if tenant != nil {
+		details["tenant"] = tenant.Code
+	}
+	seclog.FromRequest(r, models.SecSigningKeyDownloaded, &user.ID, user.Email, details)
 	return web.Attachment(app.AppID+"-signing-key.zip", io.Reader(&out))
 }

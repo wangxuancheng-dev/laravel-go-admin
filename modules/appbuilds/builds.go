@@ -43,11 +43,11 @@ const (
 	agentSeenFor = 5 * time.Minute
 )
 
-// App is a tenant's member app. Its signing key is made by the first build
+// App is a tenant's member app, or the site's own with tenancy off (no TenantID). Its signing key is made by the first build
 // and never replaced: stores refuse an update signed with another one.
 type App struct {
 	ID               int64                    `json:"id"`
-	TenantID         int64                    `json:"tenant_id"`
+	TenantID         *int64                   `json:"tenant_id"`
 	Name             string                   `json:"name"`
 	AppID            string                   `json:"app_id"`
 	Version          string                   `json:"version"`
@@ -107,36 +107,49 @@ type site struct {
 	PrivacyURL string `json:"privacy_url"`
 }
 
-// siteOf reads the tenant's address and privacy policy, and says what is
-// missing for a build.
-func siteOf(ctx context.Context, tenant models.Tenant) (site, error) {
-	if !tenant.IsServing() {
-		return site{}, i18n.NewError("The tenant is not running.")
+// siteOf reads the address and privacy policy of the tenant's site, or of the
+// only one when tenant is nil, and says what is missing for a build.
+func siteOf(ctx context.Context, tenant *models.Tenant) (site, error) {
+	if tenant != nil {
+		if !tenant.IsServing() {
+			return site{}, i18n.NewError("The tenant is not running.")
+		}
+		inTenant, err := tenancy.Enter(ctx, *tenant)
+		if err != nil {
+			slog.ErrorContext(ctx, "The tenant's database did not open for an app build.", "tenant", tenant.Code, "error", err)
+			return site{}, i18n.NewError("Could not open the tenant database.")
+		}
+		ctx = inTenant
 	}
-	inTenant, err := tenancy.Enter(ctx, tenant)
-	if err != nil {
-		slog.ErrorContext(ctx, "The tenant's database did not open for an app build.", "tenant", tenant.Code, "error", err)
-		return site{}, i18n.NewError("Could not open the tenant database.")
-	}
-	values, err := settings.Map(inTenant)
+	values, err := settings.Map(ctx)
 	if err != nil {
 		return site{}, err
 	}
-	s := site{URL: strings.TrimSuffix(tenancy.CanonicalURL(inTenant, "/"), "/"), PrivacyURL: values[settings.KeyPrivacyURL]}
+	s := site{URL: strings.TrimSuffix(tenancy.CanonicalURL(ctx, "/"), "/"), PrivacyURL: values[settings.KeyPrivacyURL]}
 	switch {
 	case !strings.HasPrefix(s.URL, "https://"):
-		return s, i18n.NewError("The tenant's site needs HTTPS.")
+		return s, i18n.NewError("The site needs HTTPS.")
 	case !strings.HasPrefix(s.PrivacyURL, "https://"):
-		return s, i18n.NewError("Set a privacy policy link that starts with https:// in the tenant's Settings.")
+		return s, i18n.NewError("Set a privacy policy link that starts with https:// in the site's Settings.")
 	case values[settings.KeyLogoMediaID] == "":
-		return s, i18n.NewError("Upload a logo in the tenant's Settings: the app's icon is made from it.")
+		return s, i18n.NewError("Upload a logo in the site's Settings: the app's icon is made from it.")
 	}
 	return s, nil
 }
 
+// ownedBy limits apps to the tenant's, or the site's own when tenant is nil.
+func ownedBy(tenant *models.Tenant) func(*model.Builder[App]) *model.Builder[App] {
+	return func(q *model.Builder[App]) *model.Builder[App] {
+		if tenant == nil {
+			return q.WhereNull("tenant_id")
+		}
+		return q.Where("tenant_id", "=", tenant.ID)
+	}
+}
+
 // appOf is the tenant's app, or nil before it is first saved.
-func appOf(ctx context.Context, tenant models.Tenant) (*App, error) {
-	app, err := model.Query[App]().Where("tenant_id", "=", tenant.ID).First(ctx)
+func appOf(ctx context.Context, tenant *models.Tenant) (*App, error) {
+	app, err := model.Query[App]().Scope(ownedBy(tenant)).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
@@ -144,7 +157,7 @@ func appOf(ctx context.Context, tenant models.Tenant) (*App, error) {
 }
 
 // request queues a build with the next build number.
-func request(ctx context.Context, tenant models.Tenant, target string, userID int64) (Build, error) {
+func request(ctx context.Context, tenant *models.Tenant, target string, userID int64) (Build, error) {
 	var build Build
 	if err := expire(ctx); err != nil {
 		return build, err
@@ -155,7 +168,7 @@ func request(ctx context.Context, tenant models.Tenant, target string, userID in
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		// The increment locks the row, so two requests can't share a number.
-		if _, err := model.Query[App]().Where("tenant_id", "=", tenant.ID).Increment(tx, "last_build", 1); err != nil {
+		if _, err := model.Query[App]().Scope(ownedBy(tenant)).Increment(tx, "last_build", 1); err != nil {
 			return err
 		}
 		app, err := appOf(tx, tenant)
@@ -267,7 +280,11 @@ func keepPackage(ctx context.Context, build Build, in io.Reader, size int64) (bo
 	if err != nil {
 		return false, err
 	}
-	path := fmt.Sprintf("%s/%d.%s", packageDir(app.TenantID), build.ID, build.extension())
+	var tenantID int64
+	if app.TenantID != nil {
+		tenantID = *app.TenantID
+	}
+	path := fmt.Sprintf("%s/%d.%s", packageDir(tenantID), build.ID, build.extension())
 	// tenancy:shared
 	if err := disk.WriteStream(ctx, path, in); err != nil {
 		return false, err
@@ -291,6 +308,7 @@ func keepPackage(ctx context.Context, build Build, in io.Reader, size int64) (bo
 	return true, nil
 }
 
+// packageDir is 0 for the only site of an install with tenancy off.
 func packageDir(tenantID int64) string {
 	return fmt.Sprintf("app-builds/%d", tenantID)
 }

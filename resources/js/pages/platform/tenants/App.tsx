@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useUnsavedChanges } from '@/lib/form-guards';
 import { formatBytes, useFormatDateTime, useT } from '@/lib/i18n';
 import { usePollWhile } from '@/lib/poll';
+import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
 
 type App = { name: string; app_id: string; version: string; jpush_app_key: string; google_services: string | null };
@@ -42,7 +43,8 @@ export default function TenantApp({
     builds,
     agent_online,
 }: {
-    tenant: { id: number; name: string };
+    /** Null with tenancy off: the site's own app. */
+    tenant: { id: number; name: string } | null;
     app: App | null;
     has_signing_key: boolean;
     site: { url: string; privacy_url: string };
@@ -53,9 +55,10 @@ export default function TenantApp({
     const t = useT();
     const formatDateTime = useFormatDateTime();
     const { busy, run } = useVisitLock();
-    const path = `/platform/tenants/${tenant.id}/app`;
+    const base = useBase();
+    const path = tenant ? `${base}/tenants/${tenant.id}/app` : `${base}/app`;
     const form = useForm({
-        name: app?.name ?? tenant.name,
+        name: app?.name ?? tenant?.name ?? '',
         app_id: app?.app_id ?? '',
         version: app?.version ?? '1.0.0',
         jpush_app_key: app?.jpush_app_key ?? '',
@@ -89,9 +92,11 @@ export default function TenantApp({
         <Page
             title={t('Member app')}
             actions={
-                <Button asChild variant="outline">
-                    <Link href={`/platform/tenants/${tenant.id}`}>{tenant.name}</Link>
-                </Button>
+                tenant ? (
+                    <Button asChild variant="outline">
+                        <Link href={`${base}/tenants/${tenant.id}`}>{tenant.name}</Link>
+                    </Button>
+                ) : null
             }
         >
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:items-start">
@@ -112,9 +117,7 @@ export default function TenantApp({
                             <TextField label={t('Version')} required placeholder="1.0.0" {...field('version')} />
                             <TextField
                                 label={t('JPush AppKey')}
-                                hint={t(
-                                    'For push in the China build; the tenant enters the Master Secret in its Settings.',
-                                )}
+                                hint={t("For push in the China build; the Master Secret goes in the site's Settings.")}
                                 {...field('jpush_app_key')}
                             />
                             <TextareaField
@@ -220,7 +223,7 @@ export default function TenantApp({
                                                 <TableCell className="text-right">
                                                     {build.downloadable ? (
                                                         <Button asChild size="sm" variant="outline">
-                                                            <a href={`/platform/app-builds/${build.id}/package`}>
+                                                            <a href={`${base}/app-builds/${build.id}/package`}>
                                                                 {t('Download')} ({formatBytes(build.size)})
                                                             </a>
                                                         </Button>

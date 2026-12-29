@@ -44,7 +44,7 @@ func SyncPermissions(ctx context.Context, scopes ...module.Scope) error {
 	}
 
 	for _, scope := range scopes {
-		for _, def := range module.Permissions(scope) {
+		for _, def := range module.Permissions(ctx, scope) {
 			permission, created, err := model.FirstOrCreate[models.Permission](ctx,
 				db.Values{"slug": def.Slug},
 				db.Values{"name": def.Name, "group": def.Group},

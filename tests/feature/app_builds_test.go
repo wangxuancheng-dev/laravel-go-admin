@@ -177,6 +177,56 @@ func TestABuildWhoseComputerDisappearsFailsAndCanBeRetried(t *testing.T) {
 	}
 }
 
+func TestWithoutTenancyTheSiteBuildsItsOwnApp(t *testing.T) {
+	t.Parallel()
+	client, admin := seeded(t, "admin@example.com", laraveltest.Env(map[string]string{"APP_URL": "https://example.com"}))
+	const api = "https://example.com/api/v1/app-builds"
+	b := appBuilds{t: t, client: client, operator: client.NewBrowser().ActingAs(&admin), page: "https://example.com/admin/app"}
+	b.agent = apiTokenAt(t, client, "https://example.com/api/v1/tokens", "admin@example.com", "Admin123")
+	b.operator.Get(b.page).AssertOK().AssertSee(`"tenant":null`)
+	b.save(nil).AssertRedirect("/admin/app")
+	b.save(url.Values{"version": {"1.0.1"}}).AssertRedirect("/admin/app")
+	b.queue("china").AssertInvalid("target")
+	if err := settings.PutMany(client.Context(), map[string]string{
+		settings.KeyPrivacyURL: "https://example.com/privacy", settings.KeyLogoMediaID: "1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b.queue("china").AssertRedirect("/admin/app")
+	work := b.agent.PostJSON(api+"/claim", nil).AssertOK().JSON[appbuilds.Work]()
+	if app := string(work.App); !strings.Contains(app, `"siteUrl":"https://example.com"`) || !strings.Contains(app, `"version":"1.0.1"`) {
+		t.Fatalf("app = %s", app)
+	}
+	at := api + "/" + strconv.FormatInt(work.ID, 10)
+	b.agent.PostJSON(at+"/signing-key", map[string]any{"keystore_secret": keyBase64, "password": keyPassword}).AssertNoContent()
+	b.send(at, androidFile).AssertNoContent()
+	if got := b.operator.Get("https://example.com/admin/app-builds/" + strconv.FormatInt(work.ID, 10) + "/package").AssertOK(); got.Body != androidFile {
+		t.Fatalf("downloaded %q", got.Body)
+	}
+	b.operator.Get(b.page + "/signing-key").AssertOK().AssertSee("release.jks")
+	editor := userWith(t, client, "editor@example.com", "settings.manage")
+	client.NewBrowser().ActingAs(&editor).Get(b.page).AssertForbidden()
+}
+
+func TestATenantCantBuildApps(t *testing.T) {
+	t.Parallel()
+	b := startAppBuilds(t)
+	inTenant, err := tenancy.Enter(b.client.Context(), findTenant(t, b.client, "acme"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := model.Query[models.User]().Where("email", "=", "owner@acme.test").First(inTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.client.NewBrowser().ActingAs(&owner).Get(acmeURL + "/admin/app").AssertNotFound()
+	apiTokenAt(t, b.client, acmeURL+"/api/v1/tokens", "owner@acme.test", "AcmeSecret1").
+		PostJSON(acmeURL+"/api/v1/app-builds/claim", nil).AssertNotFound()
+	if exists, err := model.Query[models.Permission]().Where("slug", "=", "platform.app_builds.manage").Exists(inTenant); err != nil || exists {
+		t.Fatalf("the tenant's roles offer app builds (err %v)", err)
+	}
+}
+
 func TestAnAppsBuildsRunOneAfterAnother(t *testing.T) {
 	t.Parallel()
 	b := startAppBuilds(t)

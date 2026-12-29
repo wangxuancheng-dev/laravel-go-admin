@@ -231,7 +231,7 @@ func checkDataScope(r *web.Request, role *models.Role, scope string) *web.Respon
 }
 
 func form(r *web.Request, role *models.Role) *web.Response {
-	permissions, err := model.Query[models.Permission]().WhereIn("slug", module.PermissionSlugs(tenancy.ScopeOf(r))).OrderBy("group").OrderBy("id").Get(r)
+	permissions, err := model.Query[models.Permission]().WhereIn("slug", module.PermissionSlugs(r, tenancy.ScopeOf(r))).OrderBy("group").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

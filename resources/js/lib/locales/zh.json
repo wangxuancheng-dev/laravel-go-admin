@@ -1813,7 +1813,7 @@
     "Package name": "包名",
     "Can't be changed once the app is in a store.": "App 上架后不能再改。",
     "JPush AppKey": "极光 AppKey",
-    "For push in the China build; the tenant enters the Master Secret in its Settings.": "用于国内版推送；Master Secret 由租户在自己的设置里填写。",
+    "For push in the China build; the Master Secret goes in the site's Settings.": "用于国内版推送；Master Secret 在该网站的设置里填写。",
     "For push in the Google Play build.": "用于 Google Play 版推送。",
     "Site": "网站",
     "Builds": "打包记录",

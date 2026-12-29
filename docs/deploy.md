@@ -127,7 +127,7 @@ Terminate TLS at nginx / Caddy / ALB / Ingress. Set `APP_URL` to the public HTTP
 
 ### Member app builds
 
-Operators build a workspace's Android app from its page in the platform console; one or more separate build computers do the work. They poll the platform over HTTPS, so they need no public address and no entry in this app's configuration.
+Operators build a workspace's Android app from its page in the platform console; with tenancy off, administrators build the site's own under Member app (`/admin/app`), and `PLATFORM_URL` is the site's console address. Either way, one or more separate build computers do the work. They poll the platform over HTTPS, so they need no public address and no entry in this app's configuration.
 
 On the servers:
 

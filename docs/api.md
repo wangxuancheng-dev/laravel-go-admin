@@ -97,7 +97,7 @@ Modules declare their scopes (`Module.APIScopes`); the built-in ones:
 | `privacy:reveal` | `privacy.reveal` (whole phones and emails while the workspace masks them) |
 | `settings:write` | `settings.view`, `settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
-| `app-builds:run` | `platform.app_builds.run` (platform console; takes queued app builds and reads the apps' signing keys; only for the build computer) |
+| `app-builds:run` | `platform.app_builds.run` (platform console, or the only one with tenancy off; takes queued app builds and reads the apps' signing keys; only for the build computer) |
 
 Dictionary lookup uses permission `dictionaries.view` (no public scope alias yet).
 

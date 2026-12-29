@@ -45,3 +45,10 @@ func createAppBuildsTable(ctx context.Context) error {
 		table.Index("user_id")
 	})
 }
+
+// The app of a site with tenancy off belongs to no tenant.
+func makeMemberAppsTenantNullable(ctx context.Context) error {
+	return schema.Alter(ctx, "member_apps", func(table *schema.Blueprint) {
+		table.ForeignID("tenant_id").Nullable().Change()
+	})
+}

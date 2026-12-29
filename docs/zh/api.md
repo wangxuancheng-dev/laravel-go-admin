@@ -77,7 +77,7 @@
 | `privacy:reveal` | `privacy.reveal`（工作区开启脱敏时仍返回完整手机号和邮箱） |
 | `settings:write` | `settings.view`、`settings.manage` |
 | `webhooks:manage` | `webhooks.manage` |
-| `app-builds:run` | `platform.app_builds.run`（平台控制台；领取 App 打包任务并读取签名密钥，仅供打包机使用） |
+| `app-builds:run` | `platform.app_builds.run`（平台控制台，未开多租户时为唯一的控制台；领取 App 打包任务并读取签名密钥，仅供打包机使用） |
 
 字典查询使用权限 `dictionaries.view`（尚无公开作用域别名）。
 

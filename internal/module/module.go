@@ -40,6 +40,9 @@ type Permission struct {
 	Group string
 	// Roles lists the default roles (besides admin, which has every permission) that receive it.
 	Roles []string
+	// When, if set, leaves the permission out unless it reports true, for one
+	// this install has no use for.
+	When func(ctx context.Context) bool
 }
 
 // Feature is a plan entitlement a module offers tenants. Tiers lists the
@@ -246,17 +249,21 @@ func All() []Module {
 	return slices.Clone(registered)
 }
 
-func Permissions(scope Scope) []Permission {
+func Permissions(ctx context.Context, scope Scope) []Permission {
 	var all []Permission
 	for _, m := range registered {
-		all = append(all, m.console(scope).Permissions...)
+		for _, p := range m.console(scope).Permissions {
+			if p.When == nil || p.When(ctx) {
+				all = append(all, p)
+			}
+		}
 	}
 	return all
 }
 
-func PermissionSlugs(scope Scope) []string {
+func PermissionSlugs(ctx context.Context, scope Scope) []string {
 	var slugs []string
-	for _, p := range Permissions(scope) {
+	for _, p := range Permissions(ctx, scope) {
 		slugs = append(slugs, p.Slug)
 	}
 	return slugs

@@ -466,7 +466,7 @@ paths:
                         }
     /app-builds/claim:
         post:
-            summary: Take the oldest queued member app build (platform host, for the build computer)
+            summary: Take the oldest queued member app build (for the build computer; on the platform host when tenancy is on)
             responses:
                 '200':
                     description: The build to run
