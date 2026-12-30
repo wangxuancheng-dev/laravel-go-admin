@@ -277,6 +277,7 @@ export function DataTable<T>({
                                                         pinned(id),
                                                         id === 'select' && 'z-20 w-10',
                                                         id === 'actions' && 'z-20',
+                                                        MONEY_COLUMN_IDS.includes(id) && 'text-right',
                                                     )}
                                                 >
                                                     {header.isPlaceholder ? null : (
@@ -317,6 +318,9 @@ export function DataTable<T>({
                                                 style={widthStyle(widths.current[cell.column.id])}
                                                 className={cn(
                                                     compact && 'px-3 py-1.5',
+                                                    cell.column.id.endsWith('_at') && 'whitespace-nowrap',
+                                                    MONEY_COLUMN_IDS.includes(cell.column.id) &&
+                                                        'text-right tabular-nums',
                                                     pinned(cell.column.id),
                                                     pinned(cell.column.id) &&
                                                         'bg-white group-hover:bg-zinc-50 group-data-[state=selected]:bg-zinc-50 dark:bg-zinc-900 dark:group-hover:bg-zinc-800/50 dark:group-data-[state=selected]:bg-zinc-800/50',
@@ -342,6 +346,8 @@ export function DataTable<T>({
 }
 
 const PRIMARY_COLUMN_IDS = ['name', 'title', 'email', 'label', 'file', 'url', 'endpoint', 'code', 'path'];
+/** Money columns line up on the right, so amounts compare at a glance. */
+const MONEY_COLUMN_IDS = ['amount', 'refunded', 'balance_after'];
 const STORAGE_PREFIX = 'datatable.columns.';
 const WIDTHS_PREFIX = 'datatable.widths.';
 const MIN_COLUMN_WIDTH = 60;
@@ -698,7 +704,8 @@ function MobileRow<T>({ row, table }: { row: Row<T>; table: TanstackTable<T> }) 
 /** Keeps the checkbox and actions columns in view while a wide table scrolls sideways. */
 function pinned(columnId: string) {
     if (columnId === 'select') return 'sticky left-0 z-[1]';
-    if (isActionColumn(columnId)) return 'sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-zinc-100)]';
+    if (isActionColumn(columnId))
+        return 'sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-zinc-100)] dark:shadow-[inset_1px_0_0_var(--color-zinc-800)]';
     return undefined;
 }
 

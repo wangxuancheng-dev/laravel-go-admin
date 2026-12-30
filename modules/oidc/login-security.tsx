@@ -5,6 +5,7 @@ import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RequestError, requestJSON } from '@/lib/http';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -44,15 +45,18 @@ export default function OIDCLoginForm({ login, callback }: { login: OIDCLogin; c
         client_secret: '',
         scopes: login.scopes,
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     useEffect(() => {
         setHasSecret(login.has_secret);
-        form.setData((prev) => ({
-            ...prev,
+        // The server may fill these in on save, which is not an edit.
+        const urls = {
             authorize_url: login.authorize_url,
             token_url: login.token_url,
             userinfo_url: login.userinfo_url,
-        }));
+        };
+        form.setData((prev) => ({ ...prev, ...urls }));
+        form.setDefaults(urls);
     }, [login.has_secret, login.authorize_url, login.token_url, login.userinfo_url]);
 
     async function discover() {

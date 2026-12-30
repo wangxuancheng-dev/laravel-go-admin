@@ -41,14 +41,15 @@ func (f *PublicOrderForm) methodOK(ctx context.Context, field validation.Field) 
 }
 
 type publicOrder struct {
-	Number   string `json:"number"`
-	Status   string `json:"status"`
-	Amount   int64  `json:"amount"`
-	Currency string `json:"currency"`
+	Number      string `json:"number"`
+	Status      string `json:"status"`
+	Amount      int64  `json:"amount"`
+	AmountScale int64  `json:"amount_scale"`
+	Currency    string `json:"currency"`
 }
 
 func publicView(o Order) publicOrder {
-	return publicOrder{Number: o.Number, Status: o.Status, Amount: o.Amount, Currency: o.Currency}
+	return publicOrder{Number: o.Number, Status: o.Status, Amount: o.Amount, AmountScale: o.AmountScale, Currency: o.Currency}
 }
 
 // PublicStore creates an order and starts its payment.

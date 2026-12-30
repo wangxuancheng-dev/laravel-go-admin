@@ -23,6 +23,10 @@ type RecordActionsProps = {
     trash?: boolean;
     /** When delete is blocked, still show the menu with this disabled label. */
     deleteBlockedReason?: string;
+    /** Opens the page's own edit dialog instead of the record's edit page. */
+    onEdit?: () => void;
+    /** Deleting is final: the record has no trash. */
+    permanent?: boolean;
     /** Extra items for a live record, shown between Edit and Delete. */
     children?: ReactNode;
 };
@@ -46,18 +50,22 @@ export function RecordActions({
     canRestore,
     trash = false,
     deleteBlockedReason,
+    onEdit,
+    permanent = false,
     children,
 }: RecordActionsProps) {
     const t = useT();
     const { busy, confirmThen } = useVisitLock();
     const restoreAllowed = canRestore ?? canDelete;
 
+    const final = trash || permanent;
+
     async function destroy() {
         await confirmThen(
             {
-                title: trash ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
-                description: trash ? t("This can't be undone.") : t('You can restore it later from the trash.'),
-                confirmLabel: trash ? t('Delete forever') : t('Move to trash'),
+                title: final ? t('Permanently delete "{name}"?', { name }) : t('Move "{name}" to trash?', { name }),
+                description: final ? t("This can't be undone.") : t('You can restore it later from the trash.'),
+                confirmLabel: trash ? t('Delete forever') : permanent ? t('Delete') : t('Move to trash'),
                 destructive: true,
             },
             (opts) => router.delete(trash ? `${href}/force` : href, opts),
@@ -121,7 +129,11 @@ export function RecordActions({
                     </>
                 ) : (
                     <>
-                        {canEdit ? (
+                        {canEdit && onEdit ? (
+                            <DropdownMenuItem disabled={busy} onSelect={onEdit}>
+                                {t('Edit')}
+                            </DropdownMenuItem>
+                        ) : canEdit ? (
                             <DropdownMenuItem asChild>
                                 <Link href={`${href}/edit`}>{t('Edit')}</Link>
                             </DropdownMenuItem>

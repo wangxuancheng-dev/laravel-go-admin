@@ -5,11 +5,12 @@ import { CopyableSnippet } from '@/components/copy-button';
 import { PageTitle } from '@/components/page-title';
 import { SiteShell } from '@/components/site-shell';
 import { Button } from '@/components/ui/button';
+import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-import { money, OrderStatus, productLabel, SitePanel, type MemberOrder } from './OrderParts';
+import { OrderStatus, productLabel, SitePanel, type MemberOrder } from './OrderParts';
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
     return (
@@ -41,6 +42,7 @@ function Step({ done, title, time }: { done: boolean; title: string; time?: stri
 
 export default function MemberOrder({ order }: { order: MemberOrder }) {
     const t = useT();
+    const formatAmount = useFormatAmount();
     const formatDateTime = useFormatDateTime();
     const { support_page } = usePage<SharedProps>().props;
     const closed = order.status === 'failed' || order.status === 'cancelled';
@@ -62,7 +64,7 @@ export default function MemberOrder({ order }: { order: MemberOrder }) {
                             <OrderStatus status={order.status} />
                         </div>
                         <p className="mt-4 text-3xl font-semibold tracking-tight tabular-nums">
-                            {money(order.amount, order.currency)}
+                            {formatAmount(order.amount, order.amount_scale, order.currency)}
                         </p>
                     </div>
                     <dl className="divide-y divide-zinc-100 px-6 dark:divide-white/5">

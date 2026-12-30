@@ -55,7 +55,7 @@ func placeOrder(r *web.Request) (map[string]any, *web.Response) {
 	return map[string]any{
 		"order": map[string]any{
 			"number": order.Number, "status": order.Status,
-			"amount": order.Amount, "currency": order.Currency,
+			"amount": order.Amount, "amount_scale": order.AmountScale, "currency": order.Currency,
 		},
 		"payment": map[string]any{
 			"kind": result.Kind, "url": result.URL, "qrcode": result.QRCode, "params": result.Params,

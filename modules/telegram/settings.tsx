@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -21,6 +22,7 @@ export default function TelegramChatForm({ chat }: { chat: TelegramChat }) {
     const editable = useCan()('settings.manage');
     const [hasToken, setHasToken] = useState(chat.has_token);
     const form = useForm({ chat_id: chat.chat_id, token: '', alerts: chat.alerts });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const errors = form.errors as Record<string, string | undefined>;
     const saved = hasToken && (form.data.chat_id !== '' || form.data.alerts.some((alert) => alert.chat_id !== ''));
 

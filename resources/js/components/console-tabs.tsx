@@ -52,7 +52,7 @@ export function ConsoleTabs({ consoleKey, url, menus, homeHref, homeTitle }: Pro
     const stripRef = useRef<HTMLDivElement>(null);
     const path = tabPath(url);
 
-    /** Opens the tab, or refreshes its address; a page outside the menu has stored its own title. */
+    /** Opens the tab, or refreshes its address; a page the menu does not name has stored its own title. */
     function keep(href: string) {
         const stored = getConsoleTabs(consoleKey).find((tab) => sameTab(tab.href, href))?.title;
         const fallback = stored ?? (tabPath(href) === homeHref ? 'Dashboard' : undefined);

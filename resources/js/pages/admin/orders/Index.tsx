@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useBase, useCan } from '@/lib/utils';
@@ -20,6 +21,7 @@ type Order = {
     number: string;
     user_id: number | null;
     amount: number;
+    amount_scale: number;
     currency: string;
     status: string;
     product: string;
@@ -61,6 +63,7 @@ export default function OrdersIndex({
     const t = useT();
     const base = useBase();
     const { confirmThen } = useVisitLock();
+    const formatAmount = useFormatAmount();
     const formatDateTime = useFormatDateTime();
     const canManage = useCan()('orders.manage');
     const list = useListQuery(`${base}/orders`, { q, status });
@@ -82,7 +85,7 @@ export default function OrdersIndex({
             column.display({
                 id: 'amount',
                 header: t('Amount'),
-                cell: ({ row }) => `${row.original.amount.toLocaleString()} ${row.original.currency.toUpperCase()}`,
+                cell: ({ row }) => formatAmount(row.original.amount, row.original.amount_scale, row.original.currency),
             }),
             column.accessor('status', {
                 header: t('Status'),
@@ -97,7 +100,7 @@ export default function OrdersIndex({
                 cell: (info) => formatDateTime(info.getValue()),
             }),
             column.accessor('paid_at', {
-                header: t('Paid'),
+                header: t('Paid at'),
                 cell: (info) => formatDateTime(info.getValue()),
             }),
             ...(canManage

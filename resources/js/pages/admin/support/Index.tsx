@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatDays } from '@/lib/chat-history';
 import { formatRelative, useLocale, useT } from '@/lib/i18n';
 import { useAlertPrefs, useMessageAlert, useSoundBlocked } from '@/lib/chat-alerts';
+import { useConsoleTabTitle } from '@/lib/console-tabs';
 import { useListQuery } from '@/lib/list-query';
 import { chatPollInterval, usePollWhile } from '@/lib/poll';
 import { cn, useBase, useCan } from '@/lib/utils';
@@ -88,6 +89,8 @@ export default function SupportIndex({
         agent: filter.agent ? String(filter.agent) : '',
         tag: filter.tag,
     });
+    // Each open chat is a tab of its own, so it goes by the visitor's name.
+    useConsoleTabTitle(conversation?.visitor_name ?? '');
     const query = new URLSearchParams(Object.entries(list.values).filter(([, v]) => v) as [string, string][]);
     const suffix = query.size > 0 ? `?${query}` : '';
     // Agents hear about their own unanswered chats and the queue; overseers about the queue.
@@ -140,7 +143,8 @@ export default function SupportIndex({
                     {t('The browser is holding back alert sounds. Click anywhere on the page to allow them.')}
                 </p>
             ) : null}
-            <div className="flex flex-wrap items-end justify-between gap-3">
+            {/* Below lg there is room for the list or the chat, not both. */}
+            <div className={cn('flex-wrap items-end justify-between gap-3', conversation ? 'hidden lg:flex' : 'flex')}>
                 <Tabs value={list.values.tab} onValueChange={(tab) => list.set({ tab })}>
                     <TabsList>
                         {tabs.map(([tab, label, count]) => (
@@ -195,8 +199,18 @@ export default function SupportIndex({
                     ) : null}
                 </ListFilters>
             </div>
-            <div className="mt-3 flex h-[calc(100dvh-17rem)] min-h-[26rem] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs lg:flex-row dark:border-zinc-800 dark:bg-zinc-950">
-                <aside className="flex max-h-56 w-full shrink-0 flex-col border-b border-zinc-200 lg:max-h-none lg:w-72 lg:border-r lg:border-b-0 xl:w-64 2xl:w-80 dark:border-zinc-800">
+            <div
+                className={cn(
+                    'flex min-h-[26rem] flex-col overflow-hidden lg:h-[calc(100dvh-17rem)] rounded-xl border border-zinc-200 bg-white shadow-xs lg:flex-row dark:border-zinc-800 dark:bg-zinc-950',
+                    conversation ? 'h-[calc(100dvh-13rem)] lg:mt-3' : 'mt-3 h-[calc(100dvh-17rem)]',
+                )}
+            >
+                <aside
+                    className={cn(
+                        'min-h-0 w-full flex-1 flex-col border-zinc-200 lg:w-72 lg:flex-none lg:border-r xl:w-64 2xl:w-80 dark:border-zinc-800',
+                        conversation ? 'hidden lg:flex' : 'flex',
+                    )}
+                >
                     {conversations.length === 0 ? (
                         <EmptyState title={list.values.q ? t('No matching chats.') : t('No chats here.')} />
                     ) : (
@@ -217,6 +231,7 @@ export default function SupportIndex({
                 {conversation ? (
                     <ChatPanel
                         key={conversation.id}
+                        back={`${base}/support/chats${suffix}`}
                         conversation={conversation}
                         agents={agents}
                         me={me}
@@ -227,7 +242,7 @@ export default function SupportIndex({
                         translationProblem={translation_problem}
                     />
                 ) : (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-zinc-500 dark:text-zinc-400">
+                    <div className="hidden flex-1 flex-col items-center justify-center gap-3 text-sm lg:flex text-zinc-500 dark:text-zinc-400">
                         <MessagesSquare className="size-10 text-zinc-300 dark:text-zinc-700" />
                         {t('Choose a chat.')}
                     </div>

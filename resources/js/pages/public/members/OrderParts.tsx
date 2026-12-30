@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ChevronRight, Package } from 'lucide-react';
 
+import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +10,7 @@ export type MemberOrder = {
     number: string;
     status: string;
     amount: number;
+    amount_scale: number;
     currency: string;
     product: string;
     paid_at: string | null;
@@ -19,14 +21,10 @@ export type MemberOrder = {
 export function productLabel(raw: string): string {
     try {
         const parsed = JSON.parse(raw) as { name?: string };
-        return parsed.name || raw;
+        return parsed.name || '-';
     } catch {
         return raw;
     }
-}
-
-export function money(amount: number, currency: string): string {
-    return `${amount.toLocaleString()} ${currency.toUpperCase()}`;
 }
 
 const statusTone: Record<string, string> = {
@@ -53,6 +51,7 @@ export function OrderStatus({ status }: { status: string }) {
 
 export function OrderList({ orders }: { orders: MemberOrder[] }) {
     const t = useT();
+    const formatAmount = useFormatAmount();
     const formatDateTime = useFormatDateTime();
     if (orders.length === 0) {
         return (
@@ -83,7 +82,7 @@ export function OrderList({ orders }: { orders: MemberOrder[] }) {
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                             <span className="text-sm font-semibold tabular-nums">
-                                {money(order.amount, order.currency)}
+                                {formatAmount(order.amount, order.amount_scale, order.currency)}
                             </span>
                             <OrderStatus status={order.status} />
                         </span>

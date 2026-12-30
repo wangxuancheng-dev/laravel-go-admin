@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useFormatAmount } from '@/lib/amount';
 import { useCurrencies } from '@/lib/currencies';
+import { useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { isCryptoCurrency, parseWalletCurrencyKey, walletAccountOptions } from '@/lib/wallet-currency';
 import { ProofField } from './ProofField';
@@ -41,6 +42,7 @@ export function WithdrawDialog({
 
     const initial = emptyTransferForm(accounts, currencies);
     const form = useForm({ ...initial, payout_account_id: defaultPayout(initial.currency_key) });
+    const discard = useDiscardConfirm(form.isDirty);
     form.transform((data) => {
         const choice = parseWalletCurrencyKey(data.currency_key);
         const crypto = isCryptoCurrency(choice.currency, currencies);
@@ -84,7 +86,7 @@ export function WithdrawDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+        <Dialog open={open} onOpenChange={(next) => !next && discard(close)}>
             <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
                 <DialogTitle>{t('Withdraw')}</DialogTitle>
                 <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>

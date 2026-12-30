@@ -166,7 +166,10 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                                     </Tooltip>
 
                                     <Separator orientation="vertical" className="mr-1 hidden h-4 md:block" />
-                                    <HeaderCrumbs />
+                                    {/* A phone has no room for it; the tab picker below names the page. */}
+                                    <div className="hidden min-w-0 md:block">
+                                        <HeaderCrumbs />
+                                    </div>
                                 </div>
                                 <HeaderTools />
                             </header>

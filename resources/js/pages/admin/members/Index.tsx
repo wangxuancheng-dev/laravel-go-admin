@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
@@ -9,13 +9,14 @@ import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SensitiveValue } from '@/components/sensitive-value';
+import { RecordActions } from '@/components/record-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { fillForm, useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { useCan } from '@/lib/utils';
-import { useVisitLock } from '@/lib/visit-lock';
 import type { Paginator } from '@/types';
 
 type Member = {
@@ -45,10 +46,10 @@ export default function Index({
 }) {
     const t = useT();
     const canManage = useCan()('members.manage');
-    const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
+    const discard = useDiscardConfirm(form.isDirty);
     const list = useListQuery('/admin/members', { q, status });
 
     const statusOptions = useMemo(
@@ -68,14 +69,14 @@ export default function Index({
 
     function openCreate() {
         setEditingId(null);
-        form.setData(emptyForm);
+        fillForm(form, emptyForm);
         form.clearErrors();
         setFormOpen(true);
     }
 
     function startEdit(row: Member) {
         setEditingId(row.id);
-        form.setData({
+        fillForm(form, {
             name: row.name,
             phone: row.phone,
             email: row.email,
@@ -126,39 +127,18 @@ export default function Index({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <div className="flex flex-wrap gap-2">
-                                  <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={busy}
-                                      onClick={() => startEdit(row.original)}
-                                  >
-                                      {t('Edit')}
-                                  </Button>
-                                  <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      disabled={busy}
-                                      onClick={() =>
-                                          confirmThen(
-                                              {
-                                                  title: t('Delete "{name}"?', { name: row.original.name }),
-                                                  confirmLabel: t('Delete'),
-                                                  destructive: true,
-                                              },
-                                              (opts) => router.delete(`/admin/members/${row.original.id}`, opts),
-                                          )
-                                      }
-                                  >
-                                      {t('Delete')}
-                                  </Button>
-                              </div>
+                              <RecordActions
+                                  href={`/admin/members/${row.original.id}`}
+                                  name={row.original.name}
+                                  onEdit={() => startEdit(row.original)}
+                                  permanent
+                              />
                           ),
                       }),
                   ]
                 : []),
         ],
-        [busy, canManage, confirm, confirmThen, t],
+        [canManage, t],
     );
 
     return (
@@ -213,7 +193,7 @@ export default function Index({
                 <Pagination paginator={items} />
             </div>
 
-            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+            <Dialog open={formOpen} onOpenChange={(open) => !open && discard(closeForm)}>
                 <DialogContent className="max-w-lg">
                     <DialogTitle>{editingId ? t('Edit member') : t('Add member')}</DialogTitle>
                     <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>

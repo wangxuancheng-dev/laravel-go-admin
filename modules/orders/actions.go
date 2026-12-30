@@ -67,13 +67,14 @@ func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, 
 		return Order{}, module.PaymentCheckoutResult{}, err
 	}
 	order := Order{
-		Number:   uuid.NewString(),
-		MemberID: in.MemberID,
-		Amount:   method.Amount(in.Amount),
-		Currency: method.Currency(),
-		Status:   StatusPending,
-		Product:  string(product),
-		Metadata: string(metadata),
+		Number:      uuid.NewString(),
+		MemberID:    in.MemberID,
+		Amount:      method.Amount(in.Amount),
+		AmountScale: method.Product.AmountScale,
+		Currency:    method.Currency(),
+		Status:      StatusPending,
+		Product:     string(product),
+		Metadata:    string(metadata),
 	}
 	if err := model.Create(r, &order); err != nil {
 		return Order{}, module.PaymentCheckoutResult{}, err
@@ -105,14 +106,15 @@ func place(r *web.Request, in PlaceInput) (Order, module.PaymentCheckoutResult, 
 
 // MemberOrder is a short purchase row for the member account page.
 type MemberOrder struct {
-	ID        int64   `json:"id"`
-	Number    string  `json:"number"`
-	Status    string  `json:"status"`
-	Amount    int64   `json:"amount"`
-	Currency  string  `json:"currency"`
-	Product   string  `json:"product"`
-	PaidAt    *string `json:"paid_at"`
-	CreatedAt string  `json:"created_at"`
+	ID          int64   `json:"id"`
+	Number      string  `json:"number"`
+	Status      string  `json:"status"`
+	Amount      int64   `json:"amount"`
+	AmountScale int64   `json:"amount_scale"`
+	Currency    string  `json:"currency"`
+	Product     string  `json:"product"`
+	PaidAt      *string `json:"paid_at"`
+	CreatedAt   string  `json:"created_at"`
 	// Provider is the payment channel the order was paid through, filled
 	// for one order only.
 	Provider string `json:"provider,omitempty"`
@@ -166,7 +168,7 @@ func MemberOrderNamed(ctx context.Context, memberID int64, number string) (Membe
 func memberOrder(row Order) MemberOrder {
 	item := MemberOrder{
 		ID: row.ID, Number: row.Number, Status: row.Status, Amount: row.Amount,
-		Currency: row.Currency, Product: row.Product,
+		AmountScale: row.AmountScale, Currency: row.Currency, Product: row.Product,
 		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	if row.PaidAt != nil {

@@ -4,15 +4,25 @@ import type { ReactNode } from 'react';
 
 import { LanguagePicker } from '@/components/chat-translate';
 import { SensitiveValue } from '@/components/sensitive-value';
+import { useFormatAmount } from '@/lib/amount';
 import { useFormatDateTime, useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 import { useVisitLock } from '@/lib/visit-lock';
+import { productLabel } from '@/pages/public/members/OrderParts';
 
 export type About = {
     device: { browser: string; os: string };
     member: { id: number; name: string; email: string; phone: string } | null;
     orders:
-        | { number: string; status: string; amount: number; currency: string; product: string; created_at: string }[]
+        | {
+              number: string;
+              status: string;
+              amount: number;
+              amount_scale: number;
+              currency: string;
+              product: string;
+              created_at: string;
+          }[]
         | null;
     /** A visitor who isn't signed in typed a member's email. */
     email_of_member: boolean;
@@ -35,6 +45,7 @@ export type ChatFacts = {
 /** What the desk knows about who is in the open chat. */
 export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts }) {
     const t = useT();
+    const formatAmount = useFormatAmount();
     const formatDateTime = useFormatDateTime();
     const base = useBase();
     const { busy, run } = useVisitLock();
@@ -121,11 +132,11 @@ export function VisitorAbout({ about, chat }: { about: About; chat: ChatFacts })
                             {about.orders.map((o) => (
                                 <li key={o.number} className="py-1.5">
                                     <div className="flex justify-between gap-2">
-                                        <span className="truncate">{o.product || o.number}</span>
-                                        <span>{`${o.amount.toLocaleString()} ${o.currency.toUpperCase()}`}</span>
+                                        <span className="truncate">{productLabel(o.product)}</span>
+                                        <span>{formatAmount(o.amount, o.amount_scale, o.currency)}</span>
                                     </div>
                                     <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                                        {o.number} · {o.status} · {o.created_at}
+                                        {o.number} · {t(o.status)} · {formatDateTime(o.created_at)}
                                     </div>
                                 </li>
                             ))}

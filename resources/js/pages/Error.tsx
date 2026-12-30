@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
+import { useConsoleTabTitle } from '@/lib/console-tabs';
 import { useT } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -14,6 +15,18 @@ interface Props {
         message: string;
     };
 }
+
+// What the server says when the code gave no reason of its own.
+const genericMessages = [
+    'Forbidden',
+    'This action is unauthorized.',
+    'Not Found',
+    'Page Expired',
+    'Too Many Requests',
+    'Service Unavailable',
+    'Internal Server Error',
+    'Server Error',
+];
 
 const titles: Record<number, string> = {
     403: "You don't have permission to open this page.",
@@ -27,8 +40,9 @@ export default function Error({ error }: Props) {
     const t = useT();
     const { props, url } = usePage<SharedProps>();
     const inShell = Boolean(props.auth.user);
+    useConsoleTabTitle(inShell ? String(error.status) : '');
     const [copying, setCopying] = useState(false);
-    const generic = !error.message || error.message === 'Forbidden' || error.message === 'This action is unauthorized.';
+    const generic = !error.message || genericMessages.includes(error.message);
     const message = !generic
         ? error.message
         : (titles[error.status] ?? (error.status >= 500 ? 'Something went wrong on our side.' : error.message));

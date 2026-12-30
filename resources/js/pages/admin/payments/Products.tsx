@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
@@ -9,17 +9,18 @@ import { FilterField, ListFilters } from '@/components/list-filters';
 import { Page } from '@/components/page';
 import { ParamPairsEditor, type ParamPair } from '@/components/param-pairs-editor';
 import { PaymentsNav } from '@/components/payments-nav';
+import { RecordActions } from '@/components/record-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
+import { fillForm, useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { listEmptyMessage, useListQuery } from '@/lib/list-query';
 import { amountRange } from '@/lib/payment-amount';
 import { useBase, useCan } from '@/lib/utils';
-import { useVisitLock } from '@/lib/visit-lock';
 
 type Product = {
     id: number;
@@ -92,10 +93,10 @@ export default function ProductsIndex({
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
-    const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const form = useForm(emptyForm);
+    const discard = useDiscardConfirm(form.isDirty);
     const list = useListQuery(`${base}/payments/products`, {
         q,
         provider,
@@ -142,7 +143,7 @@ export default function ProductsIndex({
 
     function openCreate() {
         setEditingId(null);
-        form.setData({ ...emptyForm, provider: defaultProvider });
+        fillForm(form, { ...emptyForm, provider: defaultProvider });
         form.clearErrors();
         setFormOpen(true);
     }
@@ -161,7 +162,7 @@ export default function ProductsIndex({
 
     function startEdit(row: Product) {
         setEditingId(row.id);
-        form.setData({
+        fillForm(form, {
             name: row.name,
             provider: row.provider,
             credential_id: String(row.credential_id),
@@ -179,18 +180,6 @@ export default function ProductsIndex({
         });
         form.clearErrors();
         setFormOpen(true);
-    }
-
-    async function destroy(row: Product) {
-        await confirmThen(
-            {
-                title: t('Delete product "{name}"?', { name: row.name }),
-                description: t("This can't be undone."),
-                confirmLabel: t('Delete'),
-                destructive: true,
-            },
-            (opts) => router.delete(`${base}/payments/products/${row.id}`, opts),
-        );
     }
 
     const columns = useMemo(
@@ -239,31 +228,19 @@ export default function ProductsIndex({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <div className="flex flex-wrap gap-2">
-                                  <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={busy}
-                                      onClick={() => startEdit(row.original)}
-                                  >
-                                      {t('Edit')}
-                                  </Button>
-                                  <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      disabled={busy}
-                                      onClick={() => destroy(row.original)}
-                                  >
-                                      {t('Delete')}
-                                  </Button>
-                              </div>
+                              <RecordActions
+                                  href={`${base}/payments/products/${row.original.id}`}
+                                  name={row.original.name}
+                                  onEdit={() => startEdit(row.original)}
+                                  permanent
+                              />
                           ),
                       }),
                   ]
                 : []),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [busy, canManage, credentialNames, t],
+        [base, canManage, credentialNames, t],
     );
 
     function submit(event: FormEvent) {
@@ -412,7 +389,7 @@ export default function ProductsIndex({
                 />
             </div>
 
-            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+            <Dialog open={formOpen} onOpenChange={(open) => !open && discard(closeForm)}>
                 <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
                     <DialogTitle>{editingId ? t('Edit product') : t('Add product')}</DialogTitle>
                     <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>

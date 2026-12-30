@@ -5,6 +5,7 @@ import { SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { SensitiveValue } from '@/components/sensitive-value';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { useDiscardConfirm, useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useVisitLock } from '@/lib/visit-lock';
 import { isCryptoCurrency, parseWalletCurrencyKey, walletCurrencyKey } from '@/lib/wallet-currency';
@@ -122,6 +123,7 @@ function AccountDialog({
         account_type: account?.account_type ?? '',
         is_default: account?.is_default ?? false,
     });
+    const discard = useDiscardConfirm(form.isDirty);
     const available = banks.filter((b) => b.currency === form.data.currency);
     const [custom, setCustom] = useState(Boolean(account && !available.some((b) => b.code === account.bank_code)));
     function submit(e: FormEvent) {
@@ -131,7 +133,7 @@ function AccountDialog({
         else form.post('/admin/wallet/accounts', options);
     }
     return (
-        <Dialog open onOpenChange={(open) => !open && close()}>
+        <Dialog open onOpenChange={(open) => !open && discard(close)}>
             <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogTitle>{account ? t('Edit payout account') : t('Add payout account')}</DialogTitle>
                 <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
@@ -256,6 +258,7 @@ function LimitForm({ currencyKey, row }: { currencyKey: string; row?: AmountLimi
         withdrawal_min: String(row?.withdrawal_min ?? 0),
         withdrawal_max: String(row?.withdrawal_max ?? 0),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const fields = {
         deposit_min: 'Minimum deposit',
         deposit_max: 'Maximum deposit',
@@ -271,7 +274,7 @@ function LimitForm({ currencyKey, row }: { currencyKey: string; row?: AmountLimi
             withdrawal_min: Number(data.withdrawal_min),
             withdrawal_max: Number(data.withdrawal_max),
         }));
-        form.post('/admin/wallet/limits', { preserveScroll: true });
+        form.post('/admin/wallet/limits', { preserveScroll: true, onSuccess: () => form.setDefaults() });
     }
     return (
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>

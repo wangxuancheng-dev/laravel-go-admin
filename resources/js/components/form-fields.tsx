@@ -262,7 +262,9 @@ export function RadioField({
 }) {
     return (
         <fieldset className="space-y-2">
-            <legend className="text-sm font-medium leading-none">{label}</legend>
+            <legend id={id} className="text-sm font-medium leading-none">
+                {label}
+            </legend>
             <RadioGroup
                 value={value}
                 onValueChange={onChange}
@@ -276,7 +278,7 @@ export function RadioField({
                         <label
                             key={option.value}
                             htmlFor={itemId}
-                            className="flex min-w-0 items-center gap-2 text-sm text-zinc-700"
+                            className="flex min-w-0 items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300"
                         >
                             <RadioGroupItem id={itemId} value={option.value} className="shrink-0" />
                             <span className="min-w-0 truncate">{option.label}</span>
@@ -309,7 +311,7 @@ export function IdCheckboxes({
             {options.map(({ id, name }) => {
                 const checked = selected.includes(id);
                 return (
-                    <label key={id} className="flex items-center gap-2 text-sm text-zinc-700">
+                    <label key={id} className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                         <Checkbox
                             checked={checked}
                             onCheckedChange={(next) =>

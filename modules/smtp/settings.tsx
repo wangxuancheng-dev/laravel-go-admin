@@ -5,6 +5,7 @@ import { PasswordField, SelectField, TextField } from '@/components/form-fields'
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -80,6 +81,7 @@ export default function MailServerForm({
     const editable = can('settings.manage') && can('security.manage');
     const initial = (servers.length > 0 ? servers.map(toDraft) : [blankServer()]).slice(0, maxServers);
     const form = useForm<{ servers: ServerDraft[] }>({ servers: initial });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const [testing, setTesting] = useState<number | null>(null);
 
     form.transform((data) => ({

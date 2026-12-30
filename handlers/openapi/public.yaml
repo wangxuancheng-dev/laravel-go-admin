@@ -309,6 +309,11 @@ components:
                 number: { type: string }
                 status: { type: string, enum: [pending, paid, failed, cancelled] }
                 amount: { type: integer, description: 'In the unit the payment channel charges in, such as cents' }
+                amount_scale:
+                    {
+                        type: integer,
+                        description: 'How many of that unit make one of the currency, such as 100 for cents; 0 or 1 for whole units',
+                    }
                 currency: { type: string }
         PlacedOrder:
             type: object
@@ -382,6 +387,11 @@ components:
                 number: { type: string }
                 status: { type: string, enum: [pending, paid, failed, cancelled] }
                 amount: { type: integer, description: 'In the unit the payment channel charges in, such as cents' }
+                amount_scale:
+                    {
+                        type: integer,
+                        description: 'How many of that unit make one of the currency, such as 100 for cents; 0 or 1 for whole units',
+                    }
                 currency: { type: string }
                 product: { type: string }
                 paid_at: { type: string, format: date-time, nullable: true }

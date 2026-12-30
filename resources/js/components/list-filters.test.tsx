@@ -35,6 +35,18 @@ describe('ListFilters', () => {
     });
 });
 
+describe('filters on a phone', () => {
+    afterEach(cleanup);
+
+    it('waits behind a button', () => {
+        render(<Users />);
+        const button = screen.getByRole('button', { name: 'Filters' });
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+    });
+});
+
 describe('FoldedFilters', () => {
     beforeEach(() => localStorage.clear());
     afterEach(cleanup);

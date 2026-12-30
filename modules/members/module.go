@@ -37,7 +37,7 @@ var Module = module.Module{
 			{Slug: "members.manage", Name: "Manage members", Group: "Members"},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Members", Href: "/members", Icon: "Users", Permission: "members.view", Feature: Feature, Section: "Billing", Order: 722},
+			{Title: "Members", Href: "/members", Icon: "Users", Permission: "members.view", Feature: Feature, Section: "Customers", Order: 240},
 		},
 		Migrations: []db.Migration{
 			{Name: "2026_12_08_140000_create_members_table", Run: createMemberTable},

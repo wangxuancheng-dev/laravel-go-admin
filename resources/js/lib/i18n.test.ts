@@ -18,6 +18,21 @@ describe('translate', () => {
         expect(translate('zh', 'DingTalk group')).toBe('钉钉群');
     });
 
+    it('gives a key one translation, whichever plugins are installed', () => {
+        const seen: Record<string, string> = {};
+        const conflicts = [];
+        const files = import.meta.glob<Record<string, string>>(['./locales/zh.json', '../../../modules/*/zh.json'], {
+            eager: true,
+            import: 'default',
+        });
+        for (const [file, words] of Object.entries(files)) {
+            for (const [key, text] of Object.entries(words)) {
+                if ((seen[key] ??= text) !== text) conflicts.push(`${file}: ${key}`);
+            }
+        }
+        expect(conflicts).toEqual([]);
+    });
+
     it('falls back to the English text', () => {
         expect(translate('zh', 'Something nobody translated')).toBe('Something nobody translated');
     });

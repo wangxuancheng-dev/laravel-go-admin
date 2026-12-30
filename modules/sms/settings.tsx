@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordField, SelectField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -53,6 +54,7 @@ function AlertForm({ alerts }: { alerts: SmsAlerts }) {
         phone: alerts.phone,
         alerts: alerts.alerts.map(({ alert, phone }) => ({ alert, phone })),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const errors = form.errors as Record<string, string | undefined>;
     const saved = alerts.phone !== '' || alerts.alerts.some((alert) => alert.phone !== '');
     const [testing, setTesting] = useState(false);
@@ -160,6 +162,7 @@ function GatewayForm({ gateway }: { gateway: SmsGateway }) {
         twilio_from: gateway.twilio_from,
         twilio_endpoint: gateway.twilio_endpoint,
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     useEffect(() => {
         setHasAliyunSecret(gateway.has_aliyun_secret);

@@ -5,6 +5,7 @@ import { SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { useCurrencies } from '@/lib/currencies';
+import { useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { isCryptoCurrency, parseWalletCurrencyKey } from '@/lib/wallet-currency';
 import { ProofField } from './ProofField';
@@ -43,6 +44,7 @@ export function TopUpDialog({
     const [mode, setMode] = useState<Mode>(canRequestDeposit ? 'review' : 'online');
 
     const form = useForm(emptyTransferForm(accounts, currencies));
+    const discard = useDiscardConfirm(form.isDirty);
     form.transform((data) => {
         const choice = parseWalletCurrencyKey(data.currency_key);
         const crypto = isCryptoCurrency(choice.currency, currencies);
@@ -73,7 +75,7 @@ export function TopUpDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !next && close()}>
+        <Dialog open={open} onOpenChange={(next) => !next && discard(close)}>
             <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
                 <DialogTitle>{t('Top up')}</DialogTitle>
                 <div className="mt-4 space-y-4">

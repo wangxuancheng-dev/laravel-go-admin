@@ -112,7 +112,7 @@ export function PhoneCodeForm({
             <FieldError message={(form.errors as Record<string, string | undefined>).captcha_token} />
             <TextField
                 id="code"
-                label={t('Code')}
+                label={t('Verification code')}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={12}

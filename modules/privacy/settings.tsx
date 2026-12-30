@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { MultiComboboxField, SwitchField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -21,6 +22,7 @@ export default function PrivacySettings({
     const base = useBase();
     const editable = can('settings.manage') && can('security.manage');
     const form = useForm<Privacy>(privacy);
+    useUnsavedChanges(form.isDirty && !form.processing);
     const kinds = [
         { key: 'phone', label: t('Hide part of customers’ phone numbers') },
         { key: 'email', label: t('Hide part of customers’ emails') },

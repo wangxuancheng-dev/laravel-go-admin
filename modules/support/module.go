@@ -64,7 +64,7 @@ var Module = module.Module{
 			{Slug: PermContact, Name: "Contact platform support", Group: "Support", Roles: []string{"editor"}},
 		},
 		Menus: []module.MenuItem{
-			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Feature: Feature, Section: "Billing", Order: 724},
+			{Title: "Support", Href: "/support/chats", Icon: "Headset", When: canUseDesk, Feature: Feature, Section: "Customers", Order: 245},
 			{Title: "Help", Href: "/help", Icon: "LifeBuoy", Permission: PermContact, Order: 930, When: tenancy.Enabled},
 		},
 		// The platform database gets these tables too: it carries both schemas.

@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { ConfirmProvider } from '@/components/confirm-dialog';
-import { useUnsavedChanges } from '@/lib/form-guards';
+import { useDiscardConfirm, useUnsavedChanges } from '@/lib/form-guards';
 import { setLocale } from '@/lib/i18n';
 
 type Listener = (event: { detail: { visit: Record<string, unknown> } }) => boolean | void;
@@ -74,5 +74,27 @@ describe('useUnsavedChanges', () => {
         });
         expect(result).toBe(false);
         expect(screen.getAllByRole('button', { name: 'Leave page' })).toHaveLength(1);
+    });
+});
+
+describe('useDiscardConfirm', () => {
+    afterEach(cleanup);
+
+    function Dialog({ dirty, onClose }: { dirty: boolean; onClose: () => void }) {
+        const discard = useDiscardConfirm(dirty);
+        return <button onClick={() => void discard(onClose)}>Close</button>;
+    }
+
+    it('closes a clean form at once and a dirty one after a yes', async () => {
+        const onClose = vi.fn();
+        const { rerender } = render(<Dialog dirty={false} onClose={onClose} />, { wrapper });
+        await act(async () => screen.getByRole('button', { name: 'Close' }).click());
+        expect(onClose).toHaveBeenCalledTimes(1);
+
+        rerender(<Dialog dirty onClose={onClose} />);
+        await act(async () => screen.getByRole('button', { name: 'Close' }).click());
+        expect(onClose).toHaveBeenCalledTimes(1);
+        await act(async () => screen.getByRole('button', { name: 'Discard' }).click());
+        expect(onClose).toHaveBeenCalledTimes(2);
     });
 });

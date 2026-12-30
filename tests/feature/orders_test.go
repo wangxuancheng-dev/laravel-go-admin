@@ -32,10 +32,11 @@ func enableFakePayCollectMethod(t *testing.T, client *laraveltest.Client) paymen
 
 type placedOrder struct {
 	Order struct {
-		Number   string `json:"number"`
-		Status   string `json:"status"`
-		Amount   int64  `json:"amount"`
-		Currency string `json:"currency"`
+		Number      string `json:"number"`
+		Status      string `json:"status"`
+		Amount      int64  `json:"amount"`
+		AmountScale int64  `json:"amount_scale"`
+		Currency    string `json:"currency"`
 	} `json:"order"`
 	Payment struct {
 		Kind     string            `json:"kind"`
@@ -86,7 +87,7 @@ func TestPublicOrderIsPaidWhenTheChannelNotifies(t *testing.T) {
 	product := enableFakePayCollectMethod(t, client)
 
 	placed := placeOrder(t, client, product)
-	if placed.Order.Status != orders.StatusPending || placed.Order.Amount != 2500 || placed.Order.Currency != "vnd" {
+	if placed.Order.Status != orders.StatusPending || placed.Order.Amount != 2500 || placed.Order.AmountScale != 100 || placed.Order.Currency != "vnd" {
 		t.Fatalf("order = %+v", placed.Order)
 	}
 	if placed.Payment.Kind != payments.CheckoutRedirect || placed.Payment.URL == "" {

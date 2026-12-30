@@ -1,6 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { usePage } from '@inertiajs/react';
+import { useEffect, useSyncExternalStore } from 'react';
 
-import type { MenuItem } from '@/types';
+import { englishOf } from '@/lib/i18n';
+import type { MenuItem, SharedProps } from '@/types';
 
 /** `title` is stored in English and translated when shown, so tabs follow the language. */
 export type ConsoleTab = { href: string; title: string };
@@ -84,7 +86,17 @@ export function tabTitleFor(
     if (bare.endsWith('/edit')) {
         return `${translate('Edit')} · ${translate(match.title)}`;
     }
-    return translate(match.title);
+    return fallback || translate(match.title);
+}
+
+/** Names the page's tab after its title; a page in the menu keeps the menu's name. */
+export function useConsoleTabTitle(title: string) {
+    const { url, props } = usePage<SharedProps>();
+    useEffect(() => {
+        if (!title || !props.console || !props.menus) return;
+        if (props.menus.some((item) => item.href === tabPath(url))) return;
+        touchConsoleTab(props.console, url, englishOf(title));
+    }, [props.console, props.menus, title, url]);
 }
 
 function ensureStorage(consoleKey: string) {

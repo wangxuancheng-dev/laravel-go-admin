@@ -16,9 +16,11 @@ export function formatAmount(
     scale: number,
     currency: string,
 ): string {
-    const digits = isCryptoCurrency(currency, currencies) ? 6 : 2;
-    const text = new Intl.NumberFormat(intlOf(locale), { maximumFractionDigits: digits }).format(
-        amount / Math.max(scale, 1),
-    );
+    const crypto = isCryptoCurrency(currency, currencies);
+    const text = new Intl.NumberFormat(intlOf(locale), {
+        // A scale of 1 means the currency has no smaller unit, such as VND.
+        minimumFractionDigits: !crypto && scale > 1 ? 2 : 0,
+        maximumFractionDigits: crypto ? 6 : 2,
+    }).format(amount / Math.max(scale, 1));
     return `${text} ${currency.toUpperCase()}`.trim();
 }

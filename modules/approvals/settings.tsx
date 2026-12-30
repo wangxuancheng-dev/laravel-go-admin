@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { FieldError, SwitchField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -13,6 +14,7 @@ export default function ApprovalSettings({ required }: { required: boolean }) {
     const base = useBase();
     const editable = can('settings.manage') && can('security.manage');
     const form = useForm({ required });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     function submit(event: FormEvent) {
         event.preventDefault();

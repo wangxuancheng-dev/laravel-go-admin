@@ -17,6 +17,32 @@ export function focusFirstError() {
     );
 }
 
+/** Fills a dialog's form as it opens, so only what is typed after that counts as an edit. */
+export function fillForm<T extends object>(
+    form: { setDefaults: (values: T) => void; setData: (values: T) => void },
+    values: T,
+) {
+    form.setDefaults(values);
+    form.setData(values);
+}
+
+/** Closes a dialog, asking first when its form has edits that Esc or a stray click outside would lose. */
+export function useDiscardConfirm(dirty: boolean) {
+    const t = useT();
+    const confirm = useConfirm();
+    return async (close: () => void) => {
+        const ok =
+            !dirty ||
+            (await confirm({
+                title: t('Discard your changes?'),
+                description: t('What you entered here will be lost.'),
+                confirmLabel: t('Discard'),
+                destructive: true,
+            }));
+        if (ok) close();
+    };
+}
+
 // The dirty forms on the page, oldest first: when several have edits, only the
 // first one asks, so leaving opens one dialog.
 const dirtyForms: object[] = [];

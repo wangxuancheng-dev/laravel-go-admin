@@ -69,6 +69,13 @@ export default function AddonsIndex({ addons }: { addons: PlanAddon[] }) {
                                     </td>
                                 </tr>
                             ))}
+                            {addons.length === 0 ? (
+                                <tr className="border-t border-zinc-100 dark:border-zinc-800">
+                                    <td colSpan={5} className="px-4 py-10 text-center text-zinc-500 dark:text-zinc-400">
+                                        {t('No add-ons yet.')}
+                                    </td>
+                                </tr>
+                            ) : null}
                         </tbody>
                     </table>
                 </CardContent>

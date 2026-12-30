@@ -17,5 +17,5 @@
     "Trusted organizations": "信任的企业",
     "Corp IDs, comma-separated. Only these organizations' members can join by email; anyone else is shown their ID when they try.": "填写企业的 corpId，多个用逗号分隔。只有这些企业的成员能凭邮箱加入；其他企业的成员登录时会看到自己企业的 ID。",
     "Redirect URL": "重定向 URL",
-    "Add it to the app's security settings.": "请添加到钉钉应用的「安全设置」中。"
+    "Add it to the app's security settings.": "请添加到应用的「安全设置」中。"
 }

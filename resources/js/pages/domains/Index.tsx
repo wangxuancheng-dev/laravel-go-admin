@@ -75,7 +75,7 @@ export default function DomainsIndex({ domains, limit, txt_prefix, cname_target 
                     <CardHeader>
                         <CardTitle className="text-base">{t('Configured domains')}</CardTitle>
                     </CardHeader>
-                    <CardContent className="divide-y">
+                    <CardContent className="divide-y divide-zinc-200 dark:divide-zinc-800">
                         {cname_target && domains.some((d) => d.purpose) ? (
                             <p className="pb-4 text-xs text-muted-foreground">
                                 {t('{host} no longer serves what a domain here is set aside for.', {

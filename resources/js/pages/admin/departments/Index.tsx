@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { departmentOptions, departmentRows } from '@/lib/departments';
+import { useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useCan } from '@/lib/utils';
 import type { Department } from '@/types';
@@ -160,6 +161,7 @@ function DepartmentDialog({
         parent: parentId === null ? topLevel : String(parentId),
         position: String(department?.position ?? 0),
     });
+    const discard = useDiscardConfirm(form.isDirty);
     form.transform((data) => ({
         name: data.name,
         parent_id: data.parent === topLevel ? null : Number(data.parent),
@@ -179,7 +181,7 @@ function DepartmentDialog({
     }
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open onOpenChange={(open) => !open && discard(onClose)}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle>{department ? t('Edit department') : t('New department')}</DialogTitle>
                 <form onSubmit={submit} className="space-y-4">

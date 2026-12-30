@@ -262,7 +262,7 @@ export default function PlatformOpsIndex({
                 </TabsList>
 
                 <TabsContent value="actions">
-                    <div className="divide-y rounded-lg border border-zinc-200 dark:border-zinc-800">
+                    <div className="divide-y divide-zinc-200 rounded-lg dark:divide-zinc-800 border border-zinc-200 dark:border-zinc-800">
                         {actions.map((action) => (
                             <div
                                 key={action.id}

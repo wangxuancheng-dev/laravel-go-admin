@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { PasswordField, TextareaField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -32,6 +33,7 @@ export default function PushAccountsForm({ accounts }: { accounts: Accounts }) {
         jpush_app_key: accounts.jpush_app_key,
         jpush_secret: '',
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const keep = t('Set. Leave empty to keep it.');
 
     function submit(event: FormEvent) {

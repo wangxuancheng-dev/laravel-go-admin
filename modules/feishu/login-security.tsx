@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordField, SelectField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -30,6 +31,7 @@ export default function FeishuLoginForm({
         app_secret: '',
         tenant_keys: login.tenant_keys.join(', '),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
 
     useEffect(() => {
         setHasSecret(login.has_secret);

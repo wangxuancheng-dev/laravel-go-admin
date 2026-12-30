@@ -7,8 +7,11 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { TextareaField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { fillForm, useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
+
+const blank = { title: '', body: '' };
 
 /** Add, change and delete the canned answers the console's agents share. */
 export function QuickRepliesDialog({
@@ -24,16 +27,25 @@ export function QuickRepliesDialog({
     const base = useBase();
     const confirm = useConfirm();
     const [editing, setEditing] = useState<number | null>(null);
-    const form = useForm({ title: '', body: '' });
+    const form = useForm(blank);
+    const discard = useDiscardConfirm(form.isDirty);
+
+    function startOver() {
+        fillForm(form, blank);
+        form.clearErrors();
+        setEditing(null);
+    }
+
+    function close() {
+        startOver();
+        onOpenChange(false);
+    }
 
     function submit(event: FormEvent) {
         event.preventDefault();
         const done = {
             preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                setEditing(null);
-            },
+            onSuccess: startOver,
         };
         if (editing === null) form.post(`${base}/support/replies`, done);
         else form.put(`${base}/support/replies/${editing}`, done);
@@ -41,7 +53,8 @@ export function QuickRepliesDialog({
 
     function edit(reply: QuickReply) {
         setEditing(reply.id);
-        form.setData({ title: reply.title, body: reply.body });
+        fillForm(form, { title: reply.title, body: reply.body });
+        form.clearErrors();
     }
 
     async function destroy(reply: QuickReply) {
@@ -54,7 +67,7 @@ export function QuickRepliesDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : discard(close))}>
             <DialogContent className="sm:max-w-xl" aria-describedby={undefined}>
                 <DialogTitle>{t('Quick replies')}</DialogTitle>
                 <form onSubmit={submit} className="space-y-3">
@@ -78,14 +91,7 @@ export function QuickRepliesDialog({
                     />
                     <div className="flex justify-end gap-2">
                         {editing !== null ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    setEditing(null);
-                                    form.reset();
-                                }}
-                            >
+                            <Button type="button" variant="outline" onClick={startOver}>
                                 {t('Cancel')}
                             </Button>
                         ) : null}

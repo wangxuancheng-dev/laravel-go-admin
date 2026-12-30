@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState, type FormEvent } from 'react';
 
@@ -6,13 +6,14 @@ import { DataTable } from '@/components/data-table';
 import { PasswordField, SelectField, TextareaField, TextField } from '@/components/form-fields';
 import { Page } from '@/components/page';
 import { PaymentsNav } from '@/components/payments-nav';
+import { RecordActions } from '@/components/record-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { currencySelectOptions, useCurrencies } from '@/lib/currencies';
+import { fillForm, useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
-import { useVisitLock } from '@/lib/visit-lock';
 
 type CredentialField = {
     key: string;
@@ -70,11 +71,11 @@ export default function CredentialsIndex({
     const base = useBase();
     const can = useCan();
     const canManage = can('payments.manage');
-    const { busy, confirmThen } = useVisitLock();
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [secretsSet, setSecretsSet] = useState<string[]>([]);
     const form = useForm(emptyForm);
+    const discard = useDiscardConfirm(form.isDirty);
 
     const activeFields = providerByName.get(form.data.provider)?.fields ?? [];
 
@@ -93,7 +94,7 @@ export default function CredentialsIndex({
     function openCreate() {
         setEditingId(null);
         setSecretsSet([]);
-        form.setData({
+        fillForm(form, {
             ...emptyForm,
             provider: defaultProvider,
             fields: emptyFields(providerByName.get(defaultProvider)?.fields),
@@ -127,7 +128,7 @@ export default function CredentialsIndex({
                 fields[def.key] = row.fields[def.key] ?? '';
             }
         }
-        form.setData({
+        fillForm(form, {
             name: row.name,
             provider: row.provider,
             currency: row.currency,
@@ -136,18 +137,6 @@ export default function CredentialsIndex({
         });
         form.clearErrors();
         setFormOpen(true);
-    }
-
-    async function destroy(row: Credential) {
-        await confirmThen(
-            {
-                title: t('Delete credential "{name}"?', { name: row.name }),
-                description: t("This can't be undone."),
-                confirmLabel: t('Delete'),
-                destructive: true,
-            },
-            (opts) => router.delete(`${base}/payments/credentials/${row.id}`, opts),
-        );
     }
 
     const columns = useMemo(
@@ -172,31 +161,19 @@ export default function CredentialsIndex({
                           id: 'actions',
                           header: t('Actions'),
                           cell: ({ row }) => (
-                              <div className="flex flex-wrap gap-2">
-                                  <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={busy}
-                                      onClick={() => startEdit(row.original)}
-                                  >
-                                      {t('Edit')}
-                                  </Button>
-                                  <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      disabled={busy}
-                                      onClick={() => destroy(row.original)}
-                                  >
-                                      {t('Delete')}
-                                  </Button>
-                              </div>
+                              <RecordActions
+                                  href={`${base}/payments/credentials/${row.original.id}`}
+                                  name={row.original.name}
+                                  onEdit={() => startEdit(row.original)}
+                                  permanent
+                              />
                           ),
                       }),
                   ]
                 : []),
         ],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [base, busy, canManage, t],
+        [base, canManage, t],
     );
 
     function submit(event: FormEvent) {
@@ -238,7 +215,7 @@ export default function CredentialsIndex({
                 <DataTable columns={columns} data={credentials} empty={t('No payment credentials yet.')} />
             </div>
 
-            <Dialog open={formOpen} onOpenChange={(open) => !open && closeForm()}>
+            <Dialog open={formOpen} onOpenChange={(open) => !open && discard(closeForm)}>
                 <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
                     <DialogTitle>{editingId ? t('Edit credential') : t('Add credential')}</DialogTitle>
                     <form className="mt-4 grid gap-3 sm:grid-cols-2" autoComplete="off" onSubmit={submit}>

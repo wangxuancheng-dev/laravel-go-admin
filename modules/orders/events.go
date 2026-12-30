@@ -15,6 +15,6 @@ func (e Failed) WebhookPayload() map[string]any { return webhookPayload(e.Order)
 func webhookPayload(o Order) map[string]any {
 	return map[string]any{
 		"id": o.ID, "number": o.Number, "status": o.Status,
-		"amount": o.Amount, "currency": o.Currency,
+		"amount": o.Amount, "amount_scale": o.AmountScale, "currency": o.Currency,
 	}
 }

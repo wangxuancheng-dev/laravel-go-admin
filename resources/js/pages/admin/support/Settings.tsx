@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { cn, useBase, useCan } from '@/lib/utils';
 
@@ -67,6 +68,7 @@ export default function SupportSettingsPage({
         ai_key: '',
         hours: { ...support.hours, days: support.hours.days ?? [] },
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     // The server forgets the key when the provider, its base URL or Tencent's SecretId changes.
     const keySaved =
         hasKey &&

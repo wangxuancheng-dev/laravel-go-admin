@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { PasswordField, SwitchField, TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ export default function DingTalkBotForm({ bot }: { bot: DingTalkBot }) {
         clear_secret: false,
         alerts: bot.alerts.map(({ alert, webhook }) => ({ alert, webhook, secret: '' })),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const errors = form.errors as Record<string, string | undefined>;
     const saved = bot.webhook !== '' || bot.alerts.some((alert) => alert.webhook !== '');
 

@@ -1,5 +1,5 @@
-import { ChevronDown, RefreshCw, Search, X } from 'lucide-react';
-import { Children, type PropsWithChildren, type ReactNode } from 'react';
+import { ChevronDown, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Children, useState, type PropsWithChildren, type ReactNode } from 'react';
 
 import { SavedViews } from '@/components/saved-views';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ type Field = { label: string; display?: (value: string) => string };
  * Search and filters share one wrapping row — the browser flows them onto the
  * next line when the width runs out, with no count-based fold or popover. A
  * list with many filters can fold the less used ones itself: see `FoldedFilters`.
+ * On a phone the filters wait behind a button, so the list itself is in view.
  */
 export function ListFilters({
     list,
@@ -45,6 +46,7 @@ export function ListFilters({
     const chips = list.active.filter(([key]) => key in fields && key !== search);
     const childList = Children.toArray(children);
     const hasFilters = childList.length > 0;
+    const [shown, setShown] = useState(false);
 
     return (
         <div className="space-y-2">
@@ -71,7 +73,22 @@ export function ListFilters({
                         />
                     </div>
                 ) : null}
-                {hasFilters ? childList : null}
+                {hasFilters ? (
+                    <>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 sm:hidden"
+                            aria-expanded={shown}
+                            onClick={() => setShown(!shown)}
+                        >
+                            <SlidersHorizontal aria-hidden className="h-3.5 w-3.5" />
+                            {t('Filters')}
+                        </Button>
+                        <div className={shown ? 'contents' : 'hidden sm:contents'}>{childList}</div>
+                    </>
+                ) : null}
                 <SavedViews list={list} />
                 {showRefresh ? (
                     <Button

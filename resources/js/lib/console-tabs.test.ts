@@ -41,6 +41,8 @@ describe('console tabs', () => {
         expect(tabTitleFor('/users/create', menus, translate)).toBe('Create · Users');
         expect(tabTitleFor('/users/3/edit', menus, translate)).toBe('Edit · Users');
         expect(tabTitleFor('/dictionaries/3', menus, translate)).toBe('Dictionaries');
+        expect(tabTitleFor('/dictionaries/3', menus, translate, 'Order status')).toBe('Order status');
+        expect(tabTitleFor('/users', menus, translate, 'All users')).toBe('Users');
         expect(tabTitleFor('/platform/payments/tenants/1/products', menus, translate)).toBe(
             '/platform/payments/tenants/1/products',
         );

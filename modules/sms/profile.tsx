@@ -83,7 +83,7 @@ export default function SmsPhoneForm({ phone, has_phone, login }: SmsPhone) {
                         <>
                             <TextField
                                 id="sms_profile_code"
-                                label={t('Code')}
+                                label={t('Verification code')}
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
                                 value={form.data.code}

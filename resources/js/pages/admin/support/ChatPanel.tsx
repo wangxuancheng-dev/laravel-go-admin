@@ -1,7 +1,7 @@
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
-import { ArrowRightLeft, Ban, CircleStop, EllipsisVertical, Search } from 'lucide-react';
+import { ArrowRightLeft, Ban, ChevronLeft, CircleStop, EllipsisVertical, Search } from 'lucide-react';
 
 import { ChatSearch } from '@/components/chat-search';
 import { ChatReply, type QuickReply } from '@/components/chat-reply';
@@ -30,6 +30,7 @@ const noTag = '__none__';
 
 /** The open chat: its messages, the reply box, and handing it over or ending it. */
 export function ChatPanel({
+    back,
     conversation: c,
     agents,
     me,
@@ -39,6 +40,8 @@ export function ChatPanel({
     language,
     translationProblem,
 }: {
+    /** The list of chats, which a small screen shows on its own. */
+    back: string;
     conversation: Thread;
     agents: Agent[];
     me: number;
@@ -94,6 +97,11 @@ export function ChatPanel({
     return (
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             <header className="flex items-center gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+                <Button variant="ghost" size="icon" className="-ml-2 size-8 lg:hidden" asChild>
+                    <Link href={back} aria-label={t('Back to chats')}>
+                        <ChevronLeft className="size-4" />
+                    </Link>
+                </Button>
                 <Initials name={c.visitor_name} />
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
@@ -146,9 +154,15 @@ export function ChatPanel({
                 </Button>
                 {open ? (
                     <>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => setHanding(true)}>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            aria-label={t('Hand over')}
+                            onClick={() => setHanding(true)}
+                        >
                             <ArrowRightLeft className="size-3.5" />
-                            {t('Hand over')}
+                            <span className="hidden sm:inline">{t('Hand over')}</span>
                         </Button>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>

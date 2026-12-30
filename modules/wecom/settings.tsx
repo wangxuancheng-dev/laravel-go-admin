@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { TextField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useUnsavedChanges } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase, useCan } from '@/lib/utils';
 
@@ -24,6 +25,7 @@ export default function WeComBotForm({ bot }: { bot: WeComBot }) {
         webhook: bot.webhook,
         alerts: bot.alerts.map(({ alert, webhook }) => ({ alert, webhook })),
     });
+    useUnsavedChanges(form.isDirty && !form.processing);
     const errors = form.errors as Record<string, string | undefined>;
     const saved = bot.webhook !== '' || bot.alerts.some((alert) => alert.webhook !== '');
     const [testing, setTesting] = useState(false);

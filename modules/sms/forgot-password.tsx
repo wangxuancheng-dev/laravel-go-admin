@@ -79,7 +79,7 @@ export default function SmsPasswordReset({ captcha }: { captcha: CaptchaProps })
                         <>
                             <TextField
                                 id="sms_reset_code"
-                                label={t('Code')}
+                                label={t('Verification code')}
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
                                 value={form.data.code}

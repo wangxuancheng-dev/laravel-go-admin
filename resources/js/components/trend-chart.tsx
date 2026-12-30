@@ -37,7 +37,8 @@ export function TrendChart({ points, kind, label }: { points: DayPoint[]; kind: 
     const step = points.length > 0 ? plotW / points.length : 0;
     const y = (value: number) => PAD.top + plotH - (max > 0 ? (value / max) * plotH : 0);
     const cx = (index: number) => PAD.left + step * index + step / 2;
-    const ticks = [0, max / 2, max];
+    // The points are counts, so half a unit is not a value to mark.
+    const ticks = [0, max / 2, max].filter(Number.isInteger);
     const labelled = new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]);
     const active = hover !== null ? points[hover] : undefined;
 

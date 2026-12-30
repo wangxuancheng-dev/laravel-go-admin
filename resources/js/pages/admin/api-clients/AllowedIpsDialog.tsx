@@ -5,6 +5,7 @@ import { splitList } from '@/components/combobox';
 import { TextareaField } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
+import { useDiscardConfirm } from '@/lib/form-guards';
 import { useT } from '@/lib/i18n';
 import { useBase } from '@/lib/utils';
 
@@ -42,6 +43,7 @@ export function AllowedIpsDialog({ client, onClose }: { client: IpClient; onClos
     const t = useT();
     const base = useBase();
     const form = useForm({ allowed_ips: ipLines(client.allowed_ips) });
+    const discard = useDiscardConfirm(form.isDirty);
     form.transform((data) => ({ allowed_ips: ipList(data.allowed_ips) }));
 
     function submit(event: FormEvent) {
@@ -53,7 +55,7 @@ export function AllowedIpsDialog({ client, onClose }: { client: IpClient; onClos
     }
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open onOpenChange={(open) => !open && discard(onClose)}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle>{t('Allowed IPs for "{name}"', { name: client.name })}</DialogTitle>
                 <form onSubmit={submit} className="space-y-4">

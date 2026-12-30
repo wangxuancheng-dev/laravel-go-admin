@@ -69,7 +69,6 @@ export default function AnnouncementShow({
                             {announcement.pinned_at && (
                                 <Pin className="h-4 w-4 text-zinc-500 dark:text-zinc-400" aria-label={t('Pinned')} />
                             )}
-                            <h1 className="text-xl font-semibold tracking-tight">{announcement.title}</h1>
                             {!published && <Badge variant="secondary">{t('Draft')}</Badge>}
                             {!own && <Badge variant="outline">{t('Platform')}</Badge>}
                         </div>
